@@ -109,6 +109,8 @@ namespace MotionDesk.Services
 
         private static (bool Success, string Message) WriteInclude(string filters)
         {
+            // an isolated run (self-test, UI audit: OPSIS_APPDATA) must never change the SYSTEM-WIDE equalizer of the machine it runs on
+            if (ConfigDirOverride == null && AppSettings.IsIsolatedForTests()) return (false, "isolated test run: the system equalizer is not changed");
             lock (WriteGate)
             {
                 try
