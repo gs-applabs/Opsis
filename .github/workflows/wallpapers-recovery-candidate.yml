@@ -6,17 +6,29 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   stage-tests:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.recovery.outputs.ready }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python addons/opsis-100/authoring/test-stage-recovered-pack.py -v
+      - name: Gate build on successful native recovery
+        id: recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api repos/gs-applabs/Opsis/actions/runs/46298111131 --jq '.conclusion // "pending"')
+          echo "Native recovery: $status"
+          if [ "$status" = success ]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; else echo 'ready=false' >> "$GITHUB_OUTPUT"; echo 'Installer blocked: native recovery has not passed.' >> "$GITHUB_STEP_SUMMARY"; fi
   candidate:
     needs: stage-tests
+    if: needs.stage-tests.outputs.ready == 'true'
     runs-on: windows-2025
     timeout-minutes: 30
     defaults:
@@ -27,23 +39,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Recover original bytes, verify pinned source and extractor
+      - name: Download successful native recovery evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: original-wallpaper-recovery-evidence
+          run-id: 46298111131
+          github-token: ${{ github.token }}
+          path: recovered-evidence
+      - name: Download preserved original payload
+        uses: actions/download-artifact@v4
+        with:
+          name: original-wallpaper-recovered-bytes
+          run-id: 46298111131
+          github-token: ${{ github.token }}
+          path: extracted
+      - name: Check native recovery evidence
         run: |
-          $ErrorActionPreference='Stop'
-          New-Item -ItemType Directory -Force original,extracted,evidence,output | Out-Null
-          $inputs=@(
-            @{name='addon.exe';url='https://github.com/gs-applabs/Opsis/releases/download/wallpapers-addon-v1.3.0/OpsisWallpapersAddOnSetup-1.3.0.exe';hash='f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624'},
-            @{name='innoextract.exe';url='https://github.com/crazy-max/innoextract/releases/download/v1.13.0/innoextract-windows-amd64.exe';hash='5700fb1e82e6812bb341b964470537161e07a127d29eecfe176f5198cf215a59'}
-          )
-          foreach($i in $inputs){
-            $file=Join-Path (Resolve-Path original) $i.name
-            Invoke-WebRequest $i.url -OutFile $file
-            if((Get-FileHash $file).Hash.ToLowerInvariant() -ne $i.hash){throw "Hash mismatch: $file"}
-          }
-          & original/innoextract.exe --test original/addon.exe 2>&1 | Tee-Object evidence/embedded-test.txt
-          if($LASTEXITCODE -ne 0){throw 'Original embedded checksum test failed'}
-          & original/innoextract.exe --extract --output-dir extracted original/addon.exe 2>&1 | Tee-Object evidence/extract.log
-          if($LASTEXITCODE -ne 0){throw 'Extraction failed'}
+          New-Item -ItemType Directory -Force evidence,original,output | Out-Null
+          $j=Get-Content recovered-evidence/summary.json -Raw | ConvertFrom-Json
+          if ($j.themes -lt 100 -or $j.videos -lt 2 -or $j.duplicates -ne 0 -or $j.incomplete -ne 0) { throw 'Native recovery is incomplete' }
+          Copy-Item recovered-evidence/* evidence/
       - name: Stage exact approved recovery boundary
         run: |
           python addons/opsis-100/authoring/stage-recovered-pack.py --source extracted --dest staged
