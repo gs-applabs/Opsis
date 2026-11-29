@@ -1,0 +1,101 @@
+name: Audit wallpaper addon host compatibility
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/wallpapers-addon-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wallpapers-addon-recovery-evidence
+          run-id: 46295586252
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Diagnose prior recovery
+        run: |
+          $j = Get-Content previous/payload-inventory.json -Raw | ConvertFrom-Json
+          "Prior delta=$(@($j.files).Count) indexes=$($j.themeIndexCount) videos=$(@($j.videos).Count)"
+          $j.files | Group-Object kind | Format-Table Count,Name
+          $j.files | Where-Object kind -eq changed | Select-Object -First 80 path,kind | Format-Table -AutoSize
+          Get-Content previous/addon-install.log | Select-String 'Destination directory|Dest filename|Installation process succeeded|AppId|Uninstall|Directory:' | Select-Object -First 35
+      - uses: actions/checkout@v4
+      - name: Install published host and addon at real default directory
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Force evidence,original | Out-Null
+          $root=Join-Path $env:ProgramFiles 'Opsis - Desktop Customization'
+          $e=(Resolve-Path evidence).Path
+          $inputs=@(
+            @{name='OpsisSetup.exe';tag='v2.8.0.2511';hash='ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b'},
+            @{name='OpsisWallpapersAddOnSetup-1.3.0.exe';tag='wallpapers-addon-v1.3.0';hash='f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624'}
+          )
+          function Install($item,$extra) {
+            $p=Join-Path (Resolve-Path original) $item.name
+            Invoke-WebRequest "https://github.com/gs-applabs/Opsis/releases/download/$($item.tag)/$($item.name)" -OutFile $p
+            if ((Get-FileHash $p).Hash.ToLowerInvariant() -ne $item.hash) { throw 'Hash mismatch' }
+            $log=Join-Path $e ($item.name+'.log')
+            $proc=Start-Process $p -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'" /LOG="'+$log+'" '+$extra) -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "Install failed: $($proc.ExitCode)" }
+          }
+          function Scan {
+            $map=@{}
+            Get-ChildItem -LiteralPath $root -File -Recurse -Force | ForEach-Object {
+              $rel=[IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/')
+              $map[$rel]=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            }
+            return $map
+          }
+          function Registry {
+            @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -match 'Opsis' | Select-Object PSChildName,DisplayName,DisplayVersion,InstallLocation,UninstallString)
+          }
+          Install $inputs[0] '/DEPS=none'
+          if (!(Test-Path (Join-Path $root 'Opsis.exe'))) { throw 'Host missing' }
+          $before=Scan
+          Registry | ConvertTo-Json -Depth 4 | Set-Content evidence/registry-before.json
+          Install $inputs[1] ''
+          $after=Scan
+          Registry | ConvertTo-Json -Depth 4 | Set-Content evidence/registry-after.json
+          $delta=@(foreach($k in ($after.Keys | Sort-Object)) {
+            if ($before.ContainsKey($k) -and $before[$k] -eq $after[$k]) { continue }
+            $kind=if ($before.ContainsKey($k)) {'changed'} else {'added'}
+            $class=if ($k -match '(^|/)unins\d+\.(exe|dat|msg)$') {'uninstaller'} elseif ($k -match '\.(exe|dll|sys|ps1|bat|cmd|msi)$') {'executable'} elseif ($k -match '^wallpapers/packs/opsis-100/') {'pack'} elseif ($k -match '^widgets/wallpaper/scenes/') {'weather-data'} elseif ($k -match '^widgets/wallpaper/') {'host-renderer'} else {'other'}
+            [pscustomobject]@{path=$k;kind=$kind;class=$class;sha256=$after[$k];before=$before[$k]}
+          })
+          $removed=@($before.Keys | Where-Object {!$after.ContainsKey($_)})
+          $delta | ConvertTo-Json -Depth 4 | Set-Content evidence/delta.json
+          ConvertTo-Json -InputObject $removed | Set-Content evidence/removed.json
+          $delta | Group-Object kind,class | Format-Table Count,Name
+          $delta | Where-Object {$_.class -in @('executable','host-renderer','other') -or $_.kind -eq 'changed'} | Select-Object -First 100 path,kind,class | Format-Table -AutoSize
+          "Removed host files: $($removed.Count)"
+          $manifests=@(Get-ChildItem $root -Recurse -Filter opsis-wallpaper.json -File | ForEach-Object {
+            $m=Get-Content $_.FullName -Raw | ConvertFrom-Json
+            [pscustomobject]@{path=[IO.Path]::GetRelativePath($root,$_.FullName);id=$m.wallpaperId;collection=$m.collection;category=$m.category;index=(Test-Path (Join-Path $_.DirectoryName 'index.html'))}
+          })
+          $manifests | ConvertTo-Json -Depth 4 | Set-Content evidence/manifests.json
+          $manifests | Group-Object collection | Format-Table Count,Name
+          "Video files: $(@($delta | Where-Object path -match '\.(mp4|webm)$').Count)"
+          $delta | Where-Object path -match '\.(mp4|webm)$' | Format-Table path,kind
+          $collisions=@($delta | Where-Object {$_.kind -eq 'changed' -and $_.class -ne 'uninstaller'})
+          $executables=@($delta | Where-Object class -eq 'executable')
+          $renderers=@($delta | Where-Object class -eq 'host-renderer')
+          $pack=@($delta | Where-Object class -eq 'pack')
+          [pscustomobject]@{delta=$delta.Count;pack=$pack.Count;collisions=$collisions.Count;removed=$removed.Count;executables=$executables.Count;renderer=$renderers.Count;manifests=$manifests.Count} | ConvertTo-Json | Set-Content evidence/summary.json
+          if ($delta.Count -eq 0) { throw 'No addon payload observed at default location' }
+      - name: Upload compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpapers-addon-compatibility-audit
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
