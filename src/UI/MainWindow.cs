@@ -187,7 +187,7 @@ namespace MotionDesk.UI
             // Μεγαλύτερο προεπιλεγμένο μέγεθος — ζητήθηκε ρητά ώστε να χωράει άνετα η νέα σελίδα
             // "Audio Enhancement" (equalizer bands + πολλαπλές ρυθμίσεις + visualizer μαζί).
             MinimumSize = new Size(1040, 680);
-            Size = new Size(1280, 800);
+            Size = new Size(Math.Min(1480, Screen.FromControl(this).WorkingArea.Width), 800);
             try { Opsis.UI.WindowMemory.Restore(this, appSettings.WindowMemory, MinimumSize); } catch (Exception ex) { RotatingLogger.Write($"WindowMemory.Restore: {ex.Message}"); }
             _opacitySaveTimer.Tick += (_, _) => SaveWindowOpacity();
             ApplyWindowOpacity(appSettings.WindowOpacity);
@@ -868,7 +868,7 @@ namespace MotionDesk.UI
                 Margin = new Padding(0, 0, 0, 4);
                 TabStop = false;
                 Cursor = Cursors.Hand;
-                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
                 MouseEnter += (_, _) => { _hover = true; Invalidate(); };
                 MouseLeave += (_, _) => { _hover = false; Invalidate(); };
                 MouseUp += (_, e) => { if (e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location)) Click?.Invoke(this, EventArgs.Empty); };
@@ -1032,9 +1032,14 @@ namespace MotionDesk.UI
             // Η ρύθμιση "Animations" (Ρυθμίσεις → Εκκίνηση) δεν είχε καμία επίδραση — τώρα την τηρούμε.
             if (!AppSettings.Load().EnableAnimations)
             {
+                _sidebarAnimTimer?.Stop();
+                _sidebarAnimTimer?.Dispose();
+                _sidebarAnimTimer = null;
                 _sidebar.Width = targetWidth;
                 foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                 onComplete?.Invoke();
+                _nav.Invalidate(true);
+                _sidebar.Invalidate(true);
                 return;
             }
             _sidebarAnimTimer?.Stop();
@@ -1065,6 +1070,10 @@ namespace MotionDesk.UI
                     _sidebar.Width = targetWidth;
                     foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                     onComplete?.Invoke();
+                    _nav.Invalidate(true);
+                    _sidebar.Invalidate(true);
+                    _sidebarAnimTimer?.Dispose();
+                    _sidebarAnimTimer = null;
                 }
             };
             _sidebarAnimTimer.Start();
@@ -3957,6 +3966,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // έννοια των Fences (ομαδοποίηση αρχείων/φακέλων/συντομεύσεων, όχι παραθύρων).
             AddSection(panel, LocalizationManager.T("DeskZones.SectionContainers"));
             AddText(panel, LocalizationManager.T("DeskZones.ContainersIntro"));
+            BuildContainersSettings(panel, includeContainerPicker);
 
             // Ζητήθηκε ρητά: ο μηχανισμός "διπλό-κλικ σε κενό σημείο της επιφάνειας εργασίας
             // κρύβει/επαναφέρει τα εικονίδια" (DesktopIconVisibilityEngine) υπήρχε ήδη πλήρως
@@ -3983,7 +3993,6 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
             // DeskContainers engine: only its on/off control lives here; every other DeskContainers setting is in the three-bars menu of a container.
             BuildDesktopMaterialCard(panel, DesktopSurface.Containers);
-            BuildContainersSettings(panel, includeContainerPicker);
         }
 
         // Theme page: the base theme (Follow Windows / Light / Dark / Midnight / Forest / Dawn / High contrast), applied live. The app has no "Glass" theme any more (decision 2026-11-18);
@@ -5343,7 +5352,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             }
         }
 
-        private static FlowLayoutPanel AddCardSection(Control parent, string title, int width = 760)
+        private static FlowLayoutPanel AddCardSection(Control parent, string title, int width = 960)
         {
             var inner = new FixedWidthFlowPanel { FixedWidth = width - 36, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Width = width - 36 };
             inner.Controls.Add(new Label
@@ -6035,9 +6044,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             var measured = TextRenderer.MeasureText(graphics, text, font,
                 new Size(bounds.Width, int.MaxValue), ActionCaptionFlags);
-            int shift = Math.Max(0, (bounds.Height - measured.Height) / 2);
-            bounds.Y += shift;
-            bounds.Height -= shift;
+            int textHeight = Math.Min(bounds.Height, measured.Height);
+            bounds.Y += Math.Max(0, (bounds.Height - textHeight) / 2);
+            bounds.Height = textHeight;
             TextRenderer.DrawText(graphics, text, font, bounds, color,
                 ActionCaptionFlags | alignment | TextFormatFlags.PreserveGraphicsClipping);
         }
