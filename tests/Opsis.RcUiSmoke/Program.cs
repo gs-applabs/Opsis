@@ -133,8 +133,11 @@ internal static class Program
                     try
                     {
                     var elapsed = Stopwatch.StartNew();
-                    Verify(navButtons[key] is Control { Visible: true, Enabled: true }, "visible enabled sidebar button: " + key);
-                    var navButton = (Control)navButtons[key]!;
+                    // the Studio chrome (the default skin) shows its own links; the classic buttons behind them stay hidden. Check what the user can click.
+                    var studioLinks = typeof(MainWindow).GetField("_studioLinks", binding)?.GetValue(shell) as System.Collections.IDictionary;
+                    var navButton = (studioLinks != null && studioLinks.Contains(key) ? studioLinks[key] : navButtons[key]) as Control
+                        ?? throw new InvalidOperationException("sidebar entry missing: " + key);
+                    Verify(navButton is { Visible: true, Enabled: true }, "visible enabled sidebar button: " + key);
                     if (navButton.Parent is ScrollableControl navScroll) navScroll.ScrollControlIntoView(navButton);
                     shell.NavigateTo(key); // executes the same NavButton.Click delegate as a mouse click
                     for (int tick = 0; tick < 6; tick++)

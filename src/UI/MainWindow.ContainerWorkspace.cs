@@ -196,6 +196,11 @@ public sealed partial class MainWindow
             RefreshModels(chooseFirst: true);
             SetSelection(_selectedWorkspaceContainer);
         }, 145, emphasized: true));
+        actions.Controls.Add(StudioButton(LocalizationManager.T("DeskZones.CloseAllContainers"), () =>
+        {
+            host.ToggleAll();
+            RefreshModels(chooseFirst: true);
+        }, 155));
         if (split || inspector) actions.Controls.Add(picker);
         actions.Controls.Add(StudioButton(StudioText("Open settings", "Άνοιγμα ρυθμίσεων"), () =>
         {

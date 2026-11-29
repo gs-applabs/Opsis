@@ -32,13 +32,14 @@ public static class WallpaperGalleryCatalog
         { return false; }
     }
 
-    public static IReadOnlyList<Entry> Discover(string? baseDirectory = null)
+    public static IReadOnlyList<Entry> Discover(string? baseDirectory = null, bool includeSamples = true)
     {
         string baseRoot = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
         string wallpapers = Path.Combine(baseRoot, "wallpapers");
         string packs = Path.Combine(wallpapers, "packs");
         if (!SafeExisting(wallpapers, true)) return Array.Empty<Entry>();
-        var roots = new List<string> { Path.Combine(wallpapers, "samples") };
+        var roots = new List<string>();
+        if (includeSamples) roots.Add(Path.Combine(wallpapers, "samples"));
         if (SafeExisting(packs, true)) roots.Add(Path.Combine(packs, "opsis-100"));
         var found = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
