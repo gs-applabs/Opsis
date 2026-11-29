@@ -1107,3 +1107,6 @@ Original production source recovered from commit `25f90e7219743b80ee852a3ced9e10
 ### Spectrum intro V2-Footer-R2 — supersedes first variant ending
 
 User-directed ending: OPSIS official logo and title remain common; shared Greek slogan appears in the center, smoothly shrinks and travels to the left footer on the GS App Labs baseline, then crossfades to the selected application's actual pinned icon and individual caption. Opening Spectrum and eight-app roster preserved; original approved master unchanged, Opus packet copy. Duration 15 seconds. [R2 authoring](https://github.com/gs-applabs/Opsis/tree/adf71be83f6483a15a8d6f57beb06d8e616ecb47/tools/intro), [R2 render and verification](https://github.com/gs-applabs/Opsis/actions/runs/46223852468). First-series outputs are superseded, R2 visual review and per-installer integration pending. Frozen RC2-R2 not changed.
+
+
+R2 production result: all nine render/verification jobs and pack job PASS. Each artifact includes the 1920×1080 20 FPS VP9/Opus WebM, review sheet, and JSON verification. Common OPSIS reveal, slogan movement/shrink and footer swap assertions pass; original audio packets unchanged. Visual approval and installer integration remain pending. [All nine R2 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46223852468/artifacts/15295256409).
