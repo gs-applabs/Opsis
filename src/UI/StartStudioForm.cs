@@ -96,6 +96,16 @@ public sealed class StartStudioForm : Form
         _pinnedOnly.CheckedChanged += (_, _) => RefreshResults();
         _pinButton.Click += (_, _) => TogglePinned();
         _refreshButton.Click += async (_, _) => await LoadShortcutsAsync();
+        // the saved layout and emblem are shown at once (a cheap local read): the pickers must not show defaults until the shortcut scan ends,
+        // and a form that is reopened shows what was saved. Set BEFORE the change handlers are attached, so nothing is written back.
+        try
+        {
+            var saved = StartStudioPreferences.Read();
+            _layoutStyle.SelectedItem = saved.DisplayStyle;
+            _groupByFolder.Checked = saved.GroupByFolder;
+            _startStyle.SelectedItem = saved.StartButtonStyle;
+        }
+        catch (Exception ex) { RotatingLogger.Write("Start Studio saved presentation: " + ex.Message); }
         _startStyle.SelectedIndexChanged += (_, _) => ChangeStartButton();
         _layoutStyle.SelectedIndexChanged += (_, _) => ChangePresentation();
         _groupByFolder.CheckedChanged += (_, _) => ChangePresentation();
