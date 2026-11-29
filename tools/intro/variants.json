@@ -118,5 +118,30 @@
         "local": "app-logos/media.ico"
       }
     }
-  ]
+  ],
+  "revision": "V2-Footer-R2",
+  "ending": {
+    "title": "OPSIS",
+    "slogan": "Ένα οικοσύστημα, αμέτρητες δυνατότητες",
+    "slogan_fade": [
+      10.3,
+      11
+    ],
+    "move": [
+      11.45,
+      12.65
+    ],
+    "swap": [
+      13,
+      13.65
+    ],
+    "footer_y": 493,
+    "footer_center_x": 375,
+    "gs_y": 493,
+    "logical_size": [
+      960,
+      540
+    ],
+    "duration": 15
+  }
 }

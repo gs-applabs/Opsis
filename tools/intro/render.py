@@ -88,6 +88,33 @@ def paste(im,obj,center,size,a):
  sz=max(1,int(size*S));o=obj.resize((sz,sz),Image.Resampling.LANCZOS)
  if a<.999:o.putalpha(o.getchannel('A').point(lambda v:int(v*a)))
  im.alpha_composite(o,(round(center[0]*S-sz/2),round(center[1]*S-sz/2)))
+SLOGAN='Ένα οικοσύστημα, αμέτρητες δυνατότητες'
+@lru_cache(maxsize=64)
+def caption_font(size):
+ return ImageFont.truetype(fonts['tag'].path,size)
+def footer_state(t):
+ # Smoothly move the same text (not a dissolve between two positions).
+ move=sm(11.45,12.65,t)
+ swap=sm(13.0,13.65,t)
+ return {'x':480+(375-480)*move,'y':356+(493-356)*move,
+         'size':round((24+(15-24)*move)*S),
+         'slogan_alpha':sm(10.3,11.0,t)*(1-swap),'app_alpha':swap}
+def variant_caption(im,d,t,variant):
+ f=footer_state(t)
+ if f['slogan_alpha']>.001:
+  d.text((f['x'],f['y']),SLOGAN,font=caption_font(f['size']),anchor='mm',
+         fill=rgba((198,226,253),255*f['slogan_alpha']))
+ a=f['app_alpha']
+ if a>.001:
+  text=VARIANTS[variant]['caption']
+  font=caption_font(15*S)
+  if font.getlength(text)>610*S:
+   font=caption_font(max(12,math.floor(font.size*(610*S)/font.getlength(text))))
+  # Center the icon and caption as one unit in the left footer,
+  # on the very same baseline as GS App Labs at x=808, y=493.
+  tw=font.getlength(text)/S; left=375-(36+12+tw)/2
+  paste(im,app_logo(variant),(left+18,493),36,a)
+  d.text((left+48,493),text,font=font,anchor='lm',fill=rgba((198,226,253),255*a))
 def draw(t, captions=True, variant=None):
  im=base.copy();l=Image.new('RGBA',(WW,HH));d=SD(l); appear=sm(0,1.8,t);net=sm(2.2,4,t)*(1-sm(8.35,10.05,t));end=sm(12,13.55,t);cy=250-70*sm(8.4,10.3,t)
  for x,y,r,p,v in particles:
@@ -102,15 +129,14 @@ def draw(t, captions=True, variant=None):
   sc=(.57+.43*sm(2.9+i*.22,4.05+i*.22,t))*(1-.84*collapse);x=480+(px-480)*sc;y=250+(py-250)*sc+4*math.sin(t*1.2+i*.9)*(1-collapse)
   d.line([(480,250),(x,y)],fill=rgba(col,65*a));p=(t*.66+i*.14)%1;xx=480+(x-480)*p;yy=250+(y-250)*p;d.ellipse((xx-2,yy-2,xx+2,yy+2),fill=rgba(col,235*a));r=32 if k=='hub' else 28
   d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),outline=rgba(col,38*a));d.rounded_rectangle((x-r,y-r,x+r,y+r),radius=15,fill=(16,25,48,int(240*a)),outline=rgba(col,190*a),width=2);(paste(l,blue,(x,y),r*1.35,a) if k=='opsis' else glyph(d,k,x,y,rgba(col,240*a)));txt(d,name,(x,y+r+19),'label',rgba((226,237,251),255*a))
- im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));paste(im,orb,(480,cy),sz*(1-.39*end),appear*(1-end));paste(im,app_logo(variant),(480,cy),138,end)
+ im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));paste(im,orb,(480,cy),sz*(1-.39*end),appear*(1-end));paste(im,blue,(480,cy),138,end)
  l=Image.new('RGBA',(WW,HH));d=SD(l);title=sm(9.1,10.45,t);sub=sm(10.3,11,t)*(1-sm(11.9,12.85,t));tag=sm(12.55,13.55,t)
- if title>.001:
-  if variant is None or variant=='opsis':txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*title))
-  else:fitted(d,VARIANTS[variant]['title'],(480,303),'title',820,rgba((240,247,255),255*title))
- if captions and sub>.001:
-  if variant is None:txt(d,'Desktop Customization',(480,356),'sub',rgba((190,213,239),255*sub))
-  else:fitted(d,VARIANTS[variant]['caption'],(480,356),'sub',850,rgba((190,213,239),255*sub))
- if captions and tag>.001:txt(d,'Ένα οικοσύστημα, αμέτρητες δυνατότητες',(480,356),'tag',rgba((198,226,253),255*tag))
+ if title>.001:txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*title))
+ if captions:
+  if variant is None:
+   if sub>.001:txt(d,'Desktop Customization',(480,356),'sub',rgba((190,213,239),255*sub))
+   if tag>.001:txt(d,SLOGAN,(480,356),'tag',rgba((198,226,253),255*tag))
+  else:variant_caption(im,d,t,variant)
  a=sm(12.1,13.45,t)
  if a>.001:
   paste(im,gs,(808,493),44,a);d.text((838,493),'GS App Labs',font=fonts['label'],anchor='lm',fill=rgba((205,224,245),255*a))
