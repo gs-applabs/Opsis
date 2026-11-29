@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/windows-audit.yml'
   push:
-    branches: [rc3.0-base, patch/3.0.0.3200-appearance, release/2.8.0.2510, release/3.0.0.3200-rc2-r2]
+    branches: [rc3.0-base, patch/3.0.0.3200-appearance, release/2.8.0.2510, release/3.0.0.3200-rc2-r2, fix/3.0.0.3200-post-rc2-audit]
 
 concurrency:
   group: opsis-full-audit-${{ github.ref }}
@@ -85,6 +85,12 @@ jobs:
           }
           $report = Join-Path $output 'ui-audit.md'
           if (Test-Path $report) { Get-Content $report | Out-File -Append $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+          $auditJson = Join-Path $output 'ui-audit.json'
+          if (Test-Path $auditJson) {
+            $audit = Get-Content -LiteralPath $auditJson -Raw | ConvertFrom-Json
+            foreach ($problem in $audit.problems) { Write-Host ('OPSIS_UI_PROBLEM ' + $problem) }
+            foreach ($caption in $audit.captionReview) { Write-Host ('OPSIS_UI_CAPTION_REVIEW ' + $caption) }
+          }
           $resources = Join-Path $output 'ui-resources.json'
           if (Test-Path $resources) {
             $data = Get-Content -LiteralPath $resources -Raw | ConvertFrom-Json
