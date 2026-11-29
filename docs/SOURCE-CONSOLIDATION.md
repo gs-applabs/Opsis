@@ -1115,3 +1115,6 @@ R2 production result: all nine render/verification jobs and pack job PASS. Each 
 ### Spectrum intro V2-Footer-R3 — corrected alignment
 
 Supersedes R2. Common OPSIS reveal and common slogan first; slogan shrinks vertically to exact horizontal center (x=480, y=493 at 960×540 logical scale), stays visible on GS App Labs baseline. The selected application icon/title and its individual slogan occupy the center and original caption position y=356 after the movement. New checks require identical permanent footer for every app, differing central caption, no overlap with GS App Labs, unchanged opening and original Opus packets. [R3 authoring](https://github.com/gs-applabs/Opsis/tree/150d034e72816f1f5f7e4bcfa0bec7221d000443/tools/intro), [R3 render](https://github.com/gs-applabs/Opsis/actions/runs/46224546810). R2 outputs superseded; no installer integration yet.
+
+
+R3 production result: nine render/verification jobs and pack PASS. Exact shared footer center x=480, y=493, unchanged permanent slogan across variants; selected app caption y=356, no GS App Labs overlap, original opening and 751 Opus packets retained. All nine R3 WebM, review sheets, JSON and SHA256SUMS in [ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295058684). Visual review and installer integration pending. R2 superseded.
