@@ -21,7 +21,7 @@ public static class WallpaperAddOnService
 
     public enum PackState { NotInstalled, UpdateAvailable, UpToDate }
 
-    public sealed record Status(PackState State, int InstalledCount);
+    public sealed record Status(PackState State, int InstalledCount, int RecognizedWebCount);
 
     /// <summary>Tests only: a different download folder.</summary>
     public static string? DownloadDirOverride { get; set; }
@@ -36,8 +36,13 @@ public static class WallpaperAddOnService
         int count = 0;
         try { if (Directory.Exists(pack)) count = Directory.EnumerateDirectories(pack).Take(1000).Count(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { count = 0; }
-        var state = count >= WallpaperCount ? PackState.UpToDate : count > 0 ? PackState.UpdateAvailable : PackState.NotInstalled;
-        return new Status(state, count);
+        int recognized = WallpaperGalleryCatalog.Discover(root, includeSamples: false).Count;
+        // Directory count alone is not evidence that the Gallery can use the pack.
+        // 100 animated scenes are advertised; the other payload types have separate catalogs.
+        // Even a full-looking layout does not prove receipt ownership or installed version.
+        var state = count >= WallpaperCount && recognized >= 100 ? PackState.UpToDate :
+            count > 0 || recognized > 0 ? PackState.UpdateAvailable : PackState.NotInstalled;
+        return new Status(state, count, recognized);
     }
 
     /// <summary>True only for the exact pinned asset of this repository.</summary>
