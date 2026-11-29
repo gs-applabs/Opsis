@@ -1,4 +1,4 @@
-name: Spectrum V2 Footer R3 — per-app WEBM
+name: Spectrum V2 Footer R4 — per-app WEBM
 on:
   push:
     branches: [authoring/spectrum-intro-app-variants]
@@ -32,11 +32,11 @@ jobs:
           mkdir -p output
           python tools/intro/assemble_master.py master.webm
           python tools/intro/render.py --variant "$APP" --output visual.webm
-          ffmpeg -v error -y -i visual.webm -i master.webm -map 0:v:0 -map 1:a:0 -c copy "output/Spectrum-V2-Footer-R3-$APP.webm"
-          python tools/intro/verify_variant.py "$APP" "output/Spectrum-V2-Footer-R3-$APP.webm" master.webm
+          ffmpeg -v error -y -i visual.webm -i master.webm -map 0:v:0 -map 1:a:0 -c copy "output/Spectrum-V2-Footer-R4-$APP.webm"
+          python tools/intro/verify_variant.py "$APP" "output/Spectrum-V2-Footer-R4-$APP.webm" master.webm
       - uses: actions/upload-artifact@v4
         with:
-          name: Spectrum-V2-Footer-R3-${{ matrix.app }}
+          name: Spectrum-V2-Footer-R4-${{ matrix.app }}
           path: output/
           if-no-files-found: error
   pack:
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Spectrum-V2-Footer-R3-*
+          pattern: Spectrum-V2-Footer-R4-*
           path: output
           merge-multiple: true
       - name: Verify all nine outputs
@@ -56,6 +56,6 @@ jobs:
           sha256sum *.webm > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Spectrum-V2-Footer-R3-all-apps
+          name: Spectrum-V2-Footer-R4-all-apps
           path: output/
           if-no-files-found: error
