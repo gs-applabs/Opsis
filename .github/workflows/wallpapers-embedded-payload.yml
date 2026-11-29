@@ -46,13 +46,15 @@ jobs:
           $p=Start-Process $exe -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'" /LOG="'+$log+'"') -PassThru
           $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
           $deadline=[DateTime]::UtcNow.AddMinutes(8)
+          try {
           do {
             $roots=@(Get-ChildItem -LiteralPath $temp -Directory -Force -ErrorAction SilentlyContinue)
             foreach($r in $roots){
               if($r.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
               $payload=Join-Path $r.FullName 'opsis110'
               if(!(Test-Path -LiteralPath $payload)){continue}
-              $files=@(Get-ChildItem -LiteralPath $payload -Recurse -File -Force -ErrorAction SilentlyContinue)
+              $files=[Collections.Generic.List[object]]::new()
+              try { Get-ChildItem -LiteralPath $payload -Recurse -File -Force -ErrorAction Continue 2>$null | ForEach-Object { $files.Add($_) } } catch { Write-Host ('Temporary directory changed during enumeration: '+$_.Exception.Message) }
               foreach($f in $files){
                 if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
                 $rel=[IO.Path]::GetRelativePath($payload,$f.FullName)
@@ -77,10 +79,13 @@ jobs:
           if(Test-Path $log){
             Get-Content $log | Select-String 'Process exit code|Error|Exception|Running executable|Parameters:|Installation process succeeded' | Select-Object -Last 35 | ForEach-Object {$_.Line}
           }
-          New-Item -ItemType Directory -Force recovered | Out-Null
-          robocopy $capture (Resolve-Path recovered).Path /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
-          if($LASTEXITCODE -ge 8){throw "Capture copy failed: $LASTEXITCODE"}
-          $global:LASTEXITCODE=0
+          } finally {
+            Write-Host "Preserving $($seen.Count) captured links even if installer or enumeration failed"
+            New-Item -ItemType Directory -Force recovered | Out-Null
+            robocopy $capture (Resolve-Path recovered).Path /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+            if($LASTEXITCODE -ge 8){throw "Capture copy failed: $LASTEXITCODE"}
+            $global:LASTEXITCODE=0
+          }
       - name: Verify recovered wallpaper inventory and preserve every available byte
         run: |
           $ErrorActionPreference='Stop'
