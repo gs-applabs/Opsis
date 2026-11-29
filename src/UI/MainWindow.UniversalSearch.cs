@@ -6,6 +6,7 @@ namespace MotionDesk.UI;
 public sealed partial class MainWindow
 {
     private TextBox? _universalSearch;
+    private HoverButton? _headerThemeToggle;
     private UniversalSearchField? _universalSearchField;
     private ListBox? _universalSearchResults;
     private readonly Dictionary<string, string> _visitedSearchText = new(StringComparer.Ordinal);
@@ -27,7 +28,7 @@ public sealed partial class MainWindow
     private void AttachUniversalSearch()
     {
         var wrap = new Panel { Dock = DockStyle.Right, Width = 370, BackColor = Color.Transparent };
-        var themeToggle = new HoverButton(keyboard: true)
+        var themeToggle = _headerThemeToggle = new HoverButton(keyboard: true)
         {
             Width = 40, Height = 34, Text = ThemeManager.Current.IsDark ? "☀" : "☾",
             AccessibleName = StudioText("Switch light / dark theme", "Εναλλαγή φωτεινού / σκοτεινού θέματος"),
@@ -92,6 +93,15 @@ public sealed partial class MainWindow
         _universalSearch.AccessibleName = StudioText("Search Opsis", "Αναζήτηση στο Opsis");
         _universalSearch.PlaceholderText = _universalSearch.AccessibleName + "  ·  Ctrl+K";
         var palette = CurrentSkinColors;
+        if (_headerThemeToggle is { IsDisposed: false } toggle)
+        {
+            toggle.Text = ThemeManager.Current.IsDark ? "☀" : "☾";
+            toggle.AccessibleName = StudioText("Switch light / dark theme", "Εναλλαγή φωτεινού / σκοτεινού θέματος");
+            toggle.BackColor = palette.Surface;
+            toggle.ForeColor = palette.Text;
+            toggle.HoverBackColor = UiTheme.SurfaceHover;
+            toggle.Invalidate();
+        }
         _universalSearchField.BackColor = palette.Surface;
         _universalSearch.BackColor = palette.Surface;
         _universalSearch.ForeColor = palette.Text;
