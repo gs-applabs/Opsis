@@ -482,6 +482,7 @@
   "Filter.Images": "Εικόνες (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Έκδοση {0}   •   Διαχειριστής χώρου εργασίας για Windows (.NET 11).",
   "About.WhatBrings": "Τι φέρνει η {0}",
+  "Splash.Opening": "Άνοιγμα του χώρου εργασίας…",
   "Addon.Title": "Πρόσθετο φόντων {0}",
   "Addon.Describe": "{0} φόντα: 100 κινούμενες σκηνές, Signature glass, ευρωπαϊκές πρωτεύουσες, Αρχαία Ρώμη, Water Ripples και Christmas Spectrum. Λήψη περίπου {1} MB από τα releases αυτού του repository, με έλεγχο SHA-256.",
   "Addon.StateNone": "Δεν είναι εγκατεστημένο.",

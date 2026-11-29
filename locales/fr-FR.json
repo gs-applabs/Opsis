@@ -424,6 +424,7 @@
   "Filter.Images": "Images (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Version {0}   •   Gestionnaire d'espace de travail de bureau Windows .NET 11.",
   "About.WhatBrings": "Nouveautés de la version {0}",
+  "Splash.Opening": "Ouverture de votre espace de travail…",
   "Addon.Title": "Module de fonds d'écran {0}",
   "Addon.Describe": "{0} fonds d'écran : 100 scènes animées, verre Signature, capitales européennes, Rome antique, Water Ripples et Christmas Spectrum. Téléchargement d'environ {1} Mo depuis les versions de ce dépôt, vérifié par SHA-256.",
   "Addon.StateNone": "Non installé.",

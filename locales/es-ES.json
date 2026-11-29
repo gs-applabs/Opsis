@@ -424,6 +424,7 @@
   "Filter.Images": "Imágenes (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Versión {0}   •   Administrador de espacio de trabajo de escritorio de Windows con .NET 11.",
   "About.WhatBrings": "Novedades de la versión {0}",
+  "Splash.Opening": "Abriendo tu espacio de trabajo…",
   "Addon.Title": "Complemento de fondos {0}",
   "Addon.Describe": "{0} fondos: 100 escenas animadas, cristal Signature, capitales europeas, Roma antigua, Water Ripples y Christmas Spectrum. Descarga de unos {1} MB desde las versiones de este repositorio, verificada con SHA-256.",
   "Addon.StateNone": "No instalado.",

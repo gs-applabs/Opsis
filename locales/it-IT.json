@@ -424,6 +424,7 @@
   "Filter.Images": "Immagini (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Versione {0}   •   Gestore dell'area di lavoro desktop Windows .NET 11.",
   "About.WhatBrings": "Novità della versione {0}",
+  "Splash.Opening": "Apertura dell’area di lavoro…",
   "Addon.Title": "Componente aggiuntivo sfondi {0}",
   "Addon.Describe": "{0} sfondi: 100 scene animate, vetro Signature, capitali europee, Roma antica, Water Ripples e Christmas Spectrum. Download di circa {1} MB dalle versioni di questo repository, verificato con SHA-256.",
   "Addon.StateNone": "Non installato.",

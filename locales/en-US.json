@@ -482,6 +482,7 @@
   "Filter.Images": "Images (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Version {0}   •   .NET 11 Windows desktop workspace manager.",
   "About.WhatBrings": "What {0} brings",
+  "Splash.Opening": "Opening your workspace…",
   "Addon.Title": "Wallpapers add-on {0}",
   "Addon.Describe": "{0} wallpapers: 100 animated scenes, Signature glass, European capitals, Ancient Rome, Water Ripples and Christmas Spectrum. Download of about {1} MB from the releases of this repository, verified with SHA-256.",
   "Addon.StateNone": "Not installed.",

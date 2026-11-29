@@ -424,6 +424,7 @@
   "Filter.Images": "이미지 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "버전 {0}   •   .NET 11 Windows 데스크톱 작업 영역 관리자.",
   "About.WhatBrings": "버전 {0}의 새로운 기능",
+  "Splash.Opening": "작업 영역을 여는 중…",
   "Addon.Title": "배경 화면 추가 기능 {0}",
   "Addon.Describe": "배경 화면 {0}개: 애니메이션 장면 100개, Signature 유리, 유럽 수도, 고대 로마, Water Ripples, Christmas Spectrum. 이 리포지토리의 릴리스에서 약 {1}MB를 내려받아 SHA-256으로 확인합니다.",
   "Addon.StateNone": "설치되지 않았습니다.",

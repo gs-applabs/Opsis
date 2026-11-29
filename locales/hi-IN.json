@@ -424,6 +424,7 @@
   "Filter.Images": "चित्र (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "संस्करण {0}   •   .NET 11 Windows डेस्कटॉप वर्कस्पेस मैनेजर।",
   "About.WhatBrings": "संस्करण {0} में नया",
+  "Splash.Opening": "आपका कार्यक्षेत्र खुल रहा है…",
   "Addon.Title": "वॉलपेपर ऐड-ऑन {0}",
   "Addon.Describe": "{0} वॉलपेपर: 100 एनिमेटेड दृश्य, Signature ग्लास, यूरोपीय राजधानियाँ, प्राचीन रोम, Water Ripples और Christmas Spectrum। इस रिपॉज़िटरी के रिलीज़ से लगभग {1} MB डाउनलोड, SHA-256 से सत्यापित।",
   "Addon.StateNone": "इंस्टॉल नहीं है।",

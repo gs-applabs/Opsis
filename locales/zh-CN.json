@@ -424,6 +424,7 @@
   "Filter.Images": "图像 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "版本 {0}   •   .NET 11 Windows 桌面工作区管理器。",
   "About.WhatBrings": "{0} 版新增内容",
+  "Splash.Opening": "正在打开工作区…",
   "Addon.Title": "壁纸附加包 {0}",
   "Addon.Describe": "{0} 张壁纸：100 个动画场景、Signature 玻璃、欧洲首都、古罗马、Water Ripples 和 Christmas Spectrum。从此存储库的发布页下载约 {1} MB，并用 SHA-256 验证。",
   "Addon.StateNone": "未安装。",

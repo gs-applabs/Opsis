@@ -424,6 +424,7 @@
   "Filter.Images": "画像 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "バージョン {0}   •   .NET 11 Windows デスクトップ ワークスペース マネージャー。",
   "About.WhatBrings": "バージョン {0} の新機能",
+  "Splash.Opening": "ワークスペースを開いています…",
   "Addon.Title": "壁紙アドオン {0}",
   "Addon.Describe": "壁紙 {0} 点: アニメーション シーン 100 点、Signature ガラス、ヨーロッパの首都、古代ローマ、Water Ripples、Christmas Spectrum。このリポジトリのリリースから約 {1} MB をダウンロードし、SHA-256 で検証します。",
   "Addon.StateNone": "インストールされていません。",

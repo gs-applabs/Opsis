@@ -490,38 +490,41 @@ namespace MotionDesk.Widgets
             }
         }
 
+        /// <summary>
+        /// The short splash shown while the workspace window is built (same UI thread, so it only lives for as long as that takes: no fixed wait).
+        /// It is deliberately concise - brand, version and one status line that can be read at a glance. First steps, shortcuts and the notes of the
+        /// version live in Help, F1 and About, not in a window that closes on its own.
+        /// </summary>
         private static Form CreateStartupIntro()
         {
             var form = new Form
             {
                 Text = $"Opsis - Desktop Customization {AppVersion.Label}",
                 StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.FixedToolWindow,
-                ClientSize = new Size(545, 340),
-                ShowInTaskbar = false, ControlBox = false,
-                BackColor = UiTheme.PageBackground
+                FormBorderStyle = FormBorderStyle.None,
+                AutoScaleMode = AutoScaleMode.Dpi,
+                AutoScaleDimensions = new SizeF(96, 96),
+                ClientSize = new Size(440, 150),
+                ShowInTaskbar = false, TopMost = true,
+                BackColor = UiTheme.Surface
             };
-            var brand = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = UiTheme.Surface };
-            brand.Paint += (_, e) =>
+            var card = new Panel { Dock = DockStyle.Fill };
+            card.Paint += (_, e) =>
             {
-                int iconSize = Math.Min(brand.Height - 20, brand.Width / 4);
-                if (iconSize < 16) return;
-                MotionDesk.UI.OpsisBrandMark.Draw(e.Graphics, new RectangleF(20, 10, iconSize, iconSize));
-                using var title = new Font("Segoe UI", 24, FontStyle.Bold);
+                var g = e.Graphics;
+                int iconSize = Math.Max(16, card.Height * 3 / 5);
+                int top = (card.Height - iconSize) / 2;
+                using (var border = new Pen(UiTheme.Border)) g.DrawRectangle(border, 0, 0, card.Width - 1, card.Height - 1);
+                MotionDesk.UI.OpsisBrandMark.Draw(g, new RectangleF(top, top, iconSize, iconSize));
+                using var title = new Font("Segoe UI", 20, FontStyle.Bold);
                 using var sub = new Font("Segoe UI", 10);
-                var left = 30 + iconSize;
-                TextRenderer.DrawText(e.Graphics, "OPSIS", title, new Rectangle(left, 14, Math.Max(1, brand.Width-left-12), 42),
-                    UiTheme.TextPrimary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(e.Graphics, "Desktop Customization  •  " + AppVersion.Label, sub,
-                    new Rectangle(left, 58, Math.Max(1, brand.Width-left-12), 32), UiTheme.TextSecondary,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                int left = top * 2 + iconSize, width = Math.Max(1, card.Width - left - 12), row = iconSize / 3;
+                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(g, "OPSIS", title, new Rectangle(left, top - 4, width, row + 8), UiTheme.TextPrimary, flags);
+                TextRenderer.DrawText(g, "Desktop Customization  •  " + AppVersion.Label, sub, new Rectangle(left, top + row + 6, width, row), UiTheme.TextSecondary, flags);
+                TextRenderer.DrawText(g, LocalizationManager.T("Splash.Opening"), sub, new Rectangle(left, top + row * 2 + 8, width, row), UiTheme.TextPrimary, flags);
             };
-            form.Controls.Add(new Label { Dock = DockStyle.Fill, Padding = new Padding(18),
-                Text = MainWindow.StudioText(
-                    "Opening the Opsis workspace…\n\nFind tools and settings: Ctrl+K.\nHelp for the current page or selected control: F1.\nVersion changes and plugin compatibility: About.\n\nThe tray menu also provides quick access to desktop functions.",
-                    "Άνοιγμα του χώρου εργασίας Opsis…\n\nΕύρεση εργαλείων και ρυθμίσεων: Ctrl+K.\nΒοήθεια για τη σελίδα ή το επιλεγμένο στοιχείο: F1.\nΑλλαγές έκδοσης και συμβατότητα προσθέτων: Σχετικά.\n\nΤο μενού του tray προσφέρει γρήγορη πρόσβαση στις λειτουργίες επιφάνειας εργασίας."),
-                Font = UiTheme.FontBody, ForeColor = UiTheme.TextPrimary });
-            form.Controls.Add(brand);
+            form.Controls.Add(card);
             return form;
         }
 

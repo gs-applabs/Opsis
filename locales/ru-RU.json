@@ -424,6 +424,7 @@
   "Filter.Images": "Изображения (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Версия {0}   •   Диспетчер рабочего пространства рабочего стола Windows на .NET 11.",
   "About.WhatBrings": "Что нового в версии {0}",
+  "Splash.Opening": "Открывается рабочее пространство…",
   "Addon.Title": "Дополнение с обоями {0}",
   "Addon.Describe": "{0} обоев: 100 анимированных сцен, стекло Signature, столицы Европы, Древний Рим, Water Ripples и Christmas Spectrum. Загрузка около {1} МБ из релизов этого репозитория с проверкой SHA-256.",
   "Addon.StateNone": "Не установлено.",

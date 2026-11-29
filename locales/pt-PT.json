@@ -424,6 +424,7 @@
   "Filter.Images": "Imagens (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Versão {0}   •   Gestor de área de trabalho do Windows em .NET 11.",
   "About.WhatBrings": "Novidades da versão {0}",
+  "Splash.Opening": "A abrir o seu espaço de trabalho…",
   "Addon.Title": "Extra de fundos {0}",
   "Addon.Describe": "{0} fundos: 100 cenas animadas, vidro Signature, capitais europeias, Roma Antiga, Water Ripples e Christmas Spectrum. Transferência de cerca de {1} MB das versões deste repositório, verificada com SHA-256.",
   "Addon.StateNone": "Não instalado.",

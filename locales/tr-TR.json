@@ -424,6 +424,7 @@
   "Filter.Images": "Resimler (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "Sürüm {0}   •   .NET 11 Windows masaüstü çalışma alanı yöneticisi.",
   "About.WhatBrings": "{0} sürümünde yenilikler",
+  "Splash.Opening": "Çalışma alanınız açılıyor…",
   "Addon.Title": "Duvar kâğıdı eklentisi {0}",
   "Addon.Describe": "{0} duvar kâğıdı: 100 animasyonlu sahne, Signature cam, Avrupa başkentleri, Antik Roma, Water Ripples ve Christmas Spectrum. Bu deponun sürümlerinden yaklaşık {1} MB indirme, SHA-256 ile doğrulanır.",
   "Addon.StateNone": "Yüklü değil.",

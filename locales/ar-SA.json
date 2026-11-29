@@ -424,6 +424,7 @@
   "Filter.Images": "الصور (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
   "About.VersionLine": "الإصدار {0}   •   مدير مساحة عمل سطح المكتب لنظام Windows على .NET 11.",
   "About.WhatBrings": "الجديد في الإصدار {0}",
+  "Splash.Opening": "جارٍ فتح مساحة العمل…",
   "Addon.Title": "إضافة الخلفيات {0}",
   "Addon.Describe": "{0} خلفية: 100 مشهد متحرك وزجاج Signature وعواصم أوروبية وروما القديمة وWater Ripples وChristmas Spectrum. تنزيل نحو {1} ميغابايت من إصدارات هذا المستودع مع التحقق عبر SHA-256.",
   "Addon.StateNone": "غير مثبّتة.",
