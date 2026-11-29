@@ -1,0 +1,65 @@
+name: Recover published wallpaper addon payload
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/wallpapers-addon-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch and verify published installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/gs-applabs/Opsis/releases/download/wallpapers-addon-v1.3.0
+          name=OpsisWallpapersAddOnSetup-1.3.0.exe
+          mkdir -p original recovered evidence
+          curl --fail --location --retry 3 "$base/$name" -o "original/$name"
+          curl --fail --location --retry 3 "$base/$name.sha256" -o "original/$name.sha256"
+          python - <<'PY'
+          import hashlib, pathlib, re
+          p=pathlib.Path('original/OpsisWallpapersAddOnSetup-1.3.0.exe')
+          s=p.with_name(p.name+'.sha256').read_text(encoding='utf-8-sig')
+          hashes=re.findall(r'(?i)\b[0-9a-f]{64}\b',s)
+          assert len(hashes)==1, 'Expected exactly one published SHA256'
+          with p.open('rb') as f: actual=hashlib.file_digest(f,'sha256').hexdigest()
+          assert actual==hashes[0].lower(), 'Installer SHA256 mismatch'
+          pathlib.Path('evidence/installer-sha256.txt').write_text(actual+'  '+p.name+'\n')
+          PY
+      - name: Extract without running installer
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y innoextract
+          innoextract --version
+          innoextract --list original/*.exe > evidence/installer-list.txt
+          innoextract --extract --output-dir recovered original/*.exe
+      - name: Inventory recovered payload
+        run: |
+          python - <<'PY'
+          import pathlib, hashlib, json
+          root=pathlib.Path('recovered')
+          files=[]
+          for p in sorted(root.rglob('*')):
+              assert not p.is_symlink(), f'Unexpected link {p}'
+              if p.is_file():
+                  with p.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
+                  files.append({'path':p.relative_to(root).as_posix(),'bytes':p.stat().st_size,'sha256':sha})
+          assert files, 'No payload extracted'
+          manifests=[f['path'] for f in files if f['path'].lower().endswith('/manifest.json')]
+          report={'source':'wallpapers-addon-v1.3.0','files':files,'file_count':len(files),'manifest_paths':manifests,'video_paths':[f['path'] for f in files if f['path'].lower().endswith(('.mp4','.webm'))]}
+          pathlib.Path('evidence/payload-inventory.json').write_text(json.dumps(report,indent=2))
+          print('Recovered',len(files),'files;',len(manifests),'manifest paths;',len(report['video_paths']),'videos')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wallpapers-addon-1.3.0-recovered-payload
+          path: |
+            recovered/
+            evidence/
+          if-no-files-found: error
+          retention-days: 30
