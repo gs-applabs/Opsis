@@ -26,7 +26,16 @@ public sealed partial class MainWindow
 
     private void AttachUniversalSearch()
     {
-        var wrap = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Color.Transparent };
+        var wrap = new Panel { Dock = DockStyle.Right, Width = 370, BackColor = Color.Transparent };
+        var themeToggle = new HoverButton(keyboard: true)
+        {
+            Width = 40, Height = 34, Text = ThemeManager.Current.IsDark ? "☀" : "☾",
+            AccessibleName = StudioText("Switch light / dark theme", "Εναλλαγή φωτεινού / σκοτεινού θέματος"),
+            ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
+            HoverBackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand
+        };
+        themeToggle.Click += (_, _) => ThemeManager.SetMode(ThemeManager.Current.IsDark ? "Light" : "Dark");
+        wrap.Controls.Add(themeToggle);
         var field = _universalSearchField = new UniversalSearchField(() => CurrentSkinColors);
         var input = _universalSearch = field.Input;
         wrap.Controls.Add(field);
@@ -38,7 +47,11 @@ public sealed partial class MainWindow
         {
             int inset = 8;
             int height = Math.Max(input.PreferredHeight + 10, (int)Math.Round(34d * field.DeviceDpi / 96));
-            field.SetBounds(inset, Math.Max(0, (wrap.ClientSize.Height - height) / 2), Math.Max(1, wrap.ClientSize.Width - 2 * inset), height);
+            int toggleWidth = Math.Max(40, (int)Math.Round(40d * field.DeviceDpi / 96));
+            themeToggle.SetBounds(Math.Max(inset, wrap.ClientSize.Width - inset - toggleWidth),
+                Math.Max(0, (wrap.ClientSize.Height - height) / 2), toggleWidth, height);
+            field.SetBounds(inset, Math.Max(0, (wrap.ClientSize.Height - height) / 2),
+                Math.Max(1, themeToggle.Left - 2 * inset), height);
             if (_universalSearchResults is { Visible: true } list) PositionSearchResults(list);
         }
         ArrangeField();
