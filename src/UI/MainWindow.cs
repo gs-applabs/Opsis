@@ -161,20 +161,15 @@ namespace MotionDesk.UI
             }
             if (announceUpgrade)
             {
-                Shown += (_, _) => BeginInvoke((Action)(() =>
+                // Release notes remain available in Help / History. Do not cover the
+                // startup splash or first workspace with a modal release-notes dialog.
+                Shown += (_, _) =>
                 {
                     if (IsDisposed) return;
-                    string notesKey = "VersionNotes." + currentVersion;
-                    string notes = LocalizationManager.T(notesKey);
-                    if (notes == notesKey) notes = StudioText("Release notes are available in Help → History.", "Οι αλλαγές βρίσκονται στη Βοήθεια → Ιστορικό.");
-                    string intro = StudioText($"Opsis upgraded to {currentVersion}.", $"Το Opsis αναβαθμίστηκε στην {currentVersion}.");
-                    MessageBox.Show(this, intro + Environment.NewLine + Environment.NewLine + notes,
-                        "Opsis · " + currentVersion, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    // Do not mark the update read during a background-only start.
                     var seen = AppSettings.Load();
                     seen.LastSeenAppVersion = currentVersion;
                     seen.Save();
-                }));
+                };
             }
             UiTheme.ApplyScale(appSettings.UiScalePercent);
             UiTheme.ApplyCardFontScale(appSettings.CardFontScalePercent);
@@ -2622,9 +2617,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             BuildEcosystemStudios(panel); // Shared P3/P4/P5 controls, backed by the Opsis Core contracts
             bool deskFlipGreek = LocalizationManager.CurrentLanguage == "el";
             var flipCard = AddCardSection(panel, deskFlipGreek ? "DeskFlip — Εναλλαγή παραθύρων" : "DeskFlip — Window switcher");
-            var flipPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
-            flipPicker.Items.AddRange(new object[] { "Flip 3D", "Thumbnail grid", "Compact list" });
-            flipPicker.SelectedItem = DeskFlipEngine.Style;
+            var flipPicker = new FlatComboBox { Width = 280 };
+            flipPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.Style);
             flipCard.Controls.Add(flipPicker);
             AddText(flipCard, deskFlipGreek
                 ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."
