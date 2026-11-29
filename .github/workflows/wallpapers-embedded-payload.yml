@@ -1,0 +1,118 @@
+name: Recover embedded original wallpapers before installer cleanup
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/wallpapers-embedded-payload.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Fetch verified original installers
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Force evidence,original | Out-Null
+          $inputs=@(
+            @{name='OpsisSetup.exe';tag='v2.8.0.2511';hash='ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b'},
+            @{name='OpsisWallpapersAddOnSetup-1.3.0.exe';tag='wallpapers-addon-v1.3.0';hash='f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624'}
+          )
+          foreach($i in $inputs){
+            $p=Join-Path (Resolve-Path original) $i.name
+            Invoke-WebRequest "https://github.com/gs-applabs/Opsis/releases/download/$($i.tag)/$($i.name)" -OutFile $p
+            if((Get-FileHash $p).Hash.ToLowerInvariant() -ne $i.hash){throw "Hash mismatch: $p"}
+          }
+          $root=Join-Path $env:ProgramFiles 'Opsis - Desktop Customization'
+          $p=Start-Process (Resolve-Path original/OpsisSetup.exe).Path -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none /DIR="'+$root+'"') -Wait -PassThru
+          if($p.ExitCode -ne 0 -or !(Test-Path (Join-Path $root 'Opsis.exe'))){throw 'Host installation failed'}
+      - name: Preserve embedded files on same NTFS volume while native installer extracts
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Join-Path $env:LOCALAPPDATA ('OpsisRecovery-'+[guid]::NewGuid().ToString('N'))
+          $temp=Join-Path $base 'temp'
+          $capture=Join-Path $base 'capture'
+          New-Item -ItemType Directory -Force $temp,$capture | Out-Null
+          $env:TEMP=$temp
+          $env:TMP=$temp
+          $log=Join-Path (Resolve-Path evidence) 'addon-install.log'
+          $root=Join-Path $env:ProgramFiles 'Opsis - Desktop Customization'
+          $exe=(Resolve-Path original/OpsisWallpapersAddOnSetup-1.3.0.exe).Path
+          $p=Start-Process $exe -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'" /LOG="'+$log+'"') -PassThru
+          $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          $deadline=[DateTime]::UtcNow.AddMinutes(8)
+          do {
+            $roots=@(Get-ChildItem -LiteralPath $temp -Directory -Force -ErrorAction SilentlyContinue)
+            foreach($r in $roots){
+              if($r.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
+              $payload=Join-Path $r.FullName 'opsis110'
+              if(!(Test-Path -LiteralPath $payload)){continue}
+              $files=@(Get-ChildItem -LiteralPath $payload -Recurse -File -Force -ErrorAction SilentlyContinue)
+              foreach($f in $files){
+                if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
+                $rel=[IO.Path]::GetRelativePath($payload,$f.FullName)
+                if($seen.Contains($rel)){continue}
+                $dest=Join-Path $capture $rel
+                try{
+                  [IO.Directory]::CreateDirectory((Split-Path $dest)) | Out-Null
+                  # Hardlink preserves the same file bytes even if setup deletes its temporary name.
+                  New-Item -ItemType HardLink -Path $dest -Target $f.FullName -ErrorAction Stop | Out-Null
+                  [void]$seen.Add($rel)
+                }catch{
+                  # Retry next scan; never replace a captured file with a partial copy.
+                }
+              }
+            }
+            $p.Refresh()
+            if($p.HasExited){break}
+            Start-Sleep -Milliseconds 50
+          }while([DateTime]::UtcNow -lt $deadline)
+          if(!$p.HasExited){throw 'Installer timed out'}
+          "Installer exit: $($p.ExitCode); linked files: $($seen.Count)"
+          if(Test-Path $log){
+            Get-Content $log | Select-String 'Process exit code|Error|Exception|Running executable|Parameters:|Installation process succeeded' | Select-Object -Last 35 | ForEach-Object {$_.Line}
+          }
+          New-Item -ItemType Directory -Force recovered | Out-Null
+          robocopy $capture (Resolve-Path recovered).Path /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+          if($LASTEXITCODE -ge 8){throw "Capture copy failed: $LASTEXITCODE"}
+          $global:LASTEXITCODE=0
+      - name: Verify recovered wallpaper inventory and preserve every available byte
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=(Resolve-Path recovered).Path
+          $inventory=@(Get-ChildItem $root -Recurse -File -Force | ForEach-Object {
+            [pscustomobject]@{path=[IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()}
+          })
+          $inventory | ConvertTo-Json -Depth 4 | Set-Content evidence/payload-inventory.json
+          $themes=@(Get-ChildItem $root -Recurse -Filter opsis-wallpaper.json -File | ForEach-Object {
+            $m=Get-Content $_.FullName -Raw | ConvertFrom-Json
+            $poster=@(Get-ChildItem $_.DirectoryName -File -Filter 'poster.*' | Where-Object Length -gt 0)
+            [pscustomobject]@{path=[IO.Path]::GetRelativePath($root,$_.DirectoryName);id=$m.wallpaperId;collection=$m.collection;index=(Test-Path (Join-Path $_.DirectoryName 'index.html'));poster=($poster.Count -gt 0)}
+          })
+          $themes | ConvertTo-Json -Depth 4 | Set-Content evidence/theme-inventory.json
+          $videos=@($inventory | Where-Object path -match '\.(mp4|webm)$')
+          $videos | Format-Table path,bytes
+          $dups=@($themes | Where-Object id | Group-Object id | Where-Object Count -gt 1)
+          $bad=@($themes | Where-Object {!$_.id -or !$_.index -or !$_.poster})
+          "Recovered $($inventory.Count) files, $($themes.Count) manifests, $($videos.Count) videos, $($dups.Count) duplicate IDs, $($bad.Count) incomplete themes"
+          [pscustomobject]@{files=$inventory.Count;themes=$themes.Count;videos=$videos.Count;duplicates=$dups.Count;incomplete=$bad.Count} | ConvertTo-Json | Set-Content evidence/summary.json
+          if($themes.Count -lt 100 -or $videos.Count -lt 2 -or $dups.Count -gt 0 -or $bad.Count -gt 0){throw 'Recovery is partial; preserve captured bytes but do not mark complete'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-wallpaper-recovered-bytes
+          path: recovered/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-wallpaper-recovery-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 90
