@@ -93,6 +93,7 @@ public sealed class StartStudioForm : Form
         _toolbar.AutoScroll = true;
         Controls.Add(_toolbar);
         Controls.Add(_info);
+        LoadSavedPresentation();
         _pinnedOnly.CheckedChanged += (_, _) => RefreshResults();
         _pinButton.Click += (_, _) => TogglePinned();
         _refreshButton.Click += async (_, _) => await LoadShortcutsAsync();
@@ -129,6 +130,12 @@ public sealed class StartStudioForm : Form
             _scanning = false;
             if (!IsDisposed && !Disposing) _refreshButton.Enabled = _pinButton.Enabled = true;
         }
+        RefreshResults();
+    }
+
+    // Presentation is local, bounded settings I/O; it must not wait on Start Menu scanning.
+    private void LoadSavedPresentation()
+    {
         try
         {
             var preferences = StartStudioPreferences.Read();
@@ -143,7 +150,15 @@ public sealed class StartStudioForm : Form
             }
             finally { _loadingPresentation = false; }
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Start Studio saved shortcuts", MessageBoxButtons.OK, MessageBoxIcon.Warning); _pinned.Clear(); }
+        catch (Exception ex)
+        {
+            // Fail visibly without blocking constructor or replacing unreadable settings.
+            _info.Text = "Start Studio saved shortcuts: " + ex.Message;
+            _pinOrder.Clear(); _pinned.Clear();
+            _layoutStyle.SelectedItem = "List";
+            _groupByFolder.Checked = true;
+            _startStyle.SelectedItem = "Opsis Glass";
+        }
         ApplyPresentation();
         RefreshResults();
     }
