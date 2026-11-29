@@ -24,9 +24,6 @@
 #if !FileExists(PublishDir + "\assets\intro\intro.js")
   #error Required OPSIS intro asset missing: intro.js
 #endif
-#if !FileExists(PublishDir + "\assets\intro\caption-plate.png")
-  #error Required OPSIS intro asset missing: caption-plate.png
-#endif
 #if !FileExists(PublishDir + "\assets\intro\poster-clean.png")
   #error Required OPSIS intro asset missing: poster-clean.png
 #endif
