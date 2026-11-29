@@ -89,14 +89,23 @@ public static class WallpaperAddOnService
     }
 
     /// <summary>Verifies the package through a handle nobody else may write to, then starts its wizard (UAC is asked by the installer itself).</summary>
-    public static void Launch(string path)
+    public static async Task<int> LaunchAndWaitAsync(string path)
     {
-        using var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using (var sha = SHA256.Create())
+        // Hashing a 213 MB installer must not block the UI thread. Keep the
+        // verified handle open through process creation; release it before waiting.
+        using var process = await Task.Run(() =>
         {
-            if (!string.Equals(Convert.ToHexString(sha.ComputeHash(locked)), ExpectedSha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("hash-mismatch");
-        }
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! });
+            using var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (locked.Length != ExpectedBytes) throw new InvalidDataException("unexpected-size");
+            using var sha = SHA256.Create();
+            if (!string.Equals(Convert.ToHexString(sha.ComputeHash(locked)), ExpectedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("hash-mismatch");
+            return Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! })
+                ?? throw new InvalidOperationException("Installer did not return a process.");
+        });
+        // The installer owns its wizard and rollback; never kill it to cancel a download.
+        await process.WaitForExitAsync();
+        return process.ExitCode;
     }
 
     private static bool FileMatches(string path)
