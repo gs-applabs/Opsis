@@ -187,6 +187,28 @@ public sealed partial class MainWindow
             ["Automation"] = "profiles automation triggers προφίλ αυτοματισμός",
             ["Personalization"] = "lockscreen cursors εξατομίκευση κλείδωμα δρομέας"
         };
+        string[] categoryTerms =
+        [
+            "appearance windows shell start studio explorer designer taskbar deskflip windhawk έναρξη σχεδιαστής εμφάνιση",
+            "modules mods windhawk rainmeter native capabilities plugin λειτουργίες πρόσθετα δυνατότητες",
+            "gallery recovery safety backup restore windows updates συλλογή ανάκτηση αντίγραφα",
+            "icon atlas folder colors icons εικονίδια φάκελοι χρώμα φακέλων",
+            "explorer taskbar hot corners presets mouse effects screensaver γραμμή εργασιών γωνίες προφίλ προφύλαξη",
+            "cursors sounds δείκτης δρομείς ήχοι",
+            "lock screen background κλείδωμα οθόνη κλειδώματος"
+        ];
+        var categories = PersonalizationCategoryNames();
+        for (int i = 0; i < categories.Length; i++)
+        {
+            int index = i;
+            string query = _universalSearch?.Text ?? "";
+            yield return new SearchDestination(categories[index], categories[index] + " " + categoryTerms[index], () =>
+            {
+                _personalizationCategory = index;
+                NavigateTo("Personalization");
+                PageSearch.Reveal(_content, query);
+            });
+        }
         foreach (var (key, button) in _navButtons)
         {
             string header = button.AccessibleName ?? button.Text;
