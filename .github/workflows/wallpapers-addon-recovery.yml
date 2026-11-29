@@ -8,58 +8,84 @@ permissions:
   contents: read
 jobs:
   recover:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
     steps:
-      - name: Fetch and verify published installer
-        shell: bash
+      - name: Fetch and verify published installers
         run: |
-          set -euo pipefail
-          base=https://github.com/gs-applabs/Opsis/releases/download/wallpapers-addon-v1.3.0
-          name=OpsisWallpapersAddOnSetup-1.3.0.exe
-          mkdir -p original recovered evidence
-          curl --fail --location --retry 3 "$base/$name" -o "original/$name"
-          curl --fail --location --retry 3 "$base/$name.sha256" -o "original/$name.sha256"
-          python - <<'PY'
-          import hashlib, pathlib, re
-          p=pathlib.Path('original/OpsisWallpapersAddOnSetup-1.3.0.exe')
-          s=p.with_name(p.name+'.sha256').read_text(encoding='utf-8-sig')
-          hashes=re.findall(r'(?i)\b[0-9a-f]{64}\b',s)
-          assert len(hashes)==1, 'Expected exactly one published SHA256'
-          with p.open('rb') as f: actual=hashlib.file_digest(f,'sha256').hexdigest()
-          assert actual==hashes[0].lower(), 'Installer SHA256 mismatch'
-          pathlib.Path('evidence/installer-sha256.txt').write_text(actual+'  '+p.name+'\n')
-          PY
-      - name: Extract without running installer
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force original,evidence,recovered | Out-Null
+          $files = @(
+            @{ name='OpsisWallpapersAddOnSetup-1.3.0.exe'; tag='wallpapers-addon-v1.3.0'; hash='f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624' },
+            @{ name='OpsisSetup.exe'; tag='v2.8.0.2511'; hash='ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b' }
+          )
+          foreach ($f in $files) {
+            $dest = Join-Path (Resolve-Path original) $f.name
+            Invoke-WebRequest "https://github.com/gs-applabs/Opsis/releases/download/$($f.tag)/$($f.name)" -OutFile $dest
+            $actual = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $f.hash) { throw "Hash mismatch: $($f.name)" }
+            "$actual  $($f.name)" | Add-Content evidence/installer-sha256.txt
+          }
+      - name: Recover data using native Inno installer in disposable VM
         run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y innoextract
-          innoextract --version
-          innoextract --list original/*.exe > evidence/installer-list.txt
-          innoextract --extract --output-dir recovered original/*.exe
-      - name: Inventory recovered payload
-        run: |
-          python - <<'PY'
-          import pathlib, hashlib, json
-          root=pathlib.Path('recovered')
-          files=[]
-          for p in sorted(root.rglob('*')):
-              assert not p.is_symlink(), f'Unexpected link {p}'
-              if p.is_file():
-                  with p.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-                  files.append({'path':p.relative_to(root).as_posix(),'bytes':p.stat().st_size,'sha256':sha})
-          assert files, 'No payload extracted'
-          manifests=[f['path'] for f in files if f['path'].lower().endswith('/manifest.json')]
-          report={'source':'wallpapers-addon-v1.3.0','files':files,'file_count':len(files),'manifest_paths':manifests,'video_paths':[f['path'] for f in files if f['path'].lower().endswith(('.mp4','.webm'))]}
-          pathlib.Path('evidence/payload-inventory.json').write_text(json.dumps(report,indent=2))
-          print('Recovered',len(files),'files;',len(manifests),'manifest paths;',len(report['video_paths']),'videos')
-          PY
-      - uses: actions/upload-artifact@v4
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:RUNNER_TEMP 'Opsis-Recovery'
+          $evidence = (Resolve-Path evidence).Path
+          $recovered = (Resolve-Path recovered).Path
+          function Run-Setup([string]$file,[string]$log,[string]$extra='') {
+            $args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $target + '" /LOG="' + (Join-Path $evidence $log) + '" ' + $extra
+            $p = Start-Process -FilePath $file -ArgumentList $args -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode): $file" }
+          }
+          function Inventory {
+            $result = @{}
+            Get-ChildItem -LiteralPath $target -Recurse -File -Force | ForEach-Object {
+              if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected reparse point: $_" }
+              $rel = [IO.Path]::GetRelativePath($target,$_.FullName).Replace('\','/')
+              $result[$rel] = @{sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant();bytes=$_.Length}
+            }
+            return $result
+          }
+          Run-Setup (Resolve-Path original/OpsisSetup.exe).Path 'host-install.log' '/DEPS=none'
+          if (!(Test-Path (Join-Path $target 'Opsis.exe'))) { throw 'Real host installation missing' }
+          $before = Inventory
+          $before | ConvertTo-Json -Depth 4 | Set-Content evidence/host-baseline.json
+          Run-Setup (Resolve-Path original/OpsisWallpapersAddOnSetup-1.3.0.exe).Path 'addon-install.log'
+          $after = Inventory
+          $delta = @()
+          foreach ($rel in ($after.Keys | Sort-Object)) {
+            if ($before.ContainsKey($rel) -and $before[$rel].sha256 -eq $after[$rel].sha256) { continue }
+            $kind = if ($before.ContainsKey($rel)) {'changed'} else {'added'}
+            $delta += [pscustomobject]@{path=$rel;kind=$kind;sha256=$after[$rel].sha256;bytes=$after[$rel].bytes}
+            if ($rel -match '(^|/)unins\d+\.(exe|dat|msg)$') { continue }
+            $dest = Join-Path $recovered $rel
+            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $target $rel) -Destination $dest
+            if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $after[$rel].sha256) { throw "Copy hash mismatch: $rel" }
+          }
+          $removed = @($before.Keys | Where-Object { !$after.ContainsKey($_) })
+          $videos = @($delta | Where-Object { $_.path -match '\.(mp4|webm)$' })
+          $themes = @(Get-ChildItem recovered -Recurse -Filter index.html -File)
+          [pscustomobject]@{source='wallpapers-addon-v1.3.0';host='v2.8.0.2511';files=$delta;removedHostFiles=$removed;themeIndexCount=$themes.Count;videos=$videos} | ConvertTo-Json -Depth 6 | Set-Content evidence/payload-inventory.json
+          if ($delta.Count -eq 0 -or $themes.Count -lt 100 -or $videos.Count -lt 2) { throw 'Incomplete addon recovery; inspect install log and inventory' }
+          if ($removed.Count -gt 0) { throw 'Addon removed pre-existing host files' }
+          "Recovered $($delta.Count) changed/added files, $($themes.Count) theme indexes and $($videos.Count) videos."
+      - name: Upload diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpapers-addon-recovery-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload verified recovered payload
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: wallpapers-addon-1.3.0-recovered-payload
-          path: |
-            recovered/
-            evidence/
+          path: recovered/
           if-no-files-found: error
           retention-days: 30
