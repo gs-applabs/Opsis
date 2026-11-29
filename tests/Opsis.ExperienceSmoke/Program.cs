@@ -948,7 +948,28 @@ try
             var partial = WallpaperAddOnService.ReadStatus(addonTestRoot);
             Check(partial.State == WallpaperAddOnService.PackState.UpdateAvailable && partial.InstalledCount == 40, "add-on: an older pack is reported as update available");
             for (int i = 40; i < WallpaperAddOnService.WallpaperCount; i++) Directory.CreateDirectory(Path.Combine(packRoot, "old-" + i));
-            Check(WallpaperAddOnService.ReadStatus(addonTestRoot).State == WallpaperAddOnService.PackState.UpToDate, "add-on: the full pack is up to date");
+            var emptyPack = WallpaperAddOnService.ReadStatus(addonTestRoot);
+            Check(emptyPack.State == WallpaperAddOnService.PackState.UpdateAvailable && emptyPack.RecognizedWebCount == 0,
+                "add-on: 112 empty folders must not be reported as a usable full pack");
+            for (int i = 0; i < 100; i++)
+            {
+                var scene = Path.Combine(packRoot, "old-" + i);
+                File.WriteAllText(Path.Combine(scene, "index.html"), "<!doctype html><title>fixture</title>");
+                File.WriteAllText(Path.Combine(scene, "opsis-wallpaper.json"), JsonSerializer.Serialize(new
+                {
+                    WallpaperId = "fixture-" + i, Name = "Fixture " + i,
+                    Category = "Abstract", Collection = "OPSIS 100 3D Wallpapers"
+                }));
+                using var poster = new System.Drawing.Bitmap(8, 8);
+                poster.Save(Path.Combine(scene, "poster.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            var populated = WallpaperAddOnService.ReadStatus(addonTestRoot);
+            Check(populated.State == WallpaperAddOnService.PackState.UpToDate && populated.RecognizedWebCount == 100,
+                "add-on: full-looking layout has 100 distinct manifest-backed web scenes");
+            File.Delete(Path.Combine(packRoot, "old-0", "opsis-wallpaper.json"));
+            var damaged = WallpaperAddOnService.ReadStatus(addonTestRoot);
+            Check(damaged.State == WallpaperAddOnService.PackState.UpdateAvailable && damaged.RecognizedWebCount == 99,
+                "add-on: a missing manifest makes the full-looking pack incomplete");
         }
         finally { try { Directory.Delete(addonTestRoot, true); } catch (IOException) { } }
         Check(WallpaperAddOnService.IsTrustedUrl(WallpaperAddOnService.DownloadUrl) &&
