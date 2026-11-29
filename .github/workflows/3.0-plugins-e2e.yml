@@ -87,6 +87,9 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # --ignore-scripts keeps third-party lifecycle scripts off; only Electron's own binary download is run, which the player tests need
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Preserve plugin ABI findings

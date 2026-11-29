@@ -25,7 +25,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -eq 'release/3.0.0.3200-rc2-r2') { $env:OPSIS_RC_VALIDATION = 'RC2' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','integration/3.0-claude-r2')) { $env:OPSIS_RC_VALIDATION = 'RC2' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore Opsis.csproj --disable-parallel
