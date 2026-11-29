@@ -107,6 +107,11 @@ internal static class Program
                 StartStudioPreferences.SetDisplay(startBefore.DisplayStyle, startBefore.GroupByFolder);
                 StartStudioPreferences.SetStartButton(startBefore.StartButtonStyle);
             }
+            // Exercise the real Studio sidebar, not the hidden compatibility NavButton map.
+            var skinFixture = AppSettings.Load();
+            skinFixture.MainWindowSkin = "Studio";
+            skinFixture.WindowSkinRevision = 1;
+            skinFixture.Save();
             // Exercise every registered sidebar navigation button, capture the
             // real main window and record layout/scroll properties for each page.
             using (var shell = new MainWindow())
@@ -122,6 +127,9 @@ internal static class Program
                 var binding = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
                 var navButtons = typeof(MainWindow).GetField("_navButtons", binding)?.GetValue(shell) as System.Collections.IDictionary
                     ?? throw new InvalidOperationException("sidebar button map missing");
+                var studioLinks = typeof(MainWindow).GetField("_studioLinks", binding)?.GetValue(shell) as System.Collections.IDictionary
+                    ?? throw new InvalidOperationException("Studio navigation link map missing");
+                Verify(studioLinks.Count == navButtons.Count, "Studio exposes all registered pages");
                 var content = typeof(MainWindow).GetField("_content", binding)?.GetValue(shell) as Control
                     ?? throw new InvalidOperationException("page content host missing");
                 var currentKey = typeof(MainWindow).GetField("_currentPageKey", binding)
@@ -133,10 +141,10 @@ internal static class Program
                     try
                     {
                     var elapsed = Stopwatch.StartNew();
-                    Verify(navButtons[key] is Control { Visible: true, Enabled: true }, "visible enabled sidebar button: " + key);
-                    var navButton = (Control)navButtons[key]!;
+                    Verify(studioLinks[key] is Button { Visible: true, Enabled: true }, "visible enabled Studio sidebar button: " + key);
+                    var navButton = (Button)studioLinks[key]!;
                     if (navButton.Parent is ScrollableControl navScroll) navScroll.ScrollControlIntoView(navButton);
-                    shell.NavigateTo(key); // executes the same NavButton.Click delegate as a mouse click
+                    navButton.PerformClick(); // click the actual displayed Studio link
                     for (int tick = 0; tick < 6; tick++)
                     {
                         Application.DoEvents();
@@ -166,10 +174,17 @@ internal static class Program
                 }
                 File.WriteAllText(Path.Combine(output, "sidebar-pages.json"), JsonSerializer.Serialize(new { requiredPages, actualPages = pageKeys, measurements = pageTimings, failures = pageFailures }, new JsonSerializerOptions { WriteIndented = true }));
                 Verify(pageFailures.Count == 0, "all sidebar pages load without failures: " + string.Join("; ", pageFailures));
+                // Classic owns the animated collapsing sidebar. Switch the real shell explicitly.
+                var setSkin = typeof(MainWindow).GetMethod("SetWindowSkin", binding)
+                    ?? throw new InvalidOperationException("Skin switch method missing");
+                setSkin.Invoke(shell, new[] { Enum.Parse(setSkin.GetParameters()[0].ParameterType, "Classic") });
+                for (int tick = 0; tick < 45; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(12); }
+                Verify(navButtons.Values.Cast<Control>().All(c => c.Visible && c.Enabled), "Classic sidebar buttons visible after skin switch");
                 // Validate the sidebar width animation and scroll container in the real shell.
                 var navField = typeof(MainWindow).GetField("_nav",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 var navPanel = navField?.GetValue(shell) as FlowLayoutPanel;
+                Verify(navPanel is { Visible: true }, "Classic sidebar scroll container visible");
                 if (navPanel != null)
                 {
                     Verify(navPanel.ClientSize.Width > 30, "sidebar navigation occupies usable width");
@@ -178,6 +193,7 @@ internal static class Program
                     var sidebarPanel = sideField?.GetValue(shell) as Panel;
                     var toggle = typeof(MainWindow).GetMethod("ToggleSidebarCollapsed",
                         System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    Verify(sidebarPanel != null && toggle != null, "Classic collapse controls exist");
                     if (sidebarPanel != null && toggle != null)
                     {
                         var beforeWidth = sidebarPanel.Width;
