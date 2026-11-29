@@ -31,6 +31,13 @@ class RecoveryStageTests(unittest.TestCase):
         self.assertEqual((self.dst/"payload/example/loop.webm").read_bytes(),(p/"loop.webm").read_bytes())
         self.assertFalse((self.dst/"payload/helper.ps1").exists())
         self.assertEqual(len(json.loads((self.dst/"inventory.json").read_text())["files"]),4)
+    def test_inno_scratch_preserved_but_not_installed(self):
+        p=self.theme()
+        (p/"is-AR16BPHMNQ.tmp").write_bytes(b"fixture scratch")
+        self.assertEqual(stage.stage(self.src,self.dst,1,1),(1,4,1))
+        self.assertTrue((p/"is-AR16BPHMNQ.tmp").exists())
+        self.assertFalse((self.dst/"payload/example/is-AR16BPHMNQ.tmp").exists())
+        self.assertEqual(len(json.loads((self.dst/"inventory.json").read_text())["excludedInnoScratch"]),1)
     def test_partial_refused(self):
         self.theme()
         with self.assertRaises(ValueError): stage.stage(self.src,self.dst)
