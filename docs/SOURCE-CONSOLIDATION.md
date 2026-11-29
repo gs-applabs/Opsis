@@ -1118,3 +1118,8 @@ Supersedes R2. Common OPSIS reveal and common slogan first; slogan shrinks verti
 
 
 R3 production result: nine render/verification jobs and pack PASS. Exact shared footer center x=480, y=493, unchanged permanent slogan across variants; selected app caption y=356, no GS App Labs overlap, original opening and 751 Opus packets retained. All nine R3 WebM, review sheets, JSON and SHA256SUMS in [ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295058684). Visual review and installer integration pending. R2 superseded.
+
+
+### Spectrum intro V2-Footer-R4 — direct target-icon transition
+
+Supersedes R3. At 12–13.55s, the hero smoothly shrinks and blends directly from Spectrum into the target's official icon. No intermediate OPSIS official icon in other variants. In the orbit OPSIS uses the same line-glyph style as all other nodes. R3 footer alignment and app-specific central caption unchanged. New tests inspect actual renderer calls, intermediate frames and exact two-source blend, not merely endpoint metadata. [R4 authoring](https://github.com/gs-applabs/Opsis/tree/d504ca934895864ebf3038ae00717dfdc5a919dd/tools/intro), [R4 render](https://github.com/gs-applabs/Opsis/actions/runs/46225284289). Installer integration and visual approval pending.

@@ -71,6 +71,16 @@ def glyph(d,k,x,y,c):
  if k=='hub':
   for a,b in [(0,-16),(15,-5),(9,14),(-10,14),(-15,-5)]:ln([(0,0),(a,b)]);el(a,b,3,True)
   el(0,0,6,True)
+ elif k=='opsis':
+  # Monochrome orbital glyph: same stroke, size and color as every other node.
+  el(0,0,13)
+  for angle in (-math.pi/3,math.pi/3):
+   pts=[]
+   for i in range(65):
+    a=i*math.tau/64;u=17*math.cos(a);v=6*math.sin(a)
+    pts.append((u*math.cos(angle)-v*math.sin(angle),u*math.sin(angle)+v*math.cos(angle)))
+   ln(pts)
+  el(0,0,3,True)
  elif k=='time':
   ln([(-18,10),(18,10)]);ln([(-16,-1),(-6,-1),(-6,-13),(6,-13),(6,2),(16,2)])
   for a in [-15,-5,5,15]:el(a,10,2,True)
@@ -88,6 +98,32 @@ def paste(im,obj,center,size,a):
  sz=max(1,int(size*S));o=obj.resize((sz,sz),Image.Resampling.LANCZOS)
  if a<.999:o.putalpha(o.getchannel('A').point(lambda v:int(v*a)))
  im.alpha_composite(o,(round(center[0]*S-sz/2),round(center[1]*S-sz/2)))
+def hero_transition(t):
+ return sm(12,13.55,t)
+def draw_hero(im,variant,center,size,appear,end):
+ # The immutable legacy authoring mode remains unchanged. Every selected
+ # variant transitions straight from Spectrum to its own official icon.
+ if variant is None:
+  paste(im,orb,center,size*(1-.39*end),appear*(1-end))
+  paste(im,blue,center,138,end)
+  return
+ if end<=0:
+  paste(im,orb,center,size,appear)
+  return
+ if end>=1:
+  paste(im,app_logo(variant),center,138,1)
+  return
+ # Blend complete composited patches rather than stacked translucent overlays.
+ # This avoids the dark dip from double alpha attenuation.
+ cx,cy=round(center[0]*S),round(center[1]*S)
+ radius=math.ceil(max(size,138)*S/2)+4
+ box=(cx-radius,cy-radius,cx+radius,cy+radius)
+ src=im.crop(box);dst=src.copy()
+ local=(radius/S,radius/S)
+ scale=size+(138-size)*end
+ paste(src,orb,local,scale,appear)
+ paste(dst,app_logo(variant),local,scale,1)
+ im.paste(Image.blend(src,dst,end),(box[0],box[1]))
 SLOGAN='Ένα οικοσύστημα, αμέτρητες δυνατότητες'
 @lru_cache(maxsize=64)
 def caption_font(size):
@@ -108,7 +144,7 @@ def variant_caption(d,t,variant):
   fitted(d,VARIANTS[variant]['caption'],(W/2,356),'sub',850,
          rgba((190,213,239),255*f['app_alpha']))
 def draw(t, captions=True, variant=None):
- im=base.copy();l=Image.new('RGBA',(WW,HH));d=SD(l); appear=sm(0,1.8,t);net=sm(2.2,4,t)*(1-sm(8.35,10.05,t));end=sm(12,13.55,t);cy=250-70*sm(8.4,10.3,t)
+ im=base.copy();l=Image.new('RGBA',(WW,HH));d=SD(l); appear=sm(0,1.8,t);net=sm(2.2,4,t)*(1-sm(8.35,10.05,t));end=hero_transition(t);cy=250-70*sm(8.4,10.3,t)
  for x,y,r,p,v in particles:
   x=(x*W+(4+v*12)*t)%W;y*=H;r=.4+r*1.1;d.ellipse((x-r,y-r,x+r,y+r),fill=(124,164,239,int((25+25*math.sin(p*6.28+t*.9))*(1-.65*end))))
  for k,col in enumerate([(99,95,250),(80,204,240),(174,89,243)]):
@@ -120,16 +156,12 @@ def draw(t, captions=True, variant=None):
   if a<.005:continue
   sc=(.57+.43*sm(2.9+i*.22,4.05+i*.22,t))*(1-.84*collapse);x=480+(px-480)*sc;y=250+(py-250)*sc+4*math.sin(t*1.2+i*.9)*(1-collapse)
   d.line([(480,250),(x,y)],fill=rgba(col,65*a));p=(t*.66+i*.14)%1;xx=480+(x-480)*p;yy=250+(y-250)*p;d.ellipse((xx-2,yy-2,xx+2,yy+2),fill=rgba(col,235*a));r=32 if k=='hub' else 28
-  d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),outline=rgba(col,38*a));d.rounded_rectangle((x-r,y-r,x+r,y+r),radius=15,fill=(16,25,48,int(240*a)),outline=rgba(col,190*a),width=2);(paste(l,blue,(x,y),r*1.35,a) if k=='opsis' else glyph(d,k,x,y,rgba(col,240*a)));txt(d,name,(x,y+r+19),'label',rgba((226,237,251),255*a))
- im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));paste(im,orb,(480,cy),sz*(1-.39*end),appear*(1-end));paste(im,blue,(480,cy),138,end if variant is None else end*(1-footer_state(t)['app_alpha']))
- if variant is not None:
-  paste(im,app_logo(variant),(480,cy),138,footer_state(t)['app_alpha'])
+  d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),outline=rgba(col,38*a));d.rounded_rectangle((x-r,y-r,x+r,y+r),radius=15,fill=(16,25,48,int(240*a)),outline=rgba(col,190*a),width=2);glyph(d,k,x,y,rgba(col,240*a));txt(d,name,(x,y+r+19),'label',rgba((226,237,251),255*a))
+ im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));draw_hero(im,variant,(480,cy),sz,appear,end)
  l=Image.new('RGBA',(WW,HH));d=SD(l);title=sm(9.1,10.45,t);sub=sm(10.3,11,t)*(1-sm(11.9,12.85,t));tag=sm(12.55,13.55,t)
- reveal=footer_state(t)['app_alpha'] if variant is not None else 0
+ reveal=footer_state(t)['app_alpha'] if variant not in (None,'opsis') else 0
  if title*(1-reveal)>.001:txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*title*(1-reveal)))
- if reveal>.001:
-  if variant=='opsis':txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*reveal))
-  else:fitted(d,VARIANTS[variant]['title'],(480,303),'title',820,rgba((240,247,255),255*reveal))
+ if reveal>.001:fitted(d,VARIANTS[variant]['title'],(480,303),'title',820,rgba((240,247,255),255*reveal))
  if captions:
   if variant is None:
    if sub>.001:txt(d,'Desktop Customization',(480,356),'sub',rgba((190,213,239),255*sub))
@@ -141,7 +173,7 @@ def draw(t, captions=True, variant=None):
  return Image.alpha_composite(im,l).convert('RGB')
 def export_icons(out):
  out.mkdir(parents=True,exist_ok=True)
- for name,key,col in apps:
+ for name,key,col in apps+[('OPSIS','opsis',(116,207,255))]:
   im=Image.new('RGBA',(128,128));d=SD(im)
   d.rounded_rectangle((4,4,60,60),radius=15,fill=(16,25,48,240),outline=rgba(col,190),width=2)
   glyph(d,key,32,32,rgba(col,240));im.save(out/f'{key}.png')

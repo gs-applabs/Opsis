@@ -119,7 +119,7 @@
       }
     }
   ],
-  "revision": "V2-Footer-R3",
+  "revision": "V2-Footer-R4",
   "ending": {
     "title": "OPSIS",
     "final_title": "selected application",
@@ -145,6 +145,16 @@
       960,
       540
     ],
-    "duration": 15
-  }
+    "duration": 15,
+    "hero_transition": [
+      12,
+      13.55
+    ],
+    "hero_sources": [
+      "Spectrum",
+      "selected application official icon"
+    ],
+    "intermediate_opsis_icon": false
+  },
+  "orbit_icon_style": "uniform monochrome vector glyphs including OPSIS"
 }
