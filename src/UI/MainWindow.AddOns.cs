@@ -31,12 +31,13 @@ public sealed partial class MainWindow
         AddText(panel, string.Format(T("Addon.Title"), WallpaperAddOnService.Version));
         AddText(panel, string.Format(T("Addon.Describe"), WallpaperAddOnService.WallpaperCount, (WallpaperAddOnService.ExpectedBytes + 524288) / 1048576));
         var status = WallpaperAddOnService.ReadStatus();
-        var state = AddText(panel, status.State switch
-        {
-            WallpaperAddOnService.PackState.UpToDate => string.Format(T("Addon.StateOk"), status.InstalledCount),
-            WallpaperAddOnService.PackState.UpdateAvailable => string.Format(T("Addon.StatePartial"), status.InstalledCount) + "\n" + T("Addon.UpgradeNote"),
-            _ => T("Addon.StateNone")
-        });
+        string DescribePack(WallpaperAddOnService.Status value) => value.State == WallpaperAddOnService.PackState.NotInstalled
+            ? T("Addon.StateNone")
+            : StudioText("Pack folders: ", "Φάκελοι πακέτου: ") + value.InstalledCount +
+              StudioText(" · Recognized web scenes: ", " · Αναγνωρισμένες web σκηνές: ") + value.RecognizedWebCount +
+              Environment.NewLine + StudioText("Installed version and transaction receipt have not been verified.",
+                  "Η εγκατεστημένη έκδοση και το αρχείο συναλλαγής δεν έχουν επαληθευτεί.");
+        var state = AddText(panel, DescribePack(status));
         state.Name = "addon-wallpapers-state";
         var install = AddButton(panel, T("Addon.Button"), (_, _) => { });
         install.Name = "addon-wallpapers-install";
@@ -73,12 +74,13 @@ public sealed partial class MainWindow
                 if (IsDisposed || Disposing) return;
                 if (exitCode != 0)
                     throw new InvalidOperationException(StudioText("Installer exit code: ", "Κωδικός εξόδου εγκαταστάτη: ") + exitCode);
-                int recognized = await Task.Run(() => WallpaperGalleryCatalog.Discover().Count);
+                var refreshed = await Task.Run(() => WallpaperAddOnService.ReadStatus());
                 if (IsDisposed || Disposing) return;
-                string result = StudioText("Installer exited successfully. Recognized web wallpapers (including built-in): ",
-                    "Ο εγκαταστάτης ολοκληρώθηκε. Αναγνωρισμένα web φόντα (μαζί με τα ενσωματωμένα): ") + recognized;
+                string result = StudioText("Installer exited with code 0.", "Ο εγκαταστάτης τερμάτισε με κωδικό 0.") +
+                    Environment.NewLine + DescribePack(refreshed);
                 _statusLabel.Text = result;
                 if (!state.IsDisposed) state.Text = result;
+                if (!install.IsDisposed) install.Visible = refreshed.State != WallpaperAddOnService.PackState.UpToDate;
                 // If the user navigated to Gallery while the wizard was open,
                 // rebuild that page once to discover newly installed files.
                 if (_currentPageKey == "Wallpaper")
