@@ -119,9 +119,10 @@
       }
     }
   ],
-  "revision": "V2-Footer-R2",
+  "revision": "V2-Footer-R3",
   "ending": {
     "title": "OPSIS",
+    "final_title": "selected application",
     "slogan": "Ένα οικοσύστημα, αμέτρητες δυνατότητες",
     "slogan_fade": [
       10.3,
@@ -131,12 +132,14 @@
       11.45,
       12.65
     ],
-    "swap": [
-      13,
-      13.65
+    "app_reveal": [
+      12.75,
+      13.4
     ],
     "footer_y": 493,
-    "footer_center_x": 375,
+    "footer_center_x": 480,
+    "footer_persistent": true,
+    "app_caption_y": 356,
     "gs_y": 493,
     "logical_size": [
       960,

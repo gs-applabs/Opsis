@@ -1110,3 +1110,8 @@ User-directed ending: OPSIS official logo and title remain common; shared Greek 
 
 
 R2 production result: all nine render/verification jobs and pack job PASS. Each artifact includes the 1920×1080 20 FPS VP9/Opus WebM, review sheet, and JSON verification. Common OPSIS reveal, slogan movement/shrink and footer swap assertions pass; original audio packets unchanged. Visual approval and installer integration remain pending. [All nine R2 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46223852468/artifacts/15295256409).
+
+
+### Spectrum intro V2-Footer-R3 — corrected alignment
+
+Supersedes R2. Common OPSIS reveal and common slogan first; slogan shrinks vertically to exact horizontal center (x=480, y=493 at 960×540 logical scale), stays visible on GS App Labs baseline. The selected application icon/title and its individual slogan occupy the center and original caption position y=356 after the movement. New checks require identical permanent footer for every app, differing central caption, no overlap with GS App Labs, unchanged opening and original Opus packets. [R3 authoring](https://github.com/gs-applabs/Opsis/tree/150d034e72816f1f5f7e4bcfa0bec7221d000443/tools/intro), [R3 render](https://github.com/gs-applabs/Opsis/actions/runs/46224546810). R2 outputs superseded; no installer integration yet.
