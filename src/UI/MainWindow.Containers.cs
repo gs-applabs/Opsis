@@ -112,7 +112,7 @@ namespace MotionDesk.UI
             }
 
             // Keep the main actions and picker before secondary cards in classic layout.
-            if (includeContainerPicker && host.Containers().Count > 0) panel.Controls.SetChildIndex(engine.Parent!, panel.Controls.Count - 1);
+            if (includeContainerPicker) panel.Controls.SetChildIndex(engine.Parent!, panel.Controls.Count - 1);
             BuildOrganizationCard(panel, host);
             engine.Controls.Add(SettingsView.Checkbox(Lx("Απόκρυψη του αρχικού εικονιδίου της επιφάνειας όταν το ρίχνεις σε container", "Hide the desktop icon when you drop it into a container"), AppSettings.Load().HideOriginalsOnDrop, v => { var a = AppSettings.Load(); a.HideOriginalsOnDrop = v; a.Save(); if (!v) MotionDesk.Widgets.DesktopIconVisibilityEngine.RestoreOriginals(); }, Lx("Τα εικονίδια επιστρέφουν πάντα όταν κλείσει το Opsis, στην επόμενη εκκίνηση και με «Επαναφορά εικονιδίων».", "Icons always come back when Opsis exits, at the next start and with Restore desktop icons.")));
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.DragCopies"), AppSettings.Load().ContainerDragCopies, v => { var a = AppSettings.Load(); a.ContainerDragCopies = v; a.Save(); }));
