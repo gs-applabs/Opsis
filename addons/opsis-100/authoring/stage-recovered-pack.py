@@ -43,7 +43,7 @@ def stage(source, dest, expected=112, min_videos=2):
     pack = discover(source)
     if any(p.is_symlink() for p in [pack, *pack.parents]):
         raise ValueError("Linked pack path")
-    files, seen, themes, ids, videos = [], set(), [], set(), []
+    files, seen, themes, ids, videos, excluded_temp = [], set(), [], set(), [], []
     for p in sorted(pack.rglob("*")):
         if p.is_symlink() or p.is_junction():
             raise ValueError(f"Linked payload path: {p}")
@@ -55,6 +55,11 @@ def stage(source, dest, expected=112, min_videos=2):
             raise ValueError(f"Case-insensitive path collision: {rel}")
         seen.add(key)
         if p.is_dir():
+            continue
+        # Native recovery hardlinked Inno's extraction scratch files too. Preserve
+        # them in the original artifact, but never install them in the gallery.
+        if p.is_file() and re.fullmatch(r"is-[A-Za-z0-9]+\.tmp", p.name, re.I):
+            excluded_temp.append({"path": rel.as_posix(), "bytes": p.stat().st_size, "sha256": digest(p)})
             continue
         if not p.is_file() or p.suffix.lower() not in ALLOWED or p.stat().st_size <= 0:
             raise ValueError(f"Unexpected or empty payload file: {rel}")
@@ -96,7 +101,7 @@ def stage(source, dest, expected=112, min_videos=2):
             shutil.copyfile(pack/f["path"],p)
             if digest(p) != f["sha256"]:
                 raise ValueError(f"Copy mismatch: {f['path']}")
-        (target/"inventory.json").write_text(json.dumps({"source":"published 1.3.0 extraction","themes":themes,"videos":videos,"files":files},indent=2),encoding="utf-8")
+        (target/"inventory.json").write_text(json.dumps({"source":"published 1.3.0 extraction","themes":themes,"videos":videos,"files":files,"excludedInnoScratch":excluded_temp},indent=2),encoding="utf-8")
         target.rename(dest)
     return len(themes), len(files), len(videos)
 
