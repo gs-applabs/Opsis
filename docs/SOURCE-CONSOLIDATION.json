@@ -4348,5 +4348,21 @@
       "independent UI/experience/shell/native/weather/WebView outcomes with aggregate failure gate"
     ],
     "installer_r1_artifact": 15269642416
+  },
+  "spectrum_intro": {
+    "source_recovered_from": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+    "authoring_commit": "28f85a0c48a8b02df1bdd3750c4b08fdd7496a2d",
+    "authoring_branch": "authoring/spectrum-intro-app-variants",
+    "run": 46222726546,
+    "master_sha256": "398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6",
+    "status": "ORIGINAL_MASTER_AND_GENERATOR_RECOVERED_VARIANTS_RENDERING",
+    "variants": 9,
+    "media_source": "51b9da101ef55d95d3f2085e50c1b5eb900a7a15",
+    "remaining": [
+      "Verify nine WebM artifacts and visually review",
+      "Approve captions and official logo display",
+      "Integrate each approved variant into its own installer; no runtime duplication",
+      "Reconcile W04-W06 / ASSET-04–06 after verification; preserve RC2-R2 immutable"
+    ]
   }
 }

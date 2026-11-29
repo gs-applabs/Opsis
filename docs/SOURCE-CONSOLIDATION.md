@@ -1097,3 +1097,8 @@ Source corrections RC2-F01, RC2-F02, RC2-F03, RC2-F04, RC2-F05, RC2-F06, RC2-F09
 ## RC2-R2 validation design
 
 New candidate branch release/3.0.0.3200-rc2-r2 preserves R1 installer and source as separate reproducible artifacts. All independent post-build smoke stages run even if a different stage fails; aggregate gate still fails if any stage did not pass. RcUiSmoke sets isolated weather consent fixture; no real location prompt. The earlier failed ShellSmoke and ExperienceSmoke cannot block unrelated sidebar or WebView tests. Latest Chronikologio pin is the compatible descendant, not main. RC2-R2 installer and runtime pending.
+
+
+## Spectrum Universe V2 — recovered original and per-app variants
+
+Original production source recovered from commit `25f90e7219743b80ee852a3ced9e1054b06f1c7f`, including exact master parts, verified SHA256, original render.py/soundtrack.py and original visual assets. Canonical source now contains tools/intro once, plus eight official pinned application icon assets and nine-variant manifest. [Authoring commit] (https://github.com/gs-applabs/Opsis/tree/28f85a0c48a8b02df1bdd3750c4b08fdd7496a2d/tools/intro) and [render run](https://github.com/gs-applabs/Opsis/actions/runs/46222726546). No new artwork: original initial Spectrum geometry/timing; eight orbit positions; target excluded and replaced by OPSIS where applicable, final target logo/title/individual caption, common slogan and original audio. Media Suite 3.0.0-rc.1 source `51b9da101ef55d95d3f2085e50c1b5eb900a7a15`. Existing approved master not changed. W04–W06 original source recovery advanced, but new variants, installer integration and runtime approval remain open. No modification of frozen RC2-R2 or main release.

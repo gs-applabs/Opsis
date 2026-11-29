@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "original_source": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+  "approved_master_sha256": "398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6",
+  "user_silent_reference_sha256": "1cd154411790b4780af6dffd037a6e31293dc7080cb95760b69343220c1b4a9a",
+  "media_version": "3.0.0-rc.1",
+  "apps": [
+    {
+      "id": "opsis",
+      "title": "OPSIS",
+      "caption": "Τα Windows στα μέτρα σου",
+      "slot": null,
+      "logo": {
+        "local": "assets/opsis-official.png"
+      }
+    },
+    {
+      "id": "kombos",
+      "title": "Κόμβος",
+      "caption": "Τεχνητή νοημοσύνη, πολλοί βοηθοί, ένας χώρος εργασίας",
+      "slot": "hub",
+      "logo": {
+        "repo": "gs-applabs/Kombos",
+        "ref": "302c66777e6d89d1e629709fd640bf8e247b6cc7",
+        "path": "kombos.ico",
+        "blob_sha": "90dba28e63b621620ce99d4e086a8b1b8669627b",
+        "local": "app-logos/kombos.ico"
+      }
+    },
+    {
+      "id": "chronikologio",
+      "title": "Χρονολόγιο",
+      "caption": "Κάθε ημέρα έχει τη δική της ιστορία",
+      "slot": "time",
+      "logo": {
+        "repo": "gs-applabs/san-shmera",
+        "ref": "e100ed17a55839d42a9f10efd5196209c878a1e6",
+        "path": "src/Chronikologio.Windows/chronikologio.ico",
+        "blob_sha": "d7733fa6c922d7b03bb3497bfccf80857c797535",
+        "local": "app-logos/chronikologio.ico"
+      }
+    },
+    {
+      "id": "hellenika",
+      "title": "Ελληνική Γραμματεία",
+      "caption": "Η γνώση των αρχαίων, στο σήμερα",
+      "slot": "scroll",
+      "logo": {
+        "repo": "gs-applabs/HELLENIKA",
+        "ref": "6623fe4dae842df1a9752483da65736a1b651868",
+        "path": "Hellenika.Desktop.Wpf/Resources/Hellenika.ico",
+        "blob_sha": "d678e8f49db6ce765497c925412d9c6f9f141b5e",
+        "local": "app-logos/hellenika.ico"
+      }
+    },
+    {
+      "id": "literature",
+      "title": "Παγκόσμια Λογοτεχνία",
+      "caption": "Τα μεγάλα έργα του κόσμου, στη βιβλιοθήκη σου",
+      "slot": "book",
+      "logo": {
+        "repo": "gs-applabs/Pagkosmia-Logotechnia",
+        "ref": "12dde1fd18c4d6dedf56718f658e4b4f09352b75",
+        "path": "PGK.Desktop.Wpf/Resources/pagkosmia-logotechnia.ico",
+        "blob_sha": "0477968467b1e19a1a0cefe1a297661e21f7cf24",
+        "local": "app-logos/literature.ico"
+      }
+    },
+    {
+      "id": "gearwin",
+      "title": "GearWin",
+      "caption": "Φροντίδα, ασφάλεια και έλεγχος του υπολογιστή σου",
+      "slot": "gear",
+      "logo": {
+        "repo": "gs-applabs/GearWin",
+        "ref": "c025e12d3e4cc8d3dc2be63d27f30b0aa8f34132",
+        "path": "wpf/OptimizerWpf/AppIcon.ico",
+        "blob_sha": "88160d67d5b7d31e8ff23b17fb3b2390ee80969b",
+        "local": "app-logos/gearwin.ico"
+      }
+    },
+    {
+      "id": "crawler",
+      "title": "OPSIS News Crawler",
+      "caption": "Ο κόσμος της ενημέρωσης, στην επιφάνεια εργασίας σου",
+      "slot": "news",
+      "logo": {
+        "repo": "gs-applabs/OpsisNewsCrawler",
+        "ref": "f35d5c02ff66e625a9071830b960f24f0384ea89",
+        "path": "src/OpsisNewsCrawler.Windows/Assets/app.ico",
+        "blob_sha": "5f837188189f4690009458b054f62859ae88528a",
+        "local": "app-logos/crawler.ico"
+      }
+    },
+    {
+      "id": "enfiapro",
+      "title": "ENFIA Pro",
+      "caption": "Η ακίνητη περιουσία σου, με οργάνωση και σαφήνεια",
+      "slot": "house",
+      "logo": {
+        "repo": "gs-applabs/EnfiaPro",
+        "ref": "e1a98b8acdde463900d705f1a975fa1e5fe8a784",
+        "path": "Assets/app.ico",
+        "blob_sha": "a7b395feca416913646f34779cfb278a92c37add",
+        "local": "app-logos/enfiapro.ico"
+      }
+    },
+    {
+      "id": "media",
+      "title": "OPSIS Media Suite",
+      "caption": "Ήχος, βίντεο, φωτογραφία και μετατροπές",
+      "slot": "media",
+      "logo": {
+        "repo": "gs-applabs/OpsisMediaSuite",
+        "ref": "51b9da101ef55d95d3f2085e50c1b5eb900a7a15",
+        "path": "icon.ico",
+        "blob_sha": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7",
+        "local": "app-logos/media.ico"
+      }
+    }
+  ]
+}
