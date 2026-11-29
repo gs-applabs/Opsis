@@ -72,6 +72,15 @@ namespace MotionDesk.Widgets
             // μετά την εκκίνηση να εξακολουθεί να μετράει.
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
+            // Show the startup identity during real initialization, including reduced startup.
+            // Never open a splash for background, explicit page or desktop command invocation.
+            var startupArgs = Environment.GetCommandLineArgs();
+            using var intro = !safeMode && desktopAction == null &&
+                !startupArgs.Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase) ||
+                                      a.Equals("--page", StringComparison.OrdinalIgnoreCase))
+                ? CreateStartupIntro() : null;
+            intro?.Show();
+            intro?.Refresh();
             bool reviewRequired = false;
             try
             {
@@ -433,9 +442,6 @@ namespace MotionDesk.Widgets
                 // "--page <key>": ανοίγει κατευθείαν σε μια σελίδα (χρήσιμο για δοκιμές και συντομεύσεις), π.χ. --page plugin:OpsisNewsCrawler
                 var cmd = Environment.GetCommandLineArgs();
                 int pageArg = Array.FindIndex(cmd, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase));
-                using var intro = pageArg < 0 && !safeMode && !reducedStartup ? CreateStartupIntro() : null;
-                intro?.Show();
-                intro?.Refresh();
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
             }
         }
