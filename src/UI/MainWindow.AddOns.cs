@@ -63,25 +63,42 @@ public sealed partial class MainWindow
                 });
                 string path = await WallpaperAddOnService.DownloadAsync(progress, cts.Token);
                 ShowSidebarTask(T("Addon.Verifying"), "SHA-256", -1);
-                WallpaperAddOnService.Launch(path);
-                _statusLabel.Text = T("Addon.Started");
-                if (!state.IsDisposed) state.Text = T("Addon.Started");
+                cts.Token.ThrowIfCancellationRequested();
+                // Cancellation is for download only, not for an installer transaction already in progress.
+                if (!cancel.IsDisposed) cancel.Visible = false;
+                string running = StudioText("Installer running — finish its wizard.", "Εκτελείται η εγκατάσταση — ολοκληρώστε τον οδηγό.");
+                ShowSidebarTask(title, running, -1);
+                if (!state.IsDisposed) state.Text = running;
+                int exitCode = await WallpaperAddOnService.LaunchAndWaitAsync(path);
+                if (IsDisposed || Disposing) return;
+                if (exitCode != 0)
+                    throw new InvalidOperationException(StudioText("Installer exit code: ", "Κωδικός εξόδου εγκαταστάτη: ") + exitCode);
+                int recognized = await Task.Run(() => WallpaperGalleryCatalog.Discover().Count);
+                if (IsDisposed || Disposing) return;
+                string result = StudioText("Installer exited successfully. Recognized web wallpapers (including built-in): ",
+                    "Ο εγκαταστάτης ολοκληρώθηκε. Αναγνωρισμένα web φόντα (μαζί με τα ενσωματωμένα): ") + recognized;
+                _statusLabel.Text = result;
+                if (!state.IsDisposed) state.Text = result;
+                // If the user navigated to Gallery while the wizard was open,
+                // rebuild that page once to discover newly installed files.
+                if (_currentPageKey == "Wallpaper")
+                    SafeBuildPage("Wallpaper", ShowWallpaper);
             }
             catch (OperationCanceledException)
             {
-                _statusLabel.Text = T("Addon.Canceled");
+                if (!IsDisposed && !Disposing) _statusLabel.Text = T("Addon.Canceled");
                 if (!state.IsDisposed) state.Text = T("Addon.Canceled");
             }
             catch (InvalidDataException ex) when (ex.Message is "hash-mismatch" or "unexpected-size" or "too-large" or "incomplete")
             {
                 string text = string.Format(T("Addon.Failed"), T("Addon.HashMismatch"));
-                _statusLabel.Text = text;
+                if (!IsDisposed && !Disposing) _statusLabel.Text = text;
                 if (!state.IsDisposed) state.Text = text;
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
                 string text = string.Format(T("Addon.Failed"), ex.Message);
-                _statusLabel.Text = text;
+                if (!IsDisposed && !Disposing) _statusLabel.Text = text;
                 if (!state.IsDisposed) state.Text = text;
             }
             finally
