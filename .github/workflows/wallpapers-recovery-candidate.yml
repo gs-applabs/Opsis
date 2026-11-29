@@ -2,7 +2,7 @@ name: Build and verify recovered wallpaper data-only installer candidate
 on:
   push:
     branches: ['recovery/wallpapers-addon-1.3.0']
-    paths: ['.github/workflows/wallpapers-recovery-candidate.yml']
+    paths: ['.github/workflows/wallpapers-recovery-candidate.yml', 'addons/opsis-100/authoring/stage-recovered-pack.py', 'addons/opsis-100/authoring/test-stage-recovered-pack.py', 'addons/opsis-100/authoring/recovery-candidate.iss']
   workflow_dispatch:
 permissions:
   contents: read
