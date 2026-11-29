@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)] [string] $Compiler,
     [string] $CrawlerSetup,
-    [string] $CrawlerSha256 = '0971cc56e64f25fe608303144ac18f8854cc1c41f894d4989693ffbff8af0fc5'
+    [string] $CrawlerSha256 = 'ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0'
 )
 $ErrorActionPreference = 'Stop'
 $compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
