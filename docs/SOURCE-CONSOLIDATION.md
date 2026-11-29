@@ -1123,3 +1123,6 @@ R3 production result: nine render/verification jobs and pack PASS. Exact shared 
 ### Spectrum intro V2-Footer-R4 — direct target-icon transition
 
 Supersedes R3. At 12–13.55s, the hero smoothly shrinks and blends directly from Spectrum into the target's official icon. No intermediate OPSIS official icon in other variants. In the orbit OPSIS uses the same line-glyph style as all other nodes. R3 footer alignment and app-specific central caption unchanged. New tests inspect actual renderer calls, intermediate frames and exact two-source blend, not merely endpoint metadata. [R4 authoring](https://github.com/gs-applabs/Opsis/tree/d504ca934895864ebf3038ae00717dfdc5a919dd/tools/intro), [R4 render](https://github.com/gs-applabs/Opsis/actions/runs/46225284289). Installer integration and visual approval pending.
+
+
+R4 production result: nine render/verification jobs and pack PASS. Direct hero transition verified through intermediate renderer calls and exact two-source blend; no official OPSIS icon in other variants, monochrome orbit glyph, centered persistent footer and individual caption retained. Original audio and opening checks pass. [All nine R4 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295153169). R3 superseded. Visual review and installer integration pending.
