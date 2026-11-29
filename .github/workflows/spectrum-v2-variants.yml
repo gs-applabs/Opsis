@@ -1,0 +1,61 @@
+name: Spectrum V2 original authoring — per-app WEBM
+on:
+  push:
+    branches: [authoring/spectrum-intro-app-variants]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        app: [opsis, kombos, chronikologio, hellenika, literature, gearwin, crawler, enfiapro, media]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install authoring dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-lato
+          python -m pip install -r tools/intro/requirements.txt
+      - name: Reassemble immutable approved master and render selected app
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          mkdir -p output
+          python tools/intro/assemble_master.py master.webm
+          python tools/intro/render.py --variant "$APP" --output visual.webm
+          ffmpeg -v error -y -i visual.webm -i master.webm -map 0:v:0 -map 1:a:0 -c copy "output/Spectrum-V2-$APP.webm"
+          python tools/intro/verify_variant.py "$APP" "output/Spectrum-V2-$APP.webm" master.webm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spectrum-V2-${{ matrix.app }}
+          path: output/
+          if-no-files-found: error
+  pack:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Spectrum-V2-*
+          path: output
+          merge-multiple: true
+      - name: Verify all nine outputs
+        run: |
+          test "$(find output -maxdepth 1 -name '*.webm' | wc -l)" -eq 9
+          test "$(find output -maxdepth 1 -name '*.json' | wc -l)" -eq 9
+          cd output
+          sha256sum *.webm > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spectrum-V2-all-apps
+          path: output/
+          if-no-files-found: error

@@ -1,7 +1,8 @@
 import math, numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 from pathlib import Path
-import os, argparse
+import os, argparse, json
+from functools import lru_cache
 P=Path(__file__).resolve().parent; W,H=960,540; FPS=20; S=2; WW,HH=W*S,H*S
 F=Path(os.environ.get('OPSIS_FONT_DIR','/usr/share/fonts/truetype/lato'))
 fonts={k:ImageFont.truetype(str(F/f),s*S) for k,f,s in [('title','Lato-Heavy.ttf',62),('sub','Lato-Regular.ttf',25),('label','Lato-Semibold.ttf',15),('gs','Lato-Bold.ttf',17),('tag','Lato-Medium.ttf',24)]}
@@ -20,6 +21,29 @@ for cx,cy,sx,sy,c in [(480,245,340,220,[15,12,43]),(110,470,220,150,[10,8,38]),(
 base=Image.fromarray(np.uint8(np.clip(bg,0,255))).convert('RGBA').resize((WW,HH),Image.Resampling.BICUBIC);rng=np.random.default_rng(42); particles=rng.random((58,5))
 apps=[('Κόμβος','hub',(116,207,255)),('Χρονολόγιο','time',(111,184,255)),('Ελληνική\nΓραμματεία','scroll',(221,193,137)),('Παγκόσμια\nΛογοτεχνία','book',(203,165,251)),('GearWin','gear',(138,211,235)),('NewsCrawler','news',(119,226,210)),('ENFIA Pro','house',(166,215,164)),('Media Suite','media',(240,143,199))]
 pos=[(480,63),(695,105),(803,233),(699,389),(480,432),(261,389),(157,233),(265,105)]
+VARIANTS={a['id']:a for a in json.loads((P/'variants.json').read_text(encoding='utf-8'))['apps']}
+def app_rows(variant):
+ if variant is None:return apps
+ slot=VARIANTS[variant]['slot']
+ return [('OPSIS','opsis',(116,207,255)) if k==slot else ('OPSIS Media\nSuite',k,col) if k=='media' else (name,k,col) for name,k,col in apps]
+@lru_cache(maxsize=9)
+def app_logo(variant):
+ if variant is None or variant=='opsis':return blue
+ path=P/VARIANTS[variant]['logo']['local']
+ with Image.open(path) as src:
+  logo=src.convert('RGBA')
+ bounds=logo.getchannel('A').getbbox()
+ if not bounds:raise ValueError(f'Empty logo {path}')
+ logo=logo.crop(bounds)
+ side=max(logo.size);square=Image.new('RGBA',(side,side))
+ square.alpha_composite(logo,((side-logo.width)//2,(side-logo.height)//2))
+ return square
+def fitted(d,text,xy,font_key,max_width,c):
+ font=fonts[font_key]
+ if font.getlength(text)>max_width*S:
+  size=max(12,math.floor(font.size*(max_width*S)/font.getlength(text)))
+  font=ImageFont.truetype(font.path,size)
+ d.multiline_text(xy,text,font=font,fill=c,anchor='mm',align='center',spacing=2)
 class SD:
  def __init__(self,img): self.d=ImageDraw.Draw(img)
  def xy(self,p): return tuple(v*S for v in p)
@@ -64,7 +88,7 @@ def paste(im,obj,center,size,a):
  sz=max(1,int(size*S));o=obj.resize((sz,sz),Image.Resampling.LANCZOS)
  if a<.999:o.putalpha(o.getchannel('A').point(lambda v:int(v*a)))
  im.alpha_composite(o,(round(center[0]*S-sz/2),round(center[1]*S-sz/2)))
-def draw(t, captions=True):
+def draw(t, captions=True, variant=None):
  im=base.copy();l=Image.new('RGBA',(WW,HH));d=SD(l); appear=sm(0,1.8,t);net=sm(2.2,4,t)*(1-sm(8.35,10.05,t));end=sm(12,13.55,t);cy=250-70*sm(8.4,10.3,t)
  for x,y,r,p,v in particles:
   x=(x*W+(4+v*12)*t)%W;y*=H;r=.4+r*1.1;d.ellipse((x-r,y-r,x+r,y+r),fill=(124,164,239,int((25+25*math.sin(p*6.28+t*.9))*(1-.65*end))))
@@ -72,16 +96,20 @@ def draw(t, captions=True):
   rx=160+46*k+net*(150-20*k);ry=75+19*k+net*(58-8*k);pts=[(480+rx*math.cos(j*math.tau/120),250+ry*math.sin(j*math.tau/120)+12*math.sin(j*math.tau/60+t*.65+k)) for j in range(121)];d.line(pts,fill=rgba(col,(25+65*net)*appear*(1-end)),width=1)
   for j in range(3):
    x,y=pts[int(((t*.42+k*1.6+j*2.094)%math.tau)/math.tau*120)];d.ellipse((x-2,y-2,x+2,y+2),fill=rgba(col,170*appear*(1-end)))
- for i,((name,k,col),(px,py)) in enumerate(zip(apps,pos)):
+ for i,((name,k,col),(px,py)) in enumerate(zip(app_rows(variant),pos)):
   a=sm(2.9+i*.22,3.8+i*.22,t)*(1-sm(8.3,10,t));collapse=sm(8.4,10,t)
   if a<.005:continue
   sc=(.57+.43*sm(2.9+i*.22,4.05+i*.22,t))*(1-.84*collapse);x=480+(px-480)*sc;y=250+(py-250)*sc+4*math.sin(t*1.2+i*.9)*(1-collapse)
   d.line([(480,250),(x,y)],fill=rgba(col,65*a));p=(t*.66+i*.14)%1;xx=480+(x-480)*p;yy=250+(y-250)*p;d.ellipse((xx-2,yy-2,xx+2,yy+2),fill=rgba(col,235*a));r=32 if k=='hub' else 28
-  d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),outline=rgba(col,38*a));d.rounded_rectangle((x-r,y-r,x+r,y+r),radius=15,fill=(16,25,48,int(240*a)),outline=rgba(col,190*a),width=2);glyph(d,k,x,y,rgba(col,240*a));txt(d,name,(x,y+r+19),'label',rgba((226,237,251),255*a))
- im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));paste(im,orb,(480,cy),sz*(1-.39*end),appear*(1-end));paste(im,blue,(480,cy),138,end)
+  d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),outline=rgba(col,38*a));d.rounded_rectangle((x-r,y-r,x+r,y+r),radius=15,fill=(16,25,48,int(240*a)),outline=rgba(col,190*a),width=2);(paste(l,blue,(x,y),r*1.35,a) if k=='opsis' else glyph(d,k,x,y,rgba(col,240*a)));txt(d,name,(x,y+r+19),'label',rgba((226,237,251),255*a))
+ im=Image.alpha_composite(im,l);sz=(248-90*sm(2.2,4.2,t)+25*sm(8.3,10.1,t))*(.77+.23*appear);g=Image.new('RGBA',(WW,HH));gd=SD(g);r=sz*.54;gd.ellipse((480-r,cy-r,480+r,cy+r),fill=(35,110,245,int(90*appear*(1-end))));im=Image.alpha_composite(im,g.filter(ImageFilter.GaussianBlur(25*S)));paste(im,orb,(480,cy),sz*(1-.39*end),appear*(1-end));paste(im,app_logo(variant),(480,cy),138,end)
  l=Image.new('RGBA',(WW,HH));d=SD(l);title=sm(9.1,10.45,t);sub=sm(10.3,11,t)*(1-sm(11.9,12.85,t));tag=sm(12.55,13.55,t)
- if title>.001:txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*title))
- if captions and sub>.001:txt(d,'Desktop Customization',(480,356),'sub',rgba((190,213,239),255*sub))
+ if title>.001:
+  if variant is None or variant=='opsis':txt(d,'O P S I S',(480,303),'title',rgba((240,247,255),255*title))
+  else:fitted(d,VARIANTS[variant]['title'],(480,303),'title',820,rgba((240,247,255),255*title))
+ if captions and sub>.001:
+  if variant is None:txt(d,'Desktop Customization',(480,356),'sub',rgba((190,213,239),255*sub))
+  else:fitted(d,VARIANTS[variant]['caption'],(480,356),'sub',850,rgba((190,213,239),255*sub))
  if captions and tag>.001:txt(d,'Ένα οικοσύστημα, αμέτρητες δυνατότητες',(480,356),'tag',rgba((198,226,253),255*tag))
  a=sm(12.1,13.45,t)
  if a>.001:
@@ -98,14 +126,14 @@ def export_icons(out):
 
 def main():
  import subprocess
- parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,default=P/'intro.webm');parser.add_argument('--clean',action='store_true',help='Omit baked subtitle and slogan for localized overlays');parser.add_argument('--icons',type=Path);parser.add_argument('--plate',type=Path);args=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,default=P/'intro.webm');parser.add_argument('--clean',action='store_true',help='Omit baked subtitle and slogan for localized overlays');parser.add_argument('--icons',type=Path);parser.add_argument('--plate',type=Path);parser.add_argument('--variant',choices=tuple(VARIANTS));args=parser.parse_args()
  if args.icons: export_icons(args.icons)
  if args.plate: base.crop((360,650,1560,780)).convert('RGB').save(args.plate)
  if args.icons or args.plate:return
  cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{WW}x{HH}','-r',str(FPS),'-i','-','-an','-c:v','libvpx-vp9','-deadline','realtime','-cpu-used','6','-row-mt','1','-threads','4','-b:v','0','-crf','19','-pix_fmt','yuv420p',str(args.output)]
  proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
  try:
-  for i in range(FPS*15):proc.stdin.write(draw(i/FPS,not args.clean).tobytes())
+  for i in range(FPS*15):proc.stdin.write(draw(i/FPS,not args.clean,args.variant).tobytes())
  finally:proc.stdin.close()
  if proc.wait()!=0:raise RuntimeError('ffmpeg failed')
 if __name__=='__main__':main()
