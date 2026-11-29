@@ -25,7 +25,8 @@ jobs:
         run: |
           status=$(gh api repos/gs-applabs/Opsis/actions/runs/46298111131 --jq '.conclusion // "pending"')
           echo "Native recovery: $status"
-          if [ "$status" = success ]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; else echo 'ready=false' >> "$GITHUB_OUTPUT"; echo 'Installer blocked: native recovery has not passed.' >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$status" != success ]; then echo 'Installer blocked: native recovery has not passed.' >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
   candidate:
     needs: stage-tests
     if: needs.stage-tests.outputs.ready == 'true'
