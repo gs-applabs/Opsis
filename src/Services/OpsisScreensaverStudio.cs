@@ -18,6 +18,8 @@ public static class OpsisScreensaverStudio
         public string ImagePath { get; set; } = "";
         public int DimPercent { get; set; } = 20;
         public bool ShowSeconds { get; set; } = true;
+        public string ClockPosition { get; set; } = "Center";
+        public string ImageFit { get; set; } = "Fill";
     }
     private static string FilePath => Path.Combine(AppPaths.AppDataFolder, "screensaver-studio.json");
     private static readonly object Sync = new();
@@ -26,6 +28,8 @@ public static class OpsisScreensaverStudio
     {
         if (p == null || p.Schema != 1 ||
             p.Mode is not ("Clock" or "StaticImage" or "ClockAndImage") ||
+            p.ClockPosition is not ("Center" or "TopLeft" or "TopRight" or "BottomLeft" or "BottomRight") ||
+            p.ImageFit is not ("Fill" or "Fit") ||
             p.DimPercent is < 0 or > 75 || p.ImagePath == null || p.ImagePath.Length > 2048)
             throw new InvalidDataException("Invalid screensaver scene.");
         if ((p.Mode is "StaticImage" or "ClockAndImage") &&
@@ -65,9 +69,10 @@ public static class OpsisScreensaverStudio
         lock (Sync)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            var json = JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true });
+            if (File.Exists(FilePath) && AtomicFile.ReadAllText(FilePath) == json) return;
             OpsisRecoveryHub.Snapshot("Before screensaver scene changes");
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(profile,
-                new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WriteAllText(FilePath, json);
         }
     }
 }
