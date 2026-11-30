@@ -2,63 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MotionDesk.Widgets;
 
 namespace MotionDesk.Services
 {
-    // One-time import of the legacy Opsis DeskContainers (AppData\deskcontainers\*_config.json) into the DeskContainers engine's
-    // containers.json, run before the engine's first start. The legacy files are only read, never changed or deleted.
+    // Compatibility serializer only. The native migration owns staging, validation
+    // and publication; no legacy settings/layout writer or runtime entry point remains.
     internal static class ContainersMigration
     {
-        [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
-
-        public static string ContainersJsonPath => Path.Combine(AppPaths.AppDataFolder, "containers", "Profiles", "Default", "containers.json");
-
-        /// <summary>Carries the legacy container settings (auto-hide, chameleon, daily backup, spot search) into the engine options.json once, before its first start.</summary>
-        public static void MigrateLegacySettings()
-        {
-            try
-            {
-                string optionsPath = Path.Combine(AppPaths.AppDataFolder, "containers", "Profiles", "Default", "options.json");
-                if (File.Exists(optionsPath)) return;
-                var a = AppSettings.Load();
-                var o = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["AutoHideContainers"] = a.ContainersAutoHide, ["AutoHideTime"] = Math.Clamp(a.ContainersAutoHideSeconds, 1, 300),
-                    ["EnableChameleonMode"] = a.ContainersChameleon, ["EnableAutoBackup"] = a.ContainersDailyBackup, ["EnableSpotSearchHotkey"] = a.ContainersSpotSearch
-                };
-                Directory.CreateDirectory(Path.GetDirectoryName(optionsPath)!);
-                File.WriteAllText(optionsPath, o.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-
-        /// <summary>Imports legacy containers when the engine has no containers.json yet. Returns how many containers were written.</summary>
-        public static int MigrateLegacyContainers()
-        {
-            try
-            {
-                if (File.Exists(ContainersJsonPath)) return 0;
-                string dir = Path.Combine(AppPaths.AppDataFolder, "deskcontainers");
-                if (!Directory.Exists(dir)) return 0;
-                var states = new List<DeskContainerState>();
-                foreach (var f in Directory.GetFiles(dir, "*_config.json"))
-                {
-                    try { var s = JsonSerializer.Deserialize<DeskContainerState>(AtomicFile.ReadAllText(f)); if (s != null) states.Add(s); }
-                    catch (Exception ex) when (ex is JsonException or IOException) { }
-                }
-                if (states.Count == 0) return 0;
-                double scale = Math.Max(1.0, GetDpiForSystem() / 96.0);
-                Directory.CreateDirectory(Path.GetDirectoryName(ContainersJsonPath)!);
-                File.WriteAllText(ContainersJsonPath, Convert(states, scale));
-                return states.Count;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
-        }
-
         /// <summary>Builds the containers.json text (DeskContainers schema) for the given legacy container states. Pixel sizes are divided by <paramref name="dpiScale"/>.</summary>
         internal static string Convert(IReadOnlyList<DeskContainerState> states, double dpiScale)
         {
