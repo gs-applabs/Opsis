@@ -397,7 +397,7 @@ namespace MotionDesk.Widgets
             }
             DesktopToolbar.RefreshSettings();
             if (!reviewRequired) ReplacementTaskbar.RefreshSettings();
-            if (!safeMode) VirtualWorkspaces.Start();
+            if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper)) VirtualWorkspaces.Start();
             AutoTileService.RefreshSettings();
             // Discord already reconciled by RefreshOptionalServices above.
             RefreshDesktopMenuPipe();

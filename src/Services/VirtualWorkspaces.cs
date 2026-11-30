@@ -47,6 +47,7 @@ internal static class VirtualWorkspaces
 
     internal static void ReconcileSession()
     {
+        if (!_started && AutomaticAllowed) Start();
         if (!_started) return;
         RefreshPolling();
         if (_timer != null && AutomaticAllowed) Tick();
@@ -145,18 +146,27 @@ internal static class VirtualWorkspaces
         return desktops.Length == 1 ? desktops[0] : Guid.Empty;
     }
 
-    internal static string? Name(Guid id) =>
-        _state.Names.TryGetValue(id, out string? name) ? name : null;
-    internal static bool HasWallpaper(Guid id) => _state.Wallpapers.ContainsKey(id);
+    internal static string? Name(Guid id)
+    {
+        Start();
+        return _state.Names.TryGetValue(id, out string? name) ? name : null;
+    }
+    internal static bool HasWallpaper(Guid id)
+    {
+        Start();
+        return _state.Wallpapers.ContainsKey(id);
+    }
 
     internal static void SaveDefault()
     {
+        Start(); // load the existing assignments before editing them
         _state.Fallback = JsonSerializer.Serialize(WallpaperSettings.Load());
         Persist();
     }
 
     internal static bool BindCurrent(string name)
     {
+        Start(); // load the existing assignments before editing them
         var id = CurrentDesktop();
         if (id == Guid.Empty) return false;
         var wallpaper = JsonSerializer.Serialize(WallpaperSettings.Load());
@@ -172,6 +182,7 @@ internal static class VirtualWorkspaces
 
     internal static void Forget(Guid id)
     {
+        Start(); // load the existing assignments before editing them
         if (!_state.Wallpapers.Remove(id)) return;
         _state.Names.Remove(id);
         Persist();

@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-F: test full cumulative candidate, verify actual sibling releases; finish minimal startup, Glass CPU and provenance-safe installer cleanup, then receipt/assets and remaining functional gaps.",
+    "required_next": "U03-G: verify shared Glass resource diagnostics on Windows and custom widget startup; compare measured CPU; close remaining minimal host and installed legacy cleanup; verify family release identity/installer; continue receipt/assets and original outstanding groups.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -105,7 +105,8 @@
         "id": "G05",
         "existing": "Existing diagnostics and shared snapshot",
         "remaining": "Per-feature CPU, RDP freeze, three actual weather previews, portrait density, keyboard zone and external-window preview; proposed settings for missing behaviors only after owner inspection; clear preview/apply/undo.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "New resource diagnostic records actual shared Glass timer count and all owners released after closing, avoids constructing Glass for diagnostics; title StringFormat now disposed. Real CPU comparison and per-feature attribution, physical DPI, preview gaps remain."
       },
       {
         "id": "G06",
@@ -118,7 +119,7 @@
         "existing": "Existing 21 session admission flags, reduced startup",
         "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Reduced startup session preservation passed both Windows runners on d9c33cd. True minimal Containers-only and measured resource budget remain."
+        "latest_source_changes": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain."
       },
       {
         "id": "G08",
@@ -144,7 +145,7 @@
         "existing": "SDK2 integrated; existing provider trust/update and About feed preview",
         "remaining": "Dependency DAG/cycle/version-range, SDK docs/validator, sibling development versions, calendar/news ownership; verify actual permissions/health/feed controls; no duplicate provider widgets.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Family stable direct installer uses existing suite/apps.json patterns, repository allowlist, exact GitHub URL and published SHA256; new explicit confirm/download/progress/exit UI for five sibling apps. Actual sibling release metadata and installed integration verification pending; SDK dependency graph and developer kit remain."
+        "latest_source_changes": "Direct Family Installer candidate passed both Windows runners on b8be39c; actual sibling release availability/real wizard installation not certified; dependency graph and SDK kit remain."
       },
       {
         "id": "G12",
@@ -194,7 +195,8 @@
         "id": "G19",
         "existing": "Existing photo-first Athens and weather effects, white labels",
         "remaining": "Actual live triptych, RDP frame, occlusion and HDR/GPU quality; maintain day/night/weather controls; no lit Acropolis, no collage.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Glass pane z-order checks consolidated to one demand-only 500ms timer per UI thread, no timer when no panes; existing shared renderer remains. Actual CPU/RAM/GDI improvement and long run not certified; weather HDR/scene gaps remain."
       },
       {
         "id": "G20",
@@ -223,20 +225,20 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-E / G17",
-      "base": "b8be39c7103b51a38a6bd4d2504af27091d62ae0",
+      "id": "U03-F / Glass demand and virtual workspace",
+      "base": "64f2e3e8eeec62ed5f739e86bbb04a3d95d8ddd1",
       "changes": [
-        "Persist explicit startup opt-ins in existing AppSettings; validated local saved design names and 24-design limit",
-        "Gallery Manage saved widgets opens per-design checkbox and Open action, same custom widget window with duplicate prevention and independent lifetime",
-        "Restore on full startup or explicit session widget admission; reduced/safe/review held sessions do not automatically open designs",
-        "Two regression assertions cover names, traversal, reserved IDs, duplicate and limit"
+        "Shared per-UI-thread Glass pane reseat scheduler uses existing pane binder and renderer, released with final owner",
+        "Resource diagnostic uses ExistingManager; asserts shared timer count and zero after close; logs active pane counts",
+        "Dispose container title StringFormat deterministically",
+        "Deferred virtual-workspace startup under session admission; load before explicit read/edit, resume same owner"
       ],
       "remaining": [
-        "New CI, actual restart, monitor placement and UI acceptance pending",
-        "No new online marketplace or provider implementation; existing pending groups unchanged"
+        "Latest exact-SHA certification, measured Glass improvement and long stress remain",
+        "True minimal Containers-only, provenance-safe installed executable cleanup, add-on transaction receipt, native shell and remaining UI/assets unchanged"
       ],
-      "score_previous_points": 33.84,
-      "score_current_points": 34.14
+      "score_previous_points": 34.14,
+      "score_current_points": 34.41
     }
   },
   "feature_audit": {
@@ -2130,7 +2132,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 34.14,
+        "weighted_points": 34.41,
         "maximum": 52,
         "estimated_percent": 66,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2171,8 +2173,8 @@
             "id": "G05",
             "aliases": "100:1,9,24,38,41,50; B01/B04/B10/B12",
             "weight": 2,
-            "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Per-display DPI now uses actual monitor-specific query with 96 fallback; shared sampler unchanged. Physical mixed-DPI proof, exclusive CPU attribution and other preview gaps remain.",
+            "estimated_fraction": 0.68,
+            "remaining_gap_and_evidence": "New resource diagnostic records actual shared Glass timer count and all owners released after closing, avoids constructing Glass for diagnostics; title StringFormat now disposed. Real CPU comparison and per-feature attribution, physical DPI, preview gaps remain.",
             "ownership_boundary": "Original 1/9/24/38/41/50; G22 only cross-system test campaign, not duplicate instrumentation."
           },
           {
@@ -2187,8 +2189,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.74,
-            "remaining_gap_and_evidence": "Reduced startup session preservation passed both Windows runners on d9c33cd. True minimal Containers-only and measured resource budget remain.",
+            "estimated_fraction": 0.76,
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2219,8 +2221,8 @@
             "id": "G11",
             "aliases": "B08; SDK1/3/4; C10/C11; 100:97",
             "weight": 2,
-            "estimated_fraction": 0.84,
-            "remaining_gap_and_evidence": "Family stable direct installer uses existing suite/apps.json patterns, repository allowlist, exact GitHub URL and published SHA256; new explicit confirm/download/progress/exit UI for five sibling apps. Actual sibling release metadata and installed integration verification pending; SDK dependency graph and developer kit remain.",
+            "estimated_fraction": 0.85,
+            "remaining_gap_and_evidence": "Direct Family Installer candidate passed both Windows runners on b8be39c; actual sibling release availability/real wizard installation not certified; dependency graph and SDK kit remain.",
             "ownership_boundary": "G11 SDK contracts/provider routing; G18 worker/security transport."
           },
           {
@@ -2283,8 +2285,8 @@
             "id": "G19",
             "aliases": "B09/B10/B12; X14/X16; W1/W2",
             "weight": 3,
-            "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Existing Athens/Weather spatial effects and 4K images; validate actual occlusion/realism/last frame and fill true HDR/GPU/scene gaps.",
+            "estimated_fraction": 0.7,
+            "remaining_gap_and_evidence": "Glass pane z-order checks consolidated to one demand-only 500ms timer per UI thread, no timer when no panes; existing shared renderer remains. Actual CPU/RAM/GDI improvement and long run not certified; weather HDR/scene gaps remain.",
             "ownership_boundary": "G19 renderer/quality; G20 artwork inventory; G21 Spectrum production assets."
           },
           {
@@ -2406,6 +2408,11 @@
           "sha": "d9c33cd635d01da1733afda667465013dc3c3b1c",
           "recovery_run": 46505072579,
           "conclusion": "both Windows 2022 and 2025 jobs success"
+        },
+        "u03d": {
+          "sha": "b8be39c7103b51a38a6bd4d2504af27091d62ae0",
+          "recovery_run": 46506131825,
+          "conclusion": "both Windows 2022 and 2025 jobs success; family selection/parser checked, actual installer execution not inferred"
         }
       },
       "execution_order": [

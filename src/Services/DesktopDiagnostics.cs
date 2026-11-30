@@ -636,7 +636,11 @@ namespace MotionDesk.Services
                 }
                 Pump(2500);
                 var t0 = DateTime.UtcNow; var c0 = proc.TotalProcessorTime; Pump(8000);
-                var live = Snap(c0, t0); var mgr = GlassService.Manager;
+                var live = Snap(c0, t0); var mgr = GlassService.ExistingManager;
+                int reseatOwners = GlassPaneBinder.ReseatOwnerCount;
+                int reseatTimers = GlassPaneBinder.ReseatTimerCount;
+                report.Add((reseatTimers == (reseatOwners > 0 ? 1 : 0) ? "PASS " : "FAIL ") +
+                    $"shared pane reseat owner count={reseatOwners}, timer count={reseatTimers}");
                 report.Add($"{count} glass containers, background MOVING 8 s: cpu={live.cpu:0.0}% of all cores, priv={live.priv / 1048576} MB, handles={live.handles}, GDI={live.gdi}, USER={live.user}" + (mgr != null ? $", panes={mgr.Stats.Panes}, captures={mgr.Stats.Captures}, renders={mgr.Stats.Renders}" : ""));
                 moving = false; anim.Stop(); Pump(2500);
                 var t1 = DateTime.UtcNow; var c1 = proc.TotalProcessorTime; Pump(8000);
@@ -645,9 +649,16 @@ namespace MotionDesk.Services
                 report.Add($"growth over the run: priv +{(idle.priv - baseline.priv) / 1048576} MB, GDI +{(int)idle.gdi - (int)baseline.gdi}, USER +{(int)idle.user - (int)baseline.user}, handles +{idle.handles - baseline.handles}");
             }
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
-            finally { foreach (var w in windows) w.Close(); anim.Stop(); GlassService.Shutdown(); }
+            finally
+            {
+                foreach (var w in windows) w.Close();
+                anim.Stop();
+                GlassService.Shutdown();
+                report.Add((GlassPaneBinder.ReseatOwnerCount == 0 && GlassPaneBinder.ReseatTimerCount == 0 ? "PASS " : "FAIL ") +
+                    "shared pane reseat scheduler released after all windows close");
+            }
             File.WriteAllLines(Path.Combine(folder, "container-budget.txt"), report);
-            return report.Any(l => l.StartsWith("EXCEPTION")) ? 1 : 0;
+            return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
         }
 
         /// <summary>Test helper: loads a local HTML page in WebView2 (same engine as the wallpaper), waits until its title becomes "done", saves a PNG of the page. Used to look at the landscapes without the desktop.</summary>
