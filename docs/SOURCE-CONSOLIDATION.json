@@ -4348,5 +4348,148 @@
       "independent UI/experience/shell/native/weather/WebView outcomes with aggregate failure gate"
     ],
     "installer_r1_artifact": 15269642416
+  },
+  "spectrum_intro": {
+    "source_recovered_from": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+    "authoring_commit": "d504ca934895864ebf3038ae00717dfdc5a919dd",
+    "authoring_branch": "authoring/spectrum-intro-app-variants",
+    "run": 46225284289,
+    "master_sha256": "398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6",
+    "status": "R4_NINE_WEBM_TECHNICAL_VERIFICATION_PASS_VISUAL_REVIEW_PENDING",
+    "variants": 9,
+    "media_source": "51b9da101ef55d95d3f2085e50c1b5eb900a7a15",
+    "remaining": [
+      "Visually review nine R4 videos",
+      "Integrate each approved variant into its own installer; no runtime duplication",
+      "Reconcile W04-W06 / ASSET-04–06 after installer verification; preserve RC2-R2 immutable"
+    ],
+    "prior_authoring_commit": "150d034e72816f1f5f7e4bcfa0bec7221d000443",
+    "prior_run": 46224546810,
+    "revision": "V2-Footer-R4",
+    "ending": "Direct two-source smooth Spectrum-to-target official icon blend at 12–13.55s. No intervening OPSIS icon except for OPSIS target. Uniform line-drawn orbit glyphs, including OPSIS. R3 centered persistent slogan, GS branding and final central app caption unchanged.",
+    "artifacts": [
+      {
+        "id": 15296135730,
+        "name": "Spectrum-V2-Footer-R4-opsis",
+        "bytes": 3920064,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15296135730"
+      },
+      {
+        "id": 15296001232,
+        "name": "Spectrum-V2-Footer-R4-hellenika",
+        "bytes": 4246879,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15296001232"
+      },
+      {
+        "id": 15295891536,
+        "name": "Spectrum-V2-Footer-R4-chronikologio",
+        "bytes": 4094422,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295891536"
+      },
+      {
+        "id": 15295736507,
+        "name": "Spectrum-V2-Footer-R4-literature",
+        "bytes": 4139498,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295736507"
+      },
+      {
+        "id": 15295662813,
+        "name": "Spectrum-V2-Footer-R4-enfiapro",
+        "bytes": 4052081,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295662813"
+      },
+      {
+        "id": 15295388760,
+        "name": "Spectrum-V2-Footer-R4-gearwin",
+        "bytes": 4043992,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295388760"
+      },
+      {
+        "id": 15295302575,
+        "name": "Spectrum-V2-Footer-R4-crawler",
+        "bytes": 4127297,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295302575"
+      },
+      {
+        "id": 15295237744,
+        "name": "Spectrum-V2-Footer-R4-kombos",
+        "bytes": 4092863,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295237744"
+      },
+      {
+        "id": 15295153169,
+        "name": "Spectrum-V2-Footer-R4-all-apps",
+        "bytes": 36772702,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295153169"
+      },
+      {
+        "id": 15295153101,
+        "name": "Spectrum-V2-Footer-R4-media",
+        "bytes": 4055209,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295153101"
+      }
+    ],
+    "prior_artifacts": [
+      {
+        "id": 15295925120,
+        "name": "Spectrum-V2-Footer-R3-enfiapro",
+        "bytes": 3935840,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295925120"
+      },
+      {
+        "id": 15295870411,
+        "name": "Spectrum-V2-Footer-R3-hellenika",
+        "bytes": 4010125,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295870411"
+      },
+      {
+        "id": 15295600733,
+        "name": "Spectrum-V2-Footer-R3-literature",
+        "bytes": 3992679,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295600733"
+      },
+      {
+        "id": 15295511186,
+        "name": "Spectrum-V2-Footer-R3-kombos",
+        "bytes": 3975168,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295511186"
+      },
+      {
+        "id": 15295492008,
+        "name": "Spectrum-V2-Footer-R3-chronikologio",
+        "bytes": 3943884,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295492008"
+      },
+      {
+        "id": 15295301523,
+        "name": "Spectrum-V2-Footer-R3-gearwin",
+        "bytes": 3911388,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295301523"
+      },
+      {
+        "id": 15295292628,
+        "name": "Spectrum-V2-Footer-R3-opsis",
+        "bytes": 3898185,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295292628"
+      },
+      {
+        "id": 15295221660,
+        "name": "Spectrum-V2-Footer-R3-crawler",
+        "bytes": 4000402,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295221660"
+      },
+      {
+        "id": 15295058684,
+        "name": "Spectrum-V2-Footer-R3-all-apps",
+        "bytes": 35613164,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295058684"
+      },
+      {
+        "id": 15294959229,
+        "name": "Spectrum-V2-Footer-R3-media",
+        "bytes": 3945095,
+        "url": "https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15294959229"
+      }
+    ]
   }
 }

@@ -1097,3 +1097,32 @@ Source corrections RC2-F01, RC2-F02, RC2-F03, RC2-F04, RC2-F05, RC2-F06, RC2-F09
 ## RC2-R2 validation design
 
 New candidate branch release/3.0.0.3200-rc2-r2 preserves R1 installer and source as separate reproducible artifacts. All independent post-build smoke stages run even if a different stage fails; aggregate gate still fails if any stage did not pass. RcUiSmoke sets isolated weather consent fixture; no real location prompt. The earlier failed ShellSmoke and ExperienceSmoke cannot block unrelated sidebar or WebView tests. Latest Chronikologio pin is the compatible descendant, not main. RC2-R2 installer and runtime pending.
+
+
+## Spectrum Universe V2 — recovered original and per-app variants
+
+Original production source recovered from commit `25f90e7219743b80ee852a3ced9e1054b06f1c7f`, including exact master parts, verified SHA256, original render.py/soundtrack.py and original visual assets. Canonical source now contains tools/intro once, plus eight official pinned application icon assets and nine-variant manifest. [Authoring commit] (https://github.com/gs-applabs/Opsis/tree/28f85a0c48a8b02df1bdd3750c4b08fdd7496a2d/tools/intro) and [render run](https://github.com/gs-applabs/Opsis/actions/runs/46222726546). No new artwork: original initial Spectrum geometry/timing; eight orbit positions; target excluded and replaced by OPSIS where applicable, final target logo/title/individual caption, common slogan and original audio. Media Suite 3.0.0-rc.1 source `51b9da101ef55d95d3f2085e50c1b5eb900a7a15`. Existing approved master not changed. W04–W06 original source recovery advanced, but new variants, installer integration and runtime approval remain open. No modification of frozen RC2-R2 or main release.
+
+
+### Spectrum intro V2-Footer-R2 — supersedes first variant ending
+
+User-directed ending: OPSIS official logo and title remain common; shared Greek slogan appears in the center, smoothly shrinks and travels to the left footer on the GS App Labs baseline, then crossfades to the selected application's actual pinned icon and individual caption. Opening Spectrum and eight-app roster preserved; original approved master unchanged, Opus packet copy. Duration 15 seconds. [R2 authoring](https://github.com/gs-applabs/Opsis/tree/adf71be83f6483a15a8d6f57beb06d8e616ecb47/tools/intro), [R2 render and verification](https://github.com/gs-applabs/Opsis/actions/runs/46223852468). First-series outputs are superseded, R2 visual review and per-installer integration pending. Frozen RC2-R2 not changed.
+
+
+R2 production result: all nine render/verification jobs and pack job PASS. Each artifact includes the 1920×1080 20 FPS VP9/Opus WebM, review sheet, and JSON verification. Common OPSIS reveal, slogan movement/shrink and footer swap assertions pass; original audio packets unchanged. Visual approval and installer integration remain pending. [All nine R2 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46223852468/artifacts/15295256409).
+
+
+### Spectrum intro V2-Footer-R3 — corrected alignment
+
+Supersedes R2. Common OPSIS reveal and common slogan first; slogan shrinks vertically to exact horizontal center (x=480, y=493 at 960×540 logical scale), stays visible on GS App Labs baseline. The selected application icon/title and its individual slogan occupy the center and original caption position y=356 after the movement. New checks require identical permanent footer for every app, differing central caption, no overlap with GS App Labs, unchanged opening and original Opus packets. [R3 authoring](https://github.com/gs-applabs/Opsis/tree/150d034e72816f1f5f7e4bcfa0bec7221d000443/tools/intro), [R3 render](https://github.com/gs-applabs/Opsis/actions/runs/46224546810). R2 outputs superseded; no installer integration yet.
+
+
+R3 production result: nine render/verification jobs and pack PASS. Exact shared footer center x=480, y=493, unchanged permanent slogan across variants; selected app caption y=356, no GS App Labs overlap, original opening and 751 Opus packets retained. All nine R3 WebM, review sheets, JSON and SHA256SUMS in [ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295058684). Visual review and installer integration pending. R2 superseded.
+
+
+### Spectrum intro V2-Footer-R4 — direct target-icon transition
+
+Supersedes R3. At 12–13.55s, the hero smoothly shrinks and blends directly from Spectrum into the target's official icon. No intermediate OPSIS official icon in other variants. In the orbit OPSIS uses the same line-glyph style as all other nodes. R3 footer alignment and app-specific central caption unchanged. New tests inspect actual renderer calls, intermediate frames and exact two-source blend, not merely endpoint metadata. [R4 authoring](https://github.com/gs-applabs/Opsis/tree/d504ca934895864ebf3038ae00717dfdc5a919dd/tools/intro), [R4 render](https://github.com/gs-applabs/Opsis/actions/runs/46225284289). Installer integration and visual approval pending.
+
+
+R4 production result: nine render/verification jobs and pack PASS. Direct hero transition verified through intermediate renderer calls and exact two-source blend; no official OPSIS icon in other variants, monochrome orbit glyph, centered persistent footer and individual caption retained. Original audio and opening checks pass. [All nine R4 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295153169). R3 superseded. Visual review and installer integration pending.
