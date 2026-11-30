@@ -398,6 +398,7 @@ namespace MotionDesk.Containers
                 else if (!_z.Enabled) _z.Start();
                 if (added) ReseatZOrder();
                 ReconcileReleasedOriginals(doc.Containers);
+                ReconcileOrganizationPolling(doc.Containers);
             }
             finally { _syncing = false; }
         }
@@ -470,10 +471,20 @@ namespace MotionDesk.Containers
                 finally { foreach (var process in processes) process.Dispose(); }
             }
             var ctx = new RuleContext(Screen.AllScreens.Length, procs, DateTime.Now.TimeOfDay, MotionDesk.Services.AppActivity.IsFullscreenAppActive);
-            var (actions, active) = RuleEngine.Evaluate(rules, ctx, _activeRules); _activeRules = active;
-            foreach (var a in actions)
+            var (actions, active) = RuleEngine.Evaluate(rules, ctx, _activeRules);
+            // Do not let a rule overwrite edits that are waiting in the debounced save.
+            // If persistence fails, leave the prior edge state so the next tick can retry.
+            var pendingActions = actions.ToArray();
+            if (pendingActions.Length != 0) Flush();
+            _activeRules = active;
+            foreach (var a in pendingActions)
             {
-                if (a.Do == RuleDo.LoadSnapshot) { try { _service.Handle("snapshot-load", new System.Text.Json.Nodes.JsonObject { ["name"] = a.Targets.FirstOrDefault() ?? "" }); } catch (PipeException) { } continue; }
+                if (a.Do == RuleDo.LoadSnapshot)
+                {
+                    try { LoadSnapshot(a.Targets.FirstOrDefault() ?? ""); }
+                    catch (PipeException) { }
+                    continue;
+                }
                 _service.Update(doc => RuleEngine.Apply(doc, a)); Sync();
             }
         }
