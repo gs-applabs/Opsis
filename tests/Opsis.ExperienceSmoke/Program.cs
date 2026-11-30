@@ -20,6 +20,20 @@ try
     Check(MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(true,false,false) &&
         MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,true,true),
         "Container organization polls when smart folders or continuous file rules need it");
+    Check(MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 101, 900) &&
+        !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 100, 900) &&
+        !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, -1, 900) &&
+        !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 1001, 900),
+        "Shared task-window snapshots respect refresh deadline and reject missing/future timestamps");
+    using (var duplicateDependency = JsonDocument.Parse("""{"file":"a.dll","FILE":"b.dll","assemblyVersion":"1.0.0.0"}"""))
+    {
+        bool duplicateRejected = false;
+        try { PluginCapabilityManifest.RequireUniqueFields(duplicateDependency.RootElement); }
+        catch (InvalidDataException) { duplicateRejected = true; }
+        Check(duplicateRejected, "SDK dependency declaration rejects case-insensitive duplicate fields");
+    }
+    using (var validDependency = JsonDocument.Parse("""{"file":"a.dll","assemblyVersion":"1.0.0.0"}"""))
+        PluginCapabilityManifest.RequireUniqueFields(validDependency.RootElement);
     var startBefore = new Dictionary<string,int?> { ["layout"]=null, ["pins"]=0 };
     var startChanges = new Dictionary<string,int?> { ["layout"]=1, ["pins"]=1 };
     var startState = new Dictionary<string,int?>(startBefore);
