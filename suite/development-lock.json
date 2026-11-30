@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "hostVersion": "3.0.0.3600",
+  "hostCommit": "f8b8bc2e74ae5259574a6ecef57dd43b9c125f12",
+  "channel": "development-only",
+  "providers": [
+    {
+      "id": "crawler-main",
+      "repo": "OpsisNewsCrawler",
+      "ref": "f35d5c02ff66e625a9071830b960f24f0384ea89",
+      "branch": "main",
+      "version": "0.30.1",
+      "role": "hosted news plugin"
+    },
+    {
+      "id": "crawler-final-gate",
+      "repo": "OpsisNewsCrawler",
+      "ref": "a967987d8c46dc3c1c0b79d523ae419cae0ca6e2",
+      "branch": "release/030-claude-final-gate",
+      "version": "0.30.0",
+      "role": "separate earlier development snapshot; not newer than main"
+    },
+    {
+      "id": "chronikologio",
+      "repo": "san-shmera",
+      "ref": "80359a80ee1d572e5467d3386a528cc708e5fa7e",
+      "branch": "feat/wpf-heritage-shell",
+      "version": "2.0.0-alpha.3 WPF / plugin product 1.2.1",
+      "role": "WPF standalone and existing WinForms plugin"
+    },
+    {
+      "id": "gearwin-rc2",
+      "repo": "GearWin",
+      "ref": "9b104ee8934afcb50951f76501771d4ae375ffcf",
+      "branch": "release/7.1.0-rc2",
+      "version": "7.1.0-rc.2",
+      "role": "standalone"
+    },
+    {
+      "id": "gearwin-ultra",
+      "repo": "GearWin",
+      "ref": "e3588ac4e52cc2c9ad924cd55a3cec8bfeea8116",
+      "branch": "release/7.1.0-ultra",
+      "version": "7.0.0 in csproj; branch identity 7.1.0 Ultra",
+      "role": "standalone; metadata mismatch open"
+    },
+    {
+      "id": "gearwin-final",
+      "repo": "GearWin",
+      "ref": "6afcab209972ea369318dff80db41ddc51b01eae",
+      "branch": "release/7.1.0-final",
+      "version": "7.1.0-rc.1 in csproj",
+      "role": "standalone; metadata mismatch open"
+    },
+    {
+      "id": "media",
+      "repo": "OpsisMediaSuite",
+      "ref": "7f656cf95237ff51658b3ebabdd96ba09dba7e97",
+      "branch": "feat/photo-tools-fxsound-coexistence",
+      "version": "3.0.0",
+      "role": "standalone Electron/native player; bridge ABI 1.0.0.0"
+    },
+    {
+      "id": "kombos",
+      "repo": "Kombos",
+      "ref": "55ca7a80fcbf6032c053891a5f5539fbc82e801c",
+      "branch": "opsis-intro",
+      "version": "development PR #3; verify build version",
+      "role": "standalone; no AI auto-start"
+    },
+    {
+      "id": "ui",
+      "repo": "Opsis.UI",
+      "ref": "c6967f6f9a499eda410432c6850f9866e7ee8a02",
+      "branch": "feat/wpf-shared-controls",
+      "version": "WinForms 0.6.0; WPF 0.6.1",
+      "role": "shared libraries; do not replace frozen host DLL"
+    },
+    {
+      "id": "appearance",
+      "repo": "OpsisAppearance",
+      "ref": "a32ecc281192007f83d60bb2b1fd27ccc5f8becf",
+      "branch": "main",
+      "version": "1.7.5",
+      "role": "legacy superseded host plugin; optional standalone"
+    }
+  ],
+  "policy": "Exact source snapshots. Build and runtime results separate from published installers. Do not silently substitute or merge providers. Preserve single owner and opt-in activation."
+}

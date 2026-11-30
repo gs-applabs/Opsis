@@ -13,6 +13,12 @@ void Check(bool condition, string description)
 }
 try
 {
+    var mediaFixture = Path.Combine(folder,"media-detection");
+    Directory.CreateDirectory(mediaFixture);
+    File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
+    Check(!MediaSuiteDetector.Decide(new[]{mediaFixture},new[]{"Opsis Media Suite 3.0.0"}), "Stale Media Suite registration and uninstaller do not expose audio page");
+    File.WriteAllText(Path.Combine(mediaFixture,"Opsis Media Suite.exe"),"fixture");
+    Check(MediaSuiteDetector.Decide(new[]{mediaFixture},Array.Empty<string>()), "Exact Media Suite executable enables detection");
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");

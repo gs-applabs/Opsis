@@ -1,0 +1,22 @@
+name: OPSIS 3600 provider detection regression
+on:
+  push:
+    branches: ['fix/3.0.0.3600-provider-detection']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - run: |
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
+          if($LASTEXITCODE -ne 0){throw 'Experience regression failed'}
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          if($LASTEXITCODE -ne 0){throw 'Host build failed'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Host version mismatch'}

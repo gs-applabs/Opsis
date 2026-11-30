@@ -16,7 +16,7 @@ namespace MotionDesk.Services
             string local = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
             string pf = Environment.GetEnvironmentVariable("ProgramFiles") ?? "";
             string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "";
-            foreach (var root in new[] { Path.Combine(local, "Programs"), pf, pf86 })
+            foreach (var root in new[] { string.IsNullOrWhiteSpace(local) ? "" : Path.Combine(local, "Programs"), pf, pf86 })
             {
                 if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root)) continue;
                 foreach (var name in new[] { "Opsis Media Suite", "waveframe", "Waveframe" })
@@ -24,17 +24,35 @@ namespace MotionDesk.Services
             }
         }
 
-        /// <summary>Pure decision (testable): any candidate folder exists with an .exe inside, or any registry display name matches.</summary>
-        public static bool Decide(IEnumerable<string> existingFolders, IEnumerable<string> uninstallDisplayNames) =>
-            existingFolders.Any(f => { try { return Directory.Exists(f) && Directory.EnumerateFiles(f, "*.exe", SearchOption.TopDirectoryOnly).Any(); } catch (Exception) { return false; } })
-            || uninstallDisplayNames.Any(n => DisplayNames.Any(d => n != null && n.StartsWith(d, StringComparison.OrdinalIgnoreCase)));
+        private static readonly string[] ExecutableNames = { "Opsis Media Suite.exe", "Waveframe.exe" };
 
+        // A stale uninstall entry, updater, or uninstaller alone is not proof
+        // of a usable player. This probe does not launch anything.
+        internal static bool HasPlayer(string folder)
+        {
+            try
+            {
+                return !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) &&
+                    ExecutableNames.Any(name => File.Exists(Path.Combine(folder, name)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        }
+
+        public static bool Decide(IEnumerable<string> existingFolders, IEnumerable<string> uninstallDisplayNames) =>
+            existingFolders.Any(HasPlayer);
+
+        private static readonly object CacheGate = new();
         private static bool? _cached;
+        private static long _checkedAt;
+        private const long CacheMs = 30_000;
 
         public static bool IsInstalled(bool refresh = false)
         {
-            if (_cached.HasValue && !refresh) return _cached.Value;
-            var names = new List<string>();
+            lock (CacheGate)
+            {
+            long now = Environment.TickCount64;
+            if (_cached.HasValue && !refresh && now - _checkedAt < CacheMs) return _cached.Value;
+            var folders = new List<string>(CandidatePaths());
             foreach (var (hive, view, sub) in new[]
             {
                 (RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -47,11 +65,25 @@ namespace MotionDesk.Services
                     using var baseKey = RegistryKey.OpenBaseKey(hive, view);
                     using var k = baseKey.OpenSubKey(sub);
                     if (k == null) continue;
-                    foreach (var n in k.GetSubKeyNames()) { using var s = k.OpenSubKey(n); if (s?.GetValue("DisplayName") is string dn) names.Add(dn); }
+                    foreach (var n in k.GetSubKeyNames())
+                    {
+                        using var entry = k.OpenSubKey(n);
+                        if (entry?.GetValue("DisplayName") is not string dn ||
+                            !DisplayNames.Any(d => dn.Equals(d, StringComparison.OrdinalIgnoreCase) ||
+                                dn.StartsWith(d + " ", StringComparison.OrdinalIgnoreCase))) continue;
+                        if (entry.GetValue("InstallLocation") is string loc)
+                        {
+                            loc = Environment.ExpandEnvironmentVariables(loc.Trim('"', ' '));
+                            if (Path.IsPathFullyQualified(loc) && !loc.StartsWith(@"\\", StringComparison.Ordinal))
+                                folders.Add(loc);
+                        }
+                    }
                 }
                 catch (Exception) { }
             }
-            return (_cached = Decide(CandidatePaths(), names)).Value;
+            _checkedAt = now;
+            return (_cached = folders.Distinct(StringComparer.OrdinalIgnoreCase).Any(HasPlayer)).Value;
+            }
         }
     }
 }
