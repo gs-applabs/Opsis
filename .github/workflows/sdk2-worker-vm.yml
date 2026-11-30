@@ -3,7 +3,7 @@ on:
   push:
     branches: [test/3600-sdk2-worker-vm]
   pull_request:
-    branches: [integration/opsis-3600-unified-candidate]
+    branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm]
   workflow_dispatch:
 concurrency:
   group: sdk2-worker-vm-${{ github.ref }}
@@ -49,6 +49,7 @@ jobs:
           path: sdk2-worker-report.json
           if-no-files-found: warn
   installer:
+    if: github.base_ref != 'test/3600-sdk2-worker-vm'
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
