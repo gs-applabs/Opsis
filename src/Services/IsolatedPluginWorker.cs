@@ -18,6 +18,15 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
     private Task _commandTail = Task.CompletedTask;
     internal const int MaximumPendingCommands = 8;
     private const int MaximumEventBytes = 4096;
+    private const int MaximumFeedBytes = 64 * 1024;
+    internal const int MaximumFeedItems = 32;
+    internal string? DeclaredFeedKey => _manifest.FeedKey;
+    internal static bool ValidFeedItem(PluginFeedItem? item) =>
+        item != null && item.Text is { Length: >0 and <=512 } &&
+        !item.Text.Any(char.IsControl) &&
+        (item.Url == null || item.Url.Length <=1024 &&
+            Uri.TryCreate(item.Url,UriKind.Absolute,out var uri) &&
+            (uri.Scheme=="http" || uri.Scheme=="https") && string.IsNullOrEmpty(uri.UserInfo));
     internal sealed record HostEvent(string Kind, string? Value = null, bool Dark = false,
         int Background = 0, int Surface = 0, int Border = 0, int Text = 0,
         int TextMuted = 0, int Accent = 0, double Opacity = 1);
@@ -117,7 +126,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
 
     private void Exchange(byte command,CancellationToken token) => ExchangeAsync(command,token).GetAwaiter().GetResult();
 
-    private async Task ExchangeAsync(byte command,CancellationToken token,byte[]? payload=null)
+    private async Task ExchangeAsync(byte command,CancellationToken token,byte[]? payload=null,Action<PluginFeedItem[]>? response=null)
     {
         var pipe=_pipe ?? throw new InvalidOperationException("Worker not running.");
         await Send(pipe,command,token).ConfigureAwait(false);
@@ -131,6 +140,20 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
         }
         if (await Receive(pipe,token).ConfigureAwait(false)!=0)
             throw new IOException("Worker command failed.");
+        if(response!=null)
+        {
+            var length=new byte[4];
+            await pipe.ReadExactlyAsync(length,token).ConfigureAwait(false);
+            int size=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(length);
+            if(size is <2 or >MaximumFeedBytes) throw new InvalidDataException("Invalid SDK2 feed frame length.");
+            var bytes=new byte[size];
+            await pipe.ReadExactlyAsync(bytes,token).ConfigureAwait(false);
+            var items=System.Text.Json.JsonSerializer.Deserialize<PluginFeedItem[]>(bytes)
+                ?? throw new InvalidDataException("Missing SDK2 feed snapshot.");
+            if(items.Length>MaximumFeedItems || items.Any(x=>!ValidFeedItem(x)))
+                throw new InvalidDataException("Invalid SDK2 feed snapshot.");
+            response(items);
+        }
     }
 
     internal Task CommandAsync(byte command)
@@ -151,7 +174,15 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
         catch(Exception ex) { return Task.FromException(ex); }
     }
 
-    private Task QueueAsync(byte command,byte[]? payload)
+    internal async Task<IReadOnlyList<PluginFeedItem>> ReadFeedAsync()
+    {
+        if(_manifest.FeedKey==null) throw new InvalidOperationException("Worker does not declare a feed.");
+        PluginFeedItem[]? items=null;
+        await QueueAsync(7,null,value=>items=value).ConfigureAwait(false);
+        return Array.AsReadOnly(items ?? throw new InvalidDataException("Missing worker feed response."));
+    }
+
+    private Task QueueAsync(byte command,byte[]? payload,Action<PluginFeedItem[]>? response=null)
     {
         lock (_queueGate)
         {
@@ -181,7 +212,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                         try
                         {
                             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                            await ExchangeAsync(command,deadline.Token,payload).ConfigureAwait(false);
+                            await ExchangeAsync(command,deadline.Token,payload,response).ConfigureAwait(false);
                         }
                         catch (OperationCanceledException ex)
                         {
@@ -294,6 +325,18 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                             case "hardware": if(plugin is IPluginProfileAware aware) aware.SetHardwareProfile(e.Value!); break;
                         }
                         break;
+                    case 7:
+                        if(declaration.FeedKey==null) return 2;
+                        // Use the existing SDK1 feed registry inside the isolated process.
+                        var feed=PluginFeeds.All().FirstOrDefault(x=>string.Equals(x.Key,declaration.FeedKey,StringComparison.Ordinal));
+                        var items=feed?.GetItems()?.Take(MaximumFeedItems).Where(ValidFeedItem).ToArray() ?? Array.Empty<PluginFeedItem>();
+                        var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(items);
+                        if(bytes.Length>MaximumFeedBytes) return 2;
+                        Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult();
+                        var frame=new byte[4];
+                        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(frame,bytes.Length);
+                        pipe.Write(frame); pipe.Write(bytes); pipe.Flush();
+                        continue;
                     default: return 2;
                 }
                 Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult();
