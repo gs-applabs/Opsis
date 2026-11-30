@@ -34,6 +34,12 @@ jobs:
           run-id: 46308201598
           name: opsis30-rc-ui-and-binary-windows-2025
           path: host
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46350561762
+          name: OPSIS-compatible-1.4.4-REVIEW-tested
+          path: previous144
       - name: Provide legacy Weather thumbnail fallback without replacing WebP assets
         run: |
           New-Item -ItemType Directory -Force evidence,output | Out-Null
@@ -213,10 +219,53 @@ jobs:
             if(!$last.ContainsKey($key) -or $last[$key] -ne $migrated[$key]){throw "Backup changed on uninstall: $key"}
           }
           [pscustomobject]@{legacy='real published 1.3.0';brokenUninstaller='disabled in test';oldRegistryRetired=$true;originalFilesPreserved=$true;newInstall='pass';newUninstall='pass';hostPreserved=$true} | ConvertTo-Json | Set-Content evidence/migration-result.json
+          # Upgrade the actual previously tested 1.4.4 package without calling its uninstaller.
+          $old144=@(Get-ChildItem previous144 -Recurse -Filter '*.exe' -File)
+          if($old144.Count -ne 1){throw 'Missing previous installer'}
+          $oldExe=$old144[0].FullName
+          $checksum=((Get-Content ($oldExe+'.sha256') -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          if((Get-FileHash $oldExe).Hash.ToLowerInvariant() -ne $checksum){throw 'Previous installer hash mismatch'}
+          if((RunSetup $oldExe $args 'previous-1.4.4-install') -ne 0){throw 'Previous install failed'}
+          $oldSnapshot=Scan
+          if((RunSetup $candidate $args 'previous-1.4.4-upgrade') -ne 0){throw '1.4.4 upgrade failed'}
+          $newSnapshot=Scan
+          foreach($key in $before.Keys){if(!$newSnapshot.ContainsKey($key) -or $newSnapshot[$key] -ne $before[$key]){throw "Host changed during 1.4.4 upgrade: $key"}}
+          foreach($key in $expected.Keys){if(!$newSnapshot.ContainsKey($key) -or $newSnapshot[$key] -ne $expected[$key]){throw "Replacement mismatch: $key"}}
+          $prevKey='{6E4CE89E-ECD0-49A7-AFC2-DA53EB271E24}_is1'
+          foreach($reg in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')){
+            if(Test-Path (Join-Path $reg $prevKey)){throw 'Old 1.4.4 registration remains'}
+          }
+          $backups=@(Get-ChildItem (Join-Path $root 'wallpaper-addon-backups') -Directory | Sort-Object Name)
+          if($backups.Count -ne 2){throw 'Expected two preserved migration backups'}
+          $backup=$backups[-1].FullName
+          foreach($key in $oldSnapshot.Keys){
+            $rel=$null
+            if($key -match '^wallpapers/packs/(opsis-100|opsis-compatible-migration-installer)/(.+)$'){$rel=$Matches[1]+'/'+$Matches[2]}
+            elseif($key -match '^widgets/wallpaper/scenes/europe-preview/(.+)$'){$rel='europe-preview/'+$Matches[1]}
+            if($rel){
+              $saved=Join-Path $backup $rel
+              if(!(Test-Path -LiteralPath $saved) -or (Get-FileHash -LiteralPath $saved).Hash.ToLowerInvariant() -ne $oldSnapshot[$key]){throw "1.4.4 backup mismatch: $key"}
+            }
+          }
+          $u=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-christmas-migration-installer') -Filter 'unins*.exe' -File)
+          if($u.Count -ne 1 -or (RunSetup $u[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'uninstall-after-1.4.4') -ne 0){throw '1.4.4 migrated uninstall failed'}
+          $deadline=[DateTime]::UtcNow.AddSeconds(25)
+          do {
+            $final=Scan
+            foreach($key in $before.Keys){if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Host changed: $key"}}
+            $left=@($final.Keys | Where-Object {!$before.ContainsKey($_) -and $_ -notmatch '^wallpaper-addon-backups/'})
+            if($left.Count -eq 0){break}
+            Start-Sleep -Milliseconds 500
+          }while([DateTime]::UtcNow -lt $deadline)
+          if($left.Count){throw ('Uninstall leftovers: '+($left -join ', '))}
+          foreach($key in $newSnapshot.Keys | Where-Object {$_ -match '^wallpaper-addon-backups/'}){
+            if(!$final.ContainsKey($key) -or $final[$key] -ne $newSnapshot[$key]){throw "Backup changed: $key"}
+          }
+          Write-Host 'PASS actual 1.4.4 migration and uninstall'
           $hash=(Get-FileHash $candidate).Hash.ToLowerInvariant()
           Write-Host ('Compact migration EXE bytes: '+(Get-Item $candidate).Length)
           "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
-          [pscustomobject]@{gallery=113;weatherPreview=49;legacyMigration='pass';host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';christmasAnimated='original compact version retained pending exact corrected asset';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{gallery=113;weatherPreview=49;legacyMigration='pass';migration144='pass';host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';christmasAnimated='original compact version retained pending exact corrected asset';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
