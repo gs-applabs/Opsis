@@ -39,7 +39,7 @@ internal static class TaskWindowSnapshot
     {
         try
         {
-            var next = WinApi.EnumerateAppWindows().Take(2048).ToArray();
+            var next = WinApi.EnumerateAppWindows(2048, 8192).ToArray();
             lock (Gate)
             {
                 if (generation == _generation)
