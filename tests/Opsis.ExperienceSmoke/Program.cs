@@ -68,6 +68,17 @@ try
     Check(PluginCapabilityManifest.SupportsApi(1,1) && PluginCapabilityManifest.SupportsApi(1,2) &&
         !PluginCapabilityManifest.SupportsApi(2,2) && !PluginCapabilityManifest.SupportsApi(0,1) && !PluginCapabilityManifest.SupportsApi(1,0),
         "P0 SDK negotiation retains legacy API and rejects unsupported ranges");
+    var discoveryFixture = Path.Combine(folder, "plugin-discovery");
+    Directory.CreateDirectory(discoveryFixture);
+    Directory.CreateDirectory(Path.Combine(discoveryFixture, "z-package"));
+    Directory.CreateDirectory(Path.Combine(discoveryFixture, "a-package"));
+    Check(PluginHost.DiscoverPackageFolders(discoveryFixture, false).Select(Path.GetFileName).SequenceEqual(new[]{"a-package","z-package"}), "Plugin discovery is deterministic");
+    File.WriteAllText(Path.Combine(discoveryFixture,"FixturePlugin.dll"),"fixture");
+    Check(PluginHost.DiscoverPackageFolders(discoveryFixture, true).SequenceEqual(new[]{discoveryFixture}), "Explicit registered plugin root keeps direct entrypoint behavior");
+    for(int i=0;i<399;i++) Directory.CreateDirectory(Path.Combine(discoveryFixture, "extra-"+i));
+    bool overQuota = false;
+    try { PluginHost.DiscoverPackageFolders(discoveryFixture, false); } catch(InvalidDataException) { overQuota=true; }
+    Check(overQuota, "Oversized plugin root is refused before arbitrary partial discovery");
     var sdkFixture = Path.Combine(folder, "sdk-fixture"); Directory.CreateDirectory(sdkFixture);
     Check(PluginHost.IsPackageExcluded(sdkFixture, new[] { sdkFixture.ToUpperInvariant() + Path.DirectorySeparatorChar }) &&
         !PluginHost.IsPackageExcluded(sdkFixture, new[] { sdkFixture + "-other" }) &&
