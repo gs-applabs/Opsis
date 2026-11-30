@@ -28,26 +28,46 @@ internal static class PluginFailureQuarantine
             var path = StorePath;
             if (!File.Exists(path) || new FileInfo(path).Length > 64 * 1024) return new(StringComparer.OrdinalIgnoreCase);
             var result = JsonSerializer.Deserialize<Dictionary<string, FailureState>>(File.ReadAllText(path));
-            return result is null ? new(StringComparer.OrdinalIgnoreCase) :
-                new Dictionary<string, FailureState>(result.Take(128).Where(e => e.Value != null), StringComparer.OrdinalIgnoreCase);
+            var validated = new Dictionary<string, FailureState>(StringComparer.OrdinalIgnoreCase);
+            if (result == null) return validated;
+            var now = DateTime.UtcNow;
+            foreach (var (id, state) in result.Take(128))
+            {
+                if (!ValidId(id) || state == null) continue;
+                var failures = (state.FailuresUtc ?? new()).Where(t => t > now.AddMinutes(-10) && t <= now.AddMinutes(1))
+                    .OrderBy(t => t).TakeLast(3).ToList();
+                var until = state.QuarantinedUntilUtc;
+                if (until > now.AddMinutes(30)) until = now.AddMinutes(30);
+                if (validated.TryGetValue(id, out var previous))
+                {
+                    previous.FailuresUtc = previous.FailuresUtc.Concat(failures).Distinct().OrderBy(t => t).TakeLast(3).ToList();
+                    if (until > previous.QuarantinedUntilUtc) previous.QuarantinedUntilUtc = until;
+                }
+                else validated[id] = new FailureState { FailuresUtc = failures, QuarantinedUntilUtc = until };
+            }
+            return validated;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { return new(StringComparer.OrdinalIgnoreCase); }
     }
 
+    private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 180 && !id.Any(char.IsControl);
+
     internal static bool IsQuarantined(string id)
     {
+        if (!ValidId(id)) return false;
         lock (Gate) return Entries.TryGetValue(id, out var e) && e.QuarantinedUntilUtc > DateTime.UtcNow;
     }
 
     /// <summary>Returns true only if this failure put the plugin into quarantine.</summary>
     internal static bool RecordFailure(string id)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.Length > 180) return false;
+        if (!ValidId(id)) return false;
         lock (Gate)
         {
             if (!Entries.TryGetValue(id, out var state)) Entries[id] = state = new FailureState();
             var now = DateTime.UtcNow;
+            if (state.QuarantinedUntilUtc > now) return false; // no repeated persistence while held
             state.FailuresUtc.RemoveAll(t => t <= now - Window || t > now.AddMinutes(1));
             state.FailuresUtc.Add(now);
             bool isolated = state.FailuresUtc.Count >= 3 && state.QuarantinedUntilUtc <= now;
@@ -66,6 +86,7 @@ internal static class PluginFailureQuarantine
 
     internal static void Clear(string id)
     {
+        if (!ValidId(id)) return;
         lock (Gate) { if (Entries.Remove(id)) Persist(); }
     }
 
