@@ -139,6 +139,15 @@ try
     Check(!MotionDesk.Containers.ContainerWindow.SameGeneratedItems(new[]{generatedA},new[]{generatedB}) &&
         !MotionDesk.Containers.ContainerWindow.SameGeneratedItems(new[]{generatedA},null),
         "Container refresh detects renamed metadata and removed results");
+    var cursorRoles = MotionDesk.Widgets.DeskCursorsEngine.Roles.Select(x=>x.RegistryName).ToArray();
+    var fullCursorManifest = JsonSerializer.SerializeToUtf8Bytes(new { schema=1,kind="cursor-pack",
+        roles=cursorRoles.ToDictionary(x=>x,x=>"fixture.cur") });
+    Check(cursorRoles.Length==16 && cursorRoles.Distinct().Count()==16 &&
+        ShellAssetPack.ParseRoles(fullCursorManifest,true).Count==16 &&
+        ShellAssetPack.RoleLimit(false)==6, "Full cursor role manifest supported without expanding desktop icon roles");
+    Check(!PluginCapabilityManifest.ValidDependencyFile("CON.dll") &&
+        !PluginCapabilityManifest.ValidDependencyFile("LPT1.extra.dll") &&
+        PluginCapabilityManifest.ValidDependencyFile("Opsis.Dependency.dll"), "SDK rejects reserved device dependencies while admitting ordinary DLLs");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
