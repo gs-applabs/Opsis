@@ -218,20 +218,34 @@ namespace MotionDesk.Services
         internal static bool MayRunPlugin(bool globalEnabled, bool disabled, bool safeMode, bool compatibilityHeld) =>
             globalEnabled && !disabled && !safeMode && !compatibilityHeld;
 
+        internal static bool SamePluginId(string? left, string? right) =>
+            !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
+            string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsDisabledId(IEnumerable<string> disabled, string id) =>
+            disabled.Any(value => SamePluginId(value, id));
+
+        internal static void SetDisabledId(HashSet<string> disabled, string id, bool isDisabled)
+        {
+            if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Plugin ID is required.", nameof(id));
+            disabled.RemoveWhere(value => SamePluginId(value, id));
+            if (isDisabled) disabled.Add(id);
+        }
+
         private bool CanRun(string id)
         {
             var settings = AppSettings.Peek();
-            if (Snap().Any(p => p.TrustRevoked && p.Plugin.Id == id)) return false;
-            return MayRunPlugin(settings.PluginsEnabled, settings.DisabledPluginIds.Contains(id),
+            if (Snap().Any(p => p.TrustRevoked && SamePluginId(p.Plugin.Id, id))) return false;
+            return MayRunPlugin(settings.PluginsEnabled, IsDisabledId(settings.DisabledPluginIds, id),
                 SafeModeService.IsSafeMode, _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
         }
 
-        public bool IsPluginEnabled(string id) => !AppSettings.Peek().DisabledPluginIds.Contains(id);
+        public bool IsPluginEnabled(string id) => !IsDisabledId(AppSettings.Peek().DisabledPluginIds, id);
 
         /// <summary>Revoke a SHA-bound approval and stop plugin callbacks. The DLL stays resident until restart.</summary>
         public bool RevokePluginTrust(string id)
         {
-            var found = Snap().FirstOrDefault(p => p.Plugin.Id == id);
+            var found = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, id));
             if (found == null) return false;
             // Close dispatch and stop before persisting revocation. A failed
             // settings write must not permit the resident instance to restart.
@@ -244,7 +258,7 @@ namespace MotionDesk.Services
 
         public string PluginPermissions(string id)
         {
-            var found = Snap().FirstOrDefault(p => p.Plugin.Id == id);
+            var found = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, id));
             return found == null ? "Unknown" : PluginCapabilityManifest.Summary(found.Folder);
         }
 
@@ -257,7 +271,7 @@ namespace MotionDesk.Services
                 return "Another package inspection is running. / Εκτελείται άλλος έλεγχος πακέτου.";
             try
             {
-                var found = Snap().FirstOrDefault(p => p.Plugin.Id == id);
+                var found = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, id));
                 if (found == null) return "Plugin no longer available / Το plugin δεν είναι πλέον διαθέσιμο.";
                 string folder = found.Folder;
                 return await System.Threading.Tasks.Task.Run(() =>
@@ -280,14 +294,14 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("Enable global plugins and restart Opsis before activating this plugin.");
             if (enabled && (_compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold))
                 throw new InvalidOperationException("Windows compatibility review and Opsis restart required before enabling plugins.");
-            var p = Snap().FirstOrDefault(x => x.Plugin.Id == id);
+            var p = Snap().FirstOrDefault(x => SamePluginId(x.Plugin.Id, id));
             if (enabled && p is { TrustRevoked: true })
                 throw new InvalidOperationException("Trust was revoked. Restart Opsis and explicitly approve the package again.");
             if (enabled && p is { StopFailed: true })
                 throw new InvalidOperationException("The previous plugin stop failed. Restart Opsis before activating it.");
             var settings = AppSettings.Load();
-            if (enabled) { settings.DisabledPluginIds.Remove(id); PluginFailureQuarantine.Clear(id); }
-            else if (!settings.DisabledPluginIds.Contains(id)) settings.DisabledPluginIds.Add(id);
+            SetDisabledId(settings.DisabledPluginIds, p?.Plugin.Id ?? id, !enabled);
+            if (enabled) PluginFailureQuarantine.Clear(id);
             settings.Save();
 
             if (p != null)
@@ -316,7 +330,7 @@ namespace MotionDesk.Services
         /// host κρατάει ήδη μόνιμες αναφορές (π.χ. η συνδρομή στο NavigationRequested παρακάτω).</summary>
         public bool UninstallPlugin(string id)
         {
-            var p = Snap().FirstOrDefault(x => x.Plugin.Id == id);
+            var p = Snap().FirstOrDefault(x => SamePluginId(x.Plugin.Id, id));
             if (p == null) return false;
             if (PluginPackageMaintenance.OwnsTransaction(p.Folder))
                 throw new InvalidOperationException("Resolve the package maintenance archive before uninstalling.");
@@ -341,7 +355,7 @@ namespace MotionDesk.Services
             RemoveLoaded(p);
             var settings = AppSettings.Load();
             // Keep disabled intent until removal has actually succeeded.
-            settings.DisabledPluginIds.Add(id);
+            SetDisabledId(settings.DisabledPluginIds, p.Plugin.Id, true);
             if (!settings.PendingPluginRemovals.Contains(p.Folder, StringComparer.OrdinalIgnoreCase))
                 settings.PendingPluginRemovals.Add(p.Folder);
             settings.PendingPluginRemovalHashes[p.Folder] = fingerprint;
@@ -355,7 +369,7 @@ namespace MotionDesk.Services
                     deletedNow = true;
                     settings.PendingPluginRemovals.RemoveAll(x => string.Equals(x, p.Folder, StringComparison.OrdinalIgnoreCase));
                     settings.PendingPluginRemovalHashes.Remove(p.Folder);
-                    settings.DisabledPluginIds.Remove(id);
+                    SetDisabledId(settings.DisabledPluginIds, p.Plugin.Id, false);
                     settings.Save();
                 }
             }
@@ -941,13 +955,18 @@ namespace MotionDesk.Services
                 {
                     if (type.IsAbstract || !typeof(IOpsisNewsCrawlerPlugin).IsAssignableFrom(type)) continue;
                     if (Activator.CreateInstance(type) is not IOpsisNewsCrawlerPlugin plugin) continue;
+                    if (string.IsNullOrWhiteSpace(plugin.Id) || plugin.Id.Length > 180 || plugin.Id.Any(char.IsControl))
+                    {
+                        Log("Plugin entrypoint rejected: invalid plugin identity.");
+                        continue;
+                    }
 
                     // Το ίδιο plugin μπορεί να βρεθεί σε δύο φακέλους (π.χ. η παλιά έκδοση που ήρθε
                     // bundled με τον installer του Opsis στο <app>\plugins, ΚΑΙ μια νεότερη που έγραψε
                     // ο δικός του αυτόματος updater στο %AppData%\Opsis\plugins). Ζητήθηκε ρητά να μην
                     // μένει "κολλημένη" η παλιά — κρατάμε πάντα τη ΝΕΟΤΕΡΗ έκδοση, όχι αυτή που απλά
                     // βρέθηκε πρώτη (ο παλιός κώδικας έκανε ακριβώς αυτό το λάθος: "first wins").
-                    var existing = Snap().FirstOrDefault(p => p.Plugin.Id == plugin.Id);
+                    var existing = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, plugin.Id));
                     if (existing != null)
                     {
                         if (!IsNewerVersion(plugin.Version, existing.Plugin.Version)) continue;
