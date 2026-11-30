@@ -200,6 +200,12 @@ try
     bool duplicateDenied = false;
     try { PluginCapabilityManifest.Read(grantFolder); } catch (InvalidDataException) { duplicateDenied = true; }
     Check(duplicateDenied, "P0 conflicting duplicate permission declaration denied");
+    File.WriteAllText(permissionFile, """{"Network":true}""", System.Text.Encoding.Unicode);
+    Check(PluginCapabilityManifest.Read(grantFolder).SequenceEqual(new[]{"network"}), "Bounded permission reader preserves UTF-16 BOM compatibility");
+    File.WriteAllText(permissionFile, new string(' ', 4097));
+    bool oversizedPermission = false;
+    try { PluginCapabilityManifest.Read(grantFolder); } catch (InvalidDataException) { oversizedPermission = true; }
+    Check(oversizedPermission, "Oversized permission declaration fails before parsing");
     const string releaseAsset = "https://github.com/gs-applabs/Opsis/releases/download/v3.0.0.3200/OpsisSetup.exe";
     Check(UpdateCheckService.IsReleaseAssetUrl(releaseAsset,"v3.0.0.3200","OpsisSetup.exe") &&
         !UpdateCheckService.IsReleaseAssetUrl(releaseAsset,"v3.0.0.3201","OpsisSetup.exe") &&
