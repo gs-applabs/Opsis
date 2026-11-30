@@ -96,12 +96,17 @@ public static class EuropeanPhotoCatalog
                 if (m is null || m.SchemaVersion != 1 || m.Id != p.Id || m.Status != (preview ? "review-preview" : "approved") ||
                     !Regex.IsMatch(m.MasterSha256 ?? "", "^[a-f0-9]{64}$") ||
                     !Regex.IsMatch(m.MaskSha256 ?? "", "^[a-f0-9]{64}$")) continue;
-                string[] required = ["master.webp", "sky-mask.png", "poster.jpg", "dawn.webp", "day.webp",
+                string[] required = ["master.webp", "sky-mask.png", "dawn.webp", "day.webp",
                     "golden.webp", "blue.webp", "night.webp", "attribution.json"];
                 if (required.Any(name => !Safe(Path.Combine(dir, name)) || new FileInfo(Path.Combine(dir,name)).Length <= 0)) continue;
+                // WebP is preferred for compact add-ons; legacy JPEG remains supported.
+                string? poster = new[] { "poster.webp", "poster.jpg", "poster.png" }
+                    .Select(name => Path.Combine(dir, name))
+                    .FirstOrDefault(path => Safe(path) && new FileInfo(path).Length is > 0 and <= 16 * 1024 * 1024);
+                if (poster is null) continue;
                 string relative = "scenes/" + folder + "/" + p.Id + "/";
                 result.Add(new Entry(new LandmarkCatalog.CityScene(p.Id, p.Name, p.NameEn, p.Lat, p.Lon,
-                    "city", "photo", relative + "master.webp", null, true, relative + "sky-mask.png"), Path.Combine(dir, "poster.jpg"), preview));
+                    "city", "photo", relative + "master.webp", null, true, relative + "sky-mask.png"), poster, preview));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             { /* Optional broken scene is omitted. */ }
