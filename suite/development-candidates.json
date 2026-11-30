@@ -140,6 +140,24 @@
       "role": "R12 development playback plus bridge fix and regression tests; PR 5 pending",
       "visibility": "public",
       "status": "source-integrated-not-certified"
+    },
+    {
+      "id": "chronikologio-package-abi-guard",
+      "repo": "san-shmera",
+      "branch": "fix/opsis-3600-plugin-package-abi",
+      "ref": "da439bed3751024483e945ecd129c845f123c194",
+      "role": "actual assembly/file ABI tests and candidate ZIP verifier; PR 33",
+      "visibility": "public",
+      "status": "source-integrated-not-certified"
+    },
+    {
+      "id": "chronikologio-newer-wpf",
+      "repo": "san-shmera",
+      "branch": "feat/wpf-heritage-shell",
+      "ref": "9805d83aa2beb8036d1ca583be5f997a7f312f48",
+      "role": "newer WPF changes; not in ABI guard candidate yet",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
     }
   ],
   "comparisons": [
@@ -183,5 +201,20 @@
       "behind": 18,
       "action": "Reconcile exact source before candidate release"
     }
-  ]
+  ],
+  "validation": {
+    "publishedFamily": {
+      "run": 46354891155,
+      "status": "failure",
+      "reason": "Published plugin ABI mismatch: chronikologio"
+    },
+    "pairedMedia": {
+      "run": 46355892298,
+      "status": "success",
+      "scope": "previous paired snapshots, not R12 PR 5"
+    },
+    "hostRuntimeCandidateWorkflow": "9276fadfbd37f252b76a3a864af5458f9fefe2ee",
+    "standaloneCandidateWorkflow": "65628d085aed61fb0b7e3b9427769f489c480388",
+    "policy": "New jobs not yet certified; previous evidence remains immutable; published package not replaced."
+  }
 }
