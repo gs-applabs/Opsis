@@ -6,7 +6,11 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin
     public string Name=>"SDK2 VM fixture";
     public string Version=>"1.0.0";
     public event Action<string>? NavigationRequested { add{} remove{} }
-    public void Start()=>File.WriteAllText(Path.Combine(Folder,"started.txt"),Environment.ProcessId.ToString());
+    public void Start()
+    {
+        if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="slow-start") Thread.Sleep(1500);
+        File.WriteAllText(Path.Combine(Folder,"started.txt"),Environment.ProcessId.ToString());
+    }
     public void Stop()=>File.WriteAllText(Path.Combine(Folder,"stopped.txt"),"stop");
     public void Pause(){}
     public void Resume(){}
