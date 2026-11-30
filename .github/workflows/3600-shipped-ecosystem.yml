@@ -1,0 +1,125 @@
+name: OPSIS 3600 actual Crawler 0.30.1 and Wallpapers 1.4.5 coexistence
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/3600-shipped-ecosystem.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  coexistence:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dbc992393e5576dce61ee30cbca66ee94dfda68b
+          path: host
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/san-shmera
+          ref: 1a2ef201e7fc2748e56379aa62973f3743c3bf96
+          path: chron
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46352885800
+          name: OPSIS-compatible-1.4.5-REVIEW-tested
+          path: addon
+      - name: Build exact 3600 host and verify released Crawler installer
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          dotnet publish host/Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          if($LASTEXITCODE -ne 0){throw 'Host build failed'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Wrong actual host version'}
+          $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
+          if(Test-Path $root){throw 'Unexpected existing host on disposable runner'}
+          Copy-Item publish $root -Recurse
+          $crawler=Join-Path $PWD 'Crawler-0.30.1.exe'
+          Invoke-WebRequest 'https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe' -OutFile $crawler
+          if((Get-FileHash $crawler).Hash.ToLowerInvariant() -ne 'ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0'){throw 'Released Crawler hash mismatch'}
+          $a=@(Get-ChildItem addon -Filter '*.exe' -Recurse -File)
+          if($a.Count -ne 1){throw 'Expected one Add-on EXE'}
+          $hash=((Get-Content ($a[0].FullName+'.sha256') -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          if((Get-FileHash $a[0].FullName).Hash.ToLowerInvariant() -ne $hash){throw 'Add-on hash mismatch'}
+      - name: Actual integrated Crawler install, Add-on install, ABI and host runtime coexistence
+        run: |
+          $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
+          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'opsis3600-isolated'
+          $env:OPSIS_E2E='1'
+          $plugins=Join-Path $env:OPSIS_APPDATA 'plugins'
+          $e=(Resolve-Path evidence).Path
+          New-Item -ItemType Directory -Force $plugins | Out-Null
+          function Setup($exe,$arguments,$label){
+            $p=Start-Process -FilePath $exe -ArgumentList ($arguments+' /LOG="'+(Join-Path $e ($label+'.log'))+'"') -PassThru
+            if(!$p.WaitForExit(180000)){taskkill /PID $p.Id /T /F | Out-Host; throw "Timeout $label"}
+            $p.Refresh(); if($p.ExitCode -ne 0){throw "$label exit $($p.ExitCode)"}
+          }
+          function Scan($base){
+            $m=@{}; Get-ChildItem $base -Recurse -File | ForEach-Object {$m[[IO.Path]::GetRelativePath($base,$_.FullName)]=(Get-FileHash $_.FullName).Hash}; return $m
+          }
+          $before=Scan $root
+          $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          Setup (Resolve-Path Crawler-0.30.1.exe).Path ($args+' /MODE=integrated /PLUGINROOT="'+$plugins+'" /DEPS=none') 'crawler'
+          $dir=Join-Path $plugins 'Opsis - Desktop Customization'
+          $dll=Join-Path $dir 'OpsisNewsCrawler.OpsisPlugin.dll'
+          if(!(Test-Path $dll) -or [Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne '1.0.0.0'){throw 'Actual installed plugin identity mismatch'}
+          foreach($shared in @('Opsis.UI.dll','OpsisNewsCrawler.Plugin.Abstractions.dll')){
+            if((Get-FileHash (Join-Path $root $shared)).Hash -ne (Get-FileHash (Join-Path $dir $shared)).Hash){throw "Shared bytes mismatch: $shared"}
+          }
+          $pluginBefore=Scan $dir
+          $addon=(Get-ChildItem addon -Filter '*.exe' -Recurse -File).FullName
+          Setup $addon ($args+' /DIR="'+$root+'"') 'addon'
+          $after=Scan $root
+          foreach($key in $before.Keys){if(!$after.ContainsKey($key) -or $before[$key] -ne $after[$key]){throw "Host changed: $key"}}
+          $pluginAfter=Scan $dir
+          foreach($key in $pluginBefore.Keys){if(!$pluginAfter.ContainsKey($key) -or $pluginBefore[$key] -ne $pluginAfter[$key]){throw "Crawler changed by addon: $key"}}
+          # Use real Chronikologio alongside actual installed Crawler to exercise the existing host widget diagnostics.
+          Copy-Item host/lib/Opsis.UI.dll chron/libs/Opsis.UI.dll -Force
+          dotnet publish chron/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -p:ChronNet=11.0 -o (Join-Path $plugins 'Chronikologio') -m:1
+          if($LASTEXITCODE -ne 0){throw 'Chronikologio build failed'}
+          $p=Start-Process (Join-Path $root 'Opsis.exe') -ArgumentList ('--test-plugin-widget "'+$e+'"') -PassThru
+          if(!$p.WaitForExit(150000)){Stop-Process -Id $p.Id -Force;throw 'Host runtime timeout'}
+          if($p.ExitCode -ne 0){throw 'Host plugin smoke failed'}
+          $summary=Get-Content evidence/plugin-widget.txt -Raw
+          if($summary -notmatch 'giorstergiopoulos\.opsisnewscrawler@1\.0\.0\.0' -or $summary -notmatch 'replaced=True'){throw "Missing actual Crawler or calendar: $summary"}
+          Copy-Item (Join-Path $env:OPSIS_APPDATA 'plugins.log') evidence/
+          if(Select-String evidence/plugins.log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet){throw 'Plugin load error'}
+          # Inspect actual compiled catalogs, including the native duplicate filter.
+          New-Item -ItemType Directory -Force probe | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>
+          '@ | Set-Content probe/Probe.csproj
+          @'
+          using System.Reflection;
+          using System.Runtime.Loader;
+          using System.Collections;
+          string root=Path.GetFullPath(args[0]);
+          AssemblyLoadContext.Default.Resolving+=(_,n)=>{string p=Path.Combine(root,n.Name+".dll");return File.Exists(p)?AssemblyLoadContext.Default.LoadFromAssemblyPath(p):null;};
+          var a=AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(root,"Opsis.dll"));
+          object Get(object x,string p)=>x.GetType().GetProperty(p)!.GetValue(x)!;
+          var g=a.GetType("MotionDesk.Services.WallpaperGalleryCatalog",true)!;
+          var rows=g.GetMethod("Discover")!.Invoke(null,new object[]{root})!;
+          var cities=((IEnumerable)a.GetType("MotionDesk.Widgets.EuropeanPhotoCatalog",true)!.GetMethod("Discover")!.Invoke(null,new object[]{root})!).Cast<object>().ToArray();
+          var ids=cities.Select(x=>(string)Get(Get(x,"Scene"),"Id")).ToArray();
+          if(ids.Distinct().Count()!=49)throw new Exception("49 cities missing");
+          var filtered=((IEnumerable)g.GetMethod("WithoutNativeWeatherDuplicates")!.Invoke(null,new object[]{rows,ids})!).Cast<object>().Select(x=>(string)Get(x,"Id")).ToArray();
+          if(filtered.Intersect(ids,StringComparer.OrdinalIgnoreCase).Any()||!filtered.Contains("opsis-christmas-spectrum-static")||!filtered.Contains("opsis-christmas-spectrum"))throw new Exception("Gallery discovery or dedup failed");
+          Console.WriteLine("PASS 49 native cities, both Christmas IDs and no overlapping gallery IDs");
+          '@ | Set-Content probe/Program.cs
+          dotnet run --project probe/Probe.csproj -c Release -- $root
+          if($LASTEXITCODE -ne 0){throw 'Actual catalog probe failed'}
+          [pscustomobject]@{host='3.0.0.3600';sha='dbc992393e5576dce61ee30cbca66ee94dfda68b';crawler='0.30.1 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opsis3600-shipped-ecosystem-evidence
+          path: evidence/
+          retention-days: 90
