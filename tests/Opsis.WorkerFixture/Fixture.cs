@@ -14,7 +14,11 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin
     {
         string mode=File.ReadAllText(Path.Combine(Folder,"mode.txt"));
         if(mode=="crash") Environment.Exit(91);
-        if(mode=="hang") Thread.Sleep(Timeout.Infinite);
+        if(mode=="hang")
+        {
+            File.WriteAllText(Path.Combine(Folder,"hung.txt"),"entered");
+            Thread.Sleep(Timeout.Infinite);
+        }
     }
     public void SetMode(string mode){}
     public void SetPosition(string position){}
