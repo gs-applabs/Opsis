@@ -247,19 +247,16 @@ namespace MotionDesk.Services
                 RequireShell();
                 int before = ReadAutoHide();
                 if (before == value) return;
-                bool wroteBackup = false;
                 if (!File.Exists(AutoHideBackup))
-                {
                     AtomicFile.WriteAllText(AutoHideBackup, JsonSerializer.Serialize(before));
-                    wroteBackup = true;
-                }
-                try { SetAutoHide(value); }
-                catch
-                {
-                    // a backup written for a change that never happened would later "restore" a state the user changed on purpose
-                    if (wroteBackup) { try { File.Delete(AutoHideBackup); } catch (IOException) { } }
-                    throw;
-                }
+                // Keep the original backup if the shell disappears or readback
+                // fails: a failed verification does not prove the write never happened.
+                ShellPreferenceTransaction.Apply(
+                    new Dictionary<string, int?> { ["auto-hide"] = before },
+                    new Dictionary<string, int?> { ["auto-hide"] = value },
+                    _ => { RequireShell(); return ReadAutoHide(); },
+                    (_, requested) => SetAutoHide(requested!.Value),
+                    () => { CheckRuntimeHold(); RequireShell(); });
             }
         }
 
@@ -274,7 +271,15 @@ namespace MotionDesk.Services
                 if (original is not (0 or 1)) throw new InvalidDataException("Invalid auto-hide backup.");
                 if (AppSettings.Peek().ReplaceWindowsTaskbar) throw new InvalidOperationException("Turn off Opsis taskbar replacement first.");
                 RequireShell();
-                if (ReadAutoHide() != original) SetAutoHide(original);
+                int before = ReadAutoHide();
+                ShellPreferenceTransaction.Apply(
+                    new Dictionary<string, int?> { ["auto-hide"] = before },
+                    new Dictionary<string, int?> { ["auto-hide"] = original },
+                    _ => { RequireShell(); return ReadAutoHide(); },
+                    (_, requested) => SetAutoHide(requested!.Value),
+                    () => { CheckRuntimeHold(); RequireShell(); });
+                RequireShell();
+                if (ReadAutoHide() != original) throw new IOException("Native taskbar auto-hide restore could not be verified.");
                 File.Delete(AutoHideBackup); // restored: the next change takes a fresh backup of the then-current state
             }
         }
