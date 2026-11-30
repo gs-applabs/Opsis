@@ -24,6 +24,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - name: Record exact source and publish host
+        id: publish
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force recovery-results | Out-Null
@@ -43,6 +44,7 @@ jobs:
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release 2>&1 | Tee-Object -FilePath recovery-results/experience.txt
           if ($LASTEXITCODE -ne 0) { throw 'Experience smoke failed' }
       - name: Execute real container host on disposable data
+        if: ${{ always() && steps.publish.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'opsis-container-isolated'
