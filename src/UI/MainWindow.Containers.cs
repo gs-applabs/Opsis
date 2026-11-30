@@ -46,7 +46,7 @@ namespace MotionDesk.UI
         // DeskContainers page: on/off, the containers (title bar colour / opacity / height / font, lock, delete) and the layout snapshots.
         private void BuildContainersSettings(Control panel, bool includeContainerPicker)
         {
-            var engine = AddCardSection(panel, Lx("DeskContainers (νέος πυρήνας)", "DeskContainers (new core)"));
+            var engine = AddCardSection(panel, "DeskContainers");
             engine.Controls.Add(SettingsView.Checkbox(Lx("Ενεργοποίηση DeskContainers", "Enable DeskContainers"), AppSettings.Load().UseNativeContainers,
                 v => { var a = AppSettings.Load(); a.UseNativeContainers = v; a.Save(); }, Lx("Τα containers ομαδοποιούν συντομεύσεις/αρχεία σε γυάλινα παράθυρα στην επιφάνεια εργασίας.", "Containers group shortcuts and files in glass windows on the desktop."), restart: true));
             var host = MotionDesk.Containers.ContainerHost.Current;
