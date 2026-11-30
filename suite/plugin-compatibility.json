@@ -1,27 +1,29 @@
 {
   "schemaVersion": 1,
-  "releaseTarget": "2.8.0.2500",
+  "releaseTarget": "3.0.0.3600",
   "sharedUi": {
     "name": "Opsis.UI",
     "assemblyVersion": "0.1.0.0",
     "repository": "gs-applabs/Opsis.UI",
-    "requiredToShareHostLoadContext": true
+    "requiredToShareHostLoadContext": true,
+    "fileVersion": "0.6.0.0"
   },
   "sharedContract": {
     "name": "OpsisNewsCrawler.Plugin.Abstractions",
-    "assemblyVersion": "0.8.0.0"
+    "assemblyVersion": "1.0.0.0"
   },
   "plugins": [
     {
       "name": "Opsis News Crawler",
       "repository": "gs-applabs/OpsisNewsCrawler",
       "integration": "in-process DLL plugin",
-      "branch": "release/plugin-dll-1.0.0.0-opsis-280",
+      "branch": "v0.30.1",
       "dll": "OpsisNewsCrawler.OpsisPlugin.dll",
       "assemblyVersion": "1.0.0.0",
-      "productVersion": "0.24.1",
+      "productVersion": "0.30.1",
       "installation": "%AppData%\\Opsis\\plugins\\; <Opsis>\\plugins\\",
-      "validation": "awaiting full Windows host E2E"
+      "validation": "Pinned release 0.30.1; 3600 actual host load and shipped installer validation pending",
+      "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89"
     },
     {
       "name": "Χρονικολόγιο",
@@ -55,6 +57,17 @@
       "productVersion": "2.4.1",
       "installation": "%ProgramFiles%\\Opsis Media Suite\\",
       "validation": "awaiting launch and lifecycle E2E"
+    },
+    {
+      "name": "OPSIS Wallpapers Add-on",
+      "repository": "gs-applabs/Opsis",
+      "integration": "data-only Inno add-on (not a DLL)",
+      "branch": "recovery/wallpapers-addon-1.3.0",
+      "dll": null,
+      "assemblyVersion": null,
+      "productVersion": "1.4.4",
+      "installation": "<Opsis>\\wallpapers\\packs\\opsis-100; <Opsis>\\widgets\\wallpaper\\scenes\\europe-preview",
+      "validation": "1.4.4 tested on earlier host; 3600 coexistence pending; 1.4.5 Christmas candidate pending"
     }
   ]
 }

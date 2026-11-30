@@ -13,8 +13,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASE = ROOT / "docs/OPSIS-2.8.0.2510-SETTINGS-BASELINE.json"
-DELTA = ROOT / "docs/OPSIS-3.0.0.3200-SETTINGS-DELTA.json"
-GATES = ROOT / "release/3.0.0.3200-readiness.json"
+DELTA = ROOT / "docs/OPSIS-3.0.0.3600-SETTINGS-DELTA.json"
+GATES = ROOT / "release/3.0.0.3600-readiness.json"
 VERSION = ROOT / "Version.props"
 CLASS_PATTERN = re.compile(r"^\s*public\s+(?:sealed\s+)?class\s+(\w+)\b")
 PROPERTY_PATTERN = re.compile(r"^\s*public\s+(.+?)\s+(\w+)\s*\{\s*get;\s*set;\s*\}")
@@ -49,7 +49,7 @@ def current_keys(baseline: dict) -> dict[str, dict]:
 
 def check() -> None:
     baseline, delta, readiness = load(BASE), load(DELTA), load(GATES)
-    if baseline["baseline"] != "2.8.0.2510" or readiness["targetVersion"] != "3.0.0.3200":
+    if baseline["baseline"] != "2.8.0.2510" or readiness["targetVersion"] != "3.0.0.3600":
         raise ValueError("Baseline or target version identity mismatch")
     before = {f'{p["owner"]}.{p["name"]}': p for p in baseline["properties"]}
     if len(before) != baseline["unique_property_keys"] or baseline["duplicate_property_keys"]:
@@ -73,23 +73,23 @@ def check() -> None:
     if not match:
         raise ValueError("Version.props missing canonical OpsisAppVersion")
     current_version = match.group(1).strip()
-    if current_version not in ("2.8.0.2510", "3.0.0.3200"):
+    if current_version not in ("2.8.0.2510", "3.0.0.3600"):
         raise ValueError(f"Unsupported version stamp: {current_version}")
-    if current_version == "3.0.0.3200":
+    if current_version == "3.0.0.3600":
         incomplete = [p["id"] for p in readiness["gates"] if p["status"] != "passed"]
-        rc2 = (os.environ.get("OPSIS_RC_VALIDATION") == "RC2"
-               and readiness.get("channel") == "RC2"
+        rc2 = (os.environ.get("OPSIS_RC_VALIDATION") == "RC3600"
+               and readiness.get("channel") == "RC3600"
                and readiness.get("state") == "rc-validation"
                and readiness.get("releaseBlocked") is True
                and readiness.get("requireAllGatesPassed") is True)
         if rc2:
-            print("RC2 validation only; production release remains blocked")
+            print("RC3600 validation only; production release remains blocked")
         elif readiness["releaseBlocked"] or readiness["state"] != "ready" or incomplete:
             raise ValueError(f"3.0 release stamp blocked until all gates pass: {incomplete}")
     elif readiness["state"] == "ready" and not readiness["releaseBlocked"]:
-        raise ValueError("Ready release must use 3.0.0.3200 canonical version")
+        raise ValueError("Ready release must use 3.0.0.3600 canonical version")
     print(f"PASS baseline 2.8: {len(before)} properties retained, {len(new)} additive, "
-          f"0 removed/retyped; identity={current_version}, target=3.0.0.3200")
+          f"0 removed/retyped; identity={current_version}, target=3.0.0.3600")
     print(f"PASS release gate: {sum(x['status'] == 'passed' for x in readiness['gates'])}/"
           f"{len(readiness['gates'])} criteria passed; premature release stamp prevented")
 

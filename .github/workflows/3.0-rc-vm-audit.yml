@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC exhaustive Windows VM audit
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, fix/3.0.0.3200-post-rc2-audit]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem, fix/3.0.0.3200-post-rc2-audit]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -35,20 +35,20 @@ jobs:
           python-version: '3.12'
       - name: Preserve original 2.8 settings and enforce release blockers
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','fix/3.0.0.3200-post-rc2-audit')) { $env:OPSIS_RC_VALIDATION = 'RC2' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','fix/3.0.0.3200-post-rc2-audit','test/3.0.0.3600-ecosystem')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build actual 3.0.0.3200 candidate (command line version override only)
+      - name: Build actual 3.0.0.3600 candidate (command line version override only)
         id: build
         run: |
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3200 -p:UseSharedCompilation=false -nodeReuse:false
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path publish/Opsis.exe)) { throw 'RC exe missing' }
           $vi = (Get-Item publish/Opsis.exe).VersionInfo
           Write-Host "FileVersion=$($vi.FileVersion), ProductVersion=$($vi.ProductVersion)"
-          if ($vi.FileVersion -ne '3.0.0.3200') { throw 'RC file version not applied' }
+          if ($vi.FileVersion -ne '3.0.0.3600') { throw 'RC file version not applied' }
           New-Item -ItemType Directory -Force evidence | Out-Null
           Get-FileHash publish/Opsis.exe -Algorithm SHA256 | Format-List | Out-File evidence/rc-exe-sha256.txt
       - name: Build/run previous P1/P2 shell tests
@@ -56,21 +56,21 @@ jobs:
         if: steps.build.outcome == 'success'
         continue-on-error: true
         run: |
-          dotnet run --project tests/Opsis.ShellSmoke/Opsis.ShellSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3200 -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          dotnet run --project tests/Opsis.ShellSmoke/Opsis.ShellSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3600 -m:1 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build/run integrated P0-P5 feature and resource smoke
         id: experience
         if: steps.build.outcome == 'success'
         continue-on-error: true
         run: |
-          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3200 -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3600 -m:1 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build/run full sidebar-page, button-art, scrolling UI snapshots and stress
         id: ui
         if: steps.build.outcome == 'success'
         continue-on-error: true
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3200 -- evidence/ui
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3600 -- evidence/ui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path evidence/ui/ui-smoke-report.json)) { throw 'UI report missing' }
       - name: Real published executable self-test and memory observation

@@ -1,7 +1,7 @@
 name: Opsis 2.8 versus 3.0 RC resource comparison
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
             try {
               dotnet restore Opsis.csproj --disable-parallel
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              $props = if ($flavor -eq 'candidate') { '-p:OpsisAppVersion=3.0.0.3200' } else { '-p:OpsisAppVersion=2.8.0.2510' }
+              $props = if ($flavor -eq 'candidate') { '-p:OpsisAppVersion=3.0.0.3600' } else { '-p:OpsisAppVersion=2.8.0.2510' }
               dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 $props -p:UseSharedCompilation=false -nodeReuse:false
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               if (!(Test-Path publish/Opsis.exe)) { throw "$flavor binary missing" }

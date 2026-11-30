@@ -1,7 +1,7 @@
-name: OPSIS RC2-R2 supplemental recovery, security, assets and one-hour stress
+name: OPSIS RC3600 supplemental recovery, security, assets and one-hour stress
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem]
 permissions:
   contents: read
 env:
@@ -40,7 +40,7 @@ jobs:
       - name: Verify release safety and source catalog
         run: |
           test "$(git rev-parse HEAD)" = "$RC2_SHA"
-          OPSIS_RC_VALIDATION=RC2 python tests/integration/check_baseline_and_release.py
+          OPSIS_RC_VALIDATION=RC3600 python tests/integration/check_baseline_and_release.py
           if python tests/integration/check_baseline_and_release.py; then
             echo 'Production stamp incorrectly accepted'; exit 1
           fi

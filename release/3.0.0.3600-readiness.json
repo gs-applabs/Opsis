@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "baseline": "2.8.0.2510",
+  "targetVersion": "3.0.0.3600",
+  "currentPublishedVersion": "2.8.0.2511",
+  "state": "rc-validation",
+  "branch": "test/3.0.0.3600-ecosystem",
+  "releaseBlocked": true,
+  "requireAllGatesPassed": true,
+  "gates": [
+    {
+      "id": "baseline-source-settings-inventory",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "source-setting-schema-preservation",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "p0-p1-p2-p3-p5-code-stacked",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "weather-pr8-code-stacked",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "plugin-runtime-and-gallery-collision-audit",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "unified-win2022-win2025-build-tests",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "webview2-gpu-weather-renderer-captures",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "installer-install-reinstall-uninstall-windows-vm",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "integrated-plugins-e2e",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "windows11-visual-dpi-multimonitor-performance",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "complete-original-feature-list",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "approved-version-bump-and-production-release",
+      "status": "pending",
+      "evidence": "3.0.0.3600 retest required; earlier 3200 results not carried forward."
+    },
+    {
+      "id": "published-crawler-0301-and-wallpaper-addon-coexistence",
+      "status": "pending",
+      "evidence": "Actual released installer and combined runtime test required."
+    }
+  ],
+  "channel": "RC3600",
+  "candidateSourceBase": "2b3a19d1e00701f62e204c910e79a130cc022a32"
+}

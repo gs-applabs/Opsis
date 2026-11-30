@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -25,15 +25,15 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -eq 'release/3.0.0.3200-rc2-r2') { $env:OPSIS_RC_VALIDATION = 'RC2' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3200 -p:UseSharedCompilation=false -nodeReuse:false
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
-          if ($ver -ne '3.0.0.3200') { throw "Incorrect RC version $ver" }
+          if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
       - name: Download verified official Inno Setup 7
         run: |
           $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
@@ -51,8 +51,8 @@ jobs:
         run: |
           & $env:ISCC_EXE installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3200.exe')
-          if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3200 RC installer' }
+          $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3600.exe')
+          if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3600 RC installer' }
           "OPSIS_RC_INSTALLER=$($installer[0].FullName)" >> $env:GITHUB_ENV
           Get-FileHash $installer[0].FullName -Algorithm SHA256 |
             Format-List | Out-File Output/rc-installer-sha256.txt
@@ -65,7 +65,7 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "$pass failed: $($p.ExitCode)" }
             $exe = Join-Path $target 'Opsis.exe'
             if (!(Test-Path $exe)) { throw "Installed exe missing after $pass" }
-            if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3200') { throw 'Version regression' }
+            if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Version regression' }
           }
           $uninstall = @(Get-ChildItem $target -Filter 'unins*.exe' | Select-Object -First 1)
           if ($uninstall.Count -ne 1) { throw 'Uninstaller missing' }
@@ -78,16 +78,16 @@ jobs:
           $exe = Get-Item $env:OPSIS_RC_INSTALLER
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii ($exe.FullName + '.sha256')
-          [pscustomobject]@{ version='3.0.0.3200'; channel='RC2-R2'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
+          [pscustomobject]@{ version='3.0.0.3600'; channel='RC3600'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
             ConvertTo-Json | Set-Content Output/rc-installer-build.json
       - name: Upload tested RC installer and checksum
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Opsis-3.0.0.3200-RC2-R2-Installer-${{ matrix.os }}
+          name: Opsis-3.0.0.3600-RC3600-Installer-${{ matrix.os }}
           path: |
-            Output/OpsisSetup-3.0.0.3200.exe
-            Output/OpsisSetup-3.0.0.3200.exe.sha256
+            Output/OpsisSetup-3.0.0.3600.exe
+            Output/OpsisSetup-3.0.0.3600.exe.sha256
             Output/rc-installer-build.json
           if-no-files-found: error
           retention-days: 30
