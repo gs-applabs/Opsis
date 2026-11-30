@@ -73,8 +73,22 @@ public sealed class AutomationService : IDisposable
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
     internal static bool HasEnabledRules => _instance?.Rules.Any(HasTrigger) == true;
-    internal static void StartForHost() { _hostReady = true; Instance.Reconcile(); }
-    internal static void ReconcileIfCreated() => _instance?.Reconcile();
+    internal static void StartForHost()
+    {
+        _hostReady = true;
+        ReconcileIfCreated();
+    }
+    internal static void ReconcileIfCreated()
+    {
+        // Preserve the saved rules without loading them or allocating the timer
+        // in a reduced session. A later permitted session transition uses the
+        // same owner and loads the rules on demand.
+        if (_instance == null && MayRun(_hostReady, true,
+            RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ScheduledAutomations),
+            WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold))
+            _ = Instance;
+        _instance?.Reconcile();
+    }
     internal static void SuspendIfCreated() => _instance?._timer.Stop();
     internal static void StopForHost() { _hostReady = false; _instance?.Dispose(); _instance = null; }
     private bool Admission => !_disposed && MayRun(_hostReady, Rules.Any(HasTrigger),

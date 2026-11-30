@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U02 continued: inspect actual add-on installed manifests and receipt source, direct family install, approved logo and exact media. Fix confirmed real bugs before U03 P0 gaps. Check exact cumulative CI.",
+    "required_next": "U02/U03: inspect remaining actual legacy runtime install paths and Glass demand; recover approved assets and family download; verify Windows smoke regression before any release.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -217,19 +217,18 @@
       }
     ],
     "latest_pass": {
-      "id": "U02-C",
-      "base": "7c62974140629d41291759c25315029e85aa6da2",
+      "id": "U02-D / G07 targeted",
+      "base": "72004bc5fc7ddd6834f6dcfb9fca87b56c54e1ed",
       "changes": [
-        "Nine existing Personalization category deep links in universal search, including cold navigation",
-        "Installed wallpaper catalog reports bounded physical folder count and distinct recognized web IDs in one scan; no receipt or version claim",
-        "Three regression assertions for empty, manifest-backed and damaged directories"
+        "Scope Gallery regression fixture to avoid CS0128",
+        "Defer automation owner and rule load in reduced sessions until admitted",
+        "Use instance property for Taskbar preview anchor to avoid CS1690"
       ],
       "remaining": [
-        "Receipt source and actual repair, direct family install, approved branding/media, older executable cleanup and P0 implementation gaps",
-        "Exact cumulative CI remains pending"
+        "Retest exact new SHA; true minimal host, legacy installer cleanup, add-on receipt and real assets remain"
       ],
-      "score_previous_points": 33,
-      "score_current_points": 33.2
+      "score_previous_points": 33.2,
+      "score_current_points": 33.24
     }
   },
   "feature_audit": {
@@ -2123,7 +2122,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.2,
+        "weighted_points": 33.24,
         "maximum": 52,
         "estimated_percent": 64,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2180,8 +2179,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Complete minimal Containers-only startup and audit remaining ungated owners, demand-only timers, deterministic stop/restart.",
+            "estimated_fraction": 0.67,
+            "remaining_gap_and_evidence": "Reduced startup uses existing session mask. Profile automation now defers rule load and timer allocation until admitted; explicit session activation uses same owner. Remaining: other ungated services, Glass resources, true minimal Containers-only startup, lifecycle and resource certification.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2372,6 +2371,13 @@
             "action": "recover scripts and exact approved assets/checksums; binary transfer pending"
           },
           "main": "0 commits ahead relative to audited candidate; frozen release untouched"
+        },
+        "u02c": {
+          "sha": "72004bc5fc7ddd6834f6dcfb9fca87b56c54e1ed",
+          "plugin_run": 46455472809,
+          "plugin_conclusion": "success",
+          "recovery_run": 46455472926,
+          "recovery_conclusion": "failure: ExperienceSmoke duplicate catalogRoot CS0128 on both Windows runners; host publish passed; independent native diagnostics not marked failed."
         }
       },
       "execution_order": [

@@ -20,6 +20,7 @@ internal sealed class TaskbarWindowPreview : Form
     private readonly uint _sourcePid, _sourceThread;
     private readonly bool _hover;
     private readonly Rectangle _anchor;
+    private Rectangle AnchorBounds => _anchor;
     protected override bool ShowWithoutActivation => _hover;
 
     internal static bool MatchesIdentity(uint pid, uint thread, uint actualPid, uint actualThread) =>
@@ -38,12 +39,12 @@ internal sealed class TaskbarWindowPreview : Form
     internal static void CloseHoverOutside(Point point)
     {
         if (_current is { _hover:true } window &&
-            (!window.SourceStillOwned || !window.Bounds.Contains(point) && !window._anchor.Contains(point)))
+            (!window.SourceStillOwned || !window.Bounds.Contains(point) && !window.AnchorBounds.Contains(point)))
             CloseCurrent();
     }
     internal static void CloseHoverFor(Rectangle anchor)
     {
-        if (_current is { _hover:true } window && window._anchor.IntersectsWith(anchor)) CloseCurrent();
+        if (_current is { _hover:true } window && window.AnchorBounds.IntersectsWith(anchor)) CloseCurrent();
     }
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 32, AutoEllipsis = true };
 
