@@ -21,6 +21,31 @@ namespace MotionDesk.Widgets
             ("Wait", "Cursors.RoleWait"),
             ("AppStarting", "Cursors.RoleAppStarting"),
             ("No", "Cursors.RoleNo"),
+            ("Help", "Cursors.RoleHelp"),
+            ("Crosshair", "Cursors.RoleCrosshair"),
+            ("UpArrow", "Cursors.RoleUpArrow"),
+            ("SizeNWSE", "Cursors.RoleSizeNWSE"),
+            ("SizeNESW", "Cursors.RoleSizeNESW"),
+            ("SizeWE", "Cursors.RoleSizeWE"),
+            ("SizeNS", "Cursors.RoleSizeNS"),
+            ("SizeAll", "Cursors.RoleSizeAll"),
+            ("Pin", "Cursors.RolePin"),
+            ("Person", "Cursors.RolePerson"),
+        };
+
+        internal static string ExtendedRoleLabel(string role, bool greek) => role switch
+        {
+            "Help" => greek ? "Βοήθεια" : "Help",
+            "Crosshair" => greek ? "Σταυρός επιλογής" : "Precision select",
+            "UpArrow" => greek ? "Εναλλακτική επιλογή" : "Alternate select",
+            "SizeNWSE" => greek ? "Διαγώνια αλλαγή μεγέθους ↘" : "Diagonal resize ↘",
+            "SizeNESW" => greek ? "Διαγώνια αλλαγή μεγέθους ↗" : "Diagonal resize ↗",
+            "SizeWE" => greek ? "Οριζόντια αλλαγή μεγέθους" : "Horizontal resize",
+            "SizeNS" => greek ? "Κατακόρυφη αλλαγή μεγέθους" : "Vertical resize",
+            "SizeAll" => greek ? "Μετακίνηση" : "Move",
+            "Pin" => greek ? "Επιλογή τοποθεσίας" : "Location select",
+            "Person" => greek ? "Επιλογή ατόμου" : "Person select",
+            _ => ""
         };
 
         private const string CursorsKeyPath = @"Control Panel\Cursors";
