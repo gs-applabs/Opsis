@@ -20,7 +20,8 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     public string Name => _manifest.Name;
     public string Version => _manifest.Version;
     public event Action<string>? NavigationRequested { add { } remove { } }
-    internal int WorkerPid => _process is { HasExited:false } p ? p.Id : 0;
+    private int _workerPid;
+    internal int WorkerPid => Volatile.Read(ref _workerPid);
     internal IsolatedPluginWorker(string folder, PluginCapabilityManifest.WorkerDeclaration manifest, string hash, string? exe=null)
     {
         _folder=folder; _manifest=manifest; _hash=hash;
@@ -65,6 +66,12 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                 if (!GetNamedPipeClientProcessId(_pipe.SafePipeHandle,out uint pid) || pid!=(uint)_process.Id)
                     throw new IOException("Unexpected worker pipe client.");
                 Exchange(1,deadline.Token); // only now can the worker load plugin code
+                var child = _process;
+                int childPid = child.Id;
+                Volatile.Write(ref _workerPid, childPid);
+                child.Exited += (_, _) => Interlocked.CompareExchange(ref _workerPid, 0, childPid);
+                child.EnableRaisingEvents = true;
+                if (child.HasExited) throw new IOException("Worker exited during activation.");
             }
             catch { Release(); throw; }
         }
@@ -98,6 +105,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     }
     private void Release()
     {
+        Volatile.Write(ref _workerPid, 0);
         _pipe?.Dispose(); _pipe=null;
         _job?.Dispose(); _job=null; // OS terminates the worker even if Stop hung
         var process=_process; _process=null;
