@@ -123,6 +123,27 @@ try
                 (t.Exception?.GetBaseException().GetType().Name ?? "-"))));
         results.Add(new {mode="async-command-queue",pid,passed=true});
     }
+    string eventsFolder=Path.Combine(root,"host-events"); Directory.CreateDirectory(eventsFolder);
+    File.Copy(fixture,Path.Combine(eventsFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(eventsFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(eventsFolder,"mode.txt"),"normal");
+    var eventManifest=PluginCapabilityManifest.ReadWorker(eventsFolder)!;
+    using(var eventWorker=new IsolatedPluginWorker(eventsFolder,eventManifest,PluginTrust.HashFolder(eventsFolder),exe))
+    {
+        eventWorker.Start();
+        int pid=eventWorker.WorkerPid;
+        var language=eventWorker.PublishHostEventAsync(new("language","el-GR"));
+        var theme=eventWorker.PublishHostEventAsync(new("theme",null,true,Accent:123,Opacity:0.8));
+        var hardware=eventWorker.PublishHostEventAsync(new("hardware","Balanced"));
+        await Task.WhenAll(language,theme,hardware);
+        if(!File.ReadAllLines(Path.Combine(eventsFolder,"events.txt")).SequenceEqual(new[]{"language:el-GR","theme:True:123","hardware:Balanced"}))
+            throw new Exception("SDK2 host events did not arrive in FIFO order.");
+        var invalid=eventWorker.PublishHostEventAsync(new("hardware","Unknown"));
+        if(!invalid.IsFaulted || eventWorker.WorkerPid!=pid) throw new Exception("Invalid event was not rejected locally.");
+        _=invalid.Exception;
+        eventWorker.Stop();
+        results.Add(new {mode="host-events",pid,passed=true});
+    }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }

@@ -171,6 +171,14 @@ namespace MotionDesk.Services
             try
             {
                 await System.Threading.Tasks.Task.Run(() => StartReserved(p,testOnly)).ConfigureAwait(false);
+                if (!testOnly && context != null && !_shutdownRequested)
+                    context.Post(_ =>
+                    {
+                        if (!CanDispatch(p)) return;
+                        PushLanguage(p.Plugin, publishSettings:false);
+                        PushTheme(p.Plugin);
+                        PushHardwareProfile(p.Plugin, publishSettings:false);
+                    },null);
             }
             catch (Exception ex)
             {

@@ -8,7 +8,7 @@ namespace MotionDesk.Services;
 
 // Fault containment for explicitly approved headless SDK2 plugins.
 // This is NOT a security sandbox: worker uses the same Windows account.
-internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposable
+internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginProfileAware, IDisposable
 {
     private readonly PluginCapabilityManifest.WorkerDeclaration _manifest;
     private readonly string _folder, _hash, _exe;
@@ -17,6 +17,24 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     private readonly object _queueGate = new();
     private Task _commandTail = Task.CompletedTask;
     internal const int MaximumPendingCommands = 8;
+    private const int MaximumEventBytes = 4096;
+    internal sealed record HostEvent(string Kind, string? Value = null, bool Dark = false,
+        int Background = 0, int Surface = 0, int Border = 0, int Text = 0,
+        int TextMuted = 0, int Accent = 0, double Opacity = 1);
+    internal static void ValidateHostEvent(HostEvent e)
+    {
+        if (e.Kind == "theme")
+        {
+            if (e.Value != null || !double.IsFinite(e.Opacity) || e.Opacity is <0.3 or >1)
+                throw new InvalidDataException("Invalid SDK2 theme event.");
+            return;
+        }
+        if (e.Kind is not ("language" or "hardware") || string.IsNullOrWhiteSpace(e.Value) ||
+            e.Value.Length > 32 || !e.Value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            throw new InvalidDataException("Invalid SDK2 host event.");
+        if (e.Kind=="hardware" && e.Value is not ("Low" or "Balanced" or "High"))
+            throw new InvalidDataException("Invalid SDK2 hardware tier.");
+    }
     private Process? _process;
     private NamedPipeServerStream? _pipe;
     private SafeFileHandle? _job;
@@ -99,10 +117,18 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
 
     private void Exchange(byte command,CancellationToken token) => ExchangeAsync(command,token).GetAwaiter().GetResult();
 
-    private async Task ExchangeAsync(byte command,CancellationToken token)
+    private async Task ExchangeAsync(byte command,CancellationToken token,byte[]? payload=null)
     {
         var pipe=_pipe ?? throw new InvalidOperationException("Worker not running.");
         await Send(pipe,command,token).ConfigureAwait(false);
+        if (payload!=null)
+        {
+            var length=new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(length,payload.Length);
+            await pipe.WriteAsync(length,token).ConfigureAwait(false);
+            await pipe.WriteAsync(payload,token).ConfigureAwait(false);
+            await pipe.FlushAsync(token).ConfigureAwait(false);
+        }
         if (await Receive(pipe,token).ConfigureAwait(false)!=0)
             throw new IOException("Worker command failed.");
     }
@@ -110,6 +136,23 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     internal Task CommandAsync(byte command)
     {
         if (command is <3 or >5) return Task.FromException(new ArgumentOutOfRangeException(nameof(command)));
+        return QueueAsync(command,null);
+    }
+
+    internal Task PublishHostEventAsync(HostEvent e)
+    {
+        try
+        {
+            ValidateHostEvent(e);
+            byte[] data=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(e);
+            if(data.Length>MaximumEventBytes) throw new InvalidDataException("SDK2 host event exceeds quota.");
+            return QueueAsync(6,data);
+        }
+        catch(Exception ex) { return Task.FromException(ex); }
+    }
+
+    private Task QueueAsync(byte command,byte[]? payload)
+    {
         lock (_queueGate)
         {
             int generation=Volatile.Read(ref _generation);
@@ -138,7 +181,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                         try
                         {
                             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                            await ExchangeAsync(command,deadline.Token).ConfigureAwait(false);
+                            await ExchangeAsync(command,deadline.Token,payload).ConfigureAwait(false);
                         }
                         catch (OperationCanceledException ex)
                         {
@@ -198,8 +241,15 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     // Headless preview intentionally exposes no remote WinForms objects.
     public void SetMode(string mode) { }
     public void SetPosition(string position) { }
-    public void SetLanguage(string code) { }
-    public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity) { }
+    private async Task ObserveEvent(HostEvent e)
+    {
+        try { await PublishHostEventAsync(e).ConfigureAwait(false); }
+        catch (Exception ex) { RotatingLogger.Write("SDK2 host event "+Id+": "+ex.GetType().Name); }
+    }
+    public void SetLanguage(string code) => _ = ObserveEvent(new("language",code));
+    public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity) =>
+        _ = ObserveEvent(new("theme",null,dark,background,surface,border,text,textMuted,accent,opacity));
+    public void SetHardwareProfile(string tier) => _ = ObserveEvent(new("hardware",tier));
     public PluginAboutInfo GetAboutInfo()=>new(Name,Version,"Απομονωμένη διεργασία SDK2","SDK2 headless worker (same-user process isolation)","","",Array.Empty<PluginAboutSection>());
     public IReadOnlyList<PluginMenuItem> GetTrayMenuItems()=>Array.Empty<PluginMenuItem>();
     public IReadOnlyList<PluginNavigationItem> GetNavigationItems()=>Array.Empty<PluginNavigationItem>();
@@ -230,6 +280,20 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                     case 3: plugin.Pause(); break;
                     case 4: plugin.Resume(); break;
                     case 5: plugin.Refresh(); break;
+                    case 6:
+                        var length=new byte[4]; pipe.ReadExactly(length);
+                        int size=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(length);
+                        if(size is <1 or >MaximumEventBytes) return 2;
+                        var payload=new byte[size]; pipe.ReadExactly(payload);
+                        var e=System.Text.Json.JsonSerializer.Deserialize<HostEvent>(payload) ?? throw new InvalidDataException("Missing SDK2 host event.");
+                        ValidateHostEvent(e);
+                        switch(e.Kind)
+                        {
+                            case "language": plugin.SetLanguage(e.Value!); break;
+                            case "theme": plugin.SetTheme(e.Dark,e.Background,e.Surface,e.Border,e.Text,e.TextMuted,e.Accent,e.Opacity); break;
+                            case "hardware": if(plugin is IPluginProfileAware aware) aware.SetHardwareProfile(e.Value!); break;
+                        }
+                        break;
                     default: return 2;
                 }
                 Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult();
