@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 4621847f563f38e0e8963fcce18620fbcd043b35
+          ref: 875ebf2c219afb5ac96cdb808bbc604acd46746a
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -68,7 +68,7 @@ jobs:
             chronikologio = (git -C _compat/chronikologio rev-parse HEAD).Trim()
             media = (git -C _compat/media-bridge rev-parse HEAD).Trim()
           }
-          $expected = '4621847f563f38e0e8963fcce18620fbcd043b35'
+          $expected = '875ebf2c219afb5ac96cdb808bbc604acd46746a'
           if ($refs.host -ne $expected) { throw 'Unexpected host checkout SHA' }
           if ($refs.media -ne '9e649caf8cdf2813d4d50872115079b957a3e7a5') { throw 'Unexpected Media Suite checkout SHA' }
           $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
@@ -197,7 +197,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 4621847f563f38e0e8963fcce18620fbcd043b35
+          ref: 875ebf2c219afb5ac96cdb808bbc604acd46746a
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
