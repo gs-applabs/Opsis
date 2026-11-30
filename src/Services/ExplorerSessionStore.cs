@@ -124,20 +124,29 @@ public static class ExplorerSessionStore
 
     // Native Explorer decides whether to reuse a window or create one.
     // There is no supported public API to guarantee tabs on every Windows build.
-    public static int Restore(IEnumerable<string> paths)
+    private static int _restoreBusy;
+    public static int Restore(IEnumerable<string> paths) => Restore(paths, System.Threading.CancellationToken.None);
+
+    public static int Restore(IEnumerable<string> paths, System.Threading.CancellationToken token)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Compatibility review required.");
-        int opened = 0;
-        foreach (var folder in Normalize(paths))
+        if (System.Threading.Interlocked.CompareExchange(ref _restoreBusy, 1, 0) != 0)
+            throw new InvalidOperationException("An Explorer folder restore is already running.");
+        try
         {
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) break;
-            if (!Directory.Exists(folder)) continue;
-            var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
-            start.ArgumentList.Add(folder);
-            using var process = Process.Start(start);
-            opened++;
+            int opened = 0;
+            foreach (var folder in Normalize(paths))
+            {
+                if (token.IsCancellationRequested || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) break;
+                if (!Directory.Exists(folder) || !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder)) continue;
+                var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+                start.ArgumentList.Add(folder);
+                using var process = Process.Start(start);
+                if (process != null) opened++;
+            }
+            return opened;
         }
-        return opened;
+        finally { System.Threading.Volatile.Write(ref _restoreBusy, 0); }
     }
 }
