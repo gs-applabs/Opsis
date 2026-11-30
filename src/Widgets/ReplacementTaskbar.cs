@@ -238,7 +238,9 @@ internal sealed class ReplacementTaskbar : Form
         });
         menu.Items.Add("Windows Notification Center / Ειδοποιήσεις", null, (_, _) => RunGesture("Notifications"));
         menu.Items.Add("Windows Quick Settings / Γρήγορες ρυθμίσεις", null, (_, _) => RunGesture("Quick settings"));
+        menu.Items.Add("Opsis Quick Settings / Γρήγορες ρυθμίσεις Opsis", null, (_, _) => RunGesture("Opsis Quick settings"));
         menu.Items.Add("Volume / Ένταση", null, (_, _) => RunGesture("Volume"));
+        menu.Items.Add("Windows taskbar and tray settings / Ρυθμίσεις γραμμής εργασιών", null, (_, _) => OpenSettings("ms-settings:taskbar"));
         menu.Items.Add("Notification settings", null, (_, _) => OpenSettings("ms-settings:notifications"));
         menu.Items.Add("Sound settings", null, (_, _) => OpenSettings("ms-settings:sound"));
         menu.Items.Add(MainWindow.StudioText("Restore Windows taskbar", "Επαναφορά γραμμής εργασιών Windows"), null, (_, _) =>
@@ -284,6 +286,7 @@ internal sealed class ReplacementTaskbar : Form
             case "DeskFlip": DeskFlipEngine.Show(); break;
             case "Notifications": VirtualWorkspaces.OpenNotifications(); break;
             case "Quick settings": VirtualWorkspaces.OpenQuickSettings(); break;
+            case "Opsis Quick settings": OpsisVolumeFlyout.Open(Bounds, "Large", quickSettings: true); break;
             case "Volume":
                 if (_visual.VolumeStyle == "Windows") VirtualWorkspaces.OpenQuickSettings();
                 else OpsisVolumeFlyout.Open(Bounds, _visual.VolumeStyle);
