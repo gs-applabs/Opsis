@@ -128,7 +128,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                     if (Stopwatch.GetElapsedTime(submitted)>TimeSpan.FromSeconds(6))
                         throw new TimeoutException("Worker command expired before execution.");
                     using var queueDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                    await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false);
+                    try { await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException ex) when (queueDeadline.IsCancellationRequested)
+                    { throw new TimeoutException("Worker command admission timed out.",ex); }
                     try
                     {
                         if (_process==null || Volatile.Read(ref _acceptCommands)==0 || generation!=Volatile.Read(ref _generation))
@@ -137,6 +139,11 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                         {
                             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
                             await ExchangeAsync(command,deadline.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException ex)
+                        {
+                            Release();
+                            throw new TimeoutException("Worker command response timed out.",ex);
                         }
                         catch { Release(); throw; }
                     }
