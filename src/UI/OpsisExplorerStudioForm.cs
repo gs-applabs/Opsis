@@ -82,12 +82,18 @@ public sealed class OpsisExplorerStudioForm : Form
         {
             using var dialog = new Form { Text = "Explorer folder session", StartPosition = FormStartPosition.CenterParent,
                 ClientSize = new Size(650, 390) };
+            using var sessionCancellation = new System.Threading.CancellationTokenSource();
+            var sessionToken = sessionCancellation.Token;
+            dialog.FormClosing += (_, _) => sessionCancellation.Cancel();
             var folders = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
-            var footerSession = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52 };
+            var footerSession = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 80 };
             var capture = new Button { Text = "Capture open folders", AutoSize = true };
             var save = new Button { Text = "Save checked", AutoSize = true };
             var load = new Button { Text = "Load saved", AutoSize = true };
             var restoreSession = new Button { Text = "Open checked folders", AutoSize = true };
+            var cancelRestore = new Button { Text = "Cancel / Ακύρωση", AutoSize = true, Enabled = false };
+            System.Threading.CancellationTokenSource? activeRestore = null;
+            cancelRestore.Click += (_, _) => activeRestore?.Cancel();
             void Display(string[] paths) { folders.Items.Clear(); foreach (var path in paths) folders.Items.Add(path, true); }
             string[] SelectedFolders() => folders.CheckedItems.Cast<string>().ToArray();
             void TryAction(Action action) { try { action(); } catch (Exception err) { MessageBox.Show(dialog, err.Message, "Opsis"); } }
@@ -115,11 +121,23 @@ public sealed class OpsisExplorerStudioForm : Form
                 var selected = SelectedFolders();
                 await RunSessionAction(async () =>
                 {
-                    int opened = await Task.Run(() => ExplorerSessionStore.Restore(selected));
-                    if (!dialog.IsDisposed && !dialog.Disposing) MessageBox.Show(dialog, opened + " folders requested.");
+                    using var restoreCancellation = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
+                    activeRestore = restoreCancellation;
+                    cancelRestore.Enabled = true;
+                    try
+                    {
+                        int opened = await Task.Run(() => ExplorerSessionStore.Restore(selected, restoreCancellation.Token));
+                        if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
+                            MessageBox.Show(dialog, opened + " folders requested." + (restoreCancellation.IsCancellationRequested ? " Cancelled." : ""));
+                    }
+                    finally
+                    {
+                        activeRestore = null;
+                        if (!dialog.IsDisposed && !dialog.Disposing) cancelRestore.Enabled = false;
+                    }
                 });
             };
-            footerSession.Controls.AddRange([capture, save, load, restoreSession]);
+            footerSession.Controls.AddRange([capture, save, load, restoreSession, cancelRestore]);
             dialog.Controls.Add(folders); dialog.Controls.Add(footerSession);
             TryAction(() => Display(ExplorerSessionStore.Read()));
             dialog.ShowDialog(this);
