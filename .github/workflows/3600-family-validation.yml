@@ -1,4 +1,4 @@
-name: OPSIS 3600 R2 actual published family ecosystem
+name: OPSIS 3600 R2 full published family ecosystem
 on:
   push:
     branches: ['test/3.0.0.3600-ecosystem-r2']

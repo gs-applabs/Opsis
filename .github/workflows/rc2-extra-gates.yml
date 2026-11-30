@@ -1,7 +1,7 @@
 name: OPSIS RC3600 supplemental recovery, security, assets and one-hour stress
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2]
 permissions:
   contents: read
 env:
