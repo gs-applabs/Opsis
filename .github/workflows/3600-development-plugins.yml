@@ -13,7 +13,7 @@ on:
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: '80359a80ee1d572e5467d3386a528cc708e5fa7e'
+        default: 'da439bed3751024483e945ecd129c845f123c194'
         type: string
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || '80359a80ee1d572e5467d3386a528cc708e5fa7e' }}
+          ref: ${{ inputs.chronikologio_ref || 'da439bed3751024483e945ecd129c845f123c194' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: '7f656cf95237ff51658b3ebabdd96ba09dba7e97'
+          ref: 'dbc2abb84833228e3c15baa0b3513342a8f4f262'
           path: _compat/media-bridge
           persist-credentials: false
       - name: Record actual host and provider source identities
@@ -62,6 +62,7 @@ jobs:
           }
           $expected = 'f8b8bc2e74ae5259574a6ecef57dd43b9c125f12'
           if ($refs.host -ne $expected) { throw 'Unexpected host checkout SHA' }
+          if ($refs.media -ne 'dbc2abb84833228e3c15baa0b3513342a8f4f262') { throw 'Unexpected Media Suite checkout SHA' }
           $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
           $refs | ConvertTo-Json
       - name: Check source and test-suite consistency
@@ -197,7 +198,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: '7f656cf95237ff51658b3ebabdd96ba09dba7e97'
+          ref: 'dbc2abb84833228e3c15baa0b3513342a8f4f262'
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
