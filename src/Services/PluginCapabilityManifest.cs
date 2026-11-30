@@ -95,7 +95,16 @@ internal static class PluginCapabilityManifest
 
     internal static bool ValidDependencyFile(string? file) => !string.IsNullOrWhiteSpace(file) &&
         file.Length <= 128 && file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
-        file == Path.GetFileName(file) && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
+        file == Path.GetFileName(file) && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') &&
+        !ReservedDeviceName(file);
+
+    private static bool ReservedDeviceName(string file)
+    {
+        var stem = file.Split('.')[0].ToUpperInvariant();
+        return stem is "" or "CON" or "PRN" or "AUX" or "NUL" ||
+            stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
+            stem.StartsWith("LPT", StringComparison.Ordinal)) && char.IsAsciiDigit(stem[3]);
+    }
 
 
     internal static string[] NormalizeCapabilities(IEnumerable<string>? capabilities) =>
