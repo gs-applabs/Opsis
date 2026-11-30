@@ -20,12 +20,12 @@ internal sealed class TaskbarWindowPreview : Form
     internal static void Open(IntPtr source, string title, Rectangle anchor, string style)
     {
         if (source == IntPtr.Zero || !IsWindow(source) || style is not ("Compact" or "Large") ||
-            WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode) return;
+            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
         CloseCurrent();
         var window = _current = new TaskbarWindowPreview(source, title, style);
         var work = Screen.FromRectangle(anchor).WorkingArea;
-        window.Location = new Point(Math.Clamp(anchor.Left, work.Left, Math.Max(work.Left, work.Right - window.Width)),
-            Math.Clamp(anchor.Top - window.Height, work.Top, Math.Max(work.Top, work.Bottom - window.Height)));
+        OpsisVolumeFlyout.CloseCurrent();
+        window.Location = PopupPlacement.NearBar(anchor, work, window.Size);
         window.Show();
     }
 
