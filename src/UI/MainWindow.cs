@@ -3594,8 +3594,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (!dataPackButton.Enabled) return;
                     using var picker = new OpenFileDialog { Filter = "Opsis Gallery (*.zip)|*.zip", CheckFileExists = true };
                     if (picker.ShowDialog(this) != DialogResult.OK) return;
-                    if (MessageBox.Show(this, StudioText("Import declarative widgets, images, icon and cursor packs? Nothing will be executed or applied automatically.",
-                        "Εισαγωγή widgets, εικόνων και πακέτων εικονιδίων/δεικτών; Δεν θα εκτελεστεί ή εφαρμοστεί τίποτα αυτόματα."), "Opsis",
+                    if (MessageBox.Show(this, StudioText("Import declarative widgets, images, themes, automation templates, icon and cursor packs? Nothing will be executed or applied automatically.",
+                        "Εισαγωγή widgets, εικόνων, θεμάτων, προτύπων αυτοματισμού και πακέτων εικονιδίων/δεικτών; Δεν θα εφαρμοστεί τίποτα αυτόματα."), "Opsis",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     dataPackButton.Enabled = false;
                     string path = picker.FileName;
@@ -3616,6 +3616,21 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
                     try { ApplyShellPackWithConfirmation(OpsisEcosystemGallery.ResolveShellPack(item), item.Type == "cursor-pack"); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
+                }));
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Import automation template", "Εισαγωγή προτύπου αυτοματισμού"), () =>
+                {
+                    if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                    try
+                    {
+                        var rule = OpsisEcosystemGallery.ReadAutomationContribution(item);
+                        if (!PromptAutomationRule(rule)) return;
+                        if (MessageBox.Show(this, StudioText("Save this rule disabled? Enable it explicitly in Automation after reviewing the target profile.",
+                            "Αποθήκευση του κανόνα ανενεργού; Ενεργοποιήστε τον ρητά στους Αυτοματισμούς αφού ελέγξετε το προφίλ."),
+                            "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        AutomationService.Instance.ImportDisabled(rule);
+                        _statusLabel.Text = StudioText("Automation template saved (disabled).", "Το πρότυπο αποθηκεύτηκε (ανενεργό).");
+                    }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                 }));
                 ecosystemCard.Controls.Add(NewHoverButton(StudioText("Save contributed widget to Studio", "Αποθήκευση widget στο Studio"), () =>
@@ -4658,7 +4673,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var procLabel = new Label { Text = LocalizationManager.T("Automation.TriggerProcessLabel"), Location = new Point(14, 66), AutoSize = true, ForeColor = UiTheme.TextPrimary };
             var procBox = new TextBox { Location = new Point(14, 86), Width = 380, Text = rule.TriggerProcess };
             var profileLabel = new Label { Text = LocalizationManager.T("Automation.ProfileToLoadLabel"), Location = new Point(14, 118), AutoSize = true, ForeColor = UiTheme.TextPrimary };
-            var profileBox = new TextBox { Location = new Point(14, 138), Width = 380, Text = rule.Profile };
+            var profileBox = new ComboBox { Location = new Point(14, 138), Width = 380, DropDownStyle = ComboBoxStyle.DropDown };
+            profileBox.Items.AddRange(WorkspaceProfileService.ListProfiles().Cast<object>().ToArray());
+            profileBox.Text = rule.Profile;
             var powerLabel = new Label { Text = StudioText("Power condition", "Κατάσταση τροφοδοσίας"), Location = new Point(14, 170), AutoSize = true, ForeColor = UiTheme.TextPrimary };
             var powerCombo = new ComboBox { Location = new Point(14, 190), Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
             powerCombo.Items.AddRange(new object[] { "Any", "Battery", "AC" });
@@ -4679,11 +4696,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             dialog.HandleCreated += (_, _) => GlassBlur.ApplyWindowDropShadow(dialog.Handle);
 
             if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(nameBox.Text)) return false;
-            rule.Name = nameBox.Text.Trim();
-            rule.TriggerProcess = procBox.Text.Trim();
-            rule.Profile = profileBox.Text.Trim();
-            rule.PowerCondition = powerCombo.SelectedItem?.ToString() ?? "Any";
-            rule.BatteryBelowPercent = (int)belowNumber.Value;
+            var draft = new AutomationRule { Name=nameBox.Text.Trim(), TriggerProcess=procBox.Text.Trim(),
+                Profile=profileBox.Text.Trim(), PowerCondition=powerCombo.SelectedItem?.ToString() ?? "Any",
+                BatteryBelowPercent=(int)belowNumber.Value, Enabled=rule.Enabled };
+            try { AutomationService.ValidateTemplate(draft); }
+            catch(Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); return false; }
+            rule.Name=draft.Name; rule.TriggerProcess=draft.TriggerProcess; rule.Profile=draft.Profile;
+            rule.PowerCondition=draft.PowerCondition; rule.BatteryBelowPercent=draft.BatteryBelowPercent;
             return true;
         }
 
