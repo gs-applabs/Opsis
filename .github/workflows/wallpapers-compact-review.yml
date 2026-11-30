@@ -1,0 +1,232 @@
+name: OPSIS compact 1.4.1 WebM and WebP installer
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/wallpapers-compact-review.yml', 'addons/opsis-100/authoring/compact-wallpaper-pack.py', 'addons/opsis-100/authoring/compact-review-candidate.iss']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  encode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install Pillow numpy
+          ffmpeg -version
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46298111131
+          name: original-wallpaper-recovered-bytes
+          path: recovered
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46308357556
+          name: Europe-R27-combined-preview-payload
+          path: preview
+      - name: Verify originals before encoding
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          python addons/opsis-100/authoring/stage-recovered-pack.py --source recovered --dest staged
+          python addons/opsis-100/authoring/test-stage-recovered-pack.py -v
+          python - <<'PY'
+          import json, pathlib, hashlib
+          p=pathlib.Path('preview')
+          catalog=json.loads(pathlib.Path('addons/opsis-100/authoring/europe-capitals.json').read_text(encoding='utf-8'))
+          expected={x['id'] for x in catalog['scenes'] if x['id']!='eu-athens'}
+          report=json.loads((p/'PREVIEW-REPORT.json').read_text(encoding='utf-8'))
+          assert len(expected)==49 and len(report)==49 and {x['id'] for x in report}==expected
+          files={'PREVIEW-REPORT.json'}
+          allowed={'master.webp','sky-mask.png','poster.jpg','dawn.webp','day.webp','golden.webp','blue.webp','night.webp','attribution.json','preview.json'}
+          for row in report:
+              assert row['status']=='preview-installed-payload'
+              assert set(row['sha256'])==allowed
+              for name,digest in row['sha256'].items():
+                  path=p/row['id']/name
+                  assert not path.is_symlink() and path.stat().st_size>0
+                  with path.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
+                  files.add(path.relative_to(p).as_posix())
+              receipt=json.loads((p/row['id']/'preview.json').read_text())
+              assert receipt['id']==row['id'] and receipt['status']=='review-preview'
+          assert files=={x.relative_to(p).as_posix() for x in p.rglob('*') if x.is_file()}
+          print('49 unique Weather preview cities; all exact hashes verified')
+          PY
+          cp staged/inventory.json evidence/original-gallery-inventory.json
+          cp preview/PREVIEW-REPORT.json evidence/original-preview-report.json
+      - name: Convert and verify media
+        run: |
+          python addons/opsis-100/authoring/compact-wallpaper-pack.py --staged staged --preview preview --report evidence/compact-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-encoding-evidence
+          path: evidence/
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compact-validated-payload
+          path: |
+            staged/**
+            preview/**
+            evidence/compact-report.json
+          if-no-files-found: error
+          retention-days: 90
+  unified:
+    needs: encode
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: compact-validated-payload
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46346976556
+          name: opsis30-rc-ui-and-binary-windows-2025
+          path: host
+      - name: Validate compact host and output paths
+        run: |
+          New-Item -ItemType Directory -Force evidence,output | Out-Null
+          if(!(Test-Path host/publish/widgets/wallpaper/compact-addon-v1.capability)){throw 'WebP host capability not found'}
+          $report=Get-Content evidence/compact-report.json -Raw | ConvertFrom-Json
+          if($report.bytesSaved -le 0){throw 'Compact payload did not shrink'}
+      - name: Compile single Inno installer
+        run: |
+          $file=Join-Path $env:RUNNER_TEMP 'inno7.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $file
+          $sig=Get-AuthenticodeSignature $file
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.'){throw 'Untrusted Inno compiler'}
+          $dir=Join-Path $env:RUNNER_TEMP 'Inno7'
+          $p=Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$dir+'"') -Wait -PassThru
+          if($p.ExitCode -ne 0){throw 'Compiler setup failed'}
+          & (Join-Path $dir 'ISCC.exe') ('/DPayloadRoot='+(Resolve-Path staged/payload).Path) ('/DPreviewPayload='+(Resolve-Path preview).Path) ('/DOutputFolder='+(Resolve-Path output).Path) addons/opsis-100/authoring/compact-review-candidate.iss
+          if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-compact-1.4.1-REVIEW-compiled-UNVERIFIED
+          path: output/*.exe
+          if-no-files-found: error
+          retention-days: 90
+      - name: Exact install and uninstall test on real published OPSIS 3.0 binary
+        run: |
+          $root=(Resolve-Path host/publish).Path
+          if(!(Test-Path (Join-Path $root 'Opsis.exe'))){throw 'Missing actual RC host'}
+          $e=(Resolve-Path evidence).Path
+          $candidate=(Resolve-Path output/OpsisWallpapers-Compact-1.4.1-REVIEW.exe).Path
+          function Scan {
+            $map=@{}
+            Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+              $rel=[IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/')
+              $map[$rel]=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            }
+            return $map
+          }
+          function RunSetup($file,$arguments,$label){
+            $log=Join-Path $e ($label+'.log')
+            $p=Start-Process -FilePath $file -ArgumentList ($arguments+' /LOG="'+$log+'"') -PassThru
+            if(!$p.WaitForExit(180000)){taskkill /PID $p.Id /T /F | Out-Host; throw "Timeout: $label"}
+            $p.Refresh()
+            Write-Host "$label exit $($p.ExitCode)"
+            return $p.ExitCode
+          }
+          $before=Scan
+          $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'"'
+          if((RunSetup $candidate $args 'install') -ne 0){throw 'Installation failed'}
+          $after=Scan
+          foreach($key in $before.Keys){if(!$after.ContainsKey($key) -or $after[$key] -ne $before[$key]){throw "Host changed: $key"}}
+          $g=Get-Content staged/inventory.json -Raw | ConvertFrom-Json
+          $expected=@{}
+          foreach($f in $g.files){$expected['wallpapers/packs/opsis-100/'+$f.path]=$f.sha256}
+          Get-ChildItem preview -Recurse -File | ForEach-Object {
+            $rel=[IO.Path]::GetRelativePath((Resolve-Path preview).Path,$_.FullName).Replace('\','/')
+            $expected['widgets/wallpaper/scenes/europe-preview/'+$rel]=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+          }
+          foreach($key in $expected.Keys){if(!$after.ContainsKey($key) -or $after[$key] -ne $expected[$key]){throw "Installed payload mismatch: $key"}}
+          foreach($key in $after.Keys){if(!$before.ContainsKey($key) -and !$expected.ContainsKey($key) -and $key -notmatch '^wallpapers/packs/opsis-unified-review-installer/'){throw "Unexpected file: $key"}}
+          # Use the actual compiled host catalog implementation, not a mock marker.
+          New-Item -ItemType Directory -Force probe | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>
+          '@ | Set-Content probe/Probe.csproj
+          @'
+          using System.Reflection;
+          using System.Runtime.Loader;
+          using System.Collections;
+          using System.Text.Json;
+          string root=Path.GetFullPath(args[0]);
+          AssemblyLoadContext.Default.Resolving += (_,n) => {
+              string p=Path.Combine(root,n.Name+".dll");
+              return File.Exists(p)?AssemblyLoadContext.Default.LoadFromAssemblyPath(p):null;
+          };
+          var asm=AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(root,"Opsis.dll"));
+          object[] Discover(string type) => ((IEnumerable)asm.GetType(type,true)!.GetMethod("Discover",BindingFlags.Public|BindingFlags.Static)!.Invoke(null,new object[]{root})!).Cast<object>().ToArray();
+          object Prop(object o,string n)=>o.GetType().GetProperty(n)!.GetValue(o)!;
+          var cities=Discover("MotionDesk.Widgets.EuropeanPhotoCatalog");
+          var cityIds=cities.Select(x=>(string)Prop(Prop(x,"Scene"),"Id")).ToArray();
+          if(cities.Length!=49 || cityIds.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=49 || cities.Any(x=>!(bool)Prop(x,"IsPreview") || !((string)Prop(x,"Poster")).EndsWith(".webp",StringComparison.OrdinalIgnoreCase))) throw new Exception("49 preview discovery failed");
+          var gallery=Discover("MotionDesk.Services.WallpaperGalleryCatalog");
+          var ids=gallery.Select(x=>(string)Prop(x,"Id")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+          using var inventory=JsonDocument.Parse(File.ReadAllText(args[1]));
+          var expected=inventory.RootElement.GetProperty("themes").EnumerateArray().Select(x=>x.GetProperty("id").GetString()!).ToArray();
+          if(gallery.Where(x=>expected.Contains((string)Prop(x,"Id"),StringComparer.OrdinalIgnoreCase)).Any(x=>!((string)Prop(x,"PosterPath")).EndsWith(".webp",StringComparison.OrdinalIgnoreCase) && (string)Prop(x,"Id")!="opsis-glass-signature")) throw new Exception("Non-WebP recovered poster");
+          if(expected.Length!=112||expected.Any(x=>!ids.Contains(x))) throw new Exception("Recovered gallery IDs missing: "+string.Join(",",expected.Where(x=>!ids.Contains(x))));
+          Console.WriteLine(JsonSerializer.Serialize(new{galleryRecovered=expected.Length,weatherPreview=cities.Length,cityIds}));
+          '@ | Set-Content probe/Program.cs
+          dotnet run --project probe/Probe.csproj -c Release -- $root (Resolve-Path staged/inventory.json).Path
+          if($LASTEXITCODE -ne 0){throw 'Actual host discovery failed'}
+          if((RunSetup $candidate $args 'conflict') -eq 0){throw 'Existing install was not refused'}
+          $again=Scan
+          if($again.Count -ne $after.Count){throw 'Conflict refusal changed count'}
+          foreach($key in $after.Keys){if(!$again.ContainsKey($key) -or $again[$key] -ne $after[$key]){throw "Conflict refusal changed $key"}}
+          $uninstall=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-unified-review-installer') -Filter 'unins*.exe' -File)
+          if($uninstall.Count -ne 1){throw 'Uninstaller missing'}
+          if((RunSetup $uninstall[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'uninstall') -ne 0){throw 'Uninstall failed'}
+          $deadline=[DateTime]::UtcNow.AddSeconds(25)
+          do {
+            $final=Scan
+            foreach($key in $before.Keys){if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Uninstall damaged $key"}}
+            $left=@($final.Keys | Where-Object {!$before.ContainsKey($_)})
+            if($left.Count -eq 0){break}
+            Start-Sleep -Milliseconds 500
+          } while([DateTime]::UtcNow -lt $deadline)
+          if($left.Count -gt 0){throw ('Uninstall leftovers: '+($left -join ', '))}
+          $hash=(Get-FileHash $candidate).Hash.ToLowerInvariant()
+          $actualBytes=(Get-Item $candidate).Length
+          Write-Host "Compact EXE bytes: $actualBytes; previous tested ZIP bytes: 720514925"
+          "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
+          [pscustomobject]@{gallery=112;weatherPreview=49;installerBytes=$actualBytes;previousTestedArtifactZipBytes=720514925;host='29001ad10a72f9dbbaf953d1943838060c03a75e';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OPSIS-compact-review-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OPSIS-compact-1.4.1-REVIEW-tested
+          path: |
+            output/*.exe
+            output/*.sha256
+            evidence/result.json
+          if-no-files-found: error
+          retention-days: 90
