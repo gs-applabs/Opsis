@@ -167,6 +167,30 @@
       "role": "Merged 3600 provider detection and R102 authoring ledger; separate WPF preview discovery and smoke checks; no production release",
       "visibility": "public",
       "status": "source-integrated-not-certified"
+    },
+    {
+      "id": "gearwin-final-current-20261130",
+      "repo": "GearWin",
+      "branch": "release/7.1.0-final",
+      "ref": "4d940b055bf82147f9e2b20768bb247f3f89b66d",
+      "role": "Current active final source; already contains coordinator-stall and migration-fixture fixes; exact cross-repo retest required",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "gearwin-rc2-metadata-fix",
+      "repo": "GearWin",
+      "branch": "fix/opsis-3600-gearwin-rc2-version-test",
+      "ref": "5e2af8942905da88473b214fd2295c3a6de8889c",
+      "role": "Historical RC2 correction, PR 8; exact version metadata assertion",
+      "status": "source-integrated-not-certified"
+    },
+    {
+      "id": "gearwin-ultra-compile-fix",
+      "repo": "GearWin",
+      "branch": "fix/opsis-3600-gearwin-ultra-compile",
+      "ref": "c1f84ad9978be233da2a6e3a3229fadc88a63c76",
+      "role": "Historical reconciliation input only, PR 9; explicit overload; future development remains FINAL",
+      "status": "source-integrated-not-certified"
     }
   ],
   "comparisons": [
@@ -223,7 +247,7 @@
       "scope": "previous paired snapshots, not R12 PR 5"
     },
     "hostRuntimeCandidateWorkflow": "755e3d10fb86b64e01d0c4f7454784a4df3ed8a3",
-    "standaloneCandidateWorkflow": "65628d085aed61fb0b7e3b9427769f489c480388",
+    "standaloneCandidateWorkflow": "e2fcf58316e3f1b56251ac19495c6834dbb8a05b",
     "policy": "Updated CI pending; do not carry old results forward. Published Chronikologio asset remains incompatible. R5/R6 and corrected Christmas binary not certified.",
     "chronikologioPackage": {
       "run": 46357050226,
@@ -259,6 +283,14 @@
         "Host node --test discovered unbuilt sibling Media Suite fixtures",
         "Native DSP adapter missing before Media Suite test suite; 435/437 passed"
       ]
-    }
+    },
+    "historicalStandaloneFailure": {
+      "run": 46355607038,
+      "gearwinFinal": "testhost aborted after 3 minute inactivity; 294 tests passed before abort",
+      "gearwinRc2": "1146 passed, one stale FileVersion assertion",
+      "gearwinUltra": "CS0121 ambiguous overload in regression test",
+      "privateUi": "checkout 404; requires authorized repository-scoped read credential; UI own historical runs failed and logs unavailable"
+    },
+    "latestHost": "e862f5e56aeb2493d1b7b5806d97cce543dc32a3"
   }
 }
