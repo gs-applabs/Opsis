@@ -305,6 +305,12 @@ namespace MotionDesk.Services
                 report.Add($"toggle-all -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected true, 0)");
                 ta = Opsis.Containers.PipeClient.Send(pipe, "toggle-all"); Pump(500);
                 report.Add($"toggle-all again -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected false, 1)");
+                // Exercise the real backup API with the actual persisted native document.
+                string? backup1 = host.Backup(force: true);
+                string? backup2 = host.Backup(force: true);
+                Live("manual backups are distinct and preserve the native layout", backup1 != null && backup2 != null &&
+                    backup1 != backup2 && File.Exists(backup1) && File.Exists(backup2) &&
+                    File.ReadAllText(backup1) == File.ReadAllText(file) && File.ReadAllText(backup2) == File.ReadAllText(file));
                 bool deleted = host.Delete(id);
                 Live("deleting the container closes its window and settings", deleted && host.Windows.Count == 0 &&
                     settingsForm.IsDisposed && new Opsis.Containers.ContainersStore(file).Load().Containers.Count == 0);
