@@ -67,8 +67,17 @@ public static class OpsisWidgetDesigner
         var buffer = new byte[32769];
         int count = stream.ReadAtLeast(buffer, buffer.Length, false);
         if (count > 32768) throw new InvalidDataException("Widget layout too large.");
-        var layout = JsonSerializer.Deserialize<Layout>(buffer.AsSpan(0, count)) ??
-            throw new InvalidDataException("Invalid widget layout.");
+        return ParsePortable(buffer.AsSpan(0, count).ToArray());
+    }
+
+    internal static Layout ParsePortable(byte[] data)
+    {
+        if (data.Length is <= 0 or > 32768) throw new InvalidDataException("Widget layout too large.");
+        using var doc = JsonDocument.Parse(data);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        if (doc.RootElement.TryGetProperty("Rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
+            foreach (var row in rows.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(row);
+        var layout = doc.RootElement.Deserialize<Layout>() ?? throw new InvalidDataException("Invalid widget layout.");
         Validate(layout);
         return layout;
     }
