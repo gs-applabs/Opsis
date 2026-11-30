@@ -26,7 +26,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: f8b8bc2e74ae5259574a6ecef57dd43b9c125f12
+          ref: 1ec76b09d2a91f1d7570e19c05de79d4e26b9057
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check host source before other repositories are checked out
+        shell: pwsh
+        run: |
+          node --test
+          if ($LASTEXITCODE -ne 0) { throw 'Host Node integration checks failed' }
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
@@ -60,16 +68,11 @@ jobs:
             chronikologio = (git -C _compat/chronikologio rev-parse HEAD).Trim()
             media = (git -C _compat/media-bridge rev-parse HEAD).Trim()
           }
-          $expected = 'f8b8bc2e74ae5259574a6ecef57dd43b9c125f12'
+          $expected = '1ec76b09d2a91f1d7570e19c05de79d4e26b9057'
           if ($refs.host -ne $expected) { throw 'Unexpected host checkout SHA' }
           if ($refs.media -ne 'dbc2abb84833228e3c15baa0b3513342a8f4f262') { throw 'Unexpected Media Suite checkout SHA' }
           $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
           $refs | ConvertTo-Json
-      - name: Check source and test-suite consistency
-        shell: pwsh
-        run: |
-          node --test
-          if ($LASTEXITCODE -ne 0) { throw 'Node integration checks failed' }
       - name: Stage host UI for both plugin builds and check canonical contract
         shell: pwsh
         run: |
@@ -194,7 +197,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: f8b8bc2e74ae5259574a6ecef57dd43b9c125f12
+          ref: 1ec76b09d2a91f1d7570e19c05de79d4e26b9057
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
@@ -217,10 +220,19 @@ jobs:
         shell: pwsh
         working-directory: _compat/media-suite
         run: |
-          choco install ffmpeg -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
+          & ./.github/scripts/ensure-ffmpeg.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg preparation failed' }
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Build native DSP adapter as required by Media Suite CI
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { throw 'Native DSP configure failed' }
+          cmake --build native-dsp-build --config Release
+          if ($LASTEXITCODE -ne 0) { throw 'Native DSP build failed' }
+          if (!(Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'Native DSP adapter missing' }
       - name: Execute Media Suite security, unit and renderer tests
         shell: pwsh
         working-directory: _compat/media-suite
