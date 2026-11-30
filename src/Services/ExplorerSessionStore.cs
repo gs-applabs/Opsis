@@ -14,15 +14,102 @@ public static class ExplorerSessionStore
 {
     public const int MaximumFolders = 64;
     private static string FilePath => Path.Combine(AppPaths.AppDataFolder, "explorer-session.json");
+    public const int MaximumNamedSessions = 32;
+    private static string NamedPath => Path.Combine(AppPaths.AppDataFolder, "explorer-named-sessions.json");
+    private static readonly object SessionGate = new();
 
-    public static bool IsLocalFolderPath(string? path)
+    // Keep the original single-session file readable by older Opsis versions.
+    // Named sessions are managed by this same owner, not a second restore engine.
+    internal static bool ValidSessionName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 60 && name == name.Trim() && !name.Any(char.IsControl);
+
+    private static Dictionary<string, string[]> ReadNamedCore()
+    {
+        var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        if (!File.Exists(NamedPath)) return result;
+        if (new FileInfo(NamedPath).Length > 4 * 1024 * 1024)
+            throw new InvalidDataException("Explorer named sessions oversized.");
+        using var doc = JsonDocument.Parse(AtomicFile.ReadAllText(NamedPath));
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Invalid Explorer named sessions.");
+        foreach (var property in doc.RootElement.EnumerateObject())
+        {
+            if (result.Count >= MaximumNamedSessions || !ValidSessionName(property.Name) ||
+                property.Value.ValueKind != JsonValueKind.Array || property.Value.GetArrayLength() > MaximumFolders)
+                throw new InvalidDataException("Invalid Explorer session metadata.");
+            var paths = property.Value.Deserialize<string[]>() ?? throw new InvalidDataException("Invalid folder list.");
+            if (paths.Length == 0 || paths.Any(path => !IsLocalFolderSyntax(path)) ||
+                !result.TryAdd(property.Name, paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
+                throw new InvalidDataException("Invalid or duplicate Explorer session.");
+        }
+        return result;
+    }
+
+    public static string[] ListNamed()
+    {
+        lock (SessionGate) return ReadNamedCore().Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    public static string[] ReadNamed(string name)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));
+        lock (SessionGate)
+        {
+            if (!ReadNamedCore().TryGetValue(name, out var paths))
+                throw new InvalidOperationException("Explorer session not found.");
+            return paths;
+        }
+    }
+
+    public static void SaveNamed(string name, IEnumerable<string> paths, bool replace = false)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));
+        var selected = Normalize(paths);
+        if (selected.Length == 0) throw new InvalidOperationException("No local Explorer folders selected.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (sessions.TryGetValue(name, out var existing))
+            {
+                if (!replace) throw new InvalidOperationException("Session exists; explicit replacement is required.");
+                if (existing.SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
+            }
+            else if (sessions.Count >= MaximumNamedSessions)
+                throw new InvalidOperationException("Maximum 32 named sessions.");
+            sessions[name] = selected;
+            OpsisRecoveryHub.Snapshot("Before saving named Explorer session");
+            AtomicFile.WriteAllText(NamedPath, JsonSerializer.Serialize(sessions));
+        }
+    }
+
+    public static bool DeleteNamed(string name)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.Remove(name)) return false;
+            OpsisRecoveryHub.Snapshot("Before deleting named Explorer session");
+            AtomicFile.WriteAllText(NamedPath, JsonSerializer.Serialize(sessions));
+            return true;
+        }
+    }
+
+
+    internal static bool IsLocalFolderSyntax(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || path.Length > 1024 || path.Any(char.IsControl) ||
             path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\')
             return false;
         if (path[3..].Contains(':') || path.Contains('/') || path.Contains('"') || path.Split('\\').Any(x => x is "." or ".."))
             return false;
-        try { return Path.IsPathFullyQualified(path) && new DriveInfo(Path.GetPathRoot(path)!).DriveType is DriveType.Fixed or DriveType.Removable; }
+        return Path.IsPathFullyQualified(path);
+    }
+
+    public static bool IsLocalFolderPath(string? path)
+    {
+        if (!IsLocalFolderSyntax(path)) return false;
+        try { return new DriveInfo(Path.GetPathRoot(path!)!).DriveType is DriveType.Fixed or DriveType.Removable; }
         catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return false; }
     }
 
