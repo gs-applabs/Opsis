@@ -19,23 +19,14 @@ internal static class PluginCapabilityManifest
     {
         var path = Path.Combine(folder, "opsis-sdk.json");
         if (!File.Exists(path)) return; // legacy contract adapter
-        if (!PackagePaths.IsExistingUnlinkedPath(folder, path) || new FileInfo(path).Length > 4096)
-            throw new InvalidDataException("Unsafe SDK manifest.");
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length > 4096) throw new InvalidDataException("Unsafe SDK manifest.");
-        var bytes = new byte[4097];
-        int read = stream.ReadAtLeast(bytes, bytes.Length, false);
-        if (read > 4096) throw new InvalidDataException("Unsafe SDK manifest.");
-        using var doc = JsonDocument.Parse(bytes.AsMemory(0, read));
+        using var doc = ReadBoundedDeclaration(folder, path);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var schema) || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out int version) || version != 1 ||
             !root.TryGetProperty("minApi", out var min) || min.ValueKind != JsonValueKind.Number || !min.TryGetInt32(out int minimum) ||
             !root.TryGetProperty("maxApi", out var max) || max.ValueKind != JsonValueKind.Number || !max.TryGetInt32(out int maximum) || !SupportsApi(minimum, maximum) ||
             !root.TryGetProperty("execution", out var execution) || execution.ValueKind != JsonValueKind.String || execution.GetString() != "trusted-in-process")
             throw new InvalidDataException("Unsupported plugin API or execution model; isolated worker is not implemented.");
-        var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in root.EnumerateObject())
-            if (!fields.Add(property.Name)) throw new InvalidDataException("Duplicate SDK manifest field.");
+        RequireUniqueFields(root);
         Version? minimumHost = ReadOptionalVersion(root, "minHostVersion");
         Version? maximumHost = ReadOptionalVersion(root, "maxHostVersion");
         if (!HostVersionAllowed(AppVersion.Number, minimumHost, maximumHost))
@@ -51,6 +42,7 @@ internal static class PluginCapabilityManifest
                 !dependency.TryGetProperty("assemblyVersion", out var versionValue) || versionValue.ValueKind != JsonValueKind.String ||
                 !Version.TryParse(versionValue.GetString(), out var required) || required.Revision < 0)
                 throw new InvalidDataException("Invalid declared dependency.");
+            RequireUniqueFields(dependency);
             var file = fileValue.GetString()!;
             if (!ValidDependencyFile(file) || !files.Add(file)) throw new InvalidDataException("Invalid or duplicate dependency file.");
             string candidate = Path.Combine(folder, file);
@@ -62,6 +54,28 @@ internal static class PluginCapabilityManifest
                 identity.Version != required)
                 throw new InvalidDataException("Dependency identity/version mismatch: " + file);
         }
+    }
+
+    internal static void RequireUniqueFields(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Expected SDK object.");
+        var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in root.EnumerateObject())
+            if (!fields.Add(property.Name)) throw new InvalidDataException("Duplicate SDK manifest field.");
+    }
+
+    private static JsonDocument ReadBoundedDeclaration(string folder, string path)
+    {
+        if (!PackagePaths.IsExistingUnlinkedPath(folder, path) || new FileInfo(path).Length > 4096)
+            throw new InvalidDataException("Unsafe plugin declaration.");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > 4096) throw new InvalidDataException("Unsafe plugin declaration.");
+        var bytes = new byte[4097];
+        int read = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (read > 4096) throw new InvalidDataException("Unsafe plugin declaration.");
+        // File.ReadAllText used to accept a UTF-8 BOM; preserve that compatibility.
+        int offset = read >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        return JsonDocument.Parse(bytes.AsMemory(offset, read - offset));
     }
 
     private static Version? ReadOptionalVersion(JsonElement root, string key)
@@ -91,9 +105,7 @@ internal static class PluginCapabilityManifest
     {
         var path = Path.Combine(folder, "opsis-permissions.json");
         if (!File.Exists(path)) return Array.Empty<string>();
-        if (!PackagePaths.IsExistingUnlinkedPath(folder, path) || new FileInfo(path).Length > 4096)
-            throw new InvalidDataException("Unsafe plugin permission declaration.");
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        using var doc = ReadBoundedDeclaration(folder, path);
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Invalid plugin permission declaration.");
         var caps = new List<string>(3);
