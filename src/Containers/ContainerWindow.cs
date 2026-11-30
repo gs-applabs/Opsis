@@ -378,6 +378,8 @@ namespace MotionDesk.Containers
         {
             bool modeChanged = Model.Appearance.HoverRollUp != stored.Appearance.HoverRollUp;
             Model.Extra = stored.Extra;
+            _organizationMerged.Clear();
+            _sortCache = null;
             _filteredInput = null;
             Model.Title = stored.Title;
             Model.Locked = stored.Locked;
@@ -499,17 +501,33 @@ namespace MotionDesk.Containers
             }
         }
 
+        // DesktopFiles generates these four fields; compare all of them, in
+        // display order. A stable path alone does not prove unchanged metadata.
+        internal static bool SameGeneratedItems(IReadOnlyList<ContainerItem>? a, IReadOnlyList<ContainerItem>? b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].Id != b[i].Id || a[i].Path != b[i].Path ||
+                    a[i].DisplayName != b[i].DisplayName || a[i].IsFolder != b[i].IsFolder)
+                    return false;
+            return true;
+        }
+
         internal void SetOrganizationItems(List<ContainerItem>? smart, IReadOnlyDictionary<string, List<ContainerItem>> routes)
         {
-            if (IsSmartFolder && smart != null && _organizationSmart != null &&
-                smart.Select(item => item.Path).SequenceEqual(_organizationSmart.Select(item => item.Path), StringComparer.OrdinalIgnoreCase))
-                return;
-            bool hadRoutes = _organizationRoutes != null;
-            bool relevantRoutes = routes.ContainsKey(Model.Id) || Model.Tabs.Any(tab =>
-                LayoutImport.TabTarget(tab) is { } id && routes.ContainsKey(id));
-            _organizationRoutes = relevantRoutes ? routes : null;
+            var targets = Model.Tabs.Select(LayoutImport.TabTarget).OfType<string>()
+                .Append(Model.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var relevant = new Dictionary<string, List<ContainerItem>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in targets)
+                if (routes.TryGetValue(target, out var items) && items.Count > 0) relevant[target] = items;
+            bool routesChanged = (_organizationRoutes?.Count ?? 0) != relevant.Count ||
+                relevant.Any(pair => _organizationRoutes == null ||
+                    !_organizationRoutes.TryGetValue(pair.Key, out var old) || !SameGeneratedItems(old, pair.Value));
+            bool smartChanged = !SameGeneratedItems(_organizationSmart, smart);
+            if (!routesChanged && !smartChanged) return;
+            _organizationRoutes = relevant.Count == 0 ? null : relevant;
             _organizationSmart = smart;
-            if (!IsSmartFolder && !hadRoutes && !relevantRoutes) return;
             _organizationMerged.Clear();
             _sortCache = null; _filteredInput = null;
             _selected = Math.Min(_selected, Items.Count - 1);
