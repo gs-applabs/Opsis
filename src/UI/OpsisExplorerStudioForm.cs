@@ -81,12 +81,24 @@ public sealed class OpsisExplorerStudioForm : Form
         session.Click += (_, _) =>
         {
             using var dialog = new Form { Text = "Explorer folder session", StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(650, 390) };
+                ClientSize = new Size(780, 470), MinimumSize = new Size(620, 400), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
             using var sessionCancellation = new System.Threading.CancellationTokenSource();
             var sessionToken = sessionCancellation.Token;
             dialog.FormClosing += (_, _) => sessionCancellation.Cancel();
             var folders = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
-            var footerSession = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 80 };
+            var footerSession = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 105, AutoScroll = true };
+            var named = new ComboBox { Width = 235, DropDownStyle = ComboBoxStyle.DropDown };
+            var namedBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 78, AutoScroll = true };
+            namedBar.Controls.Add(new Label { Text = "Named session / Ονομασία συνεδρίας", AutoSize = true });
+            namedBar.Controls.Add(named);
+            var saveNamed = new Button { Text = "Save named / Αποθήκευση", AutoSize = true };
+            var loadNamed = new Button { Text = "Load named / Φόρτωση", AutoSize = true };
+            var deleteNamed = new Button { Text = "Delete named / Διαγραφή", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, deleteNamed]);
+            var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
+            var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
+            var upFolder = new Button { Text = "↑", AutoSize = true, AccessibleName = "Move folder up" };
+            var downFolder = new Button { Text = "↓", AutoSize = true, AccessibleName = "Move folder down" };
             var capture = new Button { Text = "Capture open folders", AutoSize = true };
             var save = new Button { Text = "Save checked", AutoSize = true };
             var load = new Button { Text = "Load saved", AutoSize = true };
@@ -97,15 +109,64 @@ public sealed class OpsisExplorerStudioForm : Form
             void Display(string[] paths) { folders.Items.Clear(); foreach (var path in paths) folders.Items.Add(path, true); }
             string[] SelectedFolders() => folders.CheckedItems.Cast<string>().ToArray();
             void TryAction(Action action) { try { action(); } catch (Exception err) { MessageBox.Show(dialog, err.Message, "Opsis"); } }
+            void RefreshNamed(string? select = null)
+            {
+                var names = ExplorerSessionStore.ListNamed();
+                named.Items.Clear(); named.Items.AddRange(names.Cast<object>().ToArray());
+                named.Text = select ?? "";
+            }
+            void MoveFolder(int direction)
+            {
+                int from = folders.SelectedIndex, to = from + direction;
+                if (from < 0 || to < 0 || to >= folders.Items.Count) return;
+                var item = folders.Items[from]; bool isChecked = folders.GetItemChecked(from);
+                folders.Items.RemoveAt(from);
+                folders.Items.Insert(to, item);
+                folders.SetItemChecked(to, isChecked);
+                folders.SelectedIndex = to;
+            }
+            addFolder.Click += (_, _) => TryAction(() =>
+            {
+                using var picker = new FolderBrowserDialog();
+                if (picker.ShowDialog(dialog) != DialogResult.OK) return;
+                if (!ExplorerSessionStore.IsLocalFolderPath(picker.SelectedPath))
+                    throw new InvalidOperationException("Only local fixed or removable drives are supported.");
+                if (folders.Items.Cast<string>().Contains(picker.SelectedPath, StringComparer.OrdinalIgnoreCase)) return;
+                if (folders.Items.Count >= ExplorerSessionStore.MaximumFolders) throw new InvalidOperationException("Maximum 64 folders.");
+                folders.Items.Add(picker.SelectedPath, true);
+            });
+            removeFolder.Click += (_, _) => { if (folders.SelectedIndex >= 0) folders.Items.RemoveAt(folders.SelectedIndex); };
+            upFolder.Click += (_, _) => MoveFolder(-1);
+            downFolder.Click += (_, _) => MoveFolder(1);
+            saveNamed.Click += (_, _) => TryAction(() =>
+            {
+                string name = named.Text.Trim();
+                bool exists = ExplorerSessionStore.ListNamed().Contains(name, StringComparer.OrdinalIgnoreCase);
+                if (exists && MessageBox.Show(dialog, "Replace saved session " + name + "?", "Opsis",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                ExplorerSessionStore.SaveNamed(name, SelectedFolders(), exists);
+                RefreshNamed(name);
+            });
+            loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
+            deleteNamed.Click += (_, _) => TryAction(() =>
+            {
+                string name = named.Text.Trim();
+                if (MessageBox.Show(dialog, "Delete saved session " + name + "? No actual files will be deleted.", "Opsis",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                ExplorerSessionStore.DeleteNamed(name);
+                RefreshNamed();
+            });
             async Task RunSessionAction(Func<Task> action)
             {
-                capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled = false;
+                capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
+                    namedBar.Enabled = addFolder.Enabled = removeFolder.Enabled = upFolder.Enabled = downFolder.Enabled = folders.Enabled = false;
                 try { await action(); }
                 catch (Exception err) { if (!dialog.IsDisposed && !dialog.Disposing) MessageBox.Show(dialog, err.Message, "Opsis"); }
                 finally
                 {
                     if (!dialog.IsDisposed && !dialog.Disposing)
-                        capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled = true;
+                        capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
+                            namedBar.Enabled = addFolder.Enabled = removeFolder.Enabled = upFolder.Enabled = downFolder.Enabled = folders.Enabled = true;
                 }
             }
             capture.Click += async (_, _) => await RunSessionAction(async () =>
@@ -137,9 +198,10 @@ public sealed class OpsisExplorerStudioForm : Form
                     }
                 });
             };
-            footerSession.Controls.AddRange([capture, save, load, restoreSession, cancelRestore]);
-            dialog.Controls.Add(folders); dialog.Controls.Add(footerSession);
+            footerSession.Controls.AddRange([capture, save, load, restoreSession, cancelRestore, addFolder, removeFolder, upFolder, downFolder]);
+            dialog.Controls.Add(folders); dialog.Controls.Add(footerSession); dialog.Controls.Add(namedBar);
             TryAction(() => Display(ExplorerSessionStore.Read()));
+            TryAction(() => RefreshNamed());
             dialog.ShowDialog(this);
         };
         options.Controls.Add(session);
