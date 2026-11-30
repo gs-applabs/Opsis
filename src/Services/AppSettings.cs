@@ -40,6 +40,7 @@ namespace MotionDesk.Services
         public System.Collections.Generic.Dictionary<string, string>? PerfFeatureTier { get; set; }
         public bool ShowSystemMonitor { get; set; }
         public bool RestoreLastSession { get; set; } = true;
+        public List<string> StartupCustomWidgets { get; set; } = new();
         // Opt-in startup admission only; never clear the user's saved feature choices.
         public bool ReducedStartup { get; set; }
         public bool MinimizeToTray { get; set; } = true;

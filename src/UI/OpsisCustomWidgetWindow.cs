@@ -18,6 +18,8 @@ public sealed class OpsisCustomWidgetWindow : Form
     private static System.Windows.Forms.Timer? _refresh;
     private readonly bool _dynamic;
     private bool _hiddenForSession;
+    private string? _savedDesignName;
+    private static bool _startupRestored;
     private bool _registered, _resourcesDisposed;
     private static bool Permitted => RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets) &&
         !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold;
@@ -48,6 +50,34 @@ public sealed class OpsisCustomWidgetWindow : Form
         };
         _refresh.Start();
     }
+    internal static void OpenSaved(string name)
+    {
+        if (!Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");
+        var existing = OpenWindows.FirstOrDefault(w => !w.IsDisposed &&
+            string.Equals(w._savedDesignName, name, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            existing.Show();
+            existing.Activate();
+            return;
+        }
+        var layout = OpsisWidgetDesigner.Read(name);
+        var window = new OpsisCustomWidgetWindow(layout) { _savedDesignName = layout.Name };
+        try { window.Show(); } // independent of management-window lifetime
+        catch { window.Dispose(); throw; }
+    }
+
+    internal static void RestoreStartupWidgets()
+    {
+        if (_startupRestored || !Permitted) return;
+        _startupRestored = true;
+        foreach (var name in OpsisWidgetDesigner.NormalizeStartupNames(AppSettings.Peek().StartupCustomWidgets))
+        {
+            try { OpenSaved(name); }
+            catch (Exception ex) { RotatingLogger.Write("Custom widget startup failed: " + ex.Message); }
+        }
+    }
+
     public OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout)
     {
         if (!Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");

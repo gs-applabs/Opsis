@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-E: validate direct family UI/installer with exact stable release metadata; continue G07 and G05/G19 demand/Glass work; installed legacy cleanup remains provenance blocked; U02 remaining assets/receipt stay open.",
+    "required_next": "U03-F: test full cumulative candidate, verify actual sibling releases; finish minimal startup, Glass CPU and provenance-safe installer cleanup, then receipt/assets and remaining functional gaps.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -181,7 +181,8 @@
         "id": "G17",
         "existing": "Existing Gallery import and visual widget designer",
         "remaining": "Reopen saved custom widgets on restart, additional sources, secure online marketplace/package management; reuse Gallery controls and preview, confirm trust/update/rollback actions; no duplicate importer.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Saved custom widget startup selection implemented in existing Gallery/Widget Designer/host: explicit per-design opt-in, maximum 24, deduplicated and validated names, same window owner and demand-only timer; no auto-opening of previews, no reduced/safe mode startup. Actual restart and user acceptance pending; online distribution, other sources and marketplace package management remain."
       },
       {
         "id": "G18",
@@ -222,20 +223,20 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-D / Family direct installation",
-      "base": "d9c33cd635d01da1733afda667465013dc3c3b1c",
+      "id": "U03-E / G17",
+      "base": "b8be39c7103b51a38a6bd4d2504af27091d62ae0",
       "changes": [
-        "Shared verified download transfer extracted from existing self updater without changing its publication/rollback path",
-        "Family stable installer discovery reads existing approved suite patterns; exact repository/asset URL and GitHub digest required, one matching installer only; 1 GiB absolute cap and exact length",
-        "New Download and install button, confirmation displays repo/tag/filename/hash, progress and ordinary interactive installer exit status; closing card cancels pending download",
-        "Two regression assertions cover positive identity and malformed/foreign/ambiguous/prerelease/unhashed assets"
+        "Persist explicit startup opt-ins in existing AppSettings; validated local saved design names and 24-design limit",
+        "Gallery Manage saved widgets opens per-design checkbox and Open action, same custom widget window with duplicate prevention and independent lifetime",
+        "Restore on full startup or explicit session widget admission; reduced/safe/review held sessions do not automatically open designs",
+        "Two regression assertions cover names, traversal, reserved IDs, duplicate and limit"
       ],
       "remaining": [
-        "Exact Windows CI pending; no claim actual sibling release availability, real installation or signature verification",
-        "True minimal host, Glass CPU, old installed executable ownership, add-on receipt and approved media remain"
+        "New CI, actual restart, monitor placement and UI acceptance pending",
+        "No new online marketplace or provider implementation; existing pending groups unchanged"
       ],
-      "score_previous_points": 33.56,
-      "score_current_points": 33.84
+      "score_previous_points": 33.84,
+      "score_current_points": 34.14
     }
   },
   "feature_audit": {
@@ -2129,9 +2130,9 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.84,
+        "weighted_points": 34.14,
         "maximum": 52,
-        "estimated_percent": 65,
+        "estimated_percent": 66,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
         "groups": [
           {
@@ -2266,8 +2267,8 @@
             "id": "G17",
             "aliases": "theme.gallery-marketplace; X2/X5/X9; B06/B08",
             "weight": 3,
-            "estimated_fraction": 0.55,
-            "remaining_gap_and_evidence": "Existing widget designer/runtime and local Gallery contributions; finish reopen, online distribution, sources and package management gaps.",
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Saved custom widget startup selection implemented in existing Gallery/Widget Designer/host: explicit per-design opt-in, maximum 24, deduplicated and validated names, same window owner and demand-only timer; no auto-opening of previews, no reduced/safe mode startup. Actual restart and user acceptance pending; online distribution, other sources and marketplace package management remain.",
             "ownership_boundary": "G17 Gallery/Marketplace and widget extensions; G01 local shell assets."
           },
           {

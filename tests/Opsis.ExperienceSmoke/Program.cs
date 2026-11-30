@@ -239,6 +239,10 @@ try
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
+    Check(OpsisWidgetDesigner.NormalizeStartupNames(new[] { "Clock", "clock", "../bad", "CON", "Valid design" })
+        .SequenceEqual(new[] { "Clock", "Valid design" }), "Startup widget identities reject traversal, reserved names and duplicates");
+    Check(OpsisWidgetDesigner.NormalizeStartupNames(Enumerable.Range(0, 40).Select(i => "Widget " + i)).Count == 24,
+        "Startup custom widget count is bounded");
     var installFamilyFixture = familyFixture with { InstallerAssetPattern = @"^OpsisNewsCrawler-Setup\.exe$" };
     string familyDigest = new string('a', 64);
     string familyUrl = "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe";

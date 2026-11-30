@@ -3655,6 +3655,43 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                 }));
+                AddText(ecosystemCard, StudioText("Saved custom widgets — startup selection", "Αποθηκευμένα custom widgets — επιλογή εκκίνησης"));
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Manage saved widgets", "Διαχείριση αποθηκευμένων widgets"), () =>
+                {
+                    using var form = new Form
+                    {
+                        Text = StudioText("Saved widget designs", "Αποθηκευμένα σχέδια widgets"),
+                        StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 420),
+                        MinimumSize = new Size(480, 320), ShowInTaskbar = false,
+                        BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary
+                    };
+                    var list = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true,
+                        BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, IntegralHeight = false,
+                        AccessibleName = StudioText("Open on startup", "Άνοιγμα κατά την εκκίνηση") };
+                    foreach (var name in OpsisWidgetDesigner.List()) list.Items.Add(name, OpsisWidgetDesigner.IsStartupSelected(name));
+                    var hint = new Label { Dock = DockStyle.Top, Height = 68, Padding = new Padding(12),
+                        Text = StudioText("Checked designs reopen on full startup (up to 24). Reduced startup skips them. Select Open to open a saved widget now.",
+                            "Τα επιλεγμένα σχέδια ανοίγουν στην πλήρη εκκίνηση (έως 24). Η μειωμένη εκκίνηση τα παραλείπει. Επίλεξε Άνοιγμα για προβολή τώρα.") };
+                    var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(8), FlowDirection = FlowDirection.RightToLeft };
+                    void OpenSelected()
+                    {
+                        if (list.SelectedItem is not string name) return;
+                        try { OpsisCustomWidgetWindow.OpenSaved(name); }
+                        catch (Exception ex) { MessageBox.Show(form, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }
+                    var close = new Button { Text = StudioText("Close", "Κλείσιμο"), AutoSize = true, DialogResult = DialogResult.OK };
+                    var open = new Button { Text = StudioText("Open", "Άνοιγμα"), AutoSize = true };
+                    open.Click += (_, _) => OpenSelected();
+                    list.ItemCheck += (_, args) =>
+                    {
+                        try { OpsisWidgetDesigner.SetStartupSelected((string)list.Items[args.Index], args.NewValue == CheckState.Checked); }
+                        catch (Exception ex) { args.NewValue = args.CurrentValue; MessageBox.Show(form, ex.Message, "OPSIS"); }
+                    };
+                    bottom.Controls.Add(close); bottom.Controls.Add(open);
+                    form.Controls.Add(list); form.Controls.Add(hint); form.Controls.Add(bottom);
+                    form.CancelButton = close;
+                    form.ShowDialog(this);
+                }));
                 ecosystemCard.Controls.Add(NewHoverButton(StudioText("Save contributed widget to Studio", "Αποθήκευση widget στο Studio"), () =>
                 {
                     if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;

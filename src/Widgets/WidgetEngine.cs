@@ -2703,6 +2703,9 @@ namespace MotionDesk.Widgets
         {
             _instance?.ReconcileSession();
             MotionDesk.UI.OpsisCustomWidgetWindow.ReconcileSession();
+            // Explicit admission of widgets can restore the opted-in saved designs
+            // once; no extra runtime, poller or duplicate window.
+            MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
         }
 
         internal static List<WidgetSnapshot> CopyLayout(IEnumerable<WidgetSnapshot> snapshots)

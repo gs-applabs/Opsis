@@ -447,6 +447,7 @@ namespace MotionDesk.Widgets
             // window and its Dashboard are constructed only when explicitly opened.
             WorkspaceProfileService.ExitSaveDone = false;
             WorkspaceProfileService.RestoreStartupSession(reducedStartup);
+            if (!safeMode && !reviewRequired && !reducedStartup) MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
             if (!safeMode && !reviewRequired)
             {
                 try { AutomationService.StartForHost(); }
