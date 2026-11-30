@@ -203,7 +203,9 @@ public static class OpsisEcosystemGallery
         return item.Type == "wallpaper" && item.Asset.StartsWith("images/", StringComparison.Ordinal) &&
                    PackImageExtensions.Contains(extension) ||
                allowWidgets && item.Type == "widget" && item.Asset.StartsWith("widgets/", StringComparison.Ordinal) &&
-                   extension.Equals(".json", StringComparison.OrdinalIgnoreCase);
+                   extension.Equals(".json", StringComparison.OrdinalIgnoreCase) ||
+               allowWidgets && item.Type == "theme" && item.Asset.StartsWith("themes/", StringComparison.Ordinal) &&
+                   extension.Equals(".opsis-theme", StringComparison.OrdinalIgnoreCase);
     }
 
     private static int ImportDataPack(string zipPath, bool allowWidgets)
@@ -215,7 +217,7 @@ public static class OpsisEcosystemGallery
         try
         {
             using var archive = ZipFile.OpenRead(zipPath);
-            if (archive.Entries.Count < 2 || archive.Entries.Count > MaxPackImages * (allowWidgets ? 7 : 1) + 1) throw new InvalidDataException("A gallery pack must contain one manifest and 1–200 supported assets.");
+            if (archive.Entries.Count < 2 || archive.Entries.Count > MaxPackImages * (allowWidgets ? ShellAssetPack.RoleLimit(true) + 1 : 1) + 1) throw new InvalidDataException("A gallery pack must contain one manifest and 1–200 supported assets.");
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
             foreach (var entry in archive.Entries)
@@ -246,6 +248,7 @@ public static class OpsisEcosystemGallery
                 if (item == null || !SafeToken(item.Id) || !ids.Add(item.Id) || !ValidPackAsset(item, allowWidgets) ||
                     !assets.Add(item.Asset) || !entries.ContainsKey(item.Asset) ||
                     (item.Type == "widget" && entries[item.Asset].Length > 32768) ||
+                    (item.Type == "theme" && entries[item.Asset].Length > 1024 * 1024) ||
                     string.IsNullOrWhiteSpace(item.Title) || item.Title.Length > 120 ||
                     string.IsNullOrWhiteSpace(item.Category) || item.Category.Length > 60 ||
                     (item.Author?.Length ?? 0) > 120 || (item.Description?.Length ?? 0) > 1024)
@@ -295,6 +298,14 @@ public static class OpsisEcosystemGallery
                         string name = "widget-" + hashes.Count.ToString("D3") + ".json";
                         File.WriteAllBytes(Path.Combine(stage, "widgets", name), data);
                         item.Asset = "widgets/" + name;
+                    }
+                    else if (item.Type == "theme")
+                    {
+                        _ = OpsisThemeBundle.ValidateBundle(data);
+                        string name = "theme-" + hashes.Count.ToString("D3") + ".opsis-theme";
+                        Directory.CreateDirectory(Path.Combine(stage,"themes"));
+                        File.WriteAllBytes(Path.Combine(stage,"themes",name),data);
+                        item.Asset = "themes/" + name;
                     }
                     else if (item.Type is "icon-pack" or "cursor-pack")
                     {
