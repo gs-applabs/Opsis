@@ -2642,6 +2642,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 tabGrid[tab.Caption].AccessibleDescription = tab.Id == section ? StudioText("Selected category", "Επιλεγμένη κατηγορία") : StudioText("Open category", "Άνοιγμα κατηγορίας");
             }
             MarkActive(tabGrid, tabs.Single(tab => tab.Id == section).Caption);
+            foreach (var button in tabGrid.Values)
+            {
+                button.FlatAppearance.BorderSize = 1;
+                button.FlatAppearance.BorderColor = UiTheme.Border;
+            }
             panel.AccessibleName = "Personalization: " + section;
             BuildWindowsAppearance(panel, section);
             BuildEcosystemStudios(panel, section);
@@ -5417,9 +5422,68 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Padding = new Padding(18, 14, 18, 16),
                 Margin = new Padding(0, 0, 0, 16)
             };
+            // A plain Panel does not automatically inset an undocked child.
+            // Keep the content within the rounded outline and its padding.
+            inner.Location = new Point(card.Padding.Left, card.Padding.Top);
+            inner.Margin = Padding.Empty;
             card.Controls.Add(inner);
+            var natural = new Dictionary<Control, (int Width, Size Maximum, bool AutoSize, int Height, bool Wrap, int RowWidth)>();
+            bool fittingChildren = false;
+            void FitChildren()
+            {
+                if (fittingChildren || inner.IsDisposed) return;
+                fittingChildren = true;
+                inner.SuspendLayout();
+                try
+                {
+                    foreach (Control child in inner.Controls)
+                    {
+                        if (child.IsDisposed || child.Name == "action-grid") continue;
+                        if (!natural.TryGetValue(child, out var original))
+                        {
+                            original = (child.Width, child.MaximumSize, child.AutoSize, child.Height,
+                                child is FlowLayoutPanel flow && flow.WrapContents,
+                                child is FlatToggle toggle ? toggle.RowWidth : 0);
+                            natural[child] = original;
+                        }
+                        int room = Math.Max(1, inner.FixedWidth - inner.Padding.Horizontal - child.Margin.Horizontal);
+                        if (child is FlatToggle toggleRow)
+                        {
+                            int rowWidth = Math.Min(Math.Max(1, original.RowWidth), room);
+                            if (toggleRow.RowWidth != rowWidth) toggleRow.RowWidth = rowWidth;
+                            if (toggleRow.Width != rowWidth) toggleRow.Width = rowWidth;
+                        }
+                        else if (child is Label { AutoSize: true } label)
+                        {
+                            label.MaximumSize = new Size(original.Maximum.Width > 0 ? Math.Min(original.Maximum.Width, room) : room, original.Maximum.Height);
+                        }
+                        else if (child is FlowLayoutPanel row && row.FlowDirection == FlowDirection.LeftToRight)
+                        {
+                            int cap = original.Maximum.Width > 0 ? Math.Min(original.Maximum.Width, room) : room;
+                            row.MaximumSize = new Size(cap, original.Maximum.Height);
+                            bool narrow = original.Width > room;
+                            row.WrapContents = original.Wrap || narrow;
+                            row.AutoSize = original.AutoSize || narrow;
+                            if (!row.AutoSize) row.Size = new Size(Math.Min(original.Width, room), original.Height);
+                            else if (row.Width > room) row.Width = room;
+                        }
+                        else if (child is ListView or ListBox or TextBoxBase or ComboBox or Button)
+                        {
+                            if (!original.AutoSize) child.Width = Math.Min(original.Width, room);
+                        }
+                    }
+                }
+                finally
+                {
+                    inner.ResumeLayout(true);
+                    fittingChildren = false;
+                }
+            }
+            inner.ControlAdded += (_, _) => FitChildren();
+            inner.ControlRemoved += (_, args) => { if (args.Control != null) natural.Remove(args.Control); };
             card.TrackHover(card);
             parent.Controls.Add(card);
+            FitChildren();
             if (parent is NoJumpFlowPanel)
             {
                 void FitCard(object? sender, EventArgs args)
@@ -5427,12 +5491,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     int available = parent.ClientSize.Width - parent.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth;
                     if (available < 500) return; // ordinary design-time size before the page is mounted
                     int fit = Math.Min(width == 760 ? 1080 : width, available);
-                    if (fit == card.FixedWidth) return;
-                    card.FixedWidth = fit;
-                    inner.FixedWidth = fit - card.Padding.Horizontal;
-                    inner.Width = inner.FixedWidth;
-                    card.Width = fit;
-                    inner.PerformLayout();
+                    if (fit != card.FixedWidth)
+                    {
+                        card.SuspendLayout();
+                        try
+                        {
+                            card.FixedWidth = fit;
+                            inner.FixedWidth = Math.Max(1, fit - card.Padding.Horizontal);
+                            inner.Width = inner.FixedWidth;
+                            card.Width = fit;
+                            FitChildren();
+                        }
+                        finally { card.ResumeLayout(true); }
+                    }
+                    else FitChildren();
                 }
                 parent.ClientSizeChanged += FitCard;
                 card.Disposed += (_, _) => parent.ClientSizeChanged -= FitCard;
@@ -5770,7 +5842,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         ? card.FixedWidth
                         : parent.ClientSize.Width - parent.Padding.Horizontal
                             - (parent is ScrollableControl { AutoScroll: true } ? SystemInformation.VerticalScrollBarWidth : 0);
-                    int maxWidth = grid.LogicalToDeviceUnits(740);
+                    int maxWidth = grid.LogicalToDeviceUnits(1044);
                     available = Math.Clamp(available, 1, maxWidth);
                     grid.MaximumSize = new Size(available, 0);
                     var buttons = grid.Controls.OfType<Button>().ToArray();

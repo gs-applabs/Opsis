@@ -165,8 +165,13 @@ internal static class Program
                             for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
                             Verify(content.Controls.Count == 1 && content.Controls[0].AccessibleName == "Personalization: " + id &&
                                 !AllControls(content).Any(c => c.Name == "opsis-page-build-error"), "Personalization actual content: " + id);
-                            using var shot = new Bitmap(1280, 800);
-                            shell.DrawToBitmap(shot, new Rectangle(0, 0, 1280, 800));
+                            var cardRows = AllControls(content).Where(c => c.Visible && c.GetType().Name == "FlatToggle" &&
+                                c.Parent?.GetType().Name == "FixedWidthFlowPanel").ToArray();
+                            foreach (var row in cardRows)
+                                Verify(row.Left >= 0 && row.Right <= row.Parent!.ClientSize.Width && row.Width > 0,
+                                    "Unclipped card switch " + id + ": " + row.Name);
+                            using var shot = new Bitmap(shell.Width, shell.Height);
+                            shell.DrawToBitmap(shot, new Rectangle(Point.Empty, shell.Size));
                             shot.Save(Path.Combine(output, "personalization-" + id + ".png"));
                         }
                     }
@@ -181,8 +186,8 @@ internal static class Program
                     pageTimings.Add(new { page = key, elapsedMs = elapsed.Elapsed.TotalMilliseconds,
                         controls = controls.Length, clickableButtons = buttons.Length, settingsInputs = inputs, scrollingContainers = scrollables.Length,
                         visibleScrollbars = scrollables.Count(c => c.VerticalScroll.Visible) });
-                    using var screenshot = new Bitmap(1280, 800);
-                    shell.DrawToBitmap(screenshot, new Rectangle(0, 0, 1280, 800));
+                    using var screenshot = new Bitmap(shell.Width, shell.Height);
+                    shell.DrawToBitmap(screenshot, new Rectangle(Point.Empty, shell.Size));
                     var safeKey = string.Concat(key.Where(char.IsLetterOrDigit));
                     screenshot.Save(Path.Combine(output, "sidebar-page-" + safeKey + ".png"));
                     }
@@ -221,9 +226,9 @@ internal static class Program
                         }
                         var changedWidth = sidebarPanel.Width;
                         Verify(changedWidth != beforeWidth, "sidebar collapse transition reaches different width");
-                        using (var screenshot = new Bitmap(1280, 800))
+                        using (var screenshot = new Bitmap(shell.Width, shell.Height))
                         {
-                            shell.DrawToBitmap(screenshot, new Rectangle(0, 0, 1280, 800));
+                            shell.DrawToBitmap(screenshot, new Rectangle(Point.Empty, shell.Size));
                             screenshot.Save(Path.Combine(output, "sidebar-collapsed.png"));
                         }
                         toggle.Invoke(shell, null);
