@@ -260,7 +260,19 @@ public static class AppActivity
         _lastPublished = now; _lastDevice = _fullscreenDevice;
         _lastLocked = _locked; _lastRemote = _remote; _lastSaver = _batterySaver; _lastScreensaver = _screensaver; _lastLoad = _highLoad;
         IsFullscreenAppActive = now;
-        FullscreenChanged?.Invoke(now);
+        // A faulty optional consumer must not prevent other consumers from pausing,
+        // nor interrupt the caller before it can update the execution state.
+        var subscribers = FullscreenChanged;
+        if (subscribers == null) return;
+        foreach (Action<bool> subscriber in subscribers.GetInvocationList())
+        {
+            try { subscriber(now); }
+            catch (Exception ex)
+            {
+                RotatingLogger.WriteRecurring(RotatingLogger.RecurringSource.Activity,
+                    "Activity subscriber: " + ex.Message);
+            }
+        }
     }
 
     // CPU / GPU / memory threshold with hysteresis: in after two checks (10 s) above the limit, out when 10 points below it.
@@ -284,8 +296,10 @@ public static class AppActivity
     {
         bool want = s.KeepPcAwake && !IsFullscreenAppActive && MotionDesk.Widgets.WallpaperHostEngine.IsRunningIfCreated;
         if (want == _awake) return;
-        _awake = want;
-        SetThreadExecutionState(want ? (ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) : ES_CONTINUOUS);
+        // A zero return means the request failed. Do not cache an unapplied state;
+        // the existing sampler may retry without introducing another timer.
+        if (SetThreadExecutionState(want ? (ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) : ES_CONTINUOUS) != 0)
+            _awake = want;
     }
 
     private static bool IsScreensaverRunning() => SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, out int running, 0) && running != 0;
