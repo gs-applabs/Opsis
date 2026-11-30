@@ -346,6 +346,43 @@ try
         !mergedFolderText.Contains("IconIndex="), "IconAtlas preserves unrelated folder settings");
     byte[] folderIco = MotionDesk.Widgets.IconAtlasEngine.CreateFolderColorIcon(System.Drawing.Color.CornflowerBlue);
     Check(folderIco.Length > 6 && folderIco[2] == 1 && folderIco[4] == 7, "IconAtlas produces seven icon sizes");
+    var generatedIconPath = Path.Combine(folder,"generated-folder.ico");
+    File.WriteAllBytes(generatedIconPath,folderIco);
+    ShellAssetPack.ValidateLocalAsset(generatedIconPath,false);
+    Check(true,"Generated folder ICO passes shared icon validation");
+    // Real 16x16 32-bit DIB cursor, including the AND mask; no system registry changes.
+    var cursorFixture = new byte[22+40+16*16*4+16*4];
+    var cursorSpan = cursorFixture.AsSpan();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(cursorSpan[2..],2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(cursorSpan[4..],1);
+    cursorFixture[6]=16; cursorFixture[7]=16;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cursorSpan[14..],(uint)(cursorFixture.Length-22));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cursorSpan[18..],22);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cursorSpan[22..],40);
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(cursorSpan[26..],16);
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(cursorSpan[30..],32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(cursorSpan[34..],1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(cursorSpan[36..],32);
+    for(int pixel=62;pixel<62+16*16*4;pixel+=4) { cursorFixture[pixel]=128;cursorFixture[pixel+3]=255; }
+    var cursorFixturePath=Path.Combine(folder,"real-cursor-fixture.cur");
+    File.WriteAllBytes(cursorFixturePath,cursorFixture);
+    ShellAssetPack.ValidateLocalAsset(cursorFixturePath,true);
+    Check(true,"Actual Windows decoder accepts a structurally valid DIB cursor without applying it");
+    var packBefore=new Dictionary<string,ShellAssetPack.Value> { ["Arrow"]=new(false,"",0),["Hand"]=new(true,"old.cur",1) };
+    var packAfter=new Dictionary<string,ShellAssetPack.Value> { ["Arrow"]=new(true,"new.cur",2),["Hand"]=new(true,"new.cur",2) };
+    var packState=new Dictionary<string,ShellAssetPack.Value>(packBefore);
+    bool packRolledBack=false;
+    try
+    {
+        ShellPreferenceTransaction.Apply(packBefore,packAfter,k=>packState[k],(k,v)=>
+        {
+            if(k=="Hand" && v==packAfter[k]) throw new IOException("fixture");
+            packState[k]=v;
+        },()=>{});
+    }
+    catch(IOException) { packRolledBack=true; }
+    Check(packRolledBack && packState.SequenceEqual(packBefore),"Shared shell transaction restores exact string kind and missing cursor slot");
+
     var noDemand = AppActivity.SelectDemand(false,false,false,false,false,false,false,false,false,false);
     var dockDemand = AppActivity.SelectDemand(false,false,false,false,false,false,false,false,true,false);
     var widgetDemand = AppActivity.SelectDemand(false,true,false,false,false,false,false,false,false,false);
