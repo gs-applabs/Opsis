@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-11-23",
+  "updated": "2026-11-30",
   "owner": "gs-applabs",
   "apps": [
     {
       "id": "opsis",
       "name": "Opsis",
       "repo": "Opsis",
-      "installerAsset": "^OpsisSetup\\.exe$",
+      "installerAsset": "^OpsisSetup(?:-3\\.0\\.0\\.3600)?\\.exe$",
       "checksumAsset": "OpsisSetup.exe.sha256",
       "uninstallDisplayName": "Opsis - Desktop Customization",
       "paths": [
@@ -44,8 +44,7 @@
       "uninstallDisplayName": "Opsis News Crawler",
       "paths": [
         "%ProgramFiles%\\Opsis News Crawler\\OpsisNewsCrawler.exe",
-        "%LocalAppData%\\Programs\\Opsis News Crawler\\OpsisNewsCrawler.exe",
-        "%AppData%\\Opsis\\plugins\\Opsis - Desktop Customization\\OpsisNewsCrawler.OpsisPlugin.dll"
+        "%LocalAppData%\\Programs\\Opsis News Crawler\\OpsisNewsCrawler.exe"
       ],
       "tagline": {
         "en": "News and markets ticker inside your taskbar",
@@ -66,7 +65,9 @@
           "Διάφανη μπάρα στον ελεύθερο χώρο της γραμμής εργασιών ή στην επιφάνεια εργασίας",
           "Αυτόνομη εφαρμογή ή plugin του Opsis"
         ]
-      }
+      },
+      "pluginDll": "OpsisNewsCrawler.OpsisPlugin.dll",
+      "pluginId": "giorstergiopoulos.opsisnewscrawler"
     },
     {
       "id": "chronikologio",
@@ -96,7 +97,9 @@
           "Ροή «Σαν σήμερα» στον Opsis News Crawler",
           "Αυτόνομο ή ενσωματωμένο στο Opsis"
         ]
-      }
+      },
+      "pluginDll": "Chronikologio.OpsisPlugin.dll",
+      "pluginId": "chronikologio"
     },
     {
       "id": "gearwin",
@@ -192,7 +195,9 @@
           "Μη καταστροφικές διορθώσεις φωτογραφιών και εξαγωγή στην αρχική ανάλυση",
           "20 γλώσσες, επιλογή εμφάνισης και ανεξάρτητη εγκατάσταση"
         ]
-      }
+      },
+      "pluginDll": "MediaSuite.OpsisPlugin.dll",
+      "pluginId": "opsis-media-suite"
     }
   ]
 }

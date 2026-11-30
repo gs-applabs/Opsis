@@ -15,9 +15,16 @@ namespace MotionDesk.Widgets
     public sealed record FamilyApp(string Id, string Name, string Repo, string Tagline, string[] Paths, string Owner)
     {
         public string[] Capabilities { get; init; } = [];
+        public string? PluginDll { get; init; }
+        public string? PluginId { get; init; }
+        public static string? SelectExecutablePath(IEnumerable<string> paths, Func<string, bool> exists) =>
+            paths.Where(p => Path.GetExtension(p).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+                 .Select(Environment.ExpandEnvironmentVariables).FirstOrDefault(exists);
+        public bool PluginPresent => PluginDll != null && PluginHost.HasInstalledEntrypoint(PluginDll);
+        public bool PluginActive => PluginId != null && PluginHost.Instance.IsPluginActive(PluginId);
 
         /// <summary>First existing install path (environment variables expanded), or null when the app is not installed.</summary>
-        public string? InstalledPath => Paths.Select(Environment.ExpandEnvironmentVariables).FirstOrDefault(File.Exists);
+        public string? InstalledPath => SelectExecutablePath(Paths, File.Exists);
 
         /// <summary>
         /// DeskStrip auto-pin (pure, testable): the installed family apps (other than Opsis itself) that should be pinned now. Each app is offered ONCE (its id goes into
@@ -30,7 +37,7 @@ namespace MotionDesk.Widgets
             {
                 if (a.Id.Equals("opsis", StringComparison.OrdinalIgnoreCase) || alreadyOffered.Contains(a.Id)) continue;
                 var path = installedPathOf(a);
-                if (string.IsNullOrEmpty(path)) continue;
+                if (string.IsNullOrEmpty(path) || !Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                 result.Add((a.Id, path));
             }
             return result;
@@ -64,7 +71,9 @@ namespace MotionDesk.Widgets
                         capabilities = features.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String)
                             .Select(x => x.GetString()!).Where(x => !string.IsNullOrWhiteSpace(x)).Take(5).ToArray();
                     }
-                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities });
+                    string? pluginDll = a.TryGetProperty("pluginDll", out var pd) && pd.ValueKind == JsonValueKind.String ? pd.GetString() : null;
+                    string? pluginId = a.TryGetProperty("pluginId", out var pi) && pi.ValueKind == JsonValueKind.String ? pi.GetString() : null;
+                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PluginDll = pluginDll, PluginId = pluginId });
                 }
             }
             catch (Exception) { }
@@ -181,8 +190,15 @@ namespace MotionDesk.Widgets
             card.SetRowSpan(image, 2);
             card.Controls.Add(new Label { Text = app.Name, Font = UiTheme.FontSubheading, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 1, 0);
             card.Controls.Add(new Label { Text = app.Tagline, ForeColor = UiTheme.TextSecondary, Dock = DockStyle.Fill }, 1, 1);
-            string status = self ? "Family.Current" : installed == null ? "Family.NotInstalled" : "Family.Installed";
-            var state = new Label { Text = LocalizationManager.T(status), ForeColor = self ? UiTheme.AccentCyan : UiTheme.TextSecondary, Dock = DockStyle.Fill };
+            bool pluginActive = app.PluginActive;
+            bool pluginPresent = pluginActive || app.PluginPresent;
+            string status = self ? "Family.Current" : installed == null && !pluginPresent ? "Family.NotInstalled" : "Family.Installed";
+            bool greek = LocalizationManager.CurrentLanguage == "el";
+            string stateText = pluginActive ? (greek ? "Ενεργό plugin" : "Active plugin")
+                : pluginPresent ? (greek ? "Plugin εγκατεστημένο (όχι ενεργό)" : "Plugin installed (not active)")
+                : LocalizationManager.T(status);
+            if (installed != null && pluginPresent) stateText += greek ? " · Αυτόνομη εφαρμογή" : " · Standalone app";
+            var state = new Label { Text = stateText, ForeColor = self ? UiTheme.AccentCyan : UiTheme.TextSecondary, Dock = DockStyle.Fill };
             card.Controls.Add(state, 0, 2);
             card.SetColumnSpan(state, 2);
             var features = new Label { Text = string.Join("\n", app.Capabilities.Select(x => "• " + x)), Dock = DockStyle.Fill };
@@ -192,7 +208,7 @@ namespace MotionDesk.Widgets
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
             if (launchable)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenTarget(installed!)));
-            else if (installed == null && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
+            else if (installed == null && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.download"), true, () => OpenTarget(app.ReleasesUrl)));
             if (app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(LocalizationManager.T("Family.Details"), false, () => OpenTarget($"https://github.com/{app.Owner}/{app.Repo}")));

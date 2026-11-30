@@ -29,34 +29,34 @@
       "name": "Χρονικολόγιο",
       "repository": "gs-applabs/san-shmera",
       "integration": "in-process DLL plugin",
-      "branch": "release/plugin-dll-1.0.0.0-opsis-280",
+      "branch": "v1.2.1",
       "dll": "Chronikologio.OpsisPlugin.dll",
       "assemblyVersion": "1.0.0.0",
-      "productVersion": "0.9.0",
+      "productVersion": "1.2.1",
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
-      "validation": "awaiting full Windows host E2E"
+      "validation": "Published plugin ZIP pinned; actual 3600 validation pending"
     },
     {
       "name": "Opsis Appearance",
       "repository": "gs-applabs/OpsisAppearance",
-      "integration": "in-process plugin",
-      "branch": "main",
-      "dll": "OpsisAppearance.Plugin.dll",
+      "integration": "Superseded by native Opsis appearance; standalone optional; legacy plugin blocked by existing host",
+      "branch": "v1.7.5",
+      "dll": "OpsisAppearancePlugin.dll",
       "assemblyVersion": null,
-      "productVersion": null,
+      "productVersion": "1.7.5",
       "installation": "<Opsis>\\plugins\\; %AppData%\\Opsis\\plugins\\",
-      "validation": "ABI and installer paths require verification"
+      "validation": "Actual DLL name matches existing host exclusion"
     },
     {
       "name": "Opsis Media Suite",
       "repository": "gs-applabs/OpsisMediaSuite",
-      "integration": "standalone Electron app (NOT a DLL plugin)",
-      "branch": "master",
-      "dll": null,
-      "assemblyVersion": null,
-      "productVersion": "2.4.1",
+      "integration": "Optional .NET launcher/card bridge to independent Electron player; no DSP or playback IPC",
+      "branch": "v2.4.2",
+      "dll": "MediaSuite.OpsisPlugin.dll",
+      "assemblyVersion": "1.0.0.0",
+      "productVersion": "2.4.2",
       "installation": "%ProgramFiles%\\Opsis Media Suite\\",
-      "validation": "awaiting launch and lifecycle E2E"
+      "validation": "Published bridge ZIP pinned; actual 3600 validation pending"
     },
     {
       "name": "OPSIS Wallpapers Add-on",
@@ -65,9 +65,31 @@
       "branch": "recovery/wallpapers-addon-1.3.0",
       "dll": null,
       "assemblyVersion": null,
-      "productVersion": "1.4.4",
+      "productVersion": "1.4.5",
       "installation": "<Opsis>\\wallpapers\\packs\\opsis-100; <Opsis>\\widgets\\wallpaper\\scenes\\europe-preview",
-      "validation": "1.4.4 tested on earlier host; 3600 coexistence pending; 1.4.5 Christmas candidate pending"
+      "validation": "Tested migration and static Christmas; exact 3600 coexistence pending; corrected animated media not integrated"
+    },
+    {
+      "name": "GearWin",
+      "repository": "gs-applabs/GearWin",
+      "integration": "Independent application; explicit launch only, no in-process DLL",
+      "branch": "v7.0.0",
+      "dll": null,
+      "assemblyVersion": null,
+      "productVersion": "7.0.0",
+      "installation": "See suite/apps.json",
+      "validation": "Published installer pinned; standalone install and launch integration pending"
+    },
+    {
+      "name": "Kombos",
+      "repository": "gs-applabs/Kombos",
+      "integration": "Independent application; explicit launch only, no in-process DLL",
+      "branch": "v4.9.9",
+      "dll": null,
+      "assemblyVersion": null,
+      "productVersion": "4.9.9",
+      "installation": "See suite/apps.json",
+      "validation": "Published installer pinned; standalone install and launch integration pending"
     }
   ]
 }

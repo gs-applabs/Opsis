@@ -188,6 +188,27 @@ namespace MotionDesk.Services
         private PluginTrust.Store? _trustStore;
 
         public IReadOnlyList<IOpsisNewsCrawlerPlugin> Plugins => Snap().Select(p => p.Plugin).ToList();
+        public bool IsPluginActive(string id) =>
+            Snap().Any(p => string.Equals(p.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) && CanDispatch(p));
+        internal static bool HasInstalledEntrypoint(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) ||
+                !name.EndsWith("Plugin.dll", StringComparison.OrdinalIgnoreCase)) return false;
+            try
+            {
+                foreach (var (folder, _) in EnumerateCandidateFolders().Take(400))
+                {
+                    if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) continue;
+                    var file = Path.Combine(folder, name);
+                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0) return true;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+            return false;
+        }
+        internal static int WidgetProviderRank(string builtInId, string pluginId) =>
+            string.Equals(builtInId, "calendar", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(pluginId, "chronikologio", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
 
         // Ζητήθηκε ρητά: ξεχωριστό κουμπί ενεργοποίησης/απενεργοποίησης ΓΙΑ ΚΑΘΕ plugin (π.χ. το
         // News Crawler), όχι μόνο ο γενικός διακόπτης "Φόρτωση plugins" (AppSettings.PluginsEnabled)
@@ -432,7 +453,9 @@ namespace MotionDesk.Services
         /// <summary>The desktop widget a started plugin offers to REPLACE a built-in one (for example "calendar"), or null. A plugin that fails is logged and skipped.</summary>
         public PluginWidget? FindWidgetReplacing(string builtInId)
         {
-            foreach (var p in Snap().Where(CanDispatch).ToList())
+            foreach (var p in Snap().Where(CanDispatch)
+                .OrderBy(p => WidgetProviderRank(builtInId, p.Plugin.Id))
+                .ThenBy(p => p.Plugin.Id, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 if (p.Plugin is not IPluginWidgetProvider provider) continue;
                 try
