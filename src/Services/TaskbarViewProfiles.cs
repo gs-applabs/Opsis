@@ -40,28 +40,72 @@ namespace MotionDesk.Services
         public static bool HasBackup => File.Exists(BackupPath);
         public static bool IsWindows11 => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
-        public static void ApplyMinimal()
+        private static readonly object PreferenceGate = new();
+
+        public static void ApplyMinimal() => ApplyOptions(new Dictionary<string, int>
         {
-            if (!IsWindows11) throw new PlatformNotSupportedException("This taskbar profile requires Windows 11.");
-            CheckWritable();
-            BackupIfMissing();
-            Set(Advanced, "TaskbarAl", 0);
-            Set(Advanced, "TaskbarDa", 0);
-            Set(Advanced, "ShowTaskViewButton", 0);
-            Set(Search, "SearchboxTaskbarMode", 0);
-            NotifyShell();
+            ["TaskbarAl"] = 0, ["TaskbarDa"] = 0, ["ShowTaskViewButton"] = 0, ["SearchboxTaskbarMode"] = 0
+        });
+
+        public static void ApplyStandard() => ApplyOptions(new Dictionary<string, int>
+        {
+            ["TaskbarAl"] = 1, ["TaskbarDa"] = 1, ["ShowTaskViewButton"] = 1, ["SearchboxTaskbarMode"] = 1
+        });
+
+        private static int? ReadRaw(string name)
+        {
+            var entry = Keys.Single(x => x.Name == name);
+            using var key = Registry.CurrentUser.OpenSubKey(entry.Path, false);
+            var raw = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw == null) return null;
+            if (raw is not int value || key!.GetValueKind(name) != RegistryValueKind.DWord)
+                throw new InvalidDataException("Unexpected Taskbar registry value type: " + name);
+            return value;
         }
 
-        public static void ApplyStandard()
+        private static void WriteRaw(string name, int? value)
         {
-            if (!IsWindows11) throw new PlatformNotSupportedException("This taskbar profile requires Windows 11.");
-            CheckWritable();
-            BackupIfMissing();
-            Set(Advanced, "TaskbarAl", 1);
-            Set(Advanced, "TaskbarDa", 1);
-            Set(Advanced, "ShowTaskViewButton", 1);
-            Set(Search, "SearchboxTaskbarMode", 1);
-            NotifyShell();
+            var entry = Keys.Single(x => x.Name == name);
+            if (value == null)
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(entry.Path, true);
+                key?.DeleteValue(name, false);
+                return;
+            }
+            using var writable = Registry.CurrentUser.CreateSubKey(entry.Path)
+                ?? throw new InvalidOperationException("Could not access Taskbar registry settings.");
+            writable.SetValue(name, value.Value, RegistryValueKind.DWord);
+        }
+
+        private static void CheckRuntimeHold()
+        {
+            if (!IsWindows11 || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+                throw new InvalidOperationException("Windows compatibility review required.");
+        }
+
+        private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes)
+        {
+            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckRuntimeHold); }
+            finally { NotifyShell(); }
+        }
+
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            var requested = options.ToArray();
+            if (requested.Length > Keys.Length || requested.Any(x => !IsValid(x.Key, x.Value)))
+                throw new ArgumentException("Unsupported Taskbar preference.", nameof(options));
+            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
+            lock (PreferenceGate)
+            {
+                CheckWritable();
+                var before = requested.ToDictionary(x => x.Key, x => ReadRaw(x.Key), StringComparer.Ordinal);
+                var changes = requested.Where(x => before[x.Key] != x.Value)
+                    .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
+                if (changes.Count == 0) return;
+                BackupIfMissing();
+                ApplyVerified(before, changes);
+            }
         }
 
         /// <summary>Read only known Taskbar preferences; defaults follow Windows 11.</summary>
@@ -69,8 +113,7 @@ namespace MotionDesk.Services
         {
             var index = Array.FindIndex(Keys, entry => entry.Name == name);
             if (index < 0) throw new ArgumentOutOfRangeException(nameof(name));
-            using var key = Registry.CurrentUser.OpenSubKey(Keys[index].Path);
-            return key?.GetValue(name) is int value ? value : name switch
+            return ReadRaw(name) ?? (name switch
             {
                 "TaskbarAl" => 1,
                 "TaskbarDa" => 1,
@@ -78,7 +121,7 @@ namespace MotionDesk.Services
                 "SearchboxTaskbarMode" => 1,
                 "TaskbarGlomLevel" or "MMTaskbarGlomLevel" => 0,
                 _ => 0
-            };
+            });
         }
 
         /// <summary>Change one supported Taskbar option and retain the original P0 backup.</summary>
@@ -89,11 +132,7 @@ namespace MotionDesk.Services
             if (index < 0) throw new ArgumentOutOfRangeException(nameof(name));
             bool valid = IsValid(name, value);
             if (!valid) throw new ArgumentOutOfRangeException(nameof(value));
-            CheckWritable();
-            if (ReadOption(name) == value) return;
-            BackupIfMissing();
-            Set(Keys[index].Path, name, value);
-            NotifyShell();
+            ApplyOptions(new Dictionary<string, int> { [name] = value });
         }
 
         public static bool IsValid(string name, int value) =>
@@ -117,8 +156,8 @@ namespace MotionDesk.Services
                 ?? throw new InvalidDataException("Invalid Taskbar backup.");
             if (values.Count < 4 || values.Count > Keys.Length) throw new InvalidDataException("Unexpected Taskbar backup.");
             foreach (var value in values)
-                if (Array.FindIndex(Keys, x => x.Path == value.Path && x.Name == value.Name) < 0 ||
-                    values.FindAll(x => x.Name == value.Name).Count != 1)
+                if (value == null || Array.FindIndex(Keys, x => x.Path == value.Path && x.Name == value.Name) < 0 ||
+                    values.FindAll(x => x != null && x.Name == value.Name).Count != 1)
                     throw new InvalidDataException("Invalid Taskbar backup item.");
             foreach (var (_, name) in Keys[..4])
                 if (!values.Exists(x => x.Name == name)) throw new InvalidDataException("Missing original Taskbar backup item.");
@@ -127,16 +166,14 @@ namespace MotionDesk.Services
 
         public static void Restore()
         {
-            CheckWritable();
-            if (!HasBackup) throw new FileNotFoundException("Taskbar backup missing.", BackupPath);
-            foreach (var value in ReadBackup())
+            lock (PreferenceGate)
             {
-                using var key = Registry.CurrentUser.CreateSubKey(value.Path)
-                    ?? throw new InvalidOperationException("Could not access Taskbar registry settings.");
-                if (value.Exists) key.SetValue(value.Name, value.Value, RegistryValueKind.DWord);
-                else key.DeleteValue(value.Name, false);
+                CheckWritable();
+                if (!HasBackup) throw new FileNotFoundException("Taskbar backup missing.", BackupPath);
+                var changes = ReadBackup().ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
+                var before = changes.Keys.ToDictionary(name => name, ReadRaw, StringComparer.Ordinal);
+                ApplyVerified(before, changes);
             }
-            NotifyShell();
         }
 
         private static void BackupIfMissing()
@@ -146,21 +183,12 @@ namespace MotionDesk.Services
             foreach (var (path, name) in Keys)
             {
                 if (values.Exists(x => x.Path == path && x.Name == name)) continue;
-                using var key = Registry.CurrentUser.OpenSubKey(path);
-                var raw = key?.GetValue(name);
-                if (raw != null && raw is not int) throw new InvalidOperationException("Unexpected Taskbar registry value type: " + name);
-                values.Add(new SavedValue { Path = path, Name = name, Exists = raw is int, Value = raw is int i ? i : 0 });
+                var raw = ReadRaw(name);
+                values.Add(new SavedValue { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
             }
             if (originalCount == values.Count) return;
             Directory.CreateDirectory(Path.GetDirectoryName(BackupPath)!);
             AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
-        }
-
-        private static void Set(string path, string name, int value)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(path)
-                ?? throw new InvalidOperationException("Could not access Taskbar registry settings.");
-            key.SetValue(name, value, RegistryValueKind.DWord);
         }
 
         private static string AutoHideBackup => Path.Combine(AppPaths.AppDataFolder, "native-taskbar-autohide.json");
