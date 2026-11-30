@@ -15,6 +15,8 @@ namespace MotionDesk.Widgets
     public sealed record FamilyApp(string Id, string Name, string Repo, string Tagline, string[] Paths, string Owner)
     {
         public string[] Capabilities { get; init; } = [];
+        public string[] PreviewPaths { get; init; } = [];
+        public string? InstalledPreviewPath => SelectExecutablePath(PreviewPaths, File.Exists);
         public string? PluginDll { get; init; }
         public string? PluginId { get; init; }
         public static string? SelectExecutablePath(IEnumerable<string> paths, Func<string, bool> exists) =>
@@ -63,6 +65,9 @@ namespace MotionDesk.Widgets
                     if (a.TryGetProperty("tagline", out var t) && t.ValueKind == JsonValueKind.Object)
                         tagline = (t.TryGetProperty(language, out var tl) ? tl.GetString() : null) ?? (t.TryGetProperty("en", out var te) ? te.GetString() : null) ?? "";
                     var paths = a.TryGetProperty("paths", out var p) && p.ValueKind == JsonValueKind.Array ? p.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToArray() : Array.Empty<string>();
+                    var previewPaths = a.TryGetProperty("previewPaths", out var pp) && pp.ValueKind == JsonValueKind.Array
+                        ? pp.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0).ToArray()
+                        : Array.Empty<string>();
                     string[] capabilities = [];
                     if (a.TryGetProperty("capabilities", out var descriptions) && descriptions.ValueKind == JsonValueKind.Object &&
                         (descriptions.TryGetProperty(language, out var features) || descriptions.TryGetProperty("en", out features)) &&
@@ -73,7 +78,7 @@ namespace MotionDesk.Widgets
                     }
                     string? pluginDll = a.TryGetProperty("pluginDll", out var pd) && pd.ValueKind == JsonValueKind.String ? pd.GetString() : null;
                     string? pluginId = a.TryGetProperty("pluginId", out var pi) && pi.ValueKind == JsonValueKind.String ? pi.GetString() : null;
-                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PluginDll = pluginDll, PluginId = pluginId });
+                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PreviewPaths = previewPaths, PluginDll = pluginDll, PluginId = pluginId });
                 }
             }
             catch (Exception) { }
@@ -159,16 +164,18 @@ namespace MotionDesk.Widgets
             bool self = app.Id == "opsis";
             string? installed = self ? null : app.InstalledPath;
             bool launchable = installed != null && SafeLaunch.IsAllowed(installed, requireExe: true);
+            string? preview = self ? null : app.InstalledPreviewPath;
+            bool previewLaunchable = preview != null && SafeLaunch.IsAllowed(preview, requireExe: true);
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
-                Width = 311, Height = 348, Margin = new Padding(6), Padding = new Padding(13), ColumnCount = 2, RowCount = 5
+                Width = 311, Height = previewLaunchable ? 386 : 348, Margin = new Padding(6), Padding = new Padding(13), ColumnCount = 2, RowCount = 5
             };
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 63));
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             foreach (int height in new[] { 28, 49, 29 }) card.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute, previewLaunchable ? 76 : 38));
             card.Paint += (_, e) =>
             {
                 using var pen = new Pen(self ? UiTheme.AccentCyan : UiTheme.Border);
@@ -198,6 +205,9 @@ namespace MotionDesk.Widgets
                 : pluginPresent ? (greek ? "Plugin εγκατεστημένο (όχι ενεργό)" : "Plugin installed (not active)")
                 : LocalizationManager.T(status);
             if (installed != null && pluginPresent) stateText += greek ? " · Αυτόνομη εφαρμογή" : " · Standalone app";
+            if (previewLaunchable) stateText = installed == null && !pluginPresent
+                ? (greek ? "Εγκατεστημένο Preview" : "Preview installed")
+                : stateText + " · Preview";
             var state = new Label { Text = stateText, ForeColor = self ? UiTheme.AccentCyan : UiTheme.TextSecondary, Dock = DockStyle.Fill };
             card.Controls.Add(state, 0, 2);
             card.SetColumnSpan(state, 2);
@@ -205,11 +215,13 @@ namespace MotionDesk.Widgets
             card.Controls.Add(features, 0, 3);
             card.SetColumnSpan(features, 2);
 
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0) };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = previewLaunchable, Margin = new Padding(0) };
             if (launchable)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenTarget(installed!)));
-            else if (installed == null && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
+            else if (installed == null && !previewLaunchable && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.download"), true, () => OpenTarget(app.ReleasesUrl)));
+            if (previewLaunchable)
+                actions.Controls.Add(FamilyButton(greek ? "Άνοιγμα Preview" : "Open Preview", !launchable, () => OpenTarget(preview!)));
             if (app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(LocalizationManager.T("Family.Details"), false, () => OpenTarget($"https://github.com/{app.Owner}/{app.Repo}")));
             card.Controls.Add(actions, 0, 4);
