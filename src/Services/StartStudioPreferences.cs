@@ -119,6 +119,7 @@ public static class StartStudioPreferences
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") ||
                 !ValidPowerActions(data.PowerActions) || !MotionDesk.UI.OpsisStartButtonArt.IsValid(data.StartButtonStyle))
                 throw new InvalidDataException("Invalid pinned shortcut metadata.");
+            data.PinnedShortcuts = data.PinnedShortcuts.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             return data;
         }
     }
@@ -138,6 +139,32 @@ public static class StartStudioPreferences
         if (index < 0 || target < 0 || target >= pins.Count) return false;
         (pins[index], pins[target]) = (pins[target], pins[index]);
         return true;
+    }
+
+    // A saved shortcut can be temporarily unavailable. Move between visible
+    // neighbours without deleting missing shortcuts or changing their slots.
+    internal static bool MoveVisiblePin(List<string> pins, string path, int direction, IEnumerable<string> visible)
+    {
+        if (direction is not (-1 or 1)) throw new ArgumentOutOfRangeException(nameof(direction));
+        var available = visible.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int index = pins.FindIndex(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        if (index < 0 || !available.Contains(pins[index])) return false;
+        int target = index + direction;
+        while (target >= 0 && target < pins.Count && !available.Contains(pins[target])) target += direction;
+        if (target < 0 || target >= pins.Count) return false;
+        (pins[index], pins[target]) = (pins[target], pins[index]);
+        return true;
+    }
+
+    internal static bool MoveVisiblePinned(string path, int direction, IEnumerable<string> visible)
+    {
+        lock (Gate)
+        {
+            var data = Read();
+            if (!MoveVisiblePin(data.PinnedShortcuts, path, direction, visible)) return false;
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            return true;
+        }
     }
 
     public static bool MovePinned(string path, int direction)
