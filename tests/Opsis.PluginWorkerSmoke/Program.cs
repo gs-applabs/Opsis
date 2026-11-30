@@ -39,13 +39,13 @@ try
         var clock=Stopwatch.StartNew();
         if(mode=="normal")
         {
-            worker.Pause(); worker.Resume(); worker.Refresh(); worker.Stop();
+            await worker.CommandAsync(3); await worker.CommandAsync(4); await worker.CommandAsync(5); worker.Stop();
             if(!File.Exists(Path.Combine(folder,"stopped.txt"))) throw new Exception("Graceful stop not received.");
         }
         else
         {
             bool failed=false;
-            try { worker.Refresh(); } catch { failed=true; }
+            try { await worker.CommandAsync(5); } catch { failed=true; }
             if(!failed) throw new Exception("Crash/hang not detected.");
         }
         if(!child.WaitForExit(5000) || worker.WorkerPid!=0 || clock.Elapsed>TimeSpan.FromSeconds(15))
@@ -97,6 +97,28 @@ try
         if(!child.WaitForExit(10000) || !SpinWait.SpinUntil(()=>asyncWorker.WorkerPid==0,5000))
             throw new Exception("Async worker did not stop.");
         results.Add(new {mode="async-host",pid=asyncPid,passed=true});
+    }
+    // A hung worker cannot create unbounded queued work or block the caller.
+    string queueFolder=Path.Combine(root,"command-queue"); Directory.CreateDirectory(queueFolder);
+    File.Copy(fixture,Path.Combine(queueFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(queueFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(queueFolder,"mode.txt"),"hang");
+    var queueManifest=PluginCapabilityManifest.ReadWorker(queueFolder)!;
+    using(var queuedWorker=new IsolatedPluginWorker(queueFolder,queueManifest,PluginTrust.HashFolder(queueFolder),exe))
+    {
+        queuedWorker.Start();
+        int pid=queuedWorker.WorkerPid;
+        using var child=Process.GetProcessById(pid);
+        var clock=Stopwatch.StartNew();
+        var pending=Enumerable.Range(0,IsolatedPluginWorker.MaximumPendingCommands).Select(_=>queuedWorker.CommandAsync(5)).ToArray();
+        var rejected=queuedWorker.CommandAsync(5);
+        if(clock.ElapsedMilliseconds>=1000 || !rejected.IsFaulted || !rejected.Exception!.GetBaseException().Message.Contains("queue is full"))
+            throw new Exception("Worker command queue did not reject overflow immediately.");
+        bool failed=false;
+        try { await Task.WhenAll(pending); } catch { failed=true; }
+        if(!failed || pending.Any(t=>!t.IsFaulted) || !child.WaitForExit(5000) || queuedWorker.WorkerPid!=0)
+            throw new Exception("Hung worker queue was not cleared.");
+        results.Add(new {mode="async-command-queue",pid,passed=true});
     }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
