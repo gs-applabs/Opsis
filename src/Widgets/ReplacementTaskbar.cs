@@ -53,8 +53,7 @@ internal sealed class ReplacementTaskbar : Form
     internal static int CenterOffset(int available, int occupied) => Math.Max(0,(available-Math.Max(0,occupied))/2);
     private void ClearHover()
     {
-        if (_hoverItem is { IsDisposed:false } item && item.IsHandleCreated)
-            TaskbarWindowPreview.CloseHoverFor(item.RectangleToScreen(item.ClientRectangle));
+        TaskbarWindowPreview.CloseHoverFor(Bounds);
         _hoverItem=null; _hoverOpened=false; _hoverSince=0;
     }
     private void UpdateHover()
