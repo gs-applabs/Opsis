@@ -1,0 +1,91 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Text.Json;
+
+internal static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string root=Path.GetFullPath(args[0]), output=Path.GetFullPath(args[1]);
+        Directory.CreateDirectory(output);
+        Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --autoplay-policy=no-user-gesture-required");
+        Application.EnableVisualStyles();
+        using var form=new Form{ClientSize=new Size(960,540)};
+        using var web=new WebView2{Dock=DockStyle.Fill};
+        form.Controls.Add(web);
+        int status=1;
+        form.Shown+=async (_,_)=>{
+            try{
+                await web.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(45));
+                var core=web.CoreWebView2;
+                async Task Navigate(string url){
+                    var done=new TaskCompletionSource<bool>();
+                    EventHandler<CoreWebView2NavigationCompletedEventArgs> h=(_,e)=>done.TrySetResult(e.IsSuccess);
+                    core.NavigationCompleted+=h;
+                    try{core.Navigate(url);if(!await done.Task.WaitAsync(TimeSpan.FromSeconds(30)))throw new Exception("Navigation failed "+url);}
+                    finally{core.NavigationCompleted-=h;}
+                }
+                async Task<bool> Wait(string script,int attempts=80){
+                    for(int i=0;i<attempts;i++){
+                        if(await core.ExecuteScriptAsync(script)=="true")return true;
+                        await Task.Delay(150);
+                    }
+                    return false;
+                }
+                var pack=Path.Combine(root,"wallpapers","packs","opsis-100");
+                var videos=Directory.GetFiles(pack,"*.webm",SearchOption.AllDirectories);
+                if(videos.Length!=2)throw new Exception("Expected two recovered WEBM videos");
+                core.SetVirtualHostNameToFolderMapping("gallery.test",pack,CoreWebView2HostResourceAccessKind.DenyCors);
+                foreach(var file in videos){
+                    string scene=Path.GetDirectoryName(file)!;
+                    while(!File.Exists(Path.Combine(scene,"index.html")) && scene!=pack)
+                        scene=Path.GetDirectoryName(scene)!;
+                    if(!File.Exists(Path.Combine(scene,"index.html")))throw new Exception("Scene page missing "+file);
+                    string relative=Path.GetRelativePath(pack,scene).Replace('\\','/');
+                    await Navigate("https://gallery.test/"+relative+"/index.html");
+                    if(!await Wait("document.querySelector('video') !== null"))throw new Exception("No video element "+relative);
+                    await core.ExecuteScriptAsync("(()=>{const v=document.querySelector('video');v.muted=true;v.play().catch(()=>{});return true;})()");
+                    if(!await Wait("(()=>{const v=document.querySelector('video');return !v.error&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.3&&v.currentSrc.endsWith('.webm');})()"))
+                        throw new Exception("WEBM playback failed "+relative+": "+await core.ExecuteScriptAsync("(()=>{const v=document.querySelector('video');return {src:v.currentSrc,error:v.error?.message,time:v.currentTime,ready:v.readyState};})()"));
+                    Console.WriteLine("PASS real gallery WEBM playback: "+relative);
+                    using var png=File.Create(Path.Combine(output,Path.GetFileName(scene)+".png"));
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
+                }
+                var weather=Path.Combine(root,"widgets","wallpaper");
+                core.SetVirtualHostNameToFolderMapping("weather.test",weather,CoreWebView2HostResourceAccessKind.DenyCors);
+                await Navigate("https://weather.test/index.html");
+                var scenes=Directory.GetDirectories(Path.Combine(weather,"scenes","europe-preview")).Order().ToArray();
+                if(scenes.Length!=49)throw new Exception("Expected 49 installed Weather scenes");
+                using var catalog=JsonDocument.Parse(File.ReadAllText(args[2]));
+                var cities=catalog.RootElement.GetProperty("scenes").EnumerateArray()
+                  .Where(x=>x.GetProperty("id").GetString()!="eu-athens")
+                  .Select(x=>new {
+                    id=x.GetProperty("id").GetString(),name=x.GetProperty("name").GetString(),nameEn=x.GetProperty("nameEn").GetString(),
+                    lat=x.GetProperty("lat").GetDouble(),lon=x.GetProperty("lon").GetDouble(),terrain="city",motif="photo",manualOnly=true,
+                    file="scenes/europe-preview/"+x.GetProperty("id").GetString()+"/master.webp",
+                    skyMask="scenes/europe-preview/"+x.GetProperty("id").GetString()+"/sky-mask.png"
+                  }).ToArray();
+                await core.ExecuteScriptAsync("OpsisLandmarks.setCities("+JsonSerializer.Serialize(cities)+")");
+                foreach(var scene in scenes){
+                    string id=Path.GetFileName(scene), q=JsonSerializer.Serialize(id);
+                    // Decode all seven actual WebP assets and the PNG technical mask inside Chromium.
+                    var decode=await core.ExecuteScriptAsync("(()=>{window.__compactDecoded=null;const base='scenes/europe-preview/'+ "+q+" +'/';Promise.all(['master.webp','poster.webp','dawn.webp','day.webp','golden.webp','blue.webp','night.webp','sky-mask.png'].map(n=>{const i=new Image();i.src=base+n;return i.decode().then(()=>i.naturalWidth>0&&i.naturalHeight>0);})).then(a=>window.__compactDecoded=a.every(Boolean)).catch(()=>window.__compactDecoded=false);return true;})()");
+                    if(decode!="true"||!await Wait("window.__compactDecoded===true"))throw new Exception("Weather image decode failed: "+id);
+                    var setup=await core.ExecuteScriptAsync("(()=>{const c=document.getElementById('test-frame')||document.createElement('canvas');c.id='test-frame';c.width=innerWidth;c.height=innerHeight;c.style='position:fixed;inset:0;z-index:10000';document.body.appendChild(c);WeatherWallpaper.resize(c.width,c.height);OpsisWeatherSpatial.setMode('2.5D');WeatherWallpaper.setConfig({realistic:true,landmarks:true,reducedMotion:false,landmarkId:"+q+",spatialMode:'2.5D',timeSim:'Day',weatherSim:'Clear'});WeatherWallpaper.draw(c.getContext('2d'),.033,{id:'High'});return true;})()");
+                    if(setup!="true"||!await Wait("WeatherWallpaper._state().readyPhoto==="+q))throw new Exception("Native Weather photo load failed: "+id);
+                    var rendered=await core.ExecuteScriptAsync("(()=>{const c=document.getElementById('test-frame'),ctx=c.getContext('2d');for(let i=0;i<12;i++)WeatherWallpaper.draw(ctx,.1,{id:'High'});return ctx.getImageData(c.width>>1,c.height>>1,1,1).data[3]===255;})()");
+                    if(rendered!="true")throw new Exception("Weather render failed "+id);
+                    Console.WriteLine("PASS Weather WebP decode and 2.5D render: "+id);
+                    using var shot=File.Create(Path.Combine(output,id+".png"));
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,shot);
+                }
+                status=0;
+            }catch(Exception e){Console.Error.WriteLine(e);}
+            finally{form.Close();}
+        };
+        Application.Run(form);
+        return status;
+    }
+}
