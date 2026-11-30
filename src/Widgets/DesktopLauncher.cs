@@ -22,6 +22,8 @@ internal sealed class DesktopLauncher : Form
     private Entry[] _index = [];
     private readonly CheckBox _pinnedOnly = new() { AutoSize = true };
     private readonly Button _pin = new() { AutoSize = true, Enabled = false };
+    private readonly Button _pinUp = new() { AutoSize = true, Enabled = false };
+    private readonly Button _pinDown = new() { AutoSize = true, Enabled = false };
     private bool _startMenu;
     private bool _pinUpdate;
     private readonly bool _signature = AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
@@ -112,6 +114,14 @@ internal sealed class DesktopLauncher : Form
             _pin.Click += (_, _) => ToggleSelectedPin();
             StyleShortcut(_pin);
             shortcuts.Controls.Add(_pin);
+            _pinUp.Text = MainWindow.StudioText("Pin up", "Πάνω");
+            _pinDown.Text = MainWindow.StudioText("Pin down", "Κάτω");
+            _pinUp.AccessibleName = MainWindow.StudioText("Move pinned shortcut up", "Μετακίνηση καρφιτσωμένου προς τα πάνω");
+            _pinDown.AccessibleName = MainWindow.StudioText("Move pinned shortcut down", "Μετακίνηση καρφιτσωμένου προς τα κάτω");
+            _pinUp.Click += (_, _) => MoveSelectedPin(-1);
+            _pinDown.Click += (_, _) => MoveSelectedPin(1);
+            StyleShortcut(_pinUp); StyleShortcut(_pinDown);
+            shortcuts.Controls.Add(_pinUp); shortcuts.Controls.Add(_pinDown);
             _results.SelectedIndexChanged += (_, _) => UpdatePinButton();
             Add(MainWindow.StudioText("Explorer", "Εξερεύνηση"), () => Process.Start("explorer.exe"));
             Add(MainWindow.StudioText("Opsis settings", "Ρυθμίσεις Opsis"), () => TrayApplicationContext.OpenPage?.Invoke("Settings"));
@@ -297,7 +307,8 @@ internal sealed class DesktopLauncher : Form
             })
             .Where(pair => pair.score >= 0)
             .OrderByDescending(pair => pair.score).ThenBy(pair => pair.entry.PinRank).ThenByDescending(pair => pair.entry.Window != IntPtr.Zero)
-            .ThenBy(pair => pair.entry.Name, StringComparer.CurrentCultureIgnoreCase).Take(75).Select(pair => pair.entry).ToList();
+            .ThenBy(pair => pair.entry.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(ResultLimit(_startMenu && _pinnedOnly.Checked)).Select(pair => pair.entry).ToList();
         if ((!_startMenu || !_pinnedOnly.Checked) && query.Length > 0 && Path.IsPathFullyQualified(query) && !query.StartsWith(@"\") && (File.Exists(query) || Directory.Exists(query)))
             matches.Insert(0, new Entry(query, query));
         _results.BeginUpdate();
@@ -330,11 +341,16 @@ internal sealed class DesktopLauncher : Form
         if (_startMenu) UpdatePinButton();
     }
 
+    internal static int ResultLimit(bool pinnedOnly) => pinnedOnly ? 250 : 75;
+
     private void UpdatePinButton()
     {
         if (!_startMenu || _pinUpdate || IsDisposed) return;
         var entry = SelectedEntry;
         _pin.Enabled = entry != null && entry.Window == IntPtr.Zero && entry.Group.Length > 0;
+        bool ordered = _pin.Enabled && entry!.PinRank != int.MaxValue && _pinnedOnly.Checked && string.IsNullOrWhiteSpace(_query.Text);
+        _pinUp.Enabled = ordered && _index.Any(x => x.PinRank < entry!.PinRank);
+        _pinDown.Enabled = ordered && _index.Any(x => x.PinRank != int.MaxValue && x.PinRank > entry!.PinRank);
         _pin.Text = entry != null && entry.PinRank != int.MaxValue
             ? MainWindow.StudioText("Unpin", "Ξεκαρφίτσωμα")
             : MainWindow.StudioText("Pin", "Καρφίτσωμα");
@@ -348,13 +364,7 @@ internal sealed class DesktopLauncher : Form
         try
         {
             StartStudioPreferences.SetPinned(entry.Target, entry.PinRank == int.MaxValue);
-            var ranks = StartStudioPreferences.Read().PinnedShortcuts
-                .Select((path, rank) => (path, rank))
-                .GroupBy(x => x.path, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().rank, StringComparer.OrdinalIgnoreCase);
-            _index = _index.Select(x => x.Group.Length > 0
-                ? x with { PinRank = ranks.TryGetValue(x.Target, out int rank) ? rank : int.MaxValue }
-                : x).ToArray();
+            RefreshPinRanks();
         }
         catch (Exception ex)
         {
@@ -362,6 +372,33 @@ internal sealed class DesktopLauncher : Form
             _query.PlaceholderText = ex.Message;
             RotatingLogger.Write("Start pin: " + ex.Message);
         }
+        finally { _pinUpdate = false; }
+        Filter();
+    }
+
+    private void RefreshPinRanks()
+    {
+        var ranks = StartStudioPreferences.Read().PinnedShortcuts
+            .Select((path, rank) => (path, rank))
+            .GroupBy(x => x.path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().rank, StringComparer.OrdinalIgnoreCase);
+        _index = _index.Select(x => x.Group.Length > 0
+            ? x with { PinRank = ranks.TryGetValue(x.Target, out int rank) ? rank : int.MaxValue }
+            : x).ToArray();
+    }
+
+    private void MoveSelectedPin(int direction)
+    {
+        if (!_startMenu || _pinUpdate || !_pinnedOnly.Checked || !string.IsNullOrWhiteSpace(_query.Text) ||
+            SelectedEntry is not Entry entry || entry.PinRank == int.MaxValue) return;
+        _pinUpdate = true;
+        try
+        {
+            var visiblePins = _index.Where(x => x.PinRank != int.MaxValue).Select(x => x.Target).ToArray();
+            StartStudioPreferences.MoveVisiblePinned(entry.Target, direction, visiblePins);
+            RefreshPinRanks();
+        }
+        catch (Exception ex) { _query.PlaceholderText = ex.Message; RotatingLogger.Write("Start pin order: " + ex.Message); }
         finally { _pinUpdate = false; }
         Filter();
     }
