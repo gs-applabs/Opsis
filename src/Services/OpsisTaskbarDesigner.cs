@@ -34,6 +34,7 @@ public static class OpsisTaskbarDesigner
         public string EmptyMiddleClick { get; set; } = "None";
         public string EmptyDoubleClick { get; set; } = "None";
         public string VolumeStyle { get; set; } = "Windows";
+        public bool HoverPreview { get; set; } = false;
         public string ThumbnailStyle { get; set; } = "Off"; // Off | Compact | Large
         public static bool IsThumbnailStyle(string? value) => value is "Off" or "Compact" or "Large";
         public bool ActiveButtonAnimation { get; set; } = false;
@@ -80,7 +81,7 @@ public static class OpsisTaskbarDesigner
         ButtonWidth = p.ButtonWidth, ButtonGap = p.ButtonGap,
         OpacityPercent = p.OpacityPercent, ShowTaskView = p.ShowTaskView,
         ShowClock = p.ShowClock, ActiveButtonAnimation = p.ActiveButtonAnimation,
-        AnimationIntervalMs = p.AnimationIntervalMs, ThumbnailStyle = p.ThumbnailStyle,
+        AnimationIntervalMs = p.AnimationIntervalMs, ThumbnailStyle = p.ThumbnailStyle, HoverPreview = p.HoverPreview,
         EmptyMiddleClick = p.EmptyMiddleClick, EmptyDoubleClick = p.EmptyDoubleClick, VolumeStyle = p.VolumeStyle,
         Edge = p.Edge, Floating = p.Floating, Segmented = p.Segmented, DynamicSize = p.DynamicSize,
         EdgeMargin = p.EdgeMargin, LengthPercent = p.LengthPercent, Thickness = p.Thickness
