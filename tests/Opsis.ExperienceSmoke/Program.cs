@@ -142,8 +142,8 @@ try
     var cursorRoles = MotionDesk.Widgets.DeskCursorsEngine.Roles.Select(x=>x.RegistryName).ToArray();
     var fullCursorManifest = JsonSerializer.SerializeToUtf8Bytes(new { schema=1,kind="cursor-pack",
         roles=cursorRoles.ToDictionary(x=>x,x=>"fixture.cur") });
-    Check(cursorRoles.Length==16 && cursorRoles.Distinct().Count()==16 &&
-        ShellAssetPack.ParseRoles(fullCursorManifest,true).Count==16 &&
+    Check(cursorRoles.Length==17 && cursorRoles.Distinct().Count()==17 && cursorRoles.Contains("NWPen") &&
+        ShellAssetPack.ParseRoles(fullCursorManifest,true).Count==17 &&
         ShellAssetPack.RoleLimit(false)==6, "Full cursor role manifest supported without expanding desktop icon roles");
     Check(!PluginCapabilityManifest.ValidDependencyFile("CON.dll") &&
         !PluginCapabilityManifest.ValidDependencyFile("LPT1.extra.dll") &&
@@ -224,6 +224,12 @@ try
     terminalPluginHost.FolderLoader = _=>terminalLoads++;
     Check(!terminalPluginHost.ConsiderFolder(folder,true) && terminalLoads==0,
         "Terminal plugin host refuses further package loads");
+    Check(MotionDesk.Widgets.ReplacementTaskbar.CenterOffset(600,400)==100 &&
+        MotionDesk.Widgets.ReplacementTaskbar.CenterOffset(300,400)==0,"Taskbar center alignment uses occupied extent");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,34) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,35) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(0,0,0,0),"Preview rejects changed or missing HWND identity");
+    Check(!OpsisTaskbarDesigner.Default.HoverPreview,"Hover previews remain opt-in for existing profiles");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
