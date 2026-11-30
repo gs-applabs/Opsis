@@ -1,0 +1,5 @@
+# SDK2 host events candidate — 2026-11-30
+
+Base: 690bc626552fa7b513b6890a64f6297306679280 (PR 27). Previous 6-scenario IPC candidate a76b1d4 failed both worker VM jobs; Windows 2022 artifact 15369942542 explicitly shows the first five scenarios passed and the sixth failed at "Hung worker queue was not cleared". Internal deadline cancellation is now converted into a faulted TimeoutException, retaining strict fault checks and adding per-task status/exit diagnostics; fix not yet certified.
+
+G11/G05/G18: existing SDK2 FIFO now transports bounded length-prefixed typed host events (language, theme, hardware tier), validates on both ends, uses the existing plugin contract callbacks and current host event owners; initial state is pushed after successful activation on captured UI context. No new timer or dependency. Seven real worker scenarios required, including ordered event delivery and invalid event rejection. This is a one-way host state channel, not a general bidirectional Event Bus; cross-plugin feeds, restricted Windows token sandbox, legacy UI migration, all candidate CI and installer certification remain open. No frozen releases changed.
