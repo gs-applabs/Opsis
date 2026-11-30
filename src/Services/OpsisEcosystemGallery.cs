@@ -46,6 +46,31 @@ public static class OpsisEcosystemGallery
         value != null && value.Length is >= 1 and <= 80 &&
         value.All(x => char.IsAsciiLetterOrDigit(x) || x is '.' or '_' or '-');
 
+    private static Manifest ParseManifest(byte[] bytes)
+    {
+        using var doc = JsonDocument.Parse(bytes);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        foreach (var property in doc.RootElement.EnumerateObject())
+        {
+            if (!property.Name.Equals("contributions", StringComparison.OrdinalIgnoreCase)) continue;
+            if (property.Value.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Invalid Gallery contributions.");
+            foreach (var item in property.Value.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(item);
+        }
+        return doc.RootElement.Deserialize<Manifest>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Invalid Gallery manifest.");
+    }
+
+    private static byte[] ReadManifestFile(string path, int limit)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 || stream.Length > limit) throw new InvalidDataException("Gallery manifest exceeds quota.");
+        var bytes = new byte[limit+1];
+        int count = stream.ReadAtLeast(bytes,bytes.Length,false);
+        if (count > limit) throw new InvalidDataException("Gallery manifest exceeds quota.");
+        int offset = count >= 3 && bytes[0]==0xEF && bytes[1]==0xBB && bytes[2]==0xBF ? 3 : 0;
+        return bytes.AsSpan(offset,count-offset).ToArray();
+    }
+
     private static bool SafeRelative(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 220 || Path.IsPathRooted(value) ||
@@ -89,14 +114,13 @@ public static class OpsisEcosystemGallery
                 var path = Path.Combine(dir, "opsis-contributions.json");
                 if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0 ||
                     new FileInfo(path).Length > (origin == "gallery-pack" ? MaxManifestBytes : 128 * 1024)) continue;
-                manifest = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(path),
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                manifest = ParseManifest(ReadManifestFile(path, origin == "gallery-pack" ? MaxManifestBytes : 128 * 1024));
                 if (manifest == null || manifest.Schema != 1 || !SafeToken(manifest.PluginId) ||
                     manifest.Contributions == null || manifest.Contributions.Count > (origin == "gallery-pack" ? MaxPackImages : 100))
                     continue;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or
-                                      JsonException or ArgumentException or NotSupportedException)
+                                      JsonException or InvalidDataException or ArgumentException or NotSupportedException)
             {
                 continue; // isolate broken or unapproved *metadata*; never load its DLL.
             }
@@ -233,8 +257,7 @@ public static class OpsisEcosystemGallery
             if (!entries.TryGetValue("opsis-contributions.json", out var manifestEntry) || manifestEntry.Length > MaxManifestBytes)
                 throw new InvalidDataException("Gallery manifest missing or too large.");
             byte[] manifestBytes = ReadEntry(manifestEntry);
-            var manifest = JsonSerializer.Deserialize<Manifest>(manifestBytes, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                ?? throw new InvalidDataException("Invalid gallery manifest.");
+            var manifest = ParseManifest(manifestBytes);
             if (manifest.Schema != 1 || !SafeToken(manifest.PluginId) || manifest.PluginId is "." or ".." ||
                 manifest.PluginId.EndsWith('.') || manifest.Contributions == null || (manifest.Contributions.Count < 1 || manifest.Contributions.Count > MaxPackImages) ||
                 !Version.TryParse(manifest.Version, out _))
