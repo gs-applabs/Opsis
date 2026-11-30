@@ -204,8 +204,16 @@ namespace MotionDesk.Services
                 }
                 Shot("container-glass");
                 win.ScrollBy(260); Pump(400); Shot("container-scrolled");
-                win.ToggleRollUp(); Pump(600); report.Add($"rolled up: height={win.Height} (title bar 44)"); Shot("container-rolled");
-                win.ToggleRollUp(); Pump(400); report.Add($"unrolled: height={win.Height}");
+                int expandedHeight = win.Height;
+                win.ToggleRollUp(); Pump(600);
+                GetWindowRect(win.Handle, out var manualRolledRect);
+                bool manualRolled = win.IsCollapsed && win.Height == manualRolledRect.B - manualRolledRect.T &&
+                    win.Height <= (int)Math.Ceiling(model.TitleBar.Height * win.DeviceDpi / 96d) + 3;
+                report.Add((manualRolled ? "PASS" : "FAIL") + $": manual roll-up managed/native height={win.Height}/{manualRolledRect.B - manualRolledRect.T}");
+                Shot("container-rolled");
+                win.ToggleRollUp(); Pump(400);
+                GetWindowRect(win.Handle, out var manualExpandedRect);
+                report.Add((!win.IsCollapsed && win.Height == expandedHeight && win.Height == manualExpandedRect.B - manualExpandedRect.T ? "PASS" : "FAIL") + $": manual expansion restores height={win.Height}");
                 // phase 3: drop adds references (no duplicates), reorder moves, the files themselves are never touched
                 int before = model.Items.Count; var fired = 0; win.Changed += _ => fired++;
                 var extra = Path.Combine(win32, "winhlp32.exe"); var dupe = model.Items[0].Path;
@@ -248,7 +256,7 @@ namespace MotionDesk.Services
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
             finally { win?.Close(); anim.Stop(); GlassService.Shutdown(); }
             File.WriteAllLines(Path.Combine(folder, "container-window.txt"), report);
-            return report.Any(l => l.StartsWith("EXCEPTION")) ? 1 : 0;
+            return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
         }
 
         /// <summary>Phase 5/9: the host keeps real container windows in step with the stored data driven only through the named pipe. No screenshots, nothing captured.</summary>
