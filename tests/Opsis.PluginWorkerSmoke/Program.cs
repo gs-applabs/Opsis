@@ -116,8 +116,11 @@ try
             throw new Exception("Worker command queue did not reject overflow immediately.");
         bool failed=false;
         try { await Task.WhenAll(pending); } catch { failed=true; }
-        if(!failed || pending.Any(t=>!t.IsFaulted) || !child.WaitForExit(5000) || queuedWorker.WorkerPid!=0)
-            throw new Exception("Hung worker queue was not cleared.");
+        bool exited=child.WaitForExit(5000);
+        if(!failed || pending.Any(t=>!t.IsFaulted) || !exited || queuedWorker.WorkerPid!=0)
+            throw new Exception("Hung worker queue was not cleared: exited="+exited+
+                ", pid="+queuedWorker.WorkerPid+", tasks="+string.Join(",",pending.Select(t=>t.Status+":"+
+                (t.Exception?.GetBaseException().GetType().Name ?? "-"))));
         results.Add(new {mode="async-command-queue",pid,passed=true});
     }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
