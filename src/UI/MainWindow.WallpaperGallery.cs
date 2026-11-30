@@ -65,6 +65,7 @@ public sealed partial class MainWindow
             host.RefreshAll();
         }
         var europeanPhotos = EuropeanPhotoCatalog.Discover();
+        var uniqueWebItems = WallpaperGalleryCatalog.WithoutNativeWeatherDuplicates(webItems, europeanPhotos.Select(x => x.Scene.Id));
         void ApplyEuropean(string id)
         {
             var entry = EuropeanPhotoCatalog.Discover().FirstOrDefault(x => x.Scene.Id == id);
@@ -86,7 +87,7 @@ public sealed partial class MainWindow
             Path.GetExtension(x.AssetPath).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp")
             .Select(x => (Title: x.Title, Category: x.Category, Path: x.AssetPath, Poster: (string?)x.AssetPath,
                 Mode: "Image", Apply: (Action)(() => OpsisEcosystemGallery.ApplyStaticWallpaper(x))))
-            .Concat(webItems.Where(x => x.Id != "opsis-glass-signature")
+            .Concat(uniqueWebItems.Where(x => x.Id != "opsis-glass-signature")
                 .Select(x => (Title: StudioText(x.Name, string.IsNullOrWhiteSpace(x.NameEl) ? x.Name : x.NameEl),
                     Category: x.Category, Path: x.IndexPath, Poster: x.PosterPath, Mode: "Page", Apply: (Action)(() => ApplyWeb(x)))))
             .Concat(europeanPhotos.Select(x => (Title: StudioGreek ? x.Scene.Name : x.Scene.NameEn,

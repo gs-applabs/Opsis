@@ -49,6 +49,16 @@ internal static class Program
                 () => new OpsisTaskbarDesignerForm(),
                 () => new AppearancePreviewForm(new AppearancePresets.Preset { Name = "Windows 11 RC preview" })
             };
+            // The recovered pack includes eight exact city IDs also used by native Weather.
+            // Verify filtering is case-insensitive, preserves all non-overlapping original pages,
+            // and exposes legacy entries again if no native scene exists.
+            string[] oldCities = ["eu-amsterdam", "eu-berlin", "eu-brussels", "eu-budapest", "eu-lisbon", "eu-london", "eu-prague", "eu-vienna"];
+            var originalIds = oldCities.Concat(new[] { "ancient-rome-320", "opsis-glass-signature", "opsis-christmas-spectrum" }).ToArray();
+            var legacy = originalIds.Select(id => new WallpaperGalleryCatalog.Entry(id, id, id, "European Capitals", id+"/index.html", null, "", "")).ToArray();
+            var unique = WallpaperGalleryCatalog.WithoutNativeWeatherDuplicates(legacy, oldCities.Select(x=>x.ToUpperInvariant()));
+            Verify(unique.Select(x=>x.Id).SequenceEqual(originalIds.Skip(8)), "Native Weather suppresses eight exact legacy city duplicates");
+            Verify(WallpaperGalleryCatalog.WithoutNativeWeatherDuplicates(legacy, Array.Empty<string>()).Count == legacy.Length,
+                "Legacy gallery pages remain available if native Weather is absent");
             var measured = new System.Collections.Generic.List<object>();
             var process = Process.GetCurrentProcess();
             long baselinePrivate = process.PrivateMemorySize64;

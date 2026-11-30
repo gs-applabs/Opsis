@@ -32,6 +32,15 @@ public static class WallpaperGalleryCatalog
         { return false; }
     }
 
+    /// <summary>Suppress only exact IDs already provided by the native Weather catalog.
+    /// The original page remains on disk and Discover() remains unchanged for migration/recovery.
+    /// No settings are written and an absent native scene exposes its legacy page again.</summary>
+    public static IReadOnlyList<Entry> WithoutNativeWeatherDuplicates(IEnumerable<Entry> pages, IEnumerable<string> nativeWeatherIds)
+    {
+        var native = nativeWeatherIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return pages.Where(page => !native.Contains(page.Id)).ToList();
+    }
+
     public static IReadOnlyList<Entry> Discover(string? baseDirectory = null)
     {
         string baseRoot = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
