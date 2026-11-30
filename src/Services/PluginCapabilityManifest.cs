@@ -15,7 +15,7 @@ internal static class PluginCapabilityManifest
     internal const int SupportedApi = 1;
     internal static bool SupportsApi(int minimum, int maximum) => minimum >= 1 && minimum <= SupportedApi && maximum >= SupportedApi;
 
-    internal sealed record WorkerDeclaration(string Id, string Name, string Version, string EntryPoint);
+    internal sealed record WorkerDeclaration(string Id, string Name, string Version, string EntryPoint, string? FeedKey = null);
 
     internal static WorkerDeclaration? ReadWorker(string folder)
     {
@@ -40,8 +40,18 @@ internal static class PluginCapabilityManifest
             throw new InvalidDataException("Invalid SDK2 worker identity or entrypoint.");
         if (!HostVersionAllowed(AppVersion.Number, ReadOptionalVersion(root,"minHostVersion"),ReadOptionalVersion(root,"maxHostVersion")))
             throw new InvalidDataException("Worker does not support this host version.");
-        return new(id,name,version,entry);
+        string? feedKey=null;
+        if(root.TryGetProperty("feedKey",out var feed))
+        {
+            if(feed.ValueKind!=JsonValueKind.String || !ValidFeedKey(feed.GetString()))
+                throw new InvalidDataException("Invalid SDK2 feed key.");
+            feedKey=feed.GetString();
+        }
+        return new(id,name,version,entry,feedKey);
     }
+
+    internal static bool ValidFeedKey(string? value) => value is { Length: >0 and <=80 } &&
+        value.All(c=>char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
 
     internal static void RequireCompatibleApi(string folder)
     {
