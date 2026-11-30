@@ -173,6 +173,18 @@ jobs:
           path: compat-results/
           if-no-files-found: warn
           retention-days: 14
+      - name: Retain verified source-built plugins for coordinated integration
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opsis-3600-development-plugins-VERIFIED
+          path: |
+            plugin-crawler/
+            plugin-chronikologio/
+            plugin-media/
+            compat-results/source-identities.json
+          if-no-files-found: error
+          retention-days: 30
   media-suite:
     name: Electron Media Suite integration
     runs-on: windows-2025
