@@ -144,14 +144,18 @@ internal static class OpsisScreensaverHost
             ?? throw new InvalidOperationException("Windows desktop settings unavailable.");
         using var backup = Registry.CurrentUser.OpenSubKey(BackupKey, true)
             ?? throw new InvalidOperationException("No original screensaver selection backup.");
-        if (!Same(desktop.GetValue(ValueName) as string, SaverPath) || !Same(backup.GetValue("SelectedPath") as string, SaverPath))
-            throw new InvalidOperationException("Windows screensaver selection has changed; no settings overwritten.");
+        if (!Same(backup.GetValue("SelectedPath") as string, SaverPath))
+            throw new InvalidOperationException("Windows screensaver backup belongs to a different installation.");
         if (backup.GetValue("OriginalPresent") is not int present || present is not (0 or 1) ||
             backup.GetValue("OriginalValue") is not string prior)
             throw new InvalidDataException("Invalid screensaver backup.");
+        string? original = present == 1 ? prior : null;
+        string? current = ReadSelection(desktop);
+        if (!Same(current, SaverPath) && !Same(current, original))
+            throw new InvalidOperationException("Windows screensaver selection has changed; no settings overwritten.");
         ShellPreferenceTransaction.Apply(
-            new Dictionary<string, string?> { [ValueName] = ReadSelection(desktop) },
-            new Dictionary<string, string?> { [ValueName] = present == 1 ? prior : null },
+            new Dictionary<string, string?> { [ValueName] = current },
+            new Dictionary<string, string?> { [ValueName] = original },
             _ => ReadSelection(desktop), (_, value) => WriteSelection(desktop, value), () => { });
         backup.DeleteValue("SelectedPath", false);
         backup.DeleteValue("OriginalValue", false);
