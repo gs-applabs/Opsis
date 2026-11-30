@@ -1,189 +1,1203 @@
-using System.Diagnostics;
-using System.IO.Pipes;
-using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
-using OpsisNewsCrawler.Plugin.Abstractions;
+# OPSIS — consolidated source working tree (R27)
 
-namespace MotionDesk.Services;
+## ΜΟΝΙΜΟΣ ΚΑΝΟΝΑΣ — ΠΑΝΤΑ ΟΛΕΣ ΟΙ ΕΚΚΡΕΜΟΤΗΤΕΣ, ΟΧΙ ΜΟΝΟ ΟΙ 100
 
-// Fault containment for explicitly approved headless SDK2 plugins.
-// This is NOT a security sandbox: worker uses the same Windows account.
-internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposable
-{
-    private readonly PluginCapabilityManifest.WorkerDeclaration _manifest;
-    private readonly string _folder, _hash, _exe;
-    private readonly object _gate = new();
-    private Process? _process;
-    private NamedPipeServerStream? _pipe;
-    private SafeFileHandle? _job;
-    public string Id => _manifest.Id;
-    public string Name => _manifest.Name;
-    public string Version => _manifest.Version;
-    public event Action<string>? NavigationRequested { add { } remove { } }
-    internal int WorkerPid => _process is { HasExited:false } p ? p.Id : 0;
-    internal IsolatedPluginWorker(string folder, PluginCapabilityManifest.WorkerDeclaration manifest, string hash, string? exe=null)
-    {
-        _folder=folder; _manifest=manifest; _hash=hash;
-        _exe=exe ?? Path.Combine(AppContext.BaseDirectory,"Opsis.exe");
-    }
+Κάθε ερώτηση του χρήστη για «εκκρεμότητες», «συνέχισε», «τι μένει» αφορά **ολόκληρο το OPSIS Desktop Customization 3.0.0.3600**: αρχικές 100, παλαιότερο roadmap/διορθώσεις, P0–P6, B01–B14, UI/Glass, Shell, Containers, SDK/plugins/companion compatibility, wallpapers/εικόνες/intro/ήχο, ανεξάρτητο add-on, installers, migration/rollback, διανομή, τελικές δοκιμές. Ποτέ μόνο ένα υποσύνολο χωρίς ρητό αίτημα. Το σύνολο παραμένει ενιαίο με σταθερά IDs, alias προς παλιά IDs, συγκεκριμένο owner/κενό και κατάσταση. **Εφαρμογή από τις ευκολότερες προς τις δυσκολότερες**, με ασφάλεια ως προϋπόθεση και χωρίς να ξαναγράφεται έτοιμη λειτουργία. Αρχείο ιστορικού/QA δεν αποτελεί ενεργό backlog. Ελέγχεται κάθε φορά ο τελευταίος ακριβής σωρευτικός SHA και η διασταύρωση με ιστορικές συνομιλίες, handoffs, πραγματικούς callers/UI/ρυθμίσεις, plugins και αρχεία. Ανεπαρκή ή μη προσβάσιμα τεκμήρια καταγράφονται ως blockers, όχι ως ολοκληρωμένα. Ο χρήστης δεν πρέπει να ξαναρωτήσει για ξεχασμένα υποσύνολα. Χρήση συνδεδεμένου GitHub για πραγματικές αλλαγές· πρόσθετα μόνο αν καλύπτουν πραγματική δυνατότητα που λείπει. Όλα τα tests στο τέλος, Inno Setup, καμία πρόωρη έκδοση.
 
-    private static async Task Send(Stream stream, byte command, CancellationToken token)
-    {
-        await stream.WriteAsync(new byte[]{command},token);
-        await stream.FlushAsync(token);
-    }
-    private static async Task<byte> Receive(Stream stream, CancellationToken token)
-    {
-        var b=new byte[1]; await stream.ReadExactlyAsync(b,token); return b[0];
-    }
+## ΕΝΙΑΙΟ ROADMAP ΟΛΟΥ ΤΟΥ ΕΡΓΟΥ — 3600 integrated pass
 
-    public void Start()
-    {
-        lock (_gate)
-        {
-            if (_process != null) throw new InvalidOperationException("Worker already exists.");
-            if (!string.Equals(PluginTrust.HashFolder(_folder),_hash,StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Approved worker package changed.");
-            try
-            {
-                string pipeName="Opsis.SDK2."+Guid.NewGuid().ToString("N");
-                _pipe=new NamedPipeServerStream(pipeName,PipeDirection.InOut,1,PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
-                _job=CreateJobObject(IntPtr.Zero,null);
-                if (_job.IsInvalid) throw new System.ComponentModel.Win32Exception();
-                var limits=new ExtendedLimits();
-                limits.Basic.LimitFlags=0x2000 | 0x8; // kill on job close, one active process
-                limits.Basic.ActiveProcessLimit=1;
-                if (!SetInformationJobObject(_job,9,ref limits,(uint)Marshal.SizeOf<ExtendedLimits>()))
-                    throw new System.ComponentModel.Win32Exception();
-                var start=new ProcessStartInfo(_exe) { UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=AppContext.BaseDirectory };
-                foreach(var arg in new[]{"--sdk2-worker",pipeName,_folder,_hash}) start.ArgumentList.Add(arg);
-                _process=Process.Start(start) ?? throw new IOException("Worker did not start.");
-                if (!AssignProcessToJobObject(_job,_process.SafeHandle)) throw new System.ComponentModel.Win32Exception();
-                using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                _pipe.WaitForConnectionAsync(deadline.Token).GetAwaiter().GetResult();
-                if (!GetNamedPipeClientProcessId(_pipe.SafePipeHandle,out uint pid) || pid!=(uint)_process.Id)
-                    throw new IOException("Unexpected worker pipe client.");
-                Exchange(1,deadline.Token); // only now can the worker load plugin code
-            }
-            catch { Release(); throw; }
-        }
-    }
+3600 candidate merges host/provider fixes and unified R124 authoring (PR #24, merge 0b124f9). G07/G11/G18: existing plugin discovery bounds 64 registered roots, 400 candidate directories globally and 10000 files in a direct root; sorted local folder discovery, linked root/child rejection and explicit oversized root refusal without aborting startup. Quota may omit packages beyond limits; registry enumeration itself still uses GetValueNames, and parent-ancestor path verification is limited to existing PackagePaths scope. G02/G18: family catalogue skips malformed row types, deduplicates IDs, limits entries/paths, distinguishes installed WPF preview and revalidates executable at click. Four new smoke assertions, previous preview tests retained. No second loader, timer or auto launch. Windows runtime/build and actual resource measurement still required. All 23 groups and prior requirements retained; Christmas corrected WEBM/R6 absent from current workspace and not certified. Frozen 3200 and 3600 R2 unchanged.
 
-    private void Exchange(byte command,CancellationToken token)
-    {
-        var pipe=_pipe ?? throw new InvalidOperationException("Worker not running.");
-        Send(pipe,command,token).GetAwaiter().GetResult();
-        if (Receive(pipe,token).GetAwaiter().GetResult()!=0)
-            throw new IOException("Worker command failed.");
-    }
+### 3600 integrated shell pass — 2026-11-30
 
-    private void Command(byte command)
-    {
-        lock(_gate)
-        {
-            if (_process==null) return;
-            try { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(command,deadline.Token); }
-            catch { Release(); throw; }
-        }
-    }
-    public void Stop()
-    {
-        lock(_gate)
-        {
-            if (_process==null) return;
-            try { if (!_process.HasExited) { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(2,deadline.Token); } }
-            finally { Release(); }
-        }
-    }
-    private void Release()
-    {
-        _pipe?.Dispose(); _pipe=null;
-        _job?.Dispose(); _job=null; // OS terminates the worker even if Stop hung
-        var process=_process; _process=null;
-        if(process!=null)
-        {
-            try { if(!process.HasExited) { process.Kill(entireProcessTree:true); process.WaitForExit(2000); } }
-            catch(InvalidOperationException) { }
-            catch(System.ComponentModel.Win32Exception) { }
-            finally { process.Dispose(); }
-        }
-    }
-    public void Dispose()=>Stop();
-    public void Pause()=>Command(3);
-    public void Resume()=>Command(4);
-    public void Refresh()=>Command(5);
-    // Headless preview intentionally exposes no remote WinForms objects.
-    public void SetMode(string mode) { }
-    public void SetPosition(string position) { }
-    public void SetLanguage(string code) { }
-    public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity) { }
-    public PluginAboutInfo GetAboutInfo()=>new(Name,Version,"Απομονωμένη διεργασία SDK2","SDK2 headless worker (same-user process isolation)","","",Array.Empty<PluginAboutSection>());
-    public IReadOnlyList<PluginMenuItem> GetTrayMenuItems()=>Array.Empty<PluginMenuItem>();
-    public IReadOnlyList<PluginNavigationItem> GetNavigationItems()=>Array.Empty<PluginNavigationItem>();
+G09/G02: existing live DesktopLauncher Start menu now has pinned-only filter and explicit Pin/Unpin using StartStudioPreferences. Re-ranks the existing in-memory shortcut list after a save, with no second index or scan. Native Windows Start preferences now check exact DWORD type, pre-write current value, per-write safety hold and readback; rollback verifies original absence/value, refuses unexpected external changes and reports rollback failures. Three new injectable transaction smoke checks; not run.
+G09/G05/G14: existing ExplorerSessionStore restore has a single-flight gate, cancellation between launches and existing unlinked-path validation. Explorer Studio provides Cancel and cancels outstanding requests on closing; does not close already opened Explorer windows. Native Explorer still determines tab placement.
+G09/G05: existing ReplacementTaskbar separates active foreground HWND from the content signature; active-only changes update existing button styling and pulse target instead of rebuilding buttons and context menus. No additional timer or external dependency. Real focus/preview/DPI/monitor and resource measurements pending.
+These are improvements to existing owners, not completion of native Windows Start styling, native Explorer command bar/tab styling or native Windows taskbar replacement. All 23 roadmap groups and original 100 requirements retained; corrected Christmas WEBM, Spectrum R6 and installer certification still open. No release, no change to frozen 3200/3600 R2.
 
-    internal static int RunChild(string pipeName,string folder,string hash)
-    {
-        if (!pipeName.StartsWith("Opsis.SDK2.",StringComparison.Ordinal) || pipeName.Length!=43) return 2;
-        try
-        {
-            using var pipe=new NamedPipeClientStream(".",pipeName,PipeDirection.InOut,PipeOptions.Asynchronous);
-            using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(8)))
-            {
-                pipe.ConnectAsync(timeout.Token).GetAwaiter().GetResult();
-                if(Receive(pipe,timeout.Token).GetAwaiter().GetResult()!=1) return 2;
-            }
-            // No plugin code runs before the parent confirms job attachment.
-            var declaration=PluginCapabilityManifest.ReadWorker(folder) ?? throw new InvalidDataException("Missing SDK2 declaration.");
-            if(!string.Equals(PluginTrust.HashFolder(folder),hash,StringComparison.OrdinalIgnoreCase)) return 3;
-            var plugin=PluginHost.CreateWorkerEntrypoint(folder,declaration);
-            plugin.Start();
-            Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult();
-            while(true)
-            {
-                byte command=Receive(pipe,CancellationToken.None).GetAwaiter().GetResult();
-                switch(command)
-                {
-                    case 2: plugin.Stop(); Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult(); return 0;
-                    case 3: plugin.Pause(); break;
-                    case 4: plugin.Resume(); break;
-                    case 5: plugin.Refresh(); break;
-                    default: return 2;
-                }
-                Send(pipe,0,CancellationToken.None).GetAwaiter().GetResult();
-            }
-        }
-        catch { return 1; }
-    }
+### 3600 integrated Containers / DeskStrip pass — 2026-11-30
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BasicLimits
-    {
-        public long PerProcessUserTimeLimit,PerJobUserTimeLimit;
-        public uint LimitFlags;
-        public UIntPtr MinimumWorkingSetSize,MaximumWorkingSetSize;
-        public uint ActiveProcessLimit;
-        public UIntPtr Affinity;
-        public uint PriorityClass,SchedulingClass;
-    }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct IoCounters { public ulong ReadOperationCount,WriteOperationCount,OtherOperationCount,ReadTransferCount,WriteTransferCount,OtherTransferCount; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ExtendedLimits
-    {
-        public BasicLimits Basic;
-        public IoCounters Io;
-        public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemoryUsed,PeakJobMemoryUsed;
-    }
-    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
-    private static extern SafeFileHandle CreateJobObject(IntPtr attributes,string? name);
-    [DllImport("kernel32.dll",SetLastError=true)]
-    [return:MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetInformationJobObject(SafeFileHandle job,int info,ref ExtendedLimits limits,uint size);
-    [DllImport("kernel32.dll",SetLastError=true)]
-    [return:MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AssignProcessToJobObject(SafeFileHandle job,SafeProcessHandle process);
-    [DllImport("kernel32.dll",SetLastError=true)]
-    [return:MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out uint processId);
-}
+G07/G08/G05: ContainerHost organization polling now runs only for saved smart folders or enabled continuous file routing, while manual rules remain explicit one-shot operations. Reconciles on container/rule changes; invalidates periodic results when demand stops. Automatic layout rules flush pending edits before mutating stored data; snapshot actions reuse the existing LoadSnapshot/organization window owner. Two prepared smoke assertions for polling admission; Windows execution pending. IPC concurrent writes and full container parity still open.
+G08/G05/G18: existing DeskStrip removes unused cached bitmap/shortcut entries after app-list synchronization, detects changed keys/order even at equal item count, restores ShowWorkspaceLabel from saved settings, and restricts family auto-pin scans to primary dock. Close/direct Dispose now share idempotent event/timer/cache cleanup, and queued theme/display/window enumeration callbacks check shutdown. No second dock, timer, external engine or new settings store. Direct window-icon fallback ownership, global shared per-monitor enumeration, Windows auto-hide/geometry/monitor validation and measured memory/CPU improvements remain open. No Windows build/tests in this pass.
+All 23 groups, original 100 requirements, UI/shell parity, assets/installer, SDK 2 and ecosystem blockers retained. Frozen prior builds unchanged; no production release.
+
+### 3600 shared task-window snapshot / SDK admission pass — 2026-11-30
+
+G05/G08/G09: DeskStrip primary/mirrors and ReplacementTaskbar now reuse TaskWindowSnapshot, a demand-only single-flight worker with no scheduler of its own. Existing refresh ticks read the most recent snapshot and request at most one worker; 900 ms freshness, 10 s maximum age, 2048 result / 8192 visited window quotas in existing WinApi enumeration. Retains the worker gate until the actual enumeration exits; last host shutdown clears retained data and invalidates late completion. Initial results may appear on the next existing refresh tick, and a slow/hung worker may temporarily leave an empty or stale view; no promise of instantaneous updates. Explicit user-driven scans elsewhere remain independent. DeskStrip distinguishes owned WindowIcon bitmaps from cached file icons and releases owned bitmaps on item removal, resize or shutdown. Four new smoke assertions (freshness, nested duplicate fields, UTF-16 BOM permissions, oversized declaration); Windows tests and actual resource measurements still pending.
+G11/G18: existing SDK and permissions manifest readers share a hard 4096-byte read quota, BOM-compatible bounded decode, duplicate nested dependency field rejection. Legacy in-process ABI/API 1 unchanged; no worker isolation or SDK 2 certification claimed. All 23 groups retained, including native shell, full container parity, assets/installer and development ecosystem gates. Frozen builds unchanged.
+
+### 3600 integrated plugin lifecycle and diagnostics pass — 2026-11-30
+
+G11/G05/G18: existing PluginHost now applies case-insensitive, nonempty identity matching to disabled IDs, duplicate ownership, trust revocation, package removal and UI lookup. Legacy case variants are collapsed on explicit changes; invalid or control-character IDs are rejected after plugin construction. Existing plugin log path remains unchanged, with the shared RotatingLogger's five generations at 1 MiB rotation threshold and 8192-character entry cap; no separate log scheduler. Quarantine loading validates IDs and tolerates null histories/case-duplicate records, caps retained history and future hold time, and avoids repeated writes while quarantined. Four additional prepared smoke assertions cover case-insensitive identity, preserving unrelated user selections and rotation. No Windows execution confirmed for these changes. Constructors still execute in trusted in-process plugins and assemblies remain resident until restart; this is not SDK 2 isolation. Existing frozen builds and all 23 requirement groups preserved; native shell parity, Windows certification, asset recovery and installer remain open.
+
+### 3600 shared native shell transaction pass — 2026-11-30
+
+G09/G05/G18: extracted existing NativeStartPreferences verified transaction into ShellPreferenceTransaction; Start delegates to the same implementation. ExplorerViewProfiles and TaskbarViewProfiles use it for whitelisted DWORD batch apply and original-state restore, with serialized writes per feature, exact absent-value handling, readback, runtime compatibility checks, best-effort conflict-aware rollback and preserved original backup schemas/paths. Taskbar minimal/standard presets now apply as a batch; native auto-hide uses the same transaction with shell presence checks and retains backup after uncertain failures. Three prepared smoke assertions cover mid-batch hold, restoring original absence, and reporting conflicting external state. Existing native Windows options are retained; actual native shell visual parity, command-bar and tab styling, replacement Start/Taskbar, auto-hide on physical Windows, build/runtime certification and all remaining requirements still open. Transaction cannot guarantee atomicity against unrelated processes writing the same values; rollback failures are surfaced. No new timer, external engine or production release. All 23 groups and frozen builds retained.
+
+### 3600 integrated companion Quick Settings / audio pass — 2026-11-30
+
+G09/G16/G05: existing OpsisVolumeFlyout provides optional companion Quick Settings mode, available from existing replacement taskbar context menu and selectable gestures; defaults unchanged. Reuses default endpoint controls, reads power status only when opened/refreshed, links to Windows Wi-Fi/Bluetooth/display/power/sound/notification settings and native Quick Settings. Selective audio writes compare edited fields with last loaded values; unchanged mute/volume fields are not written and conflicting external edits refresh instead. No independent notification store, native tray interception, direct Wi-Fi/Bluetooth toggle, or persistent audio session. Existing native Windows notification and quick settings entrypoints remain. Shared PopupPlacement places volume/quick settings and live taskbar thumbnail inward from all four bar edges; only one of these companion popup types remains open. Five prepared smoke assertions cover four-edge/negative-monitor positioning, edited audio conflict and opt-in gesture. Windows runtime/DPI/audio validation pending; full native tray icon styling, notification center, quick settings and volume replacement remain open. No new timer or dependency. All 23 groups retained, frozen builds unchanged, no release.
+
+### 3600 integrated Start pin ordering / container refresh pass — 2026-11-30
+
+G09/G16: existing Opsis Start launcher now exposes move-up/down for pinned shortcuts in the unfiltered pinned-only view, using StartStudioPreferences and refreshing the existing index without rescanning. Pinned-only result capacity is 250 (ordinary search remains 75). Visible-neighbour reorder preserves unavailable shortcuts in their saved slots; case-insensitive duplicate pin entries normalize on read. Actual Windows native Start replacement remains open.
+G07/G08/G05: ContainerWindow compares generated DesktopFiles results by ordered ID/path/display name/folder flag, retains only relevant route lists, and skips unchanged organization updates. Clears merged and sort caches on ApplyStyle to avoid stale cached presentation after model changes. Generated metadata comparison is not a full native renderer or auto-hide certification; real Windows selection, repaint, portal and DPI tests remain pending. Five prepared smoke assertions cover reorder with unavailable pins, bounds, capacity and generated metadata. No extra timer, persistent store or external dependency. All 23 groups retained; no frozen build modified and no release.
+
+### 3600 integrated Explorer named sessions pass — 2026-11-30
+
+G09/G16/G18: existing ExplorerSessionStore supports 32 named sessions of up to 64 local folder paths, with explicit replacement, case-insensitive identities, 4 MiB serialized quota, original single-session compatibility, and existing recovery snapshot integration. The current session dialog supports add/remove/reorder checked folders, save/load/delete named sessions with confirmation and disablement during worker operations. Restore retains a single-flight owner, validates actual local drive/directory and unlinked path at request time, continues after individual failures, reports opened requests/skipped/failed/remaining, and stops on cancellation or compatibility holds. Disconnected folder references can be retained in named sessions. Four prepared smoke checks cover persistence, explicit replacement/deletion, per-folder failure and cancellation. Windows decides window/tab placement; native Explorer tab styling, guaranteed tab recreation, advanced command bar and physical runtime certification remain open. No new timer or dependency. Existing 23 requirement groups and frozen builds retained; no release.
+
+### 3600 integrated icon/cursor validation and rollback pass — 2026-11-30
+
+G01/G14/G17/G18: existing ShellPreferenceTransaction is now typed and reused by ShellAssetPack for conflict-aware verified registry apply/restore of icon and cursor roles, retaining exact original registry kind and absence; recovery journal remains available on failure. Content-addressed asset writes stage via temporary files before publication. Cursor application and direct cursor selection require a successful Windows LoadImageW native decode and release the temporary cursor handle; Gallery import/preview remains structural, data-only, and never applies assets. IconAtlas validates folder ICO through existing asset admission, validates folder and compatibility before generating colors, and verifies desktop.ini bytes and original attributes before removing its recovery journal. Three additional smoke checks prepared for generated ICO, real DIB cursor decoding and typed rollback. No actual Windows run confirmed, ANI decoding and shell refresh still need real verification; no expansion of native tray roles, no independent registry owner, no new timers/dependencies. All 23 groups and frozen builds preserved, no production release.
+
+### 3600 accelerated integration pass — 2026-11-30
+
+G01/G14/G17: expanded existing DeskCursors role catalogue from 6 to 16 (help, precision, alternate select, resize axes/diagonals, move, location and person), through the existing Personalization rows, local/Gallery pack parser, native decoder and typed rollback owner. Desktop icon roles remain 6. Recovery journal quota grows to a bounded 512 KiB to accommodate the larger role set. G11/G18: SDK rejects reserved Windows device filenames in declared DLL dependencies; PluginLoadContext fails closed if a resolver returns a missing, linked or out-of-package managed/native dependency rather than silently falling back. Shared host contract/UI and ordinary unresolved framework/OS fallback are retained. This is not process isolation or SDK2 certification. Two prepared regression checks; actual Windows support for all cursor roles and dependency fallback compatibility still need CI/runtime validation. Batch related file reads and changes; preserve all 23 groups, frozen builds and existing source owners. No new timers/dependencies. Native tray icon styling is a separate open requirement.
+
+### 3600 integrated lock-screen ownership / screensaver layout pass — 2026-11-30
+
+G15/G16/G18/G05: existing elevated LockScreenEngine uses a machine-local ownership journal for the three CSP values, a single cross-process mutex and the shared typed verified transaction. Exact original state is restored only if current values remain original/owned; external policy is not overwritten. Existing unjournaled CSP settings (including older Opsis changes) are deliberately refused rather than silently deleting administrator policies; legacy migration needs separately verified ownership. Elevated helper returns actual exit status; timeout is reported as unverified, not success. Local image admission and compatibility hold apply before new changes. Existing Screensaver Studio adds five clock positions, Fill/Fit image rendering, conditional controls and no-op save detection; minute-only clock skips unchanged redraws; shared selection/restore transaction and interrupted restore recovery preserve original selection. No additional timer or external dependency; existing /s,/c,/p and installation path retained. Four prepared smoke checks for defaults, geometry, minute redraw and policy ownership. Windows build, UAC, actual policy behavior, Spotlight, SCR physical runtime/installer validation remain open. No production release; frozen builds and all 23 groups retained.
+
+### 3600 integrated portable themes / Gallery / SDK integrity pass — 2026-11-30
+
+G17/G13/G10: existing mixed Gallery ZIP importer accepts validated .opsis-theme contributions under themes/, using the same read-only theme parser and explicit installation owner as registered plugin themes. The wallpaper-only importer remains strict. Validation checks both appearance and weather schema/integrity without installing or applying; nested theme reads bounded to 64 KiB each and 1 MiB bundle; case-insensitive duplicate Gallery fields refused, manifest discovery bounded. Full 16-role cursor pack entry quota aligned with previous role expansion. G09/G05: appearance preset application uses existing batched verified Explorer and Taskbar transactions, not separate registry loops; runtime hold checked. G11: optional SHA-256 per declared SDK dependency checked before admission, legacy API/ABI unchanged. This is integrity admission, not publisher authentication or isolated SDK2 execution. Three prepared regression checks cover validation side effects, Gallery theme staging and digest syntax. Actual Windows compile/runtime, native shell parity, SDK2 isolation, installer/assets and online marketplace remain open. No new timers or dependencies; all 23 groups and frozen builds retained.
+
+### 3600 integrated automation templates / widget validation pass — 2026-11-30
+
+G12/G17/G10/G18: existing AutomationService admits bounded declarative templates (200 rules, 16 KiB per template), force-disables on parse/import, checks local profile names, process names and power conditions, and refuses duplicate names. Existing Gallery stages these templates without activation; explicit import opens the existing rule editor with profile choices and a disabled-save confirmation. RecoveryHub now includes the actual legacy automation.json file as well as automations.json. Widget JSON import and Gallery share a bounded parser that rejects duplicate fields. Automation save skips identical serialized content. Four prepared regression assertions cover disabled parsing, unsafe target paths, duplicate widget fields and Gallery staging. Existing scheduler is reused; no new timers/dependencies. Advanced window layouts, SDK2 isolation, live Windows validation, other remaining requirements and all 23 groups stay open as applicable. Frozen builds unchanged; no release.
+
+### 3600 integrated DeskFlip / window rules / workspace layouts pass — 2026-11-30
+
+G06/G09/G12/G17/G05: existing DeskFlip overlay supports up to 30 list, 20 grid and 12 3D candidates, bounded enumeration, Home/End selection, and validates HWND thread/process identity before capture/activation (not an absolute guarantee against same-thread handle reuse). Existing WindowRulesEngine tracks original and readback geometry/topmost separately, restores only fields still matching the applied state, normalizes .exe suffixes for matching/protected names/duplicates, and suppresses unchanged writes. Existing workspace portable import and monitor preview share bounded strict JSON parsing, validate widget and monitor records, and retain the generated imported profile name. Gallery now stages workspace layouts under layouts/, and explicit import uses the existing monitor mapping dialog and workspace owner; no automatic profile activation. Six prepared regression assertions. No new timers, external dependencies or parallel owners. Global Alt+Tab replacement, full native shell, advanced grouped windows, actual Windows build/runtime, assets/installer and SDK2 isolation remain open. All 23 groups and frozen builds retained.
+
+### 3600 integrated plugin lifecycle pass — 2026-11-30
+
+G11/G05/G18: existing PluginHost now serializes package admission and approval flows with a nonblocking gate, remembers attempted canonical package folders to avoid retrying noncollectible DLL loads after partial failures, and closes admission/start/dispatch permanently on StopAll. Event subscriptions are coordinated with shutdown; pending approvals clear on shutdown. Package removal fingerprints before stopping and keeps the resident model until removal intent is persisted; uncertain persistence blocks reactivation. Admission rechecks compatibility, global settings and exclusion immediately before loading. Two prepared shutdown smoke checks. Concurrent admission requests can be rejected rather than queued, failed attempted packages require restart; already executing plugin code cannot be forcibly cancelled or unloaded. Full SDK2 process isolation, dependency graph/event bus and actual Windows runtime certification remain open. No new timers or dependencies; all 23 groups and frozen builds retained.
+
+### 3600 SDK2 independent Windows worker VM candidate — 2026-11-30
+
+G11/G18: explicit schema-2 headless isolated-worker declaration, mandatory existing hash-bound approval even for protected packages, metadata-only host proxy, separate actual Opsis child process, current-user private named pipe with verified client PID, one-byte lifecycle protocol, Windows Job Object with kill-on-close and one active process. Worker does not load plugin DLL before handshake; rechecks approved package digest and identity; no worker DLL loaded in host. Start/stop/refresh/pause/resume supported; failures/timeouts terminate child; legacy UI-bearing SDK1 plugins remain in-process and are NOT certified isolated. Same-user job is not an OS permission sandbox. No remote WinForms objects, cross-process feeds, event bus or declared SDK2 dependency list yet; IPC waits currently bounded synchronously (8s startup, 3s commands), requires async host integration for UI responsiveness. No claims of full SDK2 or production release. Dedicated real worker fixture covers normal lifecycle, crash and hung worker on independent Windows 2022 and 2025 runners. Existing full integration matrix also targets this candidate, separate Inno build job. All VM results must pass on exact candidate; installer installation/uninstallation and physical Windows remain separate gates. Frozen builds and all 23 groups retained.
+
+## Historical R124 source ledger
+
+R124 G17/G01/G14: unified Gallery ZIP import now also accepts bounded static icon/cursor role manifests and declared sibling assets, with exact entry inventory, validated role names, reserved device name rejection and generated storage paths; legacy wallpaper-only import remains strict. Both Gallery and local controls use shared confirmation and SHA-bound preview/apply, no automatic registry mutation during import. Existing Gallery command palette routes to same owner. Two smoke assertions prepared; cursor fixture checks structural admission only, not Windows cursor decoding. Native cursor payload decoding, real registry/UI/build tests, animated cursor packs and online Marketplace remain pending. All 23 groups retained.
+
+R123 G02/G01/G17/G14: removed redundant ShowSystemMonitorWidget checkbox from Widgets/Containers settings, retained System Monitor button and legacy saved-startup fallback (no migration/destructive setting change). Added local JSON role manifests for six IconAtlas desktop roles and six existing DeskCursors roles; bounded asset validation (ICO/CUR directory, ICO decode), content-addressed owned copies, exact registry value journal before mutation, explicit partial/complete restore with external-change checks, shared role mapping in existing owners. No external tools, no auto apply. Existing single icon/cursor path validation and coalesced cursor reload; bounded Depot scan and preview image disposal. Pack cursor support is static CUR; existing ANI single-file path retained with RIFF check. Two parser smoke assertions prepared; no Windows build/runtime. Pack journal is one active pack per kind; restore before next; partial apply is explicitly recoverable, not automatic transactional rollback. Full Gallery distribution and more cursor roles still open. All 23 groups retained.
+
+R122 G17/G10/G13/G05: generalized the existing data-only Gallery ZIP importer to opt-in mixed static images and native JSON widgets (existing image-only entrypoint remains strict); shared manifest, validation, generated paths, content dedup, stage/publication and quotas; 200 pack cap, single-flight imports, no automatic application/code execution. Main Gallery adds import and explicit save contributed widget into existing Widget Studio (no overwrite). Fixed custom widget double-dispose guard, refresh on session resume, editor contrast. Two smoke assertions prepared; not run. Marketplace online, icon/cursor packs, other declarative types, complete OpsisUI6 and Windows verification remain open. No new external dependency or Gallery owner. All 23 groups retained.
+
+R121 G07/G13/G17/G05: existing visual designer now edits composite widgets with 2–8 rows (binding/text/accent/font/order/size/opacity) and saves copies via full layout clone; native JSON portable import/export with byte quota and no overwrite, backup before delete, linked storage rejection. Custom widget instances share one on-demand refresh timer, no AdvancedSystemMonitor GPU/network sampling for CPU/RAM, follow existing Widgets session group and compatibility admission, live shared theme and contrast. Existing editor/runtime remain sole owners. One portable composite smoke assertion added; not executed. Custom widget layout persistence across restart and full OpsisUI6 sibling certification remain open; no Windows build. All 23 groups retained.
+
+R120 G15/G07/G14: Inno installer copies identical Opsis apphost as Opsis.scr beside existing DLL/runtime; early SCR-only /s /c /p branch bypasses normal tray/mutex/plugin/core startup. Reuses scene owner and shared settings form; virtual-desktop fullscreen and HWND child preview, clock fallback, local unlinked images, no timer for static fullscreen. Explicit current-user saver selection verifies matching apphost bytes and backs up original path; restore/uninstall checks current path, leaves Windows timeout/activation/secure resume unchanged. Two parser smoke assertions prepared. No build, actual SCR embedding/Windows selection/uninstall or multi-monitor tests; non-current-user uninstall registry not covered. G15 source present, runtime gate open. All 23 groups retained.
+
+R119 G11/G18/G14/G08: added one local user-owned plugin maintenance transaction using existing PluginTrust all-file fingerprint, bounded copy, matched entrypoint filenames/ABI, existing manifest validation, journal-before-renames, verified repeatable startup swap and explicit rollback/archive deletion. No external installer invocation or inherited trust; only direct AppData plugins child packages. Startup failure holds plugin loading, no guessing/deleting; current-process staged operations wait until later process. Uninstall blocked for transaction-owned package. Settings UI exposes explicit stage/rollback/forget; existing loader retained. Fixed ContainerLayoutHistory dictionary recency and comparer on read. One new name validation smoke assertion; no actual transaction/Windows build tests. Failed staging may leave an orphan incoming directory needing manual recovery; single retained archive intentionally limits storage. SDK2 isolated worker and full dependency graph remain open. All 23 groups retained.
+
+R118 G11/G18: existing SHA-bound schema-1 SDK manifest accepts optional inclusive minHostVersion/maxHostVersion and up to 32 exact managed dependency declarations (local DLL filename and four-part assemblyVersion); checks metadata without loading code before approval and in audit, rejects missing/mismatched dependencies, duplicate top-level fields, oversized manifest. Existing runtime resolver validates identity, minimum requested version, requested token/culture for resolved managed dependencies, shared contract/UI remain single owners. Individual entrypoint failures isolated within package, max 80 entrypoints and 100 MiB per DLL. Four smoke assertions prepared, not run. Legacy manifest-free packages remain compatible; SDK API remains 1, full dependency graph, isolated worker, update/rollback and Windows validation still open. No external runtime or second loader.
+
+R117 G07/G11/G18: explicit per-package startup exclusions stored in existing AppSettings; canonical local path comparison, skip before SDK/permission read/trust prompts/loader, recheck pending approval before grant and load. Settings dialog lists candidate DLL packages without loading assemblies; unchecked packages excluded, unlisted preferences preserved; loaded code only unloads on restart. Legacy ABI unchanged; default empty exclusions preserve prior behavior. Two smoke assertions prepared. SDK2 isolated worker/dependency negotiation/update/rollback still open; package admission is not isolation or authentication. No build/runtime tests; 23 groups retained.
+
+R116 G08/G09/G05: DeskStrip retains edge priority, including hidden/auto-hide dock reservation, per-monitor mirrors and animated sweep; existing ReplacementTaskbar hides conflicting bars before movement and its existing refresh resolves detached bar geometry inward with clearance, suppressing if no safe space or native-overlay collision. No change to saved profiles, native Windows taskbar, shared pin membership, timer count or dock owner. Four geometry smoke assertions prepared (negative monitor, separate monitor, vertical, no-space). Actual multi-monitor/DPI/auto-hide/animation/fullscreen runtime tests and build pending. Overlapping feature ownership: DeskStrip remains dock/pins; Taskbar remains Start/task-switcher/clock/shell controls; shared pins not separate settings. All 23 groups retained.
+
+PERMANENT SELF-CONTAINED CORE REQUIREMENT (user, 2026-11-28): all Opsis capabilities and prerequisites must ship inside the core/installer except explicitly approved dependencies. Windhawk, Rainmeter, StartAllBack and other separately installed customization applications are reference/interoperability only, never prerequisites for claiming a feature complete. Optional feature parity must be implemented in existing Opsis owners or a justified internal owner, demand-loaded, reversible, no duplicate host. Native shell surface parity remains open when only a companion/overlay or Windows Settings shortcut exists. Legacy external CLI bridge retained as dormant source for historical compatibility/recovery and schema tests, not exposed by normal personalization UI; not counted as implementation. No automatic third-party installation, no unsupported native injection.
+
+R115 G09/G10/G16: six built-in Taskbar Designer presets using existing profile/preview/Apply and monitor settings, no automatic activation; main personalization switches from external theme adapter to native Opsis Start/Taskbar/Explorer studio entries; Explorer replaces Windhawk editor shortcut with Windows Folder Options. RuntimeHold added to taskbar designer, volume and gestures. Seven preset smoke assertions prepared; no build/runtime tests. Native Start/Explorer/notification/quick-settings/volume surface style parity remains open; external adapter not a substitute. All 23 groups retained.
+
+R114 G10/G05/G14: Rainmeter importer expands up to 24 nonrecursive literal variables only in String Text/FontColor/FontSize/W/H, rejects active-field and unresolved variables and hidden meters; bounds INI bytes while reading and text length. Windhawk existing external CLI adapter now single-flight for read/apply/restore, bounded stdout/stderr while reading (64 Ki characters each), runtime hold respected and process kill attempted on failures; shutdown is not blocked by modal close guard. Five smoke assertions added; not executed. No scripts, plugin measures, arbitrary mods or injection. Native CLI compatibility still requires actual installed provider and runtime verification; 23 groups retained.
+
+R113 G09/G02: actual Opsis Start launcher now uses existing saved List/Tiles/Compact setting through native ListView Details/Tile/List, DPI-scaled tile sizing, group labels and pin markers, keyboard navigation/selection and existing preview/launch owner. Start Studio adds up/down pin reordering through existing settings owner and pinned group; persists order used by real launcher. Two smoke assertions prepared. No new timers, index, shell injection or native Start replacement. Text tiles (not custom app-icon artwork); native layout, visual/DPI/runtime and compilation unverified; 23 groups retained.
+
+R112 G09/G05: Studio and actual Opsis Start/desktop launcher share one bounded, cancellable shortcut scan (3000 shortcuts, 20000 visited entries, depth 6; no parallel scan), Studio scan off UI thread, linked shortcut paths refused before launch. Saved pin order and marker now used in real launcher ranking, group names shown in Opsis Start when selected; no registry pin edits. Native Start preference writes respect RuntimeHold. No extra timers or index store; live Tiles/Compact presentation remains pending (existing Studio-only layouts), native Start styling still not implemented. No build/runtime tests; 23 groups retained.
+
+R111 G09/G05/G14: Explorer capture now permits one STA worker globally, retaining the gate after timeout until actual worker exit; capture and folder opening run off the UI thread, disable duplicate dialog actions, ignore late results after closure. Explorer seven preferences use one validated batch, exact prior presence, readback, rollback on failure and one Shell notification; productivity preset shares owner; original backup uses AtomicFile. Explorer and Taskbar explicit edits also honor RuntimeHold. New smoke assertions for timeout/busy/release; no build or runtime tests. Rollback is best effort, not a registry transaction; native Start/Explorer styling, full Taskbar and remaining roadmap open.
+
+R110 G08/G05: existing FileTransferJournal refuses overlapping copy/move/undo instead of accumulating queued work, bounds optional undo fingerprint to 10000 entries/2 GiB/64 directory depth, reads bounded bytes and retains same hash format for normal inputs. Oversized or unverifiable transfers still proceed with explicit no-undo notice. ContainerLayoutHistory now checks restored identity, peeks before model update, consumes only after update returns, evicts oldest history by UTF-8 byte budget and preserves newest groups; no new storage owner. Actual migration fixtures, remote transfer and crash recovery, full Containers-only startup, tests and other groups remain open. No Windows build/tests.
+
+R109 G07/G05/G19: opt-in ReducedStartup persisted in existing AppSettings (default false). Initial session mask set before PerformanceGovernor.Start; 21 admission flags including new independent weather/clock overlay, using existing WallpaperHostEngine; reduced startup defers plugins, suppresses automatic appearance/initial and Explorer-restart taskbar blur, skips intro and lock-screen drift prompt. Last Session restoration still reads and retains suspended widget/wallpaper intent via existing owners. Existing containers, recovery UI, quick-hide and other ungated services remain unchanged; not a true Containers-only host. Full admission is manually reversible from tray; plugins still separately explicit. Two smoke assertions added, no compile/runtime tests; actual resource use and all 23 global groups remain tracked.
+
+R108 G07/G11: opt-in saved DeferPluginsUntilRequested setting, default false for existing installations; tray startup skips PluginHost.StartAll (discovery, trust hashing, DLL construction, pending removal sweep) until explicit confirmation using existing host and trust/approval path. Saved enable/disable IDs are preserved, global disable/restart and compatibility holds take precedence. Deferred load and approval refresh existing sidebar/page owner; no new scheduler or loader. Disabled plugin DLLs may still load for management after explicit start; no per-package constructor isolation or true Containers-only startup. Actual build/runtime and performance measurement pending; 23 roadmap groups retained.
+
+R107 G07/G05: increased session admission from 18 to 20 flags by integrating existing DesktopToolbar and automatic VirtualWorkspaces wallpaper owners. Toolbar stops its timer, windows and subscriptions when suspended; virtual desktop automatic wallpaper polling and schedule override stop while suspended, explicit observers/manual desktop operations remain available. Added individual tray controls, bulk mask reconciliation, and two source smoke assertions; adjusted undefined-bit test. No new timers/settings store. Plugins, ungated startup paths and true Containers-only mode still pending; actual resume/cleanup and performance measurements unverified. No build or Windows tests.
+
+R106 G07/G05: added tray bulk suspend of the 18 existing session admission flags, restore previous temporary mask, and allow all saved selections; dispatch only changed groups to existing reconciliation owners, preserving user settings/container data. Per-owner exceptions logged and reported, no new timer, no second settings store. Explicitly not a true containers-only startup mode: plugins, other ungated services and recovery UI remain unchanged. Actual owner cleanup/resume, startup modes, plugin gates, performance measurements and remaining roadmap still open. No Windows build/tests.
+
+R105 G06/G07: DeskFlip explicit and hotkey entry points now respect existing DesktopHotkeys session admission, safe mode, compatibility and presentation holds. Tray hotkey teardown closes the overlay; focus loss closes it; async preview rechecks admission before publishing; first eligible window selected when foreground is absent. G04: on-demand installed-plugin publisher/signature inspection in About uses existing PluginPublisherInfo; one worker globally, no loading or approval, explicitly current disk files only. Separate package installer and optional native Alt+Tab override remain open; no keyboard hook added. All 23 groups retained. No build or Windows runtime tests.
+
+R104 G03/G06: native widgets and tray balloons use a shared presentation-display identity check; DeskFlip suppresses its cross-monitor overlay while a connected presentation display is selected and closes on settings/topology changes, releasing existing captures via disposal. No new timer. Windows Alt+Tab remains native; opt-in replacement still pending. G04/G14: existing plugin trust/removal traversal bounded to 10000 entries, trust hashing limited to 2 GiB of selected files; normal hash algorithm unchanged, oversized packages fail closed. Separate installer and other privacy paths remain open. No build or Windows tests; all 23 groups retained.
+
+R103 G02/#90: exact missing-prerequisite descriptions for icon hiding exceptions, original appearance restore and file-rule creation; unnamed button caption fallback fixed. Selected-rule simulation now prevents duplicate in-flight invocation on selection change and shares existing dialog cancellation; model snapshot taken before worker. Full disabled reason coverage still partial; no runtime/build. R102 and all 23 global packages remain cumulative.
+
+R102: G02/#83 shares the existing 4.5:1 current-page accent gate across palette swatches, custom picker and wallpaper-derived accent, preserves backup owner and adds keyboard-accessible swatches. G02/#95 adds specific F1 manual topics for IconAtlas, DeskFlip, accent and plugin approval. G04/#14 reports publisher and offline signature per eligible entry DLL (up to 16, explicitly incomplete beyond); separate installer path and runtime still unverified. No new timers or owners. Other caption/text pickers, per-control help/disabled reasons, all 23 global packages and final QA remain open as applicable. No compilation or Windows tests in this pass.
+
+R100: user explicitly requires ALL project backlog every time, easy-to-hard, not just original 100. Added global scope ledger with 23 grouped work packages mapped to 100 IDs, B01-B14, waves, SDK/X/C and historical handoff; old detailed ledgers retained, not counted as duplicate work. G01 folder colour implemented through existing IconAtlas: native ColorDialog, generated multi-resolution ICO, same folder icon method; preserves unrelated INI sections, journals original bytes/attributes before modification, restore only for known backup, refuses externally changed INI and linked/system/nonlocal folders. Existing arbitrary icon picker uses same path; safe mode/compatibility hold respected. Two source assertions prepared, no compilation/runtime. Conservative limitations: unsupported ANSI encoding rejected; same-user filesystem races and actual Windows icon refresh/restore not certified; recovery backup and generated icons retained intentionally. Old global roadmap scope includes 13 active original-100 rows (11 partial,2 review); 87 archived QA. G01 is source-present, not tested. No new plugin needed for this pass; connected GitHub used. More global work remains; inaccessible original asset bytes and cross-repo/runtime evidence explicitly tracked.
+
+| ID | Δυσκολία | Κατάσταση | Αναφορές | Πραγματικό υπόλοιπο |
+|---|---|---|---|---|
+| G01 | S | SOURCE_PRESENT_RUNTIME_GATE_OPEN | B04/X5 | Χρώματα φακέλων + ασφαλής IconAtlas restore: IconAtlasEngine.SetFolderIcon/SetFolderColor, Personalization; R100 implementation; Win11 icon refresh/INI/crash QA pending |
+| G02 | S | PARTIAL | 100:83,90,95; B10; C7/C9 | Αντίθεση custom colours, ακριβείς λόγοι disabled controls, θεματικό F1, Opsis.UI 1px/Ctrl+F/14 locales: R102 shared accent gate and four F1 topics; R103 exact disabled reasons and selected-rule single-flight cancellation. Other text pickers, remaining control reasons, C7/C9 and sibling review pending. |
+| G03 | S | PARTIAL | 100:40,60,62; B02/B09 | Ιδιωτικότητα native media/notification widgets και drag path preview: R101 native media/notification widgets now guard and clear on excluded monitor; R104 shared presentation predicate and DeskFlip guard; remaining other private widgets/plugin/third-party boundary review. Drag path tooltip + confirmation source present (#60 QA); #62 QA. |
+| G04 | S | PARTIAL | 100:14; B08; SDK1/SDK4 | Publisher/signature on install and existing SDK/ABI catalogue: R102 PluginPublisherInfo reports each eligible entry DLL (16 limit, explicit incomplete); R104 bounded trust traversal/hash; R105 on-demand About inspection; verify separate installer path and runtime. |
+| G05 | M | PARTIAL | 100:1,9,24,38,41,50; B01/B04/B10/B12 | Μετρήσεις CPU, last-frame remote, πραγματικό triptych, portrait density, preview ζωνών/profile windows: Existing audit, renderer, zone and profile owners; no duplicate sampling/renderer; distinguish actual implementation vs tests. |
+| G06 | M | PARTIAL | S4; B05 | DeskFlip Vista/grid/list: opt-in Alt+Tab replacement, keyboard release and compatibility: Three styles already present, Ctrl+Alt+F only; R105 shared admission and overlay lifecycle; global Alt+Tab opt-in missing. Preserve native switcher fallback. |
+| G07 | M | PARTIAL | B03/MP2F | Full / Custom / Containers-only, reversible ownership lifecycle, minimal host: 21 session gates present; R106 reversible bulk session presets; R107 toolbar and automatic virtual desktop wallpaper admission; R108 optional deferred plugin startup; R109 optional reduced startup mask; full Containers-only mode and comprehensive stop/restart still pending. Preserve saved choices. |
+| G08 | M | PARTIAL | B02; X13; 100:16,20,17,54; C1 | Native Containers legacy migration/recovery, dirty layout, spacers, porting, local/remote transfers, Fences behavior: Existing native host and importer/atomic storage; R110 bounded transfer undo and non-destructive history peek before update; actual legacy fixture and complete no-loss migration/restore pending. |
+| G09 | M | PARTIAL | B04; wave1 1–3,8–12,16–20; wave2 4–7,11,17; X3/X4/X11 | Start Studio, native Taskbar/tray/clock, Explorer preferences/tabs/command bar/context menu, per-app and per-monitor rules: Existing start launcher, taskbar four edges/floating/segmented/dynamic/gestures, Explorer session, icon atlas. R111 bounded Explorer capture and batched preferences with rollback; R112 shared Start shortcut index and live pin ranking/group labels; R113 live List/Tiles/Compact and pin reordering; review only gaps; full native Start/Explorer advanced missing. |
+| G10 | M | PARTIAL | B06; S5; widgets.rainmeter-bridge | Rainmeter declarative measures/meters, images/fonts/variables; Windhawk mod-by-mod compatibility, self-contained equivalents: Existing bounded INI importer and inventory, no arbitrary injection or untrusted scripts; no full engine. |
+| G11 | M | PARTIAL | B08; SDK1/3/4; C10/C11; 100:97 | Plugin SDK negotiation/dependencies, lifecycle/update/rollback/validator/samples/event bus, cross-app Crawler/Chronologio/Appearance/Media Suite compatibility: Legacy API 1.0.0.0, single host, hash/consent present; full dependency resolver, updates/SDK and real E2E pending. |
+| G12 | M | PARTIAL | B09; X7/X8/X10; 100:1; C12 | Shared Now Playing/DSP/codec benchmark and automation, command registry, GPU/telemetry, HangTrace: Existing metadata/capture/scheduler/palette/governor; review overlap, explicit device/provider/privacy, true session identity, Media Suite fallback. |
+| G13 | M | PARTIAL | B10; X12; S3; C3/C4/C7/C8/C9/C11 | Opsis.UI 6, secondary windows/themes, sidebar, menu/dialog, onboarding/history/help, shared tokens/settings edit/effects: Existing Signature/legacy renderer and UI preview; sibling repo changes and actual surface checks pending. |
+| G14 | L | PARTIAL | B07; X13; 100:15/16/20/92/93/99; C2 | Windows update guard, originals/restore point, verified rollback provenance, dependency and ImageSharp advisory review, signing last/free if feasible: Existing guard/atomic archives; real restore and trusted provenance not certified. Inno unchanged, no forced OS writes. |
+| G15 | L | MISSING_OR_PARTIAL | X1; screensaver.creator; B04 | Real .scr creation/install /s /c /p: Existing native fullscreen scene preview only; reuse scene owner. |
+| G16 | L | MISSING_OR_PARTIAL | start.shell-replacement; explorer.advanced; B04; wave3 13–15; X6 | Full Windows Start, advanced Explorer/tabs/command bar, native notification/quick settings/volume, lock screen/Spotlight: Unsupported builds require fail-closed optional adapters. No proprietary injection or fake native claim. |
+| G17 | L | MISSING_OR_PARTIAL | theme.gallery-marketplace; X2/X5/X9; B06/B08 | Marketplace, icon pack 2.0, widget sources/design/layout and secure contributions: Existing gallery/importer and declarative designer; verify remaining catalog/SDK and package ownership. |
+| G18 | L | PARTIAL | SDK2; B08; X13 | Actual restricted out-of-process SDK2 worker, authenticated bounded IPC, cancellation and ownership: Current consent controls admission only, not Windows permission sandbox; isolated ABI negotiation still denied until implemented. |
+| G19 | L | PARTIAL | B09/B10/B12; X14/X16; W1/W2 | Realistic photo-first Weather, glass/refraction/HDR/SDR, GPU effects, scene transitions, Ancient Athens/Rome/landmarks: Preserve 2.5D high fidelity, no primitive landscape or fake HDR; actual GPU/visual QA. |
+| G20 | L | ASSET_REVIEW | B11/B12; W3/W4/W5; C5/C6 | 100/110 add-on + 200 static, 50 European capitals, Greek prefecture/island capitals, landmark scenes, Gallery & separate Inno add-on release: Separate exact pack inventories and actual rights-verified artwork. Existing Europe automation; inspect actual PR and recover original assets; no substitute/placeholders. |
+| G21 | X | ASSET_BLOCKED | B13; B09 | Exact approved Spectrum sphere/logo PNG/ICO, Intro A/V2 blue WebM + audio/generator, Christmas Spectrum 60s, Water Ripples, animated/static, Steel Oval Rails: Original bytes not verified; preserve approved names/provenance, do not fabricate replacement; review actual Library/PR payload. |
+| G22 | L | QA_ONLY | B01/B14; C1/C3/C5/C6; Q1/Q2; 100 archived_qa | All exact-SHA cumulative CI, real Windows 11/GPU/mixed DPI, install/upgrade/uninstall, all controls/plugins/CPU RAM stress: Prior R80 evidence only; R81 audit state separate. No per-pass CI, no claim of latest pass. |
+| G23 | X | RELEASE_GATE | B14; Q3; C2/C8/C10 | Final single canonical source, installers, add-on release, links, version/Help/MIT/History/splash, signing last, sibling compatibility: Only after final validation; no main merge/release now. |
+
+Οι 12 ενεργές αρχικές απαιτήσεις παρακάτω είναι υποσύνολο, όχι όλο το roadmap. Η παλαιότερη αναλυτική τεκμηρίωση διατηρείται ως ιστορικό/κριτήρια αποδοχής. Τα G IDs είναι ομάδες εργασίας, όχι αριθμός μεμονωμένων λειτουργιών. Δεν πιστοποιείται η πληρότητα όλων των ιστορικών μη διαθέσιμων αρχείων.
+
+## ΜΟΝΙΜΟΣ ΚΑΝΟΝΑΣ ΑΝΑΠΤΥΞΗΣ — NO DUPLICATE OWNERS (R96)
+
+**Εντολή χρήστη: πριν από κάθε pass, διασταύρωση με τον πραγματικό ενιαίο source. Απαλοιφή διπλού ή αλληλοεπικαλυπτόμενου κώδικα που προκαλεί προβλήματα.** Ισχύει για P0–P3, διορθώσεις, plugins, installers και handoffs.
+
+1. Πριν από αλλαγή: εντοπισμός υπάρχουσας λειτουργίας με αναζήτηση ονομάτων/συνωνύμων, ανάγνωση πραγματικών method bodies, call sites, UI events, settings, timers/hooks, lifecycle, build inclusion και συμβατών plugin contracts. Σύγκριση με baseline 2.8 και σωρευτικό SHA, όχι μόνο με παλαιό roadmap.
+2. Για κάθε απαίτηση καταγράφονται ID, υπάρχων owner, διαδρομή αρχείου/κλήσης, πραγματικό κενό και κατάσταση: υλοποιημένο/μερικό/ανύπαρκτο/απαιτεί δοκιμή. Υλοποιημένο αλλά αδοκίμαστο δεν επανυλοποιείται.
+3. Μία δυνατότητα — ένας υπεύθυνος μηχανισμός ανά side effect. Πολλαπλές προσβάσεις UI είναι επιτρεπτές αλλά καλούν τον ίδιο owner. Αξιοποίηση OpsisModCore, OpsisFeatureSwitcher, RuntimeSessionPolicy και υφιστάμενων υπηρεσιών αντί για δεύτερο πυρήνα, stores ή timers χωρίς λόγο.
+4. Για πραγματικό overlap: απογραφή όλων των callers, έλεγχος συμβατότητας/ρυθμίσεων/ownership, ενοποίηση ή κατάργηση του πλεονάζοντος μονοπατιού. Μην αφαιρείς ξεχωριστές λειτουργίες, συμβατό ABI 1.0.0.0, intentional adapters/fallbacks, recovery paths, δεδομένα ή εγκατεστημένα plugins μόνο λόγω ομοιότητας. Διαφορετικές ανεξάρτητες λειτουργίες επιτρέπεται να τρέχουν ταυτόχρονα.
+5. Έλεγχος RAM/CPU: κοινή δειγματοληψία όπου δικαιολογείται, demand admission, καθαρισμός timers/hooks/subscriptions, bounded state, καμία κρυφή ενεργοποίηση από άνοιγμα σελίδας. Για σύγκρουση στον ίδιο πόρο ορίζεται ρητός owner/priority, όχι συνεχής αλληλοαναίρεση.
+6. Αποθήκευση κανόνα, ledger με τα ενεργά IDs και ιστορικό/QA για τα υπόλοιπα (100 μοναδικά συνολικά) και B01–B14, ακριβές SHA, τι αφαιρέθηκε/ενοποιήθηκε και τι μένει στο ίδιο canonical MD/JSON. Καμία δήλωση ολοκλήρωσης χωρίς τεκμήρια. Η τελική μεταγλώττιση, GitVM/Windows runtime, installer και stress tests γίνονται συγκεντρωτικά μετά τις υλοποιήσεις P0–P3, όπως έχει ζητηθεί.
+
+Base: latest unified capability/DeskFlip PR #16, 96bd979a03b736c8d879add9e8af888295196e2f.
+
+Selected non-overlapping changes, with all incoming commit references preserved in SOURCE-CONSOLIDATION.json. Conflicting files are not overwritten. This is a review branch, not a final release. User-side R20 source and original 110-wallpaper installer were not recoverable from Library bytes; preserve them. Existing 100/110 pack and Ancient Athens/Greek scenes must not be overwritten. Ancient Rome final art remains unverified. Keep only one released source ZIP after reconciliation, not earlier generated archives.
+
+
+## ΕΝΕΡΓΕΣ ΑΡΧΙΚΕΣ 100 ΑΠΑΙΤΗΣΕΙΣ — R101 (υποσύνολο του ενιαίου roadmap)
+
+R101 easy-to-hard global work: fixed folder restore hash acceptance for null pending/last values and made journal constructor explicit; native media and notification widgets use current presentation monitor IDs, guard async data reads and clear on setting/move/visibility changes, unsubscribe on disposal; no new background timer. #40 remains partial until other paths reviewed. Added on-demand local/network drag path tooltip on target entry before drop, existing pre-write confirmation retained, dispose on close; #60 source-present -> QA. Source only, no runtime/compiler tests. 12 original active /88 archived, 23 global packages retained. Actual OLE tooltip visibility, privacy UI transitions, and folder restore require Windows tests. No release.
+
+| ID | Απαίτηση | Πραγματικό υπόλοιπο |
+|---|---|---|
+| 1 | Δείκτης CPU ανά λειτουργία, με ξεχωριστή ένδειξη για τις διεργασίες WebView2. | Describe medianHostCpuCorePercent/medianWebViewCpuCorePercent; no per-feature exclusive attribution |
+| 9 | Πάγωμα του τελευταίου καρέ σε απομακρυσμένη συνεδρία με δυνατότητα εξαίρεσης. | remote pause state; verify last-frame freeze and override R99 preserves loaded still image on pause; exact retained last-frame screenshot for arbitrary pages missing. |
+| 14 | Εμφάνιση εκδότη και κατάστασης υπογραφής στο παράθυρο εγκατάστασης πρόσθετου. | AskPluginApproval shows publisher and signature; not proven in a separate package installer window. Reuse approval metadata; verify actual installation UI. |
+| 16 | Επαναφορά προηγούμενης έκδοσης αν το νέο προφίλ αποτύχει να ανοίξει. | failed recovery cannot modify live settings; real rollback test pending |
+| 24 | Ταυτόχρονη προεπισκόπηση χαραυγής, μεσημεριού και νύχτας. | three graded panel render path; verify actual scene rather than illustration |
+| 38 | Διαφορετική πυκνότητα πληροφοριών σε κατακόρυφη δευτερεύουσα οθόνη. | Inspected widget/setting/UI paths; no distinct portrait information-density policy located. Do not equate crop focus or Code & Docs template with density. |
+| 40 | Εξαίρεση οθόνης παρουσίασης από προσωπικές ειδοποιήσεις και στοιχεία πολυμέσων. | R57 privacy check before audio allocation; verify all notifications and metadata R101 adds native media/notification widget presentation guards before and after async reads, clears private data on settings save/location/visibility, detaches subscription on dispose; audit all remaining widget/plugin/third-party paths. Windows OS/third-party notifications outside Opsis control. |
+| 41 | Προεπισκόπηση ζώνης με το πληκτρολόγιο πριν από τη μετακίνηση. | preview keyboard arrows/home/end; verify window move preview |
+| 50 | Προεπισκόπηση των παραθύρων που θα μετακινηθούν όταν αλλάξει προφίλ. | WorkspaceProfile holds settings, wallpaper, widgets and monitors; timed workspace preview and AutoTile preview separate. No pre-application list of app windows affected by profile found. Establish actual window-placement owner before implementing. |
+| 83 | Ελάχιστη αντίθεση κειμένου κατά την επιλογή προσαρμοσμένου χρώματος. | Existing contrast algorithm Readable default 4.5:1 and preview use; no comprehensive custom-color picker enforcement verified. Reuse utility. |
+| 90 | Επεξήγηση του λόγου που ένα κουμπί είναι ανενεργό μέσα στην ίδια σελίδα. | WireDisabledActionReasons creates in-page explanation for disabled buttons; generic fallback and some precise per-action reasons, no complete reason coverage. R99 removes arbitrary 12-button cutoff for visible disabled actions; exact per-action reasons remain partial. |
+| 95 | Θεματική βοήθεια από κάθε κουμπί με F1. | R48 F1 route; per-control topic coverage not established |
+
+**Εκτός ενεργού roadmap:** 88 απαιτήσεις, στο `feature_audit.archived_qa`.
+
+## Consolidation summary
+
+| branch | copied | already same | overlaps | proposed deletions retained |
+|---|---:|---:|---:|---:|
+| appearance | 78 | 0 | 0 | 0 |
+| desktop-materials | 5 | 0 | 3 | 0 |
+| europe-R26 | 41 | 14 | 17 | 0 |
+| europe-R25 | 1 | 0 | 0 | 0 |
+| crawler-bridge | 1 | 0 | 4 | 0 |
+| main-2.8-followup | 3 | 10 | 24 | 0 |
+
+Legacy add-on handoff: 3 reference files. Its legacy code is documentation only; the active installer source is R26 and the real original add-on installer is missing.
+
+## Available build artifacts (not a release)
+
+- R26 installer: https://github.com/gs-applabs/Opsis/actions/runs/45744541834/artifacts/15082443211
+- R26 compatible host: https://github.com/gs-applabs/Opsis/actions/runs/45744541834/artifacts/15082223673
+- Photo masters/review layers: R22 15024050313, R23 15023840456, R25 15022663892. Keep newest revision per ID. Do not include rejected synthetic R7/R8/R10 or duplicate raw download batches in new release.
+
+## Outstanding gates
+
+Reconcile every overlapping code file and unrelated-history feature, compare against latest local integrated R20, verify original 110-wallpaper package, complete real-photo mask/geography/rights and remaining London/Podgorica, include Dublin R16 and confirm Ancient Rome. Re-run full Windows build, installer, UI, WebView2, plugin compatibility, security and performance. No final installer until these gates are met. Main is untouched.
+
+## Automated three-way result
+
+Cleanly reconciled: 14. Unresolved: 34.
+
+- desktop-materials: .github/workflows/windows-audit.yml — workflow edits require connector review and workflows permission
+- europe-R26: Opsis.csproj — Git three-way conflict
+- europe-R26: src/Services/OpsisTaskbarDesigner.cs — Git three-way conflict
+- europe-R26: src/UI/MainWindow.WallpaperGallery.cs — Git three-way conflict
+- europe-R26: src/UI/MainWindow.cs — Git three-way conflict
+- europe-R26: src/UI/ThemeManager.cs — Git three-way conflict
+- europe-R26: src/Widgets/DeskFlipEngine.cs — Git three-way conflict
+- europe-R26: src/Widgets/DesktopLauncher.cs — Git three-way conflict
+- europe-R26: src/Widgets/ReplacementTaskbar.cs — Git three-way conflict
+- europe-R26: src/Widgets/wallpaper/index.html — Git three-way conflict
+- europe-R26: src/Widgets/wallpaper/weather.js — Git three-way conflict
+- europe-R26: tests/Opsis.ExperienceSmoke/Program.cs — Git three-way conflict
+- europe-R26: src/Services/WallpaperGalleryCatalog.cs — add/add or missing common base
+- crawler-bridge: .github/workflows/plugin-compatibility.yml — workflow edits require connector review and workflows permission
+- crawler-bridge: Opsis.csproj — Git three-way conflict
+- main-2.8-followup: .github/workflows/windows-audit.yml — workflow edits require connector review and workflows permission
+- main-2.8-followup: Opsis.csproj — do not downgrade RC; manually port relevant changes
+- main-2.8-followup: Version.props — do not downgrade RC; manually port relevant changes
+- main-2.8-followup: locales/ar-SA.json — Git three-way conflict
+- main-2.8-followup: locales/de-DE.json — Git three-way conflict
+- main-2.8-followup: locales/el-GR.json — Git three-way conflict
+- main-2.8-followup: locales/en-US.json — Git three-way conflict
+- main-2.8-followup: locales/es-ES.json — Git three-way conflict
+- main-2.8-followup: locales/fr-FR.json — Git three-way conflict
+- main-2.8-followup: locales/hi-IN.json — Git three-way conflict
+- main-2.8-followup: locales/it-IT.json — Git three-way conflict
+- main-2.8-followup: locales/ja-JP.json — Git three-way conflict
+- main-2.8-followup: locales/ko-KR.json — Git three-way conflict
+- main-2.8-followup: locales/pt-PT.json — Git three-way conflict
+- main-2.8-followup: locales/ru-RU.json — Git three-way conflict
+- main-2.8-followup: locales/tr-TR.json — Git three-way conflict
+- main-2.8-followup: locales/zh-CN.json — Git three-way conflict
+- main-2.8-followup: src/Widgets/wallpaper/index.html — Git three-way conflict
+- main-2.8-followup: tests/WeatherInfoTone.test.cjs — add/add or missing common base
+
+## R28 targeted reconciliation
+
+Excluded documentation C# examples from application compilation (duplicate Gallery type). Ported R26 European photo discovery into current paginated Gallery, explicit preview labels and selection state. Ported mask handling into current native renderer, preserving existing photograph-ready logic. Retained current Glass Signature deduplication in WallpaperGalleryCatalog. Remaining conflict records: 31. Windows tests pending.
+
+## R29 reconciliation
+
+All 14 locale files retain their existing values and now include the missing localized VersionNotes.2.8.0.2511 entry. Version.props declares 3.0.0.3200 for the integrated RC, not a production release. The JSON ledger records these 15 resolutions; 16 conflict records remain. Windows build and installer verification are pending.
+
+## R30 reconciliation
+
+Ported opt-in Signature Composition project reference, native DLL staging and prerequisite checks while preserving default bundled Opsis.UI, SkiaSharp dependencies, .NET 11 and existing host exclusion globs. Three project-file overlap records resolved; 13 remain. Windows compile and optional Signature build are not yet verified. WeatherInfoTone overlap deliberately remains open: incoming automatic dark-text behavior conflicts with the user's fixed-white desktop text requirement; reconcile HTML and regression tests together.
+
+## R31 reconciliation
+
+Retained fixed-white weather text in plain and Signature card layouts; legacy adaptive black text is intentionally superseded. R26 additions already present except the obsolete contrast sampling guard. Added regression assertions for both layouts. Existing StartStudioPreferences.StartButtonStyle and OpsisStartButtonArt supersede the proposed duplicate StartGlassIcon boolean. Four records resolved by policy/source comparison; nine remain. Runtime tests pending. ReplacementTaskbar styling and animation overlap remains open.
+
+## R32 reconciliation
+
+Ported SignatureGlass named palette and dark-intensity guard; retained accent settings and traced repaint. Integrated Launcher all-term search, high-contrast field colors, Signature shortcut styling and branded Start header while preserving power actions, Quick Look and shortcut diagnostics. Two conflict records resolved; seven remain. Windows compile and UI tests pending.
+
+## R33–R34 reliability and navigation
+
+R33 adds guarded UI-thread shutdown, per-stage exception isolation and diagnostics, stops only started plugins, and routes version recovery through the tray exit path. A hung synchronous stop remains a release blocker. R34 aligns classic navigation ordering and Studio groups (Appearance, Desktop, Media, System, Add-ons); preserves shortcuts and About last. About separates host, plugins, family, dependencies and consolidated guidance. Pending: interactive Windows control checks, hung-stop reproduction and bounded recovery design, per-plugin cards, intra-page duplicate audit, seven unresolved source overlaps and Windows build. No release certification.
+
+## R35–R36 authoritative roadmap amendment (release 3.0.0.3200)
+
+R35 implemented individual About plugin cards and opt-in shutdown HangTrace. Seven source overlaps remain; no Windows certification yet.
+
+### MP2A–MP2E: native DeskContainers migration and legacy retirement (P0)
+- MP2A inventory legacy WPF bridge, native host, settings, installer assets, dependencies, commands and migration paths. Preserve existing user data and recovery backups.
+- MP2B fix native inconsistencies: icon ownership and positions, drag/drop, resize, snapping, z-order, Explorer restarts, DPI 100–200%, monitor disconnect/reconnect, folder portals, notes, hidden icons restoration, keyboard accessibility, theme consistency, idle CPU/GPU/RAM, disk writes and shutdown.
+- MP2C migrate legacy configuration with versioned, idempotent conversion, dry run, atomic backup, validation and rollback. Never run both container engines simultaneously; native owns desktop icon management after successful migration.
+- MP2D release gate: Windows 10/11 supported builds, clean install and legacy upgrade, 100 repeated create/move/resize/delete cycles using disposable fixtures, 20 start/exit cycles, Explorer restart, sleep/resume, monitor/DPI change, failure injection, 24-hour soak with no unexplained resource growth, no lost files or icons, no unbounded exit. Benchmark against a licensed Stardock Fences installation if available; do not claim parity without evidence.
+- MP2E remove legacy implementation, obsolete bridge/dependencies, old UI toggles and installer payload only after MP2D passes and migration/rollback verified. Keep legacy data importer and backups, not a second live engine. Retire before production 3.0.0.3200; no arbitrary calendar deadline. If gate fails, defer removal and block final release.
+
+### MP4/MP6/MP7: unified widgets and provider routing (P1; compatibility gate P0)
+- Calendar: prefer Chronologio compatible enabled provider for events, reminders and calendar data; preserve built-in offline calendar fallback. News: prefer compatible enabled Crawler provider, cached/offline fallback to existing Opsis source, no duplicate feed polling or notifications. Existing PluginHost.FindWidgetReplacing selects first started provider; replace ambiguous ordering with deterministic per-capability selection, explicit preference, capability/ABI check, health and permissions. Do not equate app installation with provider readiness.
+- Common OpsisUI widget shell: typography, spacing, Glass/Light/Dark/high contrast, DPI, sizing, settings, loading/error/empty states, accessibility and navigation. Provider supplies typed data and actions where supported; legacy widget adapter only during transition. Keep user widget placement and settings on provider switch. Single scheduler/cache per feed, bounded refresh and cancellation.
+- Media Suite: audit actual capabilities before reuse (decode/playback, audio spectrum, equalizer, visualization, GPU acceleration, metadata, codecs). Share a compatible engine/library or versioned IPC provider only where useful; wallpaper rendering stays Opsis-owned, Media Suite owns its player UI. Standalone Opsis must retain a functional local fallback for supported wallpaper/media features. No requirement to install Media Suite for basic wallpapers.
+- Capability authority: one owner per exclusive resource (system-wide audio effects, shared capture stream, wallpaper/desktop host, desktop icon management, hotkeys where exclusive). Prefer user-selected healthy compatible provider; Auto defaults to Media Suite for its supported advanced media/audio services, Opsis native for desktop/wallpaper/container orchestration, Chronologio calendar, Crawler news. Independent playback sessions may coexist only when they do not contend for exclusive resources. Never disable a separate application's ordinary independent playback.
+- Use explicit capabilities, version/ABI handshake, permission checks, session-scoped leases/mutex or authenticated local IPC with heartbeat and release; acquire before activation, stop old owner and confirm release before starting new owner. No simultaneous fallback while ownership uncertain. Crash/disconnect recovery must validate lease and restore safe Windows state, with bounded retries and visible status. Avoid raw DLL injection, duplicate global hooks, duplicate audio effects and competing settings writes. Avoid loading incompatible third-party DLLs directly.
+- UI shows active owner, installed/compatible/healthy status, fallback reason and user preference (Auto/Opsis/provider). Plugin install/uninstall/disable/restart must be safe and reversible. Test host alone, each provider alone, both installed, versions mismatch, crash/hang, upgrade/uninstall, sleep/resume, concurrent launch, and Windows recovery; capture CPU/GPU/RAM/disk metrics and verify single ownership.
+- MP3 functional button audit and MP9 final certification must include these scenarios. No production release until P0 gates pass.
+
+### Revised pass order
+MP1 finish source reconciliation; MP2 stability/exit and native Containers retirement gates; MP3 functional control audit; MP4 navigation and duplicate settings; MP5 Windows customization; MP6 visual consistency/About/widgets; MP7 capability broker and cross-app provider integrations (design starts during MP2); MP8 wallpaper/media integration and assets; MP9 Windows build, installer, regression and compatibility certification. Existing work may overlap, but release gates are mandatory. Keep one cumulative source and this history; do not delete recovery sources prematurely.
+
+## R37 — coordinated Media Suite 3.0 architecture decision
+
+Source reviewed: gs-applabs/OpsisMediaSuite active branch feat/photo-tools-fxsound-coexistence, docs/P0-PASS-1.md at a4bd3691ec151c783b30133ff72d8453a54b0cc4 and updated 8b11d8f55a82d776335c94a5117fe2c1820a1ed6 (MP17D.1). Also reviewed master WAVEFRAME_ROADMAP.md, docs/MEDIA-SUITE.md, MPP-MIGRATION-LEDGER.md, QA checklist and plugin README. The older master roadmap is not authoritative for 3.0. The released bridge is launcher-only, not an engine API.
+
+Decisions superseding R36 where necessary:
+- Adopt the Media Suite native C++ DSP as the canonical shared source, not a second independently developed Opsis DSP. Build a versioned redistributable component only after ABI, licensing, integrity, parity and performance verification. Standalone Opsis may bundle the same approved component; installation of Media Suite is not required. No runtime loading of arbitrary DLLs.
+- MP17D.1 currently provides experimental developer-only offline PCM conversion (30 s mono/stereo, 44.1–96 kHz, bounded process/IPC, exactly one effect route, no automatic fallback on failure). This is NOT a packaged or live DSP provider. MP17C.3 multichannel library support does not imply multichannel converter support. No production activation until Media Suite MP17D/E and MP19 gates relevant to that capability pass.
+- Keep existing Opsis desktop and wallpaper host/rendering. Evaluate reusable playback session abstractions and separately packaged native LibVLC, DirectShow/LAV and Media Foundation components only if they improve actual wallpaper reliability or measured CPU/GPU cost. Chromium/WebView2 remains local fallback; never launch the full Electron application for routine wallpaper playback. DirectShow filter identity/consent, native child lifecycle, hardware decode, cross-process presentation, license and real Windows display gates must pass. No automatic global codec registration.
+- Reuse shared visualizer algorithms/presets via compatible lightweight modules, one shared spectrum source when feasible, no duplicate capture for same purpose; keep independent ordinary playback sessions. Reuse photo processing for optional wallpaper preparation and FFmpeg conversion via bounded jobs, not as permanent background services. No import of unrelated subtitle/media-library features into Opsis core.
+- System-wide audio: do not confuse Web Audio per-stream DSP, WASAPI loopback capture, Equalizer APO export, native PCM library and a certified system APO. Current APO deployment blocked; WASAPI hardware render test skipped on CI without default device. Do not change device routing, install unsigned drivers, disable Windows security, or emulate transparent processing by same-endpoint capture/replay. Existing working Opsis audio behavior remains until validated migration; expose unavailable advanced modes honestly.
+- Capability Broker must arbitrate exclusive resources, not impose one global playback process. Prefer certified Media Suite provider for its own media processing and supported advanced capabilities only; local fallback remains available if no compatible provider and ownership is released. Explicit one-route DSP per signal, external FxSound/APO coexistence with bypass policy, user consent, no accidental double processing. Device/provider readiness must be proven, not inferred from installed executable. Fail closed on ambiguous ownership.
+- Cross-project contract: define capability identifiers, version ranges, provider health, scoped commands, session lifetimes, deterministic selection, cancellation, bounded timeout, leases and recovery. No second preset store; one canonical schema with migrations. Common OpsisUI6 design tokens, separate host-specific controls.
+- Align Opsis MP7/MP8 with Media Suite MP17D/E (native integration), MP18 (UI/library), MP19 (certification), MP20 (release). Opsis MP2/MP3/MP4/MP5/MP6 and legacy Containers retirement proceed independently; optional media capabilities cannot block basic standalone wallpaper playback. Do not mark the shared engine implemented merely because the roadmap is updated.
+- Integration tests: both apps alone and together, same and different ABI, disabled/uninstalled provider, concurrent launch/exit, provider crash/hang, repeated playback and conversion, resource release, device changes, sleep/resume, CPU/GPU/RAM/IO measurements, audio bypass and no doubled effects, real Windows hardware evidence. No final release certification in R37.
+
+Keep existing R36 native Containers and Chronologio/Crawler widget requirements unchanged. One source history, no duplicate roadmap archive.
+
+## R38 — MP2A/B native Containers inventory and recovery fixes
+
+AppSettings identifies native ContainerHost as default since 2.6.0; comments in ContainerHost claiming legacy WPF is still live were obsolete. NativeMigration reads old Profiles without modifying them. Do not remove live native pipe or importer merely because they reference legacy concepts. Remaining legacy installer/dependency inventory required. Fixed DesktopIconVisibilityEngine.HideOriginals to commit recovery coordinates before moving each icon and count only successful moves (failed movement removes its recovery entry). Added duplicate active ContainerHost guard and repeated Dispose guard. These are source fixes, not Windows-tested guarantees. Per-icon durable saves may increase writes on large explicit drop batches; optimize with a single durable batch journal before mutation after correctness tests. NativeMigration currently saves live layout before snapshots, so failure can leave partial migration that is skipped next start; staged/verified migration and interruption tests remain P0. ContainerHost disposal can still fail or block in an intermediate service, and ItemRemoved must check remaining references before restoring shared originals. Seven integration overlaps remain. No release certification.
+
+## R39–R40 — native Containers migration, references and persistence
+
+R39 commits live migration layout after profile snapshots and blocks host startup on migration exception. Partial snapshots may still exist after failure; collision policy, retry idempotence and fault injection remain open. R40 checks stored, pending and live container/tab references before individual original restoration, retains dirty entries until service update returns successfully, and batches desktop icon recovery journal before Explorer mutations. Rechecks item names before moves and retains recovery entries on uncertain native failure. This reduces explicit drop-batch journal writes to one initial write plus at most one cleanup write; no physical SSD measurement. Save retry policy, native identity collisions, startup recovery, shutdown exceptions, legacy inventory and Windows regression tests remain open. No Windows build or release certification.
+
+## R41 — bounded native container save retries and staged disposal
+
+Timer-driven Flush failures are caught and retried at 2/4/8 seconds, then pending edits remain in memory until a subsequent user edit or exit. Direct Flush still propagates exceptions. Disposed guard blocks new HostApi calls and queued display/sync callbacks. Shutdown stops timers, unsubscribes events, cancels organization, restores icons, attempts pending layout/history save, closes/disposes windows and dispatcher before pipe disposal. Each stage logs exceptions and optional HangTrace markers. This isolates exceptions, not indefinitely blocked synchronous calls; in-flight IPC and actual PipeServer disposal still need runtime validation. Persistent disk failures at process exit may still lose unsaved changes; explicit user-visible recovery and tests remain required. No legacy deletion, Windows compile or release certification.
+
+## R42 — DeskFlip overlap resolution
+
+Retained existing asynchronous window snapshot capture gate, persisted Flip 3D / Thumbnail grid / Compact list choices and mouse/keyboard input. Ported high contrast list mode/system colors, accessibility name, reduced motion using OpsisMotion.Enabled, valid HWND check before activation, and desktop capture restricted to Flip 3D. One source overlap resolved in the JSON ledger; six remain (42/48 accounted for). Windows compile, high contrast and actual UI rendering are not verified. IPC implementation discovery via code search did not expose PipeServer source; no claim that the tray exit deadlock is resolved. Container persistence recovery remains open.
+
+## R43 — independent source audit added to every Mega Pass
+
+User requires proactive discovery beyond known conversation backlog. Audit each subsystem for correctness, resource ownership/lifetime, synchronization, UI blocking, native handles, idle polling, CPU/GPU/RAM/disk, exception/recovery, security, accessibility, compatibility and functional controls. Each finding must have source location, priority, change or reason deferred, and evidence; static inspection is not runtime certification. Prioritize P0 data loss, hangs, crashes and unsafe native changes; P1 measurable resource waste and functional inconsistencies. Continue existing MP1–MP9 gates without counting newly discovered items as completed features.
+
+R43: ContainerHost retains dirty entries when windows close due to temporary hiding (actual deletion still removes entries), isolates rule/z-order/history timer exceptions, guards queued look updates during disposal, and disposes all process wrappers even if enumeration/name lookup fails. Hidden-window model reconciliation and save-vs-visibility ordering need tests; persistent timer error logging needs throttling review. MediaSuiteDetector now disposes the parent registry key as well as subkey. Existing R31 weather regression test anchors checked against HTML source (not executed). R28 workflow push path filter only triggers on changes to itself, so ordinary code commits do not automatically run this workflow; workflow permissions/manual dispatch or PR CI must be arranged. No Windows build verified. Six historical overlaps remain. Continue source audit of startup, IPC, widgets, WebView2, shell, plugins, installers, resource ownership and real Windows regression checks.
+
+## R44 — ReplacementTaskbar reconciliation and automatic Windows build gate
+
+Ported R26 Signature/high contrast palette and pause-aware pulse without adding a duplicate Start icon setting. Retained per-monitor profile, segmented layout, preview and existing Start art. Added OpsisMotion guard, stable clock update, DPI-aware cache key and bounded/cycle-safe Z-order traversal (1024 handles). Source overlap ledger now 43/48, five remaining. Removed self-only path filter from unified-r28-checks.yml so subsequent pushes to the integration branch trigger Windows build and wallpaper Node tests. Actual run results not yet verified; no claim of successful Windows compilation. Existing full functional, hardware and installer gates remain required.
+
+## R45 — source audit, experience smoke reconciliation and CI expansion
+
+Reopen temporarily hidden containers using their pending model rather than persisted stale state; guard restyle timer and mutation callback during shutdown. Existing composite Rainmeter importer supersedes R26 single-meter rejection test: retained positive multi-row/persistence tests and negative executable-measure tests. Ledger 44/48; four overlaps remain. Unified CI now includes existing ExperienceSmoke project (actual Windows UI handle smoke and 5000-read settings regression), cancels superseded runs on the same ref and also triggers on PRs targeting main. No successful build result yet: commit-status query empty and workflow-run connector is PR-only. Full interactive, performance and installer certification still pending.
+
+## R46 — modular runtime / optional standalone Containers host
+
+User wants to close Opsis while keeping selected modules, particularly Containers. Current ContainerHost is in-process; PerformExit is a full cleanup followed by Application.Exit/ExitThread. Closing only MainWindow is not suspension, and skipping ContainerHost.Dispose before Application.Exit cannot preserve WinForms windows. Do not overload RequestExit (installer/updater/recovery/uninstall must always request full exit).
+
+- MP2F (P1, after MP2B/C stability, before MP9 certification): implement explicit runtime modes Full, Containers-only, and later Custom. Model module dependencies and state (Stopped/Starting/Running/Stopping/Faulted), separate reversible Stop from final Dispose; no creation of a service merely to stop it. Shared tray initially, optional secondary Containers tray in standalone mode only, no duplicate tray by default. Keep active runtime/profile preference separate from saved enabled/startup choices, so a temporary session reduction never silently disables configured modules permanently. No autostart change without consent.
+- First inventory all global event subscriptions, windows, timers, background tasks, WebView2 processes, hotkeys, audio and plugin sessions. A Containers-only mode must retain only required UI loop, ContainerHost/store, minimal theme/localization, necessary Explorer/icon recovery and container-specific hotkeys/IPC. Suspend wallpaper/other widgets/DeskStrip/taskbar/audio/automation/plugins and their dependency timers with verified stop/restart semantics. Restore shell state for stopped modules without restoring icons still owned by Containers. Preserve user data; do not claim process exited when the lightweight host is still running.
+- Tray commands: Full exit; Keep only Containers; Keep selected functions (only when each lifecycle contract is certified); Resume full Opsis. Show actual active state, resources and failure reason. If transition fails, remain in safe known state and do not claim success. Full exit available at all times. Do not enable a partial shutdown UI until actual lifecycle tests pass.
+- Optional MP7/MP8 follow-up: same executable with dedicated minimal --containers-only host mode or thin separately packaged host sharing the identical Native ContainerHost/core, never old WPF or second implementation. Prefer one process initially; isolated process option only after measured benefit. Explicit authenticated per-user/session ownership lease for desktop icon management, hotkeys, IPC and data store. Handoff flush/backup, old owner quiesce/restore and confirm release, new owner acquires and starts; abort safely on failure. No concurrent host or shared-file writes, no arbitrary command execution, no elevated daemon. Preserve single-instance rules and route existing-instance requests appropriately; full updater/uninstaller must detect and stop all hosts. Standalone installer optional later, no additional app required for Containers-only mode.
+- Tests: full -> Containers-only -> full repeatedly; settings and positions intact; Quick Hide, drag-drop, notes, portals and snapshots; no lingering wallpaper/audio/plugin processes/timers/hotkeys; Explorer restart, crash, concurrent launch, upgrade/uninstall, failed stop/start, state restoration, no second host, measured CPU/RAM/GPU/I/O. Windows CI plus interactive desktop; no invented performance targets or claims of Stardock parity.
+- R46 implemented foundation fixes only: Program isolated appdata single-instance mutex now uses SHA256 of normalized path instead of process-randomized GetHashCode; default mutex unchanged. Tray Containers settings now correctly opens DeskContainers instead of DeskZones. No modular transition or standalone host implemented yet. PR #18 draft remains unmerged; PR-triggered workflow lookup returned no runs at inspection.
+
+## R47 — modular lifecycle groundwork and hotkey audit
+
+Split seven native container hotkeys into their own lazily created HotkeyManager, independent of general DeskFlip/launcher shortcuts. Track startup-health and plugin approval one-shot timers, guard callbacks after exit begins, prevent duplicate approval timer, unsubscribe plugin navigation, explicitly dispose dock restorer and cancel pending timers during full shutdown. HotkeyManager now guards repeat disposal and registration after disposal, clears callbacks and destroys its native message window in finally, and isolates exceptions from shortcut handlers. This is groundwork, not a Containers-only runtime or independently certified restart. Actual minimal-mode inventory still needs MainWindow session restoration, AppActivity, wallpaper/WebView2, backdrop contrast, Discord presence, performance governor, appearance, widget lifetimes, shared icon ownership and other background processes. Current full-exit wallpaper and other service cleanup must be verified before selective transition. PR #18 remains draft; workflow lookup for R46 returned no runs, no successful Windows build verified. Historical ledger remains 44/48.
+
+## R48 — discoverability, onboarding and documentation acceptance gate (all GS App Labs applications)
+
+User requires every capability to be understandable and accessible in the UI, not merely present in source. Adopt as common OpsisUI6 contract across Opsis Desktop, Media Suite, Crawler, GearWin, Chronologio, ENFIA Pro and other maintained applications. This entry is a cross-product specification, not proof that other repositories were modified.
+
+- Maintain a canonical feature catalog: stable feature ID, category/page/control/deep-link, localized title, plain-language purpose, search synonyms (Greek/Greeklish/English), availability and prerequisite reason, risk/permission, default, apply/reset semantics, provider/dependency, help topic, introduced/changed version, and test evidence. Reuse it for settings search, contextual help, history and welcome tour; avoid separate contradictory lists. Every exposed user capability has an accessible route; internal-only mechanisms are classified rather than exposed as unnecessary toggles.
+- General Settings is a directory to category settings, not a second store of duplicate switches. Category pages group Basic/Advanced, descriptive headings, short actionable descriptions, explicit dependencies and disabled reasons; show preview/reset where appropriate. Search must include never-visited pages and plugin contributions without eagerly constructing their UI or starting services. Search results navigate to and highlight the exact control when feasible. Explicitly label unavailable, experimental, or planned features and avoid misleading activation.
+- Help: offline searchable and localized, F1 contextual at page/control level, numbered practical steps, expected result, requirements, undo/recovery, troubleshooting and keyboard accessibility. Link directly to relevant screen where possible. Help opens independently and does not change settings merely by reading it. User-selectable onboarding, replay welcome tour; never force a long tutorial.
+- History: single release manifest tied to compiled version and actual release date, new/changed/fixed/security/compatibility sections, clear user benefit and location of feature, links to help/settings; distinguish RC/experimental from verified release; don't invent published date. CI validates current version notes, translation coverage, feature IDs and history-to-help links. Keep application and plugin versions separate.
+- Splash/startup: retain approved Spectrum identity and intro media; instrument real startup phases (settings/recovery, compatible services, optional plugins, workspace readiness) with honest status, no simulated percentages, no fixed waits, no blocking UI merely to display animation; skip optional intro and support reduced motion, high contrast, no-audio preference. Splash concise, detailed steps in welcome/Help, no screen presented for silent background mode. Installer progress must reflect actual operations, not fake stages. Common reusable visual tokens and lifecycle hooks, not duplicate per-app engines.
+- MP3/MP4/MP6/MP7 and MP9 gate: test novice discoverability, keyboard-only navigation, F1, search from cold launch, exact link target, disabled prerequisite explanation, localized strings, DPI and accessibility, actual action and reset, upgrade history/first-run/splash, plugins present/absent. No feature marked release-complete without both functionality and discoverability tests. Track coverage numerator/denominator from audited feature catalog only, not a guessed percentage.
+- R48 implemented Opsis-specific first steps in Help (Containers, DeskFlip, Ctrl+K, F1 and History), added direct feature search/help/history actions in Settings and About, and clarified the existing late startup splash as workspace opening with useful shortcuts. Actual early startup stage instrumentation and comprehensive catalog, localized history notes, shared OpsisUI6 propagation and other app repository changes remain open. No Windows UI verification yet.
+
+## R49 — Spectrum Glass Now Playing and shared media metadata
+
+Implemented extra WinRT session metadata fields (separate album/subtitle, album artist, track number/count, genres), payload including source, track identity, reduced motion and timeline privacy. Existing title/artist, cover and timeline retained; hide metadata also hides progress and identifying fields. Canvas renderer now has a Spectrum-inspired glass orb/note with intersecting orbit highlights, translucent glass metadata panel, persistent note, title slide/fade on track change with reduced-motion fallback, and extra metadata line. Compact display may truncate; full details view is still required. No fabricated missing values. Rendering and C# build not verified.
+
+MP7/MP8 follow-up: single Now Playing broker shared by widget and wallpaper overlay, event-driven Windows GSMTC fallback with bounded reads, optional versioned/authenticated Media Suite provider for extended file/stream metadata and transport capabilities. Publish immutable snapshot with provider/session/track ID, revision, timestamps, state, elapsed/duration, title/artist/album/artwork, album artist/genre/track/disc/year/composer, codec/bitrate/sample rate/bit depth/channels only when actually reported; explicit missing fields, distinguish live/unknown duration. Prefer explicit user-selected available session, otherwise active playing session; Media Suite enhanced data only for its own matching session, never replace another app's metadata. Do not mix artwork/timeline across sessions. AUMID display-name resolution, manual source picker, pause/seek/next only if source supports; no simulated controls or forced playback, no external process injection. Test Media Suite alone/both, Spotify/browser/VLC/other GSMTC providers (only if actual session exposed), local files, streams, unsupported sources, simultaneous playback, fast changes, pause, lock/presentation and disconnect. Metadata-free fallback for unsupported players, no audio fingerprinting or extra network lookup by default. Share existing approved audio capture where appropriate; no second DSP route or global audio effect. Cache bounded artwork by identity/revision, decode safely, no repeated disk writes, no second renderer just for metadata. Add compact/expanded/ambient presets, optional artwork, detail visibility, contrast and per-monitor privacy, help and settings discovery; verify actual source compatibility before advertising. Other app repositories not changed in R49.
+
+## R50 — weather-priority music overlay and exact Spectrum asset requirement
+
+Music canvas now places itself outside the actual transformed #wxInfo bounding rectangle (clock/date/temperature/wind/city/source, normal and Signature). Preferred normalized position remains unchanged; nearest safe top/bottom/left/right position with 12px minimum clearance; hide the overlay if no safe rectangle fits. Added four geometry regression cases to existing WeatherInfoTone Node suite; CI not verified. Current implementation reads geometry before canvas changes per active frame; profile actual layout overhead and consider invalidation-based geometry caching if measurable. Animation must remain inside that same safe rectangle and never move the weather overlay.
+
+Weather location audit: manual city match, opt-in Windows device coordinates, offline naming / opt-in reverse lookup and manual coordinates converge at SetWeatherLocation, which saves city and coordinates, notifies widget, refreshes wallpaper configuration. Existing weather.js resets prior observation when coordinates or historical Athens mode changes; #wxCity uses configured name (Ancient Athens explicit label) and fixed white text. R50 adds request generation guards so earlier geocoding/device lookup cannot overwrite a later choice or reset; WeatherService now caches up to eight coordinate keys and deduplicates background refresh by key (max four concurrent), rather than one shared cache/refresh flag which could make Ancient Athens and current city contend. Actual Windows location permission, providers, offline/denied fallback, time zone and rendering tests remain required.
+
+User requires the ORIGINAL approved Spectrum sphere rolling in first, then revealing album art/title/artist/metadata, not a redesign or alternative orb. Previous conversation identifies OPSIS-3.0-Official-Logo.png/.ico, OPSIS Intro Version A V1 Spectrum Universe, OP SIS Intro V2 Blue FHD WebM (exact filename OPSIS-Intro-A-Spectrum-Universe-V2-Blue-FHD.webm), and OPSIS-3.0-Intro-Installer-Source-Patch.zip. None of those exact assets was accessible in active filesystem/Library or checked integration branch (assets/intro not found); prior names alone do not verify pixels. Do not treat R49 procedural orb as approved replacement or generate another design. Recover original bytes and generation source from approved patch/video assets, verify visually, then implement rolling reveal inside reserved safe rectangle using original sphere texture/geometry. No invented asset or claim of implemented rolling animation. Keep reduced-motion direct reveal, avoid idle animation or duplicate capture, hide sensitive metadata on presentation monitors. All five R50 commits limited to source/tests/roadmap; no Windows build or actual geolocation certification.
+
+## R51 — music placement and shared settings controls
+
+New installations use X=.5/Y=.88 (lower center); explicit reset restores this default, existing saved positions and earlier migration remain unchanged. R50 collision avoidance does not persist relocation. Music settings adds a 3x3 keyboard-accessible radio anchor grid (0/50/100%), accurate numeric position/size controls and default reset. Periodic refresh now 5s instead of 500ms, skips focused edits, bounds audio device enumeration, avoids rebuilding unchanged list and skips unchanged position writes. Shared host StyleStudioInputs styles button-appearance radio selectors, assigns missing native button accessible names, uses system rendering for previously standard buttons in High Contrast. Original approved rolling sphere still requires asset recovery.
+
+Adopt Microsoft Windows app settings/keyboard accessibility guidance (https://learn.microsoft.com/windows/apps/design/app-settings/guidelines-for-app-settings and https://learn.microsoft.com/windows/apps/design/accessibility/keyboard-accessibility): one canonical setting, grouped SettingsCards, toggles for binary state, radio/segmented choices for small sets, combos for longer lists, keyboard-visible focus, labels/descriptions, DPI and High Contrast, no hover-only critical help. Preserve semantic behavior and compatibility; do not globally replace existing controls without regression tests. Use existing Opsis.UI SettingsRow/Card/AdvancedSection and SettingsEditSession where appropriate; no parallel library. Opsis.UI branch feat/signature-glass-ui6 received additive accessibility label/description inheritance in SettingsLayout.cs (c157a4c42e47e307776821a73b274479bdc4d9e5), preserving explicitly provided consumer labels. Not yet built/deployed to host or other apps. Preserve shared DLL AssemblyVersion and update consumers together after tests. Further control audit includes wheel/keyboard commit, focus/high contrast, touch targets, responsive layout, disabled reasons, search and help. Existing R50 no-overlap tests and all Windows builds still unverified.
+
+## R52 — shared controls regression and geometry verification
+
+Added two STA accessibility regression tests in Opsis.UI feat/signature-glass-ui6 (ecb836d761ce9aea393380faec4e803f19f2664a) for inherited names/descriptions, localized updates and preserving explicit consumer overrides; Windows execution pending. Music controller validates preset, palette index and finite coordinates, skips unchanged preset/typeface/size/color writes, and normalizes nonfinite saved position. Added 10,800-case deterministic geometry sweep to existing WeatherInfoTone Node test suite. An independently transcribed copy of the exact R50 placement function was exercised with Node 22 locally: 10,800 weather cases, 8,772 visible without overlap or out-of-bounds, 2,028 hidden, no assertion failures; separate no-weather case passed. This is not a full repository or Windows/WebView2 test. CI workflow lookup for R51 returned no runs; cannot certify compilation or deployment of shared UI library. Original Spectrum artwork still unavailable; no substitute introduced. Future visual audit: shrink within safe area only if legible, focus/keyboard, 100–200% DPI, actual weather/desktop bounds, UI6 adoption across consumers.
+
+## R53 — close all recorded source overlaps and expose Signature Glass
+
+Reviewed incoming ancestor/head/current for four remaining records. Both windows-audit records differ by legacy release branch trigger: retained that trigger alongside current RC and integration branch, updated stale version-specific artifact labels to run-ID/UNRELEASED. Plugin compatibility workflow uses existing verified branch names (Crawler coordinated host branch, Chronikologio main); stages exact host UI DLL before compiling, refuses contract byte mismatches, verifies SHA256 for deployed/shared DLLs and UI file version 0.6.0.0, retains existing separate assembly/file-version validation script, real plugin host smoke, and Media Suite test job. Do not waive strict gates if actual dependencies differ; align source/ABI first. MainWindow now exposes already-supported SignatureGlass theme and existing coordinated DesktopMaterials.ApplySignature through explicit default-No confirmation; guarded glass gradient in action painter. Kept canonical AppWindowIcon rather than importing older animated mark, persisted DeskFlip selector rather than adding duplicate switcher buttons. Ledger 48/48 recorded overlaps reconciled; this is source reconciliation, NOT completion or certification of the application. Eight new OPSIS commits including this history entry. Windows CI/run artifacts still not verified, PR18 unmerged, full source/build/installer, exact Spectrum asset, modular runtime, remaining feature implementation and interactive tests still open. No changes to main, no release. 
+
+## R54 — shutdown lifecycle, wallpaper and native container startup
+
+Introduced full-process-only WallpaperHostEngine.StopForExit/CloseForExit (no creation of a new host during cleanup), guard against late activation/rebuild/refresh and schedule tick, thaw shared WebView2 process tree, stop/dispose six owned timers, display debounce, Explorer watcher, OtherAudioDetector and current/retiring windows. Preserve persisted settings. Restart existing stopped fullscreen watcher when enabling again. Preserve retiring window references across overlapping rebuilds. Tray shutdown now stops music before wallpaper host, then AppActivity and Discord presence. AppActivity.Stop removes session event and polling timer and releases its UI-thread power request; ignores queued session events after stop. ContainerHost constructor now attempts rollback via Dispose if initialization fails after service creation, and releases dispatcher if service construction fails. Checked R40 icon journal native helper signatures and R43 Sync doc variable against current source; not compilation proof. Remaining risks: wallpaper anonymous SystemEvents subscriptions and one-shot rebuild timers require further lifecycle refactoring before restartable modular mode; synchronous third-party plugin/IPC stop can still hang; constructor rollback and dirty persistence/recovery need Windows failure injection. CI lookup for R53 returned no runs; no successful build verified. 48/48 historical overlap ledger unchanged; six new OPSIS commits including this entry. No release or merge. 
+
+## R55 — deduplication gate and reusable native runtime lifecycle
+
+User explicitly requires no cycles of implementing the same work. Use this cumulative history and JSON ledger as the canonical change record. Before every future pass: identify the feature owner and existing API/implementation, check prior commits and consumers, extend or reuse that owner rather than creating duplicate services/controls, distinguish a new capability from a regression fix and from validation, and report only new verified changes. Mark implementation and validation independently. Do not reopen reconciled overlap records without concrete new evidence; the recorded 48/48 remains closed. Prioritize a passing build and functional gate over further cosmetic changes; no invented completion percentages.
+
+R55 actual changes: extract StartNativeContainers/StopNativeContainers in existing TrayApplicationContext, retaining single native store, migration and seven existing hotkeys; avoid second host creation and roll back partially registered hotkeys and host on startup error. Full runtime uses this same path, and future reduced runtime must reuse it, not copy its initialization. Stop remaining usage-alert timer on exit. Music placement now uses actual visible DOM weather rectangle rather than dependency on the wallpaper cfg lexical variable, and skips unchanged CSS geometry assignments. Add music renderer syntax check to the existing RC CI (not another workflow). Four new commits including history. CI lookup for R54 returned no runs; cannot claim Windows build, actual restartable modular mode or visual certification. Next new work: implement and test reversible module suspension without altering saved settings; investigate actual build results or local Windows runner, then certify existing capabilities before expanding them. Original Spectrum asset still unavailable; do not generate replacement.
+
+## R56 — verified source execution and branch divergence
+
+PR #18 metadata at R55: head bf0b838201a84612a3181cbc52b7595700e4d71c, base 76615c1f2661816f1645f65e87ed6223d0dcdbeb; diverged 393 commits ahead/214 behind, common ancestor 6f8b5da31a5951d9dd467d6ef1250c52f8e8176f, mergeable false, no merge SHA, PR-run lookup empty. Main's 57 changed paths since that ancestor include showcase/docs/screenshots and source. Compared ancestor/main/integration for ContainerWindow, WindowsSystemSettings, SecondaryWindowStyler and MainWindow.UniversalSearch: no unique incoming added lines or outstanding removed lines in those four (line-set check only, not a merge proof). Do not reopen the historical 48/48 ledger or wholesale overwrite main/integration. Need reconcile current main and preserve newer product documentation before merge. Local environment cannot resolve github.com and has no dotnet; no confirmed Windows CI.
+
+Executed current wallpaper-music.js (blob 534f33bb7090ba1463771df18fe65415a8332634) syntax via V8 Function constructor, and directly extracted and executed its actual placement function across the 10,800-case matrix: 8772 visible, 2028 hidden, zero boundary/overlap failures. Unlike a transcribed function, this check used the fetched exact source. No full DOM/WebView2 rendering certification.
+
+R56 changes: MediaSessionReader rejects cancelled, disposed or metadata-revision-invalidated snapshot before and after timeline read; WallpaperHostEngine replaces anonymous global subscriptions with detachable named handlers, marshals display debounce ownership to UI thread, coalesces Explorer restart bursts with one owned timer, detaches events and disposes that timer at exit. Existing shutdown and placement owners reused, no new renderer or service. Three commits including this history entry. Remaining blockers: compile/test Windows, reconcile latest main before merge, restartable modular runtime and original Spectrum artwork. No release.
+
+## R57 — alternate Windows CI providers and new privacy resource defect
+
+Added provider-neutral tools/verify-windows-rc.ps1: required SDK 11 and Node version checks, isolated app data, exact checkout SHA, JavaScript checks, Release x64 build and existing native ExperienceSmoke, stage result JSON even on failure. Existing GitHub unified RC workflow calls this same script and uploads the evidence. AppVeyor (public open source free service) configuration uses Visual Studio 2026 image, official pinned global.json SDK installation, Node 22, integration branch only; optional Azure Pipelines uses windows-2025, global.json SDK and manual trigger. No duplicated test implementation, paid provisioning, credentials or automatic release. AppVeyor/Azure service connection and a free hosted job must be authorized once; not available via connected tools, so configurations committed but neither external job actually started. See https://github.com/marketplace/appveyor and https://www.appveyor.com/docs/build-configuration/; Azure free grants require eligibility/activation (https://learn.microsoft.com/azure/devops/pipelines/licensing/concurrent-jobs). VM tests still cannot be certified. New code defect fixed independently: DesktopMusicController now evaluates presentation-monitor privacy before allocating AudioSpectrumService; previous ordering could recreate/dispose audio capture every 42ms on excluded monitor. Existing capture and StopPlayback reused. No repeated geometry tests or reopening resolved overlaps. Six OPSIS commits including this history. Next use actual build report and fix concrete failing stages.
+
+## R58 — GitHub Actions only (user directive)
+
+Supersedes R57 external-provider plan: removed appveyor.yml and azure-pipelines.yml from integration. Keep canonical verify-windows-rc.ps1 for GitHub Actions only. Fast unified RC workflow uses windows-2025, global.json SDK, Node 22, no checkout credential persistence, existing single concurrency group. Full installer/UI audit remains manually dispatchable on integration via existing windows-audit.yml (present on main); retains legacy branch triggers, avoids a second heavy Windows job on every integration push, uses same SDK pin and Node 22. No external VM provisioning, no new CI provider. Fixed smoke test which previously mislabeled implemented scene-composer rejection as planned-module rejection: now checks actual planned Start replacement, validates Weather prerequisite both absent/present, and Safe Mode rejection independently. Moved hotkey conflict summary after native container registration to include all seven shortcuts. Eight OPSIS commits including this entry. No Windows run evidence available; connector exposes PR-triggered run lookup and rerun by known run/job ID, not manual dispatch or push-run listing. Public API lookup did not return results. Manual workflow URL https://github.com/gs-applabs/Opsis/actions/workflows/windows-audit.yml (select integration/opsis-unified-source-r27). No release, no main merge. 
+
+## R59–R62 — verified Windows milestones and resource stability gate
+
+R59: dedicated CI-only PR #20 uses baseline ci/rc-validation-base (never merge it), exact source checkout; no changes to main. Fixed PowerShell checkout/command resolution and CS0234 WinForms enum ambiguity. Help/history search now cycles matches, restores 2.8 release entries, and records upgrade acknowledgement after display. Opsis.UI custom advanced titles preserved across language change. R60: run 46000086098 on 9317f6906e4c8b5b4c44e6286351ee6b3a72e472 passed 173 native assertions and 11 JS tests, 0 compiler errors / 13 warnings; UI6 run 45999961497 passed 234/234 and assembly identity gate. R61: full audit run 46001056607 compiled installer and archive but stopped on four stale Node assertions; updated tests for exact 3.0 identity, delegated plugin ABI script, contract 1.0.0.0 and audited artifact naming, and all Node tests now run before fast CI builds. 
+R61 source 796bc044dbf16a50493ace6d467a304b19e7eb33: run 46002179012 passed all 57 JS tests plus build/native smoke. Full Windows audit 46002178817 succeeded, including published selftest and actual UI/resource audit; unreleased installer/source artifact 15199042412 and audit evidence 15198024782. These artifacts are tied to that SHA, not latest R62. Plugin workflow 46002178819: Crawler Core 630/630 and plugin 48/48, Chronikologio Core 202/202 and plugin 71/73. Two failures: DayHeader SearchBar overlaps Greek/Cypriot date at 900x620 in light/dark, and Day panel uses light background in dark theme. Real dual-plugin load gate not reached. Media Suite Electron job passed for default checkout, not certification of its separate native 3.0 development branch. UI6 DLL still needs coordinated host/consumer staging.
+R62 (user resource directive): compared Media Suite's MP16 bounded work, no-op writes, frame caps and on-demand sampling; MP17 bounded DSP buffers and single worker ownership. Adapt to existing Opsis owners, no new continuous collector or duplicate DSP. WebView2 WaitAsync timeout does not cancel native script; retain actual in-flight render and clear task, reject new frames while unresolved, suppress FFT snapshot allocation when renderer cannot accept frame, cache monitor ID at existing 1s topology refresh; reset stale artwork on invalid renderer result. A permanently stalled renderer remains fail-closed until completion/recovery; test actual renderer failure and recovery before release. Existing UiResourceAudit now prunes dead WebView2 PID counters, adds before/after idle medians (host+browser CPU/private bytes), settled and bounded soak summaries, logs evidence. Full audit requires 2 minutes tray soak and 4 samples; 120-minute optional local audit cap, not proof of no leaks. No forced GC, working-set trimming, repeated logging to SSD or artificial CPU suspension to hide growth. Need baseline/candidate measurements and calibrated budgets for private bytes, managed heap, GDI/USER/handles, WebView2 child processes, CPU/GPU, disk writes, frame latency, work queues. Follow with 20 start/exit and 100 container cycles, 1h GitHub soak and 24h on suitable real Windows runner/machine (ordinary hosted GitHub job cannot certify 24h continuous). No final certification until sustained growth resolved. New R62 tests pending; preserve earlier successful artifact. Keep one cumulative source, no main merge/release.
+
+## R63 — adaptive music cadence and confirmed R62 build
+
+R62 exact SHA 905637dbc7beb3425ba663044b663b1d0a9c7184: fast Windows RC run 46003099304 succeeded. Audit 46003099460 had built installer/source and passed isolated selftests/weather checks, with UI/resource audit still running at inspection. Plugin run 46003099327 passed source consistency and shared contract staging; actual plugin tests/load and Media Suite tests not yet complete at inspection. PR18 remains draft, mergeable false; PR20 CI-only, never merge.
+
+R63 changes existing DesktopMusicController timer only: 42ms visible and ready, 100ms renderer backpressure, 250ms idle, 500ms suspended/locked/excluded or missing display. Explicit preview restores active cadence; repeated pause and already-default palette reset avoid redundant operations. No new scheduler, renderer, capture service or storage. Existing native ExperienceSmoke now asserts all four cadence states. The intervals are policy targets, not measured CPU reductions, and actual endpoint capture while enabled/idle still requires profiling. Commits 248dac188d7915b2e6294724f0240596a9aa9c96, d0049e7b3a96a0957cc5698248e5769661560c2e, 7b3ea4239a440d3f5bb72ef46b8a5a6a753ebc80. New R63 Windows test not yet certified. Keep prior successful artifacts, no main merge or release; continue MP2 recovery, functional UI, real provider compatibility and resource soak.
+
+## R64 — bounded container UI notifications and host I/O evidence
+
+R63 triggered Windows runs 46003830359, 46003829933 and 46003829999; queued at inspection. R62 full audit was cancelled after installer/selftests succeeded; Electron integration passed, native plugin host still pending. Avoid successive small updates that supersede audits.
+
+ContainerHost coalesces service mutation, theme and monitor notifications in one pending UI callback using an atomic flag mask. Named event unsubscribed at shutdown; pending flags cleared. Focus command resolves dictionary lookup and return value on UI thread. Z-order work skips empty/hidden collections. No separate scheduler or containers owner. Still need sustained mutation bursts, actual Windows restart/shutdown, pipe timeout and migration/recovery tests.
+
+Existing UiResourceAudit records host process I/O write bytes and operation counts via GetProcessIoCounters, nullable deltas and tray soak evidence. These are aggregate process writes, not SSD physical writes; browser I/O excluded. No new runtime poller or ongoing disk logging. Windows compile and resource tests pending. No main merge or release; preserve previous successful artifacts and single source branch.
+
+## R65 — user-selected runtime, first demand-driven lifecycle pass
+
+R64 fast Windows run 46004180618 failed at the R63 ExperienceSmoke compile (CS0122 internal DesktopMusicController access), after JS tests. Corrected by SDK-generated InternalsVisibleTo for the actual Opsis.ExperienceSmoke assembly. No production API made public.
+
+User directive: runtime activation only for selected capabilities and required dependencies, not all available modules. Existing appearance services already conditionally start their own timers/hooks, and music starts its tick only when enabled. Gaps confirmed in startup path: docking restorer and usage alert timers, backdrop contrast polling and virtual workspace polling.
+
+R65 fixes: saved settings notify existing tray lifecycle; coalesced UI dispatch reconciles dock restore and usage alert service independently, no timer while disabled, safe mode holds both. Transparent widget backdrop polling starts only for visible host widgets with auto contrast enabled; stops on last close/hide or disabling option, no permanent polling at idle. Virtual workspace polling runs only for saved mappings or visible settings observer, stops on last consumer, and fallback-only configuration does not automatically reapply wallpaper in an otherwise unused engine. Existing owner APIs preserved; no second core/scheduler. Added regression assertions for independent demand, safe mode, backdrop and workspace policy, and fixed R63 test accessibility. Need real Windows compile and live activation/deactivation tests, page cache/visibility verification, plus remaining audit of AppActivity, wallpaper host, desktop menu IPC, global hooks and plugin enable state. No blanket claims of zero disabled-module cost. Settings defaults and existing user profiles preserved. No release or merge.
+
+## R66 — demand-driven wallpaper renderer and owned scene resources
+
+R65 exact Windows RC run 46005068965 succeeded: 57/57 Node tests and 179 native smoke assertions; R64 test visibility regression resolved. Extended audit and plugin compatibility still running at inspection.
+
+R66 retains one existing WallpaperHostEngine. When the last wallpaper/weather/music scene consumer is disabled, dispose the renderer windows, scene-specific watchers and timers, thaw shared WebView2, clear retained windows, detach Explorer/display/activity subscriptions. Keep explicitly enabled schedule independent of scene. Switching animated wallpaper off while weather/music overlay remains keeps one shared renderer and does not cancel its pending attach. Auto-mute detector/timer requires active audio wallpaper plus opt-in; lock-screen sync requires active scene, opt-in and snapshot path. Update them on actual settings changes; schedule timer needs enabled rules; inactive slider changes no longer schedule renderer refresh. Replace unowned retirement timers with one owned timer and generation guard for overlapping rebuilds. Guard async WebView2 initialization after environment await against released control. AppActivity skips expensive desktop coverage enumeration without a scene and does not instantiate the renderer for keep-awake query. Shared session/fullscreen monitoring itself remains to audit; not claiming all runtime modules lazy.
+
+Four policy assertions added to existing Windows smoke. Need real Windows compile, repeated renderer on/off/reveal, music/weather overlay continuity, browser child RAM/CPU and Explorer restart tests; shared WebView2 environment may retain runtime process independently of disposed windows. No measured resource reduction or final release claim. Preserve canonical branch, user settings and existing source assets.
+
+## R67 — tray-owned startup and optional desktop IPC
+
+R66 exact fast run 46005719201 queued, full Windows audit 46005719157 and plugin compatibility 46005719228 running at inspection; not yet certified. R65 last verified fast build 57 JS tests and 179 assertions.
+
+Move startup Last Session restoration out of MainWindow constructor for tray-hosted launches. Background startup no longer constructs a hidden Dashboard. Tray owns shared global hotkeys and ZoneSnapEngine once, including opening UI on demand, gaming profile toggle without a window, and proper shutdown. Standalone MainWindow constructor remains for tests/audit. Restore once per startup, no repeated restore on reopening manager; safe mode does not spawn fallback sysmon or overwrite last good session during exit. Only mark exit-save success after persistence; explicit manual profile operations unchanged. Keep existing DeskZones functionality (no new default or preference). Dispose ZoneSnap tracking resources when stopping. Desktop menu pipe starts only when enabled and not in safe mode; reconcile on saved settings and recheck before executing posted IPC commands. Avoid repeating registry registration at startup when selected state matches. Sync tray wallpaper toggle with actual engine state, including restored profile. Three added policy assertions; live GUI/IPC, session persistence, cold-start and hotkey tests still required. No final release or main merge.
+
+## R68 — optional resource governor and plugin runtime holds
+
+R67 Windows fast run 46006144716 queued, full audit 46006144450 running at inspection. R66 Athens quality gate 46005719135 passed; R66 Windows fast and audit cancelled by newer revision. Do not equate cancelled with successful. R65 remains last confirmed fast build.
+
+PerformanceGovernor no longer retains sampling timer when adaptive scaling is disabled, hardware tier is forced or already Low, or safe mode is active. Reconcile from saved settings and hardware-profile changes, explicit stop detaches handlers, generation check discards stale samples and interlocked guard prevents overlap. Program's wallpaper tier update posts to existing renderer's UI context with one pending callback; never constructs renderer from worker thread. This is a demand gate on configured scaling, not yet per-consumer AppActivity demand.
+
+PluginHost only initializes active permitted plugins with host language/theme/hardware callbacks; disabled entries retain metadata in About. Global switch off stops existing active plugins and blocks pending approvals, future starts and navigation callbacks until restart (global enable remains restart-based per Settings). Named host callbacks detached on stop, individual settings preserved. Noncollectible plugin assemblies remain loaded until restart; no claim of unloading third-party DLLs, and legacy plugin constructors/metadata can still run when globally enabled. Two policy assertions added. Actual plugin Stop implementation, live toggling and Windows CI remain required. No merge or release; retain single canonical source.
+
+## R69 — authoritative release roadmap / Νέο πρόγραμμα υλοποίησης (27 Nov 2026)
+
+**Target:** Opsis Desktop Customization 3.0.0.3200, .NET 11, Inno Setup, GitHub Actions only. One cumulative source branch `integration/opsis-unified-source-r27`; this draft is the release review, PR #20 is CI-only and must never merge. This roadmap supersedes the order of historical MP1–MP9, not their unfinished requirements. Preserve the existing source history and JSON ledger; consolidate this plan into the next substantive source commit, not a separate source revision that would interrupt running Windows checks.
+
+**Evidence at planning:** R68 head 59ec550514a1de389a13e76e7db78cdc5802d418. Last verified fast build R65: 57/57 JS and 179/179 native assertions (46005068965). R61 full Windows audit 46002178817 passed on its own SHA. R66/R67 fast and full Windows audits cancelled, not passed. R68 Athens gate 46006598340 succeeded; R68 fast 46006598267, full 46006598275 and plugins 46006598281 still running at inspection. R67 plugin run 46006144480 failed on Chronikologio 900×620 layout and dark backgrounds; Electron Media Suite job passed, not native 3.0 certification. Historical source overlap ledger 48/48 addressed; PR18 still not mergeable with main. No final release.
+
+### Priority and execution order
+| Pass | Priority | Scope / deliverable | Status |
+|---|---|---|---|
+| MP01 | P0 | Stabilize CI and source baseline: finish R68 exact SHA jobs, classify failures vs cancellations, fix concrete errors, review warnings by risk, protect full audit from superseding documentation commits, pin provider refs; reconcile current main three-way, preserve both sides, no wholesale overwrite. | Active gate |
+| MP02 | P0 | Demand-driven Core: one lifecycle owner and explicit consumer dependencies; AppActivity session/fullscreen/load separation, optional monitors, container/dock/global hooks/IPC, plugin states, lazy assets, no duplicate renderers. Inspect R63–R68 changes before further refactoring. Add actual on/off tests. | Partial source |
+| MP03 | P0 | Long-running resource and exit safety: bounded queues/cache/DSP/capture/async jobs, cancellation and generation guards, no-op/coalesced writes, disk caps, no hidden polling, cleanup GDI/USER/COM/WebView2, safe thread shutdown, fault injection and recovery. No fake memory trimming or forced GC. | Partial source |
+| MP04 | P0 | Native DeskContainers recovery and migration: versioned idempotent staged conversion, collision-safe snapshots, shared references and icon journal, interruption/retry/rollback, legacy upgrade, one icon owner; remove old live WPF implementation only after all migration gates pass, retain importer and backups. | Partial source |
+| MP05 | P1 (P0 for broken controls/security) | Exhaustive feature and UI control audit: every button/toggle/profile/shortcut, persisted settings, live enable/disable, accurate status, discoverability, no duplicate routes, restore factory defaults without data loss. Native Start, taskbar, Explorer, DeskFlip, DeskStrip, Windows build compatibility and safe recovery. | Partial source |
+| MP06 | P1 (P0 for existing promised integration) | Provider lifecycle and ownership: Crawler + Chronikologio fixes in correct upstream refs, ABI 1.0.0.0, shared OpsisUI staging, actual dual host load, deterministic capability broker, no duplicate news/calendar/capture/DSP; standalone and coexistence fallback. Media Suite advanced native DSP only after upstream ABI/parity/licensing/real hardware checks. | Failed/partial |
+| MP07 | P2 | OpsisUI 6, Glass/Light/Dark/Reading where applicable, DPI/high contrast, scroll/sidebar layout, weather text white as specified, icon/animation consistency, settings and contextual help, history/license and onboarding. Accessibility and broken functionality escalated P0/P1. | Partial source |
+| MP08 | P1 existing assets; P3 additional expansion | Consolidate known wallpaper add-on, stable gallery categories, real-photo masks/rights and capital pipeline with no conflicts, verify Ancient Athens/Rome and original Spectrum artwork/intro/installer; retain approved assets, separate large media package, offline local playback, no artificial replacement of exact user logo. Missing original sources recorded as blocked, optional unverified extras deferred with user approval, no mandatory feature silently dropped. | Partial/asset blocked |
+| MP09 | P0 release gate | Exact-SHA clean build, Inno Setup installer, source+hash manifest, fresh install/upgrade/uninstall/rollback, UI/end-to-end and resource soak, security/native recovery, provider tests, no unresolved P0 or mandatory P1; assess optional P2/P3 deferrals explicitly. Reconcile main and publish only verified release after gate. | Not certified |
+| MP10 | P3 post-gate | Further Windhawk/Rainmeter-inspired nonduplicative features, extra visualizers/scenes/advanced optional integrations. Study license/ownership first. Do not fork indiscriminately or add unstable modules before 3.0 certification. | Deferred |
+
+### Mandatory runtime policy
+- Mandatory minimal safety, settings, recovery, tray/core routing stay available. Optional modules have Disabled / Starting / Running / Paused / Stopping / Faulted states or equivalent existing lifecycle; acquire explicit dependency only for selected consumer, share one owner with refcount/demand, release on last consumer. Paused is not Disabled. Preserve existing settings/defaults unless explicitly changed; where there is no user switch, add a clear localized switch and migration rather than silently breaking behavior. No plugin constructor discovery expansion; noncollectible legacy assemblies may remain until restart; visibly indicate restart requirement.
+- No CPU/GPU renderer, periodic polling, hardware sensor access, background network, unmanaged hooks or SSD churn for disabled functions except a documented required dependency or minimal safety/recovery. Record actual activation matrix; do not claim zero cost based on static source. Settings edits while off must not implicitly start engines.
+- One active owner per exclusive Windows resource; shared work bounded; retain independent ordinary media playback. Use current service/engine first, not a new parallel scheduler. Audit unexpected new defects every Mega Pass and avoid duplicate capabilities across Opsis and its family.
+- Startup: background path without hidden management Dashboard, first visible page lazy, selected session restored once, safe mode never overwrites good session. Explicit user on/off should take effect without restart where safe; document legacy restart cases.
+
+### Acceptance / measurement plan (proposed budgets; calibrate against R61/R65 baseline on identical configuration before making release thresholds)
+- Cold/warm startup and first paint: at least 10 samples each, median + p95, time to tray ready, selected features ready and management UI interactive; compare baseline and candidate exact SHA; no material unexplained regression. Start with all optional features off, typical selected subset, then stress selection.
+- Idle and long-run: sample host and WebView2 child CPU/private bytes/handles/GDI/USER, managed heap, GPU when supported, I/O write bytes and counts, queues, frame latency, browser child count. Report raw units and baseline delta, not process I/O as physical SSD wear. Proposed idle budget <=1% normalized host+child CPU median in all-off mode after settle where runner noise permits; zero steady periodic work from disabled features; no persistent unexplained RAM/handle/queue growth. Measure real hardware separately if hosted VM lacks GPU/audio/DPI evidence.
+- At least 20 start/exit cycles, 100 native container edit cycles with disposable fixtures, 50 feature on/off and UI open/close cycles, 1-hour GitHub soak (within workflow/job limits), 24-hour soak on suitable real Windows machine before claiming 24h stability. Sleep/resume, lock/unlock, RDP, Explorer restart, DPI 100–200%, monitor disconnect, failed writes/IPC/plugin/renderer/driver availability. Verify data, icon positions and settings after recovery; no unbounded shutdown or loss.
+- GitHub Actions only for cloud CI; no new paid/free external VM service. Tests skipped/unavailable are not passes. Physical hardware gaps remain explicit. Use one atomic source commit per coherent Mega Pass; do not supersede in-flight full audits except a verified blocking fix. Where audit is queued or running, inspect/prepare changes and run independent compatible work rather than force extra commits. Preserve latest verified artifacts and recovery inputs; remove only known redundant generated outputs after validation, never unique source/assets.
+- Gate: no final installer or merge until current exact candidate is verified and P0/mandatory P1 resolved. Use one unified history `docs/SOURCE-CONSOLIDATION.md` and existing JSON ledger. R69 is planning only, no code changes or new release. Store roadmap here while R68 CI runs; copy/replace current roadmap section in canonical history with next substantive commit, preserving historic entries and marking old ordering superseded.
+
+## R70 — MP01 verified R68 and reproducible compatibility candidates
+
+R68 exact source 59ec550514a1de389a13e76e7db78cdc5802d418: fast Windows run 46006598267 passed 57/57 Node tests, 188 native assertions, 0 compiler errors and 10 warnings. Full Windows audit 46006598275 succeeded including installer/archive build, selftests, weather regressions and UI/resource audit; unreleased artifact 15202038007, resource evidence 15200359383, build diagnostics 15202577093. Athens gate 46006598340 passed. This is not a production release.
+
+Resource audit reports short two-minute tray soak: median host CPU core percent 0.185, private bytes 93489152, managed bytes 15664212, handles 949.5, GDI 179, USER 93, zero observed host process I/O writes/operations. Four samples; first/last windows identical because there were only four samples. Cannot establish long-term slope. Idle before/after private bytes 84475904/100786176, managed bytes 13794640/27117288, handles 753/972: require longer settling and repeated cycles to explain retention; no claim of leak-free or all-off <=1% measured. Aggregate process I/O is not physical SSD writes.
+
+R68 compatibility run 46006598281 failed: Crawler core 630/630 and plugin 48/48; Chronikologio core 202/202 and plugin 71/73. Main checkout e100ed17a55839d42a9f10efd5196209c878a1e6 repeated 900x620 Greek/Cypriot date/search overlap and light Day panel in dark theme. Actual dual-plugin load skipped. Electron Media Suite 152/152 passed (not native 3.0). Chronikologio PR #7 candidate 1a2ef201e7fc2748e56379aa62973f3743c3bf96 independently passed windows-tests 46006503434, packed real-host gate 46006503432 against earlier pinned Opsis R64, and footprint 46006503316. No upstream merge or claim of current host compatibility yet. Pin Crawler 4d97e291317cec28ec9fd925efd9b0d97117eade (last tested), Chronikologio candidate 1a2ef201e7fc2748e56379aa62973f3743c3bf96, Media Suite Electron a1562d77c11021cd5f576814397a7e0c5cb9ce1f (last tested). Manual provider overrides retained; exact host checkout for both jobs rather than synthetic PR20 merge. Record source identities in existing evidence artifact; strict ABI/byte and dual load gates unchanged. Add regression test for SHA pins.
+
+MP01 main reconciliation inventory at exact base 76615c1f2661816f1645f65e87ed6223d0dcdbeb, common ancestor 6f8b5da31a5951d9dd467d6ef1250c52f8e8176f: 435 ahead / 214 behind; 57 main-side changed paths, 37 also changed on integration and 20 main-only paths based on compare file list. This is a path-level inventory, not semantic conflict resolution. Preserve main-only documentation, screenshots and workflows; inspect them with version/asset context before merge. Main-only paths: .github/ISSUE_TEMPLATE/bug_report.yml; .github/ISSUE_TEMPLATE/feature_request.yml; .github/workflows/product-snapshots.yml; README.md; docs/GS-APP-LABS-FAQ.md; docs/SHOWCASE.md; docs/product-snapshots/README.md; docs/product-snapshots/page-About.png; docs/product-snapshots/page-Automation.png; docs/product-snapshots/page-Dashboard.png; docs/product-snapshots/page-DeskContainers.png; docs/product-snapshots/page-DeskMusicVisualizer.png; docs/product-snapshots/page-DeskStrip.png; docs/product-snapshots/page-DeskZones.png; docs/product-snapshots/page-Performance.png; docs/product-snapshots/page-Personalization.png; docs/product-snapshots/page-Settings.png; docs/product-snapshots/page-Theme.png; docs/product-snapshots/page-Wallpaper.png; docs/product-snapshots/page-Widgets.png. Overlap paths: .github/workflows/windows-audit.yml; Opsis.csproj; README-EL.md; RELEASE-NOTES-2.8.0.2510.md; RELEASE-NOTES-2.8.0.2511.md; Version.props; locales/ar-SA.json; locales/de-DE.json; locales/el-GR.json; locales/en-US.json; locales/es-ES.json; locales/fr-FR.json; locales/hi-IN.json; locales/it-IT.json; locales/ja-JP.json; locales/ko-KR.json; locales/pt-PT.json; locales/ru-RU.json; locales/tr-TR.json; locales/zh-CN.json; src/Containers/ContainerWindow.cs; src/Services/DesktopMaterials.cs; src/Services/HangTrace.cs; src/Services/PluginHost.cs; src/Services/UiAudit.cs; src/Services/WindowsSystemSettings.cs; src/UI/MainWindow.Appearance.cs; src/UI/MainWindow.DesktopMaterials.cs; src/UI/MainWindow.StudioChrome.cs; src/UI/MainWindow.UniversalSearch.cs; src/UI/MainWindow.cs; src/UI/SecondaryWindowStyler.cs; src/UI/ThemeManager.cs; src/Widgets/DeskStripWindow.cs; src/Widgets/wallpaper/index.html; tests/PluginCompatibility.test.cjs; tests/WeatherInfoTone.test.cjs. No wholesale overwrite, no reopening historical 48/48 ledger. PR18 remains draft; PR20 CI-only.
+
+Next exact R70 CI must prove actual compatibility and source checks. R68 already completed, so this substantive commit does not interrupt those audits. No separate roadmap or ZIP, no release, no main merge.
+
+## R71 — MP01 reviewed main reconciliation and CI gate correction
+
+R70 9bf77943951042d4d5ed23ff1eafeae5d5230220 fast run 46066343610 passed 58/58 JS and 188 native assertions, 0 errors/10 warnings; Athens gate 46066343611 passed. Full Windows audit 46066343616 in progress at preparation, installer/archive/selftests already passed; preserve its independent result. Plugin run 46066343613 used exact pinned host and provider refs, passed Crawler Core 630/630 and plugin 48/48, Chronikologio Core 210/210 and plugin 81/81 (old two visual regressions no longer failing); Electron job passed. ABI script logged all four PASS identities (both plugins and shared contract 1.0.0.0, shared UI AssemblyVersion 0.1.0.0 FileVersion 0.6.0.0), then workflow incorrectly threw after checking LASTEXITCODE of a PowerShell-only script. The variable can be null or stale. Use terminating errors ($ErrorActionPreference Stop and invocation with &), remove irrelevant native status check; no weakening of validation. Exact shared bytes and real dual-plugin load still not reached. Add one static regression test for the gate.
+
+Manual merge candidate with first parent R70 and second parent main 76615c1f2661816f1645f65e87ed6223d0dcdbeb. Review of the entire 57 main-side paths: 20 main-only additions retained by exact existing Git blob SHA, including issue templates, main-only product snapshot workflow (runs only on main), published README, FAQ/showcase and all 13 original PNG previews with development SHA attribution. No regeneration or recompression. All 302 new/changed values across the 14 locale JSONs verified key by key against main; no main-deleted keys. Three-way trimmed-line delta review of remaining 23 overlapping paths (some identical; not semantic equivalence proof). Retain integration for overlapping paths: project Compile Remove includes the main exclusions plus docs; audit workflow retains legacy release trigger plus RC validation and 600000ms timeout for soak; both historical release notes and README-EL identical; Version.props stays 3.0.0.3200; MainWindow About changes already represented inside current app/plugin cards; main theme traced dispatch preserved and new RefreshOpsisAccent routed through the same traced method; fixed-white weather labels and corresponding tests intentionally supersede old dynamic-black behavior per user requirement; release and ABI tests retain 3.0 identity rather than 2.8. No unique main additions identified in other inspected source paths. This manual merge is a reviewed candidate requiring full post-merge Windows CI and functional verification, not proof of complete runtime compatibility. Do not mark the historical 48/48 ledger reopened. Do not update main, do not merge PR20. Preserve all prior evidence and no extra source archives.
+
+## R72 — MP02/MP03 shared activity demand and bounded wallpaper retirement
+
+R70 full Windows audit 46066343616 completed successfully; exact R70 unreleased build artifact 15230743998 and resource evidence 15230629414. Short tray soak: median CPU core percent 0.44, private bytes 93222912, managed bytes 15309984, handles 936, GDI 179, USER 90, zero observed host I/O writes/operations. Four samples only, identical first/last windows, not long-term leak proof. R71 candidate bfba35f425bee16ee621a2ceb3a6587c9e5f9a6e promoted after R70 audit completed and refs verified; PR18 mergeable true on inspection, main unchanged. R71 checks 46067190498, 46067190151 and 46067190213 queued/running at preparation; do not cancel them with R72.
+
+AppActivity retains a minimal session-lock event independently of the sampler. One existing UI timer is started on actual consumer demand and disposed when the last demand disappears. Fullscreen-only consumers (active toolbar, auto-tiler, DeskStrip) do not drive detailed power/session/load samples. Visible widgets, active wallpaper, replacement taskbar, existing GPU glass manager, active Discord, enabled native container rules and explicit diagnostics use detailed state; coverage only for wallpaper, replacement taskbar and explicit diagnostics (widget windows explicitly opt out of coverage). Session lock raw state preserved even when preference toggled. Coalesced UI lifecycle wake from known owners and settings; no expensive polling just to discover demand; explicit manual fullscreen checks while no sampler runs. Counters saturate, no per-tick empty coverage allocation, keep-awake released on stop. Container rule presence is conservative (any enabled rule, even non-fullscreen), and an allocated GlassManager counts even without panes: later audit their narrower demand and lifetime. Session lock subscription remains by design. Existing full-screen hysteresis and 5s detailed cadence preserved; no new parallel sampler. Source inspection does not certify race-free transition; test cold background start, activation while locked, manual tile, diagnostics, simultaneous consumers, UI thread callbacks, enable/disable, suspend/restart.
+
+WallpaperHostEngine bounds retained old windows to one attached visible generation per connected display, choosing newest visible candidate; dispose hidden/superseded/disconnected immediately. Retire on current generation reveal, or original 10s deadline (not renewed by bursts). Disable retires old animated generations even if overlay-only scene remains. Propagate activity pause to retained windows. Tradeoff: under repeated unsuccessful attaches deadline can temporarily reveal normal desktop rather than retain stale resources. No new renderer; actual WebView2 child lifecycle and native attach races still need Windows stress tests. Four new smoke assertions, two demand and two retention; no measured CPU/RAM improvement claimed.
+
+Stage one coherent candidate descended from R71. Promote only after R71 audits complete and refs unchanged. Preserve current main and verified artifacts; no new ZIP, no release. Keep MP01 compatibility gate open until actual dual load succeeds; continue MP02/MP03 live lifecycle and long soak.
+
+## R73 — MP02/MP03 bounded Discord IPC and shared resource cleanup
+
+R71 exact source bfba35f425bee16ee621a2ceb3a6587c9e5f9a6e: all seven workflow runs succeeded. Fast 59/59 JS and 188 native; full audit 46067190151 produced unreleased installer/source 15232325065, audit 15232020694, diagnostics 15232135470. Two-minute tray soak median CPU core percent 0.21, private bytes 92682240, managed 15008268, handles 934, zero host process writes; four samples only, no 24h certification. Plugin run 46067190213 passed Crawler Core 630/630 and plugin 48/48; Chronikologio Core 210/210 and plugin 81/81; strict ABI and exact bytes passed, real host log plugins=2 replaced=True widget=calendar ids=chronikologio,giorstergiopoulos.opsisnewscrawler pluginDlls=chronikologio@1.0.0.0,giorstergiopoulos.opsisnewscrawler@1.0.0.0 feeds=san-simera. Electron Media Suite 152/152, not native 3.0. Compatibility evidence 15230883589. R72 promoted on confirmed ref after all R71 runs passed; PR18 mergeable true, main unchanged.
+
+R73 source: replace Discord's nested blocking read tasks and asynchronous reply drains with one serialized cancellable worker, bounded async pipe connect, 3s operation deadline, 1 MiB per frame and max 8 response frames, READY/nonce validation and ping reply. UI thread captures desktop state; no renderer creation on worker; stop cancels/closes session without waiting or synchronously writing IPC, old generation cannot attach a new pipe; globally one worker, new session may wait for next 20s tick if retiring worker still active. Same selected ID is no-op; invalid or disabled/safe mode holds. Discord clearing is by disconnect; real client verification required, no claim of server-side presence removal latency. Preserve actual user choice, no automatic network provider. Three smoke assertions for policy/frame/reply, not actual pipe tests.
+
+Glass: coalesce background callbacks onto manager's UI context, named removable activity/tier subscriptions, clear last state on shutdown; do not construct wallpaper engine from Glass worker; hidden legacy binder removes pane instead of retaining hidden handle, preview timer stops when not wanted. Existing GPU manager remains until shutdown; DeskStrip uses direct manager too, so no premature disposal or zero GPU footprint claim. VirtualWorkspaces releases private COM fallback when no polling/switch consumer, including one-shot queries. Tray initializes ThemeManager UI context even when Dashboard never opened; existing settings refresh reconciles Discord. No new scheduler/renderer. Need live Windows toggle, cancellation under hung server, re-enable/identity change, GPU visual tests and COM fallback stress. Preserve R72 CI, stage coherent R73 candidate if jobs running. No main merge or release.
+
+## R74 — MP02/MP03 hardware metadata, idle GPU sensors and bounded settings synchronization
+
+R72 exact source 444e5d048beb35eaa0110d169e591ba2cd27f427: all seven workflows passed (fast 59 JS + 192 native; full audit 46068006115; both plugin compatibility jobs and Athens gates). Two-minute tray soak median CPU core percent 0.075, private bytes 93089792, managed 16057824, handles 943, zero observed host process I/O writes/operations. Four samples only; no long-term guarantee. Unreleased R72 artifact 15232350825, audit evidence 15231996525. R73 promoted after all R72 runs succeeded; no main update.
+
+R74: shared HardwareInfo adapter metadata cache (60s TTL and explicit hardware profile refresh invalidation), physical core metadata cached per process; dispose WMI result collections and individual ManagementObjects. Preserve dedicated-GPU classification and environment simulation; live monitor/power fields still sampled on Detect. Avoid repeated WMI GPU enumerations between startup tier and detailed detection, but initial WMI latency remains and real hardware timings need measurement. GPU sensor service remains demand-driven with one sampler; add one-shot idle release after 30s without snapshot demand, no closing while sampling; dispose Computer and cached readings, reopen lazily, no periodic sensor polling. Driver calls cannot be guaranteed to return in bounded time; existing synchronous Dispose still waits on hardware lock; real driver failure/reconnect and idle race tests required. Fixed 128 atomic file lock stripes replace unbounded static per-path dictionary; preserve normalized case-insensitive path synchronization and existing durable atomic write/recovery, unchanged no-op write behavior. Collisions may serialize distinct paths. CPU unsigned counter reset protected; no false load from underflow. Three added native smoke assertions; no new parallel sampler or source archives. Candidate requires compile and runtime verification. Preserve R73 CI; promote only after review and unchanged refs.
+
+## R75 — MP03 recurring diagnostics and snapshot publication
+
+R73 exact f02dc6e7b4bbbb0198d3d9becf5487d7f9550c85 all seven workflows succeeded, 59 JS + 195 native assertions, zero compile errors/10 warnings; full audit 46068695848, unreleased artifact 15231524902, audit evidence 15231629096. Two-minute tray soak median CPU core percent 0.26, private bytes 92772352, managed bytes 15205984, handles 929.5, zero host process I/O writes. Four samples only, not a long-run guarantee. R74 promoted with exact ref check. Main untouched.
+
+R75: explicit five-slot recurring diagnostic budget, first error immediate and subsequent recurring messages summarized at most once per minute per source; no new timer, no unbounded message-key cache. Preserve ordinary crash/security/recovery/save/explicit action logs. Aggregate suppressed count reported at next accepted event; isolated trailing repeats are not flushed by a new background task. Rate limit only selected AppActivity, Glass refresh, experience/accent and container rules/z-order/restyle paths. Log file rotation unchanged. Lock-screen snapshot uses one shared in-flight host capture, no queued reentry; capture generation and automatic opt-in/path rechecked before publish, original image preserved on failed/stale capture, temporary file in same directory then atomic rename, byte-identical image skips disk write. No change to explicit elevated registry consent. A hung native WebView capture remains in flight (no unsafe forced cancellation or repeat); later requests return false until completion, real WebView and Windows tests pending. Five assertions for deterministic budget and byte-level publication/cancel cleanup; not a claim of runtime soak. Preserve R74 audits, stage coherent R75 commit only until gates finish. No new archive or release.
+
+## R76 — MP04 resumable native container migration and idle host timers
+
+R74 fast 46070471309 passed 59 JS + 198 native assertions, zero errors/10 warnings; both Athens gates passed; full audit and provider compatibility still running at preparation. R75 candidate 2111672cd9a3674093f073b7188f1b1e0dc3574b remains next in sequence. R76 prepared on top of R75, not an independent competing branch. Do not skip R75's own validation unless a concrete blocking fix requires combined review.
+
+NativeMigration now prepares an owned versioned staging directory with immutable manifest and SHA-256 for each snapshot and live layout. Existing snapshot filenames reserved case-insensitively; use existing serializer with alternate names for collisions, bounded attempts, fail closed if serializer output differs from expected single JSON file. Durable plan before any publication, verify all staged files and existing targets, publish with no-overwrite atomic rename, identical bytes are no-op, live layout last. Resume from exact persisted payloads after interruption; never rerun importer once manifest committed. Legacy folder read-only, no native overwrite, exclusive migration lock; unknown staging folder and reparse points refused during cleanup. Staging cleanup after success best effort; a crash before owner marker or after final publish may require explicit cleanup, and a conflicting post-plan target blocks rather than overwrites. DLL implementation of ContainerSnapshots/LegacyImporter is not available in source here; validate actual serializer output and real legacy fixtures before release, including shared-reference/icon-journal and rollback. Five file-level smoke checks (not executed yet) for publication, idempotency, collision, tamper, filename safety. Container host rules timer now runs only when enabled rules exist and z-order timer only with windows, using existing mutation-to-Sync path; verify UI cycle and profile mutation in Windows. No old WPF engine deletion yet. No source ZIP or main merge.
+
+## R77 — MP04 original-icon safety and MP03 regression instrumentation
+
+R74 exact ec706739470abf3df05d8b7d9f37bf68d66b42af all seven workflows passed, 59 JS + 198 native, zero errors; full audit 46070471359, unreleased artifact 15232997712, evidence 15233216637. R75 promoted after all R74 checks. R74 short soak total tracked private bytes 162736128 (~155.20 MiB) vs R73 92772352 (~88.47 MiB), managed 63110824 vs 15205984; CPU core 0.42%, host writes zero. This is a material resource regression candidate, not proven leak. Existing trend combines host and tracked WebView2 private memory; managed growth also warrants investigation. Do not mark MP03 complete. R77 adds separated host/browser medians and browser count, non-overlapping soak windows (previous 4 samples were reused in both), extends full audit soak from 2 to 10 minutes and UI timeout from 10 to 20 minutes under existing 40 minute job limit. No forced GC, no assertion of improved RAM, no claim of full process tree or 24h stability. Compare exact R75/R76/R77, investigate source and audit configuration before release.
+
+Icon original recovery: serialize hide/restore journal transaction; malformed/null/ambiguous journal blocks new hides rather than silently treating recovery data as empty. Enumerate desktop filesystem aliases and decline ambiguous alias hiding, plus duplicate Explorer label guard, revalidate index and require valid position before mutation. Restore only unique current label; already-visible icon is not moved again. Preserve unresolved entries rather than guessing; old name-only journal cannot establish identity after Explorer rename/replacement and requires explicit recovery if ambiguous. Use conservative alias protection when a different retained path shares same display alias. Host reconciles released persisted references on Sync, including snapshot and IPC changes, checking remaining stored, pending and live references; no automatic rehide. Conservative retention may postpone restore until next explicit operation or shutdown. Three new deterministic tests for alias and shared references; actual Explorer and migration fixtures remain pending. R77 descends from R76; R75 currently active. Keep ordered gates, no WPF removal, main untouched and no new archives.
+
+## R78 backlog audit — 27 Nov 2026 (roadmap only, no source changes)
+
+Reconciled accessible previous OPSIS conversations (including October self-contained implementation requirement, 23–27 Nov original improvements, R19 gaps, P0–P6, R35/46/48/49/50 and current MP01–MP10), exact `ROADMAP-100-EL.md` at R77, canonical `docs/SOURCE-CONSOLIDATION.md` at R77, PR #4 and #12 and actual R75 CI. Historical statements are not certification; not every old attachment/transcript or the local R20 and original add-on payload is accessible. Existing 48/48 overlap ledger is not a functional backlog closure. R75 fast 46072644567 passed 59 JS + 203 native, 0 errors/11 warnings; other fast, Athens and plugin gates passed as inspected, full audit 46072643674 still in progress at inspection. R76/R77 prepared, not certified. No branch promotion or audit cancellation in this review.
+
+### A. Original 100 proposals: retain IDs, audit rather than reimplement
+Source of truth [ROADMAP-100-EL.md](https://github.com/gs-applabs/Opsis/blob/4b8c8ab581a02f4d96e2372cbfae5c36c963899e/ROADMAP-100-EL.md). Its status paragraph is dated 23 Nov 2.7.7.2403, NOT a current completion count. All 100 require one feature-catalog row, code owner/location, verification and explicit status. Each ID assigned once below; dependencies across passes allowed. Existing smoke tests are evidence of parts, not full UI/runtime certification.
+| IDs | Primary pass | Detailed acceptance still to verify |
+|---|---|---|
+| 1–10 | MP02/03 | Per-feature host/WebView CPU, per-monitor frame p95/p99, first paint, per-widget/skin memory/GDI/USER, common sensors, per-screen suspend, adaptive resolution, RDP freeze exception, correlated CPU timeline. R77 splits resource counters/extends soak, not a feature-level certification. |
+| 11–20 | MP01/04/06/09 | Package preview, plugin permissions, revocable web-widget consent, publisher/signature visibility, update integrity, rollback, undo bulk icon movement, plugin quarantine, redacted diagnostic export, power-loss write recovery. |
+| 21–30 | MP08/07 | Sky mask preview/brush/hash, day/dusk/night preview, vertical crop point, offline weather/staleness/source, independent glass/scene rain, geographic solar/lunar paths, actual clock contrast. |
+| 31–40 | MP05/03/07 | Dock topology, selected-monitor span/bezel compensation, mixed DPI widget positions, timed profile preview rollback, power rules, reconnect restore, portrait density, PC-to-PC mapping, presentation privacy. |
+| 41–50 | MP05 | Keyboard zone preview, undo window batch, app/document rules, adjacent zone merge/resize, portrait presets, JSON import preview, ordered app-group restore, dialogs/palettes exclusions, profile move preview. |
+| 51–60 | MP04 | Dry-run organization rules, conflicts, visible-only portal watchers, tab filters, global search, drag expansion, broken shortcuts, layout undo, workspace copy without copying files, local/network drag path. |
+| 61–70 | MP05/07 | Greek/Greeklish launcher search, shortcut labels, deletable history, pinned query, Quick Look, grouped dock windows, per-monitor order, workspace status, conflict testing, compact command view. |
+| 71–80 | MP02/06/07 | Shared widget snap grid, timed unlock, adaptive refresh, unknown sensors, selected GPU, rolling temperature/voltage metrics, stable NIC ID, independent visualizer input, presentation privacy, Bluetooth recovery. |
+| 81–90 | MP07 | State previews, longest translations, contrast, keyboard order, screen-reader profile announcements, reduced motion in web scenes, separate scales, accent preview, RTL, in-page disabled reason. |
+| 91–100 | MP09/07/06 | Version alignment, dependency matrix (.NET 10/11, missing WebView2, cancelled download), classic fallback without VC++ Build Tools and native transition (5 commands), upgrade-only tour, F1, Greek synonyms, provider/branch compatibility including Appearance, build diagnostics, same-branch upgrade and parallel 2.4.6.1 installer isolation, bounded diagnostic session. |
+Do not report arbitrary percentage. Map each item to actual source and test evidence in the existing ledger/catalog; retain partial and unverified labels.
+
+### B. Restored explicit requirements that had been compressed in R69
+- B01 (P0 MP03): resolve R74 memory regression; R77 combined/host/WebView instrumentation and 10-minute soak not yet run. Retain 1-hour CI, 24-hour real Windows, 10+10 cold/warm samples, 20 start/exit, 50 toggles, 100 container cycles; CPU/handles/GDI/USER/GPU/I/O and crash/hang/driver tests, no forced GC.
+- B02 (P0 MP04): preserve MP2A–E, dry-run legacy migration, atomic backups and fault injection, dirty-layout recovery after persistent disk failure, extension auto-collection/default icon container/spacers, shared icon references, notes/portals/tabs/drag/drop, search and locked-delete, compare behavior with licensed Stardock Fences where available (user requires at least that stability; no parity claim without evidence); only retire old live WPF/bridge/installer payload after gate, preserve importer/backups.
+- B03 (P1 MP02/04): explicit Full / Containers-only / Custom runtime modes, reversible stop/resume from tray, minimal host, preserve saved selections and single ownership, no duplicate tray or engine, optional same-code standalone after measured benefit. R46/47 foundation only. Ordinary independent tools must coexist.
+- B04 (P0/P1 MP05): recover R19 28-gap list and accepted 20-task Shell backbone; Start Menu Studio and 11 square/rounded button styles (source/smoke exist; runtime visual gate), native all-sides/floating/segmented/dynamic taskbar, tray organizer and all native tray icons, custom clock/calendar, thumbnails, Power menu; Explorer tabs/Command Bar/view profiles, folder colorizer, icon packs, context menu, Explorer sessions; native XAML notification/quick settings/volume, per-app styles, Hot Corners/mouse effects/gestures, Screen Saver, Appearance Preview, tabbed window groups/advanced rules, Spotlight/lock screen profiles, per-monitor shell profiles. Distinguish real native application from setting persistence or preview; never inject proprietary StartAllBack.
+- B05 (P1 MP05/07): DeskFlip already has Vista Flip 3D/grid/list; verify live window thumbnails/animation, accessibility, high contrast, reduced motion, DPI, keyboard/mouse, actual activation; do not make a duplicate switcher.
+- B06 (P1 existing requested capabilities MP05/06; MP10 extra only): Rainmeter native safe import beyond clock/basic CPU/RAM/multi-meter (expressions, measures/meters, images/fonts/variables, resource bounds, report unsupported), Windhawk mod-by-mod compatibility/ownership/optional native equivalents and combination matrix. Detection/INI import is not full compatibility. Original user requested self-contained implementation, not third-party dependency or arbitrary executable mod/script injection; review licenses. No new indiscriminate forks. Distinguish already promised features from speculative new expansion.
+- B07 (P0 MP01/09): Windows update impact scan, originals/versioned archive single folder and real restore point with explicit failure/privilege status, signed/integrity verified updates, safe rollback, no unsafe overwrite of protected Windows files. R75 passed archive metadata tests, not actual restoration. Audit ImageSharp security issue against actual dependency/lockfile, don't claim present merely from older report; installer AppId/side-by-side 2.4.6.1 and upgrade/uninstall/autostart gates, keep Inno Setup and MIT/third-party notices. Review compiler warnings (R75 11).
+- B08 (P1 MP06 with security P0): Plugin SDK 2.0 separately tracked: explicit capability and permission manifest, version compatibility, revocable consent, async/cancellation/lifecycle, event bus, isolation/quarantine, health/ownership, samples/docs, migration and ABI 1.0.0.0 for Crawler/Chronologio. Do not equate dual-host smoke with SDK 2.0. Verify Appearance provider too. Preserve old compatible plugins; no duplicate news/calendar feeds; Daily Brief, live news handoff, reminders, timeline, alerts and Privacy Center/data provenance integration audit, no duplicate app feature.
+- B09 (P1 MP06/08): unified Now Playing metadata broker, actual session selection/identity, expanded/compact/ambient layouts, playback controls only if supported, exact original rolling Spectrum sphere, shared capture and native Media Suite DSP only after upstream ABI/licensing/hardware/bypass certification, fallback without Media Suite. Weather priority safe rectangle, privacy, no artificial metadata. Codec benchmark (WebView2/native/LibVLC/DirectShow/LAV/MF) and measured high-FPS playback, no forced system codec registration.
+- B10 (P1 MP07): R48 feature catalog/search Greek/Greeklish/English, exact control links, localized contextual F1, History/MIT/About version and family, onboarding and real startup stages; every setting and button including sidebar scroll, per-page alignment, no duplicated/conflicting controls, OpsisUI6 consumers and Glass across widgets/DeskStrip/Containers/taskbar/Explorer/splash, white weather text. HDR/tone mapping/refraction and high-quality GPU effects need actual hardware gates; preview path not production. Readability and reduced motion.
+- B11 (P1 MP08): recover approved 100/110 add-on (R18 ten categories x ten, original OPSIS-110-Wallpapers-AddOn-v1.2.0 and R19 local 750-file handoff claimed but bytes not verified); PR #4 review only, standalone repo/tag/release not verified. PR #12 exact head c55e405ce30b2dbed6a0f51ead42ef0f04f2813c authoring catalog has 50/50 required-not-yet-delivered; no release manifest at addons/opsis-100/manifest.json. Distinguish 100 base from +50 Europe/+Ancient Rome (151 target in PR12), reconcile later 110 pack without counting duplicates. Verify actual originals and SHA inventory before claims or publication. Existing Athens built-in not duplicate add-on.
+- B12 (P1 MP08): Greek capitals of prefectures, island capitals/settlements, Rio–Antirrio, Patras lighthouse/park, Acropolis and White Tower; modern Athens/Rome separate from Ancient Athens/Rome. Photorealistic/geographic accuracy, proper horizon, natural occlusion behind landmarks, day/night smooth, no illuminated Acropolis in ancient scene, weather birds/rain/snow/fog, rights/masks/coordinates and offline fallback; rejected low-quality primitive 3D landscapes, don't force 3D if realistic 2.5D better. Europe 50 authoring entries (46+4 extended), Dublin/London/Podgorica historical gaps verify, artwork not just metadata. Gallery preview day/time/weather, scene transitions, categories, auto import, separate add-on installer and real VM tests.
+- B13 (P1 MP08/09): exact approved Spectrum Water Ripples, OPSIS Christmas Spectrum 60sec video with correct logo (not fabricated substitute), approved new OPSIS animated/static wallpaper; Steel Oval Rails V2 60 FPS rail request preserve provenance but not automatically add to pack absent confirmed approval; exact original logo PNG/ICO and intro Version A Spectrum Universe / V2 Blue FHD WebM, audio and generator source, blue rolling sphere to standard blue logo, ~15s, GS App Labs lower-right, family slogan and eight apps including Kombos, replace installer splash where instructed, skip silent install/background/reduced motion; don't invent missing art or fake progress. Original source assets blocked; retain actual user approvals.
+- B14 (P0 MP09): exact-SHA final source+Inno Setup and optional add-on, fresh install/upgrade/uninstall/rollback, every exposed control and settings default, all mandatory P0/P1, UI+hardware evidence, no premature production release. GitHub Actions only cloud CI; physical evidence remains separate.
+
+This addendum restores granular requirements without changing current order MP01–MP10. B01/B02/B07 are blocking; parallel B11–B13 existing authoring work must not be dropped. No new source ZIP, no duplicate roadmap file; consolidate this appendix into existing canonical history/ledger in next substantive code pass after current CI.
+
+## R79 — verified source inventory, durable handoff and MP02 implementation
+
+R75 exact 2111672cd9a3674093f073b7188f1b1e0dc3574b: all seven workflows PASS; 59 JS + 203 native, zero errors/11 warnings. Full audit 46072643674, unreleased artifact 15234241083, audit evidence 15233259548. Four soak samples median combined tracked private bytes 164319232 (156.71 MiB), managed 63016036, CPU core 0.39%, handles 937.5, host I/O writes zero. R74 regression persists; no attribution or leak conclusion yet. R76 promoted by CAS after exact gates. R77 staged; 10-minute split host/WebView soak still pending. No main merge.
+
+R79 inspected source anchors at R77 and recovered actual older remaining-task list, including SDK1–4, X1–X16 as recorded, C1–C12, old Wave IDs (S/W/Q etc). Preserve original files unchanged, historical status not current. Added 100 individual rows retaining exact original Greek requirement and stable ID to existing SOURCE-CONSOLIDATION.json.feature_audit, counts {"PARTIAL_OR_RELATED_EVIDENCE":31,"REVIEW_REQUIRED":43,"SOURCE_PRESENT_RUNTIME_GATE_OPEN":26}. No assertion of 100 completed features. Source evidence includes inspected implementation/test/history; uncertain rows explicitly need review. Continue with specific source/GUI test evidence and update individual row only after actual work. R78 B01–B14 above now in canonical history, not PR-only. For older list specifically restore SDK1/SDK2 priority P0, SDK3/4, automation 2.0, command palette, native .scr, C3 secondary windows audit, C4 menus/dialog styling, C7 1px advanced border/Ctrl+F 14 languages, C8 UI6 draft PRs, C10 sibling repo verification, C11 outdated copies cleanup only after reference/hash check, C12 opt-in trace, C2 free signing if available otherwise accurate unsigned/SmartScreen notice. These old identifiers are preserved, not reimplemented if already present.
+
+Actual code: existing tray experience timer now selects 60 seconds only for selected automation/taskbar or pending compatibility review, otherwise safety-only 15 minutes. Keep mandatory Windows-build fingerprint review and same owner; monotonic deadline instead of modulo ticks, no optional automation execution when off or compatibility-held, accent refresh only when enabled. One smoke assertion for cadence policy. No changes to defaults, no added scheduler or forced GC; actual long-running toggles/clock scheduling still require Windows tests. R79 prepared on top of R77; do not skip R76/R77 full audit; verify exact branch/base, CAS, no forced update. Single source tree, no redundant source ZIP. Handoff: current state in JSON feature_audit.handoff, all past decisions in this file and PR18; new conversation first check exact head/workflows and compare staged chain, never invent completion. R79 has not yet been compiled. Reconcile resource anomaly before final release and maintain explicit asset blockers.
+
+## R80 — P0 GPU unavailable-device retry, memory instrumentation, compile preflight
+
+R76 exact 1bbb82b2bcd660674ee92a8f1c59bc463caea8be all seven workflow gates PASS, 59 JS + 208 native, zero errors/11 warnings. Full audit 46100848383, unreleased installer/source 15245119446, evidence 15245970367. Four short-soak samples combined private bytes 164419584 (~156.81 MiB), managed 61854144, CPU core 0.205%, handles 937, zero host writes. R77 promoted CAS after exact gates. No main update. Persistent R74/R75/R76 memory regression candidate, not solved. R77 split metrics/10min soak pending.
+
+Diff R73->R74 narrowed to hardware metadata, GPU idle retirement, fixed locks and counter reset. Concrete suspect: R74 resets initialization after 30s idle even for missing/failed GPU, then a later widget creates a new LibreHardwareMonitor Computer and driver graph. R80 closes immediately when no supported adapters or failed probe/update, returns unavailable, imposes 5min demand-only negative retry (no periodic probe or negative-result idle timer). Valid devices still sample at 1.5s on demand, close after idle 30s, can reopen; visit only selected GPU adapter tree; diagnostics do not activate sensors. Lock still serializes native operations; hung driver call/dispose remains unbounded and hardware tests required. Five-minute delayed hotplug detection if prior probe failed is explicit tradeoff. Add counters open/fail/empty/close/fail, cached adapter count and sampling state to existing audit; collect GC heap/fragmentation/cumulative allocation/gen counts without forced GC, separate from total memory. GC heap size refers to last collection; allocations are cumulative, not leak measurement. Two deterministic assertions, not real GPU tests.
+
+Preflight also found R79 added smoke test referenced TrayApplicationContext without qualifying MotionDesk.Widgets namespace in a file that imports only MotionDesk.Services. R80 fixes that concrete compile risk. Because R79 is not yet branch head, validate R79+R80 together only after R77 full audit success, CAS from exact R77 to descendant R80, compare both commits; no intentionally broken intermediate build. Preserve R79 feature ledger (100 original IDs, 26 source/31 partial/43 review), B01–B14 and historical tasks. No feature marked release-complete. R80 not compiled yet. Next inspect actual R77 split metrics, R80 compare with equivalent workload, identify allocations before claim; consider repeated UI/capture closure and physical GPU. Keep single source and handoff, no final release.
+
+## R81 — MP02/03/06 dormant DeskStrip, plugin callback retirement and shell cleanup
+
+R77 exact 4b8c8ab581a02f4d96e2372cbfae5c36c963899e: six workflows succeeded at inspection, full 10-minute audit 46102704472 still running. No cancellation. R80 prepared remains next after R77 success; R81 descends from R80, preserve R80 regression isolation run. R76 last fully certified at preparation.
+
+DeskStrip host mirror monitor now exists only while enabled and AllMonitors selected. Existing per-window display event remains for primary; reconcile immediately on settings change, close and detach removed mirrors, recreate disposed mirror if required, no screen enumeration for disabled mirror demand. Native glass pane removed while dock invisible and no manager created for hidden pane, signature preview path retained. Glass conditions cache only after successful SetConditions. These changes do not dispose shared GlassManager yet; consumers and physical GPU behavior need verification.
+
+PluginHost: named navigation subscription and detach on disable/retire/stop; volatile Started/Retired/StopFailed and holds, gate navigation/tray/widget/provider callbacks against current selection and retirement, gate before Stop. Stop failure prevents same in-process restart/replacement/uninstall file deletion until restart. Keep ABI 1.0.0.0, metadata access and current first provider selection; full SDK2/capability ownership, start failure cleanup, callbacks already in flight, plugin code that ignores Stop or hangs still open. No sandbox or unload claim. Legacy assembly remains resident. Existing test hooks retained; real provider compatibility must pass again.
+
+DesktopMenu: remove owned classic fallback on disable or successful COM registration using exact executable command check; do not remove fallback of parallel install. Existing COM/legacy registration ownership still needs side-by-side installer gate. New-container action no longer initializes wallpaper engine; wallpaper commands keep existing behavior. Three pure-policy assertions. No main update/release. R81 candidate needs actual Windows compilation and runtime validation. Keep original 100 IDs and B01-B14. After R77 gate, promote R80 (ahead 2/behind 0) to get isolated GPU/heap evidence, then R81 only after R80 gate; if a blocking compile error appears fix it first.
+
+## R82 — MP02/03 shared Glass device idle lifecycle
+
+At preparation R77 six workflows PASS, fast 59 JS + 211 native, zero errors/11 warnings, full 10-minute Windows audit 46102704472 still running. R80 and R81 are staged descendants; preserve R80 isolated GPU/heap gate and R81 lifecycle gate. R76 last fully certified until actual R77 full evidence. No cancellation/main update.
+
+R82 reuses existing GlassService refresh timer: visible eligible owners registered on binder Sync/handle destruction/disposal and direct DeskStrip visibility/material updates. Eligibility independent of temporary GPU policy, including container/toolbar binder callbacks. Policy-only monitor when eligible surface and Auto/Always selected; explicit Blur/Solid and no device means no timer, observe settings only while needed. AppActivity retains demand during temporary policy pause to recover on unlock/fullscreen exit/load changes; policy refresh can run with no manager. Actual shared manager Stats.Panes used for retirement, 30s grace, no active pane, no visible GPU demand, no diagnostic Hold; release on UI context; stop timer/handlers if no demand, block recreation after failed native dispose. Hidden DeskStrip does not initialize device on material refresh. No separate renderer or forced GC. Keep device while visible eligible full/frosted demand even if zero reported panes (conservative), and keep existing lightweight policy heartbeat during temporary pause. Signature preview CompositionGlassRenderer still per UI thread until thread exit; this pass retires legacy shared GlassManager only. Physical GPU, preview build and actual visible/hidden/toggle/lock cycles need verification; native driver dispose can hang, no claim of bounded native execution. Two deterministic assertions; no Windows build yet. R82 descends from R81; no promotion until earlier gates. Preserve 100 original rows, B01-B14 and all older IDs.
+
+## R83 — MP02 runtime selection foundation, live session-only background admission
+
+At start R77 fast 59 JS + 211 native, all six quick/compatibility workflows succeeded, full 10-minute audit 46102704472 still active in UI audit step. R80, R81, R82 staged in order. Preserve isolated GPU regression measurement, no cancellation and no main merge.
+
+Actual first runtime selection implementation: one in-memory mask (default all permitted) over five existing optional service owners: dock window restoration, usage alerts, Discord, scheduled automations, periodic wallpaper accent. Admission is intersection of session mask, saved opt-in and safe mode, plus existing owner guards. Localized tray submenu allows independent toggles, suspend these five, resume saved selections. No new scheduler or config write from the gate; never force on a disabled saved preference. Existing dock restorer/usage alert timers disposed/recreated by their normal owners, Discord gate also in direct Apply and Push, scheduled automation/accent gated at existing tray tick and cadence. Session toggles reconcile only affected background services, not unrelated wallpaper/plugin/shell services. Explicit manual actions unaffected; resuming scheduled tasks/accent waits for existing due cadence; in-flight native or automation action not forcibly undone. Three deterministic assertions. This is NOT a complete Full/Custom/Containers-only implementation: wallpaper, widgets, plugin/appearance, native shell, general hotkeys, audio and workspace session lifecycle still need unified admission and reversible transitions. Do not expose a false Containers-only label. Restart resets mask to saved selections. No defaults changed. Next finish P0 CI gates, then extend per-service lifecycle and reduced mode using single native host; retain mandatory safety/recovery and no duplicated ownership. Source uncompiled. Original 100 requirement rows, B01-B14, old IDs preserved.
+
+## R84 — MP02 independent session admission for animated wallpaper and DeskStrip
+
+R77 completed all 7 workflows, full 10min audit 46102704472, unreleased installer/source 15246756939, evidence 15246474130. Split trend: host private 164782080 -> 164114432 bytes, tracked WebView private/count zero; managed 62034928 -> 83111592, CPU core .26 -> .21, handles 930 -> 914, GDI 206 -> 206, zero host writes. Five nonoverlapping samples each; managed growth not proof of leak; discrepancy starts R74 and is host-side in this audit, not tracked WebView children. R80 promoted CAS after exact R77 gates; R80 fast 46103937903 passed 59 JS + 214 native, 0 errors/11 warnings; full 46103939134 and compatibility still pending at preparation. Preserve R80 isolated GPU counters/heap evidence, then R81/R82/R83/R84 in sequence.
+
+R84 adds two independent session mask bits and a separate localized tray desktop-services submenu, no second scheduler. Background five bulk actions affect only their original bits. Wallpaper _enabled remains requested state (workspace save); actual animation gated separately. Suspension stops schedule, disposes animated renderers and existing scene timers/watchers using normal last-consumer release, then recreates independent weather/music overlay only if selected; disables automatic lockscreen capture while animation suspended, preserves selected settings and user pause. Resume uses existing requested scene activation without normal Enable's autostart/performance side effects; no forced playback if not requested. Explicit enable/disable while suspended changes intent; schedule resumes at existing cadence. IsEnabledIfCreated reports actual animation for existing consumers; IsEnabled still desired state. DeskStrip retains running intent, closes windows/timers via existing close path, reopens without changing StartEnabled on resume; explicit enable/disable still normal preference operations, pin while suspended persists pin without opening dock; Crawler bridge respects session suspension. Two policy assertions; live transitions, UI state display and real WebView/driver teardown require validation. Widgets deliberately deferred: SpawnWidget returns a live Form and profiles/last-session currently serialize live snapshots, so must implement transactional desired snapshots and admission before exposing suspension; no fake Containers-only label. Existing close path still saves unchanged dock state; no guarantee of zero writes if pending edits. No release. 100 original rows, B01-B14 retained.
+
+## R85 — MP02 Widget session suspension and desired layout preservation
+
+R80 six workflows PASS at preparation, fast 59 JS + 214 native, 0 errors/11 warnings. Full Windows audit 46103939134 active at UI audit step. R81 through R84 prepared descendants. Do not cancel R80; isolate GPU/heap evidence. R77 remains last fully certified.
+
+R85 adds Widget session bit and tray toggle. Host captures independent copies of widget IDs, sizes, positions, lock and monitor anchors before closing live forms (normal Close retains FormClosed cleanup). Desired layout stays in plain data until every widget reopened; failed resume gates Widgets again, retains all planned snapshots and attempts to close partial live set. Close failure is reported rather than clearing surviving window tracking; if capture fails before close, admission is restored. Workspace Save/Last Session and existing profile rollback already use GetSnapshots; now get desired layout while suspended, and profile restore changes desired snapshots without spawning. UI requests from MainWindow, widget catalog, toolbar and startup sysmon use RequestWidget; while suspended queue desired widget, read existing per-widget geometry if available, no hidden live form or autostart modification. Explicit close/uninstall removes pending selection; active list exposes suspended state and remove actions. Resume avoids startup setting mutation and per-widget config saves, applies both size and position before Show (fixes prior profile size ignored after config load). Existing explicit SpawnWidget remains for tests/live callers and rejects suspension. Safe mode existing startup restore guard retained; tray changes disabled in safe mode. No second scheduler. Four deterministic assertions (copy/dedup/lock, geometry, monitor clamp, invalid ID). Updated old mask tests for new bit. No full Containers-only claim. Real repeated transition/fault injection, hidden WebView child teardown, widget-specific async cleanup and full SDK ownership pending. No claim of crash durability for unsaved in-memory changes; normal Last Session save persists desired list, existing profile files untouched until explicit save. R85 not compiled. Preserve all original 100 rows and B01-B14. Next check R80 gates then R81/R82/R83/R84/R85 exact commits; if a verified blocking defect in a queued commit, fix before promotion.
+
+## R86 — MP02 music visualizer session admission
+
+R86 adds independent MusicVisualizer session admission. Existing settings controller remains available, persisted Enabled and other settings unchanged by session switch; timer stops, playback generation invalidates stale metadata, active read cancellation and reader disposal, capture/surface Clear via existing owners. Renderer object retained for native script backpressure, host lazy until first render, no second capture/scheduler. Resume only if saved Enabled; explicit preview denied while suspended, settings checkbox distinguishes saved intent. Two deterministic assertions; no Windows build yet. Live audio/GSMTC/WebView transitions, cancellation/disposal failure, renderer cleanup and lock state need actual tests; no guarantee of immediate cancellation of native requests. Independent wallpaper animation unaffected; full Containers-only remains open. R80 at preparation 6/7 PASS, full 46103939134 active. Preserve ordered R80-R86 gates, original 100 IDs and B01-B14, no main merge/release.
+
+## R87 — MP02 automatic appearance session admission and R80 audit
+
+R87: R80 all 7 workflows passed, 59 JS +214 native, 0 errors/11 warnings. Full 46103939134, unreleased installer/source 15247381558, audit 15247416512. R80 nonoverlapping 5 samples/window: host private 105558016 -> 106598400, managed 31107544 -> 27115736, heap 20211608 -> 20106160, fragmentation 120160 -> 117448, CPU .31 -> .31, handles 923 -> 908, GDI 187 -> 183, no tracked WebView child, host writes 0. GPU at baseline/idle/soak end: 1 open, 1 empty, 1 close, 0 failures, no sampling/cache. Gen2 delta 0, allocated bytes delta 161204488. R77 end host private 164114432: R80 approximately 35% lower, strong evidence for probe-related regression in this workload, not proof of causal isolation/leak-free or physical GPU. R81 CAS promoted and PR18 exact head verified; seven workflows started, preserve full audit. R87 adds independent automatic appearance/live effects session admission, guards existing timers and WinEvent callbacks, retains settings and mutex across suspension, restores native effects/taskbar and disposes timers/hooks on suspension; stop releases mutex only after cleanup, no restoration by nonowner. Failed cleanup latches no resume, retains ownership until successful stop or process exit. Direct static manual commands remain distinct, slideshow forced advance gated; no general appearance read-only or complete Containers-only claim. Explicit taskbar restore-point request still allowed while suspended by owner before deferred apply. Existing native restore APIs may swallow failures; actual native effects/hook unhook, compatibility/safe mode, two-process owner and repeated transitions require tests. Two assertions, uncompiled. Preserve 100 IDs/B01-B14, no main merge/release.
+
+## R88 — MP02 automatic tiling and adaptive sampling session admission
+
+R88 adds separate session admission bits for automatic window tiling and adaptive performance sampling. AutoTile refresh stops/disposes existing timer when not admitted, clears signature cache; automatic Apply checks current saved preference, session and Windows compatibility guards before enumerating windows. Explicit force/preview/span/undo commands unchanged, no automatic reversal of prior window positions. Governor reuses existing sampler, generation invalidates stale samples; session suspension stops timer and clears hysteresis windows but retains current reduced tier while adaptive profile still eligible, avoiding sudden quality increase. Explicit saved profile disable/forced tier/Low/safe-mode resets drop through normal policy. No saved setting changes from mask, no second scheduler, UI description differentiates session suspension. Three deterministic assertions, uncompiled. In-flight native sampling may finish and an already-published notification may arrive; actual repeated transitions and CPU measurement pending. Manual changes and explicit diagnostics remain independent. Remaining shell/hotkeys/plugins and native migration fixture/rollback open, no complete Containers-only claim. At preparation R81 4/7 PASS, full 46105331553 in progress; R80 latest audited, preserve exact ordered gates and all 100 IDs/B01-B14. No release or main merge.
+
+## R89 — MP04 migration recovery and five feature evidence reconciliations
+
+R89 hardens NativeMigration: reject reparse points along destination/stage/lock/owner/payload paths, use CreateNew for temporary payloads after removing old staging entries, validate all cleanup entries before deletion and owner marker last. Conservative rejection of redirected/junction paths; not a defense against concurrent adversarial path swaps or all hardlink attacks. New real native serializer staged-recovery fixture: conflict retains stage and does not publish live, simulate interrupted publication with identical snapshot, complete live last without rewrite, repeat no-op. Three assertions uncompiled; actual legacy Profiles importer fixture, owner marker interrupted preparation, physical crash and real rollback/restore UI still open. Reconciled IDs 42,43,44,49,78 from exact R88 source: four source-present/runtime-open, one partial; now {"PARTIAL_OR_RELATED_EVIDENCE":32,"REVIEW_REQUIRED":38,"SOURCE_PRESENT_RUNTIME_GATE_OPEN":30}. Not completion percentages. R81 at review 6/7 PASS, full 46105331553 in progress. R80 latest audited, ordered gates remain, no main merge/release. Preserve 100 IDs and B01-B14. Next remaining P0 native fixture, then shell ownership and plugins.
+
+## R90 — consolidated priority implementation policy, P0 taskbar and plugin lifecycle
+
+P0 consolidated work (R90): user changed process to all implementation by priority P0, P1, P2, P3, then one cumulative validation campaign; no per-candidate promotion or new CI during implementation. Preserve already-running R81 audit and its evidence. Final exact cumulative SHA must run all seven workflows plus required physical/installer gates; no release/main merge/PR20 merge. R90 adds replacement taskbar admission independent of native Windows taskbar and other features, stops existing owner on suspension, guards stale callbacks, avoids recurring taskbar refresh when not permitted and clears retained monitor cache. PluginHost centralizes start and attempts Stop on partial Start failure; failed cleanup latches StopFailed and prevents replacement/restart; compatibility runtime hold now guards startup, dispatch, toggle and approvals. No general plugin sandbox or full Containers-only claim. One additional deterministic assertion prepared, not executed. Actual P0 remains open: SDK1/2 permission enforcement and out-of-process isolation, native importer real legacy fixture/rollback and crash safety, remaining window rules/hotkeys and plugin lifecycle, update integrity, long hardware/installer gates. No completion claim. All 100 IDs/B01-B14 retained; do not reclassify rows without exact evidence.
+
+## R91 — consolidated P0 SDK admission and verified update staging
+
+R91 consolidated P0: optional opsis-sdk.json schema 1 minApi/maxApi and trusted-in-process execution gate before load, only API 1 implemented (legacy ABI remains 1.0.0.0); deny unsupported isolated-worker instead of fallback. SDK/EXE/runtimeconfig/common scripts added to existing trust hash, malformed capability manifest rejected before load, pre/post approval changes refresh publisher/signature/capabilities as well as digest. Existing approved legacy packages with added hashed files need reapproval. No immutable package or per-capability OS enforcement, no sandbox, no SDK2 runtime claim. Update service already had SHA verification; now exact release tag+asset name, bounded checksum, unique staged download, serialized publication, flush/re-hash persisted file, preserve previous installer until verified replacement, no broad directory deletion. Digest and EXE rename not one transaction; mismatch fails closed; previous archive provenance/hostile same-user races and crash rollback need further work. Four deterministic assertions prepared, not run; no intermediate CI. P0 still open (SDK2 isolated host, per-capability consent, full migration rollback, shell/hotkeys, etc). All 100 IDs/B01-B14 preserved; #15 reclassified source-present/runtime-open. No main merge/release.
+
+## R92 — consolidated P0 rollback archive and zone snap admission
+
+R92 consolidated P0: content-addressed rollback archive, unique staged copy flush/recheck before metadata publication, no overwrite of earlier candidate bytes, bounded sidecar/marker and linked-path rejection, strict read of candidate metadata (no fallback to arbitrary JSON backup). Legacy archive names still accepted. Local metadata and digest remain mutable by same-user processes; not authenticated remote provenance or automatic downgrade guarantee, old content archives not pruned yet. Independent ZoneSnap admission, stop releases overlay and timer, stale callbacks and compatibility isolation guarded; retain native delegate and prevent second hook if unhook fails. Manual zone hotkeys unchanged. Two assertions prepared, no build or tests run per consolidated policy. P0 remains open SDK2 isolation/consent, authenticated rollback, remaining shell/hotkeys and legacy migration. All 100 IDs/B01-B14 retained; no main merge/release.
+
+## R93 — consolidated P0 demand-driven shell services and optional hotkeys
+
+R93 consolidated P0: HotCorners timer stops when disabled or session-paused, reset dwell; WindowRules admitted only when saved and session enabled and AutoTile actually admitted, timer stops when not demanded, journal retires closed/different PID windows and bounds at 1024 while retaining restore records. Suspension does not automatically restore previous window positions; explicit restore/exit unchanged. CursorFX guarded by session and compatibility, overlay retired on suspension. Optional desktop shortcut manager separated from mandatory Ctrl+Alt+M recovery shortcut and native container shortcuts; releases registration on pause/compatibility, re-registers on resume; standalone MainWindow startup respects session/compatibility but live standalone transitions not implemented. Reconcile from tray settings-save path and independent session controls. Three assertions prepared, uncompiled. Hotkey native release and duplicate/queued callback behavior, cursor overlay failures, rules HWND reuse within same PID and restoration require final tests. P0 remains open SDK2 actual consent/isolation, complete reduced startup, authenticated rollback and legacy migration. All 100 IDs/B01-B14 retained; no intermediate CI/main merge/release.
+
+## R94 — consolidated P0 reuse existing trust and capability consent
+
+R94 consolidated P0: compared baseline main 76615c1 and exact R93 source, existing PluginHost/PluginTrust, WidgetConsentStore, trust prompt and native-container startup verified; no second trust store or duplicate loader. Extended existing plugin trust entry to store exact granted declaration set bound to SHA, strict known booleans and duplicate rejection, explicit approval per declared capability with all-or-nothing loading; protected legacy packages with no requested capabilities retain old path. Previously approved declared packages require fresh consent. Revoke latches resident instance and stops host callbacks before persistence; same-process re-enable blocked. Existing legacy DLLs retain full process privileges; no OS sandbox, isolation or per-capability runtime enforcement claimed. Unsupported isolated-worker still denied. Four deterministic assertions prepared, uncompiled. Potential manifest compatibility and trust lifecycle need Windows tests; baseline comparison targeted not exhaustive. SDK2 real isolated host/contract and selective startup/rollback remain P0 open. All 100 IDs/B01-B14 retained; no intermediate CI, main merge/release.
+
+## R95 — targeted feature cross-check and duplicate removal
+
+R95 source cross-check: all 37 previously REVIEW_REQUIRED rows examined against actual R94 source; six additional partial rows reclassified from method bodies/UI. {"PARTIAL_OR_RELATED_EVIDENCE":32,"REVIEW_REQUIRED":37,"SOURCE_PRESENT_RUNTIME_GATE_OPEN":31} -> {"PARTIAL_OR_RELATED_EVIDENCE":36,"SOURCE_PRESENT_RUNTIME_GATE_OPEN":61,"REVIEW_REQUIRED":3}. All 100 IDs retained; 43 rows freshly reviewed, other 57 retain prior evidence (not a fresh exhaustive review). Targeted baseline 76615c1 comparison confirmed frame governor, SpotSearch, power rules, timed preview and portal duplicate already existed. Mechanical adjacent-identical-block scan of 12 selected core/UI source files found one actionable duplicate (ContainerWindow.OnVisibleChanged, two identical 6-line portal watcher refresh blocks); R95 removes one, no new engine/feature. This avoids duplicate RefreshPortal calls and revision increments. Existing OpsisModCore module catalog and OpsisFeatureSwitcher adapters are real; reuse them when adding startup modes and avoid separate settings stores. Potential overlap: AutomationService profile-rule timer is distinct from OpsisAutomationStudio scheduled commands and starts in lazy constructor; inspect/reconcile actual ownership, not assume interchangeable. OpsisFeatureSwitcher saved AutoTile conflict guard may differ from session-level WindowRules admission; reconcile intentionally. Genuine unresolved source search #38 portrait density, #50 pre-change application-window preview; #99 final installer test only. Partial rows require gap-only work, not replacement. No compilation or runtime tests. PR draft R81 head unchanged, no intermediate CI, no release. Baseline comparison is targeted, not all source or sibling plugin repos. Exact paths/evidence in JSON.
+
+| ID | Source classification | Existing implementation / remaining gap |
+|---|---|---|
+| 2 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/wallpaper/index.html; src/Widgets/WallpaperWindow.cs; src/Services/UiResourceAudit.cs: opsisFrameStats p95/p99/render percentiles; AuditFramesAsync returns monitor DeviceName and frame object; host aggregates and resource audit exports. Real per-monitor tests pending. |
+| 8 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/wallpaper/index.html: Existing adaptiveScale uses render p95 against minFrameMs budget, slow/fast hysteresis and resizeCanvas; already in baseline. No second adaptive renderer. |
+| 14 | PARTIAL_OR_RELATED_EVIDENCE | src/Widgets/TrayApplicationContext.cs; src/Services/PluginTrust.cs: AskPluginApproval shows publisher and signature; not proven in a separate package installer window. Reuse approval metadata; verify actual installation UI. |
+| 19 | PARTIAL_OR_RELATED_EVIDENCE | src/Services/DiagnosticSessionService.cs; src/UI/MainWindow.Performance.cs: Local redacted counters only, 60s recording and save dialog; post-save review requested, no pre-export preview verified. Add only preview if required. |
+| 25 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Widgets/WallpaperWindow.cs; src/Widgets/wallpaper/weather.js: Portrait focus slider calls SetWeatherPhotoFocus; saved WeatherPhotoFocusX passed to weather photoBounds. Test portrait crop. |
+| 28 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Widgets/WallpaperWindow.cs; src/Widgets/wallpaper/weather.js: Separate controls and persisted intensities; weather renderer separately computes landscape rain and glassRain. |
+| 29 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/wallpaper/celestial-path.js; src/Widgets/wallpaper/weather.js: position(date,latitude,longitude,moon) consumed by draw paths for Auto simulation; lunar calculation approximate and projection fallback, not astronomical-grade. |
+| 32 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.WallpaperMedia.cs; src/Widgets/WallpaperWindow.cs; src/Widgets/wallpaper/index.html: Two explicit monitor selections persisted, PanoramaInfo selects pair and emits virtual crop, HTML consumes panorama; mixed-DPI test pending. |
+| 33 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.WallpaperMedia.cs; src/Widgets/WallpaperWindow.cs: Bezel gap numeric control, saved PanoramaBezelGapPx and crop offset/total width include gap. Test physical display arrangement. |
+| 35 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Services/WorkspaceProfileService.cs: PreviewProfileWithRollback saves temporary workspace, loads target and presents 30s confirmation; verify cancellation, rollback and power-loss. |
+| 36 | PARTIAL_OR_RELATED_EVIDENCE | src/Services/AutomationService.cs; src/UI/MainWindow.cs: Existing PowerCondition and BatteryBelowPercent evaluated in profile rule loop; UI supports AC/Battery/threshold. Lazy singleton starts timer on first access; verify startup admission, avoid duplicate automation scheduler. |
+| 38 | REVIEW_REQUIRED | src/Widgets/WidgetEngine.cs; src/Services/AppSettings.cs; src/UI/MainWindow.cs: Inspected widget/setting/UI paths; no distinct portrait information-density policy located. Do not equate crop focus or Code & Docs template with density. |
+| 45 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/ZoneSnapEngine.cs: TryResizeNeighbors invokes ResizeNeighborSharingEdge for four edges; existing native drag/resize integration. Verify shared edge and mixed DPI. |
+| 46 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/ZoneLayoutStore.cs; src/Widgets/ZoneLayoutEditorForm.cs: Code & Docs portrait-friendly dual-pane template and UI template picker. Test actual portrait display. |
+| 50 | REVIEW_REQUIRED | src/Services/WorkspaceProfileService.cs; src/UI/MainWindow.cs: WorkspaceProfile holds settings, wallpaper, widgets and monitors; timed workspace preview and AutoTile preview separate. No pre-application list of app windows affected by profile found. Establish actual window-placement owner before implementing. |
+| 52 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Containers/DesktopFiles.cs; src/UI/MainWindow.Organization.cs: PreviewRuleConflicts checks enabled competing destinations and UI renders rule names/winner in read-only preview; actual routing conflict test pending. |
+| 54 | PARTIAL_OR_RELATED_EVIDENCE | src/Containers/ContainerWindow.Interaction.cs; src/Containers/ContainerWindow.cs: FilterItems supports folder/image/document, recent modification, '#' display-name tag; filter stored on container Model.Extra, not independent per-tab state or arbitrary tag/date range. |
+| 55 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Containers/SpotSearch.cs; src/Containers/ContainerHost.cs: Searches all containers/tabs, Shift+Enter/menu invokes host.Focus; ambiguous duplicate references offer picker. Exact item/tab focus and live tests pending. |
+| 56 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Containers/ContainerWindow.cs: ExpandForDrop and restore on DragLeave/DragDrop for valid external drop; verify cancelled drag and collapsed state. |
+| 60 | PARTIAL_OR_RELATED_EVIDENCE | src/Containers/ContainerWindow.Interaction.cs: TransferFiles checks local/network boundary and confirms source/destination before writing, not proven before drag begins. Reuse existing path prompt. |
+| 62 | PARTIAL_OR_RELATED_EVIDENCE | src/UI/MainWindow.cs: Command palette appends shortcutHints to matching command IDs; not universal coverage or live conflict-aware labels. |
+| 64 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Containers/SpotSearch.cs; src/Widgets/DeskStripWindow.cs: PinSearch stores opsis://search/<escaped query>; DeskStrip detects URI and calls ShowSpotSearch; runtime test open. |
+| 70 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs: compactPalette based on working area, smaller size/font/padding/row height. |
+| 71 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Widgets/WidgetEngine.cs: GridSnap setting wired to shared WidgetSnapEngine.ApplySnap with active widgets; verify clock/weather/system monitor on mixed DPI. |
+| 72 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Widgets/WidgetEngine.cs: UnlockTemporarily and RemainingTemporaryUnlock, movement gate, UI countdown and disposal of timer; verify expiry. |
+| 76 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/WidgetEngine.cs: Bounded HistoryLength=60 temperature queue, temperature trend and DrawTemperatureLine; invalid sensor clears data. Actual GPU test pending. |
+| 80 | PARTIAL_OR_RELATED_EVIDENCE | src/Services/SharedLoopbackCapture.cs; src/Services/VisualizerInputCapture.cs; src/Music/DesktopMusicController.cs: RecordingStopped detaches and schedules restart; selected input retry avoids silently changing source. Real Bluetooth-specific transition not proven. |
+| 81 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.Themes.cs: ShowThemeReadabilityPreview builds normal/hover/pressed/focused/disabled samples with actual event handlers. |
+| 82 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.Themes.cs: Longest installed locale strings sorted and displayed in button samples with tooltips; actual clipping audit pending. |
+| 83 | PARTIAL_OR_RELATED_EVIDENCE | src/Services/TextContrast.cs; src/UI/MainWindow.Themes.cs: Existing contrast algorithm Readable default 4.5:1 and preview use; no comprehensive custom-color picker enforcement verified. Reuse utility. |
+| 85 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.cs; src/Services/WorkspaceProfileService.cs: ProfileActivated subscription calls AnnounceActiveProfile, AccessibilityNotifyClients; real screen reader test pending. |
+| 89 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.Themes.cs: RTL preview button opens Arabic form with RightToLeft.Yes and RightToLeftLayout true; live layout QA pending. |
+| 90 | PARTIAL_OR_RELATED_EVIDENCE | src/UI/MainWindow.cs; src/UI/MainWindow.Organization.cs: WireDisabledActionReasons creates in-page explanation for disabled buttons; generic fallback and some precise per-action reasons, no complete reason coverage. |
+| 91 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Services/AppVersion.cs; tools/emit-release-identity.ps1; installer.iss: Common compiled assembly/FileVersion and release identity JSON for app/installer/help/update; exact built artifact matrix remains final gate. |
+| 93 | PARTIAL_OR_RELATED_EVIDENCE | src/Services/DesktopMenu.cs; installer.iss: Existing classic fallback commands and exact executable ownership cleanup; actual five-command, native transition and missing-build-tools tests are final gates, not new feature work. |
+| 96 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/HelpForm.cs; src/Services/SearchLanguage.cs: Help search calls SearchLanguage.Matches; aliases and Greeklish normalization used. Verify Greek synonyms in Help UI. |
+| 99 | REVIEW_REQUIRED | installer.iss; src/Services/StartupManager.cs: Test-only requirement: in-place upgrade and parallel 2.4.6.1 isolation require actual Windows installer runs. Deferred per user request, not classified missing functionality. |
+| 47 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/ZoneLayoutEditorForm.cs; src/Widgets/ZoneLayoutStore.cs: Export JSON and TryImportLayoutJson; imported layout preview only until explicit Apply. Runtime validation pending. |
+| 48 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/DeskStripWindow.cs: LaunchGroupAsync iterates configured path order with bounded count and 850ms async delay, SafeLaunch guard; does not guarantee app readiness. |
+| 51 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/UI/MainWindow.Organization.cs; src/Containers/DesktopFiles.cs: Simulate selected rule executes read-only matching and displays preview; no file movement; live fixture pending. |
+| 53 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Containers/ContainerWindow.cs: Portal FileSystemWatcher EnableRaisingEvents=Visible, stop timer and invalidate pending refresh on hide; R95 removes identical repeated portal block. |
+| 61 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Services/SearchLanguage.cs; src/Widgets/DesktopLauncher.cs: Score/Normalize/ToGreeklish and alias expansion; launcher uses shared search; test actual Greek queries. |
+| 69 | SOURCE_PRESENT_RUNTIME_GATE_OPEN | src/Widgets/HotkeyDiagnosticDialog.cs; src/Widgets/HotkeyManager.cs; src/Widgets/DesktopLauncher.cs: Dialog shows GetConflictCatalog and invokes Probe for exact combination; launcher opens dialog; actual Windows conflicts pending. |
+
+## R96 — mandatory no-duplicate rule and owner consolidation
+
+R96: permanent mandatory cross-check/no duplicate owner rule prepended to central MD and mirrored in JSON. Repeated AutomationService.Load previously appended duplicate rules; now replaces after successful read. Removed unused _lastApplied dictionary and name-keyed edge collisions; reference-keyed observed state pruned on edit/remove, first newly matching saved rule wins per polling cycle to avoid several profile reloads. Individual saved profile rules now start from tray after Last Session restoration (not by opening a UI page); no timer when no actionable rule; shared existing ScheduledAutomations session admission/compatibility hold and exit cleanup, no new settings store. Scheduled Studio retains separate schedule semantics and existing timer, uses same admission; no claim both different automation schemas merged. Existing Window Rules setting transitions in dedicated UI and module switcher consolidated into WindowRulesEngine.SetEnabled; shared AutoTileService.AutomaticAllowed decides real placement ownership, rejects enabling while AutoTile admitted, allows saved AutoTile suspended; UI rejection restores checkbox without recursive writes. No deletion of distinct features. 2 assertions prepared; uncompiled. Potential concurrent schedule/profile effects across distinct ticks, existing partial profile restore, adapter registry vs settings sync, old plugin overlap and remaining 57 evidence rows still need review. No intermediate CI. All 100 IDs/B01-B14 retained.
+
+## R97 — plugin lifecycle owner and safe package removal
+
+R97 no-duplicate rule applied: exact R96 PluginHost method bodies checked before edits. Startup, toggle and pending approval now use single StartOwned activation path; disabled/quarantined plugins no longer receive navigation subscriptions during StartAll/Activate; one aggregate host-settings publication at activation, optional ABI unchanged. Transition gates reject duplicate start, deferred stop requested during start, failed cleanup or unsubscribe latches restart requirement; host test start uses same lifecycle. Existing registry path discovery retained but external/shared package uninstall disables only, never deletes directory; direct managed package child, unlinked ancestor tree and full-file fingerprint required before deletion, persisted in existing AppSettings pending-removal data; old unverified pending paths discarded without deleting files. Fingerprint does not provide atomic protection against hostile same-user filesystem races and shared package detection depends on loaded records; deferred removal may keep disabled preference, manual reinstall can re-enable. Existing built-in Appearance replacement guard retained. Three assertions prepared, no compilation/runtime tests. SDK2 actual isolation still open; cross-repo plugin review and other 57 evidence rows not completed in this pass. All 100 IDs/B01-B14 retained; no intermediate CI or release.
+
+## R98 — active-only roadmap and native weather integration
+
+R98: user requests keep only incomplete requirements. Active proposal array now 19 rows; 81 removed from active implementation queue, preserved in archived_qa for final testing/history. 15 newly confirmed/completed-in-source rows plus 5 explicit test-only rows moved; 61 prior source-present rows moved. No release certification. Native weather source/age/staleness now visible from existing shared payload; weather refresh uses existing MonitorTimer multiplier and adaptive cadence instead of hardcoded independent timer, including failure retries. Hotkey warning now routed through existing presentation privacy balloon helper. One assertion prepared. No build or runtime tests. Remaining legacy B01–B14 separate, not deleted. Earlier 57-source evidence crosscheck remains incomplete; active rows can be narrowed further using actual method bodies, archive can be reopened on concrete missing implementation. No intermediate CI, main merge or release.
+
+## R98a — static assertion correction
+
+R98a static namespace reconciliation: WeatherPayload is declared in MotionDesk.Services, not MotionDesk.Widgets; corrected two assertion references before final QA. Active 19 / archive 81 unchanged. No compile or runtime test. Legacy backlog has 34 records including B01–B14; it is separate from original 100.
+
+## R99 — gap-only completion batch
+
+R99 gap-only partial requirements: 6 IDs moved from active to source-present QA (10,12,19,54,62,86); #12 original declaration/consent scope, actual SDK2 isolation still separate legacy P0. Existing diagnostic service now supports memory-only preview and chronological redacted CPU/activity timeline before optional explicit export. Tab Extra persists per-tab filters and recent 30-day/specific tag option; old filter inherited. Palette all entries have real assigned keyboard shortcut or explicit Enter in palette. Reduced motion stops arbitrary uncooperative iframe; static fallback, no claims of capturing last frame. #9 retains static image on pause but actual last-frame freeze for arbitrary pages missing; #90 visible disabled buttons no artificial 12 limit, exact reasons still partial. Six source-present rows not certified; 13 active remain (11 partial,2 review). No compilation or tests, no intermediate CI. Native presentation privacy, diagnostic UI export, scene rendering and tab preservation need final tests or additional work. All 100 IDs and distinct legacy backlog preserved.
+
+## R100 — global scope and folder colour owner
+
+R100: user explicitly requires ALL project backlog every time, easy-to-hard, not just original 100. Added global scope ledger with 23 grouped work packages mapped to 100 IDs, B01-B14, waves, SDK/X/C and historical handoff; old detailed ledgers retained, not counted as duplicate work. G01 folder colour implemented through existing IconAtlas: native ColorDialog, generated multi-resolution ICO, same folder icon method; preserves unrelated INI sections, journals original bytes/attributes before modification, restore only for known backup, refuses externally changed INI and linked/system/nonlocal folders. Existing arbitrary icon picker uses same path; safe mode/compatibility hold respected. Two source assertions prepared, no compilation/runtime. Conservative limitations: unsupported ANSI encoding rejected; same-user filesystem races and actual Windows icon refresh/restore not certified; recovery backup and generated icons retained intentionally. Old global roadmap scope includes 13 active original-100 rows (11 partial,2 review); 87 archived QA. G01 is source-present, not tested. No new plugin needed for this pass; connected GitHub used. More global work remains; inaccessible original asset bytes and cross-repo/runtime evidence explicitly tracked.
+
+## R101 — easy global gaps, privacy and drag path
+
+R101 easy-to-hard global work: fixed folder restore hash acceptance for null pending/last values and made journal constructor explicit; native media and notification widgets use current presentation monitor IDs, guard async data reads and clear on setting/move/visibility changes, unsubscribe on disposal; no new background timer. #40 remains partial until other paths reviewed. Added on-demand local/network drag path tooltip on target entry before drop, existing pre-write confirmation retained, dispose on close; #60 source-present -> QA. Source only, no runtime/compiler tests. 12 original active /88 archived, 23 global packages retained. Actual OLE tooltip visibility, privacy UI transitions, and folder restore require Windows tests. No release.
+
+
+## R102 — accessible accent and plugin approval
+
+R102: G02/#83 shares the existing 4.5:1 current-page accent gate across palette swatches, custom picker and wallpaper-derived accent, preserves backup owner and adds keyboard-accessible swatches. G02/#95 adds specific F1 manual topics for IconAtlas, DeskFlip, accent and plugin approval. G04/#14 reports publisher and offline signature per eligible entry DLL (up to 16, explicitly incomplete beyond); separate installer path and runtime still unverified. No new timers or owners. Other caption/text pickers, per-control help/disabled reasons, all 23 global packages and final QA remain open as applicable. No compilation or Windows tests in this pass.
+
+
+## R103 — precise disabled reasons and simulation lifecycle
+
+R103 G02/#90: exact missing-prerequisite descriptions for icon hiding exceptions, original appearance restore and file-rule creation; unnamed button caption fallback fixed. Selected-rule simulation now prevents duplicate in-flight invocation on selection change and shares existing dialog cancellation; model snapshot taken before worker. Full disabled reason coverage still partial; no runtime/build. R102 and all 23 global packages remain cumulative.
+
+
+## R104 — shared presentation privacy and bounded plugin inspection
+
+R104 G03/G06: native widgets and tray balloons use a shared presentation-display identity check; DeskFlip suppresses its cross-monitor overlay while a connected presentation display is selected and closes on settings/topology changes, releasing existing captures via disposal. No new timer. Windows Alt+Tab remains native; opt-in replacement still pending. G04/G14: existing plugin trust/removal traversal bounded to 10000 entries, trust hashing limited to 2 GiB of selected files; normal hash algorithm unchanged, oversized packages fail closed. Separate installer and other privacy paths remain open. No build or Windows tests; all 23 groups retained.
+
+
+## R105 — DeskFlip admission and installed-plugin signature inspection
+
+R105 G06/G07: DeskFlip explicit and hotkey entry points now respect existing DesktopHotkeys session admission, safe mode, compatibility and presentation holds. Tray hotkey teardown closes the overlay; focus loss closes it; async preview rechecks admission before publishing; first eligible window selected when foreground is absent. G04: on-demand installed-plugin publisher/signature inspection in About uses existing PluginPublisherInfo; one worker globally, no loading or approval, explicitly current disk files only. Separate package installer and optional native Alt+Tab override remain open; no keyboard hook added. All 23 groups retained. No build or Windows runtime tests.
+
+
+## R106 — reversible bulk session admission presets
+
+R106 G07/G05: added tray bulk suspend of the 18 existing session admission flags, restore previous temporary mask, and allow all saved selections; dispatch only changed groups to existing reconciliation owners, preserving user settings/container data. Per-owner exceptions logged and reported, no new timer, no second settings store. Explicitly not a true containers-only startup mode: plugins, other ungated services and recovery UI remain unchanged. Actual owner cleanup/resume, startup modes, plugin gates, performance measurements and remaining roadmap still open. No Windows build/tests.
+
+
+## R107 — additional independent session owners
+
+R107 G07/G05: increased session admission from 18 to 20 flags by integrating existing DesktopToolbar and automatic VirtualWorkspaces wallpaper owners. Toolbar stops its timer, windows and subscriptions when suspended; virtual desktop automatic wallpaper polling and schedule override stop while suspended, explicit observers/manual desktop operations remain available. Added individual tray controls, bulk mask reconciliation, and two source smoke assertions; adjusted undefined-bit test. No new timers/settings store. Plugins, ungated startup paths and true Containers-only mode still pending; actual resume/cleanup and performance measurements unverified. No build or Windows tests.
+
+
+## R108 — optional deferred plugin discovery and activation
+
+R108 G07/G11: opt-in saved DeferPluginsUntilRequested setting, default false for existing installations; tray startup skips PluginHost.StartAll (discovery, trust hashing, DLL construction, pending removal sweep) until explicit confirmation using existing host and trust/approval path. Saved enable/disable IDs are preserved, global disable/restart and compatibility holds take precedence. Deferred load and approval refresh existing sidebar/page owner; no new scheduler or loader. Disabled plugin DLLs may still load for management after explicit start; no per-package constructor isolation or true Containers-only startup. Actual build/runtime and performance measurement pending; 23 roadmap groups retained.
+
+
+## R109 — reduced startup and independent overlay admission
+
+R109 G07/G05/G19: opt-in ReducedStartup persisted in existing AppSettings (default false). Initial session mask set before PerformanceGovernor.Start; 21 admission flags including new independent weather/clock overlay, using existing WallpaperHostEngine; reduced startup defers plugins, suppresses automatic appearance/initial and Explorer-restart taskbar blur, skips intro and lock-screen drift prompt. Last Session restoration still reads and retains suspended widget/wallpaper intent via existing owners. Existing containers, recovery UI, quick-hide and other ungated services remain unchanged; not a true Containers-only host. Full admission is manually reversible from tray; plugins still separately explicit. Two smoke assertions added, no compile/runtime tests; actual resource use and all 23 global groups remain tracked.
+
+
+## R110 — bounded container transfers and layout history
+
+R110 G08/G05: existing FileTransferJournal refuses overlapping copy/move/undo instead of accumulating queued work, bounds optional undo fingerprint to 10000 entries/2 GiB/64 directory depth, reads bounded bytes and retains same hash format for normal inputs. Oversized or unverifiable transfers still proceed with explicit no-undo notice. ContainerLayoutHistory now checks restored identity, peeks before model update, consumes only after update returns, evicts oldest history by UTF-8 byte budget and preserves newest groups; no new storage owner. Actual migration fixtures, remote transfer and crash recovery, full Containers-only startup, tests and other groups remain open. No Windows build/tests.
+
+
+## R111 — Explorer session and preference reliability
+
+R111 G09/G05/G14: Explorer capture now permits one STA worker globally, retaining the gate after timeout until actual worker exit; capture and folder opening run off the UI thread, disable duplicate dialog actions, ignore late results after closure. Explorer seven preferences use one validated batch, exact prior presence, readback, rollback on failure and one Shell notification; productivity preset shares owner; original backup uses AtomicFile. Explorer and Taskbar explicit edits also honor RuntimeHold. New smoke assertions for timeout/busy/release; no build or runtime tests. Rollback is best effort, not a registry transaction; native Start/Explorer styling, full Taskbar and remaining roadmap open.
+
+
+## R112 — shared Start Studio/launcher shortcut scan
+
+R112 G09/G05: Studio and actual Opsis Start/desktop launcher share one bounded, cancellable shortcut scan (3000 shortcuts, 20000 visited entries, depth 6; no parallel scan), Studio scan off UI thread, linked shortcut paths refused before launch. Saved pin order and marker now used in real launcher ranking, group names shown in Opsis Start when selected; no registry pin edits. Native Start preference writes respect RuntimeHold. No extra timers or index store; live Tiles/Compact presentation remains pending (existing Studio-only layouts), native Start styling still not implemented. No build/runtime tests; 23 groups retained.
+
+
+## R113 — actual Start presentation and pin order
+
+R113 G09/G02: actual Opsis Start launcher now uses existing saved List/Tiles/Compact setting through native ListView Details/Tile/List, DPI-scaled tile sizing, group labels and pin markers, keyboard navigation/selection and existing preview/launch owner. Start Studio adds up/down pin reordering through existing settings owner and pinned group; persists order used by real launcher. Two smoke assertions prepared. No new timers, index, shell injection or native Start replacement. Text tiles (not custom app-icon artwork); native layout, visual/DPI/runtime and compilation unverified; 23 groups retained.
+
+
+## R114 — literal Rainmeter variables and bounded Windhawk CLI
+
+R114 G10/G05/G14: Rainmeter importer expands up to 24 nonrecursive literal variables only in String Text/FontColor/FontSize/W/H, rejects active-field and unresolved variables and hidden meters; bounds INI bytes while reading and text length. Windhawk existing external CLI adapter now single-flight for read/apply/restore, bounded stdout/stderr while reading (64 Ki characters each), runtime hold respected and process kill attempted on failures; shutdown is not blocked by modal close guard. Five smoke assertions added; not executed. No scripts, plugin measures, arbitrary mods or injection. Native CLI compatibility still requires actual installed provider and runtime verification; 23 groups retained.
+
+
+## R115 — autonomous core rule and built-in shell presets
+
+PERMANENT SELF-CONTAINED CORE REQUIREMENT (user, 2026-11-28): all Opsis capabilities and prerequisites must ship inside the core/installer except explicitly approved dependencies. Windhawk, Rainmeter, StartAllBack and other separately installed customization applications are reference/interoperability only, never prerequisites for claiming a feature complete. Optional feature parity must be implemented in existing Opsis owners or a justified internal owner, demand-loaded, reversible, no duplicate host. Native shell surface parity remains open when only a companion/overlay or Windows Settings shortcut exists. Legacy external CLI bridge retained as dormant source for historical compatibility/recovery and schema tests, not exposed by normal personalization UI; not counted as implementation. No automatic third-party installation, no unsupported native injection.
+
+R115 G09/G10/G16: six built-in Taskbar Designer presets using existing profile/preview/Apply and monitor settings, no automatic activation; main personalization switches from external theme adapter to native Opsis Start/Taskbar/Explorer studio entries; Explorer replaces Windhawk editor shortcut with Windows Folder Options. RuntimeHold added to taskbar designer, volume and gestures. Seven preset smoke assertions prepared; no build/runtime tests. Native Start/Explorer/notification/quick-settings/volume surface style parity remains open; external adapter not a substitute. All 23 groups retained.
+
+
+## R116 — DeskStrip / Taskbar coexistence
+
+R116 G08/G09/G05: DeskStrip retains edge priority, including hidden/auto-hide dock reservation, per-monitor mirrors and animated sweep; existing ReplacementTaskbar hides conflicting bars before movement and its existing refresh resolves detached bar geometry inward with clearance, suppressing if no safe space or native-overlay collision. No change to saved profiles, native Windows taskbar, shared pin membership, timer count or dock owner. Four geometry smoke assertions prepared (negative monitor, separate monitor, vertical, no-space). Actual multi-monitor/DPI/auto-hide/animation/fullscreen runtime tests and build pending. Overlapping feature ownership: DeskStrip remains dock/pins; Taskbar remains Start/task-switcher/clock/shell controls; shared pins not separate settings. All 23 groups retained.
+
+
+## R117 — selective package admission
+
+R117 G07/G11/G18: explicit per-package startup exclusions stored in existing AppSettings; canonical local path comparison, skip before SDK/permission read/trust prompts/loader, recheck pending approval before grant and load. Settings dialog lists candidate DLL packages without loading assemblies; unchecked packages excluded, unlisted preferences preserved; loaded code only unloads on restart. Legacy ABI unchanged; default empty exclusions preserve prior behavior. Two smoke assertions prepared. SDK2 isolated worker/dependency negotiation/update/rollback still open; package admission is not isolation or authentication. No build/runtime tests; 23 groups retained.
+
+
+## R118 — declared plugin dependencies and host compatibility
+
+R118 G11/G18: existing SHA-bound schema-1 SDK manifest accepts optional inclusive minHostVersion/maxHostVersion and up to 32 exact managed dependency declarations (local DLL filename and four-part assemblyVersion); checks metadata without loading code before approval and in audit, rejects missing/mismatched dependencies, duplicate top-level fields, oversized manifest. Existing runtime resolver validates identity, minimum requested version, requested token/culture for resolved managed dependencies, shared contract/UI remain single owners. Individual entrypoint failures isolated within package, max 80 entrypoints and 100 MiB per DLL. Four smoke assertions prepared, not run. Legacy manifest-free packages remain compatible; SDK API remains 1, full dependency graph, isolated worker, update/rollback and Windows validation still open. No external runtime or second loader.
+
+
+## R119 — user-owned plugin maintenance and container history
+
+R119 G11/G18/G14/G08: added one local user-owned plugin maintenance transaction using existing PluginTrust all-file fingerprint, bounded copy, matched entrypoint filenames/ABI, existing manifest validation, journal-before-renames, verified repeatable startup swap and explicit rollback/archive deletion. No external installer invocation or inherited trust; only direct AppData plugins child packages. Startup failure holds plugin loading, no guessing/deleting; current-process staged operations wait until later process. Uninstall blocked for transaction-owned package. Settings UI exposes explicit stage/rollback/forget; existing loader retained. Fixed ContainerLayoutHistory dictionary recency and comparer on read. One new name validation smoke assertion; no actual transaction/Windows build tests. Failed staging may leave an orphan incoming directory needing manual recovery; single retained archive intentionally limits storage. SDK2 isolated worker and full dependency graph remain open. All 23 groups retained.
+
+
+## R120 — built-in Windows screensaver host
+
+R120 G15/G07/G14: Inno installer copies identical Opsis apphost as Opsis.scr beside existing DLL/runtime; early SCR-only /s /c /p branch bypasses normal tray/mutex/plugin/core startup. Reuses scene owner and shared settings form; virtual-desktop fullscreen and HWND child preview, clock fallback, local unlinked images, no timer for static fullscreen. Explicit current-user saver selection verifies matching apphost bytes and backs up original path; restore/uninstall checks current path, leaves Windows timeout/activation/secure resume unchanged. Two parser smoke assertions prepared. No build, actual SCR embedding/Windows selection/uninstall or multi-monitor tests; non-current-user uninstall registry not covered. G15 source present, runtime gate open. All 23 groups retained.
+
+
+## R121 — portable composite widgets and shared lifecycle
+
+R121 G07/G13/G17/G05: existing visual designer now edits composite widgets with 2–8 rows (binding/text/accent/font/order/size/opacity) and saves copies via full layout clone; native JSON portable import/export with byte quota and no overwrite, backup before delete, linked storage rejection. Custom widget instances share one on-demand refresh timer, no AdvancedSystemMonitor GPU/network sampling for CPU/RAM, follow existing Widgets session group and compatibility admission, live shared theme and contrast. Existing editor/runtime remain sole owners. One portable composite smoke assertion added; not executed. Custom widget layout persistence across restart and full OpsisUI6 sibling certification remain open; no Windows build. All 23 groups retained.
+
+
+## R122 — declarative Gallery packs and Widget Studio contribution import
+
+R122 G17/G10/G13/G05: generalized the existing data-only Gallery ZIP importer to opt-in mixed static images and native JSON widgets (existing image-only entrypoint remains strict); shared manifest, validation, generated paths, content dedup, stage/publication and quotas; 200 pack cap, single-flight imports, no automatic application/code execution. Main Gallery adds import and explicit save contributed widget into existing Widget Studio (no overwrite). Fixed custom widget double-dispose guard, refresh on session resume, editor contrast. Two smoke assertions prepared; not run. Marketplace online, icon/cursor packs, other declarative types, complete OpsisUI6 and Windows verification remain open. No new external dependency or Gallery owner. All 23 groups retained.
+
+
+## R123 — remove redundant widget toggle and local shell role packs
+
+R123 G02/G01/G17/G14: removed redundant ShowSystemMonitorWidget checkbox from Widgets/Containers settings, retained System Monitor button and legacy saved-startup fallback (no migration/destructive setting change). Added local JSON role manifests for six IconAtlas desktop roles and six existing DeskCursors roles; bounded asset validation (ICO/CUR directory, ICO decode), content-addressed owned copies, exact registry value journal before mutation, explicit partial/complete restore with external-change checks, shared role mapping in existing owners. No external tools, no auto apply. Existing single icon/cursor path validation and coalesced cursor reload; bounded Depot scan and preview image disposal. Pack cursor support is static CUR; existing ANI single-file path retained with RIFF check. Two parser smoke assertions prepared; no Windows build/runtime. Pack journal is one active pack per kind; restore before next; partial apply is explicitly recoverable, not automatic transactional rollback. Full Gallery distribution and more cursor roles still open. All 23 groups retained.
+
+
+## R124 — unified Gallery shell asset contributions
+
+R124 G17/G01/G14: unified Gallery ZIP import now also accepts bounded static icon/cursor role manifests and declared sibling assets, with exact entry inventory, validated role names, reserved device name rejection and generated storage paths; legacy wallpaper-only import remains strict. Both Gallery and local controls use shared confirmation and SHA-bound preview/apply, no automatic registry mutation during import. Existing Gallery command palette routes to same owner. Two smoke assertions prepared; cursor fixture checks structural admission only, not Windows cursor decoding. Native cursor payload decoding, real registry/UI/build tests, animated cursor packs and online Marketplace remain pending. All 23 groups retained.
+
+
+## R125 — animated cursor packs and widget storage hardening
+
+R125: R123 removal of duplicate System Monitor settings control reverified in R124 MainWindow; System Monitor button remains RequestWidget("sysmon", ...), saved fallback preserved. G01/G17/G14: native local and Gallery role packs accept .ani and preserve file extension in content-addressed storage; bounded standard RIFF ACON header, frame list, sequence/rate and embedded icon-directory validation replaces header-only ANI admission. Structural validation only; native payload decode and real cursor installation still pending; unusual ANI variants rejected conservatively. G13/G17: widget names reject reserved Windows device names and leading/trailing whitespace, listing bounds enumeration and skips linked paths. G07/G14: feature switcher enabling now respects RuntimeHold; disable remains available. Five source assertions prepared, not executed. No intermediate build/CI, no release. All 23 global packages retained.
+
+
+## R126 — profile recovery, preflight and DeskFlip capture budget
+
+R126 G05/G08/G14/#16: shared bounded profile read checks required JSON fields, widget identity and size before live settings; falls back to existing .bak on semantic or syntax failure, including missing Last Session primary, without rewriting either file. Existing transactional live rollback and verified installer offer retained. G05/#50: explicit read-only widget additions/removals/geometry preview before selected profile load, timed preview or widget-layout restore; shares actual monitor placement resolver. Does not move or preview external application windows (profile has no such owner); topology/file may change between preview and apply, so full #50 remains partial. G06/G05: DeskFlip bounds full-size capture allocation to 16 Mi pixels (64 MiB pixel buffer), no captures when reduced motion disables animations, existing single capture worker retained. 3 smoke assertions prepared, unexecuted. No native Alt+Tab hook, Windows compile/CI or release. All 23 global packages retained.
+
+
+## R126 direct source audit — active implementation versus QA (2026-11-28)
+
+Reviewed exact `a174170059830e60f90947e147c26814d2975948` method bodies, UI callers, resource references and release records; no Windows runtime or complete binary/sibling audit. This section supersedes stale category-level evidence, not the original acceptance criteria. Existing working paths are not to be reimplemented. G15 is source-present, runtime gate open. All original 100 IDs and 23 groups retained.
+
+- **G01**: IconAtlasEngine.SetFolderColor / MainWindow Personalization, ShellAssetPack.Apply/Restore and DeskCursorsEngine.PackSlot; CUR/ANI and local/Gallery packs present. Only native decode/registry/restore tests for existing scope; expanded roles remain G17.
+- **G02**: HelpForm.ShowContextualHelp and MainWindow F1 exist; exact per-control topic/locale coverage and remaining color pickers/disabled reasons still gaps.
+- **G03**: WidgetEngine native media/notification privacy subscription and clearing, DeskFlip presentation admission; remaining SDK/plugin/media paths not exhaustively audited.
+- **G04**: PluginPublisherInfo.Inspect and tray approval publisher/signature displayed; separate install presentation not established.
+- **G05**: UiResourceAudit reports host and child WebView CPU separately, not exclusive feature attribution; WeatherTriptychForm draws static photo grading; ZoneSnapEngine immediately SetWindowPos on keyboard move; R126 preview compares widget bounds, not external apps; distinct portrait density not found in inspected owners. These specific gaps only.
+- **G06**: DeskFlipOverlay has three styles, keyboard navigation/activation, bounded single-flight capture, privacy and reduced-motion guards; native Alt+Tab replacement/release not implemented.
+- **G07**: RuntimeSessionPolicy 21 flags, TrayApplicationContext.ApplySessionMask and per-group controls, ReducedStartup plus deferred plugins and startup mask. Full/custom controls exist in session; complete minimal Containers-only startup and ungated-owner audit remain.
+- **G08**: ContainerHost.Organization.SaveFileRules/RefreshOrganization + DesktopFiles.Route + MainWindow.Organization/OrganizationEditors show extension routing, default destination and simulation exist. Tabs, portals, notes, search, dirty retention/retry and layout history exist. Remaining: actual legacy migration fixtures, persistent-write/crash recovery and spacers uncertain (core binary/source boundary), runtime/Fences comparison; do not reimplement routing/default destination.
+- **G09**: ReplacementTaskbar.RefreshBars uses CalculateBounds, AvoidDeskStrip, per-monitor profiles, shared pins, fullscreen suppression and ApplyState; thumbnails via DwmRegisterThumbnail, animation/gestures/clock and OpsisVolumeFlyout exist. DesktopLauncher consumes StartStudio saved layouts and pin order. Explorer preferences and folder session capture/restore exist. Remaining genuine gaps: native Start/Explorer advanced, tray/calendar depth, native surface parity, per-app/tab grouping. Existing companion features are QA, not new implementation.
+- **G10**: OpsisRainmeterSkinImporter literal variable expansion, 1–8 String meters, bounded known bindings; actual richer declarative image/measure/math support missing. OpsisModCompatibility read-only per-mod scan exists; complete independent equivalence matrix still missing.
+- **G11**: PluginHost.StartOwned/RevokePluginTrust, PluginCapabilityManifest API-1 and declared dependencies, PluginPackageMaintenance.Stage/ScheduleRollback verified local transaction present. Remaining SDK2 negotiation/graph, event/capability contract and sibling runtime verification; no duplicate host/update owner.
+- **G12**: MediaSessionReader reads a playing GSMTC session and revision-consistent metadata/timeline; SharedLoopbackCapture Acquire/Release exists. OpsisAutomationStudio.Plan/ExecuteDue and profile AutomationService exist; MainWindow universal search and command palette wired. Remaining unified broker across consumers, actual DSP contract, comparative codec benchmark, general automation undo and command registry consolidation.
+- **G13**: DesktopMaterials supports Containers/DeskStrip/Widgets and GlassService GPU lazy manager with fallback. Opsis.csproj Signature composition conditional external source/native DLL; production shared UI integration and full surface/locale audit pending.
+- **G14**: WindowsProtectionService.RequestSystemRestorePointAsync calls official Windows checkpoint with exit code; WindowsUpdateGuard.ApproveCurrentBuild preserves runtime latch. Existing code is QA; actual restore point/rollback provenance, dependencies and crash recovery remain. Opsis.csproj direct package refs SkiaSharp, not ImageSharp; transitive/bundled dependency review still required.
+- **G15**: Program .scr branch -> OpsisScreensaverHost.Run (/s,/c,/p), preview/settings owner, registry selection/restore and installer.iss copies Opsis.exe as Opsis.scr. Source present; runtime install/preview/uninstall only for documented scope.
+- **G16**: OpsisModCore explicitly lists native Start replacement and advanced Explorer as planned; OpsisExplorerStudioForm labels shortcuts not native command bar; ReplacementTaskbar opens Windows notification/quick settings and separate Opsis volume. LockScreenEngine image/registry set/reset exists; Spotlight/native advanced remains. No external runtime prerequisite.
+- **G17**: MainWindow.Experience and OpsisWidgetVisualDesignerForm open/save/edit composite, local JSON and Rainmeter import; OpsisCustomWidgetWindow runtime shared timer. Gallery contributions/local role packs present. Missing: reopen custom widgets after restart, richer sources, remaining roles, online marketplace, package management gaps; existing features QA.
+- **G19**: Weather JS and Athens effects have day/night blend, particles, mask, fixed white labels and panorama. Four 4K WebP Athens stages tracked. Existing rendering QA; actual triptych/last-frame/production HDR and verified high-fidelity visual gaps remain.
+- **G20**: R126 actual tree: capitals.json 52 city/landmark rows, islands.json 93 island rows; all 145 referenced image paths exist, embedded resources and CityScenePicker consume them. Patras/White Tower/Rio landmarks present; geographic quality/runtime only for existing images, not recreate blanket. Europe 50 authoring catalog; R21 review 31+7+10+1 of 49, not latest approved count. GitHub public add-on release 1.3.0 declares 112 wallpapers, 100 animated + Glass + 8 Europe + Rome + two MP4; binary contents not inspected. Verify release payload/original sources and remaining approved European assets.
+- **G21**: R126 tree has no .webm/.mp4/.wav/.mp3/.ogg; tray startup intro is a native Form, not proof of requested video. Add-on 1.3.0 release declares both Spectrum MP4 but exact bytes not audited. Original approved intro/logo/audio/generator/rails need provenance and packaging review.
+- **G22**: Actions exact R126 SHA query returned zero runs; historical R80 evidence not certification. Core source review does not certify runtime; tests consolidated later.
+- **G23**: GitHub releases show latest main app v2.8.0.2511 and add-on v1.3.0. R126 Version.props is 3.0.0.3200 RC while readiness JSON is stale; reconcile before release, do not publish now.
+
+
+## RC2 freeze — 2026-11-28
+
+- Settings schema inventory stale (222 vs actual 226); regenerated against exact audited base: 205 retained, 21 additive, zero removed/retyped.
+- Version.props already 3.0.0.3200 but production gate incompatible with prerelease test; explicit RC2 validation environment gate, not production release. Default gate remains fail-closed.
+- All 23 global packages and original 100 IDs retained; 73 engineering/investigation entries, 8 asset/package entries and 19 QA/delivery groups from prior review remain open. Every observed failure must be added to canonical roadmap with workflow/job/SHA, symptom, fix and retest.
+Candidate branch `release/3.0.0.3200-rc2`; base `c25d9c5720de2266b8552e730143ada7376e915a`. Expected workflows: 3.0-rc-vm-audit, 3.0-rc-installer-e2e, 3.0-rc-performance-compare, 3.0-source-handoff, unified-r28-checks, windows-audit, plugin-compatibility, 3.0-integration, 3.0-plugins-e2e. No PASS until logs.
+
+
+## RC2 — actual CI evidence and post-RC correction queue
+
+Frozen source `0e6264ca7c55f8313381c626f3c5407137f0710a` (never move release branch). Supplemental workflow commit `163c4ea5242f428d268e9f5206cca7195b2a9ead` checks out frozen RC2, not its own source. All gates pending unless logs say otherwise. 59 JS: 57 PASS, 2 FAIL; 7 compiler errors in 5 files across Windows runner jobs. Source handoff succeeded (artifacts 15260460139, 15260046465). The default production release gate rejection in supplemental logs is expected, not a bug.
+
+| ID | Priority | File | Actual symptom | Required correction | Evidence |
+|---|---|---|---|---|---|
+| RC2-F01 | P0 | src/Music/MusicOverlayPage.cs:350–351 | CS0103 ×2: L local to constructor, UpdateFromSettings calls it outside scope. | Use existing localization selection in accessible helper; preserve Greek/English and session suspension text. | [run 46136458534](https://github.com/gs-applabs/Opsis/actions/runs/46136458534/job/140952740287) |
+| RC2-F02 | P0 | src/Services/ShellAssetPack.cs:95,100 | CS8352 ×2: payload ref-span escapes scope via sequenceData/rateData. | Use bounded chunk offset/length or scoped ref offset; preserve structural validation and add valid ANI fixture, no removal of checks. | [run 46136458534](https://github.com/gs-applabs/Opsis/actions/runs/46136458534/job/140952740287) |
+| RC2-F03 | P0 | src/Services/PluginCapabilityManifest.cs:27; src/Services/OpsisWidgetDesigner.cs:68 | CS1739 ×2: ReadAtLeast parameter throwIfEndOfStream does not exist. | Use the actual Stream.ReadAtLeast overload with positional false; retain read quotas and EOF checks. | [run 46136458534](https://github.com/gs-applabs/Opsis/actions/runs/46136458534/job/140952740287) |
+| RC2-F04 | P0 | src/UI/MainWindow.Performance.cs:76 | CS0026: this referenced inside static method. | Use panel.FindForm() or explicit passed owner, verify null/disposal/handle and cancellation; preserve diagnostics preview. | [run 46136458534](https://github.com/gs-applabs/Opsis/actions/runs/46136458534/job/140952740287) |
+| RC2-F05 | P0 | tests/PluginCompatibility.test.cjs:34 | JS source assertion expects requested.Version > available.Version; actual shared resolver uses available.Version >= requested.Version plus identity checks. | Reconcile assertion with actual RequireDependencyIdentity and retain behavioral tests for older/newer/identity mismatches; no weaker admission. | [run 46136458563](https://github.com/gs-applabs/Opsis/actions/runs/46136458563/job/140952740207) |
+| RC2-F06 | P0 | tests/Session4.test.cjs:9 | JS source assertion expects Pascal-case capability tokens; manifest now parses case-insensitively and normalizes network/audio/local-files. | Verify actual parsing, hash binding and deny/revoke; update stale assertion only with equivalent behavioral coverage. | [run 46136458563](https://github.com/gs-applabs/Opsis/actions/runs/46136458563/job/140952740207) |
+| RC2-F07 | P1 | GitHub Actions runtime | Node 20 action deprecation warning (checkout/setup-dotnet/setup-node/upload-artifact). | Review current action versions/pins, upgrade compatibly after build corrections, rerun exact candidate. | [run 46136458563](https://github.com/gs-applabs/Opsis/actions/runs/46136458563/job/140952740207) |
+| RC2-F08 | P1 | tools/qa-r9-windows.ps1 | Historical R9 QA script still hardcodes version 2.8.0.2500; not a valid RC2 upgrade gate. | Parameterize verified version and SHA-pinned upgrade/side-by-side/clean runtime matrix; use existing installer owner. Not a reported runtime failure. | Source review only |
+
+### Workflow snapshot (not final)
+
+| Run | Status | Conclusion |
+|---|---|---|
+| [Opsis RC source-only Claude handoff](https://github.com/gs-applabs/Opsis/actions/runs/46136458533) | completed | success |
+| [OPSIS unified RC build checks](https://github.com/gs-applabs/Opsis/actions/runs/46136458563) | completed | failure |
+| [Opsis 3.0 plugin ABI and ecosystem compatibility](https://github.com/gs-applabs/Opsis/actions/runs/46136458539) | in_progress | pending |
+| [Opsis 2.8 versus 3.0 RC resource comparison](https://github.com/gs-applabs/Opsis/actions/runs/46136458616) | completed | failure |
+| [Opsis 3.0 RC exhaustive Windows VM audit](https://github.com/gs-applabs/Opsis/actions/runs/46136458561) | in_progress | pending |
+| [Opsis - Desktop Customization Windows audit](https://github.com/gs-applabs/Opsis/actions/runs/46136458534) | completed | failure |
+| [Opsis 3.0 RC installer Windows VM E2E](https://github.com/gs-applabs/Opsis/actions/runs/46136458544) | in_progress | pending |
+| [Opsis 3.0.0.3200 pre-release full integration validation](https://github.com/gs-applabs/Opsis/actions/runs/46136458609) | in_progress | pending |
+| [Opsis RC plugin compatibility](https://github.com/gs-applabs/Opsis/actions/runs/46136458537) | completed | failure |
+| [OPSIS RC2 supplemental recovery, security, assets and one-hour stress](https://github.com/gs-applabs/Opsis/actions/runs/46136539625) | queued | pending |
+
+### Preserved active engineering inventory (73; aliases only, no duplicate work)
+
+**UI, accessibility, persistence**
+
+- DEV-A01: Remaining custom color contrast
+- DEV-A02: Exact disabled-control reasons
+- DEV-A03: Per-control F1 help
+- DEV-A04: Remaining localization/shortcuts
+- DEV-A05: Publisher/signature on separate plugin installer
+- DEV-A06: Additional icon/cursor roles
+- DEV-A07: Reopen active custom widgets after restart
+- DEV-A08: Portrait display density
+- DEV-A09: Remaining plugin/widget privacy paths
+- DEV-A10: Release/readiness metadata consistency (RC2 preflight corrected; final update pending)
+
+**Existing functional extensions**
+
+- DEV-B01: Opt-in DeskFlip Alt+Tab
+- DEV-B02: Select on Alt release
+- DEV-B03: Native fallback
+- DEV-B04: Keyboard zone preview before move
+- DEV-B05: External-window profile preview/owner
+- DEV-B06: Actual Explorer tab grouping/order restore
+- DEV-B07: Per-app appearance
+- DEV-B08: Advanced window grouping
+- DEV-B09: Native tray icons depth
+- DEV-B10: Taskbar calendar
+- DEV-B11: Additional widget sources
+- DEV-B12: Gallery package management
+
+**Core and Containers**
+
+- DEV-C01: True minimal Containers-only startup
+- DEV-C02: Audit ungated services
+- DEV-C03: Further startup cost reduction
+- DEV-C04: Per-feature CPU attribution
+- DEV-C05: Persistent dirty-layout recovery
+- DEV-C06: Complete legacy Containers migration
+- DEV-C07: Inspect spacer support in Core DLL before implementation
+
+**Rainmeter/Windhawk**
+
+- DEV-D01: Rainmeter image meters
+- DEV-D02: More declarative measures
+- DEV-D03: Math expressions
+- DEV-D04: Complex layouts
+- DEV-D05: Font support
+- DEV-D06: Mod-by-mod compatibility audit
+- DEV-D07: Native equivalents only for actual gaps
+
+**Native Shell**
+
+- DEV-E01: Full native Start replacement
+- DEV-E02: Native taskbar advanced styling beyond companion
+- DEV-E03: Native Explorer command bar
+- DEV-E04: Advanced Explorer appearance
+- DEV-E05: Notification Center
+- DEV-E06: Quick Settings
+- DEV-E07: Native Volume Flyout beyond companion
+- DEV-E08: Spotlight/lockscreen advanced
+
+**SDK2**
+
+- DEV-F01: API2 negotiation
+- DEV-F02: Isolated worker
+- DEV-F03: Authenticated bounded IPC
+- DEV-F04: OS-enforced capabilities
+- DEV-F05: Dependency graph
+- DEV-F06: Cycle detection
+- DEV-F07: Event bus/contracts
+- DEV-F08: SDK examples/validator
+- DEV-F09: Sibling interoperability
+
+**Multimedia/Automation**
+
+- DEV-Z01: Unified Now Playing broker
+- DEV-Z02: DSP Media Suite contract
+- DEV-Z03: Codec benchmark
+- DEV-Z04: General automation undo
+- DEV-Z05: Unified command registry
+
+**Opsis.UI6/Glass**
+
+- DEV-H01: Shared Opsis.UI6 integration
+- DEV-H02: Production Signature Composition
+- DEV-H03: Remaining Glass surfaces
+- DEV-H04: Real HDR/SDR
+- DEV-H05: SettingsEditSession/EffectsPolicy
+
+**Weather**
+
+- DEV-TH01: Three actual live render previews
+- DEV-TH02: RDP last frame
+- DEV-TH03: Photo occlusion quality gaps
+- DEV-TH04: HDR/GPU renderer
+
+**Marketplace/security**
+
+- DEV-I01: Online marketplace
+- DEV-I02: Online version management
+- DEV-I03: Safe online distribution
+- DEV-I04: Rollback provenance
+- DEV-I05: Transitive/bundled dependency review
+- DEV-I06: Complex transaction crash recovery
+
+### Assets (8)
+- ASSET-01: Remaining European capitals
+- ASSET-02: Verify existing originals and quality
+- ASSET-03: 200 static wallpaper payload
+- ASSET-04: Approved intro WebM
+- ASSET-05: Intro audio/generator
+- ASSET-06: Approved logo identity
+- ASSET-07: Steel Oval Rails originals
+- ASSET-08: Updated single add-on installer
+
+### QA/delivery (19)
+- QA-01: Final .NET 11 build
+- QA-02: All automated checks
+- QA-03: GitHub Windows runner
+- QA-04: Independent second Windows VM
+- QA-05: All buttons/settings
+- QA-06: Visual audit
+- QA-07: RAM/CPU/GPU/VRAM stress
+- QA-08: 24h continuous operation
+- QA-09: Multiple screens/DPI
+- QA-10: Real plugins/sibling integration
+- QA-11: Legacy Containers/profile migration
+- QA-12: Fences comparison
+- QA-13: Installer/upgrade/uninstall/rollback
+- QA-14: Wallpaper quality/playback
+- QA-15: Security/dependencies
+- QA-16: Help/History/About/MIT
+- QA-17: Free signing if feasible
+- QA-18: Canonical source and Inno
+- QA-19: Production release approval
+
+Physical Windows 11/GPU/DPI, second provider, 24-hour soak, full legacy upgrade and add-on E2E cannot be certified by the current runner jobs. Preserve all original 100 IDs, B01–B14, and G01–G23. After the runs terminate, inspect every failed job/log/artifact and add only distinct evidence-backed findings; fix on integration branch and rerun a new frozen candidate, not this SHA. No production release.
+
+
+## RC2 final CI report — 2026-11-28
+
+All 10 workflows completed on frozen RC2 (supplemental jobs checkout the exact SHA). 1 workflow success, 9 failure; 4 jobs success, 14 failure. No successful main application binary or installer. All compile-failed jobs repeat the 7 unique C# errors already tracked in RC2-F01–F04. JS 57/59; both source assertions tracked in F05–F06. 8 distinct compiler warnings added below. Baseline 205+21 settings, 0 removed/retyped; production gate refused release as expected. Source handoff, standalone Electron Media Suite, isolated atomic process-crash recovery, and configured NuGet audit passed. European production payload gate open (linked to existing ASSET entries). The 5 focused weather-spatial tests passed; not WebView2 runtime certification. Native tests, UI, installer, host plugin loading, resource comparison and one-hour stress blocked by compile or earlier JS failures; no runtime conclusion. Real Win11, physical GPU, second VM provider and 24h stress remain open.
+
+| Job | Conclusion |
+|---|---|
+| [experience-windows (windows-2022)](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611) | failure |
+| [experience-windows (windows-2025)](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740430) | failure |
+| [Build 3.0 RC, shell/navigation UI and stability / windows-2022](https://github.com/gs-applabs/Opsis/actions/runs/46136458561/job/140952740429) | failure |
+| [plugin-build-matrix (windows-2025)](https://github.com/gs-applabs/Opsis/actions/runs/46136458539/job/140952740300) | failure |
+| [desktop](https://github.com/gs-applabs/Opsis/actions/runs/46136458534/job/140952740287) | failure |
+| [Build 3.0 RC, shell/navigation UI and stability / windows-2025](https://github.com/gs-applabs/Opsis/actions/runs/46136458561/job/140952740249) | failure |
+| [windows](https://github.com/gs-applabs/Opsis/actions/runs/46136458563/job/140952740207) | failure |
+| [Crawler + Chronikologio in .NET 11 host](https://github.com/gs-applabs/Opsis/actions/runs/46136458537/job/140952740185) | failure |
+| [rc-installer (windows-2025)](https://github.com/gs-applabs/Opsis/actions/runs/46136458544/job/140952740150) | failure |
+| [resource-compare](https://github.com/gs-applabs/Opsis/actions/runs/46136458616/job/140952740142) | failure |
+| [plugin-build-matrix (windows-2022)](https://github.com/gs-applabs/Opsis/actions/runs/46136458539/job/140952740106) | failure |
+| [archive](https://github.com/gs-applabs/Opsis/actions/runs/46136458533/job/140952740047) | success |
+| [rc-installer (windows-2022)](https://github.com/gs-applabs/Opsis/actions/runs/46136458544/job/140952740021) | failure |
+| [Electron Media Suite integration](https://github.com/gs-applabs/Opsis/actions/runs/46136458537/job/140952739971) | success |
+| [one-hour-resource-audit](https://github.com/gs-applabs/Opsis/actions/runs/46136539625/job/140952995427) | failure |
+| [assets-and-source](https://github.com/gs-applabs/Opsis/actions/runs/46136539625/job/140952995373) | failure |
+| [dependency-audit](https://github.com/gs-applabs/Opsis/actions/runs/46136539625/job/140952995345) | success |
+| [atomic-recovery](https://github.com/gs-applabs/Opsis/actions/runs/46136539625/job/140952995108) | success |
+
+### Additional corrections and linked asset gate
+
+- **RC2-F09** src/Containers/ContainerWindow.cs:452: CS0108 — Scale hides Control.Scale; rename or explicitly disambiguate to prevent wrong scaling. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F10** src/UI/OpsisWidgetVisualDesignerForm.cs:190: CS8620 — Nullable object array passed to DataGridView insert; preserve null semantics and correct types. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F11** src/UI/OpsisStartButtonArt.cs:31: CS8602 — Guard possible null before dereference. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F12** src/Services/WallpaperPackImage.cs:51: CS0618 — Use SkiaSharp sampling-options overload with equivalent image quality. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F13** src/Services/WallpaperGalleryCatalog.cs:64: CS8602 — Guard invalid/missing manifest field. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F14** src/Widgets/WallpaperWindow.cs:1065: CS8602 — Guard nullable owner/reference with lifecycle check. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F15** src/Widgets/ReplacementTaskbar.cs:258: CS8602 — Guard nullable reference in taskbar path. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F16** src/UI/MainWindow.cs:103: CS0169 — Review and remove unused _brandPulseT if no conditional owner. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136458609/job/140952740611).
+- **RC2-F17** addons/opsis-100/authoring/validate.cjs --release: European production payload gate remained open in supplemental job; already tracked under ASSET-01 and ASSET-02, not a new independent asset requirement. — Inspect validator output and reconcile exact missing approved assets; preserve existing scene quality and manifests; rerun release validator. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46136539625/job/140952995373).
+
+The 73 engineering/investigation, 8 asset, 19 QA items remain tracked; F17 is a cross-reference, not duplicate implementation work. Fix F01–F06 first, address warnings and remaining work, then rerun the full matrix on a new frozen candidate. No production release.
+
+
+## RC2-R1 corrections and functional UI acceptance
+
+Source corrections RC2-F01, RC2-F02, RC2-F03, RC2-F04, RC2-F05, RC2-F06, RC2-F09, RC2-F10, RC2-F11, RC2-F12, RC2-F13, RC2-F14, RC2-F15, RC2-F16 prepared; retest required. Prior frozen RC2 stays immutable. New candidate branch release/3.0.0.3200-rc2-r1. Actual Start Studio UI selection verifies persisted style/layout and reopen; sidebar click checks selected identity and error fallback. Per-control acceptance and all remaining scopes in CLAUDE_CODE_HANDOFF/RC2-R1-START-HERE-EL.md and JSON files. No production release.
+
+
+## RC2-R1 first results and ShellSmoke correction
+
+59/59 JS PASS; Windows-2022 publish PASS; source archive, isolated atomic crash recovery, configured NuGet audit, resource compare job PASS. Europe production asset gate remains open. RC2R1-F01: [ShellSmoke failure](https://github.com/gs-applabs/Opsis/actions/runs/46161238005/job/141028799638) due to single-option exception contract regression. Fixed on integration by restoring name/value prevalidation (no registry write for invalid input), regression added. Exact frozen R1 unchanged; retest necessary. Remaining UI/installer/other jobs pending or blocked; no release.
+
+
+### RC2-R1 additional observed results and corrective pass
+- Main executable build PASS, 59/59 JS PASS; Inno installer Windows-2022 clean/reinstall/uninstall PASS. [Installer artifact](https://github.com/gs-applabs/Opsis/actions/runs/46161237972/artifacts/15269642416) matches frozen R1 SHA c958144601fd7caaf57ffab93061853f532ec01f, not subsequent integration changes. Still unapproved.
+- Five executable self-test samples: 359.7→331.6 ms; observed peak 42.6→44.6 MiB (not GUI/GPU stress or memory-leak conclusion).
+- **RC2R1-F02** 9 errors CS0246/CS0103/CS0012 in ExperienceSmoke native migration fixture (missing reference to Opsis.Containers.Core). Main app built successfully. Reference the exact existing bundled Opsis.Containers.Core.dll from smoke csproj; do not mock serializer. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46161237968/job/141028799765).
+- **RC2R1-F03** Chronikologio main pinned e100ed17a55839d42a9f10efd5196209c878a1e6 builds assembly 1.2.1.0, incompatible with required plugin identity 1.0.0.0. Pin existing fix/resource-lifecycle-next descendant 1a2ef201e7fc2748e56379aa62973f3743c3bf96 (114 commits ahead, 0 behind main; source explicitly sets AssemblyVersion/FileVersion=1.0.0.0). Run actual ABI/host loading. Main is not certified; coordinate sibling release rather than weakening ABI. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46161237953/job/141028799601).
+- **RC2R1-F04** Inno Setup 7 warning: GetFileVersion renamed to GetVersionNumbersString. Review compatibility and update compiler invocation/test contract together; installer E2E passed, not blocker. [Evidence](https://github.com/gs-applabs/Opsis/actions/runs/46161237972/job/141028799832).
+
+
+## RC2-R2 validation design
+
+New candidate branch release/3.0.0.3200-rc2-r2 preserves R1 installer and source as separate reproducible artifacts. All independent post-build smoke stages run even if a different stage fails; aggregate gate still fails if any stage did not pass. RcUiSmoke sets isolated weather consent fixture; no real location prompt. The earlier failed ShellSmoke and ExperienceSmoke cannot block unrelated sidebar or WebView tests. Latest Chronikologio pin is the compatible descendant, not main. RC2-R2 installer and runtime pending.
+
+
+## Spectrum Universe V2 — recovered original and per-app variants
+
+Original production source recovered from commit `25f90e7219743b80ee852a3ced9e1054b06f1c7f`, including exact master parts, verified SHA256, original render.py/soundtrack.py and original visual assets. Canonical source now contains tools/intro once, plus eight official pinned application icon assets and nine-variant manifest. [Authoring commit] (https://github.com/gs-applabs/Opsis/tree/28f85a0c48a8b02df1bdd3750c4b08fdd7496a2d/tools/intro) and [render run](https://github.com/gs-applabs/Opsis/actions/runs/46222726546). No new artwork: original initial Spectrum geometry/timing; eight orbit positions; target excluded and replaced by OPSIS where applicable, final target logo/title/individual caption, common slogan and original audio. Media Suite 3.0.0-rc.1 source `51b9da101ef55d95d3f2085e50c1b5eb900a7a15`. Existing approved master not changed. W04–W06 original source recovery advanced, but new variants, installer integration and runtime approval remain open. No modification of frozen RC2-R2 or main release.
+
+
+### Spectrum intro V2-Footer-R2 — supersedes first variant ending
+
+User-directed ending: OPSIS official logo and title remain common; shared Greek slogan appears in the center, smoothly shrinks and travels to the left footer on the GS App Labs baseline, then crossfades to the selected application's actual pinned icon and individual caption. Opening Spectrum and eight-app roster preserved; original approved master unchanged, Opus packet copy. Duration 15 seconds. [R2 authoring](https://github.com/gs-applabs/Opsis/tree/adf71be83f6483a15a8d6f57beb06d8e616ecb47/tools/intro), [R2 render and verification](https://github.com/gs-applabs/Opsis/actions/runs/46223852468). First-series outputs are superseded, R2 visual review and per-installer integration pending. Frozen RC2-R2 not changed.
+
+
+R2 production result: all nine render/verification jobs and pack job PASS. Each artifact includes the 1920×1080 20 FPS VP9/Opus WebM, review sheet, and JSON verification. Common OPSIS reveal, slogan movement/shrink and footer swap assertions pass; original audio packets unchanged. Visual approval and installer integration remain pending. [All nine R2 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46223852468/artifacts/15295256409).
+
+
+### Spectrum intro V2-Footer-R3 — corrected alignment
+
+Supersedes R2. Common OPSIS reveal and common slogan first; slogan shrinks vertically to exact horizontal center (x=480, y=493 at 960×540 logical scale), stays visible on GS App Labs baseline. The selected application icon/title and its individual slogan occupy the center and original caption position y=356 after the movement. New checks require identical permanent footer for every app, differing central caption, no overlap with GS App Labs, unchanged opening and original Opus packets. [R3 authoring](https://github.com/gs-applabs/Opsis/tree/150d034e72816f1f5f7e4bcfa0bec7221d000443/tools/intro), [R3 render](https://github.com/gs-applabs/Opsis/actions/runs/46224546810). R2 outputs superseded; no installer integration yet.
+
+
+R3 production result: nine render/verification jobs and pack PASS. Exact shared footer center x=480, y=493, unchanged permanent slogan across variants; selected app caption y=356, no GS App Labs overlap, original opening and 751 Opus packets retained. All nine R3 WebM, review sheets, JSON and SHA256SUMS in [ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46224546810/artifacts/15295058684). Visual review and installer integration pending. R2 superseded.
+
+
+### Spectrum intro V2-Footer-R4 — direct target-icon transition
+
+Supersedes R3. At 12–13.55s, the hero smoothly shrinks and blends directly from Spectrum into the target's official icon. No intermediate OPSIS official icon in other variants. In the orbit OPSIS uses the same line-glyph style as all other nodes. R3 footer alignment and app-specific central caption unchanged. New tests inspect actual renderer calls, intermediate frames and exact two-source blend, not merely endpoint metadata. [R4 authoring](https://github.com/gs-applabs/Opsis/tree/d504ca934895864ebf3038ae00717dfdc5a919dd/tools/intro), [R4 render](https://github.com/gs-applabs/Opsis/actions/runs/46225284289). Installer integration and visual approval pending.
+
+
+R4 production result: nine render/verification jobs and pack PASS. Direct hero transition verified through intermediate renderer calls and exact two-source blend; no official OPSIS icon in other variants, monochrome orbit glyph, centered persistent footer and individual caption retained. Original audio and opening checks pass. [All nine R4 videos ZIP](https://github.com/gs-applabs/Opsis/actions/runs/46225284289/artifacts/15295153169). R3 superseded. Visual review and installer integration pending.
