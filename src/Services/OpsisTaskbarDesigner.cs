@@ -39,7 +39,7 @@ public static class OpsisTaskbarDesigner
         public bool ActiveButtonAnimation { get; set; } = false;
         public int AnimationIntervalMs { get; set; } = 300;
     }
-    public static IReadOnlyList<string> Gestures { get; } = Array.AsReadOnly(new[] { "None", "Task view", "DeskFlip", "Notifications", "Quick settings", "Volume" });
+    public static IReadOnlyList<string> Gestures { get; } = Array.AsReadOnly(new[] { "None", "Task view", "DeskFlip", "Notifications", "Quick settings", "Opsis Quick settings", "Volume" });
     public static bool ValidGesture(string? action) => action != null && Gestures.Contains(action);
     public static bool ValidVolumeStyle(string? style) => style is "Windows" or "Compact" or "Large";
     private static readonly object Gate = new();
