@@ -163,11 +163,40 @@ try
         if(!denied) throw new Exception("Stopped worker accepted feed request.");
         results.Add(new {mode="return-feed",pid,passed=true});
     }
+    // Same-session round trip through the real host consumer, not merely two independent proxy tests.
+    string roundFolder=Path.Combine(root,"host-roundtrip"); Directory.CreateDirectory(roundFolder);
+    File.Copy(fixture,Path.Combine(roundFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(feedFolder,"opsis-sdk.json"),Path.Combine(roundFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(roundFolder,"mode.txt"),"roundtrip");
+    var roundManifest=PluginCapabilityManifest.ReadWorker(roundFolder)!;
+    using(var roundWorker=new IsolatedPluginWorker(roundFolder,roundManifest,PluginTrust.HashFolder(roundFolder),exe))
+    {
+        if(WindowsUpdateGuard.EvaluateStartup()) throw new Exception("Fresh isolated VM settings unexpectedly held.");
+        var host=new PluginHost();
+        roundWorker.Start();
+        int pid=roundWorker.WorkerPid;
+        host.AddForTest(roundWorker,true);
+        if(!host.HasIsolatedFeed(roundWorker.Id) || !host.IsPluginActive(roundWorker.Id))
+            throw new Exception("Host did not expose the active feed owner.");
+        var initial=await host.ReadIsolatedFeedAsync(roundWorker.Id);
+        if(initial.Count!=1 || initial[0].Text!="language:unset") throw new Exception("Unexpected initial state.");
+        await roundWorker.PublishHostEventAsync(new("language","el-GR"));
+        var result=await host.ReadIsolatedFeedAsync(roundWorker.Id);
+        if(result.Count!=1 || result[0].Text!="language:el-GR" || roundWorker.WorkerPid!=pid)
+            throw new Exception("Same-session host round trip failed.");
+        using var child=Process.GetProcessById(pid);
+        host.StopAll();
+        bool denied=false;
+        try { await host.ReadIsolatedFeedAsync(roundWorker.Id); } catch(InvalidOperationException) { denied=true; }
+        if(!denied || !child.WaitForExit(10000)) throw new Exception("Host did not revoke feed access at stop.");
+        results.Add(new {mode="host-roundtrip",pid,hostPid=Environment.ProcessId,passed=true});
+    }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }
 catch(Exception ex)
 {
+    Console.Error.WriteLine(ex);
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=false,error=ex.ToString(),results}));
     return 1;
 }
