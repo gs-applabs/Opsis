@@ -44,13 +44,20 @@ public static class NativeStartPreferences
         var values = new Dictionary<string, int?>(StringComparer.Ordinal);
         foreach (var entry in Options)
         {
-            using var key = Registry.CurrentUser.OpenSubKey(entry.Path, false);
-            var raw = key?.GetValue(entry.Id);
-            if (raw != null && (raw is not int v || !IsValid(entry.Id, v)))
-                throw new InvalidDataException("Unsupported current Start preference: " + entry.Id);
-            values.Add(entry.Id, raw is int value ? value : null);
+            values.Add(entry.Id, ReadValue(entry.Id));
         }
         return values;
+    }
+
+    private static int? ReadValue(string id)
+    {
+        var entry = Options.Single(x => x.Id == id);
+        using var key = Registry.CurrentUser.OpenSubKey(entry.Path, false);
+        var raw = key?.GetValue(id, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (raw == null) return null;
+        if (raw is not int value || key!.GetValueKind(id) != RegistryValueKind.DWord || !IsValid(id, value))
+            throw new InvalidDataException("Unsupported current Start preference: " + id);
+        return value;
     }
 
     private static void Write(string id, int? value)
@@ -70,21 +77,52 @@ public static class NativeStartPreferences
 
     private static void ApplyChanges(Dictionary<string, int?> before, Dictionary<string, int?> changes)
     {
-        var written = new List<string>();
+        ApplyVerifiedChanges(before, changes, ReadValue, Write, () =>
+        {
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+                throw new InvalidOperationException("Windows compatibility review required.");
+        });
+    }
+
+    // Shared verified transaction for apply and restore. Injectable I/O permits
+    // regression tests without editing the test machine's Start preferences.
+    internal static void ApplyVerifiedChanges(
+        IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes,
+        Func<string, int?> read, Action<string, int?> write, Action checkWritable)
+    {
+        var attempted = new List<string>();
         try
         {
             foreach (var pair in changes)
             {
                 if (before[pair.Key] == pair.Value) continue;
-                written.Add(pair.Key);
-                Write(pair.Key, pair.Value);
+                checkWritable();
+                if (read(pair.Key) != before[pair.Key])
+                    throw new InvalidOperationException("Start preference changed outside Opsis: " + pair.Key);
+                attempted.Add(pair.Key);
+                write(pair.Key, pair.Value);
+                if (read(pair.Key) != pair.Value)
+                    throw new IOException("Start preference could not be verified: " + pair.Key);
             }
         }
-        catch
+        catch (Exception failure)
         {
-            foreach (var id in written.AsEnumerable().Reverse())
-                try { Write(id, before[id]); }
-                catch (Exception ex) { RotatingLogger.Write("Native Start rollback failed: " + id + ": " + ex.Message); }
+            var errors = new List<Exception> { failure };
+            foreach (var id in attempted.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    var current = read(id);
+                    if (current == before[id]) continue;
+                    if (current != changes[id])
+                        throw new InvalidOperationException("Start rollback refused external change: " + id);
+                    write(id, before[id]);
+                    if (read(id) != before[id]) throw new IOException("Start rollback verification failed: " + id);
+                }
+                catch (Exception ex) { errors.Add(ex); }
+            }
+            if (errors.Count > 1)
+                throw new AggregateException("Start update and rollback failed; original backup retained.", errors);
             throw;
         }
     }
