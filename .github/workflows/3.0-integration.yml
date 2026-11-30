@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/3.0.0.3200-integration, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, integration/opsis-3600-unified-candidate]
   pull_request:
-    branches: [feat/p3-p5-unified-experience, feat/3.0.0.3200-integration]
+    branches: [feat/p3-p5-unified-experience, feat/3.0.0.3200-integration, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
 
 concurrency:
@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
       - name: Verify 2.8 settings backward compatibility and 3.0 release identity
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate') -or $env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate') { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Syntax validation for all integrated Weather spatial scripts
@@ -75,6 +75,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project tests/Opsis.ShellSmoke/Opsis.ShellSmoke.csproj -c Release --no-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run real Taskbar HWND and DWM lifecycle tests
+        run: |
+          dotnet run --project tests/Opsis.TaskbarVmSmoke/Opsis.TaskbarVmSmoke.csproj -c Release -- taskbar-vm-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r = Get-Content taskbar-vm-report.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.results.Count -ne 11) { throw 'Taskbar VM evidence incomplete' }
+      - name: Archive taskbar VM evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: taskbar-vm-${{ matrix.os }}
+          path: taskbar-vm-report.json
+          if-no-files-found: warn
       - name: Run Signature Explorer scope and rollback regression tests
         run: |
           dotnet run --project tests/SignatureExplorerSmoke/SignatureExplorerSmoke.csproj -c Release
