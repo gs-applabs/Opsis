@@ -567,8 +567,10 @@ namespace MotionDesk.Containers
         internal string? SavePendingRecovery()
         {
             if (_dirty.Count == 0) return null;
-            var folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_service.StorePath))!, "container-recovery");
+            var folder = RecoveryFolder;
+            NativeMigration.RejectReparsePath(folder);
             Directory.CreateDirectory(folder);
+            NativeMigration.RejectReparsePath(folder);
             _pendingRecoveryFile ??= Path.Combine(folder, "pending-containers-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") +
                 "-" + Guid.NewGuid().ToString("N") + ".json");
             var document = new ContainersDocument();
@@ -576,6 +578,64 @@ namespace MotionDesk.Containers
             new ContainersStore(_pendingRecoveryFile).Save(document);
             MotionDesk.Services.RotatingLogger.Write("Unsaved container models exported (partial recovery): " + _pendingRecoveryFile);
             return _pendingRecoveryFile;
+        }
+
+        internal string RecoveryFolder => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_service.StorePath))!, "container-recovery");
+        internal sealed record RecoveryCandidate(Container Recovered, string CurrentTitle, string ExpectedCurrent);
+        private static string RecoveryFingerprint(Container model) =>
+            System.Text.Json.JsonSerializer.Serialize(model);
+
+        // Only accept a locally generated partial export in the owned recovery
+        // directory. The preview is read before a separately confirmed update.
+        internal IReadOnlyList<RecoveryCandidate> PreviewPendingRecovery(string path)
+        {
+            string full = Path.GetFullPath(path);
+            if (!string.Equals(Path.GetDirectoryName(full), RecoveryFolder, StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(full).StartsWith("pending-containers-", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetExtension(full), ".json", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Select an Opsis pending recovery file.");
+            NativeMigration.RejectReparsePath(full);
+            if (new FileInfo(full).Length is <= 0 or > 32 * 1024 * 1024)
+                throw new InvalidDataException("Recovery file size is outside the supported range.");
+            using (var stream = File.OpenRead(full))
+            using (var json = System.Text.Json.JsonDocument.Parse(stream))
+                if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid recovery document.");
+            var recovered = new ContainersStore(full).Load().Containers;
+            if (recovered.Count is < 1 or > 512 || recovered.Any(c => string.IsNullOrWhiteSpace(c.Id)) ||
+                recovered.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count() != recovered.Count)
+                throw new InvalidDataException("Invalid recovery container IDs or count.");
+            Flush();
+            var current = Containers().ToDictionary(c => c.Id, StringComparer.Ordinal);
+            return recovered.Where(c => current.ContainsKey(c.Id))
+                .Select(c => new RecoveryCandidate(c, current[c.Id].Title, RecoveryFingerprint(current[c.Id])))
+                .Where(c => RecoveryFingerprint(c.Recovered) != c.ExpectedCurrent).ToArray();
+        }
+
+        // All selected entries are checked before any write. No deletion,
+        // re-creation of removed containers, file movement or whole-layout swap.
+        internal int RestorePendingRecovery(IReadOnlyList<RecoveryCandidate> selected)
+        {
+            if (selected.Count == 0) return 0;
+            var replacements = selected.ToDictionary(c => c.Recovered.Id, StringComparer.Ordinal);
+            Flush();
+            if (Backup(force: true) == null)
+                throw new IOException("Cannot create the pre-recovery backup.");
+            _service.Update(doc =>
+            {
+                foreach (var entry in selected)
+                {
+                    var existing = doc.Containers.SingleOrDefault(c => c.Id == entry.Recovered.Id);
+                    if (existing == null || RecoveryFingerprint(existing) != entry.ExpectedCurrent)
+                        throw new InvalidOperationException("The layout changed after preview. Open the recovery preview again.");
+                }
+                for (int i = 0; i < doc.Containers.Count; i++)
+                    if (replacements.TryGetValue(doc.Containers[i].Id, out var entry))
+                        doc.Containers[i] = entry.Recovered;
+                return true;
+            });
+            ReplaceOrganizationWindows(c => replacements.ContainsKey(c.Id));
+            return selected.Count;
         }
 
         private void RunTimerAction(string name, Action action)

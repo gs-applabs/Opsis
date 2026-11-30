@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-B: certify locked-file recovery on two Windows runners; implement explicit selective recovery preview/reapply with existing host. Verify old installed payload ownership before cleanup. Continue G07 minimal and G05/G19 Glass resource gaps; retain all U02 outstanding assets.",
+    "required_next": "U03-C: inspect latest two-VM results, fix actual recovery regressions, prove installer-owned old binaries and remove only verified obsolete runtime. Continue G07 minimal and G05/G19 Glass resource gaps; keep all U02 outstanding.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -125,7 +125,7 @@
         "existing": "Native Host, tabs/notes/portals, auto-hide, roll-up, drag/drop, profiles, snapshots, dual migration passed prior CI",
         "remaining": "Finish installed old executable cleanup, settings conversion, spacers, persistent write recovery, stress and parity; audit context menus, title frame, search, backup/restore and toggle availability; do not duplicate already existing buttons.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Native Host: bounded retries now cover manual and timer saves; exhausted retries or failed shutdown export dirty models to separate partial recovery file, preserve live layout; tray warning and locked-file diagnostic added. Backup flushes first and retains by modification time. Full manual recovery/reapply workflow, disk failure covering both destinations, legacy installed binary ownership and long run remain; new diagnostic pending."
+        "latest_source_changes": "Added bounded retry exhaustion partial export, owned path checks, selective restore UI with explicit selection and pre-recovery backup, reject stale preview by per-model fingerprint, no recreation or unrelated layout replacement. New locked-file/restore/conflict assertions pending exact Windows CI. Full migration settings mapping, spacers, parity, physical and long-run, complete installed legacy cleanup remain."
       },
       {
         "id": "G09",
@@ -220,23 +220,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-A / G08 G23",
-      "base": "5b38e1c97b97db690aa25082b0d0cbfb23624a48",
+      "id": "U03-B / G08",
+      "base": "6827cf0ca0cfdd377e877d6435e485b6e54aa176",
       "changes": [
-        "Shared retry handling for failed manual and debounced writes; partial dirty-model export after exhaustion or shutdown save failure",
-        "Native tray warning with success/failure of recovery export; preserved existing valid layout and named snapshots",
-        "Backup flush before existence check; retention by modification timestamp",
-        "Locked-file Windows regression test exercises retry exhaustion and successful flush after unlocking",
-        "Installer build blocks stale external OpsisContainers.exe in publish folder"
+        "Read partial recovery document only from owned recovery directory, reject linked paths, invalid count and duplicate IDs",
+        "New recovery button opens explicit preview/selection, no selection by default",
+        "Pre-recovery backup and all-selected conflict validation before applying replacements, only existing IDs; no deletion/recreation of unrelated containers",
+        "Three live host assertions for preview, stale conflict and confirmed selective restore"
       ],
       "remaining": [
-        "New Windows tests and Inno build not yet verified",
-        "Recovery file export only; explicit preview and selective reapply of recovered models still needed",
-        "Legacy installed binary removal blocked until ownership verified; no wildcard directory deletion",
-        "True minimal host, Glass performance, add-on receipt and approved media"
+        "New Windows functional and recovery certification pending; full UI interaction and long-run tests remain",
+        "Provenance/ownership for installed obsolete executable cleanup not established, do not delete unknown files",
+        "True minimal startup, Glass CPU, add-on transaction receipt, ecosystem and assets"
       ],
-      "score_previous_points": 33.32,
-      "score_current_points": 33.44
+      "score_previous_points": 33.44,
+      "score_current_points": 33.48
     }
   },
   "feature_audit": {
@@ -2130,7 +2128,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.44,
+        "weighted_points": 33.48,
         "maximum": 52,
         "estimated_percent": 64,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2195,8 +2193,8 @@
             "id": "G08",
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
-            "estimated_fraction": 0.94,
-            "remaining_gap_and_evidence": "Native Host: bounded retries now cover manual and timer saves; exhausted retries or failed shutdown export dirty models to separate partial recovery file, preserve live layout; tray warning and locked-file diagnostic added. Backup flushes first and retains by modification time. Full manual recovery/reapply workflow, disk failure covering both destinations, legacy installed binary ownership and long run remain; new diagnostic pending.",
+            "estimated_fraction": 0.96,
+            "remaining_gap_and_evidence": "Added bounded retry exhaustion partial export, owned path checks, selective restore UI with explicit selection and pre-recovery backup, reject stale preview by per-model fingerprint, no recreation or unrelated layout replacement. New locked-file/restore/conflict assertions pending exact Windows CI. Full migration settings mapping, spacers, parity, physical and long-run, complete installed legacy cleanup remain.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2386,6 +2384,11 @@
           "plugin_conclusion": "success",
           "recovery_run": 46455472926,
           "recovery_conclusion": "failure: ExperienceSmoke duplicate catalogRoot CS0128 on both Windows runners; host publish passed; independent native diagnostics not marked failed."
+        },
+        "u02e": {
+          "sha": "5b38e1c97b97db690aa25082b0d0cbfb23624a48",
+          "recovery_run": 46502693509,
+          "recovery_conclusion": "success on Windows 2022 and 2025"
         }
       },
       "execution_order": [

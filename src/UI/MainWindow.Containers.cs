@@ -74,6 +74,71 @@ namespace MotionDesk.UI
                 }
             };
             engine.Controls.Add(backupBtn);
+            var recoverBtn = StudioButton(Lx("Ανάκτηση μη αποθηκευμένων Containers…", "Recover unsaved Containers…"),
+                () =>
+                {
+                    try
+                    {
+                        if (!System.IO.Directory.Exists(host.RecoveryFolder))
+                        {
+                            MessageBox.Show(this, Lx("Δεν βρέθηκε φάκελος ανάκτησης.", "No recovery folder exists."), "OPSIS");
+                            return;
+                        }
+                        using var picker = new OpenFileDialog
+                        {
+                            InitialDirectory = host.RecoveryFolder,
+                            Filter = "Opsis recovery (*.json)|pending-containers-*.json",
+                            CheckFileExists = true, Multiselect = false
+                        };
+                        if (picker.ShowDialog(this) != DialogResult.OK) return;
+                        var candidates = host.PreviewPendingRecovery(picker.FileName);
+                        if (candidates.Count == 0)
+                        {
+                            MessageBox.Show(this, Lx("Δεν υπάρχουν διαφορετικές ανακτήσιμες αλλαγές σε υπάρχοντα Containers.",
+                                "No differing recovery models for existing containers."), "OPSIS");
+                            return;
+                        }
+                        using var dialog = new Form
+                        {
+                            Text = Lx("Προεπισκόπηση ανάκτησης", "Recovery preview"),
+                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(600, 400),
+                            MinimumSize = new Size(480, 320), ShowInTaskbar = false,
+                            BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary
+                        };
+                        var hint = new Label
+                        {
+                            Dock = DockStyle.Top, Height = 80, Padding = new Padding(12),
+                            Text = Lx("Επίλεξε μόνο όσα υπάρχοντα Containers θέλεις να αντικαταστήσεις με την ανακτημένη διάταξη. Θα δημιουργηθεί αντίγραφο ασφαλείας. Δεν μετακινούνται αρχεία.",
+                                "Select only existing containers whose current models you want to replace with recovered models. A backup will be created. No files are moved.")
+                        };
+                        var list = new CheckedListBox
+                        {
+                            Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false,
+                            BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary
+                        };
+                        list.AccessibleName = Lx("Containers προς ανάκτηση", "Containers to recover");
+                        foreach (var candidate in candidates)
+                            list.Items.Add(candidate.CurrentTitle + " → " + candidate.Recovered.Title +
+                                " · " + (candidate.Recovered.Items.Count + candidate.Recovered.Tabs.Sum(t => t.Items.Count)) +
+                                Lx(" αναφορές", " references"));
+                        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
+                        var apply = new Button { Text = Lx("Επαναφορά επιλεγμένων", "Restore selected"), AutoSize = true, DialogResult = DialogResult.OK, Enabled = false };
+                        var cancel = new Button { Text = Lx("Ακύρωση", "Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+                        list.ItemCheck += (_, e) => apply.Enabled = list.CheckedItems.Count +
+                            (e.NewValue == CheckState.Checked ? 1 : -1) > 0;
+                        footer.Controls.Add(apply); footer.Controls.Add(cancel);
+                        dialog.Controls.Add(list); dialog.Controls.Add(hint); dialog.Controls.Add(footer);
+                        dialog.CancelButton = cancel;
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        var selected = list.CheckedIndices.Cast<int>().Select(i => candidates[i]).ToArray();
+                        int restored = host.RestorePendingRecovery(selected);
+                        MessageBox.Show(this, Lx("Επαναφέρθηκαν Containers: ", "Restored containers: ") + restored,
+                            "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                }, 330);
+            recoverBtn.Name = "native-container-recovery";
+            engine.Controls.Add(recoverBtn);
             AddText(engine, Lx("Συντομεύσεις: Ctrl+Alt+Shift+N νέο container, Ctrl+Alt+Shift+H απόκρυψη/εμφάνιση όλων, Ctrl+Alt+Shift+F εστίαση στο επόμενο container.", "Shortcuts: Ctrl+Alt+Shift+N new container, Ctrl+Alt+Shift+H hide / show all, Ctrl+Alt+Shift+F focus the next container."));
 
             if (includeContainerPicker) AddIconButtonGrid(panel,

@@ -350,6 +350,21 @@ namespace MotionDesk.Services
                 Live("manual backups are distinct and preserve the native layout", backup1 != null && backup2 != null &&
                     backup1 != backup2 && File.Exists(backup1) && File.Exists(backup2) &&
                     File.ReadAllText(backup1) == File.ReadAllText(file) && File.ReadAllText(backup2) == File.ReadAllText(file));
+                if (recovery == null) throw new InvalidOperationException("Recovery export missing.");
+                host.Apply(id, k => { k.Appearance.IconSize = 96; return true; });
+                var preview = host.PreviewPendingRecovery(recovery);
+                Live("recovery preview selects existing changed container only", preview.Count == 1 && preview[0].Recovered.Id == id);
+                host.Apply(id, k => { k.Appearance.IconSize = 88; return true; });
+                bool conflict = false;
+                try { host.RestorePendingRecovery(preview); }
+                catch (InvalidOperationException) { conflict = true; }
+                Live("stale recovery preview cannot overwrite a newer layout", conflict &&
+                    host.Containers().Single().Appearance.IconSize == 88);
+                preview = host.PreviewPendingRecovery(recovery);
+                Live("confirmed selective recovery restores the saved pending model",
+                    host.RestorePendingRecovery(preview) == 1 &&
+                    host.Containers().Single().Appearance.IconSize == 72 &&
+                    host.Containers().Single().Items.Count == 1 && File.Exists(recovery));
                 bool deleted = host.Delete(id);
                 Live("deleting the container closes its window and settings", deleted && host.Windows.Count == 0 &&
                     settingsForm.IsDisposed && new Opsis.Containers.ContainersStore(file).Load().Containers.Count == 0);
