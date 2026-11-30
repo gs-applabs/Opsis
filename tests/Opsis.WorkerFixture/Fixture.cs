@@ -1,5 +1,5 @@
 using OpsisNewsCrawler.Plugin.Abstractions;
-public sealed class Fixture : IOpsisNewsCrawlerPlugin
+public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
 {
     private string Folder => Path.GetDirectoryName(typeof(Fixture).Assembly.Location)!;
     public string Id=>"fixture.sdk2";
@@ -26,8 +26,10 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin
     }
     public void SetMode(string mode){}
     public void SetPosition(string position){}
-    public void SetLanguage(string code){}
-    public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity){}
+    public void SetLanguage(string code)=>File.AppendAllText(Path.Combine(Folder,"events.txt"),"language:"+code+Environment.NewLine);
+    public void SetHardwareProfile(string tier)=>File.AppendAllText(Path.Combine(Folder,"events.txt"),"hardware:"+tier+Environment.NewLine);
+    public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity)=>
+        File.AppendAllText(Path.Combine(Folder,"events.txt"),"theme:"+dark+":"+accent+Environment.NewLine);
     public PluginAboutInfo GetAboutInfo()=>throw new NotSupportedException();
     public IReadOnlyList<PluginMenuItem> GetTrayMenuItems()=>Array.Empty<PluginMenuItem>();
     public IReadOnlyList<PluginNavigationItem> GetNavigationItems()=>Array.Empty<PluginNavigationItem>();
