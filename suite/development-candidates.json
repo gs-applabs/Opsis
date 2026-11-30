@@ -158,6 +158,15 @@
       "role": "newer WPF changes; not in ABI guard candidate yet",
       "visibility": "public",
       "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "host-3600-unified-preview",
+      "repo": "Opsis",
+      "branch": "integration/opsis-3600-unified-candidate",
+      "ref": "1ec76b09d2a91f1d7570e19c05de79d4e26b9057",
+      "role": "Merged 3600 provider detection and R102 authoring ledger; separate WPF preview discovery and smoke checks; no production release",
+      "visibility": "public",
+      "status": "source-integrated-not-certified"
     }
   ],
   "comparisons": [
@@ -213,8 +222,43 @@
       "status": "success",
       "scope": "previous paired snapshots, not R12 PR 5"
     },
-    "hostRuntimeCandidateWorkflow": "9276fadfbd37f252b76a3a864af5458f9fefe2ee",
+    "hostRuntimeCandidateWorkflow": "755e3d10fb86b64e01d0c4f7454784a4df3ed8a3",
     "standaloneCandidateWorkflow": "65628d085aed61fb0b7e3b9427769f489c480388",
-    "policy": "New jobs not yet certified; previous evidence remains immutable; published package not replaced."
+    "policy": "Updated CI pending; do not carry old results forward. Published Chronikologio asset remains incompatible. R5/R6 and corrected Christmas binary not certified.",
+    "chronikologioPackage": {
+      "run": 46357050226,
+      "status": "success",
+      "scope": "candidate ZIP ABI; host runtime not proven"
+    },
+    "chronikologioTests": {
+      "run": 46357050224,
+      "status": "success"
+    },
+    "mediaR12": {
+      "runs": [
+        46356696560,
+        46356696563
+      ],
+      "status": "success",
+      "scope": "PR 5 own CI; merged host runtime not proven"
+    },
+    "releasedStandalones": {
+      "run": 46355069394,
+      "status": "success",
+      "scope": "GearWin, Kombos and Media Suite"
+    },
+    "crawlerAddon": {
+      "run": 46353834786,
+      "status": "success",
+      "scope": "actual Crawler 0.30.1 and compatible add-on; not corrected Christmas WEBM"
+    },
+    "oldDevelopmentRuntime": {
+      "run": 46356007316,
+      "status": "failure",
+      "reasons": [
+        "Host node --test discovered unbuilt sibling Media Suite fixtures",
+        "Native DSP adapter missing before Media Suite test suite; 435/437 passed"
+      ]
+    }
   }
 }
