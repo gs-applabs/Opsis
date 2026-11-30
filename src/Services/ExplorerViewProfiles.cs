@@ -37,19 +37,58 @@ namespace MotionDesk.Services
         }
 
         public static bool HasBackup => File.Exists(BackupPath);
+        private static readonly object Gate = new();
+
+        private static int? ReadRaw(string name)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AdvancedPath, false);
+            var raw = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw == null) return null;
+            if (raw is not int value || key!.GetValueKind(name) != RegistryValueKind.DWord)
+                throw new InvalidDataException("Unexpected Explorer registry value type: " + name);
+            return value;
+        }
+
+        private static void WriteRaw(string name, int? value)
+        {
+            if (value == null)
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(AdvancedPath, true);
+                key?.DeleteValue(name, false);
+                return;
+            }
+            using var writable = Registry.CurrentUser.CreateSubKey(AdvancedPath, true)
+                ?? throw new InvalidOperationException("Cannot open Explorer preferences.");
+            writable.SetValue(name, value.Value, RegistryValueKind.DWord);
+        }
+
+        private static void CheckRuntimeHold()
+        {
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+                throw new InvalidOperationException("Windows compatibility review required.");
+        }
+
+        private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes)
+        {
+            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckRuntimeHold); }
+            finally { NotifyExplorer(); }
+        }
+
 
         public static void BackupIfMissing()
+        {
+            lock (Gate) BackupCore();
+        }
+
+        private static void BackupCore()
         {
             var values = HasBackup ? ReadBackup() : new List<ValueSnapshot>();
             int originalCount = values.Count;
             foreach (var (path, name) in Entries)
             {
                 if (values.Exists(x => x.Path == path && x.Name == name)) continue;
-                using var key = Registry.CurrentUser.OpenSubKey(path, false);
-                var raw = key?.GetValue(name);
-                if (raw != null && raw is not int)
-                    throw new InvalidOperationException("Unexpected registry value type: " + name);
-                values.Add(new ValueSnapshot { Path = path, Name = name, Exists = raw is int, Value = raw is int i ? i : 0 });
+                var raw = ReadRaw(name);
+                values.Add(new ValueSnapshot { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
             }
             if (values.Count == originalCount) return;
             var folder = Path.GetDirectoryName(BackupPath)!;
@@ -70,8 +109,10 @@ namespace MotionDesk.Services
         {
             if (Array.FindIndex(Entries, e => e.Name == name) < 0)
                 throw new ArgumentOutOfRangeException(nameof(name));
-            using var key = Registry.CurrentUser.OpenSubKey(AdvancedPath);
-            return key?.GetValue(name) is int value ? value : name switch
+            return ReadRaw(name) ?? DefaultValue(name);
+        }
+
+        private static int DefaultValue(string name) => name switch
             {
                 "HideFileExt" => 1,
                 "Hidden" => 2,
@@ -80,7 +121,6 @@ namespace MotionDesk.Services
                 "ShowStatusBar" or "ShowSyncProviderNotifications" or "ShowPreviewHandlers" => 1,
                 _ => 0
             };
-        }
 
         /// <summary>Apply an individual Explorer preference, preserving the P0 backup.</summary>
         public static bool IsValid(string name, int value) => name switch
@@ -115,54 +155,16 @@ namespace MotionDesk.Services
             var requested = options.ToArray();
             if (requested.Length > Entries.Length || requested.Any(x => !IsValid(x.Key, x.Value)))
                 throw new ArgumentException("Unsupported Explorer preference.", nameof(options));
-            CheckWritable();
-            var before = new List<ValueSnapshot>();
-            using (var read = Registry.CurrentUser.OpenSubKey(AdvancedPath))
+            lock (Gate)
             {
-                foreach (var (name, value) in requested)
-                {
-                    var raw = read?.GetValue(name);
-                    if (raw != null && raw is not int) throw new InvalidOperationException("Unexpected registry value type: " + name);
-                    if (ReadOption(name) == value) continue;
-                    before.Add(new ValueSnapshot { Path = AdvancedPath, Name = name, Exists = raw is int, Value = raw is int i ? i : 0 });
-                }
+                CheckWritable();
+                var before = requested.ToDictionary(x => x.Key, x => ReadRaw(x.Key), StringComparer.Ordinal);
+                var changes = requested.Where(x => (before[x.Key] ?? DefaultValue(x.Key)) != x.Value)
+                    .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
+                if (changes.Count == 0) return;
+                BackupCore();
+                ApplyVerified(before, changes);
             }
-            if (before.Count == 0) return;
-            BackupIfMissing();
-            using var key = Registry.CurrentUser.CreateSubKey(AdvancedPath, true)
-                ?? throw new InvalidOperationException("Cannot open Explorer preferences.");
-            var applied = new List<ValueSnapshot>();
-            try
-            {
-                foreach (var prior in before)
-                {
-                    if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode)
-                        throw new InvalidOperationException("Compatibility review required.");
-                    int value = requested.First(x => x.Key == prior.Name).Value;
-                    if (!Equals(key.GetValue(prior.Name), prior.Exists ? (object)prior.Value : null))
-                        throw new InvalidOperationException("Explorer preference changed outside Opsis: " + prior.Name);
-                    applied.Add(prior);
-                    key.SetValue(prior.Name, value, RegistryValueKind.DWord);
-                    if (!Equals(key.GetValue(prior.Name), value)) throw new IOException("Explorer preference could not be verified: " + prior.Name);
-                }
-            }
-            catch (Exception failure)
-            {
-                var errors = new List<Exception> { failure };
-                foreach (var prior in applied.AsEnumerable().Reverse())
-                {
-                    try
-                    {
-                        if (prior.Exists) key.SetValue(prior.Name, prior.Value, RegistryValueKind.DWord);
-                        else key.DeleteValue(prior.Name, false);
-                    }
-                    catch (Exception rollback) { errors.Add(rollback); }
-                }
-                NotifyExplorer();
-                if (errors.Count > 1) throw new AggregateException("Explorer settings update and rollback failed; original backup retained.", errors);
-                throw;
-            }
-            NotifyExplorer();
         }
 
         private static List<ValueSnapshot> ReadBackup()
@@ -172,8 +174,8 @@ namespace MotionDesk.Services
                 ?? throw new InvalidDataException("Invalid Explorer backup.");
             if (values.Count < 4 || values.Count > Entries.Length) throw new InvalidDataException("Unexpected Explorer backup format.");
             foreach (var value in values)
-                if (value.Path != AdvancedPath || Array.FindIndex(Entries, x => x.Name == value.Name) < 0 ||
-                    values.FindAll(x => x.Name == value.Name).Count != 1)
+                if (value == null || value.Path != AdvancedPath || Array.FindIndex(Entries, x => x.Name == value.Name) < 0 ||
+                    values.FindAll(x => x != null && x.Name == value.Name).Count != 1)
                     throw new InvalidDataException("Invalid Explorer backup item.");
             foreach (var (_, name) in Entries[..4])
                 if (!values.Exists(x => x.Name == name)) throw new InvalidDataException("Missing original Explorer backup item.");
@@ -182,23 +184,14 @@ namespace MotionDesk.Services
 
         public static void Restore()
         {
-            CheckWritable();
-            if (!HasBackup) throw new FileNotFoundException("No Explorer settings backup found.", BackupPath);
-            foreach (var entry in ReadBackup())
+            lock (Gate)
             {
-                using var key = Registry.CurrentUser.CreateSubKey(entry.Path, true)
-                    ?? throw new InvalidOperationException("Cannot open Explorer preferences.");
-                if (entry.Exists) key.SetValue(entry.Name, entry.Value, RegistryValueKind.DWord);
-                else key.DeleteValue(entry.Name, false);
+                CheckWritable();
+                if (!HasBackup) throw new FileNotFoundException("No Explorer settings backup found.", BackupPath);
+                var changes = ReadBackup().ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
+                var before = changes.Keys.ToDictionary(name => name, ReadRaw, StringComparer.Ordinal);
+                ApplyVerified(before, changes);
             }
-            NotifyExplorer();
-        }
-
-        private static void SetDword(string path, string name, int value)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(path, true)
-                ?? throw new InvalidOperationException("Cannot open Explorer preferences.");
-            key.SetValue(name, value, RegistryValueKind.DWord);
         }
 
         private static void NotifyExplorer()
