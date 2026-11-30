@@ -78,6 +78,35 @@ try
     }
     catch(InvalidOperationException) { startExternal=true; }
     Check(startExternal && startState["layout"]==null && startState["pins"]==2, "Native Start does not overwrite externally changed preference");
+    var shellBefore = new Dictionary<string,int?> { ["first"]=null, ["second"]=0 };
+    var shellChanges = new Dictionary<string,int?> { ["first"]=1, ["second"]=1 };
+    var shellState = new Dictionary<string,int?>(shellBefore);
+    int shellChecks=0;
+    bool shellHeld=false;
+    try
+    {
+        ShellPreferenceTransaction.Apply(shellBefore,shellChanges,k=>shellState[k],(k,v)=>shellState[k]=v,()=>
+        {
+            if (++shellChecks==2) throw new InvalidOperationException("Compatibility hold");
+        });
+    }
+    catch(InvalidOperationException) { shellHeld=true; }
+    Check(shellHeld && shellState.SequenceEqual(shellBefore), "Shared shell transaction rolls back when runtime hold begins mid-batch");
+    shellState = new Dictionary<string,int?> { ["first"]=1, ["second"]=1 };
+    ShellPreferenceTransaction.Apply(shellChanges,shellBefore,k=>shellState[k],(k,v)=>shellState[k]=v,()=>{});
+    Check(shellState.SequenceEqual(shellBefore), "Shared shell restore retains original missing registry value");
+    shellState = new Dictionary<string,int?>(shellBefore);
+    bool shellConflict=false;
+    try
+    {
+        ShellPreferenceTransaction.Apply(shellBefore,shellChanges,k=>shellState[k],(k,v)=>
+        {
+            shellState[k] = k=="second" && v==1 ? 2 : v;
+        },()=>{});
+    }
+    catch(AggregateException) { shellConflict=true; }
+    Check(shellConflict && shellState["first"]==null && shellState["second"]==2,
+        "Shared shell rollback reports uncertain external state without overwriting it");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
