@@ -1369,13 +1369,19 @@ namespace MotionDesk.Widgets
             { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland", "XamlExplorerHostIslandWindow" };
 
         /// <summary>Τα παράθυρα που θα εμφανίζονταν στο Alt-Tab (ορατά, χωρίς owner, όχι tool windows, όχι cloaked).</summary>
-        public static List<AppWindow> EnumerateAppWindows()
+        public static List<AppWindow> EnumerateAppWindows() => EnumerateAppWindows(int.MaxValue, int.MaxValue);
+
+        internal static List<AppWindow> EnumerateAppWindows(int maxResults, int maxVisited)
         {
+            if (maxResults <= 0 || maxVisited <= 0) return new List<AppWindow>();
             var list = new List<AppWindow>();
+            int visited = 0;
             uint me = (uint)Environment.ProcessId;
             var cls = new StringBuilder(128); var title = new StringBuilder(256);
             EnumWindows((h, _) =>
             {
+                if (visited >= maxVisited || list.Count >= maxResults) return false;
+                visited++;
                 try
                 {
                     if (!IsWindowVisible(h)) return true;
