@@ -1071,15 +1071,6 @@ namespace MotionDesk.Services
             }
         }
 
-        private static void Log(string message)
-        {
-            try
-            {
-                var path = Path.Combine(AppPaths.AppDataFolder, "plugins.log");
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.AppendAllText(path, $"[{DateTime.Now:O}] {message}\n");
-            }
-            catch (Exception) { }
-        }
+        private static void Log(string message) => RotatingLogger.WritePlugin(message);
     }
 }
