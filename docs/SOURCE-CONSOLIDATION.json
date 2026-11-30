@@ -1260,8 +1260,8 @@
     "canonical_history": "docs/SOURCE-CONSOLIDATION.md",
     "classification": "Source present = named source anchor, not complete feature; partial = related code/history; review = no sufficient evidence. No item release-certified by this audit.",
     "counts": {
-      "PARTIAL_OR_RELATED_EVIDENCE": 10,
-      "REVIEW_REQUIRED": 2,
+      "PARTIAL_OR_RELATED_EVIDENCE": 11,
+      "REVIEW_REQUIRED": 1,
       "SOURCE_PRESENT_RUNTIME_GATE_OPEN": 83,
       "QA_ONLY": 5
     },
@@ -3024,6 +3024,390 @@
         ],
         "release_certified": false
       }
+    },
+    "reconciled_3600": {
+      "as_of": "2026-11-30",
+      "source_sha": "47bd39d756cd1d854d0bd2737d33fa7f51ecb513",
+      "target": "3.0.0.3600 FINAL",
+      "original_100": {
+        "PARTIAL_OR_RELATED_EVIDENCE": 11,
+        "REVIEW_REQUIRED": 1,
+        "SOURCE_PRESENT_RUNTIME_GATE_OPEN": 83,
+        "QA_ONLY": 5,
+        "implementation_queue": [
+          1,
+          9,
+          14,
+          16,
+          24,
+          38,
+          40,
+          41,
+          50,
+          83,
+          90,
+          95
+        ],
+        "no_new_feature_implementation": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          11,
+          13,
+          15,
+          17,
+          18,
+          20,
+          21,
+          22,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          39,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          51,
+          52,
+          53,
+          55,
+          56,
+          57,
+          58,
+          59,
+          61,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          84,
+          85,
+          87,
+          88,
+          89,
+          91,
+          92,
+          93,
+          94,
+          96,
+          97,
+          98,
+          99,
+          100,
+          10,
+          12,
+          19,
+          54,
+          62,
+          86,
+          60
+        ],
+        "release_certified": "not inferred from archived QA"
+      },
+      "estimation": {
+        "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
+        "weighted_points": 31.6,
+        "maximum": 52,
+        "estimated_percent": 61,
+        "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
+        "groups": [
+          {
+            "id": "G01",
+            "aliases": "B04/X5",
+            "weight": 1,
+            "estimated_fraction": 0.75,
+            "remaining_gap_and_evidence": "Existing IconAtlas, CUR/ANI and 17-role catalogue; actual cursor/registry restore acceptance, no new pack engine.",
+            "ownership_boundary": "G01 owns local icon/cursor execution; G17 owns distribution only."
+          },
+          {
+            "id": "G02",
+            "aliases": "100:83,90,95; B10; C7/C9",
+            "weight": 1,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Extend only missing contrast pickers, disabled reasons, exact contextual help/locales; reuse current utilities.",
+            "ownership_boundary": "Original 83/90/95 aliases; G13 owns shared UI library and layout."
+          },
+          {
+            "id": "G03",
+            "aliases": "100:40,60,62; B02/B09",
+            "weight": 1,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Audit remaining private media/plugin/notification paths; preserve existing presentation guards and drag confirmation.",
+            "ownership_boundary": "G03 owns privacy policy, other features call it."
+          },
+          {
+            "id": "G04",
+            "aliases": "100:14; B08; SDK1/SDK4",
+            "weight": 1,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Add publisher/signature presentation only where installer still lacks it; retain current approval inspector.",
+            "ownership_boundary": "G04 trust presentation; G14 provenance; G18 isolation."
+          },
+          {
+            "id": "G05",
+            "aliases": "100:1,9,24,38,41,50; B01/B04/B10/B12",
+            "weight": 2,
+            "estimated_fraction": 0.6,
+            "remaining_gap_and_evidence": "Finish exclusive CPU attribution, RDP freeze, real triptych, portrait density, keyboard zone and external-window preview; reuse existing owners.",
+            "ownership_boundary": "Original 1/9/24/38/41/50; G22 only cross-system test campaign, not duplicate instrumentation."
+          },
+          {
+            "id": "G06",
+            "aliases": "S4; B05",
+            "weight": 2,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Existing Vista/grid/list DeskFlip; implement only optional Alt+Tab release/fallback gaps.",
+            "ownership_boundary": "No second switcher; G09 owns dock/taskbar."
+          },
+          {
+            "id": "G07",
+            "aliases": "B03/MP2F",
+            "weight": 2,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Complete minimal Containers-only startup and audit remaining ungated owners, demand-only timers, deterministic stop/restart.",
+            "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
+          },
+          {
+            "id": "G08",
+            "aliases": "B02; X13; 100:16,20,17,54; C1",
+            "weight": 2,
+            "estimated_fraction": 0.85,
+            "remaining_gap_and_evidence": "Previous recovery/host/drag/drop/auto-hide/roll-up/shell tests PASS on both runners; dual legacy import PASS on 9806016; latest writer retirement 47bd39d pending. Remaining: installed legacy executable cleanup, full settings mapping, persistent disk failure, spacers, long-run/parity.",
+            "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
+          },
+          {
+            "id": "G09",
+            "aliases": "B04; wave1 1–3,8–12,16–20; wave2 4–7,11,17; X3/X4/X11",
+            "weight": 2,
+            "estimated_fraction": 0.7,
+            "remaining_gap_and_evidence": "Existing replacement Taskbar four sides/floating/segmented/dynamic/hover/tray and Start Studio; test only delivered behavior. Complete calendar/third-party tray/per-monitor and grouping gaps without replacing current owners.",
+            "ownership_boundary": "G09 Opsis-owned companion features; G16 actual native Windows shell surfaces only."
+          },
+          {
+            "id": "G10",
+            "aliases": "B06; S5; widgets.rainmeter-bridge",
+            "weight": 2,
+            "estimated_fraction": 0.5,
+            "remaining_gap_and_evidence": "Existing Rainmeter bounded String/import and Windhawk scan; add only missing supported image/font/measure/expression equivalence, no external runtime dependency.",
+            "ownership_boundary": "One native import and compatibility owner."
+          },
+          {
+            "id": "G11",
+            "aliases": "B08; SDK1/3/4; C10/C11; 100:97",
+            "weight": 2,
+            "estimated_fraction": 0.75,
+            "remaining_gap_and_evidence": "Reuse SDK2 PR25–30 and existing compatible Crawler/Chronikologio/Media bridge; actual newer host round trip PASS separately. Finish dependency graph/cycles, SDK docs/validator, sibling versions and integration.",
+            "ownership_boundary": "G11 SDK contracts/provider routing; G18 worker/security transport."
+          },
+          {
+            "id": "G12",
+            "aliases": "B09; X7/X8/X10; 100:1; C12",
+            "weight": 2,
+            "estimated_fraction": 0.6,
+            "remaining_gap_and_evidence": "Reuse GSMTC, shared capture, AutomationStudio and command palette; finish common broker, DSP contract, codec benchmark, general undo, command registry.",
+            "ownership_boundary": "Do not implement independent playback/FFT/pollers or duplicate automation."
+          },
+          {
+            "id": "G13",
+            "aliases": "B10; X12; S3; C3/C4/C7/C8/C9/C11",
+            "weight": 2,
+            "estimated_fraction": 0.6,
+            "remaining_gap_and_evidence": "Reconcile RC3 UI corrections selectively, production Opsis.UI6/Glass composition, layout/accessibility/secondary-window gaps.",
+            "ownership_boundary": "G13 shared visual framework; G02 per-control semantics; G19 weather visuals."
+          },
+          {
+            "id": "G14",
+            "aliases": "B07; X13; 100:15/16/20/92/93/99; C2",
+            "weight": 3,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Existing Windows guard, restore points and verified local rollback; finish provenance, transitive/bundled dependency and crash recovery, signing if feasible.",
+            "ownership_boundary": "G14 safety transactions; G04 display; G23 delivery."
+          },
+          {
+            "id": "G15",
+            "aliases": "X1; screensaver.creator; B04",
+            "weight": 3,
+            "estimated_fraction": 0.75,
+            "remaining_gap_and_evidence": "Existing .scr host /s,/c,/p, install and registry selection; only runtime acceptance and regressions.",
+            "ownership_boundary": "No new screensaver engine."
+          },
+          {
+            "id": "G16",
+            "aliases": "start.shell-replacement; explorer.advanced; B04; wave3 13–15; X6",
+            "weight": 3,
+            "estimated_fraction": 0.35,
+            "remaining_gap_and_evidence": "Implement actual missing native Start/Explorer command bar/tabs, Notification/Quick Settings/Volume and advanced Spotlight only with supported reversible paths.",
+            "ownership_boundary": "Do not equate G09 companion or registry shortcuts with native replacement."
+          },
+          {
+            "id": "G17",
+            "aliases": "theme.gallery-marketplace; X2/X5/X9; B06/B08",
+            "weight": 3,
+            "estimated_fraction": 0.55,
+            "remaining_gap_and_evidence": "Existing widget designer/runtime and local Gallery contributions; finish reopen, online distribution, sources and package management gaps.",
+            "ownership_boundary": "G17 Gallery/Marketplace and widget extensions; G01 local shell assets."
+          },
+          {
+            "id": "G18",
+            "aliases": "SDK2; B08; X13",
+            "weight": 3,
+            "estimated_fraction": 0.8,
+            "remaining_gap_and_evidence": "PR30 head c1a266b tested SDK2 worker scenarios and compatible providers on separate branch; integrate after path-level overlap review. OS-enforced capability sandbox, full worker lifecycle/security and installer remain.",
+            "ownership_boundary": "G18 owns worker isolation, IPC, event transport; G11 API and provider contracts."
+          },
+          {
+            "id": "G19",
+            "aliases": "B09/B10/B12; X14/X16; W1/W2",
+            "weight": 3,
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Existing Athens/Weather spatial effects and 4K images; validate actual occlusion/realism/last frame and fill true HDR/GPU/scene gaps.",
+            "ownership_boundary": "G19 renderer/quality; G20 artwork inventory; G21 Spectrum production assets."
+          },
+          {
+            "id": "G20",
+            "aliases": "B11/B12; W3/W4/W5; C5/C6",
+            "weight": 3,
+            "estimated_fraction": 0.55,
+            "remaining_gap_and_evidence": "Existing 52+93 referenced Greek images; prior add-on 1.4.5 / 113 entries / 49 Europe is historical report pending exact artifact verification. Recover approved originals, verify manifest and missing actual assets only.",
+            "ownership_boundary": "Do not recreate existing image files; G20 add-on content/catalog; G23 installer distribution."
+          },
+          {
+            "id": "G21",
+            "aliases": "B13; B09",
+            "weight": 3,
+            "estimated_fraction": 0.55,
+            "remaining_gap_and_evidence": "R4 nine intro renders and pack PASS; R5 scripts PR22 available, R5/R6 prior local results not independently verified; corrected Christmas WEBM not recovered; preserve creation methods, reject previously rejected Railway.",
+            "ownership_boundary": "G21 exact asset identity/production; G23 installer integration. Distinguish Spectrum wallpaper series from intro."
+          },
+          {
+            "id": "G22",
+            "aliases": "B01/B14; C1/C3/C5/C6; Q1/Q2; 100 archived_qa",
+            "weight": 3,
+            "estimated_fraction": 0.5,
+            "remaining_gap_and_evidence": "Reuse previous exact-SHA evidence; latest Containers recovery and SDK2 tested separately. Final cumulative matrix, all settings, physical Win11/GPU/DPI, stress and security remain.",
+            "ownership_boundary": "Only cross-system and release acceptance; individual implementation groups link evidence, no duplicate work tickets."
+          },
+          {
+            "id": "G23",
+            "aliases": "B14; Q3; C2/C8/C10",
+            "weight": 3,
+            "estimated_fraction": 0.35,
+            "remaining_gap_and_evidence": "Historical Inno success; merge reviewed branches, check version/assets/installer exact SHA, clean install/upgrade/uninstall/rollback, old executable cleanup and final artifact verification.",
+            "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
+          }
+        ]
+      },
+      "evidence": {
+        "containers": {
+          "sha": "9806016660bb81957573d8d5d6a95cbdd1a50e62",
+          "run": 46423635005,
+          "conclusion": "both Windows 2022 and 2025 jobs success"
+        },
+        "latest_cleanup": {
+          "sha": "47bd39d756cd1d854d0bd2737d33fa7f51ecb513",
+          "run": 46424506534,
+          "status": "in_progress"
+        },
+        "sdk2": {
+          "sha": "c1a266b71d271dc3f3de107c9c6708526598d259",
+          "worker_run": 46405548394,
+          "compatibility_run": 46405548452,
+          "conclusion": "both worker VM jobs and both provider jobs PASS; installer skipped; not integrated"
+        },
+        "merge_inventory": {
+          "common_ancestor": "875ebf2c219afb5ac96cdb808bbc604acd46746a",
+          "container_shell_changed_paths": 25,
+          "sdk2_changed_paths": 17,
+          "overlap": [
+            ".github/workflows/3.0-integration.yml",
+            "Opsis.csproj"
+          ],
+          "sdk2_ahead": 50,
+          "container_shell_ahead": 39,
+          "rc3": {
+            "pr": 23,
+            "sha": "f4b62613f167a3f46315ca9dd25689f108dfa01c",
+            "incoming_paths": 66,
+            "action": "three-way selectively recover user acceptance fixes and all 16 findings; no blind merge"
+          },
+          "spectrum": {
+            "pr": 22,
+            "sha": "2e47dbdbfa82fe1ed072d25542c643d420039c85",
+            "incoming_paths": 4,
+            "action": "recover scripts and exact approved assets/checksums; binary transfer pending"
+          },
+          "main": "0 commits ahead relative to audited candidate; frozen release untouched"
+        }
+      },
+      "execution_order": [
+        {
+          "id": "U01",
+          "action": "Unify latest SDK2 head and cumulative Containers/Shell branch; three-way review shared csproj and workflow; preserve both docs histories; no frozen branch changes."
+        },
+        {
+          "id": "U02",
+          "action": "Reconcile RC3 acceptance fixes and Spectrum authoring; compare every incoming file/feature owner; retain historical approved assets and hashes, no recreation."
+        },
+        {
+          "id": "U03",
+          "action": "Close actual P0 bugs, minimal startup, persistent Containers recovery, installer legacy cleanup, actual missing native shell and SDK2 security gaps; reuse all existing owners."
+        },
+        {
+          "id": "U04",
+          "action": "Complete remaining original 12 gap/review IDs and remaining P1/P2 only once via canonical G packages; prioritize low-risk easy gaps then difficult dependencies."
+        },
+        {
+          "id": "U05",
+          "action": "Recover and verify approved assets, add-on payload and sibling versions; package only distinct required assets."
+        },
+        {
+          "id": "U06",
+          "action": "Freeze one exact integrated SHA; run cumulative Windows matrix, installer, security, physical/hardware and stress gates. Intermediate targeted tests for bugs/security only; no repeated redundant certification."
+        }
+      ],
+      "permanent_gate": "Before implementation identify canonical G ID and aliases, compare latest source/head and actual callers/settings, reuse owner, classify as existing/partial/missing/branch-only/QA-only. Never reimplement existing code, never treat a prior branch PASS as final certification, never drop archived QA or user findings, never delete data/assets without provenance and recovery. Update this single existing ledger after each pass; no duplicate roadmap."
+    },
+    "historical_counts_before_3600_reconciliation": {
+      "PARTIAL_OR_RELATED_EVIDENCE": 10,
+      "REVIEW_REQUIRED": 2,
+      "SOURCE_PRESENT_RUNTIME_GATE_OPEN": 83,
+      "QA_ONLY": 5
     }
   },
   "rc2": {
