@@ -490,6 +490,13 @@ namespace MotionDesk.Widgets
                     throw;
                 }
                 var host = _nativeContainers = new MotionDesk.Containers.ContainerHost(nativeStore, DesktopMenu.ContainerPipeName);
+                host.PersistenceFailed += recovery => ShowPrivateBalloon(10000, "OPSIS",
+                    recovery != null
+                        ? MainWindow.StudioText("Container save failed. Unsaved models exported to container-recovery; see log.",
+                            "Αποτυχία αποθήκευσης Containers. Οι μη αποθηκευμένες αλλαγές εξήχθησαν στον φάκελο container-recovery· δείτε το log.")
+                        : MainWindow.StudioText("Container save and recovery export failed. Check disk access and the log.",
+                            "Απέτυχε η αποθήκευση και η εξαγωγή ανάκτησης Containers. Ελέγξτε τον δίσκο και το log."),
+                    ToolTipIcon.Warning);
                 var containerKeys = _containerHotkeys = new HotkeyManager();
                 // global hotkeys of the native containers: Ctrl+Alt+Shift+H = hide / show all, Ctrl+Alt+Shift+N = new container at the cursor (neither is a Windows default)
                 containerKeys.RegisterCtrlAltShift(Keys.H, () => host.ToggleAll());

@@ -306,7 +306,28 @@ namespace MotionDesk.Services
                 host.Apply(id, k => { k.TitleBar.Height = 28; k.Locked = false; return true; });
                 var moved = new Rectangle(w.Left + 50, w.Top + 40, w.Width, w.Height);
                 w.AcceptDrop(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe") }, new Point(60, 80));
-                Pump(900);   // debounced save
+                // Deny replacement/writes to the existing document on Windows.
+                // Four explicit flush attempts exercise the same retry exhaustion
+                // path without sleeping through the backoff intervals.
+                string? recovery = null;
+                int failures = 0, notices = 0;
+                host.PersistenceFailed += path => { recovery = path; notices++; };
+                string beforeFailedWrite = File.ReadAllText(file);
+                using (var locked = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    for (int attempt = 0; attempt < 4; attempt++)
+                    {
+                        try { host.Flush(); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failures++; }
+                    }
+                    Live("persistent save failure preserves last valid live file", failures == 4 &&
+                        File.ReadAllText(file) == beforeFailedWrite);
+                    Live("retry exhaustion exports unsaved models once", notices == 1 && recovery != null &&
+                        File.Exists(recovery) && new Opsis.Containers.ContainersStore(recovery).Load()
+                            .Containers.Single().Items.Count == 1);
+                }
+                host.Flush();
+                Pump(900);
                 var doc = new Opsis.Containers.ContainersStore(file).Load();
                 Live("window change persisted", doc.Containers.Single().Items.Count == 1 && doc.Containers.Single().TitleBar.Color == "#aa3300");
                 // External clients run on a different thread. Pump the host UI while
