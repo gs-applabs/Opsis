@@ -73,11 +73,14 @@ public sealed class WindowRulesEngine : IDisposable
         else { Stop(); Restore(); }
     }
 
+    internal static string NormalizeProcess(string name) =>
+        name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
+
     private static void Validate(Rule? rule)
     {
         if (rule == null || string.IsNullOrWhiteSpace(rule.Process) || rule.Process.Length > 60 ||
             rule.Process.Any(x => !char.IsAsciiLetterOrDigit(x) && x is not ('-' or '_' or '.')) ||
-            Protected.Contains(rule.Process) ||
+            string.IsNullOrWhiteSpace(NormalizeProcess(rule.Process)) || Protected.Contains(NormalizeProcess(rule.Process)) ||
             rule.Width is < 300 or > 10000 || rule.Height is < 240 or > 10000 ||
             rule.X is < -20000 or > 20000 || rule.Y is < -20000 or > 20000)
             throw new InvalidDataException("Unsupported window target or geometry.");
@@ -93,7 +96,7 @@ public sealed class WindowRulesEngine : IDisposable
                 ?? throw new InvalidDataException("Invalid Window Rules file.");
             if (rules.Count > 100) throw new InvalidDataException("Excessive Window Rules.");
             foreach (var rule in rules) Validate(rule);
-            if (rules.GroupBy(x => x.Process, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            if (rules.GroupBy(x => NormalizeProcess(x.Process), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
                 throw new InvalidDataException("Duplicate Window Rules.");
             Cached = rules;
             return rules.Select(Copy).ToArray();
@@ -109,12 +112,14 @@ public sealed class WindowRulesEngine : IDisposable
     {
         if (rules.Count > 100) throw new InvalidDataException("Too many window rules.");
         foreach (var rule in rules) Validate(rule);
-        if (rules.GroupBy(x => x.Process, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+        if (rules.GroupBy(x => NormalizeProcess(x.Process), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
             throw new InvalidDataException("Duplicate window rules.");
         lock (Gate)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(rules, new JsonSerializerOptions { WriteIndented = true }));
+            var json = JsonSerializer.Serialize(rules, new JsonSerializerOptions { WriteIndented = true });
+            if (Cached == null || JsonSerializer.Serialize(Cached) != JsonSerializer.Serialize(rules) || !File.Exists(ConfigPath))
+                AtomicFile.WriteAllText(ConfigPath, json);
             Cached = rules.Select(Copy).ToList();
         }
     }
@@ -136,7 +141,7 @@ public sealed class WindowRulesEngine : IDisposable
             using var process = Process.GetProcessById((int)pid);
             if (Protected.Contains(process.ProcessName)) return;
             var rule = Read().FirstOrDefault(x => x.Enabled &&
-                string.Equals(x.Process, process.ProcessName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(NormalizeProcess(x.Process), process.ProcessName, StringComparison.OrdinalIgnoreCase));
             if (rule == null || (!rule.MoveAndResize && !rule.AlwaysOnTop) || _applied.ContainsKey(hwnd)) return;
             if (!GetWindowRect(hwnd, out var rect)) return;
             var originalTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
