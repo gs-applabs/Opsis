@@ -215,6 +215,15 @@ try
     Check(OpsisEcosystemGallery.ImportGalleryPack(workspaceGalleryZip)==1 &&
         File.Exists(OpsisEcosystemGallery.ResolveWorkspaceContribution(OpsisEcosystemGallery.Discover().Single(x=>x.PluginId=="fixture.workspace"))) &&
         !WorkspaceProfileService.ListProfiles().Contains("Gallery Layout"), "Gallery stages workspace layout without activating or installing a profile");
+    var terminalPluginHost = new PluginHost();
+    terminalPluginHost.StopAll();
+    Check(terminalPluginHost.IsShutdown && !terminalPluginHost.CanStartDeferred &&
+        terminalPluginHost.ResolvePending(_=>throw new InvalidOperationException("Unexpected prompt"))==0,
+        "Plugin host shutdown is terminal and blocks deferred admission");
+    int terminalLoads=0;
+    terminalPluginHost.FolderLoader = _=>terminalLoads++;
+    Check(!terminalPluginHost.ConsiderFolder(folder,true) && terminalLoads==0,
+        "Terminal plugin host refuses further package loads");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
