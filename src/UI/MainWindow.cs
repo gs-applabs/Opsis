@@ -3594,8 +3594,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (!dataPackButton.Enabled) return;
                     using var picker = new OpenFileDialog { Filter = "Opsis Gallery (*.zip)|*.zip", CheckFileExists = true };
                     if (picker.ShowDialog(this) != DialogResult.OK) return;
-                    if (MessageBox.Show(this, StudioText("Import declarative widgets, images, themes, automation templates, icon and cursor packs? Nothing will be executed or applied automatically.",
-                        "Εισαγωγή widgets, εικόνων, θεμάτων, προτύπων αυτοματισμού και πακέτων εικονιδίων/δεικτών; Δεν θα εφαρμοστεί τίποτα αυτόματα."), "Opsis",
+                    if (MessageBox.Show(this, StudioText("Import declarative widgets, images, themes, workspace layouts, automation templates, icon and cursor packs? Nothing will be executed or applied automatically.",
+                        "Εισαγωγή widgets, εικόνων, θεμάτων, διατάξεων εργασίας, προτύπων αυτοματισμού και πακέτων εικονιδίων/δεικτών; Δεν θα εφαρμοστεί τίποτα αυτόματα."), "Opsis",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     dataPackButton.Enabled = false;
                     string path = picker.FileName;
@@ -3616,6 +3616,19 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
                     try { ApplyShellPackWithConfirmation(OpsisEcosystemGallery.ResolveShellPack(item), item.Type == "cursor-pack"); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
+                }));
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Import workspace layout", "Εισαγωγή διάταξης εργασίας"), () =>
+                {
+                    if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                    try
+                    {
+                        var path = OpsisEcosystemGallery.ResolveWorkspaceContribution(item);
+                        using var mapping = new ProfileMonitorMappingDialog(WorkspaceProfileService.PreviewPortableMonitors(path));
+                        if (mapping.ShowDialog(this) != DialogResult.OK) return;
+                        var name = WorkspaceProfileService.ImportPortable(path, mapping.Mapping);
+                        MessageBox.Show(this, StudioText("Workspace profile saved without activation: ", "Το προφίλ αποθηκεύτηκε χωρίς ενεργοποίηση: ") + name, "Opsis");
+                    }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                 }));
                 ecosystemCard.Controls.Add(NewHoverButton(StudioText("Import automation template", "Εισαγωγή προτύπου αυτοματισμού"), () =>
