@@ -90,6 +90,7 @@ jobs:
             @{name='old140';key='{E69D49DB-DA75-4F7C-BF1C-5D0A7CE6B216}_is1';folder='opsis-unified-review-installer'},
             @{name='old142';key='{60D7D5B4-3962-4A99-81AD-33A42C389043}_is1';folder='opsis-migration-installer'}
           )
+          $playbackFailure=$false
           foreach($case in $cases){
             $root=Join-Path $env:RUNNER_TEMP ('compact-test-'+$case.name)
             Copy-Item host/publish $root -Recurse
@@ -116,7 +117,7 @@ jobs:
             }
             if($case.name -eq 'old140'){
               dotnet run --no-build --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- $root (Join-Path $e 'playback') $catalog
-              if($LASTEXITCODE -ne 0){throw 'Real WebView2 playback failed'}
+              if($LASTEXITCODE -ne 0){$playbackFailure=$true; Write-Warning 'Real WebView2 playback failed; continue independent migration and cleanup assertions'}
             }
             $uninstaller=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-compact-migration-installer') -Filter 'unins*.exe' -File)
             if($uninstaller.Count -ne 1){throw 'Compact uninstaller missing'}
@@ -135,7 +136,8 @@ jobs:
             }
             Write-Host ('PASS shipped migration '+$case.name)
           }
-          [pscustomobject]@{installer='1.4.3 tested artifact';migration140='pass';migration142='pass';webmPlayback=2;weatherRendered=49;productionApproval='not granted'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{installer='1.4.3 tested artifact';migration140='pass';migration142='pass';playback=$(if($playbackFailure){'failed; inspect renderer logs'}else{'pass: 2 videos and 49 cities'});productionApproval='not granted'} | ConvertTo-Json | Set-Content evidence/result.json
+          if($playbackFailure){throw 'Playback failed; both upgrade/uninstall tests completed separately'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
