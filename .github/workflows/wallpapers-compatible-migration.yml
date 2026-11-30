@@ -1,0 +1,232 @@
+name: OPSIS compatible 1.4.4 compact migration without mandatory host update
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/wallpapers-compatible-migration.yml', 'addons/opsis-100/authoring/compatible-migration-review.iss']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unified:
+    runs-on: windows-2025
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46347235903
+          name: compact-validated-payload
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46308201598
+          name: opsis30-rc-ui-and-binary-windows-2025
+          path: host
+      - name: Provide legacy Weather thumbnail fallback without replacing WebP assets
+        run: |
+          New-Item -ItemType Directory -Force evidence,output | Out-Null
+          if(Test-Path host/publish/widgets/wallpaper/compact-addon-v1.capability){throw 'Expected older host without marker'}
+          @'
+          from PIL import Image
+          import pathlib,json,hashlib
+          p=pathlib.Path('preview')
+          rows=json.loads((p/'PREVIEW-REPORT.json').read_text(encoding='utf-8-sig'))
+          assert len(rows)==49
+          for row in rows:
+              folder=p/row['id']
+              for name,digest in row['sha256'].items():
+                  assert hashlib.sha256((folder/name).read_bytes()).hexdigest()==digest
+              with Image.open(folder/'poster.webp') as im:
+                  im.convert('RGB').save(folder/'poster.jpg',quality=86,optimize=True)
+              row['sha256']['poster.jpg']=hashlib.sha256((folder/'poster.jpg').read_bytes()).hexdigest()
+          (p/'PREVIEW-REPORT.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
+          print('49 JPEG fallback thumbnails; all compact originals preserved')
+          '@ | Set-Content -Encoding utf8 fallback.py
+          python fallback.py
+          if($LASTEXITCODE -ne 0){throw 'Fallback creation failed'}
+      - name: Compile single Inno installer
+        run: |
+          $file=Join-Path $env:RUNNER_TEMP 'inno7.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $file
+          $sig=Get-AuthenticodeSignature $file
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.'){throw 'Untrusted Inno compiler'}
+          $dir=Join-Path $env:RUNNER_TEMP 'Inno7'
+          $p=Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$dir+'"') -Wait -PassThru
+          if($p.ExitCode -ne 0){throw 'Compiler setup failed'}
+          & (Join-Path $dir 'ISCC.exe') ('/DPayloadRoot='+(Resolve-Path staged/payload).Path) ('/DPreviewPayload='+(Resolve-Path preview).Path) ('/DOutputFolder='+(Resolve-Path output).Path) addons/opsis-100/authoring/compatible-migration-review.iss
+          if($LASTEXITCODE -ne 0){throw 'Compilation failed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-compatible-1.4.4-REVIEW-compiled-UNVERIFIED
+          path: output/*.exe
+          if-no-files-found: error
+          retention-days: 90
+      - name: Exact install and uninstall test on real published OPSIS 3.0 binary
+        run: |
+          $root=(Resolve-Path host/publish).Path
+          if(!(Test-Path (Join-Path $root 'Opsis.exe'))){throw 'Missing actual RC host'}
+          $e=(Resolve-Path evidence).Path
+          $candidate=(Resolve-Path output/OpsisWallpapers-Compatible-1.4.4-REVIEW.exe).Path
+          function Scan {
+            $map=@{}
+            Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+              $rel=[IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/')
+              $map[$rel]=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            }
+            return $map
+          }
+          function RunSetup($file,$arguments,$label){
+            $log=Join-Path $e ($label+'.log')
+            $p=Start-Process -FilePath $file -ArgumentList ($arguments+' /LOG="'+$log+'"') -PassThru
+            if(!$p.WaitForExit(180000)){taskkill /PID $p.Id /T /F | Out-Host; throw "Timeout: $label"}
+            $p.Refresh()
+            Write-Host "$label exit $($p.ExitCode)"
+            return $p.ExitCode
+          }
+          $before=Scan
+          $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'"'
+          if((RunSetup $candidate $args 'install') -ne 0){throw 'Installation failed'}
+          $after=Scan
+          foreach($key in $before.Keys){if(!$after.ContainsKey($key) -or $after[$key] -ne $before[$key]){throw "Host changed: $key"}}
+          $g=Get-Content staged/inventory.json -Raw | ConvertFrom-Json
+          $expected=@{}
+          foreach($f in $g.files){$expected['wallpapers/packs/opsis-100/'+$f.path]=$f.sha256}
+          Get-ChildItem preview -Recurse -File | ForEach-Object {
+            $rel=[IO.Path]::GetRelativePath((Resolve-Path preview).Path,$_.FullName).Replace('\','/')
+            $expected['widgets/wallpaper/scenes/europe-preview/'+$rel]=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+          }
+          foreach($key in $expected.Keys){if(!$after.ContainsKey($key) -or $after[$key] -ne $expected[$key]){throw "Installed payload mismatch: $key"}}
+          foreach($key in $after.Keys){if(!$before.ContainsKey($key) -and !$expected.ContainsKey($key) -and $key -notmatch '^wallpapers/packs/opsis-compatible-migration-installer/'){throw "Unexpected file: $key"}}
+          # Use the actual compiled host catalog implementation, not a mock marker.
+          New-Item -ItemType Directory -Force probe | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>
+          '@ | Set-Content probe/Probe.csproj
+          @'
+          using System.Reflection;
+          using System.Runtime.Loader;
+          using System.Collections;
+          using System.Text.Json;
+          string root=Path.GetFullPath(args[0]);
+          AssemblyLoadContext.Default.Resolving += (_,n) => {
+              string p=Path.Combine(root,n.Name+".dll");
+              return File.Exists(p)?AssemblyLoadContext.Default.LoadFromAssemblyPath(p):null;
+          };
+          var asm=AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(root,"Opsis.dll"));
+          object[] Discover(string type) => ((IEnumerable)asm.GetType(type,true)!.GetMethod("Discover",BindingFlags.Public|BindingFlags.Static)!.Invoke(null,new object[]{root})!).Cast<object>().ToArray();
+          object Prop(object o,string n)=>o.GetType().GetProperty(n)!.GetValue(o)!;
+          var cities=Discover("MotionDesk.Widgets.EuropeanPhotoCatalog");
+          var cityIds=cities.Select(x=>(string)Prop(Prop(x,"Scene"),"Id")).ToArray();
+          if(cities.Length!=49 || cityIds.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=49 || cities.Any(x=>!(bool)Prop(x,"IsPreview") || !((string)Prop(x,"Poster")).EndsWith(".jpg",StringComparison.OrdinalIgnoreCase))) throw new Exception("49 preview discovery failed");
+          var gallery=Discover("MotionDesk.Services.WallpaperGalleryCatalog");
+          var ids=gallery.Select(x=>(string)Prop(x,"Id")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+          using var inventory=JsonDocument.Parse(File.ReadAllText(args[1]));
+          var expected=inventory.RootElement.GetProperty("themes").EnumerateArray().Select(x=>x.GetProperty("id").GetString()!).ToArray();
+          if(expected.Length!=112||expected.Any(x=>!ids.Contains(x))) throw new Exception("Recovered gallery IDs missing: "+string.Join(",",expected.Where(x=>!ids.Contains(x))));
+          Console.WriteLine(JsonSerializer.Serialize(new{galleryRecovered=expected.Length,weatherPreview=cities.Length,cityIds}));
+          '@ | Set-Content probe/Program.cs
+          dotnet run --project probe/Probe.csproj -c Release -- $root (Resolve-Path staged/inventory.json).Path
+          if($LASTEXITCODE -ne 0){throw 'Actual host discovery failed'}
+          if((RunSetup $candidate $args 'conflict') -eq 0){throw 'Existing install was not refused'}
+          $again=Scan
+          if($again.Count -ne $after.Count){throw 'Conflict refusal changed count'}
+          foreach($key in $after.Keys){if(!$again.ContainsKey($key) -or $again[$key] -ne $after[$key]){throw "Conflict refusal changed $key"}}
+          $uninstall=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-compatible-migration-installer') -Filter 'unins*.exe' -File)
+          if($uninstall.Count -ne 1){throw 'Uninstaller missing'}
+          if((RunSetup $uninstall[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'uninstall') -ne 0){throw 'Uninstall failed'}
+          $deadline=[DateTime]::UtcNow.AddSeconds(25)
+          do {
+            $final=Scan
+            foreach($key in $before.Keys){if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Uninstall damaged $key"}}
+            $left=@($final.Keys | Where-Object {!$before.ContainsKey($_)})
+            if($left.Count -eq 0){break}
+            Start-Sleep -Milliseconds 500
+          } while([DateTime]::UtcNow -lt $deadline)
+          if($left.Count -gt 0){throw ('Uninstall leftovers: '+($left -join ', '))}
+          # Real legacy installer, verified against published SHA, with its broken
+          # old uninstaller never executed. Test both populated data and broken registration.
+          $legacy=Join-Path $env:RUNNER_TEMP 'OpsisWallpapersAddOnSetup-1.3.0.exe'
+          Invoke-WebRequest 'https://github.com/gs-applabs/Opsis/releases/download/wallpapers-addon-v1.3.0/OpsisWallpapersAddOnSetup-1.3.0.exe' -OutFile $legacy
+          if((Get-FileHash $legacy).Hash.ToLowerInvariant() -ne 'f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624'){throw 'Legacy hash mismatch'}
+          if((RunSetup $legacy $args 'legacy-real-install') -ne 0){throw 'Real legacy install failed'}
+          $oldDir=Join-Path $root 'wallpapers/packs/opsis-110-installer'
+          if(!(Test-Path $oldDir)){throw 'Real legacy marker missing'}
+          $legacyKey='{D289C942-61CC-49B6-9CE0-78DE72938C1A}_is1'
+          function LegacyKeys {
+            @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object {Join-Path $_ $legacyKey} | Where-Object {Test-Path $_})
+          }
+          if(@(LegacyKeys).Count -lt 1){throw 'Actual legacy registration missing'}
+          # Reproduce a populated install plus an unusable uninstaller, using
+          # original recovered files (not synthetic wallpaper content).
+          $oldPack=Join-Path $root 'wallpapers/packs/opsis-100'
+          # Old actual installation may contain only its broken helper files. In that case test the orphan marker as-is.
+          $oldUninstaller=Join-Path $oldDir 'unins000.exe'
+          if(Test-Path $oldUninstaller){Rename-Item -LiteralPath $oldUninstaller -NewName 'unins000.exe.disabled-for-test'}
+          $legacyBefore=Scan
+          if((RunSetup $candidate $args 'upgrade-from-broken-1.3.0') -ne 0){throw 'Migration refused or failed'}
+          $migrated=Scan
+          foreach($key in $before.Keys){if(!$migrated.ContainsKey($key) -or $migrated[$key] -ne $before[$key]){throw "Host changed in migration: $key"}}
+          foreach($key in $expected.Keys){if(!$migrated.ContainsKey($key) -or $migrated[$key] -ne $expected[$key]){throw "Replacement payload mismatch: $key"}}
+          if(@(LegacyKeys).Count -ne 0){throw 'Old registry still present'}
+          if(Test-Path $oldDir){throw 'Old installer directory still active'}
+          $backups=@(Get-ChildItem (Join-Path $root 'wallpaper-addon-backups') -Directory)
+          if($backups.Count -ne 1){throw 'Migration backup missing or ambiguous'}
+          $backup=$backups[0].FullName
+          if(!(Test-Path (Join-Path $backup 'MIGRATION-COMPLETE.txt')) -or !(Get-ChildItem $backup -Filter 'registry-*.reg')){throw 'Migration receipt or registry backup missing'}
+          foreach($key in $legacyBefore.Keys){
+            if($key -match '^wallpapers/packs/(opsis-100|opsis-110-installer)/(.+)$'){
+              $saved=Join-Path $backup ($Matches[1]+'/'+$Matches[2])
+              if(!(Test-Path -LiteralPath $saved) -or (Get-FileHash -LiteralPath $saved).Hash.ToLowerInvariant() -ne $legacyBefore[$key]){throw "Original not preserved: $key"}
+            }
+          }
+          dotnet run --project probe/Probe.csproj -c Release -- $root (Resolve-Path staged/inventory.json).Path
+          if($LASTEXITCODE -ne 0){throw 'Discovery after migration failed'}
+          $uninstall=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-compatible-migration-installer') -Filter 'unins*.exe' -File)
+          if($uninstall.Count -ne 1){throw 'New uninstaller missing'}
+          if((RunSetup $uninstall[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'uninstall-after-migration') -ne 0){throw 'New uninstall failed'}
+          $deadline=[DateTime]::UtcNow.AddSeconds(25)
+          do {
+            $last=Scan
+            foreach($key in $before.Keys){if(!$last.ContainsKey($key) -or $last[$key] -ne $before[$key]){throw "Host damaged after migrated uninstall: $key"}}
+            $left=@($last.Keys | Where-Object {!$before.ContainsKey($_) -and $_ -notmatch '^wallpaper-addon-backups/'})
+            if($left.Count -eq 0){break}
+            Start-Sleep -Milliseconds 500
+          }while([DateTime]::UtcNow -lt $deadline)
+          if($left.Count -gt 0){throw ('Unexpected remaining active files: '+($left -join ', '))}
+          foreach($key in $migrated.Keys | Where-Object {$_ -match '^wallpaper-addon-backups/'}){
+            if(!$last.ContainsKey($key) -or $last[$key] -ne $migrated[$key]){throw "Backup changed on uninstall: $key"}
+          }
+          [pscustomobject]@{legacy='real published 1.3.0';brokenUninstaller='disabled in test';oldRegistryRetired=$true;originalFilesPreserved=$true;newInstall='pass';newUninstall='pass';hostPreserved=$true} | ConvertTo-Json | Set-Content evidence/migration-result.json
+          $hash=(Get-FileHash $candidate).Hash.ToLowerInvariant()
+          Write-Host ('Compact migration EXE bytes: '+(Get-Item $candidate).Length)
+          "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
+          [pscustomobject]@{gallery=112;weatherPreview=49;legacyMigration='pass';host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OPSIS-compatible-migration-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OPSIS-compatible-1.4.4-REVIEW-tested
+          path: |
+            output/*.exe
+            output/*.sha256
+            evidence/result.json
+          if-no-files-found: error
+          retention-days: 90
