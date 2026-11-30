@@ -144,6 +144,25 @@ try
         eventWorker.Stop();
         results.Add(new {mode="host-events",pid,passed=true});
     }
+    string feedFolder=Path.Combine(root,"return-feed"); Directory.CreateDirectory(feedFolder);
+    File.Copy(fixture,Path.Combine(feedFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.WriteAllText(Path.Combine(feedFolder,"opsis-sdk.json"),JsonSerializer.Serialize(new {schemaVersion=2,minApi=2,maxApi=2,execution="isolated-worker",surface="headless",id="fixture.sdk2",name="SDK2 VM fixture",version="1.0.0",entrypoint="Opsis.WorkerFixturePlugin.dll",feedKey="fixture.news"}));
+    File.WriteAllText(Path.Combine(feedFolder,"mode.txt"),"feed");
+    var feedManifest=PluginCapabilityManifest.ReadWorker(feedFolder)!;
+    using(var feedWorker=new IsolatedPluginWorker(feedFolder,feedManifest,PluginTrust.HashFolder(feedFolder),exe))
+    {
+        feedWorker.Start();
+        int pid=feedWorker.WorkerPid;
+        var items=await feedWorker.ReadFeedAsync();
+        if(items.Count!=2 || items[0].Text!="First item" || items[0].Url!="https://example.com/news" ||
+            items[1].Text!="Second item" || items[1].Url!=null || feedWorker.WorkerPid!=pid)
+            throw new Exception("SDK2 data-only return feed failed validation.");
+        feedWorker.Stop();
+        bool denied=false;
+        try { await feedWorker.ReadFeedAsync(); } catch(InvalidOperationException) { denied=true; }
+        if(!denied) throw new Exception("Stopped worker accepted feed request.");
+        results.Add(new {mode="return-feed",pid,passed=true});
+    }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }

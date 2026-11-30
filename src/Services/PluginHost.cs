@@ -284,6 +284,20 @@ namespace MotionDesk.Services
         public IReadOnlyList<IOpsisNewsCrawlerPlugin> Plugins => Snap().Select(p => p.Plugin).ToList();
         public bool IsPluginActive(string id) =>
             Snap().Any(p => string.Equals(p.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) && CanDispatch(p));
+
+        /// <summary>Explicit, asynchronous data-only request to an active, approved SDK2 provider.
+        /// No automatic global feed registration, background polling or URL execution.</summary>
+        public async System.Threading.Tasks.Task<IReadOnlyList<PluginFeedItem>> ReadIsolatedFeedAsync(string id)
+        {
+            var owner=Snap().FirstOrDefault(p=>SamePluginId(p.Plugin.Id,id) && CanDispatch(p));
+            if(owner?.Plugin is not IsolatedPluginWorker worker || worker.DeclaredFeedKey==null)
+                throw new InvalidOperationException("No active SDK2 feed provider.");
+            int pid=worker.WorkerPid;
+            var items=await worker.ReadFeedAsync().ConfigureAwait(false);
+            if(pid==0 || worker.WorkerPid!=pid || !CanDispatch(owner))
+                throw new InvalidOperationException("SDK2 feed provider changed during request.");
+            return items;
+        }
         internal static bool HasInstalledEntrypoint(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) ||

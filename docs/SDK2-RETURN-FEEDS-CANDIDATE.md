@@ -1,0 +1,5 @@
+# SDK2 return feeds candidate — 2026-11-30
+
+Base: 7f713f777d4b7005eb99974cb31af6429160bb0c (PR 28). Six corrected IPC scenarios certified on Windows 2022 and 2025 in run 46403578037; seven host-event scenarios certified on both runners in run 46403821094 (jobs 141796843747, 141796844104). Compatibility and installer are separate gates.
+
+G11/G05/G18: explicit hash-bound feedKey declaration, asynchronous request/response over existing FIFO with frame quota 64 KiB, at most 32 items, 512-character text, HTTP(S) links only without credentials. Child reads existing PluginFeeds registry, host validates response again; host exposes explicit ReadIsolatedFeedAsync for active approved SDK2 provider and rejects session changes. No polling, automatic URL execution, global feed registration or new dependency. Eighth real VM fixture verifies filtered data, order and stopped-provider refusal. This is bidirectional request/response data transport, not unsolicited publish/subscribe or migration of existing UI plugins; consumer integration, restricted Windows token sandbox, installer and full exact-source certification remain open. No frozen snapshot changes.
