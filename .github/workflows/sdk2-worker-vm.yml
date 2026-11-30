@@ -56,11 +56,16 @@ jobs:
       - name: Build existing Inno installer
         shell: pwsh
         run: |
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          $paths = @("${env:ProgramFiles}\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe")
+          $compiler = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) {
+            winget install --id JRSoftware.InnoSetup.7 --exact --silent --accept-package-agreements --accept-source-agreements
+            $compiler = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$compiler) { throw 'Inno Setup 7 compiler missing' }
           & ./installer/build.ps1 -Compiler $compiler
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $setup=Get-ChildItem Output -Filter '*.exe' | Select-Object -First 1
+          $setup=Get-ChildItem Output -Filter 'OpsisSetup-*.exe' | Select-Object -First 1
           if (!$setup) { throw 'Installer missing' }
           Get-FileHash $setup.FullName | ConvertTo-Json | Set-Content installer-sha.json
       - uses: actions/upload-artifact@v4
