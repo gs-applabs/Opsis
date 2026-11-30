@@ -399,7 +399,7 @@ namespace MotionDesk.Widgets
             if (!reviewRequired) ReplacementTaskbar.RefreshSettings();
             if (!safeMode) VirtualWorkspaces.Start();
             AutoTileService.RefreshSettings();
-            MotionDesk.Services.DiscordPresence.Instance.Apply();
+            // Discord already reconciled by RefreshOptionalServices above.
             RefreshDesktopMenuPipe();
             if (!safeMode)
             {
@@ -446,7 +446,7 @@ namespace MotionDesk.Widgets
             // The tray owns startup restoration and desktop shortcuts. The management
             // window and its Dashboard are constructed only when explicitly opened.
             WorkspaceProfileService.ExitSaveDone = false;
-            WorkspaceProfileService.RestoreStartupSession();
+            WorkspaceProfileService.RestoreStartupSession(reducedStartup);
             if (!safeMode && !reviewRequired)
             {
                 try { AutomationService.StartForHost(); }
@@ -951,6 +951,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var full = new ToolStripMenuItem(T("Allow all saved selections", "Επιτρέπονται όλες οι αποθηκευμένες επιλογές"));
             reduced.ToolTipText = T("Keeps containers, recovery UI, plugins and other ungated services unchanged. Not an isolated containers-only mode.",
                 "Διατηρεί containers, ανάκτηση, plugins και άλλες μη ελεγχόμενες υπηρεσίες. Δεν είναι αποκλειστική λειτουργία containers.");
+            var preserved = new ToolStripMenuItem(T("Last Session preserved (reduced startup)", "Η τελευταία συνεδρία διατηρείται (μειωμένη εκκίνηση)"))
+            { Enabled = false, Visible = false, ToolTipText = T("Automatic workspace restore/save is skipped for this session. Named profiles remain available.",
+                "Η αυτόματη επαναφορά/αποθήκευση χώρου παραλείπεται. Τα ονομαστικά προφίλ παραμένουν διαθέσιμα.") };
+            menu.DropDownItems.Add(preserved);
+            menu.DropDownOpening += (_, _) => preserved.Visible = WorkspaceProfileService.PreservesLastSession;
             reduced.Click += (_, _) =>
             {
                 if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.Allowed == SessionBackgroundService.None) return;

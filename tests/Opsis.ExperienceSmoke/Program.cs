@@ -265,6 +265,11 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
+        !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
+        WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
+        !WorkspaceProfileService.MaySaveLastSession(false, false, true),
+        "Reduced startup neither restores nor overwrites the full Last Session");
     Check(!WorkspaceProfileService.MaySaveLastSession(true, false) &&
         !WorkspaceProfileService.MaySaveLastSession(false, true) &&
         WorkspaceProfileService.MaySaveLastSession(false, false),

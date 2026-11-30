@@ -47,16 +47,24 @@ public static class WorkspaceProfileService
     // Application.Exit() κλείνει τα Forms με τυχαία σειρά — αν τα widgets έκλειναν πρώτα, το αποθηκευμένο
     // "Last Session" του MainWindow.FormClosed ήταν ΑΔΕΙΟ και τα widgets/containers χάνονταν στην επόμενη εκκίνηση.
     public static bool ExitSaveDone { get; set; }
+    private static bool _preserveLastSession;
+    internal static bool PreservesLastSession => _preserveLastSession;
 
     internal static bool MayRestoreSession(bool safeMode, bool restoreEnabled, bool exists) =>
         !safeMode && restoreEnabled && exists;
 
-    internal static bool MaySaveLastSession(bool safeMode, bool alreadySaved) =>
-        !safeMode && !alreadySaved;
+    internal static bool MaySaveLastSession(bool safeMode, bool alreadySaved, bool preserveLastSession = false) =>
+        !safeMode && !alreadySaved && !preserveLastSession;
 
-    internal static void RestoreStartupSession()
+    internal static bool MayRestoreAtStartup(bool safeMode, bool reducedStartup) => !safeMode && !reducedStartup;
+
+    internal static void RestoreStartupSession(bool reducedStartup = false)
     {
-        if (SafeModeService.IsSafeMode) return;
+        // Reduced startup intentionally leaves the full saved workspace alone.
+        // Do not save an incomplete workspace over it on exit, even if the
+        // persisted startup preference changes during this session.
+        _preserveLastSession = reducedStartup;
+        if (!MayRestoreAtStartup(SafeModeService.IsSafeMode, reducedStartup)) return;
         var saved = AppSettings.Load();
         if (MayRestoreSession(false, saved.RestoreLastSession, (File.Exists(Path.Combine(Root, "Last Session.json")) ||
             File.Exists(Path.Combine(Root, "Last Session.json.bak")))))
@@ -69,7 +77,7 @@ public static class WorkspaceProfileService
 
     internal static void SaveLastSessionOnce()
     {
-        if (!MaySaveLastSession(SafeModeService.IsSafeMode, ExitSaveDone)) return;
+        if (!MaySaveLastSession(SafeModeService.IsSafeMode, ExitSaveDone, _preserveLastSession)) return;
         Save("Last Session");
         ExitSaveDone = true;
     }

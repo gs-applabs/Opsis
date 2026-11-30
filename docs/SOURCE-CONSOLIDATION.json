@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-C: inspect latest two-VM results, fix actual recovery regressions, prove installer-owned old binaries and remove only verified obsolete runtime. Continue G07 minimal and G05/G19 Glass resource gaps; keep all U02 outstanding.",
+    "required_next": "U03-D: continue actual minimal startup and Glass CPU work; verify installed legacy binary provenance and safe cleanup; resolve add-on receipt and approved assets. Reuse certified recovery evidence, retest changed code only until final cumulative acceptance.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -118,14 +118,14 @@
         "existing": "Existing 21 session admission flags, reduced startup",
         "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Profile automation and music overlay owners now defer initialization in reduced sessions; existing admission, explicit settings and reactivation preserved. Other ungated services and actual minimal Containers-only startup remain."
+        "latest_source_changes": "Reduced startup defers automation and music controller and now skips automatic full workspace restore and preserves Last Session on exit; explicit named profile actions remain. Removes duplicate Discord reconcile. True minimal Containers-only startup, other ungated owners, measured resource certification remain."
       },
       {
         "id": "G08",
         "existing": "Native Host, tabs/notes/portals, auto-hide, roll-up, drag/drop, profiles, snapshots, dual migration passed prior CI",
         "remaining": "Finish installed old executable cleanup, settings conversion, spacers, persistent write recovery, stress and parity; audit context menus, title frame, search, backup/restore and toggle availability; do not duplicate already existing buttons.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Added bounded retry exhaustion partial export, owned path checks, selective restore UI with explicit selection and pre-recovery backup, reject stale preview by per-model fingerprint, no recreation or unrelated layout replacement. New locked-file/restore/conflict assertions pending exact Windows CI. Full migration settings mapping, spacers, parity, physical and long-run, complete installed legacy cleanup remain."
+        "latest_source_changes": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain."
       },
       {
         "id": "G09",
@@ -220,21 +220,20 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-B / G08",
-      "base": "6827cf0ca0cfdd377e877d6435e485b6e54aa176",
+      "id": "U03-C / G07 G08",
+      "base": "79f08fc0b041fb408d52ffd07bf485e22be20751",
       "changes": [
-        "Read partial recovery document only from owned recovery directory, reject linked paths, invalid count and duplicate IDs",
-        "New recovery button opens explicit preview/selection, no selection by default",
-        "Pre-recovery backup and all-selected conflict validation before applying replacements, only existing IDs; no deletion/recreation of unrelated containers",
-        "Three live host assertions for preview, stale conflict and confirmed selective restore"
+        "Latch reduced startup policy for entire session, skip automatic full workspace restore and automatic Last Session overwrite; explicit named profiles remain",
+        "Tray status explains preservation; remove redundant Discord startup reconcile",
+        "Regression assertions for reduced startup preservation policy",
+        "Recorded both exact successful recovery VM cycles"
       ],
       "remaining": [
-        "New Windows functional and recovery certification pending; full UI interaction and long-run tests remain",
-        "Provenance/ownership for installed obsolete executable cleanup not established, do not delete unknown files",
-        "True minimal startup, Glass CPU, add-on transaction receipt, ecosystem and assets"
+        "New reduced session code needs exact-SHA certification and real session resource measurement",
+        "True Containers-only, installed legacy ownership cleanup, Glass CPU, add-on receipt, approved assets remain"
       ],
-      "score_previous_points": 33.44,
-      "score_current_points": 33.48
+      "score_previous_points": 33.48,
+      "score_current_points": 33.56
     }
   },
   "feature_audit": {
@@ -2128,9 +2127,9 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.48,
+        "weighted_points": 33.56,
         "maximum": 52,
-        "estimated_percent": 64,
+        "estimated_percent": 65,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
         "groups": [
           {
@@ -2185,16 +2184,16 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.7,
-            "remaining_gap_and_evidence": "Profile automation and music overlay owners now defer initialization in reduced sessions; existing admission, explicit settings and reactivation preserved. Other ungated services and actual minimal Containers-only startup remain.",
+            "estimated_fraction": 0.73,
+            "remaining_gap_and_evidence": "Reduced startup defers automation and music controller and now skips automatic full workspace restore and preserves Last Session on exit; explicit named profile actions remain. Removes duplicate Discord reconcile. True minimal Containers-only startup, other ungated owners, measured resource certification remain.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
             "id": "G08",
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
-            "estimated_fraction": 0.96,
-            "remaining_gap_and_evidence": "Added bounded retry exhaustion partial export, owned path checks, selective restore UI with explicit selection and pre-recovery backup, reject stale preview by per-model fingerprint, no recreation or unrelated layout replacement. New locked-file/restore/conflict assertions pending exact Windows CI. Full migration settings mapping, spacers, parity, physical and long-run, complete installed legacy cleanup remain.",
+            "estimated_fraction": 0.97,
+            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2389,6 +2388,16 @@
           "sha": "5b38e1c97b97db690aa25082b0d0cbfb23624a48",
           "recovery_run": 46502693509,
           "recovery_conclusion": "success on Windows 2022 and 2025"
+        },
+        "u03a": {
+          "sha": "6827cf0ca0cfdd377e877d6435e485b6e54aa176",
+          "recovery_run": 46503660167,
+          "conclusion": "both Windows 2022 and 2025 jobs success"
+        },
+        "u03b": {
+          "sha": "79f08fc0b041fb408d52ffd07bf485e22be20751",
+          "recovery_run": 46504150708,
+          "conclusion": "both Windows 2022 and 2025 jobs success"
         }
       },
       "execution_order": [
