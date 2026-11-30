@@ -13,6 +13,36 @@ internal sealed partial class ContainerHost
     private bool _organizationBusy, _organizationRefreshRequested, _organizationForceRules;
     private int _organizationRevision;
     private DesktopOrganization? _organizationPackage;
+    private bool _organizationStarted;
+
+    // A one-shot/manual rule refresh does not need a permanent polling timer.
+    internal static bool NeedsOrganizationPolling(bool hasSmartFolders, bool rulesEnabled, bool keepUpdated) =>
+        hasSmartFolders || (rulesEnabled && keepUpdated);
+
+    private void ReconcileOrganizationPolling(IEnumerable<Container> models)
+    {
+        if (!_organizationStarted || _disposed) return;
+        var package = _organizationPackage ?? EmptyOrganization;
+        bool demand = NeedsOrganizationPolling(models.Any(LayoutImport.HasSmart), package.RulesEnabled, package.KeepUpdated);
+        if (demand)
+        {
+            if (!_organizationRefreshTimer.Enabled)
+            {
+                _organizationRefreshTimer.Start();
+                RefreshOrganization(forceRules: false);
+            }
+        }
+        else
+        {
+            _organizationRefreshTimer.Stop();
+            if (_organizationSmartResults.Count != 0)
+            {
+                _organizationRevision++;
+                _organizationSmartResults.Clear();
+                ShowOrganizationResults();
+            }
+        }
+    }
 
     private static readonly DesktopOrganization EmptyOrganization = new([], [], null, true, [], RulesEnabled: false);
 
@@ -23,10 +53,15 @@ internal sealed partial class ContainerHost
 
     private void StartOrganization()
     {
-        _organizationPackage = LayoutImport.Saved(_service.Snapshot());
+        var doc = _service.Snapshot();
+        _organizationPackage = LayoutImport.Saved(doc);
         _organizationRefreshTimer.Tick += (_, _) => RefreshOrganization(forceRules: false);
-        _organizationRefreshTimer.Start();
-        RefreshOrganization(forceRules: true);
+        _organizationStarted = true;
+        var package = _organizationPackage ?? EmptyOrganization;
+        if (NeedsOrganizationPolling(doc.Containers.Any(LayoutImport.HasSmart), package.RulesEnabled, package.KeepUpdated))
+            _organizationRefreshTimer.Start();
+        if (doc.Containers.Any(LayoutImport.HasSmart) || package.RulesEnabled)
+            RefreshOrganization(forceRules: true);
     }
 
     internal string ExportCurrentLayout(string name)
@@ -208,6 +243,7 @@ internal sealed partial class ContainerHost
             _organizationRoutes = new(StringComparer.OrdinalIgnoreCase);
             ShowOrganizationResults();
         }
+        ReconcileOrganizationPolling(_service.Snapshot().Containers);
         RefreshOrganization(forceRules: updated.RulesEnabled);
     }
 
@@ -282,6 +318,7 @@ internal sealed partial class ContainerHost
 
     private void StopOrganization()
     {
+        _organizationStarted = false;
         _organizationRefreshTimer.Dispose();
         _organizationShutdown.Cancel();
         _organizationShutdown.Dispose();
