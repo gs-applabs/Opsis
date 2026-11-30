@@ -3,7 +3,7 @@ on:
   push:
     branches: [test/3600-sdk2-worker-vm]
   pull_request:
-    branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events]
+    branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events, feat/3600-sdk2-return-events]
   workflow_dispatch:
 concurrency:
   group: sdk2-worker-vm-${{ github.ref }}
@@ -41,7 +41,8 @@ jobs:
           dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll sdk2-worker-report.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $r=Get-Content sdk2-worker-report.json -Raw | ConvertFrom-Json
-          if (!$r.passed -or $r.results.Count -ne 8) { throw 'Worker evidence incomplete' }
+          if (!$r.passed -or $r.results.Count -ne 9 -or @($r.results | Where-Object { !$_.passed }).Count -ne 0) { throw 'Worker evidence incomplete' }
+          $r.results | Format-Table mode,pid,passed -AutoSize
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,7 +50,7 @@ jobs:
           path: sdk2-worker-report.json
           if-no-files-found: warn
   installer:
-    if: github.base_ref != 'test/3600-sdk2-worker-vm' && github.base_ref != 'feat/3600-sdk2-async-lifecycle' && github.base_ref != 'feat/3600-sdk2-async-ipc' && github.base_ref != 'feat/3600-sdk2-host-events'
+    if: github.base_ref != 'test/3600-sdk2-worker-vm' && github.base_ref != 'feat/3600-sdk2-async-lifecycle' && github.base_ref != 'feat/3600-sdk2-async-ipc' && github.base_ref != 'feat/3600-sdk2-host-events' && github.base_ref != 'feat/3600-sdk2-return-events'
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

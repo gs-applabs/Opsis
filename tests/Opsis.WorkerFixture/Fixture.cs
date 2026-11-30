@@ -1,6 +1,7 @@
 using OpsisNewsCrawler.Plugin.Abstractions;
 public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
 {
+    private string _language = "unset";
     private string Folder => Path.GetDirectoryName(typeof(Fixture).Assembly.Location)!;
     public string Id=>"fixture.sdk2";
     public string Name=>"SDK2 VM fixture";
@@ -10,6 +11,11 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
     {
         if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="slow-start") Thread.Sleep(1500);
         File.WriteAllText(Path.Combine(Folder,"started.txt"),Environment.ProcessId.ToString());
+        if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="roundtrip")
+            PluginFeeds.Register(new PluginFeed("fixture.news","Δοκιμή","Fixture",()=>new PluginFeedItem[]
+            {
+                new("language:"+_language)
+            }));
         if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="feed")
             PluginFeeds.Register(new PluginFeed("fixture.news","Δοκιμή","Fixture",()=>new PluginFeedItem[]
             {
@@ -34,7 +40,11 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
     }
     public void SetMode(string mode){}
     public void SetPosition(string position){}
-    public void SetLanguage(string code)=>File.AppendAllText(Path.Combine(Folder,"events.txt"),"language:"+code+Environment.NewLine);
+    public void SetLanguage(string code)
+    {
+        _language=code;
+        File.AppendAllText(Path.Combine(Folder,"events.txt"),"language:"+code+Environment.NewLine);
+    }
     public void SetHardwareProfile(string tier)=>File.AppendAllText(Path.Combine(Folder,"events.txt"),"hardware:"+tier+Environment.NewLine);
     public void SetTheme(bool dark,int background,int surface,int border,int text,int textMuted,int accent,double opacity)=>
         File.AppendAllText(Path.Combine(Folder,"events.txt"),"theme:"+dark+":"+accent+Environment.NewLine);

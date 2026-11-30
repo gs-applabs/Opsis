@@ -287,6 +287,9 @@ namespace MotionDesk.Services
 
         /// <summary>Explicit, asynchronous data-only request to an active, approved SDK2 provider.
         /// No automatic global feed registration, background polling or URL execution.</summary>
+        public bool HasIsolatedFeed(string id) =>
+            Snap().Any(p=>SamePluginId(p.Plugin.Id,id) && p.Plugin is IsolatedPluginWorker { DeclaredFeedKey: not null });
+
         public async System.Threading.Tasks.Task<IReadOnlyList<PluginFeedItem>> ReadIsolatedFeedAsync(string id)
         {
             var owner=Snap().FirstOrDefault(p=>SamePluginId(p.Plugin.Id,id) && CanDispatch(p));
