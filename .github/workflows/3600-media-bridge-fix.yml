@@ -1,0 +1,50 @@
+name: OPSIS 3600 paired development Media bridge detection regression
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/3600-media-bridge-fix.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 74fee1550deeeac1182c886be53a084635caea52
+          path: host
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: 523f45c88638a0cd23a8ac260cde460b32de2360
+          path: media
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Verify unchanged ABI and execute both regression suites
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $contract='OpsisNewsCrawler.Plugin.Abstractions.dll'
+          if((Get-FileHash "host/lib/$contract").Hash -ne (Get-FileHash "media/opsis-plugin/libs/$contract").Hash){throw 'Shared contract mismatch'}
+          dotnet run --project host/tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
+          if($LASTEXITCODE -ne 0){throw 'Host regression failed'}
+          dotnet test media/opsis-plugin/tests/MediaSuite.OpsisPlugin.Tests/MediaSuite.OpsisPlugin.Tests.csproj -c Release --results-directory "$PWD/evidence" --logger 'trx;LogFileName=media-bridge.trx'
+          if($LASTEXITCODE -ne 0){throw 'Bridge regression failed'}
+          dotnet publish host/Opsis.csproj -c Release -r win-x64 --self-contained false -o host-output -m:1
+          if($LASTEXITCODE -ne 0){throw 'Host build failed'}
+          dotnet publish media/opsis-plugin/src/MediaSuite.OpsisPlugin/MediaSuite.OpsisPlugin.csproj -c Release -o bridge-output -m:1
+          if($LASTEXITCODE -ne 0){throw 'Bridge build failed'}
+          if([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path bridge-output/MediaSuite.OpsisPlugin.dll).Path).Version.ToString() -ne '1.0.0.0'){throw 'Bridge ABI changed'}
+          if((Get-Item host-output/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Host version mismatch'}
+          [pscustomobject]@{host=(git -C host rev-parse HEAD);media=(git -C media rev-parse HEAD);hostRegression='pass';bridgeRegression='pass';abi='1.0.0.0';applicationLaunch='not tested'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-media-detection-evidence
+          path: evidence/
+          retention-days: 30
