@@ -939,6 +939,26 @@ try
     var themeFile = Path.Combine(folder, "Exported.opsis-theme");
     OpsisThemeBundle.ExportCurrent("Portable Theme", themeFile);
     Check(File.Exists(themeFile), "theme exported");
+    Check(OpsisThemeBundle.ValidateBundle(File.ReadAllBytes(themeFile))=="Portable Theme" &&
+        !AppearancePresets.List().Contains("Portable Theme") && !WeatherSceneComposer.List().Contains("Portable Theme"),
+        "Theme validation is side-effect-free");
+    var themeGalleryZip=Path.Combine(folder,"theme-gallery-fixture.zip");
+    using (var zip=System.IO.Compression.ZipFile.Open(themeGalleryZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        using(var writer=new StreamWriter(zip.CreateEntry("opsis-contributions.json").Open()))
+            writer.Write(JsonSerializer.Serialize(new OpsisEcosystemGallery.Manifest { PluginId="fixture.themes", Version="1.0.0",
+                Contributions=new() { new() { Id="theme1", Type="theme", Title="Portable Theme", Category="Test", Asset="themes/fixture.opsis-theme" } } }));
+        using var entry=zip.CreateEntry("themes/fixture.opsis-theme").Open();
+        entry.Write(File.ReadAllBytes(themeFile));
+    }
+    bool themeWallpaperDenied=false;
+    try { OpsisEcosystemGallery.ImportWallpaperPack(themeGalleryZip); } catch(InvalidDataException) { themeWallpaperDenied=true; }
+    Check(themeWallpaperDenied && OpsisEcosystemGallery.ImportGalleryPack(themeGalleryZip)==1 &&
+        OpsisEcosystemGallery.Discover().Any(x=>x.PluginId=="fixture.themes" && x.Type=="theme") &&
+        !AppearancePresets.List().Contains("Portable Theme"),"Mixed Gallery accepts validated themes without installing or applying them");
+    Check(PluginCapabilityManifest.ValidDigest(new string('A',64)) &&
+        !PluginCapabilityManifest.ValidDigest(new string('G',64)) &&
+        !PluginCapabilityManifest.ValidDigest("123"), "SDK optional dependency digest has exact hexadecimal format");
     var imported = OpsisThemeBundle.Import(themeFile);
     Check(imported == "Portable Theme", "theme imported with matching name");
     Check(AppearancePresets.List().Contains("Portable Theme"), "appearance contribution installed");
