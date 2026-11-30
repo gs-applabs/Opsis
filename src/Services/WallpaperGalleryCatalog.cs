@@ -41,23 +41,35 @@ public static class WallpaperGalleryCatalog
         return pages.Where(page => !native.Contains(page.Id)).ToList();
     }
 
-    public static IReadOnlyList<Entry> Discover(string? baseDirectory = null)
+    public sealed record DiscoveryReport(IReadOnlyList<Entry> Entries, int PackFolders, int RecognizedPackScenes, bool ScanLimited);
+
+    public static IReadOnlyList<Entry> Discover(string? baseDirectory = null) => Inspect(baseDirectory).Entries;
+
+    // Count installed pack folders and recognized scene IDs in the same bounded scan.
+    // These are catalog diagnostics, never proof of a transaction receipt or install version.
+    public static DiscoveryReport Inspect(string? baseDirectory = null)
     {
         string baseRoot = Path.GetFullPath(baseDirectory ?? AppContext.BaseDirectory);
         string wallpapers = Path.Combine(baseRoot, "wallpapers");
         string packs = Path.Combine(wallpapers, "packs");
-        if (!SafeExisting(wallpapers, true)) return Array.Empty<Entry>();
+        if (!SafeExisting(wallpapers, true)) return new DiscoveryReport(Array.Empty<Entry>(), 0, 0, false);
         var roots = new List<string> { Path.Combine(wallpapers, "samples") };
         if (SafeExisting(packs, true)) roots.Add(Path.Combine(packs, "opsis-100"));
         var found = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        var recognizedPack = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int packFolders = 0;
+        bool scanLimited = false;
 
         foreach (string root in roots)
         {
             if (!SafeExisting(root, true)) continue;
             try
             {
-                foreach (string directory in Directory.EnumerateDirectories(root).Take(1000)
-                    .OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                bool installedPack = string.Equals(root, Path.Combine(packs, "opsis-100"), StringComparison.OrdinalIgnoreCase);
+                var directories = Directory.EnumerateDirectories(root).Take(1001).ToArray();
+                if (directories.Length > 1000) scanLimited = true;
+                if (installedPack) packFolders = Math.Min(1000, directories.Length);
+                foreach (string directory in directories.Take(1000).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
                     try
                     {
@@ -82,6 +94,7 @@ public static class WallpaperGalleryCatalog
                         if (poster is null) continue;
                         string name = string.IsNullOrWhiteSpace(manifest.Name) ? id : manifest.Name;
                         // Installed pack is processed last. Its manifest supersedes the same legacy ID.
+                        if (installedPack) recognizedPack.Add(id);
                         if (id == "opsis-glass-signature" && found.ContainsKey(id)) continue;
                         found[id] = new Entry(id, name, manifest.NameEl ?? "", category, index,
                             poster, manifest.Description ?? "", manifest.DescriptionEl ?? "");
@@ -93,8 +106,8 @@ public static class WallpaperGalleryCatalog
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             { /* The optional pack can be absent or removed. */ }
         }
-        return found.Values.OrderBy(x => Array.IndexOf(Categories, x.Category))
+        return new DiscoveryReport(found.Values.OrderBy(x => Array.IndexOf(Categories, x.Category))
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList();
+            .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList(), packFolders, recognizedPack.Count, scanLimited);
     }
 }

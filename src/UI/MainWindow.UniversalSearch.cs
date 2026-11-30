@@ -188,6 +188,31 @@ public sealed partial class MainWindow
             ["Automation"] = "profiles automation triggers προφίλ αυτοματισμός",
             ["Personalization"] = "lockscreen cursors εξατομίκευση κλείδωμα δρομέας"
         };
+        // Search the existing nine categories even before their controls have been built.
+        // Keep the IDs in sync with PersonalizationSections; no second page or index.
+        var categories = new (string Id, string Title, string Terms)[]
+        {
+            ("appearance", StudioText("Appearance", "Εμφάνιση"), "theme colors presets skin contrast χρώματα θέμα προφίλ"),
+            ("start-taskbar", StudioText("Start & Taskbar", "Έναρξη & Taskbar"), "start menu tray clock thumbnails gestures taskbar έναρξη γραμμή εργασιών ρολόι"),
+            ("explorer", StudioText("Explorer", "Explorer"), "folders tabs command bar sessions icons explorer φάκελοι καρτέλες"),
+            ("desktop", StudioText("Desktop effects", "Εφέ επιφάνειας"), "deskflip alt tab mouse corners screensaver desktop effects παράθυρα γωνίες ποντίκι"),
+            ("shell", StudioText("Shell & menus", "Shell & μενού"), "context menu notification quick settings volume shell μενού ειδοποιήσεις ένταση"),
+            ("wallpaper-widgets", StudioText("Weather & Widgets", "Καιρός & Widgets"), "rainmeter weather wallpaper widget glass hdr καιρός φόντο"),
+            ("automation", StudioText("Automation & rules", "Αυτοματισμοί & κανόνες"), "automation rules window profiles triggers αυτοματισμοί κανόνες"),
+            ("ecosystem", StudioText("Core & Gallery", "Πυρήνας & Gallery"), "plugins sdk mods windhawk gallery widgets core πρόσθετα πυρήνας συλλογή"),
+            ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"), "rollback backup restore compatibility update ανάκτηση αντίγραφα επαναφορά ασφάλεια")
+        };
+        foreach (var category in categories.Where(c => PersonalizationSections.Contains(c.Id)))
+        {
+            string query = _universalSearch?.Text ?? "";
+            yield return new SearchDestination(category.Title, category.Title + " " + category.Terms, () =>
+            {
+                if (_personalizationSection != category.Id) _lastPageKey = null;
+                _personalizationSection = category.Id;
+                NavigateTo("Personalization");
+                PageSearch.Reveal(_content, query);
+            });
+        }
         foreach (var (key, button) in _navButtons)
         {
             string header = button.AccessibleName ?? button.Text;

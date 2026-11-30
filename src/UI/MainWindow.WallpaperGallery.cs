@@ -49,7 +49,8 @@ public sealed partial class MainWindow
         var library = NewGrid();
         var tiles = new List<WallpaperTile>();
         var addonTiles = new List<(WallpaperTile Tile, string Mode, string Path)>();
-        var webItems = WallpaperGalleryCatalog.Discover();
+        var packReport = WallpaperGalleryCatalog.Inspect();
+        var webItems = packReport.Entries;
         var signature = webItems.FirstOrDefault(x => x.Id == "opsis-glass-signature");
         WallpaperTile? signatureTile = null;
         void ApplyWeb(WallpaperGalleryCatalog.Entry item)
@@ -125,6 +126,11 @@ public sealed partial class MainWindow
         page.Controls.Add(weatherDepth);
         page.Controls.Add(library);
         AddSection(page, StudioText("Installed wallpaper add-ons", "Εγκατεστημένα πρόσθετα φόντων"));
+        AddText(page, StudioText("Pack folders: ", "Φάκελοι πακέτου: ") + packReport.PackFolders +
+            StudioText(" · Recognized web scenes: ", " · Αναγνωρισμένες web σκηνές: ") + packReport.RecognizedPackScenes +
+            (packReport.ScanLimited ? StudioText(" · Scan limit reached", " · Όριο σάρωσης") : "") +
+            Environment.NewLine + StudioText("Installed version and transaction receipt are not verified by this scan.",
+                "Η εγκατεστημένη έκδοση και το αρχείο συναλλαγής δεν επαληθεύονται από αυτή τη σάρωση."));
         var packControls = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
         var categoryPicker = new FlatComboBox { Width = 220, AccessibleName = StudioText("Wallpaper category", "Κατηγορία φόντων") };
         var previousPackPage = new Button { Text = "‹", AutoSize = true };

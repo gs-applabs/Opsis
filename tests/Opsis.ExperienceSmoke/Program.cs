@@ -1294,6 +1294,28 @@ try
         ExplorerSessionStore.Capture(() => { sta = System.Threading.Thread.CurrentThread.GetApartmentState() == System.Threading.ApartmentState.STA; return Array.Empty<string>(); }, 3000);
         Check(sta, "Explorer capture runs on an STA worker");
     }
+    // Folder counts are not evidence of an installed or usable add-on.
+    var catalogRoot = Path.Combine(folder, "catalog-status");
+    var installedCatalog = Path.Combine(catalogRoot, "wallpapers", "packs", "opsis-100");
+    Directory.CreateDirectory(Path.Combine(installedCatalog, "empty"));
+    var catalogReport = WallpaperGalleryCatalog.Inspect(catalogRoot);
+    Check(catalogReport.PackFolders == 1 && catalogReport.RecognizedPackScenes == 0 &&
+        catalogReport.Entries.Count == 0 && !catalogReport.ScanLimited, "Gallery detects empty installed pack folder without claiming valid content");
+    var validScene = Path.Combine(installedCatalog, "valid");
+    Directory.CreateDirectory(validScene);
+    File.WriteAllText(Path.Combine(validScene, "index.html"), "<!doctype html><title>fixture</title>");
+    File.WriteAllText(Path.Combine(validScene, "opsis-wallpaper.json"), JsonSerializer.Serialize(new
+    {
+        WallpaperId = "fixture-scene", Name = "Fixture", Category = "Abstract", Collection = "OPSIS 100 3D Wallpapers"
+    }));
+    using (var poster = new System.Drawing.Bitmap(8, 8))
+        poster.Save(Path.Combine(validScene, "poster.png"), System.Drawing.Imaging.ImageFormat.Png);
+    catalogReport = WallpaperGalleryCatalog.Inspect(catalogRoot);
+    Check(catalogReport.PackFolders == 2 && catalogReport.RecognizedPackScenes == 1 &&
+        catalogReport.Entries.Single().Id == "fixture-scene", "Gallery reports only recognized manifest-backed installed scenes");
+    File.Delete(Path.Combine(validScene, "opsis-wallpaper.json"));
+    catalogReport = WallpaperGalleryCatalog.Inspect(catalogRoot);
+    Check(catalogReport.PackFolders == 2 && catalogReport.RecognizedPackScenes == 0, "Gallery detects damaged manifest without deleting user folders");
     var localFolder = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar);
     Check(ExplorerSessionStore.IsLocalFolderPath(localFolder) &&
         !ExplorerSessionStore.IsLocalFolderPath(@"\\server\share") &&

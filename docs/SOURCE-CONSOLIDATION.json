@@ -217,20 +217,19 @@
       }
     ],
     "latest_pass": {
-      "id": "U02-B",
-      "base": "32cbfd0ce045f839950163bb03b14c9c69439d11",
+      "id": "U02-C",
+      "base": "7c62974140629d41291759c25315029e85aa6da2",
       "changes": [
-        "Cancel/dispose stale sidebar animation even when disabled; identity-guard queued ticks and invalidate sidebar/nav after completion",
-        "DeskFlip existing style picker uses FlatComboBox, same engine/settings",
-        "Concise foreground-only startup splash moved before runtime setup, excludes background, explicit page, desktop actions and safe mode; no fixed delay",
-        "MonitorTopologyService reads per-monitor DPI through existing owner, no new sampler"
+        "Nine existing Personalization category deep links in universal search, including cold navigation",
+        "Installed wallpaper catalog reports bounded physical folder count and distinct recognized web IDs in one scan; no receipt or version claim",
+        "Three regression assertions for empty, manifest-backed and damaged directories"
       ],
       "remaining": [
-        "Physical mixed DPI and visual checks",
-        "RC3 Gallery receipt, direct family install, seasonal logo, exact intro/addon source, native shell gaps, SDK2 integrated worker/installer evidence"
+        "Receipt source and actual repair, direct family install, approved branding/media, older executable cleanup and P0 implementation gaps",
+        "Exact cumulative CI remains pending"
       ],
-      "score_previous_points": 32.65,
-      "score_current_points": 33
+      "score_previous_points": 33,
+      "score_current_points": 33.2
     }
   },
   "feature_audit": {
@@ -2124,9 +2123,9 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33,
+        "weighted_points": 33.2,
         "maximum": 52,
-        "estimated_percent": 63,
+        "estimated_percent": 64,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
         "groups": [
           {
@@ -2141,8 +2140,8 @@
             "id": "G02",
             "aliases": "100:83,90,95; B10; C7/C9",
             "weight": 1,
-            "estimated_fraction": 0.7,
-            "remaining_gap_and_evidence": "Header theme toggle with accessible label and color sync recovered; other per-control contrast, F1, disabled reasons remain.",
+            "estimated_fraction": 0.75,
+            "remaining_gap_and_evidence": "Accessible header theme control and nine cold-search personalization category deep links implemented; full per-control F1/reasons/contrast/localization remain.",
             "ownership_boundary": "Original 83/90/95 aliases; G13 owns shared UI library and layout."
           },
           {
@@ -2285,8 +2284,8 @@
             "id": "G20",
             "aliases": "B11/B12; W3/W4/W5; C5/C6",
             "weight": 3,
-            "estimated_fraction": 0.6,
-            "remaining_gap_and_evidence": "Gallery manual refresh and safe asynchronous import completion integrated; deduplication preserved. Actual missing receipt and approved add-on payload remain blocked on provenance.",
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Gallery manual refresh and bounded same-scan installed folder/recognized ID counts with three regression assertions added; preserve native Weather dedup and old files. Actual receipt recovery, approved asset source and installer remain open.",
             "ownership_boundary": "Do not recreate existing image files; G20 add-on content/catalog; G23 installer distribution."
           },
           {
