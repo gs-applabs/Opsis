@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-D: continue actual minimal startup and Glass CPU work; verify installed legacy binary provenance and safe cleanup; resolve add-on receipt and approved assets. Reuse certified recovery evidence, retest changed code only until final cumulative acceptance.",
+    "required_next": "U03-E: validate direct family UI/installer with exact stable release metadata; continue G07 and G05/G19 demand/Glass work; installed legacy cleanup remains provenance blocked; U02 remaining assets/receipt stay open.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -118,7 +118,7 @@
         "existing": "Existing 21 session admission flags, reduced startup",
         "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Reduced startup defers automation and music controller and now skips automatic full workspace restore and preserves Last Session on exit; explicit named profile actions remain. Removes duplicate Discord reconcile. True minimal Containers-only startup, other ungated owners, measured resource certification remain."
+        "latest_source_changes": "Reduced startup session preservation passed both Windows runners on d9c33cd. True minimal Containers-only and measured resource budget remain."
       },
       {
         "id": "G08",
@@ -143,7 +143,8 @@
         "id": "G11",
         "existing": "SDK2 integrated; existing provider trust/update and About feed preview",
         "remaining": "Dependency DAG/cycle/version-range, SDK docs/validator, sibling development versions, calendar/news ownership; verify actual permissions/health/feed controls; no duplicate provider widgets.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Family stable direct installer uses existing suite/apps.json patterns, repository allowlist, exact GitHub URL and published SHA256; new explicit confirm/download/progress/exit UI for five sibling apps. Actual sibling release metadata and installed integration verification pending; SDK dependency graph and developer kit remain."
       },
       {
         "id": "G12",
@@ -161,7 +162,8 @@
         "id": "G14",
         "existing": "Existing Windows compatibility guard, restore points and rollback",
         "remaining": "Dependency/provenance/security review, crash-safe rollback, signing if feasible; clear approval, backup/recovery, actual result status.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain."
       },
       {
         "id": "G15",
@@ -216,24 +218,24 @@
         "existing": "Existing Inno installer and previous upgrade tests",
         "remaining": "Unify version metadata, clean install/upgrade/uninstall/rollback, legacy executable removal, intro, add-on, Help/History/MIT; verify actual assets/hashes; release gate stays blocked.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Installer build refuses stale OpsisContainers.exe in publish output. No automatic deletion of previously installed binaries until ownership and upgrade path established; complete installer E2E and approved add-on assets remain."
+        "latest_source_changes": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain."
       }
     ],
     "latest_pass": {
-      "id": "U03-C / G07 G08",
-      "base": "79f08fc0b041fb408d52ffd07bf485e22be20751",
+      "id": "U03-D / Family direct installation",
+      "base": "d9c33cd635d01da1733afda667465013dc3c3b1c",
       "changes": [
-        "Latch reduced startup policy for entire session, skip automatic full workspace restore and automatic Last Session overwrite; explicit named profiles remain",
-        "Tray status explains preservation; remove redundant Discord startup reconcile",
-        "Regression assertions for reduced startup preservation policy",
-        "Recorded both exact successful recovery VM cycles"
+        "Shared verified download transfer extracted from existing self updater without changing its publication/rollback path",
+        "Family stable installer discovery reads existing approved suite patterns; exact repository/asset URL and GitHub digest required, one matching installer only; 1 GiB absolute cap and exact length",
+        "New Download and install button, confirmation displays repo/tag/filename/hash, progress and ordinary interactive installer exit status; closing card cancels pending download",
+        "Two regression assertions cover positive identity and malformed/foreign/ambiguous/prerelease/unhashed assets"
       ],
       "remaining": [
-        "New reduced session code needs exact-SHA certification and real session resource measurement",
-        "True Containers-only, installed legacy ownership cleanup, Glass CPU, add-on receipt, approved assets remain"
+        "Exact Windows CI pending; no claim actual sibling release availability, real installation or signature verification",
+        "True minimal host, Glass CPU, old installed executable ownership, add-on receipt and approved media remain"
       ],
-      "score_previous_points": 33.48,
-      "score_current_points": 33.56
+      "score_previous_points": 33.56,
+      "score_current_points": 33.84
     }
   },
   "feature_audit": {
@@ -2127,7 +2129,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.56,
+        "weighted_points": 33.84,
         "maximum": 52,
         "estimated_percent": 65,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2184,8 +2186,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.73,
-            "remaining_gap_and_evidence": "Reduced startup defers automation and music controller and now skips automatic full workspace restore and preserves Last Session on exit; explicit named profile actions remain. Removes duplicate Discord reconcile. True minimal Containers-only startup, other ungated owners, measured resource certification remain.",
+            "estimated_fraction": 0.74,
+            "remaining_gap_and_evidence": "Reduced startup session preservation passed both Windows runners on d9c33cd. True minimal Containers-only and measured resource budget remain.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2216,8 +2218,8 @@
             "id": "G11",
             "aliases": "B08; SDK1/3/4; C10/C11; 100:97",
             "weight": 2,
-            "estimated_fraction": 0.8,
-            "remaining_gap_and_evidence": "SDK2 PR30 merged in this tree; host feeds and prior compatibility PASS at SDK-only SHA. Integrated VM and sibling versions pending; DAG/cycles and developer kit remain.",
+            "estimated_fraction": 0.84,
+            "remaining_gap_and_evidence": "Family stable direct installer uses existing suite/apps.json patterns, repository allowlist, exact GitHub URL and published SHA256; new explicit confirm/download/progress/exit UI for five sibling apps. Actual sibling release metadata and installed integration verification pending; SDK dependency graph and developer kit remain.",
             "ownership_boundary": "G11 SDK contracts/provider routing; G18 worker/security transport."
           },
           {
@@ -2240,8 +2242,8 @@
             "id": "G14",
             "aliases": "B07; X13; 100:15/16/20/92/93/99; C2",
             "weight": 3,
-            "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Existing Windows guard, restore points and verified local rollback; finish provenance, transitive/bundled dependency and crash recovery, signing if feasible.",
+            "estimated_fraction": 0.67,
+            "remaining_gap_and_evidence": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain.",
             "ownership_boundary": "G14 safety transactions; G04 display; G23 delivery."
           },
           {
@@ -2312,8 +2314,8 @@
             "id": "G23",
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
-            "estimated_fraction": 0.42,
-            "remaining_gap_and_evidence": "Installer build refuses stale OpsisContainers.exe in publish output. No automatic deletion of previously installed binaries until ownership and upgrade path established; complete installer E2E and approved add-on assets remain.",
+            "estimated_fraction": 0.46,
+            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2397,6 +2399,11 @@
         "u03b": {
           "sha": "79f08fc0b041fb408d52ffd07bf485e22be20751",
           "recovery_run": 46504150708,
+          "conclusion": "both Windows 2022 and 2025 jobs success"
+        },
+        "u03c": {
+          "sha": "d9c33cd635d01da1733afda667465013dc3c3b1c",
+          "recovery_run": 46505072579,
           "conclusion": "both Windows 2022 and 2025 jobs success"
         }
       },

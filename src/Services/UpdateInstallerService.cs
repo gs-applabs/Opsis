@@ -62,33 +62,7 @@ namespace MotionDesk.Services
             var digestStage = stage + ".sha256";
             try
             {
-                using var response = await http.GetAsync(update.SetupUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-                response.EnsureSuccessStatusCode();
-                var total = response.Content.Headers.ContentLength ?? 0;
-                if (total > MaxSetupBytes) throw new InvalidDataException("too-large");
-                using var sha = SHA256.Create();
-                long read = 0;
-                await using (var source = await response.Content.ReadAsStreamAsync(ct))
-                await using (var target = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    var buffer = new byte[81920];
-                    int n;
-                    while ((n = await source.ReadAsync(buffer, ct)) > 0)
-                    {
-                        read += n;
-                        if (read > MaxSetupBytes) throw new InvalidDataException("too-large");
-                        await target.WriteAsync(buffer.AsMemory(0, n), ct);
-                        sha.TransformBlock(buffer, 0, n, null, 0);
-                        if (total > 0) progress?.Report(Math.Min(1.0, read / (double)total));
-                    }
-                    sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
-                    target.Flush(flushToDisk: true);
-                }
-                var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
-                if (read == 0 || (total > 0 && read != total) || actual != expected)
-                    throw new InvalidDataException("hash-or-length-mismatch");
-                ct.ThrowIfCancellationRequested();
-                using (OpenVerified(stage, expected)) { } // verify persisted bytes, not just network buffers
+                var actual = await DownloadVerifiedPayloadAsync(http, update.SetupUrl, stage, expected, MaxSetupBytes, progress, ct);
                 using (var digestFile = new FileStream(digestStage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     digestFile.Write(Encoding.ASCII.GetBytes(actual));
@@ -110,6 +84,42 @@ namespace MotionDesk.Services
                 foreach (var temp in new[] { stage, digestStage })
                     try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
+        }
+
+        // Shared verified transfer for the self-updater and optional sibling installers.
+        // Caller validates the repository, exact asset identity and expected digest.
+        internal static async Task<string> DownloadVerifiedPayloadAsync(HttpClient http, string url, string stage,
+            string expected, long maxBytes, IProgress<double>? progress, CancellationToken ct)
+        {
+        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength ?? 0;
+        if (total > maxBytes) throw new InvalidDataException("too-large");
+        using var sha = SHA256.Create();
+        long read = 0;
+        await using (var source = await response.Content.ReadAsStreamAsync(ct))
+        await using (var target = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            var buffer = new byte[81920];
+            int n;
+            while ((n = await source.ReadAsync(buffer, ct)) > 0)
+            {
+                read += n;
+                if (read > maxBytes) throw new InvalidDataException("too-large");
+                await target.WriteAsync(buffer.AsMemory(0, n), ct);
+                sha.TransformBlock(buffer, 0, n, null, 0);
+                if (total > 0) progress?.Report(Math.Min(1.0, read / (double)total));
+            }
+            sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            target.Flush(flushToDisk: true);
+        }
+        var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+        if (read == 0 || (total > 0 && read != total) || actual != expected)
+            throw new InvalidDataException("hash-or-length-mismatch");
+        ct.ThrowIfCancellationRequested();
+        using (OpenVerified(stage, expected)) { } // verify persisted bytes, not just network buffers
+
+            return actual;
         }
 
         /// <summary>

@@ -239,6 +239,23 @@ try
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
+    var installFamilyFixture = familyFixture with { InstallerAssetPattern = @"^OpsisNewsCrawler-Setup\.exe$" };
+    string familyDigest = new string('a', 64);
+    string familyUrl = "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe";
+    string FamilyReleaseJson(string url, string? digest, bool pre = false, bool duplicate = false)
+    {
+        var asset = new { name = "OpsisNewsCrawler-Setup.exe", browser_download_url = url, size = 1234, digest };
+        return JsonSerializer.Serialize(new { draft = false, prerelease = pre, tag_name = "v0.30.1",
+            assets = duplicate ? new[] { asset, asset } : new[] { asset } });
+    }
+    Check(FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest))?.Sha256 == familyDigest,
+        "Family accepts unique stable exact-repository installer with digest");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl + "?x=1", "sha256:" + familyDigest)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, null)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, pre: true)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
+        "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");

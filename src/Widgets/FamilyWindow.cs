@@ -15,6 +15,7 @@ namespace MotionDesk.Widgets
     public sealed record FamilyApp(string Id, string Name, string Repo, string Tagline, string[] Paths, string Owner)
     {
         public string[] Capabilities { get; init; } = [];
+        public string? InstallerAssetPattern { get; init; }
         public string[] PreviewPaths { get; init; } = [];
         public string? InstalledPreviewPath => SelectExecutablePath(PreviewPaths, File.Exists);
         public string? PluginDll { get; init; }
@@ -81,7 +82,8 @@ namespace MotionDesk.Widgets
                     }
                     string? pluginDll = a.TryGetProperty("pluginDll", out var pd) && pd.ValueKind == JsonValueKind.String ? pd.GetString() : null;
                     string? pluginId = a.TryGetProperty("pluginId", out var pi) && pi.ValueKind == JsonValueKind.String ? pi.GetString() : null;
-                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PreviewPaths = previewPaths, PluginDll = pluginDll, PluginId = pluginId });
+                    string? installer = a.TryGetProperty("installerAsset", out var ia) && ia.ValueKind == JsonValueKind.String ? ia.GetString() : null;
+                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PreviewPaths = previewPaths, PluginDll = pluginDll, PluginId = pluginId, InstallerAssetPattern = installer });
                 }
             }
             catch (Exception) { }
@@ -169,16 +171,17 @@ namespace MotionDesk.Widgets
             bool launchable = installed != null && SafeLaunch.IsAllowed(installed, requireExe: true);
             string? preview = self ? null : app.InstalledPreviewPath;
             bool previewLaunchable = preview != null && SafeLaunch.IsAllowed(preview, requireExe: true);
+            bool directInstall = !self && installed == null && !previewLaunchable && FamilyInstallerService.Supports(app);
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
-                Width = 311, Height = previewLaunchable ? 386 : 348, Margin = new Padding(6), Padding = new Padding(13), ColumnCount = 2, RowCount = 5
+                Width = 311, Height = previewLaunchable || directInstall ? 386 : 348, Margin = new Padding(6), Padding = new Padding(13), ColumnCount = 2, RowCount = 5
             };
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 63));
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             foreach (int height in new[] { 28, 49, 29 }) card.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            card.RowStyles.Add(new RowStyle(SizeType.Absolute, previewLaunchable ? 76 : 38));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute, previewLaunchable || directInstall ? 76 : 38));
             card.Paint += (_, e) =>
             {
                 using var pen = new Pen(self ? UiTheme.AccentCyan : UiTheme.Border);
@@ -218,9 +221,20 @@ namespace MotionDesk.Widgets
             card.Controls.Add(features, 0, 3);
             card.SetColumnSpan(features, 2);
 
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = previewLaunchable, Margin = new Padding(0) };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = previewLaunchable || directInstall, Margin = new Padding(0) };
             if (launchable)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenExecutable(installed!)));
+            else if (directInstall)
+            {
+                var install = new Opsis.UI.FlatButton
+                {
+                    Text = greek ? "Λήψη και εγκατάσταση" : "Download and install",
+                    AccessibleName = greek ? "Λήψη και εγκατάσταση " + app.Name : "Download and install " + app.Name,
+                    Primary = true, Width = 252, Height = 32, Margin = new Padding(0, 0, 8, 3)
+                };
+                install.Click += async (_, _) => await InstallFamilyAppAsync(app, card, install, state, greek);
+                actions.Controls.Add(install);
+            }
             else if (installed == null && !previewLaunchable && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.download"), true, () => OpenTarget(app.ReleasesUrl)));
             if (previewLaunchable)
@@ -230,6 +244,60 @@ namespace MotionDesk.Widgets
             card.Controls.Add(actions, 0, 4);
             card.SetColumnSpan(actions, 2);
             return card;
+        }
+
+        private static async Task InstallFamilyAppAsync(FamilyApp app, Control card, Opsis.UI.FlatButton button, Label state, bool greek)
+        {
+            if (!button.Enabled) return;
+            button.Enabled = false;
+            using var cancel = new CancellationTokenSource();
+            void Cancel(object? sender, EventArgs e) => cancel.Cancel();
+            card.Disposed += Cancel;
+            string initial = state.Text;
+            try
+            {
+                state.Text = greek ? "Έλεγχος έκδοσης…" : "Checking release…";
+                var release = await FamilyInstallerService.FindAsync(app, cancel.Token);
+                if (card.IsDisposed) return;
+                if (release == null)
+                {
+                    MessageBox.Show(card.FindForm(), greek ? "Δεν βρέθηκε μοναδικός installer σταθερής έκδοσης με SHA-256. Χρησιμοποιήστε την επίσημη σελίδα εκδόσεων."
+                        : "No unique stable installer with SHA-256 was found. Use the official releases page.", app.Name);
+                    return;
+                }
+                if (MessageBox.Show(card.FindForm(),
+                    (greek ? "Λήψη και εκτέλεση του επίσημου installer; Θα εμφανιστεί η κανονική διαδικασία εγκατάστασης."
+                        : "Download and run the official installer? The normal installation wizard will appear.") +
+                    Environment.NewLine + app.Owner + "/" + app.Repo + " · " + release.Tag +
+                    Environment.NewLine + release.Name + Environment.NewLine + "SHA-256: " + release.Sha256,
+                    app.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                var progress = new Progress<double>(p =>
+                {
+                    if (!card.IsDisposed && !state.IsDisposed) state.Text = (greek ? "Λήψη: " : "Downloading: ") + p.ToString("P0");
+                });
+                int code = await FamilyInstallerService.InstallAsync(release, progress, cancel.Token);
+                if (card.IsDisposed) return;
+                bool installed = app.InstalledPath != null;
+                state.Text = code == 0
+                    ? installed ? (greek ? "Εγκατεστημένο" : "Installed") : (greek ? "Installer: επιτυχής έξοδος" : "Installer exited successfully")
+                    : (greek ? "Installer: κωδικός " : "Installer exit code: ") + code;
+                initial = state.Text;
+                if (code == 0 && installed)
+                {
+                    MessageBox.Show(card.FindForm(), greek ? "Η εφαρμογή εντοπίστηκε. Ανοίξτε ξανά το παράθυρο οικογένειας για τις ενημερωμένες επιλογές."
+                        : "The application was detected. Reopen the family window for updated actions.", app.Name);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (!card.IsDisposed) MessageBox.Show(card.FindForm(), ex.Message, app.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                card.Disposed -= Cancel;
+                if (!card.IsDisposed) { button.Enabled = true; state.Text = initial; }
+            }
         }
 
         private static Opsis.UI.FlatButton FamilyButton(string text, bool primary, Action click)

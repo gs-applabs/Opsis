@@ -1,0 +1,99 @@
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Diagnostics;
+using MotionDesk.Widgets;
+
+namespace MotionDesk.Services;
+
+// Uses the existing verified transfer and locked-handle execution. Never runs
+// an unsigned URL or an ambiguous release asset; no background update checks.
+internal static class FamilyInstallerService
+{
+    internal sealed record Release(string Tag, string Name, string Url, string Sha256, long Size);
+    private const long MaxBytes = 1024L * 1024 * 1024;
+    private static readonly HashSet<string> Repositories = new(StringComparer.Ordinal)
+    { "OpsisNewsCrawler", "san-shmera", "GearWin", "Kombos", "OpsisMediaSuite" };
+    internal static bool Supports(FamilyApp app) =>
+        app.Owner == "gs-applabs" && Repositories.Contains(app.Repo) &&
+        !string.IsNullOrEmpty(app.InstallerAssetPattern) && app.InstallerAssetPattern.Length <= 200;
+
+    internal static Release? Parse(FamilyApp app, string json)
+    {
+        if (!Supports(app)) return null;
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False ||
+            !root.TryGetProperty("prerelease", out var pre) || pre.ValueKind != JsonValueKind.False ||
+            !root.TryGetProperty("tag_name", out var tagNode) || tagNode.ValueKind != JsonValueKind.String ||
+            !root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array ||
+            assets.GetArrayLength() > 200) return null;
+        string tag = tagNode.GetString() ?? "";
+        if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..") return null;
+        var pattern = new Regex(app.InstallerAssetPattern!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        var candidates = new List<Release>();
+        foreach (var asset in assets.EnumerateArray())
+        {
+            if (asset.ValueKind != JsonValueKind.Object || !asset.TryGetProperty("name", out var n) ||
+                n.ValueKind != JsonValueKind.String) continue;
+            string name = n.GetString() ?? "";
+            if (!Regex.IsMatch(name, @"\A[A-Za-z0-9._+-]{1,180}\.exe\z", RegexOptions.IgnoreCase) ||
+                !pattern.IsMatch(name)) continue;
+            string expectedUrl = $"https://github.com/{app.Owner}/{app.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
+            if (!asset.TryGetProperty("browser_download_url", out var u) || u.ValueKind != JsonValueKind.String ||
+                !string.Equals(u.GetString(), expectedUrl, StringComparison.Ordinal) ||
+                !asset.TryGetProperty("size", out var sizeNode) || !sizeNode.TryGetInt64(out long size) ||
+                size is <= 0 or > MaxBytes ||
+                !asset.TryGetProperty("digest", out var digestNode) || digestNode.ValueKind != JsonValueKind.String) return null;
+            var digest = UpdateCheckService.ParseDigest(digestNode.GetString());
+            if (digest == null) return null;
+            candidates.Add(new Release(tag, name, expectedUrl, digest, size));
+        }
+        return candidates.Count == 1 ? candidates[0] : null;
+    }
+
+    internal static async Task<Release?> FindAsync(FamilyApp app, CancellationToken ct)
+    {
+        if (!Supports(app)) return null;
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Family");
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var json = await http.GetStringAsync($"https://api.github.com/repos/{app.Owner}/{app.Repo}/releases/latest", ct);
+        return Parse(app, json);
+    }
+
+    internal static async Task<int> InstallAsync(Release release, IProgress<double>? progress, CancellationToken ct)
+    {
+        string root = Path.Combine(UpdateInstallerService.UpdateDir, "family");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(root);
+        Directory.CreateDirectory(root);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(root);
+        string stage = Path.Combine(root, Guid.NewGuid().ToString("N") + ".exe");
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Family");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMinutes(15));
+            await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.Url, stage, release.Sha256, release.Size, progress, timeout.Token);
+            if (new FileInfo(stage).Length != release.Size) throw new InvalidDataException("Installer size mismatch.");
+            ct.ThrowIfCancellationRequested();
+            Process process;
+            using (UpdateInstallerService.OpenVerified(stage, release.Sha256))
+                process = Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = root })
+                    ?? throw new InvalidOperationException("Installer did not start.");
+            using (process)
+            {
+                // User sees the regular sibling installer; never silently elevate
+                // or force-close Opsis. Once started, don't cancel its own wizard.
+                await process.WaitForExitAsync();
+                return process.ExitCode;
+            }
+        }
+        finally
+        {
+            try { File.Delete(stage); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+}
