@@ -8,7 +8,8 @@ namespace MotionDesk.Widgets;
 
 public sealed class DeskFlipOverlay : Form
 {
-    private const int MaximumWindows = 12;
+    internal static int WindowLimit(string style) => style == "Compact list" ? 30 : style == "Thumbnail grid" ? 20 : 12;
+    private const int MaximumVisitedWindows = 4096;
     private const uint WmNull = 0;
     private const uint SmtoAbortIfHung = 2;
     private const uint PwRenderFullContent = 2;
@@ -21,10 +22,10 @@ public sealed class DeskFlipOverlay : Form
     private int _selection;
     private float _position, _transitionFrom, _target;
     private long _transitionStarted;
-    private bool _closing;
+    private bool _closing, _disposedResources;
     private static readonly System.Threading.SemaphoreSlim CaptureGate = new(1, 1);
 
-    private sealed record Entry(IntPtr Handle, string Title, Bitmap? Snapshot);
+    private sealed record Entry(IntPtr Handle, uint ProcessId, uint ThreadId, string Title, Bitmap? Snapshot);
 
     public DeskFlipOverlay() : this(DeskFlipEngine.Style) { }
 
@@ -45,8 +46,11 @@ public sealed class DeskFlipOverlay : Form
         // overlay while any connected display is marked for presentation.
         if (!DeskFlipEngine.CanOpen()) return;
         _desktop = _style == "Flip 3D" && Opsis.UI.OpsisMotion.Enabled ? CaptureDesktop(Bounds) : null;
-        foreach (var window in CandidateWindows())
-            _entries.Add(new Entry(window, GetTitle(window), null));
+        foreach (var window in CandidateWindows(WindowLimit(_style)))
+        {
+            uint thread = GetWindowThreadProcessId(window, out uint pid);
+            if (thread != 0 && pid != 0) _entries.Add(new Entry(window, pid, thread, GetTitle(window), null));
+        }
         int front = _entries.FindIndex(e => e.Handle == foreground);
         _selection = _entries.Count > 1 && front >= 0 ? (front + 1) % _entries.Count : 0;
         _position = _target = _selection;
@@ -89,8 +93,8 @@ public sealed class DeskFlipOverlay : Form
         {
             for (int i = 0; i < _entries.Count && !_closing && !IsDisposed && Opsis.UI.OpsisMotion.Enabled; i++)
             {
-                var handle = _entries[i].Handle;
-                var image = await System.Threading.Tasks.Task.Run(() => CaptureWindow(handle));
+                var entry = _entries[i];
+                var image = await System.Threading.Tasks.Task.Run(() => MatchesWindow(entry) ? CaptureWindow(entry.Handle) : null);
                 if (_closing || IsDisposed || i >= _entries.Count || !DeskFlipEngine.CanOpen())
                 {
                     image?.Dispose();
@@ -99,6 +103,7 @@ public sealed class DeskFlipOverlay : Form
                 }
                 if (image != null)
                 {
+                    if (!MatchesWindow(entry)) { image.Dispose(); continue; }
                     _entries[i] = _entries[i] with { Snapshot = image };
                     Invalidate();
                 }
@@ -119,6 +124,8 @@ public sealed class DeskFlipOverlay : Form
         switch (keyData)
         {
             case Keys.Escape: Close(); return true;
+            case Keys.Home: SelectIndex(0); return true;
+            case Keys.End: SelectIndex(_entries.Count - 1); return true;
             case Keys.Enter:
             case Keys.Space: SwitchTo(_selection); return true;
             case Keys.Left:
@@ -157,6 +164,12 @@ public sealed class DeskFlipOverlay : Form
         }
     }
 
+    private void SelectIndex(int index)
+    {
+        if (index < 0 || index >= _entries.Count) return;
+        _timer.Stop(); _selection = index; _position = _target = index; Invalidate();
+    }
+
     internal void MoveSelection(int direction)
     {
         if (_entries.Count < 2) return;
@@ -190,12 +203,16 @@ public sealed class DeskFlipOverlay : Form
     {
         if (_closing || index < 0 || index >= _entries.Count) return;
         _closing = true;
-        var handle = _entries[index].Handle;
+        var entry = _entries[index];
+        var handle = entry.Handle;
         Close();
-        if (!DeskFlipEngine.CanOpen() || !IsWindow(handle)) return;
+        if (!DeskFlipEngine.CanOpen() || !MatchesWindow(entry)) return;
         if (IsIconic(handle)) ShowWindow(handle, 9);
         SetForegroundWindow(handle);
     }
+
+    private static bool MatchesWindow(Entry entry) => IsWindow(entry.Handle) &&
+        GetWindowThreadProcessId(entry.Handle, out uint pid) == entry.ThreadId && pid == entry.ProcessId;
 
     private IEnumerable<(int Index, float Depth)> VisibleCards()
     {
@@ -251,7 +268,7 @@ public sealed class DeskFlipOverlay : Form
 
     private Rectangle FlatBounds(int index)
     {
-        int columns = _style == "Compact list" ? Math.Min(2, Math.Max(1, (_entries.Count + 5) / 6))
+        int columns = _style == "Compact list" ? Math.Min(3, Math.Max(1, (_entries.Count + 9) / 10))
             : Math.Min(4, Math.Max(1, _entries.Count));
         int rows = Math.Max(1, (_entries.Count + columns - 1) / columns);
         int pad = Math.Max(8, Math.Min(Width, Height) / 60);
@@ -370,16 +387,18 @@ public sealed class DeskFlipOverlay : Form
         catch (Exception ex) when (ex is ExternalException or ArgumentException) { return null; }
     }
 
-    private static IReadOnlyList<IntPtr> CandidateWindows()
+    private static IReadOnlyList<IntPtr> CandidateWindows(int limit)
     {
         var windows = new List<IntPtr>();
+        int visited = 0;
         EnumWindows((handle, _) =>
         {
+            if (++visited > MaximumVisitedWindows) return false;
             if (!IsWindowVisible(handle) || GetWindowTextLength(handle) == 0 || GetWindow(handle, 4) != IntPtr.Zero ||
                 (GetWindowLong(handle, -20) & 0x80) != 0) return true;
             if (DwmGetWindowAttribute(handle, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
             windows.Add(handle);
-            return windows.Count < MaximumWindows;
+            return windows.Count < limit;
         }, IntPtr.Zero);
         return windows;
     }
@@ -393,8 +412,9 @@ public sealed class DeskFlipOverlay : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposedResources)
         {
+            _disposedResources = true;
             _closing = true;
             AppSettings.SettingsSaved -= OnPrivacyChanged;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
@@ -411,6 +431,7 @@ public sealed class DeskFlipOverlay : Form
     private delegate bool EnumWindowsProc(IntPtr handle, IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr handle);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextLength(IntPtr handle);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr handle, StringBuilder title, int count);
