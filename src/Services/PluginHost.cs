@@ -839,7 +839,7 @@ namespace MotionDesk.Services
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Opsis\PluginPaths");
                 if (key != null)
-                    foreach (var name in key.GetValueNames())
+                    foreach (var name in key.GetValueNames().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).Take(64))
                         if (key.GetValue(name) is string path && path.Length > 0) locations.Add((path, false, true));
             }
             catch (Exception) { }
@@ -854,18 +854,36 @@ namespace MotionDesk.Services
                     root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location));
                 }
                 catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException) { continue; }
-                if (!Directory.Exists(root)) continue;
                 string[] folders;
                 try
                 {
-                    folders = direct && Directory.EnumerateFiles(root, "*Plugin.dll").Any()
-                        ? [root] : Directory.GetDirectories(root);
+                    if (!Directory.Exists(root) || PackagePaths.IsLink(root)) continue;
+                    folders = DiscoverPackageFolders(root, direct);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    Log($"Plugin discovery skipped '{root}': {ex.Message}");
+                    continue;
+                }
                 foreach (var folder in folders)
-                    if (seen.Add(folder) && !IsReplacedByBuiltIn(folder))
-                        yield return (folder, trusted && PackagePaths.IsExistingUnlinkedPath(AppContext.BaseDirectory, folder));
+                {
+                    if (seen.Count >= 400) yield break;
+                    if (!seen.Add(folder) || !PackagePaths.IsExistingUnlinkedPath(root, folder) || IsReplacedByBuiltIn(folder)) continue;
+                    yield return (folder, trusted && PackagePaths.IsExistingUnlinkedPath(AppContext.BaseDirectory, folder));
+                }
             }
+        }
+
+        // Bound directory allocation before sorting. Oversized roots fail closed rather than
+        // choosing an arbitrary enumeration prefix that could change across restarts.
+        internal static string[] DiscoverPackageFolders(string root, bool direct)
+        {
+            if (PackagePaths.IsLink(root)) return [];
+            if (direct && Directory.EnumerateFiles(root, "*Plugin.dll").Any()) return [root];
+            var folders = Directory.EnumerateDirectories(root).Take(401).ToArray();
+            if (folders.Length > 400) throw new InvalidDataException("Plugin root exceeds 400 package directories.");
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            return folders;
         }
 
         /// <summary>
