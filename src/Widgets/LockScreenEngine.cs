@@ -170,6 +170,8 @@ namespace MotionDesk.Widgets
         public static bool TrySetLockScreenImageElevated(string imagePath, out string errorMessage)
         {
             errorMessage = string.Empty;
+            if (Services.SafeModeService.IsSafeMode || Services.WindowsUpdateGuard.RequiresReview || Services.WindowsUpdateGuard.RuntimeHold)
+            { errorMessage = "Windows compatibility review required."; return false; }
             try
             {
                 string exePath = Environment.ProcessPath!;
