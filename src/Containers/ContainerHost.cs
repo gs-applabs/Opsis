@@ -114,9 +114,17 @@ namespace MotionDesk.Containers
         {
             var src = _service.StorePath; if (!File.Exists(src)) return null;
             var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(src)) ?? ".", "container-backups"); Directory.CreateDirectory(dir);
-            var name = Path.Combine(dir, "containers-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss" : "yyyyMMdd") + ".json");
+            var name = Path.Combine(dir, "containers-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss-fffffff" : "yyyyMMdd") +
+                (force ? "-" + Guid.NewGuid().ToString("N") : "") + ".json");
             if (!force && File.Exists(name)) return null;
-            Flush(); File.Copy(src, name, true);
+            Flush();
+            // Validate the captured bytes before publishing a recovery point. The
+            // existing atomic writer stages and flushes before exposing the file.
+            var contents = File.ReadAllText(src);
+            using (var document = System.Text.Json.JsonDocument.Parse(contents))
+                if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid container backup document.");
+            MotionDesk.Services.AtomicFile.WriteAllText(name, contents);
             foreach (var old in Directory.GetFiles(dir, "containers-*.json").OrderByDescending(f => f).Skip(7)) try { File.Delete(old); } catch (Exception) { }
             return name;
         }
@@ -294,8 +302,11 @@ namespace MotionDesk.Containers
         public string? CycleSnapshot(int direction)
         {
             var names = SnapshotNames(); if (names.Count == 0) return null;
-            _snapIndex = ((_snapIndex + direction) % names.Count + names.Count) % names.Count;
-            LoadSnapshot(names[_snapIndex]); return names[_snapIndex];
+            int next = _snapIndex < 0 ? (direction < 0 ? names.Count - 1 : 0)
+                : (int)((((long)_snapIndex + direction) % names.Count + names.Count) % names.Count);
+            LoadSnapshot(names[next]);
+            _snapIndex = next;
+            return names[next];
         }
         private int _snapIndex = -1;
 
