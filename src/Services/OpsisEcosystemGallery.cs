@@ -210,6 +210,14 @@ public static class OpsisEcosystemGallery
         return selected.AssetPath;
     }
 
+    public static AutomationRule ReadAutomationContribution(Item item)
+    {
+        if (item.Type != "automation-template" || !Path.GetExtension(item.AssetPath).Equals(".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Select an automation template.");
+        var selected = Discover().FirstOrDefault(x => x == item) ?? throw new InvalidDataException("Gallery template changed or is missing.");
+        return AutomationService.ParseTemplate(ReadManifestFile(selected.AssetPath, 16384));
+    }
+
     public static int ImportWallpaperPack(string zipPath) => ImportDataPack(zipPath, allowWidgets: false);
     public static int ImportGalleryPack(string zipPath) => ImportDataPack(zipPath, allowWidgets: true);
 
@@ -229,7 +237,9 @@ public static class OpsisEcosystemGallery
                allowWidgets && item.Type == "widget" && item.Asset.StartsWith("widgets/", StringComparison.Ordinal) &&
                    extension.Equals(".json", StringComparison.OrdinalIgnoreCase) ||
                allowWidgets && item.Type == "theme" && item.Asset.StartsWith("themes/", StringComparison.Ordinal) &&
-                   extension.Equals(".opsis-theme", StringComparison.OrdinalIgnoreCase);
+                   extension.Equals(".opsis-theme", StringComparison.OrdinalIgnoreCase) ||
+               allowWidgets && item.Type == "automation-template" && item.Asset.StartsWith("automations/", StringComparison.Ordinal) &&
+                   extension.Equals(".json", StringComparison.OrdinalIgnoreCase);
     }
 
     private static int ImportDataPack(string zipPath, bool allowWidgets)
@@ -271,6 +281,7 @@ public static class OpsisEcosystemGallery
                 if (item == null || !SafeToken(item.Id) || !ids.Add(item.Id) || !ValidPackAsset(item, allowWidgets) ||
                     !assets.Add(item.Asset) || !entries.ContainsKey(item.Asset) ||
                     (item.Type == "widget" && entries[item.Asset].Length > 32768) ||
+                    (item.Type == "automation-template" && entries[item.Asset].Length > 16384) ||
                     (item.Type == "theme" && entries[item.Asset].Length > 1024 * 1024) ||
                     string.IsNullOrWhiteSpace(item.Title) || item.Title.Length > 120 ||
                     string.IsNullOrWhiteSpace(item.Category) || item.Category.Length > 60 ||
@@ -315,12 +326,18 @@ public static class OpsisEcosystemGallery
                     string extension = Path.GetExtension(item.Asset).ToLowerInvariant();
                     if (item.Type == "widget")
                     {
-                        var layout = JsonSerializer.Deserialize<OpsisWidgetDesigner.Layout>(data)
-                            ?? throw new InvalidDataException("Invalid widget contribution.");
-                        OpsisWidgetDesigner.Validate(layout);
+                        _ = OpsisWidgetDesigner.ParsePortable(data);
                         string name = "widget-" + hashes.Count.ToString("D3") + ".json";
                         File.WriteAllBytes(Path.Combine(stage, "widgets", name), data);
                         item.Asset = "widgets/" + name;
+                    }
+                    else if (item.Type == "automation-template")
+                    {
+                        var template = AutomationService.ParseTemplate(data);
+                        string name = "rule-" + hashes.Count.ToString("D3") + ".json";
+                        Directory.CreateDirectory(Path.Combine(stage,"automations"));
+                        File.WriteAllText(Path.Combine(stage,"automations",name),JsonSerializer.Serialize(template));
+                        item.Asset = "automations/" + name;
                     }
                     else if (item.Type == "theme")
                     {
