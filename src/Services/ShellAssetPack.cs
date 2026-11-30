@@ -17,6 +17,8 @@ internal static class ShellAssetPack
     internal sealed record Backup(bool Cursor, Change[] Changes);
     private static readonly object Gate = new();
     private const int FileLimit = 8 * 1024 * 1024;
+    private const int JournalLimit = 512 * 1024;
+    internal static int RoleLimit(bool cursor) => cursor ? DeskCursorsEngine.Roles.Length : 6;
     private static string Root => Path.Combine(AppPaths.AppDataFolder, "shell-assets");
     private static string Journal(bool cursor) => Path.Combine(Root, cursor ? "cursor-rollback.json" : "icon-rollback.json");
     private static Slot Resolve(string role, bool cursor) => cursor ? DeskCursorsEngine.PackSlot(role) : IconAtlasEngine.PackSlot(role);
@@ -208,7 +210,7 @@ internal static class ShellAssetPack
         foreach (var role in roles.EnumerateObject())
         {
             _ = Resolve(role.Name, cursor);
-            if (items.ContainsKey(role.Name) || items.Count >= 6 || role.Value.ValueKind != JsonValueKind.String)
+            if (items.ContainsKey(role.Name) || items.Count >= RoleLimit(cursor) || role.Value.ValueKind != JsonValueKind.String)
                 throw new InvalidDataException("Invalid or duplicate pack role.");
             string name = role.Value.GetString()!;
             if (name.Length is < 1 or > 128 || name != Path.GetFileName(name) ||
@@ -305,7 +307,10 @@ internal static class ShellAssetPack
             }
             if (changes.Count == 0) return;
             // Keep an exact registry-value journal before the first change.
-            AtomicFile.WriteAllText(Journal(cursor), JsonSerializer.Serialize(new Backup(cursor, changes.ToArray())));
+            var journal = JsonSerializer.Serialize(new Backup(cursor, changes.ToArray()));
+            if (System.Text.Encoding.UTF8.GetByteCount(journal) > JournalLimit)
+                throw new InvalidDataException("Shell asset recovery journal exceeds quota.");
+            AtomicFile.WriteAllText(Journal(cursor), journal);
             try
             {
                 ShellPreferenceTransaction.Apply(
@@ -328,9 +333,9 @@ internal static class ShellAssetPack
         {
             // Explicit restore allowed even if compatibility review is active.
             string path = Journal(cursor);
-            var backup = JsonSerializer.Deserialize<Backup>(ReadBounded(path, 65536)) ??
+            var backup = JsonSerializer.Deserialize<Backup>(ReadBounded(path, JournalLimit)) ??
                 throw new InvalidDataException("Invalid pack backup.");
-            if (backup.Cursor != cursor || backup.Changes is not { Length: >= 1 and <= 6 } ||
+            if (backup.Cursor != cursor || backup.Changes is not { Length: >= 1 } || backup.Changes.Length > RoleLimit(cursor) ||
                 backup.Changes.Any(x => x == null || string.IsNullOrEmpty(x.Role)) ||
                 backup.Changes.Select(x => x.Role).Distinct(StringComparer.Ordinal).Count() != backup.Changes.Length)
                 throw new InvalidDataException("Invalid pack backup.");
