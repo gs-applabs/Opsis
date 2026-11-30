@@ -1,5 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Microsoft.Win32;
 
 namespace MotionDesk.Widgets
@@ -39,30 +42,117 @@ namespace MotionDesk.Widgets
             catch (Exception) { return null; }
         }
 
-        // Καλείται ΜΟΝΟ από τον ελάχιστο elevated helper process (Program.cs --set-lockscreen) —
-        // ποτέ απευθείας από το κύριο, μη-elevated UI thread.
-        public static void WriteLockScreenRegistry(string imagePath)
+        private const string JournalKey = @"SOFTWARE\Opsis\LockScreenBackup";
+        private static readonly string[] Names = { "LockScreenImagePath", "LockScreenImageUrl", "LockScreenImageStatus" };
+        internal sealed record PolicyValue(bool Present, int Kind, string Text, int Number);
+        private sealed record Journal(Dictionary<string, PolicyValue> Original, Dictionary<string, PolicyValue> Before, Dictionary<string, PolicyValue> Applied);
+        private static PolicyValue Missing => new(false, 0, "", 0);
+
+        private static PolicyValue ReadPolicy(string name)
         {
-            using var key = Registry.LocalMachine.CreateSubKey(PersonalizationCspKey);
-            key?.SetValue("LockScreenImagePath", imagePath, RegistryValueKind.String);
-            key?.SetValue("LockScreenImageUrl", imagePath, RegistryValueKind.String);
-            key?.SetValue("LockScreenImageStatus", 1, RegistryValueKind.DWord);
+            using var key = Registry.LocalMachine.OpenSubKey(PersonalizationCspKey);
+            var raw = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw == null) return Missing;
+            var kind = key!.GetValueKind(name);
+            if (kind == RegistryValueKind.DWord && raw is int number) return new(true, (int)kind, "", number);
+            if (kind is RegistryValueKind.String or RegistryValueKind.ExpandString && raw is string value && value.Length <= 4096)
+                return new(true, (int)kind, value, 0);
+            throw new InvalidDataException("Unsupported lock-screen policy value: " + name);
         }
 
-        // ΔΙΟΡΘΩΣΗ "έβαλα άλλη οθόνη κλειδώματος και δεν μπορώ να επαναφέρω την προεπιλεγμένη": όσο
-        // αυτές οι 3 τιμές CSP υπάρχουν στο registry, τα Windows δείχνουν "Some settings are managed
-        // by your organization" στις Ρυθμίσεις > Εξατομίκευση > Οθόνη κλειδώματος και αγνοούν ό,τι
-        // επιλέξει εκεί ο χρήστης - δεν υπήρχε ΚΑΜΙΑ λειτουργία διαγραφής τους. Διαγράφει μόνο αυτές
-        // τις 3 τιμές (όχι ολόκληρο το κλειδί, σε περίπτωση που κάτι άλλο - π.χ. πολιτική MDM - έχει
-        // γράψει κι άλλα εκεί) ώστε τα Windows να ξαναδιαλέγουν μόνα τους.
+        private static void WritePolicy(string name, PolicyValue value)
+        {
+            if (!value.Present)
+            {
+                using var existing = Registry.LocalMachine.OpenSubKey(PersonalizationCspKey, true);
+                existing?.DeleteValue(name, false); existing?.Flush(); return;
+            }
+            using var key = Registry.LocalMachine.CreateSubKey(PersonalizationCspKey);
+            key.SetValue(name, value.Kind == (int)RegistryValueKind.DWord ? (object)value.Number : value.Text, (RegistryValueKind)value.Kind);
+            key.Flush();
+        }
+
+        private static bool ValidMap(Dictionary<string, PolicyValue>? map) => map != null && map.Count == Names.Length &&
+            Names.All(name => map.TryGetValue(name, out var value) && value != null && value.Text != null && value.Text.Length <= 4096 &&
+                (!value.Present ? value == Missing : value.Kind == (int)RegistryValueKind.DWord && value.Text.Length == 0 ||
+                    (value.Kind == (int)RegistryValueKind.String || value.Kind == (int)RegistryValueKind.ExpandString) && value.Number == 0));
+
+        private static Journal? ReadJournal()
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(JournalKey);
+            var raw = key?.GetValue("State", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw == null) return null;
+            if (raw is not string json || json.Length > 131072) throw new InvalidDataException("Invalid lock-screen backup.");
+            var journal = System.Text.Json.JsonSerializer.Deserialize<Journal>(json);
+            if (journal == null || !ValidMap(journal.Original) || !ValidMap(journal.Before) || !ValidMap(journal.Applied))
+                throw new InvalidDataException("Invalid lock-screen backup.");
+            return journal;
+        }
+
+        private static void SaveJournal(Journal journal)
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(journal);
+            if (json.Length > 131072) throw new InvalidDataException("Lock-screen backup exceeds quota.");
+            using var key = Registry.LocalMachine.CreateSubKey(JournalKey);
+            key.SetValue("State", json, RegistryValueKind.String); key.Flush();
+        }
+
+        internal static bool OwnedPolicy(PolicyValue current, PolicyValue original, PolicyValue before, PolicyValue applied) =>
+            current == original || current == before || current == applied;
+
+        private static void RunExclusive(Action action)
+        {
+            using var mutex = new System.Threading.Mutex(false, @"Global\Opsis.LockScreen.Policy");
+            bool entered = false;
+            try
+            {
+                try { entered = mutex.WaitOne(0); } catch (System.Threading.AbandonedMutexException) { entered = true; }
+                if (!entered) throw new InvalidOperationException("Another lock-screen change is running.");
+                action();
+            }
+            finally { if (entered) mutex.ReleaseMutex(); }
+        }
+
+        public static void WriteLockScreenRegistry(string imagePath)
+        {
+            Services.OpsisScreensaverStudio.RequireLocalImage(imagePath);
+            if (Path.GetExtension(imagePath).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".bmp"))
+                throw new InvalidDataException("Unsupported lock-screen image format.");
+            RunExclusive(() =>
+            {
+                var before = Names.ToDictionary(name => name, ReadPolicy);
+                var journal = ReadJournal();
+                // Unowned existing values may belong to MDM or an older Opsis version.
+                if (journal == null && before.Values.Any(v => v.Present))
+                    throw new InvalidOperationException("Existing lock-screen policy has no Opsis ownership backup. Use Windows or your administrator.");
+                if (journal != null && Names.Any(name => !OwnedPolicy(before[name], journal.Original[name], journal.Before[name], journal.Applied[name])))
+                    throw new InvalidOperationException("Lock-screen policy changed outside Opsis.");
+                var next = new Dictionary<string, PolicyValue>
+                {
+                    [Names[0]] = new(true, (int)RegistryValueKind.String, imagePath, 0),
+                    [Names[1]] = new(true, (int)RegistryValueKind.String, imagePath, 0),
+                    [Names[2]] = new(true, (int)RegistryValueKind.DWord, "", 1)
+                };
+                var original = journal?.Original ?? before;
+                SaveJournal(new(original, before, next));
+                Services.ShellPreferenceTransaction.Apply(before, next, ReadPolicy, WritePolicy, () => { });
+                SaveJournal(new(original, next, next));
+            });
+        }
+
         public static void ClearLockScreenRegistry()
         {
-            using var key = Registry.LocalMachine.OpenSubKey(PersonalizationCspKey, writable: true);
-            if (key == null) return;
-            foreach (var name in new[] { "LockScreenImagePath", "LockScreenImageUrl", "LockScreenImageStatus" })
+            RunExclusive(() =>
             {
-                try { key.DeleteValue(name, throwOnMissingValue: false); } catch (Exception) { }
-            }
+                var journal = ReadJournal();
+                if (journal == null) throw new InvalidOperationException("No owned lock-screen backup. Existing policy was not modified.");
+                var before = Names.ToDictionary(name => name, ReadPolicy);
+                if (Names.Any(name => !OwnedPolicy(before[name], journal.Original[name], journal.Before[name], journal.Applied[name])))
+                    throw new InvalidOperationException("Lock-screen policy changed outside Opsis.");
+                Services.ShellPreferenceTransaction.Apply(before, journal.Original, ReadPolicy, WritePolicy, () => { });
+                using var key = Registry.LocalMachine.OpenSubKey(JournalKey, true);
+                key?.DeleteValue("State", false); key?.Flush();
+            });
         }
 
         // "Auto-detect failure": όχι με Scheduled Task (μοιάζει με persistence mechanism που
@@ -94,7 +184,8 @@ namespace MotionDesk.Widgets
                 psi.ArgumentList.Add("--set-lockscreen");
                 psi.ArgumentList.Add(imagePath);
                 using var proc = Process.Start(psi);
-                proc?.WaitForExit(15000);
+                if (proc == null || !proc.WaitForExit(15000)) { errorMessage = "Helper completion not verified."; return false; }
+                if (proc.ExitCode != 0) { errorMessage = "Lock-screen policy change refused or failed; backup retained."; return false; }
             }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
@@ -120,7 +211,8 @@ namespace MotionDesk.Widgets
                 var psi = new ProcessStartInfo(exePath) { UseShellExecute = true, Verb = "runas" };
                 psi.ArgumentList.Add("--reset-lockscreen");
                 using var proc = Process.Start(psi);
-                proc?.WaitForExit(15000);
+                if (proc == null || !proc.WaitForExit(15000)) { errorMessage = "Helper completion not verified."; return false; }
+                if (proc.ExitCode != 0) { errorMessage = "Lock-screen policy change refused or failed; backup retained."; return false; }
             }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
@@ -133,7 +225,7 @@ namespace MotionDesk.Widgets
                 return false;
             }
 
-            return GetCurrentLockScreenImagePath() == null;
+            return true; // helper verified exact original policy, which may contain a value
         }
     }
 }
