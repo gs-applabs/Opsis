@@ -632,6 +632,49 @@ try
     Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(recoveryStore, legacyMissing, noMonitors) == null &&
         MotionDesk.Containers.NativeMigration.Hash(recoveryLive) == liveHash,
         "R89 existing native layout wins and repeated import is a no-op");
+    // Direct upgrade from the original custom engine, without starting or
+    // writing into either legacy runtime. Both legacy formats may coexist.
+    var customRoot = Path.Combine(migrationDir, "custom-only");
+    var customFiles = Path.Combine(customRoot, "deskcontainers");
+    Directory.CreateDirectory(customFiles);
+    var customFile = Path.Combine(customFiles, "fixture_config.json");
+    var customState = new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "Custom migration fixture", X = 100, Y = 100, Width = 400, Height = 300,
+        Paths = new[] { Path.Combine(folder, "custom-reference.txt") }
+    };
+    File.WriteAllText(customFile, JsonSerializer.Serialize(customState));
+    var customHash = MotionDesk.Containers.NativeMigration.Hash(customFile);
+    var customStore = new Opsis.Containers.ContainersStore(Path.Combine(customRoot, "containers-native.json"));
+    var migrationMonitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    var customLegacyFork = Path.Combine(customRoot, "containers");
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(customStore, customLegacyFork, migrationMonitors);
+    var migratedCustom = customStore.Load().Containers.Single();
+    Check(migratedCustom.Title == customState.Title && migratedCustom.Items.Single().Path == customState.Paths[0] &&
+        MotionDesk.Containers.NativeMigration.Hash(customFile) == customHash && !Directory.Exists(customLegacyFork),
+        "Original custom containers migrate without launching or writing the fork");
+    var importedCustomHash = MotionDesk.Containers.NativeMigration.Hash(customStore.Path);
+    Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(customStore, customLegacyFork, migrationMonitors) == null &&
+        MotionDesk.Containers.NativeMigration.Hash(customStore.Path) == importedCustomHash,
+        "Original custom migration retry preserves the native layout");
+    var dualRoot = Path.Combine(migrationDir, "dual-legacy");
+    var dualCustom = Path.Combine(dualRoot, "deskcontainers");
+    var dualFork = Path.Combine(dualRoot, "containers");
+    var dualProfile = Path.Combine(dualFork, "Profiles", "Default");
+    Directory.CreateDirectory(dualCustom); Directory.CreateDirectory(dualProfile);
+    File.Copy(customFile, Path.Combine(dualCustom, "fixture_config.json"));
+    var forkFile = Path.Combine(dualProfile, "containers.json");
+    File.WriteAllText(forkFile, MotionDesk.Services.ContainersMigration.Convert(new[] {
+        new MotionDesk.Widgets.DeskContainerState { Title = "Fork fixture", X = 120, Y = 120, Width = 400, Height = 300,
+            Paths = new[] { Path.Combine(folder, "fork-reference.txt") } } }, 1));
+    var forkHash = MotionDesk.Containers.NativeMigration.Hash(forkFile);
+    var dualStore = new Opsis.Containers.ContainersStore(Path.Combine(dualRoot, "containers-native.json"));
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(dualStore, dualFork, migrationMonitors);
+    Check(dualStore.Load().Containers.Single().Title == "Fork fixture" &&
+        Directory.GetFiles(Path.Combine(dualRoot, "container-snapshots"), "*.json").Length == 1 &&
+        MotionDesk.Containers.NativeMigration.Hash(forkFile) == forkHash &&
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(dualCustom,"fixture_config.json")) == customHash,
+        "Coexisting custom and fork data keep the fork active and custom layout as a separate snapshot");
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
     var uniqueIcons = MotionDesk.Widgets.DesktopIconVisibilityEngine.UniqueIconNames(new[] { iconEntries[0], iconEntries[2] }, iconEntries);
