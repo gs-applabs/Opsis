@@ -860,7 +860,7 @@ namespace MotionDesk.Services
                     if (!Directory.Exists(root) || PackagePaths.IsLink(root)) continue;
                     folders = DiscoverPackageFolders(root, direct);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
                 {
                     Log($"Plugin discovery skipped '{root}': {ex.Message}");
                     continue;
@@ -879,7 +879,12 @@ namespace MotionDesk.Services
         internal static string[] DiscoverPackageFolders(string root, bool direct)
         {
             if (PackagePaths.IsLink(root)) return [];
-            if (direct && Directory.EnumerateFiles(root, "*Plugin.dll").Any()) return [root];
+            if (direct)
+            {
+                var files = Directory.EnumerateFiles(root).Take(10001).ToArray();
+                if (files.Length > 10000) throw new InvalidDataException("Registered plugin root exceeds 10000 files.");
+                if (files.Any(p => p.EndsWith("Plugin.dll", StringComparison.OrdinalIgnoreCase))) return [root];
+            }
             var folders = Directory.EnumerateDirectories(root).Take(401).ToArray();
             if (folders.Length > 400) throw new InvalidDataException("Plugin root exceeds 400 package directories.");
             Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
