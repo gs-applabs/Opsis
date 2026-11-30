@@ -283,7 +283,9 @@ namespace MotionDesk.Widgets
 
         private void PollTick()
         {
-            if (_familyCheck++ % 40 == 0) AutoPinFamily();
+            // Mirrors share the primary's membership and receive its SettingsChanged event.
+            // Only the primary checks the family catalogue.
+            if (_screenOverride == null && _familyCheck++ % 40 == 0) AutoPinFamily();
             RefreshMaterial();
             bool fs = _s.HideOnFullscreen && AppActivity.IsFullscreenOn(DockScreen);
             if (fs != _hiddenByFullscreen)
@@ -320,7 +322,7 @@ namespace MotionDesk.Widgets
         private bool SyncItems(List<WinApi.AppWindow>? enumerated = null)
         {
             var windows = enumerated ?? (_s.ShowRunning || _s.Paths.Count > 0 ? WinApi.EnumerateAppWindows() : new List<WinApi.AppWindow>());
-            int before = _items.Count;
+            var before = _items.Select(item => item.Key).ToArray();
             var previous = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
             foreach (var i in _items) previous[i.Key] = i;
             var list = new List<Item>();
@@ -362,8 +364,28 @@ namespace MotionDesk.Widgets
             }
             _pendingEntrance.Clear();
             _items.Clear(); _items.AddRange(list);
+            PruneIconCaches();
             UpdateActiveFlags();
-            return _items.Count != before;
+            return !before.SequenceEqual(_items.Select(item => item.Key), StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Cache only current dock items and their launch targets. The cache owns
+        // these bitmaps; don't dispose any image still referenced by a current item.
+        private void PruneIconCaches()
+        {
+            var keys = _items.SelectMany(item => new[] { item.Key, item.Target })
+                .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var liveIcons = _items.Select(item => item.Icon).OfType<Bitmap>().ToHashSet();
+            foreach (var key in _iconCache.Keys.Where(key => !keys.Contains(key)).ToArray())
+            {
+                var bitmap = _iconCache[key];
+                if (bitmap != null && liveIcons.Contains(bitmap)) continue;
+                _iconCache.Remove(key);
+                bitmap?.Dispose();
+            }
+            var pinned = _s.Paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in _lnkCache.Keys.Where(key => !pinned.Contains(key)).ToArray())
+                _lnkCache.Remove(key);
         }
 
         private static bool SameApp(Item item, string exe) =>
@@ -1163,6 +1185,7 @@ namespace MotionDesk.Widgets
                 _s.HideOnFullscreen = state.HideOnFullscreen;
                 _s.AutoPinnedFamily = state.AutoPinnedFamily ?? new();
                 _s.Magnify = state.Magnify; _s.ShowRunning = state.ShowRunning; _s.ShowPreviews = state.ShowPreviews;
+                _s.ShowWorkspaceLabel = state.ShowWorkspaceLabel;
             }
             catch (JsonException) { }
             catch (IOException) { }
