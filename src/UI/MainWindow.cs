@@ -186,8 +186,10 @@ namespace MotionDesk.UI
             StartPosition = FormStartPosition.CenterScreen;
             // Μεγαλύτερο προεπιλεγμένο μέγεθος — ζητήθηκε ρητά ώστε να χωράει άνετα η νέα σελίδα
             // "Audio Enhancement" (equalizer bands + πολλαπλές ρυθμίσεις + visualizer μαζί).
-            MinimumSize = new Size(1040, 680);
-            Size = new Size(1280, 800);
+            // Prefer a spacious workspace while respecting the current monitor work area.
+            var workArea = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
+            MinimumSize = new Size(Math.Min(1120, workArea.Width), Math.Min(720, workArea.Height));
+            Size = new Size(Math.Min(1540, workArea.Width), Math.Min(940, workArea.Height));
             try { Opsis.UI.WindowMemory.Restore(this, appSettings.WindowMemory, MinimumSize); } catch (Exception ex) { RotatingLogger.Write($"WindowMemory.Restore: {ex.Message}"); }
             _opacitySaveTimer.Tick += (_, _) => SaveWindowOpacity();
             ApplyWindowOpacity(appSettings.WindowOpacity);
@@ -2601,1148 +2603,1204 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         // "Εξατομίκευση" — τα ασφαλή (registry/native API μόνο, καμία τροποποίηση αρχείων
         // συστήματος) κομμάτια του Customization Vision: IconAtlas, DeskCursors, DeskStrip,
         // DeskSounds. Όλα τα ονόματα ελέγχθηκαν ρητά για συγκρούσεις επωνυμίας πριν επιλεγούν.
+        private string _personalizationSection = "appearance";
+        private static readonly string[] PersonalizationSections =
+            ["appearance", "start-taskbar", "explorer", "desktop", "shell", "wallpaper-widgets", "automation", "ecosystem", "recovery"];
+
         private void ShowPersonalization()
         {
             _currentPageKey = "Personalization";
             var panel = CreatePagePanel();
+            panel.Name = "personalization-page";
             AddText(panel, LocalizationManager.T("Personalization.Intro"));
-            BuildWindowsAppearance(panel);   // Windows look, themes, safety (2.6.0): the same Personalization tab, no sub-tab
-            BuildEcosystemStudios(panel); // Shared P3/P4/P5 controls, backed by the Opsis Core contracts
-            bool deskFlipGreek = LocalizationManager.CurrentLanguage == "el";
-            var flipCard = AddCardSection(panel, deskFlipGreek ? "DeskFlip — Εναλλαγή παραθύρων" : "DeskFlip — Window switcher");
-            var flipPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
-            flipPicker.Items.AddRange(new object[] { "Flip 3D", "Thumbnail grid", "Compact list" });
-            flipPicker.SelectedItem = DeskFlipEngine.Style;
-            flipCard.Controls.Add(flipPicker);
-            AddText(flipCard, deskFlipGreek
-                ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."
-                : "Choose the Ctrl+Alt+F appearance. Windows Alt+Tab remains unchanged.");
-            AddButtonGrid(flipCard,
-                (deskFlipGreek ? "Αποθήκευση εμφάνισης" : "Save style", (_, _) =>
-                {
-                    try
-                    {
-                        if (flipPicker.SelectedItem is string style) DeskFlipEngine.SetStyle(style);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                }),
-                (deskFlipGreek ? "Άνοιγμα DeskFlip" : "Open DeskFlip", (_, _) =>
-                {
-                    if (DeskFlipEngine.CanOpen()) DeskFlipEngine.Show();
-                    else MessageBox.Show(this, deskFlipGreek
-                        ? "Το DeskFlip δεν είναι διαθέσιμο σε ασφαλή λειτουργία, αναστολή συμβατότητας, απενεργοποιημένες συντομεύσεις ή παρουσίαση οθόνης."
-                        : "DeskFlip is unavailable in safe mode, compatibility hold, disabled desktop hotkeys or presentation mode.",
-                        "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }));
-
-            var nativeThemeCard = AddCardSection(panel, StudioText("Built-in shell customization", "Ενσωματωμένη εξατομίκευση Shell"));
-            AddText(nativeThemeCard, StudioText("These Opsis-owned tools need no Windhawk or Rainmeter installation. Advanced native Windows surface styling is not yet equivalent; existing Windows controls remain available.",
-                "Τα εργαλεία του OPSIS δεν απαιτούν εγκατάσταση Windhawk ή Rainmeter. Η πλήρης προηγμένη διαμόρφωση των εγγενών επιφανειών Windows εκκρεμεί· οι κανονικές ρυθμίσεις Windows παραμένουν διαθέσιμες."));
-            AddButtonGrid(nativeThemeCard,
-                (StudioText("Start Studio", "Σχεδιαστής Έναρξης"), (_, _) => { using var dialog = new StartStudioForm(); dialog.ShowDialog(this); }),
-                (StudioText("Taskbar Designer", "Σχεδιαστής γραμμής εργασιών"), (_, _) => { using var dialog = new OpsisTaskbarDesignerForm(); dialog.ShowDialog(this); }),
-                (StudioText("Explorer Studio", "Σχεδιαστής Explorer"), (_, _) => { using var dialog = new OpsisExplorerStudioForm(); dialog.ShowDialog(this); }));
-
-            // ---------- Unified Opsis ecosystem: core modules, gallery, recovery ----------
-            var coreCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "Opsis Core — Ενιαίο οικοσύστημα" : "Opsis Core — Unified ecosystem");
-            AddText(coreCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Όλες οι λειτουργίες και τα πρόσθετα εμφανίζονται στον ίδιο κατάλογο. Οι ρυθμίσεις αρθρώματος ελέγχονται για συμβατότητα· δεν εκτελούν αυτόματα κώδικα ή αλλαγές Windows. Οι μη υλοποιημένες δυνατότητες εμφανίζονται ως σχεδιαζόμενες."
-                : "All capabilities and plugin contributions share a catalog. Module switches validate compatibility and do not run arbitrary code or change Windows settings. Unimplemented features are marked as planned.");
-            var coreCatalog = new ListView
+            string section = _personalizationSection;
+            var tabs = new (string Id, string Caption)[]
             {
-                Width = 720, Height = 250, View = View.Details, FullRowSelect = true,
-                HideSelection = false, MultiSelect = false
+                ("appearance", StudioText("Appearance", "Εμφάνιση")),
+                ("start-taskbar", StudioText("Start & Taskbar", "Έναρξη & Taskbar")),
+                ("explorer", StudioText("Explorer", "Explorer")),
+                ("desktop", StudioText("Desktop effects", "Εφέ επιφάνειας")),
+                ("shell", StudioText("Shell & menus", "Shell & μενού")),
+                ("wallpaper-widgets", StudioText("Weather & Widgets", "Καιρός & Widgets")),
+                ("automation", StudioText("Automation & rules", "Αυτοματισμοί & κανόνες")),
+                ("ecosystem", StudioText("Core & Gallery", "Πυρήνας & Gallery")),
+                ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"))
             };
-            coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Ομάδα" : "Group", 120);
-            coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Λειτουργία" : "Capability", 355);
-            coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Υλοποίηση" : "Implementation", 185);
-            foreach (var module in OpsisModCore.Catalog.OrderBy(x => x.Group).ThenBy(x => x.Label))
+            var tabCard = AddCardSection(panel, StudioText("Personalization categories", "Κατηγορίες εξατομίκευσης"));
+            var tabGrid = AddToggleButtonGrid(tabCard, tabs.Select(tab => (tab.Caption, (EventHandler)((_, _) =>
             {
-                var row = new ListViewItem(module.Group);
-                row.SubItems.Add(module.Label);
-                row.SubItems.Add(module.HasNativeImplementation ? "Built-in" : "Planned");
-                row.Tag = module;
-                coreCatalog.Items.Add(row);
+                if (_personalizationSection == tab.Id) return;
+                _personalizationSection = tab.Id;
+                _lastPageKey = null;
+                // Rebuild on the next UI turn so the active button is not disposed during Click.
+                BeginInvoke(new Action(() => { if (!IsDisposed && _currentPageKey == "Personalization") SafeBuildPage("Personalization", ShowPersonalization); }));
+            }))).ToArray());
+            foreach (var tab in tabs)
+            {
+                tabGrid[tab.Caption].Name = "personalization-tab-" + tab.Id;
+                tabGrid[tab.Caption].AccessibleName = tab.Caption;
+                tabGrid[tab.Caption].AccessibleDescription = tab.Id == section ? StudioText("Selected category", "Επιλεγμένη κατηγορία") : StudioText("Open category", "Άνοιγμα κατηγορίας");
             }
-            coreCard.Controls.Add(coreCatalog);
-            AddButtonGrid(coreCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Στοιχεία αρθρώματος" : "Module details", (_, _) =>
-                {
-                    if (coreCatalog.SelectedItems.Count != 1 ||
-                        coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
-                    var state = OpsisModCore.Read();
-                    bool flag = state.Enabled.TryGetValue(module.Id, out var enabled) && enabled;
-                    var info = "ID: " + module.Id + Environment.NewLine +
-                        "Group: " + module.Group + Environment.NewLine +
-                        "Native implementation: " + module.HasNativeImplementation + Environment.NewLine +
-                        "Recorded opt-in: " + flag + Environment.NewLine +
-                        "Dependencies: " + string.Join(", ", module.Requires) + Environment.NewLine +
-                        "Conflicts: " + string.Join(", ", module.Conflicts) + Environment.NewLine +
-                        "Module preferences are metadata; the corresponding settings remain under their original sections.";
-                    MessageBox.Show(this, info, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Έλεγχος συμβατότητας" : "Check compatibility", (_, _) =>
-                {
-                    try
-                    {
-                        var issues = OpsisModCore.Validate(OpsisModCore.Read(), Environment.OSVersion.Version.Build,
-                            SafeModeService.IsSafeMode);
-                        MessageBox.Show(this, issues.Count == 0
-                            ? "No catalog conflicts detected." : string.Join(Environment.NewLine, issues),
-                            "Opsis Core", MessageBoxButtons.OK,
-                            issues.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
+            MarkActive(tabGrid, tabs.Single(tab => tab.Id == section).Caption);
+            panel.AccessibleName = "Personalization: " + section;
+            BuildWindowsAppearance(panel, section);
+            BuildEcosystemStudios(panel, section);
 
-            AddButtonGrid(coreCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Εναλλαγή λειτουργίας" : "Toggle selected feature", (_, _) =>
+            if (section == "appearance")
+            {
+                // ---------- P2: Appearance Preset Manager ----------
+                var presetCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "P2 — Προφίλ εμφάνισης" : "P2 — Appearance presets");
+                AddText(presetCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Αποθήκευση και φόρτωση συνδυασμένων επιλογών Explorer, Taskbar και Hot Corners. Πριν από κάθε εφαρμογή υπάρχει προεπισκόπηση και επιβεβαίωση, με προσπάθεια αυτόματης επαναφοράς αν αποτύχει."
+                    : "Save and load combined Explorer, Taskbar and Hot Corner preferences. Review changes before applying; rollback is attempted on failure.");
+                var presetName = new TextBox { Width = 240, PlaceholderText = LocalizationManager.CurrentLanguage == "el"
+                    ? "Όνομα νέου προφίλ" : "New preset name" };
+                var presetPicker = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
+                var presetLine = new FlowLayoutPanel { Width = 700, Height = 44, WrapContents = false };
+                presetLine.Controls.Add(presetName);
+                presetLine.Controls.Add(presetPicker);
+                presetCard.Controls.Add(presetLine);
+                void ReloadPresets()
                 {
-                    if (coreCatalog.SelectedItems.Count != 1 ||
-                        coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
-                    if (!OpsisFeatureSwitcher.CanSwitch(module.Id))
+                    var selected = presetPicker.SelectedItem?.ToString();
+                    presetPicker.Items.Clear();
+                    foreach (var saved in AppearancePresets.List()) presetPicker.Items.Add(saved);
+                    if (selected != null && presetPicker.Items.Contains(selected)) presetPicker.SelectedItem = selected;
+                    else if (presetPicker.Items.Count > 0) presetPicker.SelectedIndex = 0;
+                }
+                ReloadPresets();
+                AddButtonGrid(presetCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Αποθήκευση τρέχοντος" : "Save current", (_, _) =>
                     {
-                        MessageBox.Show(this,
-                            StudioText("This feature has its own dedicated settings or is still planned; there is no independent activation adapter.",
-                                "Η λειτουργία έχει δικές της ρυθμίσεις ή βρίσκεται υπό σχεδιασμό. Δεν υπάρχει ανεξάρτητος διακόπτης."),
-                            "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        try
+                        {
+                            AppearancePresets.SaveCurrent(presetName.Text);
+                            ReloadPresets();
+                            presetPicker.SelectedItem = presetName.Text.Trim();
+                            _statusLabel.Text = "Opsis — appearance preset saved.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση αλλαγών" : "Preview changes", (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string selected) return;
+                        try { MessageBox.Show(this, AppearancePresets.Preview(selected), "Opsis — P2 Preview", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Γραφική προεπισκόπηση" : "Visual preview", (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string selected) return;
+                        try
+                        {
+                            using var previewWindow = new AppearancePreviewForm(AppearancePresets.Read(selected));
+                            previewWindow.ShowDialog(this);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή προφίλ" : "Apply preset", (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string selected) return;
+                        try
+                        {
+                            var preview = AppearancePresets.Preview(selected);
+                            if (MessageBox.Show(this, preview + Environment.NewLine + Environment.NewLine +
+                                (LocalizationManager.CurrentLanguage == "el" ? "Να εφαρμοστεί το προφίλ;" : "Apply this preset?"),
+                                "Opsis — P2", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                            AppearancePresets.Apply(selected);
+                            _statusLabel.Text = "Opsis — appearance preset applied.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εξαγωγή JSON" : "Export JSON", (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string selected) return;
+                        using var dialog = new SaveFileDialog
+                        {
+                            Filter = "Opsis appearance preset (*.json)|*.json",
+                            FileName = selected + ".json",
+                            Title = "Export Opsis appearance preset",
+                            OverwritePrompt = false
+                        };
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        try
+                        {
+                            AppearancePresets.ExportPortable(selected, dialog.FileName);
+                            _statusLabel.Text = "Opsis — appearance preset exported.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εισαγωγή JSON" : "Import JSON", (_, _) =>
+                    {
+                        using var dialog = new OpenFileDialog
+                        {
+                            Filter = "Opsis appearance preset (*.json)|*.json",
+                            CheckFileExists = true, Multiselect = false,
+                            Title = "Import data-only Opsis appearance preset"
+                        };
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        try
+                        {
+                            var importedName = AppearancePresets.ImportPortable(dialog.FileName);
+                            ReloadPresets();
+                            presetPicker.SelectedItem = importedName;
+                            MessageBox.Show(this,
+                                LocalizationManager.CurrentLanguage == "el"
+                                  ? "Το προφίλ εισήχθη χωρίς να εφαρμοστεί. Χρησιμοποίησε την προεπισκόπηση πριν από την εφαρμογή."
+                                  : "Preset imported without applying changes. Review the preview before applying.",
+                                "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Διαγραφή προφίλ" : "Delete preset", (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string selected) return;
+                        if (MessageBox.Show(this, selected + "?", "Opsis — Delete preset",
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                        try { AppearancePresets.Delete(selected); ReloadPresets(); _statusLabel.Text = "Opsis — preset deleted."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+
+                // ---------- P0 Appearance preview (read-only) ----------
+                var previewCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προεπισκόπηση προφίλ εμφάνισης" : "Appearance profile preview");
+                AddText(previewCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προεπισκόπηση των αλλαγών πριν εφαρμοστούν, χωρίς τροποποίηση συστήματος."
+                    : "Read-only summary of proposed changes before applying anything.");
+                AddButtonGrid(previewCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση Explorer" : "Preview Explorer", (_, _) =>
+                    {
+                        MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Προφίλ Explorer:\n• Επεκτάσεις αρχείων: ορατές\n• Κρυφά αρχεία: ορατά\n• Συμπαγής προβολή: ενεργή\n• Αρχική προβολή: Αυτός ο υπολογιστής\n\nΔεν έγινε καμία αλλαγή."
+                            : "Explorer preview:\n• File extensions: visible\n• Hidden files: visible\n• Compact view: enabled\n• Start view: This PC\n\nNo settings were modified.",
+                            "Opsis — Preview", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση Taskbar" : "Preview Taskbar", (_, _) =>
+                    {
+                        MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Λιτό: αριστερή στοίχιση, απόκρυψη Search / Widgets / Task View.\nΤυπικό: κεντρική στοίχιση, εμφάνιση Search / Widgets / Task View.\n\nΔεν έγινε καμία αλλαγή."
+                            : "Minimal: left alignment; Search / Widgets / Task View hidden.\nStandard: center alignment; Search / Widgets / Task View shown.\n\nNo settings were modified.",
+                            "Opsis — Preview", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }));
+
+                // ---------- DeskCursors ----------
+                var cursorCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionDeskCursors"));
+                AddText(cursorCard, LocalizationManager.T("Personalization.DeskCursorsIntro"));
+
+                foreach (var (registryName, labelKey) in DeskCursorsEngine.Roles)
+                {
+                    var row = new Panel { Width = 720, Height = 36, Margin = new Padding(0, 0, 0, 6) };
+                    row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(0, 6), Size = new Size(185, 24) });
+                    var pathLabel = new Label { Text = Path.GetFileName(DeskCursorsEngine.GetCursor(registryName) ?? "") is { Length: > 0 } fn ? fn : LocalizationManager.T("Personalization.NotSet"), ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(190, 6), Size = new Size(230, 24) };
+                    row.Controls.Add(pathLabel);
+
+                    var browseBtn = new HoverButton { Text = LocalizationManager.T("Personalization.Browse"), Width = 110, Height = 28, Location = new Point(430, 4), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface, Cursor = Cursors.Hand };
+                    browseBtn.FlatAppearance.BorderSize = 0;
+                    string capturedRole = registryName;
+                    browseBtn.Click += (_, _) =>
+                    {
+                        using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Cursors"), Title = LocalizationManager.T("Personalization.Browse") };
+                        if (dlg.ShowDialog(this) == DialogResult.OK)
+                        {
+                            try { DeskCursorsEngine.SetCursor(capturedRole, dlg.FileName); pathLabel.Text = Path.GetFileName(dlg.FileName); }
+                            catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); }
+                        }
+                    };
+                    row.Controls.Add(browseBtn);
+                    cursorCard.Controls.Add(row);
+                }
+
+                AddButtonGrid(cursorCard,
+                    (LocalizationManager.T("Personalization.ApplyCursors"), (_, _) => { try { DeskCursorsEngine.ApplyNow(); _statusLabel.Text = LocalizationManager.T("Personalization.CursorsAppliedStatus"); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); } }),
+                    (LocalizationManager.T("Personalization.ResetCursors"), (_, _) => { try { DeskCursorsEngine.ResetAllToWindowsDefault(); if (_pageBuilders.TryGetValue("Personalization", out var rebuild)) rebuild(); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); } }));
+
+                AddShellPackControls(cursorCard, cursor: true);
+
+                // ---------- DeskSounds ----------
+                var soundsCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionDeskSounds"));
+                AddText(soundsCard, LocalizationManager.T("Personalization.DeskSoundsIntro"));
+
+                foreach (var (eventLabel, labelKey) in DeskSoundsEngine.Events)
+                {
+                    var row = new FlowLayoutPanel
+                    {
+                        AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                        Margin = new Padding(0, 1, 0, 10)
+                    };
+                    var details = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+                    details.Controls.Add(new Label
+                    {
+                        Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody,
+                        AutoSize = true, Margin = new Padding(0, 3, 8, 3)
+                    });
+                    var pathLabel = new Label
+                    {
+                        Text = Path.GetFileName(DeskSoundsEngine.GetSound(eventLabel) ?? "") is { Length: > 0 } file
+                            ? file : LocalizationManager.T("Personalization.NotSet"),
+                        ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, AutoSize = false,
+                        AutoEllipsis = true, Width = 340, Height = 23, TextAlign = ContentAlignment.MiddleLeft
+                    };
+                    details.Controls.Add(pathLabel);
+                    row.Controls.Add(details);
+                    var actions = ActionGrid();
+                    actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Browse"), () =>
+                    {
+                        using var dialog = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Wav"), Title = LocalizationManager.T("Personalization.Browse") };
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        DeskSoundsEngine.SetSound(eventLabel, dialog.FileName);
+                        pathLabel.Text = Path.GetFileName(dialog.FileName);
+                    }, 126));
+                    actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Preview"), () =>
+                    {
+                        var path = DeskSoundsEngine.GetSound(eventLabel);
+                        if (!string.IsNullOrEmpty(path) && File.Exists(path)) DeskSoundsEngine.Preview(path);
+                    }, 140));
+                    actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Clear"), () =>
+                    {
+                        DeskSoundsEngine.SetSound(eventLabel, null);
+                        pathLabel.Text = LocalizationManager.T("Personalization.NotSet");
+                    }, 112));
+                    row.Controls.Add(actions);
+                    soundsCard.Controls.Add(row);
+                    FitActionGrid(soundsCard, actions, 214, 32, 40);
+                }
+
+                // (the .theme packages are part of the single "Themes" card built by BuildWindowsAppearance)
+
+                // ---------- Lock Screen Background ----------
+                var lockScreenCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionLockScreen"));
+                AddText(lockScreenCard, LocalizationManager.T("Personalization.LockScreenIntro"));
+                AddText(lockScreenCard, string.Format(LocalizationManager.T("Personalization.LockScreenEditionNote"), LockScreenEngine.GetWindowsEdition()));
+                AddButtonGrid(lockScreenCard,
+                (StudioText("Windows lock-screen settings", "Ρυθμίσεις κλειδώματος Windows"), (_, _) =>
+                {
+                    try { Process.Start(new ProcessStartInfo("ms-settings:lockscreen") { UseShellExecute = true }); }
+                    catch (Exception ex) { ShowStatus(ex.Message, StatusKind.Error); }
+                }),
+                (LocalizationManager.T("Personalization.LockGifFrame"), async (_, _) =>
+                {
+                    string gif;
+                    using (var dlg = new OpenFileDialog { Filter = "GIF (*.gif)|*.gif", Title = LocalizationManager.T("Personalization.LockGifFrame") }) { if (dlg.ShowDialog(this) != DialogResult.OK) return; gif = dlg.FileName; }
+                    var info = LockScreenGif.Validate(gif);
+                    if (!info.Ok) { MessageBox.Show(this, info.Reason, LocalizationManager.T("Personalization.LockGifFrame"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                    using var frameDialog = new LockScreenFrameDialog(gif, info.Frames);
+                    if (frameDialog.ShowDialog(this) != DialogResult.OK) return;
+                    if (MessageBox.Show(this, LocalizationManager.T("Personalization.LockGifWarn"), LocalizationManager.T("Personalization.LockGifFrame"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+                    var png = LockScreenGif.ExtractFrame(gif, frameDialog.SelectedFrame, System.IO.Path.Combine(AppPaths.AppDataFolder, "lockscreen"));
+                    if (png == null) return;
+                    string error = string.Empty;
+                    bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(png, out error));
+                    if (IsDisposed) return;
+                    if (ok) { var st = AppSettings.Load(); st.LockScreenFollowsWallpaper = false; st.Save(); }
+                    _statusLabel.Text = ok ? LocalizationManager.T("Personalization.LockScreenSuccess") : error == "cancelled" ? LocalizationManager.T("Personalization.LockScreenCancelled") : LocalizationManager.T("Personalization.LockScreenFailed");
+                }),
+                (LocalizationManager.T("Personalization.SetLockScreenImage"), async (_, _) =>
+                {
+                    string fileName;
+                    using (var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Images"), Title = LocalizationManager.T("Personalization.SetLockScreenImage") })
+                    {
+                        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                        fileName = dlg.FileName;
+                    }
+                    // Εκτός UI thread: το helper περιμένει έως 15s (UAC prompt) — στο UI thread πάγωνε όλο το
+                    // παράθυρο ΚΑΙ (λόγω του global mouse hook του quick-hide) το ποντίκι όλου του συστήματος.
+                    string error = string.Empty;
+                    bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(fileName, out error));
+                    if (IsDisposed) return;
+                    if (ok)
+                    {
+                        var settings = AppSettings.Load();
+                        settings.LockScreenFollowsWallpaper = false;
+                        settings.Save();
+                        _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenSuccess");
+                    }
+                    else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
+                    else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
+                }),
+                // MD roadmap item: αντί για τυχαία επιλεγμένη εικόνα, ακριβές στιγμιότυπο του τρέχοντος
+                // ζωντανού wallpaper (waves/βίντεο + overlay) ως οθόνη κλειδώματος — με "self-heal" μέσω
+                // ενός Scheduled Task (βλ. LockScreenEngine.EnsureSelfHealTask) που το ξαναφαρμόζει αυτόματα
+                // σε κάθε logon αν τα Windows/ένα update επαναφέρουν το registry key.
+                (LocalizationManager.T("Personalization.MatchLockScreenToWallpaper"), async (_, _) =>
+                {
+                    if (!WallpaperHostEngine.Instance.IsRunning)
+                    {
+                        _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenNeedsWallpaper");
                         return;
                     }
-                    var next = !OpsisFeatureSwitcher.IsEnabled(module.Id);
-                    if (MessageBox.Show(this,
-                        (next ? StudioText("Enable ", "Ενεργοποίηση ") : StudioText("Disable ", "Απενεργοποίηση ")) +
-                        module.Label + "?",
-                        "Opsis Core", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try
+                    string snapshotPath = Path.Combine(AppPaths.AppDataFolder, "lockscreen_wallpaper.png");
+                    bool captured = await WallpaperHostEngine.Instance.CaptureSnapshotAsync(snapshotPath);
+                    if (IsDisposed) return;
+                    if (!captured)
                     {
-                        OpsisFeatureSwitcher.Set(module.Id, next);
-                        _statusLabel.Text = "Opsis Core — " + module.Label + (next ? " enabled" : " disabled");
+                        _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCaptureFailed");
+                        return;
                     }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
-
-            var ecosystemCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "Προσθήκες οικοσυστήματος — Gallery" : "Ecosystem contributions — Gallery");
-            AddText(ecosystemCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Διαβάζει δηλωμένα περιεχόμενα plugins από τους φακέλους εγκατάστασης και από τη Gallery, χωρίς να εκτελεί το πρόσθετο."
-                : "Discovers declared wallpaper, widget, theme and related plugin assets without executing a plugin.");
-            var ecosystemList = new ListView
-            {
-                Width = 720, Height = 190, View = View.Details, FullRowSelect = true
-            };
-            ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Τύπος" : "Type", 135);
-            ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Κατηγορία" : "Category", 155);
-            ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Περιεχόμενο" : "Contribution", 315);
-            var galleryFilters = new FlowLayoutPanel
-            {
-                Width = 720, AutoSize = true, WrapContents = true
-            };
-            var galleryType = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-            galleryType.Items.AddRange(new object[]
-            {
-                "All", "wallpaper", "widget", "theme", "icon-pack", "cursor-pack",
-                "automation-template", "layout"
-            });
-            galleryType.SelectedIndex = 0;
-            var galleryCategory = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDownList };
-            galleryCategory.Items.Add("All"); galleryCategory.SelectedIndex = 0;
-            var gallerySearch = new TextBox
-            {
-                Width = 285, PlaceholderText = StudioText("Search Gallery", "Αναζήτηση στη Gallery")
-            };
-            galleryFilters.Controls.Add(galleryType);
-            galleryFilters.Controls.Add(galleryCategory);
-            galleryFilters.Controls.Add(gallerySearch);
-            ecosystemCard.Controls.Add(galleryFilters);
-            ecosystemCard.Controls.Add(ecosystemList);
-            System.Collections.Generic.IReadOnlyList<OpsisEcosystemGallery.Item> contributions =
-                Array.Empty<OpsisEcosystemGallery.Item>();
-
-            void DrawContributions()
-            {
-                var type = galleryType.SelectedItem?.ToString() ?? "All";
-                var category = galleryCategory.SelectedItem?.ToString() ?? "All";
-                var search = gallerySearch.Text.Trim();
-                ecosystemList.BeginUpdate();
-                try
-                {
-                    ecosystemList.Items.Clear();
-                    ecosystemList.Groups.Clear();
-                    var groups = new System.Collections.Generic.Dictionary<string, ListViewGroup>(
-                        StringComparer.OrdinalIgnoreCase);
-                    foreach (var item in contributions.Where(x =>
-                        (type == "All" || string.Equals(x.Type, type, StringComparison.OrdinalIgnoreCase)) &&
-                        (category == "All" || string.Equals(x.Category, category, StringComparison.OrdinalIgnoreCase)) &&
-                        (search.Length == 0 ||
-                            x.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
-                            x.PluginId.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
-                            x.Category.Contains(search, StringComparison.CurrentCultureIgnoreCase))))
+                    string error = string.Empty;
+                    bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(snapshotPath, out error));
+                    if (IsDisposed) return;
+                    if (ok)
                     {
-                        var groupKey = item.Type + " / " + item.Category;
-                        if (!groups.TryGetValue(groupKey, out var group))
+                        var settings = AppSettings.Load();
+                        settings.LockScreenFollowsWallpaper = true;
+                        settings.LockScreenSnapshotPath = snapshotPath;
+                        settings.Save();
+                        _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenSuccess");
+                    }
+                    else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
+                    else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
+                }),
+                // ΔΙΟΡΘΩΣΗ "έβαλα άλλη οθόνη κλειδώματος και δεν μπορώ να επαναφέρω την προεπιλεγμένη":
+                // δεν υπήρχε καμία λειτουργία επαναφοράς - βλ. LockScreenEngine.ClearLockScreenRegistry.
+                (LocalizationManager.T("Personalization.ResetLockScreenImage"), async (_, _) =>
+                {
+                    string error = string.Empty;
+                    bool ok = await Task.Run(() => LockScreenEngine.TryResetLockScreenElevated(out error));
+                    if (IsDisposed) return;
+                    if (ok)
+                    {
+                        var settings = AppSettings.Load();
+                        settings.LockScreenFollowsWallpaper = false;
+                        settings.Save();
+                        _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenResetSuccess");
+                    }
+                    else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
+                    else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
+                }));
+            }
+
+            if (section == "start-taskbar")
+            {
+                var studio = AddCardSection(panel, StudioText("Start & Taskbar Studio", "Σχεδιαστές Έναρξης & Taskbar"));
+                AddText(studio, StudioText("Use the existing built-in designers. Native Windows and Opsis replacement surfaces remain distinct.", "Χρησιμοποίησε τους ενσωματωμένους σχεδιαστές. Οι εγγενείς επιφάνειες Windows διακρίνονται από τις επιφάνειες OPSIS."));
+                AddButtonGrid(studio,
+                    (StudioText("Start Studio", "Σχεδιαστής Έναρξης"), (_, _) => { using var dialog = new StartStudioForm(); dialog.ShowDialog(this); }),
+                    (StudioText("Taskbar Designer", "Σχεδιαστής γραμμής εργασιών"), (_, _) => { using var dialog = new OpsisTaskbarDesignerForm(); dialog.ShowDialog(this); }));
+                // ---------- P0: Windows 11 Start & Taskbar ----------
+                var taskbarCard = AddCardSection(panel,
+                    LocalizationManager.CurrentLanguage == "el" ? "Windows 11 — Start και Taskbar" : "Windows 11 — Start and Taskbar");
+                AddText(taskbarCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προαιρετικά προφίλ Taskbar χωρίς αντικατάσταση του Explorer. Το πρώτο πάτημα αποθηκεύει τις πραγματικές προηγούμενες ρυθμίσεις. Ορισμένες αλλαγές εμφανίζονται μετά από νέα σύνδεση στα Windows. Οι επιλογές προφίλ υποστηρίζονται μόνο στα Windows 11."
+                    : "Optional Taskbar presets without replacing Explorer. The first application backs up your actual existing settings. Some changes may need a new Windows sign-in. Presets support Windows 11 only.");
+                AddButtonGrid(taskbarCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Λιτό Taskbar" : "Minimal Taskbar", (_, _) =>
+                    {
+                        if (!TaskbarViewProfiles.IsWindows11)
                         {
-                            group = new ListViewGroup(groupKey);
-                            groups[groupKey] = group;
-                            ecosystemList.Groups.Add(group);
+                            MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
                         }
-                        var line = new ListViewItem(item.Type, group);
-                        line.SubItems.Add(item.Category);
-                        line.SubItems.Add(item.Title + " [" + item.PluginId + "]");
-                        line.Tag = item;
-                        ecosystemList.Items.Add(line);
-                    }
-                }
-                finally { ecosystemList.EndUpdate(); }
-            }
-
-            void RefreshContributions()
-            {
-                contributions = OpsisEcosystemGallery.Discover();
-                var category = galleryCategory.SelectedItem?.ToString() ?? "All";
-                galleryCategory.BeginUpdate();
-                try
-                {
-                    galleryCategory.Items.Clear();
-                    galleryCategory.Items.Add("All");
-                    foreach (var name in contributions.Select(x => x.Category)
-                                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                                 .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
-                        galleryCategory.Items.Add(name);
-                    galleryCategory.SelectedItem = galleryCategory.Items.Contains(category) ? category : "All";
-                }
-                finally { galleryCategory.EndUpdate(); }
-                DrawContributions();
-            }
-            galleryType.SelectedIndexChanged += (_, _) => DrawContributions();
-            galleryCategory.SelectedIndexChanged += (_, _) => DrawContributions();
-            gallerySearch.TextChanged += (_, _) => DrawContributions();
-            try { RefreshContributions(); }
-            catch (Exception ex) { RotatingLogger.Write("Ecosystem Gallery discovery: " + ex.Message); }
-            AddButtonGrid(ecosystemCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Ανανέωση προσθηκών" : "Refresh contributions", (_, _) =>
-                {
-                    try { RefreshContributions(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Εγκατάσταση θέματος plugin" : "Install contributed theme", (_, _) =>
-                {
-                    if (ecosystemList.SelectedItems.Count != 1 ||
-                        ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                    if (MessageBox.Show(this,
-                        StudioText("Install the selected data-only theme without applying any Windows changes?",
-                            "Να εγκατασταθεί το επιλεγμένο θέμα μόνο ως δεδομένα χωρίς αλλαγές Windows;"),
-                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try
+                        if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Εφαρμογή: αριστερή στοίχιση, χωρίς Widgets / Task View / Search; να συνεχίσω;"
+                            : "Apply left alignment and hide Widgets, Task View and Search?",
+                            "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try { TaskbarViewProfiles.ApplyMinimal(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Τυπικό Taskbar" : "Standard Taskbar", (_, _) =>
                     {
-                        var name = OpsisEcosystemGallery.InstallThemeContribution(item);
-                        MessageBox.Show(this, StudioText("Theme added to available profiles: ",
-                            "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
-                            "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Άνοιγμα widget plugin" : "Open contributed widget", (_, _) =>
-                {
-                    if (ecosystemList.SelectedItems.Count != 1 ||
-                        ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                    try
-                    {
-                        var layout = OpsisEcosystemGallery.ReadWidgetContribution(item);
-                        new OpsisCustomWidgetWindow(layout).Show(this);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Ορισμός ως wallpaper" : "Set as wallpaper", (_, _) =>
-                {
-                    if (ecosystemList.SelectedItems.Count != 1 ||
-                        ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                    if (MessageBox.Show(this, StudioText("Apply selected static image wallpaper?", "Να εφαρμοστεί το επιλεγμένο στατικό wallpaper;"),
-                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { OpsisEcosystemGallery.ApplyStaticWallpaper(item); _statusLabel.Text = "Opsis — gallery wallpaper applied."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Πληροφορίες περιεχομένου" : "Contribution information", (_, _) =>
-                {
-                    if (ecosystemList.SelectedItems.Count != 1 ||
-                        ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                    MessageBox.Show(this, item.Title + Environment.NewLine + item.Description +
-                        Environment.NewLine + "Type: " + item.Type + " / " + item.Category +
-                        Environment.NewLine + "Plugin: " + item.PluginId +
-                        Environment.NewLine + "Local asset: " + item.AssetPath,
-                        "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }));
-
-            var dataPackButton = NewHoverButton(StudioText("Import Gallery pack", "Εισαγωγή πακέτου Gallery"), () => { });
-            dataPackButton.Click += async (_, _) =>
-            {
-                if (!dataPackButton.Enabled) return;
-                using var picker = new OpenFileDialog { Filter = "Opsis Gallery (*.zip)|*.zip", CheckFileExists = true };
-                if (picker.ShowDialog(this) != DialogResult.OK) return;
-                if (MessageBox.Show(this, StudioText("Import declarative widgets, images, icon and cursor packs? Nothing will be executed or applied automatically.",
-                    "Εισαγωγή widgets, εικόνων και πακέτων εικονιδίων/δεικτών; Δεν θα εκτελεστεί ή εφαρμοστεί τίποτα αυτόματα."), "Opsis",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                dataPackButton.Enabled = false;
-                string path = picker.FileName;
-                try
-                {
-                    int count = await Task.Run(() => OpsisEcosystemGallery.ImportGalleryPack(path));
-                    if (!dataPackButton.IsDisposed && !IsDisposed && !Disposing)
-                    {
-                        RefreshContributions();
-                        MessageBox.Show(this, count + StudioText(" assets imported.", " στοιχεία εισήχθησαν."), "Opsis");
-                    }
-                }
-                catch (Exception ex) { if (!IsDisposed && !Disposing) MessageBox.Show(this, ex.Message, "Opsis"); }
-                finally { if (!dataPackButton.IsDisposed) dataPackButton.Enabled = true; }
-            };
-            ecosystemCard.Controls.Add(dataPackButton);
-            ecosystemCard.Controls.Add(NewHoverButton(StudioText("Apply contributed icon / cursor pack", "Εφαρμογή πακέτου εικονιδίων / δεικτών"), () =>
-            {
-                if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                try { ApplyShellPackWithConfirmation(OpsisEcosystemGallery.ResolveShellPack(item), item.Type == "cursor-pack"); }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
-            }));
-            ecosystemCard.Controls.Add(NewHoverButton(StudioText("Save contributed widget to Studio", "Αποθήκευση widget στο Studio"), () =>
-            {
-                if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                try
-                {
-                    var layout = OpsisEcosystemGallery.ReadWidgetContribution(item);
-                    OpsisWidgetDesigner.Save(layout);
-                    MessageBox.Show(this, StudioText("Saved to Widget Layout Studio. Existing layouts are not overwritten.", "Αποθηκεύτηκε στο Widget Layout Studio. Δεν αντικαταστάθηκε υπάρχον σχέδιο."), "Opsis");
-                }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); }
-            }));
-
-            var recoveryCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "Recovery Hub — Ασφάλεια και Windows Updates" : "Recovery Hub — Safety and Windows Updates");
-            AddText(recoveryCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Ενιαίος φάκελος για αντίγραφα ρυθμίσεων Opsis. Τα αρχεία των Windows ελέγχονται με hashes και εκδόσεις, αλλά δεν αντικαθίστανται ούτε επαναφέρονται με απλή αντιγραφή."
-                : "Unified Opsis settings snapshots. Windows shell files are checked by version and hash but are never overwritten or restored by simple file copy.");
-            AddButtonGrid(recoveryCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Backup ρυθμίσεων" : "Back up settings", (_, _) =>
-                {
-                    try
-                    {
-                        var snapshot = OpsisRecoveryHub.Snapshot("Manual user backup");
-                        MessageBox.Show(this, "Snapshot: " + snapshot.Id +
-                            Environment.NewLine + "Files: " + snapshot.Files.Count +
-                            Environment.NewLine + "Path: " + OpsisRecoveryHub.Root,
-                            "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Έλεγχος Windows Update" : "Check Windows Update impact", (_, _) =>
-                {
-                    try
-                    {
-                        var message = OpsisRecoveryHub.InspectUpdateImpact();
-                        MessageBox.Show(this, message, "Opsis Windows Compatibility", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Windows Compatibility", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά backup Opsis" : "Restore Opsis backup", (_, _) =>
-                {
-                    try
-                    {
-                        var snapshots = OpsisRecoveryHub.List();
-                        if (snapshots.Count == 0)
+                        if (!TaskbarViewProfiles.IsWindows11)
                         {
-                            MessageBox.Show(this, "No saved Opsis snapshots.", "Opsis Recovery Hub",
-                                MessageBoxButtons.OK, MessageBoxIcon.Information); return;
+                            MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
                         }
-                        var latest = snapshots[0];
-                        if (MessageBox.Show(this, "Restore most recent Opsis settings? " + latest.Id +
-                            Environment.NewLine + "Current settings will be saved first. Restart Opsis afterwards.",
-                            "Opsis Recovery Hub", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-                        OpsisRecoveryHub.RestoreOwnedSettings(latest.Id);
-                        MessageBox.Show(this, "Opsis settings restored. Restart the app to reload them.",
-                            "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
-
-            // ---------- IconAtlas ----------
-            var iconCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionIconAtlas"));
-            AddText(iconCard, LocalizationManager.T("Personalization.IconAtlasIntro"));
-
-            Control BuildIconSlotRow(string labelKey, Func<string?> get, Action<string?> set)
-            {
-                var row = new Panel { Width = 720, Height = 44, Margin = new Padding(0, 0, 0, 8) };
-                var preview = new PictureBox { Location = new Point(0, 4), Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.Transparent };
-
-                void RefreshPreview()
-                {
-                    preview.Image?.Dispose();
-                    preview.Image = null;
-                    var p = get();
-                    if (!string.IsNullOrEmpty(p) && File.Exists(p))
+                        if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Εφαρμογή: κεντρική στοίχιση, Widgets / Task View / Search ενεργά; να συνεχίσω;"
+                            : "Apply centered alignment with Widgets, Task View and Search enabled?",
+                            "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try { TaskbarViewProfiles.ApplyStandard(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά Taskbar" : "Restore Taskbar", (_, _) =>
                     {
-                        try { using var ic = Icon.ExtractAssociatedIcon(p); if (ic != null) preview.Image = ic.ToBitmap(); }
-                        catch (Exception) { }
-                    }
-                }
-                RefreshPreview();
-                preview.Disposed += (_, _) => { preview.Image?.Dispose(); preview.Image = null; };
-                row.Controls.Add(preview);
-
-                row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = true, Location = new Point(42, 13) });
-
-                var chooseBtn = new HoverButton { Text = LocalizationManager.T("Personalization.ChooseIcon"), Width = 160, Height = 30, Location = new Point(320, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface, Cursor = Cursors.Hand };
-                chooseBtn.FlatAppearance.BorderSize = 0;
-                chooseBtn.Click += (_, _) =>
-                {
-                    using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
-                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                        if (!TaskbarViewProfiles.HasBackup)
+                        {
+                            MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el" ? "Δεν υπάρχει αντίγραφο Taskbar." : "No Taskbar backup exists.",
+                                "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
+                        }
+                        if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Επαναφορά των ρυθμίσεων Taskbar πριν από το Opsis;"
+                            : "Restore original Taskbar settings from before Opsis?",
+                            "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try { if (TaskbarViewProfiles.HasBackup) TaskbarViewProfiles.Restore(); TaskbarViewProfiles.RestoreAutoHide(); _statusLabel.Text = "Opsis — Taskbar settings restored."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις Start" : "Start settings", (_, _) =>
                     {
-                        try { set(dlg.FileName); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconAppliedStatus"); }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                    }
-                };
-                row.Controls.Add(chooseBtn);
-
-                var resetBtn = new HoverButton { Text = LocalizationManager.T("Personalization.Reset"), Width = 90, Height = 30, Location = new Point(490, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextSecondary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                resetBtn.FlatAppearance.BorderSize = 0;
-                resetBtn.Click += (_, _) => { try { set(null); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconResetStatus"); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas"); } };
-                row.Controls.Add(resetBtn);
-
-                return row;
+                        try { TaskbarViewProfiles.OpenWindowsStartSettings(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Start", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις Taskbar" : "Taskbar settings", (_, _) =>
+                    {
+                        try { TaskbarViewProfiles.OpenWindowsTaskbarSettings(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
             }
 
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.ThisPcIcon", IconAtlasEngine.GetThisPcIcon, IconAtlasEngine.SetThisPcIcon));
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.RecycleBinEmpty", IconAtlasEngine.GetRecycleBinEmptyIcon, IconAtlasEngine.SetRecycleBinEmptyIcon));
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.RecycleBinFull", IconAtlasEngine.GetRecycleBinFullIcon, IconAtlasEngine.SetRecycleBinFullIcon));
-            // Επέκταση κάλυψης (ζητήθηκε ρητά v1.5.0) — τα υπόλοιπα τυπικά εικονίδια επιφάνειας
-            // εργασίας που υποστηρίζουν επίσημα custom icon μέσω registry.
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.NetworkIcon", IconAtlasEngine.GetNetworkIcon, IconAtlasEngine.SetNetworkIcon));
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.ControlPanelIcon", IconAtlasEngine.GetControlPanelIcon, IconAtlasEngine.SetControlPanelIcon));
-            iconCard.Controls.Add(BuildIconSlotRow("Personalization.UsersFilesIcon", IconAtlasEngine.GetUsersFilesIcon, IconAtlasEngine.SetUsersFilesIcon));
-            AddShellPackControls(iconCard, cursor: false);
-
-            // "Εισαγωγή icon pack (depot)…" — σαρώνει έναν φάκελο για έτοιμα ζευγάρια εικονιδίων
-            // Κάδου Ανακύκλωσης (σύμβαση "-empty"/"-full", π.χ. sdushantha/recycle-bin-themes στο
-            // GitHub) και τα εφαρμόζει αυτόματα, αντί να χρειάζεται να επιλέξει ο χρήστης τα δύο
-            // αρχεία ένα-ένα από τις παραπάνω γραμμές.
-            AddButtonGrid(iconCard, (LocalizationManager.T("Personalization.IconPackImport"), (_, _) =>
+            if (section == "explorer")
             {
-                using var folderDlg = new FolderBrowserDialog { Description = LocalizationManager.T("Personalization.IconPackFolderPrompt") };
-                if (folderDlg.ShowDialog() != DialogResult.OK) return;
-                var depot = IconAtlasEngine.ScanDepotFolder(folderDlg.SelectedPath);
-                if (depot.EmptyIconPath != null || depot.FullIconPath != null)
+                var studio = AddCardSection(panel, StudioText("Explorer Studio", "Σχεδιαστής Explorer"));
+                AddText(studio, StudioText("Existing Explorer designer and view profiles; no additional background engine.", "Υφιστάμενος σχεδιαστής και προφίλ Explorer, χωρίς δεύτερο μηχανισμό."));
+                AddButtonGrid(studio,
+                    (StudioText("Open Explorer Studio", "Άνοιγμα Explorer Studio"), (_, _) => { using var dialog = new OpsisExplorerStudioForm(); dialog.ShowDialog(this); }));
+                // ---------- P0: Explorer View Profiles ----------
+                var explorerCard = AddCardSection(panel,
+                    LocalizationManager.CurrentLanguage == "el" ? "Explorer — Προφίλ προβολής" : "Explorer — View profiles");
+                AddText(explorerCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προφίλ παραγωγικότητας: εμφανίζει επεκτάσεις και κρυφά αρχεία, ενεργοποιεί συμπαγή προβολή και ανοίγει στην επιλογή Αυτός ο υπολογιστής. Αποθηκεύεται αντίγραφο των προηγούμενων ρυθμίσεων πριν την πρώτη αλλαγή. Ορισμένες αλλαγές εφαρμόζονται στο επόμενο παράθυρο Explorer."
+                    : "Productivity profile: shows extensions and hidden files, uses compact view and opens This PC. Original settings are backed up before the first change. Some options apply to newly opened Explorer windows.");
+                AddButtonGrid(explorerCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή προφίλ" : "Apply profile", (_, _) =>
+                    {
+                        if (MessageBox.Show(this,
+                            LocalizationManager.CurrentLanguage == "el"
+                                ? "Να εφαρμοστεί το προφίλ προβολής Explorer; Οι προηγούμενες ρυθμίσεις θα αποθηκευτούν."
+                                : "Apply the Explorer view profile? Previous settings will be backed up.",
+                            "Opsis — Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try
+                        {
+                            ExplorerViewProfiles.ApplyProductivity();
+                            _statusLabel.Text = LocalizationManager.CurrentLanguage == "el"
+                                ? "Το προφίλ Explorer εφαρμόστηκε." : "Explorer profile applied.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά προηγούμενων" : "Restore previous settings", (_, _) =>
+                    {
+                        if (!ExplorerViewProfiles.HasBackup)
+                        {
+                            MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                                ? "Δεν υπάρχει προηγούμενο αντίγραφο ρυθμίσεων." : "No previous settings backup exists.",
+                                "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
+                        }
+                        if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
+                            ? "Να επαναφερθούν οι αποθηκευμένες ρυθμίσεις Explorer;"
+                            : "Restore the saved Explorer settings?", "Opsis — Explorer",
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try
+                        {
+                            ExplorerViewProfiles.Restore();
+                            _statusLabel.Text = LocalizationManager.CurrentLanguage == "el"
+                                ? "Οι προηγούμενες ρυθμίσεις Explorer επανήλθαν." : "Previous Explorer settings restored.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+            }
+
+            if (section is "explorer" or "start-taskbar")
+            {
+                // ---------- P1: granular native shell controls ----------
+                var shellAdvancedCard = AddCardSection(panel, section == "explorer" ? StudioText("Advanced Explorer settings", "Προηγμένες ρυθμίσεις Explorer") : StudioText("Advanced taskbar settings", "Προηγμένες ρυθμίσεις Taskbar"));
+                AddText(shellAdvancedCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Αλλάζεις κάθε επιλογή ξεχωριστά. Οι αρχικές τιμές αποθηκεύονται στο ίδιο αντίγραφο ασφαλείας με τα προφίλ P0. Καμία τροποποίηση αρχείων συστήματος."
+                    : "Configure each setting independently. Original settings use the same backup as P0 presets. System files remain untouched.");
+
+                void AddShellOption(string label, string[] choices, int[] values, Func<int> read, Action<int> apply, bool enabled = true)
                 {
-                    IconAtlasEngine.ApplyDepotToRecycleBin(depot);
-                    _statusLabel.Text = string.Format(LocalizationManager.T("Personalization.IconPackAppliedFormat"),
-                        LocalizationManager.T(depot.EmptyIconPath != null ? "Personalization.IconPackEmptyOk" : "Personalization.IconPackEmptyMissing"),
-                        LocalizationManager.T(depot.FullIconPath != null ? "Personalization.IconPackFullOk" : "Personalization.IconPackFullMissing"));
+                    var line = new FlowLayoutPanel { Width = 720, Height = 42, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+                    line.Controls.Add(new Label { Text = label, Width = 275, Height = 30,
+                        TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
+                    var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Enabled = enabled };
+                    picker.Items.AddRange(choices);
+                    try
+                    {
+                        var value = read();
+                        var found = Array.IndexOf(values, value);
+                        picker.SelectedIndex = found >= 0 ? found : 0;
+                    }
+                    catch { picker.SelectedIndex = 0; picker.Enabled = false; }
+                    // No registry writes on selection: only the explicit Apply button commits a change.
+                    line.Controls.Add(picker);
+                    var button = new Button { Text = LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή" : "Apply",
+                        Width = 105, Height = 29, Enabled = picker.Enabled };
+                    button.Click += (_, _) =>
+                    {
+                        if (picker.SelectedIndex < 0) return;
+                        var chosen = values[picker.SelectedIndex];
+                        if (MessageBox.Show(this, label + ": " + choices[picker.SelectedIndex] + "?",
+                            "Opsis — P1", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try { apply(chosen); _statusLabel.Text = "Opsis — " + label + " updated."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P1", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    };
+                    line.Controls.Add(button);
+                    shellAdvancedCard.Controls.Add(line);
                 }
-                else if (depot.SingleIconPath != null)
+
+                bool isEl = LocalizationManager.CurrentLanguage == "el";
+                if (section == "explorer")
                 {
-                    IconAtlasEngine.SetThisPcIcon(depot.SingleIconPath);
-                    _statusLabel.Text = LocalizationManager.T("Personalization.IconPackSingleApplied");
+                    AddShellOption(isEl ? "Explorer: επεκτάσεις αρχείων" : "Explorer: file extensions",
+                        isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
+                        new[] { 0, 1 }, () => ExplorerViewProfiles.ReadOption("HideFileExt"),
+                        value => ExplorerViewProfiles.ApplyOption("HideFileExt", value));
+                    AddShellOption(isEl ? "Explorer: κρυφά αρχεία" : "Explorer: hidden files",
+                        isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
+                        new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("Hidden"),
+                        value => ExplorerViewProfiles.ApplyOption("Hidden", value));
+                    AddShellOption(isEl ? "Explorer: συμπαγής προβολή" : "Explorer: compact view",
+                        isEl ? new[] { "Ενεργή", "Ανενεργή" } : new[] { "On", "Off" },
+                        new[] { 1, 0 }, () => ExplorerViewProfiles.ReadOption("UseCompactMode"),
+                        value => ExplorerViewProfiles.ApplyOption("UseCompactMode", value));
+                    AddShellOption(isEl ? "Explorer: αρχικός φάκελος" : "Explorer: launch location",
+                        isEl ? new[] { "Αυτός ο υπολογιστής", "Αρχική" } : new[] { "This PC", "Home" },
+                        new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("LaunchTo"),
+                        value => ExplorerViewProfiles.ApplyOption("LaunchTo", value));
                 }
                 else
                 {
-                    MessageBox.Show(this, LocalizationManager.T("Personalization.IconPackNotFound"), LocalizationManager.T("Personalization.IconPackTitle"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
+                        isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarAl", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(isEl ? "Taskbar: Widgets" : "Taskbar: Widgets",
+                        isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarDa"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarDa", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(isEl ? "Taskbar: Προβολή εργασιών" : "Taskbar: Task View",
+                        isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowTaskViewButton"),
+                        value => TaskbarViewProfiles.ApplyOption("ShowTaskViewButton", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(isEl ? "Taskbar: Αναζήτηση" : "Taskbar: Search",
+                        isEl ? new[] { "Κρυφή", "Εικονίδιο", "Εικονίδιο και ετικέτα", "Πλαίσιο" }
+                             : new[] { "Hidden", "Icon", "Icon and label", "Box" },
+                        new[] { 0, 1, 3, 2 }, () => TaskbarViewProfiles.ReadOption("SearchboxTaskbarMode"),
+                        value => TaskbarViewProfiles.ApplyOption("SearchboxTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
+
+                    AddShellOption(StudioText("Taskbar: Combine buttons", "Taskbar: Ομαδοποίηση κουμπιών"),
+                        new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
+                        new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("TaskbarGlomLevel"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Secondary taskbars: Combine buttons", "Δευτερεύουσες Taskbar: Ομαδοποίηση"),
+                        new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
+                        new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarGlomLevel"),
+                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
+
+                    AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
+                        new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
+                        new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);
                 }
-                ShowPersonalization();
-            }),
-            // 1.7.8 - "Εισαγωγή icon pack" και "Ορισμός εικονιδίου φακέλου" στην ΙΔΙΑ γραμμή (ένα AddButtonGrid).
-            (LocalizationManager.T("Personalization.FolderIcon"), (_, _) =>
-            {
-                using var folderDlg = new FolderBrowserDialog { Description = LocalizationManager.T("Personalization.FolderIcon") };
-                if (folderDlg.ShowDialog() != DialogResult.OK) return;
-                using var iconDlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
-                if (iconDlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    try
-                    {
-                        IconAtlasEngine.SetFolderIcon(folderDlg.SelectedPath, iconDlg.FileName);
-                        _statusLabel.Text = LocalizationManager.T("Personalization.FolderIconAppliedStatus");
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                }
-            }));
-
-            AddText(iconCard, StudioText("Folder colours — choose a local folder and any colour; restore its previous icon when needed.",
-                "Χρώματα φακέλων — επίλεξε τοπικό φάκελο και οποιοδήποτε χρώμα· επανάφερε το προηγούμενο εικονίδιο όποτε χρειάζεται."));
-            AddButtonGrid(iconCard,
-                (StudioText("Choose folder colour…", "Επιλογή χρώματος φακέλου…"), (_, _) =>
-                {
-                    using var folder = new FolderBrowserDialog();
-                    if (folder.ShowDialog(this) != DialogResult.OK) return;
-                    using var picker = new ColorDialog { FullOpen = true, Color = Color.FromArgb(246, 190, 62) };
-                    if (picker.ShowDialog(this) != DialogResult.OK) return;
-                    try { IconAtlasEngine.SetFolderColor(folder.SelectedPath, picker.Color); _statusLabel.Text = StudioText("Folder colour applied", "Το χρώμα φακέλου εφαρμόστηκε"); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                }),
-                (StudioText("Restore original folder icon…", "Επαναφορά αρχικού εικονιδίου φακέλου…"), (_, _) =>
-                {
-                    using var folder = new FolderBrowserDialog();
-                    if (folder.ShowDialog(this) != DialogResult.OK) return;
-                    try { IconAtlasEngine.SetFolderIcon(folder.SelectedPath, null); _statusLabel.Text = StudioText("Original folder icon restored", "Το αρχικό εικονίδιο επαναφέρθηκε"); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                }));
-
-            // ---------- P0: Explorer View Profiles ----------
-            var explorerCard = AddCardSection(panel,
-                LocalizationManager.CurrentLanguage == "el" ? "Explorer — Προφίλ προβολής" : "Explorer — View profiles");
-            AddText(explorerCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Προφίλ παραγωγικότητας: εμφανίζει επεκτάσεις και κρυφά αρχεία, ενεργοποιεί συμπαγή προβολή και ανοίγει στην επιλογή Αυτός ο υπολογιστής. Αποθηκεύεται αντίγραφο των προηγούμενων ρυθμίσεων πριν την πρώτη αλλαγή. Ορισμένες αλλαγές εφαρμόζονται στο επόμενο παράθυρο Explorer."
-                : "Productivity profile: shows extensions and hidden files, uses compact view and opens This PC. Original settings are backed up before the first change. Some options apply to newly opened Explorer windows.");
-            AddButtonGrid(explorerCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή προφίλ" : "Apply profile", (_, _) =>
-                {
-                    if (MessageBox.Show(this,
-                        LocalizationManager.CurrentLanguage == "el"
-                            ? "Να εφαρμοστεί το προφίλ προβολής Explorer; Οι προηγούμενες ρυθμίσεις θα αποθηκευτούν."
-                            : "Apply the Explorer view profile? Previous settings will be backed up.",
-                        "Opsis — Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try
-                    {
-                        ExplorerViewProfiles.ApplyProductivity();
-                        _statusLabel.Text = LocalizationManager.CurrentLanguage == "el"
-                            ? "Το προφίλ Explorer εφαρμόστηκε." : "Explorer profile applied.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά προηγούμενων" : "Restore previous settings", (_, _) =>
-                {
-                    if (!ExplorerViewProfiles.HasBackup)
-                    {
-                        MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                            ? "Δεν υπάρχει προηγούμενο αντίγραφο ρυθμίσεων." : "No previous settings backup exists.",
-                            "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
-                    if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Να επαναφερθούν οι αποθηκευμένες ρυθμίσεις Explorer;"
-                        : "Restore the saved Explorer settings?", "Opsis — Explorer",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try
-                    {
-                        ExplorerViewProfiles.Restore();
-                        _statusLabel.Text = LocalizationManager.CurrentLanguage == "el"
-                            ? "Οι προηγούμενες ρυθμίσεις Explorer επανήλθαν." : "Previous Explorer settings restored.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
-
-            // ---------- P0: Windows 11 Start & Taskbar ----------
-            var taskbarCard = AddCardSection(panel,
-                LocalizationManager.CurrentLanguage == "el" ? "Windows 11 — Start και Taskbar" : "Windows 11 — Start and Taskbar");
-            AddText(taskbarCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Προαιρετικά προφίλ Taskbar χωρίς αντικατάσταση του Explorer. Το πρώτο πάτημα αποθηκεύει τις πραγματικές προηγούμενες ρυθμίσεις. Ορισμένες αλλαγές εμφανίζονται μετά από νέα σύνδεση στα Windows. Οι επιλογές προφίλ υποστηρίζονται μόνο στα Windows 11."
-                : "Optional Taskbar presets without replacing Explorer. The first application backs up your actual existing settings. Some changes may need a new Windows sign-in. Presets support Windows 11 only.");
-            AddButtonGrid(taskbarCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Λιτό Taskbar" : "Minimal Taskbar", (_, _) =>
-                {
-                    if (!TaskbarViewProfiles.IsWindows11)
-                    {
-                        MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
-                    if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Εφαρμογή: αριστερή στοίχιση, χωρίς Widgets / Task View / Search; να συνεχίσω;"
-                        : "Apply left alignment and hide Widgets, Task View and Search?",
-                        "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { TaskbarViewProfiles.ApplyMinimal(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Τυπικό Taskbar" : "Standard Taskbar", (_, _) =>
-                {
-                    if (!TaskbarViewProfiles.IsWindows11)
-                    {
-                        MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
-                    if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Εφαρμογή: κεντρική στοίχιση, Widgets / Task View / Search ενεργά; να συνεχίσω;"
-                        : "Apply centered alignment with Widgets, Task View and Search enabled?",
-                        "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { TaskbarViewProfiles.ApplyStandard(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά Taskbar" : "Restore Taskbar", (_, _) =>
-                {
-                    if (!TaskbarViewProfiles.HasBackup)
-                    {
-                        MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el" ? "Δεν υπάρχει αντίγραφο Taskbar." : "No Taskbar backup exists.",
-                            "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
-                    if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Επαναφορά των ρυθμίσεων Taskbar πριν από το Opsis;"
-                        : "Restore original Taskbar settings from before Opsis?",
-                        "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { if (TaskbarViewProfiles.HasBackup) TaskbarViewProfiles.Restore(); TaskbarViewProfiles.RestoreAutoHide(); _statusLabel.Text = "Opsis — Taskbar settings restored."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις Start" : "Start settings", (_, _) =>
-                {
-                    try { TaskbarViewProfiles.OpenWindowsStartSettings(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Start", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις Taskbar" : "Taskbar settings", (_, _) =>
-                {
-                    try { TaskbarViewProfiles.OpenWindowsTaskbarSettings(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
-
-
-            // ---------- P1: granular native shell controls ----------
-            var shellAdvancedCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "P1 — Προηγμένες ρυθμίσεις Explorer και Taskbar"
-                : "P1 — Advanced Explorer and Taskbar");
-            AddText(shellAdvancedCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Αλλάζεις κάθε επιλογή ξεχωριστά. Οι αρχικές τιμές αποθηκεύονται στο ίδιο αντίγραφο ασφαλείας με τα προφίλ P0. Καμία τροποποίηση αρχείων συστήματος."
-                : "Configure each setting independently. Original settings use the same backup as P0 presets. System files remain untouched.");
-
-            void AddShellOption(string label, string[] choices, int[] values, Func<int> read, Action<int> apply, bool enabled = true)
-            {
-                var line = new FlowLayoutPanel { Width = 720, Height = 42, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-                line.Controls.Add(new Label { Text = label, Width = 275, Height = 30,
-                    TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
-                var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Enabled = enabled };
-                picker.Items.AddRange(choices);
-                try
-                {
-                    var value = read();
-                    var found = Array.IndexOf(values, value);
-                    picker.SelectedIndex = found >= 0 ? found : 0;
-                }
-                catch { picker.SelectedIndex = 0; picker.Enabled = false; }
-                // No registry writes on selection: only the explicit Apply button commits a change.
-                line.Controls.Add(picker);
-                var button = new Button { Text = LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή" : "Apply",
-                    Width = 105, Height = 29, Enabled = picker.Enabled };
-                button.Click += (_, _) =>
-                {
-                    if (picker.SelectedIndex < 0) return;
-                    var chosen = values[picker.SelectedIndex];
-                    if (MessageBox.Show(this, label + ": " + choices[picker.SelectedIndex] + "?",
-                        "Opsis — P1", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                    try { apply(chosen); _statusLabel.Text = "Opsis — " + label + " updated."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P1", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                };
-                line.Controls.Add(button);
-                shellAdvancedCard.Controls.Add(line);
             }
 
-            bool isEl = LocalizationManager.CurrentLanguage == "el";
-            AddShellOption(isEl ? "Explorer: επεκτάσεις αρχείων" : "Explorer: file extensions",
-                isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
-                new[] { 0, 1 }, () => ExplorerViewProfiles.ReadOption("HideFileExt"),
-                value => ExplorerViewProfiles.ApplyOption("HideFileExt", value));
-            AddShellOption(isEl ? "Explorer: κρυφά αρχεία" : "Explorer: hidden files",
-                isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
-                new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("Hidden"),
-                value => ExplorerViewProfiles.ApplyOption("Hidden", value));
-            AddShellOption(isEl ? "Explorer: συμπαγής προβολή" : "Explorer: compact view",
-                isEl ? new[] { "Ενεργή", "Ανενεργή" } : new[] { "On", "Off" },
-                new[] { 1, 0 }, () => ExplorerViewProfiles.ReadOption("UseCompactMode"),
-                value => ExplorerViewProfiles.ApplyOption("UseCompactMode", value));
-            AddShellOption(isEl ? "Explorer: αρχικός φάκελος" : "Explorer: launch location",
-                isEl ? new[] { "Αυτός ο υπολογιστής", "Αρχική" } : new[] { "This PC", "Home" },
-                new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("LaunchTo"),
-                value => ExplorerViewProfiles.ApplyOption("LaunchTo", value));
-            AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
-                isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
-                new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),
-                value => TaskbarViewProfiles.ApplyOption("TaskbarAl", value), TaskbarViewProfiles.IsWindows11);
-            AddShellOption(isEl ? "Taskbar: Widgets" : "Taskbar: Widgets",
-                isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
-                new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarDa"),
-                value => TaskbarViewProfiles.ApplyOption("TaskbarDa", value), TaskbarViewProfiles.IsWindows11);
-            AddShellOption(isEl ? "Taskbar: Προβολή εργασιών" : "Taskbar: Task View",
-                isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
-                new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowTaskViewButton"),
-                value => TaskbarViewProfiles.ApplyOption("ShowTaskViewButton", value), TaskbarViewProfiles.IsWindows11);
-            AddShellOption(isEl ? "Taskbar: Αναζήτηση" : "Taskbar: Search",
-                isEl ? new[] { "Κρυφή", "Εικονίδιο", "Εικονίδιο και ετικέτα", "Πλαίσιο" }
-                     : new[] { "Hidden", "Icon", "Icon and label", "Box" },
-                new[] { 0, 1, 3, 2 }, () => TaskbarViewProfiles.ReadOption("SearchboxTaskbarMode"),
-                value => TaskbarViewProfiles.ApplyOption("SearchboxTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
-
-            AddShellOption(StudioText("Taskbar: Combine buttons", "Taskbar: Ομαδοποίηση κουμπιών"),
-                new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
-                new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("TaskbarGlomLevel"),
-                value => TaskbarViewProfiles.ApplyOption("TaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
-            AddShellOption(StudioText("Secondary taskbars: Combine buttons", "Δευτερεύουσες Taskbar: Ομαδοποίηση"),
-                new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
-                new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarGlomLevel"),
-                value => TaskbarViewProfiles.ApplyOption("MMTaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
-
-            AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
-                new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
-                new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);
-
-            // ---------- P1 Start Studio ----------
-            AddButtonGrid(shellAdvancedCard, (LocalizationManager.CurrentLanguage == "el"
-                ? "Άνοιγμα Start Studio" : "Open Start Studio", (_, _) =>
+            if (section == "desktop")
             {
-                using var launcher = new StartStudioForm();
-                launcher.ShowDialog(this);
-            }));
-
-            // ---------- P0 Hot Corners ----------
-            var cornersCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el" ? "Hot Corners — Γωνίες οθόνης" : "Hot Corners");
-            AddText(cornersCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Προαιρετικές ενέργειες μετά από παραμονή του δείκτη για 0,7 δευτερόλεπτα σε μία γωνία. Ισχύουν σε όλες τις οθόνες, χωρίς global hooks. Αρχικά ανενεργές."
-                : "Opt-in corner actions after holding the pointer at an edge for 0.7 seconds; works across monitors without global hooks. Off by default.");
-            var cornersSettings = AppSettings.Load();
-            var cornerToggle = new CheckBox
-            {
-                Text = LocalizationManager.CurrentLanguage == "el" ? "Ενεργοποίηση Hot Corners" : "Enable Hot Corners",
-                Checked = cornersSettings.HotCornersEnabled, AutoSize = true, ForeColor = UiTheme.TextPrimary,
-                Margin = new Padding(8)
-            };
-            cornerToggle.CheckedChanged += (_, _) =>
-            {
-                var settings = AppSettings.Load(); settings.HotCornersEnabled = cornerToggle.Checked; settings.Save();
-            };
-            cornersCard.Controls.Add(cornerToggle);
-            void CornerOption(string name, Func<AppSettings, string> current, Action<AppSettings, string> assign)
-            {
-                var line = new FlowLayoutPanel { Width = 690, Height = 42, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-                line.Controls.Add(new Label { Text = name, Width = 190, Height = 28, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
-                var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-                var values = new[] { "None", "OpenOpsis", "ShowDesktop", "TaskView" };
-                picker.Items.AddRange(values);
-                picker.SelectedItem = values.Contains(current(cornersSettings)) ? current(cornersSettings) : "None";
-                picker.SelectedIndexChanged += (_, _) =>
-                {
-                    if (picker.SelectedItem is not string selected) return;
-                    var settings = AppSettings.Load(); assign(settings, selected); settings.Save();
-                };
-                line.Controls.Add(picker);
-                cornersCard.Controls.Add(line);
-            }
-            CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Επάνω αριστερά" : "Top left",
-                x => x.HotCornerTopLeft, (x,v) => x.HotCornerTopLeft = v);
-            CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Επάνω δεξιά" : "Top right",
-                x => x.HotCornerTopRight, (x,v) => x.HotCornerTopRight = v);
-            CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Κάτω αριστερά" : "Bottom left",
-                x => x.HotCornerBottomLeft, (x,v) => x.HotCornerBottomLeft = v);
-            CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Κάτω δεξιά" : "Bottom right",
-                x => x.HotCornerBottomRight, (x,v) => x.HotCornerBottomRight = v);
-
-            // ---------- P1 Hot Corner activation options ----------
-            var sensitivityCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "P1 — Ευαισθησία Hot Corners" : "P1 — Hot Corner sensitivity");
-            AddText(sensitivityCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Χρόνος παραμονής και μέγεθος ενεργής περιοχής. Η προεπιλογή αποφεύγει τυχαίες ενεργοποιήσεις."
-                : "Adjust dwell time and activation area; defaults help avoid accidental triggers.");
-            void AddCornerParameter(string title, int[] values, Func<AppSettings, int> read, Action<AppSettings, int> write, string suffix)
-            {
-                var row = new FlowLayoutPanel { Width = 700, Height = 40, WrapContents = false };
-                row.Controls.Add(new Label { Text = title, Width = 245, Height = 27,
-                    TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
-                var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170 };
-                foreach (var value in values) picker.Items.Add(value + suffix);
-                var ix = Array.IndexOf(values, read(AppSettings.Load()));
-                picker.SelectedIndex = ix < 0 ? 0 : ix;
-                picker.SelectedIndexChanged += (_, _) =>
-                {
-                    if (picker.SelectedIndex < 0) return;
-                    var settings = AppSettings.Load();
-                    write(settings, values[picker.SelectedIndex]);
-                    settings.Save();
-                };
-                row.Controls.Add(picker);
-                sensitivityCard.Controls.Add(row);
-            }
-            AddCornerParameter(LocalizationManager.CurrentLanguage == "el" ? "Χρόνος παραμονής" : "Activation dwell",
-                new[] { 300, 500, 700, 1000, 1500, 2000, 2500 },
-                s => s.HotCornerDwellMilliseconds, (s,v) => s.HotCornerDwellMilliseconds = v, " ms");
-            AddCornerParameter(LocalizationManager.CurrentLanguage == "el" ? "Ενεργή περιοχή" : "Activation edge size",
-                new[] { 2, 3, 5, 8, 12, 16, 20 },
-                s => s.HotCornerEdgePixels, (s,v) => s.HotCornerEdgePixels = v, " px");
-            var fullscreenToggle = new CheckBox
-            {
-                Text = LocalizationManager.CurrentLanguage == "el" ? "Παύση σε εφαρμογές πλήρους οθόνης" : "Pause when fullscreen apps are active",
-                Checked = AppSettings.Load().HotCornersPauseOnFullscreen,
-                AutoSize = true, ForeColor = UiTheme.TextPrimary, Margin = new Padding(8)
-            };
-            fullscreenToggle.CheckedChanged += (_, _) =>
-            {
-                var settings = AppSettings.Load();
-                settings.HotCornersPauseOnFullscreen = fullscreenToggle.Checked;
-                settings.Save();
-            };
-            sensitivityCard.Controls.Add(fullscreenToggle);
-
-            // ---------- P2: Appearance Preset Manager ----------
-            var presetCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "P2 — Προφίλ εμφάνισης" : "P2 — Appearance presets");
-            AddText(presetCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Αποθήκευση και φόρτωση συνδυασμένων επιλογών Explorer, Taskbar και Hot Corners. Πριν από κάθε εφαρμογή υπάρχει προεπισκόπηση και επιβεβαίωση, με προσπάθεια αυτόματης επαναφοράς αν αποτύχει."
-                : "Save and load combined Explorer, Taskbar and Hot Corner preferences. Review changes before applying; rollback is attempted on failure.");
-            var presetName = new TextBox { Width = 240, PlaceholderText = LocalizationManager.CurrentLanguage == "el"
-                ? "Όνομα νέου προφίλ" : "New preset name" };
-            var presetPicker = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDownList };
-            var presetLine = new FlowLayoutPanel { Width = 700, Height = 44, WrapContents = false };
-            presetLine.Controls.Add(presetName);
-            presetLine.Controls.Add(presetPicker);
-            presetCard.Controls.Add(presetLine);
-            void ReloadPresets()
-            {
-                var selected = presetPicker.SelectedItem?.ToString();
-                presetPicker.Items.Clear();
-                foreach (var saved in AppearancePresets.List()) presetPicker.Items.Add(saved);
-                if (selected != null && presetPicker.Items.Contains(selected)) presetPicker.SelectedItem = selected;
-                else if (presetPicker.Items.Count > 0) presetPicker.SelectedIndex = 0;
-            }
-            ReloadPresets();
-            AddButtonGrid(presetCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Αποθήκευση τρέχοντος" : "Save current", (_, _) =>
-                {
-                    try
+                bool deskFlipGreek = LocalizationManager.CurrentLanguage == "el";
+                var flipCard = AddCardSection(panel, deskFlipGreek ? "DeskFlip — Εναλλαγή παραθύρων" : "DeskFlip — Window switcher");
+                var flipPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
+                flipPicker.Items.AddRange(new object[] { "Flip 3D", "Thumbnail grid", "Compact list" });
+                flipPicker.SelectedItem = DeskFlipEngine.Style;
+                flipCard.Controls.Add(flipPicker);
+                AddText(flipCard, deskFlipGreek
+                    ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."
+                    : "Choose the Ctrl+Alt+F appearance. Windows Alt+Tab remains unchanged.");
+                AddButtonGrid(flipCard,
+                    (deskFlipGreek ? "Αποθήκευση εμφάνισης" : "Save style", (_, _) =>
                     {
-                        AppearancePresets.SaveCurrent(presetName.Text);
-                        ReloadPresets();
-                        presetPicker.SelectedItem = presetName.Text.Trim();
-                        _statusLabel.Text = "Opsis — appearance preset saved.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση αλλαγών" : "Preview changes", (_, _) =>
-                {
-                    if (presetPicker.SelectedItem is not string selected) return;
-                    try { MessageBox.Show(this, AppearancePresets.Preview(selected), "Opsis — P2 Preview", MessageBoxButtons.OK, MessageBoxIcon.Information); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Γραφική προεπισκόπηση" : "Visual preview", (_, _) =>
-                {
-                    if (presetPicker.SelectedItem is not string selected) return;
-                    try
-                    {
-                        using var previewWindow = new AppearancePreviewForm(AppearancePresets.Read(selected));
-                        previewWindow.ShowDialog(this);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή προφίλ" : "Apply preset", (_, _) =>
-                {
-                    if (presetPicker.SelectedItem is not string selected) return;
-                    try
-                    {
-                        var preview = AppearancePresets.Preview(selected);
-                        if (MessageBox.Show(this, preview + Environment.NewLine + Environment.NewLine +
-                            (LocalizationManager.CurrentLanguage == "el" ? "Να εφαρμοστεί το προφίλ;" : "Apply this preset?"),
-                            "Opsis — P2", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        AppearancePresets.Apply(selected);
-                        _statusLabel.Text = "Opsis — appearance preset applied.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Εξαγωγή JSON" : "Export JSON", (_, _) =>
-                {
-                    if (presetPicker.SelectedItem is not string selected) return;
-                    using var dialog = new SaveFileDialog
-                    {
-                        Filter = "Opsis appearance preset (*.json)|*.json",
-                        FileName = selected + ".json",
-                        Title = "Export Opsis appearance preset",
-                        OverwritePrompt = false
-                    };
-                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                    try
-                    {
-                        AppearancePresets.ExportPortable(selected, dialog.FileName);
-                        _statusLabel.Text = "Opsis — appearance preset exported.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Εισαγωγή JSON" : "Import JSON", (_, _) =>
-                {
-                    using var dialog = new OpenFileDialog
-                    {
-                        Filter = "Opsis appearance preset (*.json)|*.json",
-                        CheckFileExists = true, Multiselect = false,
-                        Title = "Import data-only Opsis appearance preset"
-                    };
-                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                    try
-                    {
-                        var importedName = AppearancePresets.ImportPortable(dialog.FileName);
-                        ReloadPresets();
-                        presetPicker.SelectedItem = importedName;
-                        MessageBox.Show(this,
-                            LocalizationManager.CurrentLanguage == "el"
-                              ? "Το προφίλ εισήχθη χωρίς να εφαρμοστεί. Χρησιμοποίησε την προεπισκόπηση πριν από την εφαρμογή."
-                              : "Preset imported without applying changes. Review the preview before applying.",
-                            "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Διαγραφή προφίλ" : "Delete preset", (_, _) =>
-                {
-                    if (presetPicker.SelectedItem is not string selected) return;
-                    if (MessageBox.Show(this, selected + "?", "Opsis — Delete preset",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-                    try { AppearancePresets.Delete(selected); ReloadPresets(); _statusLabel.Text = "Opsis — preset deleted."; }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
-
-            // ---------- P0 Native Mouse Effects and Screen Saver ----------
-            var effectsCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "Εφέ ποντικιού και προφύλαξη οθόνης" : "Mouse effects and screen saver");
-            AddText(effectsCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Εφέ ίχνους δείκτη με τον εγγενή μηχανισμό Windows. Το Opsis αποθηκεύει την προηγούμενη ρύθμιση για επαναφορά. Η προφύλαξη οθόνης ρυθμίζεται από το επίσημο παράθυρο των Windows."
-                : "Native Windows cursor trails with a backup of the previous value. Screen saver uses the official Windows configuration panel.");
-            AddButtonGrid(effectsCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Ενεργοποίηση ίχνους" : "Enable pointer trails", (_, _) =>
-                {
-                    try
-                    {
-                        var settings = AppSettings.Load();
-                        if (!settings.MouseTrailsOriginalCount.HasValue)
+                        try
                         {
-                            settings.MouseTrailsOriginalCount = DesktopEffects.GetMouseTrails();
-                            settings.Save();
+                            if (flipPicker.SelectedItem is string style) DeskFlipEngine.SetStyle(style);
                         }
-                        DesktopEffects.SetMouseTrails(4);
-                        _statusLabel.Text = "Opsis — pointer trails enabled.";
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά δείκτη" : "Restore pointer trails", (_, _) =>
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }),
+                    (deskFlipGreek ? "Άνοιγμα DeskFlip" : "Open DeskFlip", (_, _) =>
+                    {
+                        if (DeskFlipEngine.CanOpen()) DeskFlipEngine.Show();
+                        else MessageBox.Show(this, deskFlipGreek
+                            ? "Το DeskFlip δεν είναι διαθέσιμο σε ασφαλή λειτουργία, αναστολή συμβατότητας, απενεργοποιημένες συντομεύσεις ή παρουσίαση οθόνης."
+                            : "DeskFlip is unavailable in safe mode, compatibility hold, disabled desktop hotkeys or presentation mode.",
+                            "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }));
+
+                // ---------- P0 Hot Corners ----------
+                var cornersCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el" ? "Hot Corners — Γωνίες οθόνης" : "Hot Corners");
+                AddText(cornersCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προαιρετικές ενέργειες μετά από παραμονή του δείκτη για 0,7 δευτερόλεπτα σε μία γωνία. Ισχύουν σε όλες τις οθόνες, χωρίς global hooks. Αρχικά ανενεργές."
+                    : "Opt-in corner actions after holding the pointer at an edge for 0.7 seconds; works across monitors without global hooks. Off by default.");
+                var cornersSettings = AppSettings.Load();
+                var cornerToggle = new CheckBox
                 {
+                    Text = LocalizationManager.CurrentLanguage == "el" ? "Ενεργοποίηση Hot Corners" : "Enable Hot Corners",
+                    Checked = cornersSettings.HotCornersEnabled, AutoSize = true, ForeColor = UiTheme.TextPrimary,
+                    Margin = new Padding(8)
+                };
+                cornerToggle.CheckedChanged += (_, _) =>
+                {
+                    var settings = AppSettings.Load(); settings.HotCornersEnabled = cornerToggle.Checked; settings.Save();
+                };
+                cornersCard.Controls.Add(cornerToggle);
+                void CornerOption(string name, Func<AppSettings, string> current, Action<AppSettings, string> assign)
+                {
+                    var line = new FlowLayoutPanel { Width = 690, Height = 42, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+                    line.Controls.Add(new Label { Text = name, Width = 190, Height = 28, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
+                    var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+                    var values = new[] { "None", "OpenOpsis", "ShowDesktop", "TaskView" };
+                    picker.Items.AddRange(values);
+                    picker.SelectedItem = values.Contains(current(cornersSettings)) ? current(cornersSettings) : "None";
+                    picker.SelectedIndexChanged += (_, _) =>
+                    {
+                        if (picker.SelectedItem is not string selected) return;
+                        var settings = AppSettings.Load(); assign(settings, selected); settings.Save();
+                    };
+                    line.Controls.Add(picker);
+                    cornersCard.Controls.Add(line);
+                }
+                CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Επάνω αριστερά" : "Top left",
+                    x => x.HotCornerTopLeft, (x,v) => x.HotCornerTopLeft = v);
+                CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Επάνω δεξιά" : "Top right",
+                    x => x.HotCornerTopRight, (x,v) => x.HotCornerTopRight = v);
+                CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Κάτω αριστερά" : "Bottom left",
+                    x => x.HotCornerBottomLeft, (x,v) => x.HotCornerBottomLeft = v);
+                CornerOption(LocalizationManager.CurrentLanguage == "el" ? "Κάτω δεξιά" : "Bottom right",
+                    x => x.HotCornerBottomRight, (x,v) => x.HotCornerBottomRight = v);
+
+                // ---------- P1 Hot Corner activation options ----------
+                var sensitivityCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "P1 — Ευαισθησία Hot Corners" : "P1 — Hot Corner sensitivity");
+                AddText(sensitivityCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Χρόνος παραμονής και μέγεθος ενεργής περιοχής. Η προεπιλογή αποφεύγει τυχαίες ενεργοποιήσεις."
+                    : "Adjust dwell time and activation area; defaults help avoid accidental triggers.");
+                void AddCornerParameter(string title, int[] values, Func<AppSettings, int> read, Action<AppSettings, int> write, string suffix)
+                {
+                    var row = new FlowLayoutPanel { Width = 700, Height = 40, WrapContents = false };
+                    row.Controls.Add(new Label { Text = title, Width = 245, Height = 27,
+                        TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
+                    var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170 };
+                    foreach (var value in values) picker.Items.Add(value + suffix);
+                    var ix = Array.IndexOf(values, read(AppSettings.Load()));
+                    picker.SelectedIndex = ix < 0 ? 0 : ix;
+                    picker.SelectedIndexChanged += (_, _) =>
+                    {
+                        if (picker.SelectedIndex < 0) return;
+                        var settings = AppSettings.Load();
+                        write(settings, values[picker.SelectedIndex]);
+                        settings.Save();
+                    };
+                    row.Controls.Add(picker);
+                    sensitivityCard.Controls.Add(row);
+                }
+                AddCornerParameter(LocalizationManager.CurrentLanguage == "el" ? "Χρόνος παραμονής" : "Activation dwell",
+                    new[] { 300, 500, 700, 1000, 1500, 2000, 2500 },
+                    s => s.HotCornerDwellMilliseconds, (s,v) => s.HotCornerDwellMilliseconds = v, " ms");
+                AddCornerParameter(LocalizationManager.CurrentLanguage == "el" ? "Ενεργή περιοχή" : "Activation edge size",
+                    new[] { 2, 3, 5, 8, 12, 16, 20 },
+                    s => s.HotCornerEdgePixels, (s,v) => s.HotCornerEdgePixels = v, " px");
+                var fullscreenToggle = new CheckBox
+                {
+                    Text = LocalizationManager.CurrentLanguage == "el" ? "Παύση σε εφαρμογές πλήρους οθόνης" : "Pause when fullscreen apps are active",
+                    Checked = AppSettings.Load().HotCornersPauseOnFullscreen,
+                    AutoSize = true, ForeColor = UiTheme.TextPrimary, Margin = new Padding(8)
+                };
+                fullscreenToggle.CheckedChanged += (_, _) =>
+                {
+                    var settings = AppSettings.Load();
+                    settings.HotCornersPauseOnFullscreen = fullscreenToggle.Checked;
+                    settings.Save();
+                };
+                sensitivityCard.Controls.Add(fullscreenToggle);
+
+                // ---------- P0 Native Mouse Effects and Screen Saver ----------
+                var effectsCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "Εφέ ποντικιού και προφύλαξη οθόνης" : "Mouse effects and screen saver");
+                AddText(effectsCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Εφέ ίχνους δείκτη με τον εγγενή μηχανισμό Windows. Το Opsis αποθηκεύει την προηγούμενη ρύθμιση για επαναφορά. Η προφύλαξη οθόνης ρυθμίζεται από το επίσημο παράθυρο των Windows."
+                    : "Native Windows cursor trails with a backup of the previous value. Screen saver uses the official Windows configuration panel.");
+                AddButtonGrid(effectsCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ενεργοποίηση ίχνους" : "Enable pointer trails", (_, _) =>
+                    {
+                        try
+                        {
+                            var settings = AppSettings.Load();
+                            if (!settings.MouseTrailsOriginalCount.HasValue)
+                            {
+                                settings.MouseTrailsOriginalCount = DesktopEffects.GetMouseTrails();
+                                settings.Save();
+                            }
+                            DesktopEffects.SetMouseTrails(4);
+                            _statusLabel.Text = "Opsis — pointer trails enabled.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά δείκτη" : "Restore pointer trails", (_, _) =>
+                    {
+                        try
+                        {
+                            var settings = AppSettings.Load();
+                            if (!settings.MouseTrailsOriginalCount.HasValue) return;
+                            DesktopEffects.SetMouseTrails(settings.MouseTrailsOriginalCount.Value);
+                            settings.MouseTrailsOriginalCount = null;
+                            settings.Save();
+                            _statusLabel.Text = "Opsis — pointer trails restored.";
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις ποντικιού" : "Mouse settings", (_, _) =>
+                    {
+                        try { DesktopEffects.OpenMouseSettings(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση screensaver" : "Preview screen saver", (_, _) =>
+                    {
+                        try { DesktopEffects.PreviewSystemScreenSaver(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Screen saver", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Προφύλαξη οθόνης" : "Screen saver settings", (_, _) =>
+                    {
+                        try { DesktopEffects.OpenScreenSaverSettings(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Screen saver", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+            }
+
+            if (section == "ecosystem")
+            {
+                // ---------- Unified Opsis ecosystem: core modules, gallery, recovery ----------
+                var coreCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "Opsis Core — Ενιαίο οικοσύστημα" : "Opsis Core — Unified ecosystem");
+                AddText(coreCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Όλες οι λειτουργίες και τα πρόσθετα εμφανίζονται στον ίδιο κατάλογο. Οι ρυθμίσεις αρθρώματος ελέγχονται για συμβατότητα· δεν εκτελούν αυτόματα κώδικα ή αλλαγές Windows. Οι μη υλοποιημένες δυνατότητες εμφανίζονται ως σχεδιαζόμενες."
+                    : "All capabilities and plugin contributions share a catalog. Module switches validate compatibility and do not run arbitrary code or change Windows settings. Unimplemented features are marked as planned.");
+                var coreCatalog = new ListView
+                {
+                    Width = 720, Height = 250, View = View.Details, FullRowSelect = true,
+                    HideSelection = false, MultiSelect = false
+                };
+                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Ομάδα" : "Group", 120);
+                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Λειτουργία" : "Capability", 355);
+                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Υλοποίηση" : "Implementation", 185);
+                foreach (var module in OpsisModCore.Catalog.OrderBy(x => x.Group).ThenBy(x => x.Label))
+                {
+                    var row = new ListViewItem(module.Group);
+                    row.SubItems.Add(module.Label);
+                    row.SubItems.Add(module.HasNativeImplementation ? "Built-in" : "Planned");
+                    row.Tag = module;
+                    coreCatalog.Items.Add(row);
+                }
+                coreCard.Controls.Add(coreCatalog);
+                AddButtonGrid(coreCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Στοιχεία αρθρώματος" : "Module details", (_, _) =>
+                    {
+                        if (coreCatalog.SelectedItems.Count != 1 ||
+                            coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
+                        var state = OpsisModCore.Read();
+                        bool flag = state.Enabled.TryGetValue(module.Id, out var enabled) && enabled;
+                        var info = "ID: " + module.Id + Environment.NewLine +
+                            "Group: " + module.Group + Environment.NewLine +
+                            "Native implementation: " + module.HasNativeImplementation + Environment.NewLine +
+                            "Recorded opt-in: " + flag + Environment.NewLine +
+                            "Dependencies: " + string.Join(", ", module.Requires) + Environment.NewLine +
+                            "Conflicts: " + string.Join(", ", module.Conflicts) + Environment.NewLine +
+                            "Module preferences are metadata; the corresponding settings remain under their original sections.";
+                        MessageBox.Show(this, info, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Έλεγχος συμβατότητας" : "Check compatibility", (_, _) =>
+                    {
+                        try
+                        {
+                            var issues = OpsisModCore.Validate(OpsisModCore.Read(), Environment.OSVersion.Version.Build,
+                                SafeModeService.IsSafeMode);
+                            MessageBox.Show(this, issues.Count == 0
+                                ? "No catalog conflicts detected." : string.Join(Environment.NewLine, issues),
+                                "Opsis Core", MessageBoxButtons.OK,
+                                issues.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+
+                AddButtonGrid(coreCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εναλλαγή λειτουργίας" : "Toggle selected feature", (_, _) =>
+                    {
+                        if (coreCatalog.SelectedItems.Count != 1 ||
+                            coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
+                        if (!OpsisFeatureSwitcher.CanSwitch(module.Id))
+                        {
+                            MessageBox.Show(this,
+                                StudioText("This feature has its own dedicated settings or is still planned; there is no independent activation adapter.",
+                                    "Η λειτουργία έχει δικές της ρυθμίσεις ή βρίσκεται υπό σχεδιασμό. Δεν υπάρχει ανεξάρτητος διακόπτης."),
+                                "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return;
+                        }
+                        var next = !OpsisFeatureSwitcher.IsEnabled(module.Id);
+                        if (MessageBox.Show(this,
+                            (next ? StudioText("Enable ", "Ενεργοποίηση ") : StudioText("Disable ", "Απενεργοποίηση ")) +
+                            module.Label + "?",
+                            "Opsis Core", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try
+                        {
+                            OpsisFeatureSwitcher.Set(module.Id, next);
+                            _statusLabel.Text = "Opsis Core — " + module.Label + (next ? " enabled" : " disabled");
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+
+                var ecosystemCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "Προσθήκες οικοσυστήματος — Gallery" : "Ecosystem contributions — Gallery");
+                AddText(ecosystemCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Διαβάζει δηλωμένα περιεχόμενα plugins από τους φακέλους εγκατάστασης και από τη Gallery, χωρίς να εκτελεί το πρόσθετο."
+                    : "Discovers declared wallpaper, widget, theme and related plugin assets without executing a plugin.");
+                var ecosystemList = new ListView
+                {
+                    Width = 720, Height = 190, View = View.Details, FullRowSelect = true
+                };
+                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Τύπος" : "Type", 135);
+                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Κατηγορία" : "Category", 155);
+                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Περιεχόμενο" : "Contribution", 315);
+                var galleryFilters = new FlowLayoutPanel
+                {
+                    Width = 720, AutoSize = true, WrapContents = true
+                };
+                var galleryType = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+                galleryType.Items.AddRange(new object[]
+                {
+                    "All", "wallpaper", "widget", "theme", "icon-pack", "cursor-pack",
+                    "automation-template", "layout"
+                });
+                galleryType.SelectedIndex = 0;
+                var galleryCategory = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDownList };
+                galleryCategory.Items.Add("All"); galleryCategory.SelectedIndex = 0;
+                var gallerySearch = new TextBox
+                {
+                    Width = 285, PlaceholderText = StudioText("Search Gallery", "Αναζήτηση στη Gallery")
+                };
+                galleryFilters.Controls.Add(galleryType);
+                galleryFilters.Controls.Add(galleryCategory);
+                galleryFilters.Controls.Add(gallerySearch);
+                ecosystemCard.Controls.Add(galleryFilters);
+                ecosystemCard.Controls.Add(ecosystemList);
+                System.Collections.Generic.IReadOnlyList<OpsisEcosystemGallery.Item> contributions =
+                    Array.Empty<OpsisEcosystemGallery.Item>();
+
+                void DrawContributions()
+                {
+                    var type = galleryType.SelectedItem?.ToString() ?? "All";
+                    var category = galleryCategory.SelectedItem?.ToString() ?? "All";
+                    var search = gallerySearch.Text.Trim();
+                    ecosystemList.BeginUpdate();
                     try
                     {
-                        var settings = AppSettings.Load();
-                        if (!settings.MouseTrailsOriginalCount.HasValue) return;
-                        DesktopEffects.SetMouseTrails(settings.MouseTrailsOriginalCount.Value);
-                        settings.MouseTrailsOriginalCount = null;
-                        settings.Save();
-                        _statusLabel.Text = "Opsis — pointer trails restored.";
+                        ecosystemList.Items.Clear();
+                        ecosystemList.Groups.Clear();
+                        var groups = new System.Collections.Generic.Dictionary<string, ListViewGroup>(
+                            StringComparer.OrdinalIgnoreCase);
+                        foreach (var item in contributions.Where(x =>
+                            (type == "All" || string.Equals(x.Type, type, StringComparison.OrdinalIgnoreCase)) &&
+                            (category == "All" || string.Equals(x.Category, category, StringComparison.OrdinalIgnoreCase)) &&
+                            (search.Length == 0 ||
+                                x.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                                x.PluginId.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                                x.Category.Contains(search, StringComparison.CurrentCultureIgnoreCase))))
+                        {
+                            var groupKey = item.Type + " / " + item.Category;
+                            if (!groups.TryGetValue(groupKey, out var group))
+                            {
+                                group = new ListViewGroup(groupKey);
+                                groups[groupKey] = group;
+                                ecosystemList.Groups.Add(group);
+                            }
+                            var line = new ListViewItem(item.Type, group);
+                            line.SubItems.Add(item.Category);
+                            line.SubItems.Add(item.Title + " [" + item.PluginId + "]");
+                            line.Tag = item;
+                            ecosystemList.Items.Add(line);
+                        }
                     }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Ρυθμίσεις ποντικιού" : "Mouse settings", (_, _) =>
-                {
-                    try { DesktopEffects.OpenMouseSettings(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Mouse", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση screensaver" : "Preview screen saver", (_, _) =>
-                {
-                    try { DesktopEffects.PreviewSystemScreenSaver(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Screen saver", MessageBoxButtons.OK, MessageBoxIcon.Information); }
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Προφύλαξη οθόνης" : "Screen saver settings", (_, _) =>
-                {
-                    try { DesktopEffects.OpenScreenSaverSettings(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Screen saver", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }));
+                    finally { ecosystemList.EndUpdate(); }
+                }
 
-            // ---------- P0 Appearance preview (read-only) ----------
-            var previewCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                ? "Προεπισκόπηση προφίλ εμφάνισης" : "Appearance profile preview");
-            AddText(previewCard, LocalizationManager.CurrentLanguage == "el"
-                ? "Προεπισκόπηση των αλλαγών πριν εφαρμοστούν, χωρίς τροποποίηση συστήματος."
-                : "Read-only summary of proposed changes before applying anything.");
-            AddButtonGrid(previewCard,
-                (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση Explorer" : "Preview Explorer", (_, _) =>
+                void RefreshContributions()
                 {
-                    MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Προφίλ Explorer:\n• Επεκτάσεις αρχείων: ορατές\n• Κρυφά αρχεία: ορατά\n• Συμπαγής προβολή: ενεργή\n• Αρχική προβολή: Αυτός ο υπολογιστής\n\nΔεν έγινε καμία αλλαγή."
-                        : "Explorer preview:\n• File extensions: visible\n• Hidden files: visible\n• Compact view: enabled\n• Start view: This PC\n\nNo settings were modified.",
-                        "Opsis — Preview", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }),
-                (LocalizationManager.CurrentLanguage == "el" ? "Προεπισκόπηση Taskbar" : "Preview Taskbar", (_, _) =>
-                {
-                    MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
-                        ? "Λιτό: αριστερή στοίχιση, απόκρυψη Search / Widgets / Task View.\nΤυπικό: κεντρική στοίχιση, εμφάνιση Search / Widgets / Task View.\n\nΔεν έγινε καμία αλλαγή."
-                        : "Minimal: left alignment; Search / Widgets / Task View hidden.\nStandard: center alignment; Search / Widgets / Task View shown.\n\nNo settings were modified.",
-                        "Opsis — Preview", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }));
-
-            // ---------- DeskCursors ----------
-            var cursorCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionDeskCursors"));
-            AddText(cursorCard, LocalizationManager.T("Personalization.DeskCursorsIntro"));
-
-            foreach (var (registryName, labelKey) in DeskCursorsEngine.Roles)
-            {
-                var row = new Panel { Width = 720, Height = 36, Margin = new Padding(0, 0, 0, 6) };
-                row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(0, 6), Size = new Size(185, 24) });
-                var pathLabel = new Label { Text = Path.GetFileName(DeskCursorsEngine.GetCursor(registryName) ?? "") is { Length: > 0 } fn ? fn : LocalizationManager.T("Personalization.NotSet"), ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(190, 6), Size = new Size(230, 24) };
-                row.Controls.Add(pathLabel);
-
-                var browseBtn = new HoverButton { Text = LocalizationManager.T("Personalization.Browse"), Width = 110, Height = 28, Location = new Point(430, 4), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface, Cursor = Cursors.Hand };
-                browseBtn.FlatAppearance.BorderSize = 0;
-                string capturedRole = registryName;
-                browseBtn.Click += (_, _) =>
-                {
-                    using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Cursors"), Title = LocalizationManager.T("Personalization.Browse") };
-                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                    contributions = OpsisEcosystemGallery.Discover();
+                    var category = galleryCategory.SelectedItem?.ToString() ?? "All";
+                    galleryCategory.BeginUpdate();
+                    try
                     {
-                        try { DeskCursorsEngine.SetCursor(capturedRole, dlg.FileName); pathLabel.Text = Path.GetFileName(dlg.FileName); }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); }
+                        galleryCategory.Items.Clear();
+                        galleryCategory.Items.Add("All");
+                        foreach (var name in contributions.Select(x => x.Category)
+                                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                                     .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
+                            galleryCategory.Items.Add(name);
+                        galleryCategory.SelectedItem = galleryCategory.Items.Contains(category) ? category : "All";
                     }
+                    finally { galleryCategory.EndUpdate(); }
+                    DrawContributions();
+                }
+                galleryType.SelectedIndexChanged += (_, _) => DrawContributions();
+                galleryCategory.SelectedIndexChanged += (_, _) => DrawContributions();
+                gallerySearch.TextChanged += (_, _) => DrawContributions();
+                try { RefreshContributions(); }
+                catch (Exception ex) { RotatingLogger.Write("Ecosystem Gallery discovery: " + ex.Message); }
+                AddButtonGrid(ecosystemCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ανανέωση προσθηκών" : "Refresh contributions", (_, _) =>
+                    {
+                        try { RefreshContributions(); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εγκατάσταση θέματος plugin" : "Install contributed theme", (_, _) =>
+                    {
+                        if (ecosystemList.SelectedItems.Count != 1 ||
+                            ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                        if (MessageBox.Show(this,
+                            StudioText("Install the selected data-only theme without applying any Windows changes?",
+                                "Να εγκατασταθεί το επιλεγμένο θέμα μόνο ως δεδομένα χωρίς αλλαγές Windows;"),
+                            "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try
+                        {
+                            var name = OpsisEcosystemGallery.InstallThemeContribution(item);
+                            MessageBox.Show(this, StudioText("Theme added to available profiles: ",
+                                "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
+                                "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Άνοιγμα widget plugin" : "Open contributed widget", (_, _) =>
+                    {
+                        if (ecosystemList.SelectedItems.Count != 1 ||
+                            ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                        try
+                        {
+                            var layout = OpsisEcosystemGallery.ReadWidgetContribution(item);
+                            new OpsisCustomWidgetWindow(layout).Show(this);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Ορισμός ως wallpaper" : "Set as wallpaper", (_, _) =>
+                    {
+                        if (ecosystemList.SelectedItems.Count != 1 ||
+                            ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                        if (MessageBox.Show(this, StudioText("Apply selected static image wallpaper?", "Να εφαρμοστεί το επιλεγμένο στατικό wallpaper;"),
+                            "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                        try { OpsisEcosystemGallery.ApplyStaticWallpaper(item); _statusLabel.Text = "Opsis — gallery wallpaper applied."; }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Πληροφορίες περιεχομένου" : "Contribution information", (_, _) =>
+                    {
+                        if (ecosystemList.SelectedItems.Count != 1 ||
+                            ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                        MessageBox.Show(this, item.Title + Environment.NewLine + item.Description +
+                            Environment.NewLine + "Type: " + item.Type + " / " + item.Category +
+                            Environment.NewLine + "Plugin: " + item.PluginId +
+                            Environment.NewLine + "Local asset: " + item.AssetPath,
+                            "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }));
+
+                var dataPackButton = NewHoverButton(StudioText("Import Gallery pack", "Εισαγωγή πακέτου Gallery"), () => { });
+                dataPackButton.Click += async (_, _) =>
+                {
+                    if (!dataPackButton.Enabled) return;
+                    using var picker = new OpenFileDialog { Filter = "Opsis Gallery (*.zip)|*.zip", CheckFileExists = true };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    if (MessageBox.Show(this, StudioText("Import declarative widgets, images, icon and cursor packs? Nothing will be executed or applied automatically.",
+                        "Εισαγωγή widgets, εικόνων και πακέτων εικονιδίων/δεικτών; Δεν θα εκτελεστεί ή εφαρμοστεί τίποτα αυτόματα."), "Opsis",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    dataPackButton.Enabled = false;
+                    string path = picker.FileName;
+                    try
+                    {
+                        int count = await Task.Run(() => OpsisEcosystemGallery.ImportGalleryPack(path));
+                        if (!dataPackButton.IsDisposed && !IsDisposed && !Disposing)
+                        {
+                            RefreshContributions();
+                            MessageBox.Show(this, count + StudioText(" assets imported.", " στοιχεία εισήχθησαν."), "Opsis");
+                        }
+                    }
+                    catch (Exception ex) { if (!IsDisposed && !Disposing) MessageBox.Show(this, ex.Message, "Opsis"); }
+                    finally { if (!dataPackButton.IsDisposed) dataPackButton.Enabled = true; }
                 };
-                row.Controls.Add(browseBtn);
-                cursorCard.Controls.Add(row);
+                ecosystemCard.Controls.Add(dataPackButton);
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Apply contributed icon / cursor pack", "Εφαρμογή πακέτου εικονιδίων / δεικτών"), () =>
+                {
+                    if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                    try { ApplyShellPackWithConfirmation(OpsisEcosystemGallery.ResolveShellPack(item), item.Type == "cursor-pack"); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
+                }));
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Save contributed widget to Studio", "Αποθήκευση widget στο Studio"), () =>
+                {
+                    if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                    try
+                    {
+                        var layout = OpsisEcosystemGallery.ReadWidgetContribution(item);
+                        OpsisWidgetDesigner.Save(layout);
+                        MessageBox.Show(this, StudioText("Saved to Widget Layout Studio. Existing layouts are not overwritten.", "Αποθηκεύτηκε στο Widget Layout Studio. Δεν αντικαταστάθηκε υπάρχον σχέδιο."), "Opsis");
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); }
+                }));
             }
 
-            AddButtonGrid(cursorCard,
-                (LocalizationManager.T("Personalization.ApplyCursors"), (_, _) => { try { DeskCursorsEngine.ApplyNow(); _statusLabel.Text = LocalizationManager.T("Personalization.CursorsAppliedStatus"); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); } }),
-                (LocalizationManager.T("Personalization.ResetCursors"), (_, _) => { try { DeskCursorsEngine.ResetAllToWindowsDefault(); if (_pageBuilders.TryGetValue("Personalization", out var rebuild)) rebuild(); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskCursors"); } }));
-
-            AddShellPackControls(cursorCard, cursor: true);
-
-            // ---------- DeskSounds ----------
-            var soundsCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionDeskSounds"));
-            AddText(soundsCard, LocalizationManager.T("Personalization.DeskSoundsIntro"));
-
-            foreach (var (eventLabel, labelKey) in DeskSoundsEngine.Events)
+            if (section == "recovery")
             {
-                var row = new FlowLayoutPanel
-                {
-                    AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
-                    Margin = new Padding(0, 1, 0, 10)
-                };
-                var details = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-                details.Controls.Add(new Label
-                {
-                    Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody,
-                    AutoSize = true, Margin = new Padding(0, 3, 8, 3)
-                });
-                var pathLabel = new Label
-                {
-                    Text = Path.GetFileName(DeskSoundsEngine.GetSound(eventLabel) ?? "") is { Length: > 0 } file
-                        ? file : LocalizationManager.T("Personalization.NotSet"),
-                    ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, AutoSize = false,
-                    AutoEllipsis = true, Width = 340, Height = 23, TextAlign = ContentAlignment.MiddleLeft
-                };
-                details.Controls.Add(pathLabel);
-                row.Controls.Add(details);
-                var actions = ActionGrid();
-                actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Browse"), () =>
-                {
-                    using var dialog = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Wav"), Title = LocalizationManager.T("Personalization.Browse") };
-                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                    DeskSoundsEngine.SetSound(eventLabel, dialog.FileName);
-                    pathLabel.Text = Path.GetFileName(dialog.FileName);
-                }, 126));
-                actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Preview"), () =>
-                {
-                    var path = DeskSoundsEngine.GetSound(eventLabel);
-                    if (!string.IsNullOrEmpty(path) && File.Exists(path)) DeskSoundsEngine.Preview(path);
-                }, 140));
-                actions.Controls.Add(StudioButton(LocalizationManager.T("Personalization.Clear"), () =>
-                {
-                    DeskSoundsEngine.SetSound(eventLabel, null);
-                    pathLabel.Text = LocalizationManager.T("Personalization.NotSet");
-                }, 112));
-                row.Controls.Add(actions);
-                soundsCard.Controls.Add(row);
-                FitActionGrid(soundsCard, actions, 214, 32, 40);
+                var recoveryCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
+                    ? "Recovery Hub — Ασφάλεια και Windows Updates" : "Recovery Hub — Safety and Windows Updates");
+                AddText(recoveryCard, LocalizationManager.CurrentLanguage == "el"
+                    ? "Ενιαίος φάκελος για αντίγραφα ρυθμίσεων Opsis. Τα αρχεία των Windows ελέγχονται με hashes και εκδόσεις, αλλά δεν αντικαθίστανται ούτε επαναφέρονται με απλή αντιγραφή."
+                    : "Unified Opsis settings snapshots. Windows shell files are checked by version and hash but are never overwritten or restored by simple file copy.");
+                AddButtonGrid(recoveryCard,
+                    (LocalizationManager.CurrentLanguage == "el" ? "Backup ρυθμίσεων" : "Back up settings", (_, _) =>
+                    {
+                        try
+                        {
+                            var snapshot = OpsisRecoveryHub.Snapshot("Manual user backup");
+                            MessageBox.Show(this, "Snapshot: " + snapshot.Id +
+                                Environment.NewLine + "Files: " + snapshot.Files.Count +
+                                Environment.NewLine + "Path: " + OpsisRecoveryHub.Root,
+                                "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Έλεγχος Windows Update" : "Check Windows Update impact", (_, _) =>
+                    {
+                        try
+                        {
+                            var message = OpsisRecoveryHub.InspectUpdateImpact();
+                            MessageBox.Show(this, message, "Opsis Windows Compatibility", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Windows Compatibility", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά backup Opsis" : "Restore Opsis backup", (_, _) =>
+                    {
+                        try
+                        {
+                            var snapshots = OpsisRecoveryHub.List();
+                            if (snapshots.Count == 0)
+                            {
+                                MessageBox.Show(this, "No saved Opsis snapshots.", "Opsis Recovery Hub",
+                                    MessageBoxButtons.OK, MessageBoxIcon.Information); return;
+                            }
+                            var latest = snapshots[0];
+                            if (MessageBox.Show(this, "Restore most recent Opsis settings? " + latest.Id +
+                                Environment.NewLine + "Current settings will be saved first. Restart Opsis afterwards.",
+                                "Opsis Recovery Hub", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                            OpsisRecoveryHub.RestoreOwnedSettings(latest.Id);
+                            MessageBox.Show(this, "Opsis settings restored. Restart the app to reload them.",
+                                "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
             }
 
-            // (the .theme packages are part of the single "Themes" card built by BuildWindowsAppearance)
+            if (section == "explorer")
+            {
+                // ---------- IconAtlas ----------
+                var iconCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionIconAtlas"));
+                AddText(iconCard, LocalizationManager.T("Personalization.IconAtlasIntro"));
 
-            // ---------- Lock Screen Background ----------
-            var lockScreenCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionLockScreen"));
-            AddText(lockScreenCard, LocalizationManager.T("Personalization.LockScreenIntro"));
-            AddText(lockScreenCard, string.Format(LocalizationManager.T("Personalization.LockScreenEditionNote"), LockScreenEngine.GetWindowsEdition()));
-            AddButtonGrid(lockScreenCard,
-            (StudioText("Windows lock-screen settings", "Ρυθμίσεις κλειδώματος Windows"), (_, _) =>
-            {
-                try { Process.Start(new ProcessStartInfo("ms-settings:lockscreen") { UseShellExecute = true }); }
-                catch (Exception ex) { ShowStatus(ex.Message, StatusKind.Error); }
-            }),
-            (LocalizationManager.T("Personalization.LockGifFrame"), async (_, _) =>
-            {
-                string gif;
-                using (var dlg = new OpenFileDialog { Filter = "GIF (*.gif)|*.gif", Title = LocalizationManager.T("Personalization.LockGifFrame") }) { if (dlg.ShowDialog(this) != DialogResult.OK) return; gif = dlg.FileName; }
-                var info = LockScreenGif.Validate(gif);
-                if (!info.Ok) { MessageBox.Show(this, info.Reason, LocalizationManager.T("Personalization.LockGifFrame"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-                using var frameDialog = new LockScreenFrameDialog(gif, info.Frames);
-                if (frameDialog.ShowDialog(this) != DialogResult.OK) return;
-                if (MessageBox.Show(this, LocalizationManager.T("Personalization.LockGifWarn"), LocalizationManager.T("Personalization.LockGifFrame"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
-                var png = LockScreenGif.ExtractFrame(gif, frameDialog.SelectedFrame, System.IO.Path.Combine(AppPaths.AppDataFolder, "lockscreen"));
-                if (png == null) return;
-                string error = string.Empty;
-                bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(png, out error));
-                if (IsDisposed) return;
-                if (ok) { var st = AppSettings.Load(); st.LockScreenFollowsWallpaper = false; st.Save(); }
-                _statusLabel.Text = ok ? LocalizationManager.T("Personalization.LockScreenSuccess") : error == "cancelled" ? LocalizationManager.T("Personalization.LockScreenCancelled") : LocalizationManager.T("Personalization.LockScreenFailed");
-            }),
-            (LocalizationManager.T("Personalization.SetLockScreenImage"), async (_, _) =>
-            {
-                string fileName;
-                using (var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Images"), Title = LocalizationManager.T("Personalization.SetLockScreenImage") })
+                Control BuildIconSlotRow(string labelKey, Func<string?> get, Action<string?> set)
                 {
-                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                    fileName = dlg.FileName;
+                    var row = new Panel { Width = 720, Height = 44, Margin = new Padding(0, 0, 0, 8) };
+                    var preview = new PictureBox { Location = new Point(0, 4), Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.Transparent };
+
+                    void RefreshPreview()
+                    {
+                        preview.Image?.Dispose();
+                        preview.Image = null;
+                        var p = get();
+                        if (!string.IsNullOrEmpty(p) && File.Exists(p))
+                        {
+                            try { using var ic = Icon.ExtractAssociatedIcon(p); if (ic != null) preview.Image = ic.ToBitmap(); }
+                            catch (Exception) { }
+                        }
+                    }
+                    RefreshPreview();
+                    preview.Disposed += (_, _) => { preview.Image?.Dispose(); preview.Image = null; };
+                    row.Controls.Add(preview);
+
+                    row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = true, Location = new Point(42, 13) });
+
+                    var chooseBtn = new HoverButton { Text = LocalizationManager.T("Personalization.ChooseIcon"), Width = 160, Height = 30, Location = new Point(320, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface, Cursor = Cursors.Hand };
+                    chooseBtn.FlatAppearance.BorderSize = 0;
+                    chooseBtn.Click += (_, _) =>
+                    {
+                        using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
+                        if (dlg.ShowDialog(this) == DialogResult.OK)
+                        {
+                            try { set(dlg.FileName); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconAppliedStatus"); }
+                            catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                        }
+                    };
+                    row.Controls.Add(chooseBtn);
+
+                    var resetBtn = new HoverButton { Text = LocalizationManager.T("Personalization.Reset"), Width = 90, Height = 30, Location = new Point(490, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextSecondary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
+                    resetBtn.FlatAppearance.BorderSize = 0;
+                    resetBtn.Click += (_, _) => { try { set(null); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconResetStatus"); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas"); } };
+                    row.Controls.Add(resetBtn);
+
+                    return row;
                 }
-                // Εκτός UI thread: το helper περιμένει έως 15s (UAC prompt) — στο UI thread πάγωνε όλο το
-                // παράθυρο ΚΑΙ (λόγω του global mouse hook του quick-hide) το ποντίκι όλου του συστήματος.
-                string error = string.Empty;
-                bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(fileName, out error));
-                if (IsDisposed) return;
-                if (ok)
+
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.ThisPcIcon", IconAtlasEngine.GetThisPcIcon, IconAtlasEngine.SetThisPcIcon));
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.RecycleBinEmpty", IconAtlasEngine.GetRecycleBinEmptyIcon, IconAtlasEngine.SetRecycleBinEmptyIcon));
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.RecycleBinFull", IconAtlasEngine.GetRecycleBinFullIcon, IconAtlasEngine.SetRecycleBinFullIcon));
+                // Επέκταση κάλυψης (ζητήθηκε ρητά v1.5.0) — τα υπόλοιπα τυπικά εικονίδια επιφάνειας
+                // εργασίας που υποστηρίζουν επίσημα custom icon μέσω registry.
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.NetworkIcon", IconAtlasEngine.GetNetworkIcon, IconAtlasEngine.SetNetworkIcon));
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.ControlPanelIcon", IconAtlasEngine.GetControlPanelIcon, IconAtlasEngine.SetControlPanelIcon));
+                iconCard.Controls.Add(BuildIconSlotRow("Personalization.UsersFilesIcon", IconAtlasEngine.GetUsersFilesIcon, IconAtlasEngine.SetUsersFilesIcon));
+                AddShellPackControls(iconCard, cursor: false);
+
+                // "Εισαγωγή icon pack (depot)…" — σαρώνει έναν φάκελο για έτοιμα ζευγάρια εικονιδίων
+                // Κάδου Ανακύκλωσης (σύμβαση "-empty"/"-full", π.χ. sdushantha/recycle-bin-themes στο
+                // GitHub) και τα εφαρμόζει αυτόματα, αντί να χρειάζεται να επιλέξει ο χρήστης τα δύο
+                // αρχεία ένα-ένα από τις παραπάνω γραμμές.
+                AddButtonGrid(iconCard, (LocalizationManager.T("Personalization.IconPackImport"), (_, _) =>
                 {
-                    var settings = AppSettings.Load();
-                    settings.LockScreenFollowsWallpaper = false;
-                    settings.Save();
-                    _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenSuccess");
-                }
-                else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
-                else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
-            }),
-            // MD roadmap item: αντί για τυχαία επιλεγμένη εικόνα, ακριβές στιγμιότυπο του τρέχοντος
-            // ζωντανού wallpaper (waves/βίντεο + overlay) ως οθόνη κλειδώματος — με "self-heal" μέσω
-            // ενός Scheduled Task (βλ. LockScreenEngine.EnsureSelfHealTask) που το ξαναφαρμόζει αυτόματα
-            // σε κάθε logon αν τα Windows/ένα update επαναφέρουν το registry key.
-            (LocalizationManager.T("Personalization.MatchLockScreenToWallpaper"), async (_, _) =>
-            {
-                if (!WallpaperHostEngine.Instance.IsRunning)
+                    using var folderDlg = new FolderBrowserDialog { Description = LocalizationManager.T("Personalization.IconPackFolderPrompt") };
+                    if (folderDlg.ShowDialog() != DialogResult.OK) return;
+                    var depot = IconAtlasEngine.ScanDepotFolder(folderDlg.SelectedPath);
+                    if (depot.EmptyIconPath != null || depot.FullIconPath != null)
+                    {
+                        IconAtlasEngine.ApplyDepotToRecycleBin(depot);
+                        _statusLabel.Text = string.Format(LocalizationManager.T("Personalization.IconPackAppliedFormat"),
+                            LocalizationManager.T(depot.EmptyIconPath != null ? "Personalization.IconPackEmptyOk" : "Personalization.IconPackEmptyMissing"),
+                            LocalizationManager.T(depot.FullIconPath != null ? "Personalization.IconPackFullOk" : "Personalization.IconPackFullMissing"));
+                    }
+                    else if (depot.SingleIconPath != null)
+                    {
+                        IconAtlasEngine.SetThisPcIcon(depot.SingleIconPath);
+                        _statusLabel.Text = LocalizationManager.T("Personalization.IconPackSingleApplied");
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, LocalizationManager.T("Personalization.IconPackNotFound"), LocalizationManager.T("Personalization.IconPackTitle"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    ShowPersonalization();
+                }),
+                // 1.7.8 - "Εισαγωγή icon pack" και "Ορισμός εικονιδίου φακέλου" στην ΙΔΙΑ γραμμή (ένα AddButtonGrid).
+                (LocalizationManager.T("Personalization.FolderIcon"), (_, _) =>
                 {
-                    _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenNeedsWallpaper");
-                    return;
-                }
-                string snapshotPath = Path.Combine(AppPaths.AppDataFolder, "lockscreen_wallpaper.png");
-                bool captured = await WallpaperHostEngine.Instance.CaptureSnapshotAsync(snapshotPath);
-                if (IsDisposed) return;
-                if (!captured)
-                {
-                    _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCaptureFailed");
-                    return;
-                }
-                string error = string.Empty;
-                bool ok = await Task.Run(() => LockScreenEngine.TrySetLockScreenImageElevated(snapshotPath, out error));
-                if (IsDisposed) return;
-                if (ok)
-                {
-                    var settings = AppSettings.Load();
-                    settings.LockScreenFollowsWallpaper = true;
-                    settings.LockScreenSnapshotPath = snapshotPath;
-                    settings.Save();
-                    _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenSuccess");
-                }
-                else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
-                else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
-            }),
-            // ΔΙΟΡΘΩΣΗ "έβαλα άλλη οθόνη κλειδώματος και δεν μπορώ να επαναφέρω την προεπιλεγμένη":
-            // δεν υπήρχε καμία λειτουργία επαναφοράς - βλ. LockScreenEngine.ClearLockScreenRegistry.
-            (LocalizationManager.T("Personalization.ResetLockScreenImage"), async (_, _) =>
-            {
-                string error = string.Empty;
-                bool ok = await Task.Run(() => LockScreenEngine.TryResetLockScreenElevated(out error));
-                if (IsDisposed) return;
-                if (ok)
-                {
-                    var settings = AppSettings.Load();
-                    settings.LockScreenFollowsWallpaper = false;
-                    settings.Save();
-                    _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenResetSuccess");
-                }
-                else if (error == "cancelled") _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenCancelled");
-                else _statusLabel.Text = LocalizationManager.T("Personalization.LockScreenFailed");
-            }));
+                    using var folderDlg = new FolderBrowserDialog { Description = LocalizationManager.T("Personalization.FolderIcon") };
+                    if (folderDlg.ShowDialog() != DialogResult.OK) return;
+                    using var iconDlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
+                    if (iconDlg.ShowDialog(this) == DialogResult.OK)
+                    {
+                        try
+                        {
+                            IconAtlasEngine.SetFolderIcon(folderDlg.SelectedPath, iconDlg.FileName);
+                            _statusLabel.Text = LocalizationManager.T("Personalization.FolderIconAppliedStatus");
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }
+                }));
+
+                AddText(iconCard, StudioText("Folder colours — choose a local folder and any colour; restore its previous icon when needed.",
+                    "Χρώματα φακέλων — επίλεξε τοπικό φάκελο και οποιοδήποτε χρώμα· επανάφερε το προηγούμενο εικονίδιο όποτε χρειάζεται."));
+                AddButtonGrid(iconCard,
+                    (StudioText("Choose folder colour…", "Επιλογή χρώματος φακέλου…"), (_, _) =>
+                    {
+                        using var folder = new FolderBrowserDialog();
+                        if (folder.ShowDialog(this) != DialogResult.OK) return;
+                        using var picker = new ColorDialog { FullOpen = true, Color = Color.FromArgb(246, 190, 62) };
+                        if (picker.ShowDialog(this) != DialogResult.OK) return;
+                        try { IconAtlasEngine.SetFolderColor(folder.SelectedPath, picker.Color); _statusLabel.Text = StudioText("Folder colour applied", "Το χρώμα φακέλου εφαρμόστηκε"); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }),
+                    (StudioText("Restore original folder icon…", "Επαναφορά αρχικού εικονιδίου φακέλου…"), (_, _) =>
+                    {
+                        using var folder = new FolderBrowserDialog();
+                        if (folder.ShowDialog(this) != DialogResult.OK) return;
+                        try { IconAtlasEngine.SetFolderIcon(folder.SelectedPath, null); _statusLabel.Text = StudioText("Original folder icon restored", "Το αρχικό εικονίδιο επαναφέρθηκε"); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }));
+            }
 
             SetPage("Page.Personalization.Title", panel);
         }
@@ -5241,7 +5299,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var label = new Label
             {
                 AutoSize = true,
-                MaximumSize = new Size(parent is FixedWidthFlowPanel fw ? fw.FixedWidth - 4 : 780, 0),
+                MaximumSize = new Size(parent is FixedWidthFlowPanel fw ? Math.Max(1, fw.FixedWidth - 4) : 780, 0),
                 Text = text,
                 Font = parent is FixedWidthFlowPanel ? UiTheme.FontCard : UiTheme.FontBody,
                 ForeColor = UiTheme.TextSecondary,
@@ -5368,12 +5426,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     int available = parent.ClientSize.Width - parent.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth;
                     if (available < 500) return; // ordinary design-time size before the page is mounted
-                    int fit = Math.Min(width, available);
+                    int fit = Math.Min(width == 760 ? 1080 : width, available);
                     if (fit == card.FixedWidth) return;
                     card.FixedWidth = fit;
                     inner.FixedWidth = fit - card.Padding.Horizontal;
                     inner.Width = inner.FixedWidth;
                     card.Width = fit;
+                    inner.PerformLayout();
                 }
                 parent.ClientSizeChanged += FitCard;
                 card.Disposed += (_, _) => parent.ClientSizeChanged -= FitCard;

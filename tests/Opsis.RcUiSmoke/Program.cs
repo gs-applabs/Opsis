@@ -154,6 +154,22 @@ internal static class Program
                     Verify(string.Equals(currentKey.GetValue(shell) as string, key, StringComparison.Ordinal), "sidebar click selects " + key);
                     Verify(content.Controls.Count > 0 && !AllControls(content).Any(c => c.Name == "opsis-page-build-error"),
                         "sidebar page " + key + " builds without error fallback");
+                    if (key == "Personalization")
+                    {
+                        var sectionIds = new[] { "appearance", "start-taskbar", "explorer", "desktop", "shell", "wallpaper-widgets", "automation", "ecosystem", "recovery" };
+                        foreach (var id in sectionIds)
+                        {
+                            var tab = AllControls(content).OfType<Button>().Single(b => b.Name == "personalization-tab-" + id);
+                            Verify(tab.Visible && tab.Enabled, "Personalization tab available: " + id);
+                            tab.PerformClick();
+                            for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                            Verify(content.Controls.Count == 1 && content.Controls[0].AccessibleName == "Personalization: " + id &&
+                                !AllControls(content).Any(c => c.Name == "opsis-page-build-error"), "Personalization actual content: " + id);
+                            using var shot = new Bitmap(1280, 800);
+                            shell.DrawToBitmap(shot, new Rectangle(0, 0, 1280, 800));
+                            shot.Save(Path.Combine(output, "personalization-" + id + ".png"));
+                        }
+                    }
                     var controls = AllControls(content).ToArray();
                     Verify(controls.Length > 0 && controls.Any(c => c.Visible && c.Width > 0 && c.Height > 0),
                         "sidebar page " + key + " has visible usable content");
