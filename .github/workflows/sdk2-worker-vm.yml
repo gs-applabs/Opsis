@@ -41,7 +41,7 @@ jobs:
           dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll sdk2-worker-report.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $r=Get-Content sdk2-worker-report.json -Raw | ConvertFrom-Json
-          if (!$r.passed -or $r.results.Count -ne 4) { throw 'Worker evidence incomplete' }
+          if (!$r.passed -or $r.results.Count -ne 5) { throw 'Worker evidence incomplete' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
