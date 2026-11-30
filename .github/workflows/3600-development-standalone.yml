@@ -1,0 +1,141 @@
+name: OPSIS 3600 development standalone and shared UI build gates
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/3600-development-standalone.yml', 'suite/development-lock.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: gearwin-rc2
+            repo: GearWin
+            ref: 9b104ee8934afcb50951f76501771d4ae375ffcf
+            project: wpf/OptimizerWpf/OptimizerWpf.csproj
+            tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
+            exe: GearWin.exe
+            family: gearwin
+          - id: gearwin-ultra
+            repo: GearWin
+            ref: e3588ac4e52cc2c9ad924cd55a3cec8bfeea8116
+            project: wpf/OptimizerWpf/OptimizerWpf.csproj
+            tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
+            exe: GearWin.exe
+            family: gearwin
+          - id: gearwin-final
+            repo: GearWin
+            ref: 6afcab209972ea369318dff80db41ddc51b01eae
+            project: wpf/OptimizerWpf/OptimizerWpf.csproj
+            tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
+            exe: GearWin.exe
+            family: gearwin
+          - id: kombos-intro
+            repo: Kombos
+            ref: 55ca7a80fcbf6032c053891a5f5539fbc82e801c
+            project: Kombos.csproj
+            tests: Kombos.Tests/Kombos.Tests.csproj
+            exe: Kombos.exe
+            family: kombos
+          - id: crawler-final-gate
+            repo: OpsisNewsCrawler
+            ref: a967987d8c46dc3c1c0b79d523ae419cae0ca6e2
+            project: src/OpsisNewsCrawler.OpsisPlugin/OpsisNewsCrawler.OpsisPlugin.csproj
+            tests: tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj
+            exe: ''
+            family: newscrawler
+          - id: appearance
+            repo: OpsisAppearance
+            ref: a32ecc281192007f83d60bb2b1fd27ccc5f8becf
+            project: src/OpsisAppearance.Plugin/OpsisAppearancePlugin.csproj
+            tests: ''
+            exe: ''
+            family: ''
+          - id: ui-winforms
+            repo: Opsis.UI
+            ref: c6967f6f9a499eda410432c6850f9866e7ee8a02
+            project: src/Opsis.UI/Opsis.UI.csproj
+            tests: tests/Opsis.UI.Tests/Opsis.UI.Tests.csproj
+            exe: ''
+            family: ''
+          - id: ui-wpf
+            repo: Opsis.UI
+            ref: c6967f6f9a499eda410432c6850f9866e7ee8a02
+            project: src/Opsis.UI.Wpf/Opsis.UI.Wpf.csproj
+            tests: ''
+            exe: ''
+            family: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f8b8bc2e74ae5259574a6ecef57dd43b9c125f12
+          persist-credentials: false
+          path: host
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+          path: provider
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Build exact development provider and run its own tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $sha=(git -C provider rev-parse HEAD).Trim()
+          if($sha -ne '${{ matrix.ref }}'){throw 'Provider SHA mismatch'}
+          $id='${{ matrix.id }}'
+          $project=Join-Path provider '${{ matrix.project }}'
+          $tests='${{ matrix.tests }}'
+          $before=(Get-FileHash host/lib/Opsis.UI.dll).Hash
+          if($id -eq 'crawler-final-gate'){
+            if((Get-FileHash provider/libs/OpsisNewsCrawler.Plugin.Abstractions.dll).Hash -ne (Get-FileHash host/lib/OpsisNewsCrawler.Plugin.Abstractions.dll).Hash){throw 'Historical branch contract differs'}
+            Copy-Item host/lib/Opsis.UI.dll provider/libs/Opsis.UI.dll -Force
+          }
+          dotnet publish $project -c Release -o provider-output -m:1
+          if($LASTEXITCODE -ne 0){throw 'Provider build failed'}
+          if($tests){
+            dotnet test (Join-Path provider $tests) -c Release -m:1 --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/evidence" --logger 'trx;LogFileName=provider.trx'
+            if($LASTEXITCODE -ne 0){throw 'Provider tests failed'}
+          }
+          $exe='${{ matrix.exe }}'
+          $family='${{ matrix.family }}'
+          $version=$null
+          if($exe){
+            $binary=Join-Path provider-output $exe
+            if(!(Test-Path $binary)){throw 'Standalone executable missing'}
+            $version=(Get-Item $binary).VersionInfo.FileVersion
+            $catalog=Get-Content host/suite/apps.json -Raw | ConvertFrom-Json
+            $entry=$catalog.apps | Where-Object id -eq $family
+            if(!$entry -or !($entry.paths | Where-Object {$_ -like "*\$exe"})){throw 'Family executable path does not match built binary'}
+          }
+          if($id -eq 'crawler-final-gate'){
+            if([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path provider-output/OpsisNewsCrawler.OpsisPlugin.dll).Path).Version.ToString() -ne '1.0.0.0'){throw 'Historical Crawler ABI mismatch'}
+          }
+          if($id -eq 'appearance'){
+            if(!(Test-Path provider-output/OpsisAppearancePlugin.dll)){throw 'Legacy Appearance entrypoint missing'}
+            if(!(Select-String host/src/Services/PluginHost.cs -Pattern 'OpsisAppearancePlugin.dll' -SimpleMatch -Quiet)){throw 'Host exclusion missing'}
+          }
+          if($id -eq 'ui-winforms'){
+            $dll=(Resolve-Path provider-output/Opsis.UI.dll).Path
+            if([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne '0.1.0.0'){throw 'UI assembly identity changed'}
+            $version=(Get-Item $dll).VersionInfo.FileVersion
+          }
+          if((Get-FileHash host/lib/Opsis.UI.dll).Hash -ne $before){throw 'Frozen host UI changed'}
+          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='f8b8bc2e74ae5259574a6ecef57dd43b9c125f12';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-${{ matrix.id }}-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
