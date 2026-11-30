@@ -1,6 +1,16 @@
 using System.Diagnostics;
 using System.Text.Json;
 using MotionDesk.Services;
+// Subprocess deliberately exits without Stop/Dispose to prove job-handle cleanup.
+if(args.Length==4 && args[0]=="--abandon")
+{
+    string app=Path.GetFullPath(args[1]), package=Path.GetFullPath(args[2]);
+    var manifest=PluginCapabilityManifest.ReadWorker(package)!;
+    var orphan=new IsolatedPluginWorker(package,manifest,PluginTrust.HashFolder(package),app);
+    orphan.Start();
+    File.WriteAllText(args[3],orphan.WorkerPid.ToString());
+    Environment.Exit(73);
+}
 if(args.Length!=3) return 2;
 string exe=Path.GetFullPath(args[0]), fixture=Path.GetFullPath(args[1]), report=Path.GetFullPath(args[2]);
 string root=Path.Combine(Path.GetTempPath(),"opsis-worker-vm-"+Guid.NewGuid().ToString("N"));
@@ -39,6 +49,29 @@ try
             throw new Exception("Worker did not terminate in bounded time.");
         results.Add(new {mode,pid,hostPid=Environment.ProcessId,elapsedMs=clock.ElapsedMilliseconds,passed=true});
     }
+    // Parent process exits abruptly. Windows must close the worker Job Object.
+    string abandon=Path.Combine(root,"abandon"); Directory.CreateDirectory(abandon);
+    File.Copy(fixture,Path.Combine(abandon,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(abandon,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(abandon,"mode.txt"),"normal");
+    string pidFile=Path.Combine(abandon,"pid.txt");
+    var launch=new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute=false,CreateNoWindow=true };
+    if(Path.GetFileNameWithoutExtension(launch.FileName).Equals("dotnet",StringComparison.OrdinalIgnoreCase))
+        launch.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()!.Location);
+    foreach(var arg in new[]{"--abandon",exe,abandon,pidFile}) launch.ArgumentList.Add(arg);
+    using(var parent=Process.Start(launch) ?? throw new Exception("Abandon harness did not start."))
+    {
+        if(!parent.WaitForExit(20000)) { parent.Kill(true); throw new Exception("Abandon harness timeout."); }
+        if(parent.ExitCode!=73 || !File.Exists(pidFile)) throw new Exception("Abandon harness failed.");
+    }
+    int abandonedPid=int.Parse(File.ReadAllText(pidFile));
+    try
+    {
+        using var abandoned=Process.GetProcessById(abandonedPid);
+        if(!abandoned.WaitForExit(5000)) { abandoned.Kill(true); throw new Exception("Worker survived host exit."); }
+    }
+    catch(ArgumentException) { } // PID already gone
+    results.Add(new {mode="host-exit",pid=abandonedPid,passed=true});
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }
