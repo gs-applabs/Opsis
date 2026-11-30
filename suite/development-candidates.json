@@ -131,6 +131,57 @@
       "role": "full roadmap development source; reconcile with 3600",
       "visibility": "public",
       "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "media-integrated-r12-bridge",
+      "repo": "OpsisMediaSuite",
+      "branch": "integration/opsis-3600-media-r12-bridge",
+      "ref": "dbc2abb84833228e3c15baa0b3513342a8f4f262",
+      "role": "R12 development playback plus bridge fix and regression tests; PR 5 pending",
+      "visibility": "public",
+      "status": "source-integrated-not-certified"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "crawler-quality",
+      "against": "crawler-main",
+      "status": "behind",
+      "ahead": 0,
+      "behind": 8,
+      "action": "No duplicate port: main contains branch history"
+    },
+    {
+      "id": "chronikologio-current",
+      "against": "chronikologio",
+      "status": "ahead",
+      "ahead": 4,
+      "behind": 0,
+      "action": "Retest new snapshot without changing earlier evidence"
+    },
+    {
+      "id": "gearwin-final-current",
+      "against": "gearwin-final",
+      "status": "ahead",
+      "ahead": 1,
+      "behind": 0,
+      "action": "Retest new snapshot"
+    },
+    {
+      "id": "media-bridge-fix",
+      "against": "media-current",
+      "status": "diverged",
+      "ahead": 1,
+      "behind": 2,
+      "action": "Ported both files after merge-base blob check; PR 5 remains open"
+    },
+    {
+      "id": "host-unified",
+      "against": "baseline",
+      "status": "diverged",
+      "ahead": 7,
+      "behind": 18,
+      "action": "Reconcile exact source before candidate release"
     }
   ]
 }
