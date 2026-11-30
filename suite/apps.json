@@ -99,7 +99,10 @@
         ]
       },
       "pluginDll": "Chronikologio.OpsisPlugin.dll",
-      "pluginId": "chronikologio"
+      "pluginId": "chronikologio",
+      "previewPaths": [
+        "%ProgramFiles%\\Chronikologio Heritage Preview\\Chronikologio.Wpf.Preview.exe"
+      ]
     },
     {
       "id": "gearwin",
