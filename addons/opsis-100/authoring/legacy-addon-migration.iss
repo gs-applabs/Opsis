@@ -6,6 +6,7 @@ const
   ReviewKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{E69D49DB-DA75-4F7C-BF1C-5D0A7CE6B216}_is1';
   Migration142Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{60D7D5B4-3962-4A99-81AD-33A42C389043}_is1';
   Compact143Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{BB906807-CCEB-4D9A-95F3-BB01B3A081C7}_is1';
+  Compatible144Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6E4CE89E-ECD0-49A7-AFC2-DA53EB271E24}_is1';
   AttrReparsePoint = $400;
   InvalidAttributes = $FFFFFFFF;
 
@@ -72,6 +73,10 @@ begin
 #ifdef CompatibleMigration
     or KnownKey(Compact143Key,Target,'wallpapers\packs\opsis-compact-migration-installer','64')
     or KnownKey(Compact143Key,Target,'wallpapers\packs\opsis-compact-migration-installer','32')
+#ifdef ChristmasMigration
+    or KnownKey(Compatible144Key,Target,'wallpapers\packs\opsis-compatible-migration-installer','64')
+    or KnownKey(Compatible144Key,Target,'wallpapers\packs\opsis-compatible-migration-installer','32')
+#endif
 #endif
 #endif
     ;
@@ -101,8 +106,19 @@ begin
   else if DirExists(B+'wallpapers\packs\opsis-compact-migration-installer') then
     Result := 'This compact migration-capable add-on is already installed.'
 #else
+#ifdef ChristmasMigration
+  else if Linked(B+'wallpapers\packs\opsis-compatible-migration-installer') or Linked(B+'wallpapers\packs\opsis-christmas-migration-installer') then
+    Result := 'A linked add-on directory was detected.'
+  else if DirExists(B+'wallpapers\packs\opsis-christmas-migration-installer') then
+    Result := 'This Christmas add-on is already installed.'
+  else if DirExists(B+'wallpapers\packs\opsis-compatible-migration-installer') and not
+    (KnownKey(Compatible144Key,Target,'wallpapers\packs\opsis-compatible-migration-installer','64') or
+     KnownKey(Compatible144Key,Target,'wallpapers\packs\opsis-compatible-migration-installer','32')) then
+    Result := 'Previous compatible add-on has no recognized registration.'
+#else
   else if Linked(B+'wallpapers\packs\opsis-compatible-migration-installer') or DirExists(B+'wallpapers\packs\opsis-compatible-migration-installer') then
     Result := 'This compatible add-on is already installed.'
+#endif
   else if DirExists(B+'wallpapers\packs\opsis-compact-migration-installer') and not
     (KnownKey(Compact143Key,Target,'wallpapers\packs\opsis-compact-migration-installer','64') or
      KnownKey(Compact143Key,Target,'wallpapers\packs\opsis-compact-migration-installer','32')) then
@@ -203,6 +219,10 @@ begin
 #ifdef CompatibleMigration
     and SaveRegistration(Compact143Key,'wallpapers\packs\opsis-compact-migration-installer','64')
     and SaveRegistration(Compact143Key,'wallpapers\packs\opsis-compact-migration-installer','32')
+#ifdef ChristmasMigration
+    and SaveRegistration(Compatible144Key,'wallpapers\packs\opsis-compatible-migration-installer','64')
+    and SaveRegistration(Compatible144Key,'wallpapers\packs\opsis-compatible-migration-installer','32')
+#endif
 #endif
 #endif
     ) then begin
@@ -216,6 +236,9 @@ begin
     and MoveOwned('wallpapers\packs\opsis-migration-installer','opsis-migration-installer')
 #ifdef CompatibleMigration
     and MoveOwned('wallpapers\packs\opsis-compact-migration-installer','opsis-compact-migration-installer')
+#ifdef ChristmasMigration
+    and MoveOwned('wallpapers\packs\opsis-compatible-migration-installer','opsis-compatible-migration-installer')
+#endif
 #endif
 #endif
     and MoveOwned('widgets\wallpaper\scenes\europe-preview','europe-preview')) then begin
