@@ -441,6 +441,13 @@ try
     File.WriteAllBytes(generatedIconPath,folderIco);
     ShellAssetPack.ValidateLocalAsset(generatedIconPath,false);
     Check(true,"Generated folder ICO passes shared icon validation");
+    var trayDigest=ShellAssetPack.StoreTrayIcon(generatedIconPath);
+    using(var trayIcon=ShellAssetPack.ReadTrayIcon(trayDigest))
+        Check(trayIcon.Width>0 && trayIcon.Height>0,"Tray icon uses shared content-addressed asset store");
+    Check(MotionDesk.Widgets.TrayApplicationContext.ValidTrayStyle("Custom:"+trayDigest) &&
+        !MotionDesk.Widgets.TrayApplicationContext.ValidTrayStyle("Custom:../icon.ico") &&
+        MotionDesk.Widgets.TrayApplicationContext.ValidTrayStyle("Warning"),"Tray styles whitelist and digest validation");
+
     // Real 16x16 32-bit DIB cursor, including the AND mask; no system registry changes.
     var cursorFixture = new byte[22+40+16*16*4+16*4];
     var cursorSpan = cursorFixture.AsSpan();
