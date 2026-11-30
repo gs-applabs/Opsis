@@ -43,17 +43,34 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release 2>&1 | Tee-Object -FilePath recovery-results/experience.txt
           if ($LASTEXITCODE -ne 0) { throw 'Experience smoke failed' }
-      - name: Execute real container host on disposable data
+      - name: Execute native Containers functional and resource diagnostics
         if: ${{ always() && steps.publish.outcome == 'success' }}
         shell: pwsh
         run: |
-          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'opsis-container-isolated'
           $env:OPSIS_E2E = '1'
-          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA | Out-Null
-          $report = (Resolve-Path recovery-results).Path
-          $p = Start-Process (Resolve-Path publish/Opsis.exe).Path -ArgumentList '--test-container-host',('"' + $report + '"') -PassThru
-          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Container host timed out' }
-          if ($p.ExitCode -ne 0) { throw "Container host exited $($p.ExitCode)" }
+          $exe = (Resolve-Path publish/Opsis.exe).Path
+          $root = (Resolve-Path recovery-results).Path
+          $failed = [System.Collections.Generic.List[string]]::new()
+          foreach ($case in @('host','window','dnd','zorder','budget','shell')) {
+            $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP "opsis-container-$case"
+            $report = Join-Path $root $case
+            New-Item -ItemType Directory -Force $env:OPSIS_APPDATA,$report | Out-Null
+            $arguments = @("--test-container-$case",('"' + $report + '"'))
+            if ($case -eq 'budget') { $arguments += '12' }
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(180000)) {
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              $failed.Add("$case timeout")
+            } elseif ($p.ExitCode -ne 0) {
+              $failed.Add("$case exit $($p.ExitCode)")
+            }
+            $result = Join-Path $report "container-$case.txt"
+            if (!(Test-Path -LiteralPath $result)) { $failed.Add("$case missing report"); continue }
+            Write-Host "=== $case ==="
+            Get-Content -LiteralPath $result | Write-Host
+            if (Select-String -LiteralPath $result -Pattern '^SKIPPED|^FAIL|^EXCEPTION' -Quiet) { $failed.Add("$case report not passed") }
+          }
+          if ($failed.Count -gt 0) { throw ($failed -join '; ') }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
