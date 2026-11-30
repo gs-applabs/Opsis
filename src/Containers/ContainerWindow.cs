@@ -729,7 +729,13 @@ namespace MotionDesk.Containers
             {
                 if (!IsCollapsed) _scroll = new ContainerItemLayout(target.Size, Metrics, UsesRows).ClampScroll(_scroll, Items.Count);
                 // The native call applies the size and the new pixels in the same update.
-                if (!PresentFrame(target)) Dirty();
+                if (PresentFrame(target))
+                {
+                    // UpdateLayeredWindow changes the HWND rectangle directly. WinForms
+                    // may retain stale managed dimensions when no size message is delivered.
+                    UpdateBounds();
+                }
+                else Dirty();
             }
             if (Bounds != target) Bounds = target;
             _pane?.Sync();
@@ -885,7 +891,12 @@ namespace MotionDesk.Containers
 
         private void LayoutHeight()
         {
-            if (_expandedBounds.IsEmpty) return;
+            // Standalone windows and initial layout must also have an expanded anchor.
+            if (_expandedBounds.IsEmpty)
+            {
+                _expandedBounds = Bounds;
+                if (_expandedBounds.IsEmpty) return;
+            }
             var area = Screen.FromRectangle(_expandedBounds).WorkingArea;
             var expanded = _expandedBounds;
             if (AutoHeightOf(Model) && Model.Kind != ContainerKind.Note)
@@ -975,6 +986,7 @@ namespace MotionDesk.Containers
 
         public void ToggleRollUp()
         {
+            if (_expandedBounds.IsEmpty) _expandedBounds = Bounds;
             if (Model.Appearance.HoverRollUp)
             {
                 _autoCollapsed = !IsCollapsed;
