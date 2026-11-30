@@ -1,0 +1,116 @@
+name: OPSIS 3600 R2 standalone family install and detection
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/3600-standalone-family.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: gearwin
+            exe: GearWin.exe
+            folder: GearWin - Complete PC Care
+          - id: kombos
+            exe: Kombos.exe
+            folder: Kombos
+          - id: mediasuite
+            exe: Opsis Media Suite.exe
+            folder: Opsis Media Suite
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f8b8bc2e74ae5259574a6ecef57dd43b9c125f12
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build exact host and verify released standalone installer
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          if($LASTEXITCODE -ne 0){throw 'Host build failed'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Incorrect host version'}
+          $lock=Get-Content suite/ecosystem-lock.json -Raw | ConvertFrom-Json
+          $provider=$lock.providers | Where-Object id -eq '${{ matrix.id }}'
+          $asset=$provider.assets | Where-Object name -like '*.exe' | Select-Object -First 1
+          $url="https://github.com/gs-applabs/$($provider.repo)/releases/download/$($provider.tag)/$($asset.name)"
+          Invoke-WebRequest $url -OutFile standalone.exe
+          if((Get-FileHash standalone.exe).Hash.ToLowerInvariant() -ne $asset.sha256){throw 'Released installer hash mismatch'}
+      - name: Install without optional auto-start tasks, verify real FamilyApp detection and uninstall
+        run: |
+          $e=(Resolve-Path evidence).Path
+          $id='${{ matrix.id }}'
+          $name='${{ matrix.exe }}'
+          $root=Join-Path $env:ProgramFiles '${{ matrix.folder }}'
+          if(Test-Path $root){throw 'Disposable VM unexpectedly contains target app'}
+          $hostRoot=(Resolve-Path publish).Path
+          function Scan {
+            $m=@{}
+            Get-ChildItem $hostRoot -Recurse -File | ForEach-Object {$m[[IO.Path]::GetRelativePath($hostRoot,$_.FullName)]=(Get-FileHash -LiteralPath $_.FullName).Hash}
+            return $m
+          }
+          function Setup($exe,$arguments,$label){
+            $p=Start-Process -FilePath $exe -ArgumentList ($arguments+' /LOG="'+(Join-Path $e ($label+'.log'))+'"') -PassThru
+            if(!$p.WaitForExit(240000)){taskkill /PID $p.Id /T /F | Out-Host; throw "Timeout: $label"}
+            $p.Refresh(); if($p.ExitCode -ne 0){throw "$label exit $($p.ExitCode)"}
+          }
+          New-Item -ItemType Directory -Force probe | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>
+          '@ | Set-Content probe/Probe.csproj
+          @'
+          using System.Reflection;
+          using System.Runtime.Loader;
+          using System.Collections;
+          string root=Path.GetFullPath(args[0]);
+          AssemblyLoadContext.Default.Resolving+=(_,n)=>{string p=Path.Combine(root,n.Name+".dll");return File.Exists(p)?AssemblyLoadContext.Default.LoadFromAssemblyPath(p):null;};
+          var asm=AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(root,"Opsis.dll"));
+          var t=asm.GetType("MotionDesk.Widgets.FamilyApp",true)!;
+          var apps=((IEnumerable)t.GetMethod("Parse")!.Invoke(null,new object[]{File.ReadAllText(Path.Combine(root,"suite","apps.json")),"en"})!).Cast<object>();
+          var app=apps.Single(x=>(string)t.GetProperty("Id")!.GetValue(x)! == args[1]);
+          var path=(string?)t.GetProperty("InstalledPath")!.GetValue(app);
+          if(args[2]=="absent"){
+            if(path!=null)throw new Exception("Unexpected installed path "+path);
+          }else if(path==null||!Path.GetFullPath(path).Equals(Path.GetFullPath(args[2]),StringComparison.OrdinalIgnoreCase)){
+            throw new Exception("Actual FamilyApp detection mismatch: "+path);
+          }
+          Console.WriteLine("PASS "+args[1]+" installed path="+(path??"(none)"));
+          '@ | Set-Content probe/Program.cs
+          function Detect($expect){
+            dotnet run --project probe/Probe.csproj -c Release -- $hostRoot $id $expect
+            if($LASTEXITCODE -ne 0){throw 'FamilyApp detection failed'}
+          }
+          $before=Scan
+          Detect 'absent'
+          $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /TASKS="" /MERGETASKS="!desktopicon,!startwithwindows,!startupicon,!assoc,!assocvideo" /RELAUNCH=0 /DIR="'+$root+'"'
+          Setup (Resolve-Path standalone.exe).Path $args 'install'
+          $exe=Join-Path $root $name
+          if(!(Test-Path $exe)){throw 'Installed executable missing'}
+          Detect $exe
+          if(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($name)) -ErrorAction SilentlyContinue){throw 'Unexpected application auto-start'}
+          $un=@(Get-ChildItem $root -Filter 'unins*.exe' -File)
+          if($un.Count -ne 1){throw 'Expected one standalone uninstaller'}
+          Setup $un[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'uninstall'
+          $deadline=[DateTime]::UtcNow.AddSeconds(35)
+          while((Test-Path $exe) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 500}
+          Detect 'absent'
+          $after=Scan
+          if($before.Count -ne $after.Count){throw 'Host file count changed'}
+          foreach($key in $before.Keys){if(!$after.ContainsKey($key) -or $before[$key] -ne $after[$key]){throw "Host changed: $key"}}
+          [pscustomobject]@{host='3.0.0.3600';id=$id;install='pass';detection='pass';noAutoStart='pass';uninstall='pass';hostFiles='unchanged';applicationFunctionalLaunch='not tested'} | ConvertTo-Json | Set-Content evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standalone-3600-${{ matrix.id }}-evidence
+          path: evidence/
+          retention-days: 90
