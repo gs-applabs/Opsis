@@ -187,9 +187,10 @@ public sealed class OpsisExplorerStudioForm : Form
                     cancelRestore.Enabled = true;
                     try
                     {
-                        int opened = await Task.Run(() => ExplorerSessionStore.Restore(selected, restoreCancellation.Token));
+                        var result = await Task.Run(() => ExplorerSessionStore.RestoreDetailed(selected, restoreCancellation.Token));
                         if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
-                            MessageBox.Show(dialog, opened + " folders requested." + (restoreCancellation.IsCancellationRequested ? " Cancelled." : ""));
+                            MessageBox.Show(dialog, $"Requested / Αιτήματα: {result.Opened}\nSkipped / Παραλείφθηκαν: {result.Skipped}\nFailed / Απέτυχαν: {result.Failed}\nRemaining / Απομένουν: {result.Remaining}" +
+                                (result.Interrupted ? "\nInterrupted / Διακόπηκε." : ""), "Opsis");
                     }
                     finally
                     {
