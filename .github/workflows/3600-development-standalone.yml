@@ -16,21 +16,21 @@ jobs:
         include:
           - id: gearwin-rc2
             repo: GearWin
-            ref: 9b104ee8934afcb50951f76501771d4ae375ffcf
+            ref: 5e2af8942905da88473b214fd2295c3a6de8889c
             project: wpf/OptimizerWpf/OptimizerWpf.csproj
             tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
             exe: GearWin.exe
             family: gearwin
           - id: gearwin-ultra
             repo: GearWin
-            ref: e3588ac4e52cc2c9ad924cd55a3cec8bfeea8116
+            ref: c1f84ad9978be233da2a6e3a3229fadc88a63c76
             project: wpf/OptimizerWpf/OptimizerWpf.csproj
             tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
             exe: GearWin.exe
             family: gearwin
           - id: gearwin-final
             repo: GearWin
-            ref: c7e7f26ca2b6fdff133b3b0d62c12d864a44545f
+            ref: 4d940b055bf82147f9e2b20768bb247f3f89b66d
             project: wpf/OptimizerWpf/OptimizerWpf.csproj
             tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
             exe: GearWin.exe
@@ -73,13 +73,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f8b8bc2e74ae5259574a6ecef57dd43b9c125f12
+          ref: e862f5e56aeb2493d1b7b5806d97cce543dc32a3
           persist-credentials: false
           path: host
+      - name: Require authorized read-only access for private shared UI
+        if: matrix.repo == 'Opsis.UI'
+        shell: pwsh
+        env:
+          UI_TOKEN: ${{ secrets.OPSIS_UI_READ_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UI_TOKEN)) {
+            throw 'BLOCKED: configure repository-scoped read-only OPSIS_UI_READ_TOKEN; no private source checkout attempted'
+          }
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/${{ matrix.repo }}
           ref: ${{ matrix.ref }}
+          token: ${{ matrix.repo == 'Opsis.UI' && secrets.OPSIS_UI_READ_TOKEN || github.token }}
           persist-credentials: false
           path: provider
       - uses: actions/setup-dotnet@v4
@@ -131,7 +141,7 @@ jobs:
             $version=(Get-Item $dll).VersionInfo.FileVersion
           }
           if((Get-FileHash host/lib/Opsis.UI.dll).Hash -ne $before){throw 'Frozen host UI changed'}
-          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='f8b8bc2e74ae5259574a6ecef57dd43b9c125f12';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='e862f5e56aeb2493d1b7b5806d97cce543dc32a3';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
