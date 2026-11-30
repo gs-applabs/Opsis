@@ -13,6 +13,13 @@ void Check(bool condition, string description)
 }
 try
 {
+    Check(!MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,false,false) &&
+        !MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,true,false) &&
+        !MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,false,true),
+        "Container organization does not poll without smart folders or explicitly enabled continuous rules");
+    Check(MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(true,false,false) &&
+        MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,true,true),
+        "Container organization polls when smart folders or continuous file rules need it");
     var startBefore = new Dictionary<string,int?> { ["layout"]=null, ["pins"]=0 };
     var startChanges = new Dictionary<string,int?> { ["layout"]=1, ["pins"]=1 };
     var startState = new Dictionary<string,int?>(startBefore);
