@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U01 reconcile SDK2 and Containers/Shell (two overlapping paths from common ancestor); U02 recover RC3 16 findings and Spectrum authoring; preserve pending CI and release freeze.",
+    "required_next": "U02 recover RC3 16 findings and Spectrum authoring; inspect integrated SDK2 CI and repair actual regressions only. U01 merged, runtime acceptance pending.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -74,7 +74,148 @@
         "tests/integration/check_baseline_and_release.py"
       ],
       "reason": "Retire competing active plans, keep stable entrypoints and historical checksums."
-    }
+    },
+    "per_pass_reporting": "Report current weighted overall percent and delta, canonical G group status, implementation vs prior branch vs exact-SHA certification, actual remaining functions, controls/settings (confirmed missing vs existing QA vs proposed UI), design/UX changes, assets, installer, blockers, commit and next gap. No unverified control absence claims; inspect UI callers before marking missing.",
+    "detailed_remaining_register": [
+      {
+        "id": "G01",
+        "existing": "Existing folder color, IconAtlas, CUR/ANI, 17 cursor roles",
+        "remaining": "Native refresh/decode/rollback and pack application QA; retain existing selectors, preview, reset; do not make a new pack engine.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G02",
+        "existing": "Existing contrast/F1/disabled reasons",
+        "remaining": "Extend incomplete per-control F1, disabled reason, caption/text colors, localization; verify exact coverage before adding controls; consistent alignment and accessible focus.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G03",
+        "existing": "Existing presentation privacy and file path confirmation",
+        "remaining": "Audit privacy for all media, plugin, notification paths; reuse existing privacy controls, explicit scopes, no private-content leakage.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G04",
+        "existing": "Existing publisher/signature inspection",
+        "remaining": "Separate installer publisher/signature display still requires confirmation; no duplicate inspector; clear unknown/unverified labels.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G05",
+        "existing": "Existing diagnostics and shared snapshot",
+        "remaining": "Per-feature CPU, RDP freeze, three actual weather previews, portrait density, keyboard zone and external-window preview; proposed settings for missing behaviors only after owner inspection; clear preview/apply/undo.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G06",
+        "existing": "Existing Vista/grid/list DeskFlip",
+        "remaining": "Opt-in Alt+Tab release behavior, native fallback; confirm shortcut setting and conflict handling; preserve existing style selector.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G07",
+        "existing": "Existing 21 session admission flags, reduced startup",
+        "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G08",
+        "existing": "Native Host, tabs/notes/portals, auto-hide, roll-up, drag/drop, profiles, snapshots, dual migration passed prior CI",
+        "remaining": "Finish installed old executable cleanup, settings conversion, spacers, persistent write recovery, stress and parity; audit context menus, title frame, search, backup/restore and toggle availability; do not duplicate already existing buttons.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G09",
+        "existing": "Existing companion Start/Taskbar/DeskStrip, hover/DWM, four sides, floating/segmented/dynamic, pins, Explorer sessions",
+        "remaining": "Taskbar calendar, third-party tray scope, per-app grouping, tab group/order restore; inspect actual UI before adding controls; existing Start/Taskbar style selectors and Explorer named sessions retained.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G10",
+        "existing": "Existing safe Rainmeter String import and Windhawk scan",
+        "remaining": "Image/font/meters/measures/math, layouts, equivalence per mod; reuse import, preview and supported/unsupported report, no external prerequisite or arbitrary scripts.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G11",
+        "existing": "SDK2 integrated; existing provider trust/update and About feed preview",
+        "remaining": "Dependency DAG/cycle/version-range, SDK docs/validator, sibling development versions, calendar/news ownership; verify actual permissions/health/feed controls; no duplicate provider widgets.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G12",
+        "existing": "Existing GSMTC, capture, AutomationStudio and palette",
+        "remaining": "Unified Now Playing broker, DSP/codec benchmarks, general automation undo and command registry; reuse playback and automation editor, add only actual missing controls; avoid conflicting overlays.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G13",
+        "existing": "Existing Opsis.UI/Glass/appearance",
+        "remaining": "Recover RC3 16 findings; audit theme switch beside search, button captions centered, workspace width, sidebar rendering, gallery/receipt, dropdown, splash/notes, installer artwork; no claims of missing exact control until current UI inspected.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G14",
+        "existing": "Existing Windows compatibility guard, restore points and rollback",
+        "remaining": "Dependency/provenance/security review, crash-safe rollback, signing if feasible; clear approval, backup/recovery, actual result status.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G15",
+        "existing": "Existing screensaver .scr /s /c /p",
+        "remaining": "Validate preview, select/apply, restore and installer behavior; preserve existing controls; only fix real defects.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G16",
+        "existing": "Companion surfaces and registry preference transactions exist",
+        "remaining": "Real native Windows Start/Taskbar, advanced Explorer command bar/tabs, notification/quick settings/volume, Spotlight. Do not equate companion UI with native replacement. Exact controls depend on supported capability; mark unavailable/preview-only; no unsupported injection.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G17",
+        "existing": "Existing Gallery import and visual widget designer",
+        "remaining": "Reopen saved custom widgets on restart, additional sources, secure online marketplace/package management; reuse Gallery controls and preview, confirm trust/update/rollback actions; no duplicate importer.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G18",
+        "existing": "SDK2 headless worker, authenticated bounded IPC, cancellation, lifecycle, host events, return feeds, prior two-VM proof",
+        "remaining": "Validate merged worker and real provider round trip; actual OS-enforced per-capability isolation, crash/hang/abrupt-exit and revocation tests; retain existing approval/disable/health controls and About feed preview, no parallel plugin host.",
+        "ui_status": "Source/roadmap-derived; verify actual settings and user-facing state before adding any control."
+      },
+      {
+        "id": "G19",
+        "existing": "Existing photo-first Athens and weather effects, white labels",
+        "remaining": "Actual live triptych, RDP frame, occlusion and HDR/GPU quality; maintain day/night/weather controls; no lit Acropolis, no collage.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G20",
+        "existing": "145 Greek image references, prior add-on catalogue and authoring",
+        "remaining": "Recover actual original pack, verify 200 static and Europe/Rome only missing approved assets; distinct IDs, Gallery categories/preview/installer, WEBM 1080p60 where applicable.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G21",
+        "existing": "R4 intro 9 rendered variants, R5 scripts in PR22",
+        "remaining": "Recover exact R5/R6, correct logo on Christmas Spectrum, seasonal loops, approved Water Ripples/Steel Oval Rails; installer playback and audio; no unapproved replacements.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G22",
+        "existing": "Prior CI results on component SHAs",
+        "remaining": "All exposed controls, 14 locales, screen-reader/keyboard, DPI/mixed monitors, visual, 24h soak and exact merged SHA; no fictional test evidence.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      },
+      {
+        "id": "G23",
+        "existing": "Existing Inno installer and previous upgrade tests",
+        "remaining": "Unify version metadata, clean install/upgrade/uninstall/rollback, legacy executable removal, intro, add-on, Help/History/MIT; verify actual assets/hashes; release gate stays blocked.",
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+      }
+    ]
   },
   "feature_audit": {
     "version": "R79",
@@ -1967,7 +2108,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 31.6,
+        "weighted_points": 31.95,
         "maximum": 52,
         "estimated_percent": 61,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2032,8 +2173,8 @@
             "id": "G08",
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
-            "estimated_fraction": 0.85,
-            "remaining_gap_and_evidence": "Previous recovery/host/drag/drop/auto-hide/roll-up/shell tests PASS on both runners; dual legacy import PASS on 9806016; latest writer retirement 47bd39d pending. Remaining: installed legacy executable cleanup, full settings mapping, persistent disk failure, spacers, long-run/parity.",
+            "estimated_fraction": 0.9,
+            "remaining_gap_and_evidence": "Both Windows runners and plugin compatibility passed cleanup SHA 47bd39d. Installed legacy executable cleanup, all settings mapping, spacers, persistent disk failure and long-run remain.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2056,8 +2197,8 @@
             "id": "G11",
             "aliases": "B08; SDK1/3/4; C10/C11; 100:97",
             "weight": 2,
-            "estimated_fraction": 0.75,
-            "remaining_gap_and_evidence": "Reuse SDK2 PR25–30 and existing compatible Crawler/Chronikologio/Media bridge; actual newer host round trip PASS separately. Finish dependency graph/cycles, SDK docs/validator, sibling versions and integration.",
+            "estimated_fraction": 0.8,
+            "remaining_gap_and_evidence": "SDK2 PR30 merged in this tree; host feeds and prior compatibility PASS at SDK-only SHA. Integrated VM and sibling versions pending; DAG/cycles and developer kit remain.",
             "ownership_boundary": "G11 SDK contracts/provider routing; G18 worker/security transport."
           },
           {
@@ -2112,8 +2253,8 @@
             "id": "G18",
             "aliases": "SDK2; B08; X13",
             "weight": 3,
-            "estimated_fraction": 0.8,
-            "remaining_gap_and_evidence": "PR30 head c1a266b tested SDK2 worker scenarios and compatible providers on separate branch; integrate after path-level overlap review. OS-enforced capability sandbox, full worker lifecycle/security and installer remain.",
+            "estimated_fraction": 0.85,
+            "remaining_gap_and_evidence": "SDK2 isolated worker and bounded authenticated IPC merged from c1a266b; prior 9-scenario two-VM evidence retained. Integrated VM, OS capability enforcement and installer remain.",
             "ownership_boundary": "G18 owns worker isolation, IPC, event transport; G11 API and provider contracts."
           },
           {
@@ -2167,13 +2308,23 @@
         "latest_cleanup": {
           "sha": "47bd39d756cd1d854d0bd2737d33fa7f51ecb513",
           "run": 46424506534,
-          "status": "in_progress"
+          "status": "success",
+          "plugin_run": 46424506479
         },
         "sdk2": {
           "sha": "c1a266b71d271dc3f3de107c9c6708526598d259",
           "worker_run": 46405548394,
           "compatibility_run": 46405548452,
-          "conclusion": "both worker VM jobs and both provider jobs PASS; installer skipped; not integrated"
+          "conclusion": "both worker VM jobs and both provider jobs PASS; installer skipped; not integrated",
+          "integration": {
+            "parents": [
+              "9d37ee11b3637d11914031617cc5f49a6fe8097d",
+              "c1a266b71d271dc3f3de107c9c6708526598d259"
+            ],
+            "common_ancestor": "875ebf2c219afb5ac96cdb808bbc604acd46746a",
+            "method": "Exact incoming nonoverlapping code blobs; union csproj and workflow; SDK2 documents archived, sole canonical pointer retained; no frozen branch modification.",
+            "pending": "integrated Windows and installer evidence"
+          }
         },
         "merge_inventory": {
           "common_ancestor": "875ebf2c219afb5ac96cdb808bbc604acd46746a",
@@ -5013,6 +5164,33 @@
       "blob_sha": "4374b0a603df50f52566cf5311286e0fc5a174d7",
       "source_commit": "8157d2aa6af9eb9e1e427dbc68fe4877254ad931",
       "original_text": "# OPSIS Desktop Customization — ενεργός κλάδος 3.0.0.3200 RC\n\nΗ επίσημη έκδοση παραμένει 2.8.0.2510. Το παρόν είναι πραγματικός κλάδος GitHub ανάπτυξης, όχι ανακατασκευασμένο R10 snapshot. Το ακόλουθο παλαιό ιστορικό παραμένει για τεκμηρίωση, αλλά δεν καθορίζει το τρέχον build ή την κατάσταση δοκιμών.\n\n- Πρώτη πηγή: docs/OPSIS-P0-P1-UNIFIED-CAPABILITIES.md και release/3.0.0.3200-readiness.json.\n- Ελέγξτε το ακριβές commit του SOURCE-MANIFEST.json εάν χρησιμοποιείτε το source-only ZIP.\n- Build RC: dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -p:OpsisAppVersion=3.0.0.3200.\n- Δοκιμές: tests/Opsis.ShellSmoke, tests/Opsis.ExperienceSmoke, tests/Opsis.RcUiSmoke, tests/weather-spatial, tests/integration/check_baseline_and_release.py.\n- Τα αρχεία εικόνων/βίντεο wallpaper μπορούν να λείπουν από το source-only πακέτο· αποκαταστήστε τα από το ίδιο commit πριν από rendering tests ή παραγωγή installer. Τα scripts και manifests παραμένουν.\n- Μην κάνετε merge/release ή αλλαγή Version.props πριν ολοκληρωθούν όλοι οι υποχρεωτικοί έλεγχοι. Το GitHub PR #16 είναι η πραγματική βάση. Παλαιότερες δηλώσεις για μη διαθέσιμη μεταγλώττιση δεν ισχύουν για τα νεότερα επιτυχή CI runs, όμως δεν πιστοποιούν πραγματικό Windows 11 desktop.\n\n## Ιστορική αναφορά R10 (όχι ενεργές οδηγίες)\n\n# OPSIS 2.8.0.2500 — Οδηγός παράδοσης προς Claude Code\n\n## Τι περιλαμβάνει το πακέτο\n- **Ολόκληρος ο πηγαίος κώδικας R10** από το παρεχόμενο ZIP, χωρίς τροποποιήσεις από αυτή τη διαδικασία παράδοσης, μαζί με assets ελληνικών τοπίων, JS/HTML, μεταφράσεις, βιβλιοθήκες `lib`, installer scripts και υπάρχοντα QA artifacts.\n- **Ανακατασκευασμένο τοπικό Git ιστορικό** 11 διαδοχικών snapshots: `BASE-2402`, `BASE-2403`, `R2`, `R3`, `R4`, `R5`, `R6`, `R7`, `R8`, `R9`, `R10`. Δεν είναι πρωτογενές Git history, δεν αντικαθιστά το GitHub.\n- `CLAUDE.md`: οδηγίες που διαβάζει αυτόματα το Claude Code.\n- `CLAUDE_CODE_HANDOFF/TASKS-AND-ACCEPTANCE-EL.md`: συγκεκριμένες εργασίες, κριτήρια και προτεραιότητες.\n- `CLAUDE_CODE_HANDOFF/QA-WINDOWS-RUNBOOK-EL.md`: ακριβής ακολουθία build/tests/installer/compatibility.\n- `CLAUDE_CODE_HANDOFF/HISTORY/reconstructed-revisions.json`: αρχεία, SHA-256 αρχικών ZIP, αλλαγές ανά στάδιο.\n- `CLAUDE_CODE_HANDOFF/STATUS-100.csv`: όλα τα 100 σημεία σε δομημένη μορφή.\n- `CLAUDE_CODE_HANDOFF/SOURCE-INVENTORY-SHA256.csv`: κατάλογος και hash κάθε αρχικού αρχείου R10.\n- Αρχικές εκδοτικές/τεχνικές αναφορές στο root (`ROADMAP-100-EL.md`, `R4-...`, `R5-...`, `R6-...` έως `R10-...`, `QA/*`).\n\n## Πραγματική κατάσταση\n**R10 = checkpoint πηγαίου κώδικα / όχι πιστοποιημένη έκδοση.** Στην τελευταία καταγραφή: 73 νέες υλοποιήσεις στον source, 17 παλαιότερες, 7 μερικά σημεία (#12, #17, #20, #24, #32, #40, #97) και 3 υποχρεωτικές Windows επικυρώσεις (#92, #93, #99). Αυτοί οι αριθμοί προέρχονται από το source tracker και **δεν αποτελούν ανεξάρτητη επιβεβαίωση**.\n\nΤο αρχείο `QA/node-test-r10.txt` καταγράφει 39/39 Node tests επιτυχή σε προηγούμενη εκτέλεση. Δεν υπάρχει αποδεικτικό επιτυχούς `dotnet build/publish` της ίδιας βάσης, Windows UI E2E ή τελικού Inno Setup 7 installer. Στο προηγούμενο Linux περιβάλλον τα `dotnet` και `ISCC.exe` έλειπαν. **Μην αναγάγετε αυτά τα αποτελέσματα σε Windows certification.**\n\n## Πώς να ξεκινήσει ο Claude Code\n1. Αποσυμπίεσε όλο το ZIP σε φάκελο με σύντομη διαδρομή, π.χ. `C:\\src\\Opsis280Review` (με εμφανή τα κρυφά `.git`). Άνοιξε αυτόν τον φάκελο με Claude Code.\n2. Δώσε στον Claude το κείμενο του `PROMPT-FOR-CLAUDE-CODE-EL.md`. Το `CLAUDE.md` και οι υπόλοιπες αναφορές θα είναι ήδη διαθέσιμα.\n3. Εκτέλεσε `git log --oneline`, `git status`, `git diff` για ανασκόπηση. **Μη θεωρείς τους reconstructed commits επίσημους**.\n4. Ξεκίνα με πραγματικό Windows compile/restore και triage πιθανών compile errors. Ολοκλήρωσε τις 7 μερικές υλοποιήσεις και τις 3 επιβεβαιώσεις.\n5. Έλεγξε τα plugins από τα πραγματικά GitHub repos, όχι μόνο τα προπακεταρισμένα DLL.\n6. Πριν από οποιοδήποτε release, τρέξε εγκατάσταση/αναβάθμιση/απεγκατάσταση σε καθαρό Windows 11 VM, ελέγχους ασφαλείας και πολυοθονικών καταστάσεων, και υπέβαλε τεκμηριωμένο αποτέλεσμα.\n\n## Προσοχή στα εξαρτώμενα έργα\nCrawler: `gs-applabs/OpsisNewsCrawler`; Χρονικολόγιο: `gs-applabs/san-shmera`; Opsis.UI: ιδιωτικό `gs-applabs/Opsis.UI`; Media Suite: `gs-applabs/OpsisMediaSuite`; Appearance: `gs-applabs/OpsisAppearance`. Χρειάζεται πρόσβαση GitHub για ολοκληρωμένες δοκιμές σε καθένα τους.\n\n## Ακρίβεια ιστορικού\nΤο τοπικό Git αναδημιουργήθηκε με ανάγνωση 11 πλήρων ZIP checkpoints. Δεν υπάρχει απόδειξη αρχικών commit IDs, αρχικών author timestamps ή ότι κάποια εργασία πέρασε τεστ κατά τον χρόνο υλοποίησης. Δεν έχει γίνει αναβάθμιση του επίσημου αποθετηρίου από την παρούσα συσκευασία.\n"
+    }
+  },
+  "sdk2_integration_evidence": {
+    "docs/SDK2-ASYNC-IPC-CANDIDATE.md": {
+      "source_commit": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "blob_sha": "9932c0d3f0df2970c4d8cfc25da62fd1aa1d3e13",
+      "original_text": "# SDK2 asynchronous IPC candidate — 2026-11-30\n\nBase: 79f5b14aad69560922137957686358ff127f6c69 (PR 26).\nVerified prior evidence: Windows 2022 and 2025 five-scenario worker jobs 141782585635 and 141782585102 both passed (run 46399679218); Crawler/Chronikologio and Media Suite compatibility both passed (run 46399679344). Full host regression for earlier 08c25d4 passed on both Windows VMs in run 46398888439. Installer and prior isolation jobs remain separately gated.\n\nG11/G05/G18: lifecycle IPC now has an asynchronous FIFO command chain with up to 8 admitted requests (including active), explicit overflow errors for task callers, expiry for stale requests, session generation invalidation at stop, async pipe read/write, and automatic release of exited worker resources. Legacy void command adapter returns without waiting and logs asynchronous errors; direct SDK2 task caller can observe completion/failure. Stop remains a bounded synchronous worker operation scheduled off the UI thread by prior host lifecycle. Existing single worker owner, Job Object and approval checks preserved. No new timer/service or dependency; no automatic restart. Sixth real Windows fixture asserts overflow and cleanup of a hung worker's command queue. Tests not yet run on this candidate. Event Bus, restricted-token sandbox, migration of UI-bearing SDK1 plugins, and full installer/runtime certification remain open. No modification to frozen candidates or historical roadmap.\n"
+    },
+    "docs/SDK2-ASYNC-LIFECYCLE-CANDIDATE.md": {
+      "source_commit": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "blob_sha": "839fa7612f04511fb8cbf7a33762a0191914d7c8",
+      "original_text": "# SDK2 asynchronous lifecycle candidate\n\nBased on frozen worker certification snapshot 08c25d40dfc57097815b760c43bf5f9ac4d72ddf. Existing PR 25 VM runs are not superseded.\n\nOnly headless SDK2 proxy startup and ordinary host stop are dispatched off the UI thread, using an existing lifecycle reservation and a maximum of four simultaneous starts. Legacy WinForms plugins retain UI-thread ownership. Stop requests during startup close admission to callbacks and cause cleanup after the bounded operation. UI notifications post to the captured synchronization context when available. Re-enable while stopping is refused; uninstall and replacement retain verified synchronous stop admission. The existing IPC command methods still have bounded synchronous waits; full async protocol/event bus and security sandbox are not complete.\n\nTwo independent Windows runners must exercise all five scenarios including a real delayed-start PluginHost test. The additional installer job is skipped for this follow-on PR to avoid duplicating the frozen candidate's installer check. No production merge until all gates pass.\n"
+    },
+    "docs/SDK2-HOST-EVENTS-CANDIDATE.md": {
+      "source_commit": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "blob_sha": "3f1e2165ec3d4c2106df9ed49ef405d369344ccc",
+      "original_text": "# SDK2 host events candidate — 2026-11-30\n\nBase: 690bc626552fa7b513b6890a64f6297306679280 (PR 27). Previous 6-scenario IPC candidate a76b1d4 failed both worker VM jobs; Windows 2022 artifact 15369942542 explicitly shows the first five scenarios passed and the sixth failed at \"Hung worker queue was not cleared\". Internal deadline cancellation is now converted into a faulted TimeoutException, retaining strict fault checks and adding per-task status/exit diagnostics; fix not yet certified.\n\nG11/G05/G18: existing SDK2 FIFO now transports bounded length-prefixed typed host events (language, theme, hardware tier), validates on both ends, uses the existing plugin contract callbacks and current host event owners; initial state is pushed after successful activation on captured UI context. No new timer or dependency. Seven real worker scenarios required, including ordered event delivery and invalid event rejection. This is a one-way host state channel, not a general bidirectional Event Bus; cross-plugin feeds, restricted Windows token sandbox, legacy UI migration, all candidate CI and installer certification remain open. No frozen releases changed.\n"
+    },
+    "docs/SDK2-RETURN-FEEDS-CANDIDATE.md": {
+      "source_commit": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "blob_sha": "2ffdd1385857c5fdba0d06ec785f1048299df401",
+      "original_text": "# SDK2 return feeds candidate — 2026-11-30\n\nBase: 7f713f777d4b7005eb99974cb31af6429160bb0c (PR 28). Six corrected IPC scenarios certified on Windows 2022 and 2025 in run 46403578037; seven host-event scenarios certified on both runners in run 46403821094 (jobs 141796843747, 141796844104). Compatibility and installer are separate gates.\n\nG11/G05/G18: explicit hash-bound feedKey declaration, asynchronous request/response over existing FIFO with frame quota 64 KiB, at most 32 items, 512-character text, HTTP(S) links only without credentials. Child reads existing PluginFeeds registry, host validates response again; host exposes explicit ReadIsolatedFeedAsync for active approved SDK2 provider and rejects session changes. No polling, automatic URL execution, global feed registration or new dependency. Eighth real VM fixture verifies filtered data, order and stopped-provider refusal. This is bidirectional request/response data transport, not unsolicited publish/subscribe or migration of existing UI plugins; consumer integration, restricted Windows token sandbox, installer and full exact-source certification remain open. No frozen snapshot changes.\n"
+    },
+    "SDK2 branch SOURCE-CONSOLIDATION delta": {
+      "source_commit": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "blob_sha": "e7095ea1825f2b26bc3ca575f5ac51bffefb2bc9",
+      "original_text": "### 3600 SDK2 independent Windows worker VM candidate — 2026-11-30\nG11/G18: explicit schema-2 headless isolated-worker declaration, mandatory existing hash-bound approval even for protected packages, metadata-only host proxy, separate actual Opsis child process, current-user private named pipe with verified client PID, one-byte lifecycle protocol, Windows Job Object with kill-on-close and one active process. Worker does not load plugin DLL before handshake; rechecks approved package digest and identity; no worker DLL loaded in host. Start/stop/refresh/pause/resume supported; failures/timeouts terminate child; legacy UI-bearing SDK1 plugins remain in-process and are NOT certified isolated. Same-user job is not an OS permission sandbox. No remote WinForms objects, cross-process feeds, event bus or declared SDK2 dependency list yet; IPC waits currently bounded synchronously (8s startup, 3s commands), requires async host integration for UI responsiveness. No claims of full SDK2 or production release. Dedicated real worker fixture covers normal lifecycle, crash and hung worker on independent Windows 2022 and 2025 runners. Existing full integration matrix also targets this candidate, separate Inno build job. All VM results must pass on exact candidate; installer installation/uninstallation and physical Windows remain separate gates. Frozen builds and all 23 groups retained."
     }
   }
 }

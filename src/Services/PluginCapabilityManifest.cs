@@ -15,8 +15,47 @@ internal static class PluginCapabilityManifest
     internal const int SupportedApi = 1;
     internal static bool SupportsApi(int minimum, int maximum) => minimum >= 1 && minimum <= SupportedApi && maximum >= SupportedApi;
 
+    internal sealed record WorkerDeclaration(string Id, string Name, string Version, string EntryPoint, string? FeedKey = null);
+
+    internal static WorkerDeclaration? ReadWorker(string folder)
+    {
+        var path = Path.Combine(folder,"opsis-sdk.json");
+        if (!File.Exists(path)) return null;
+        using var doc = ReadBoundedDeclaration(folder,path);
+        var root=doc.RootElement;
+        RequireUniqueFields(root);
+        if (!root.TryGetProperty("schemaVersion",out var schema) || schema.ValueKind!=JsonValueKind.Number || !schema.TryGetInt32(out int v) || v!=2)
+            return null;
+        string Field(string key) => root.TryGetProperty(key,out var item) && item.ValueKind==JsonValueKind.String ? item.GetString()! : "";
+        if (!root.TryGetProperty("minApi",out var min) || !min.TryGetInt32(out int minimum) ||
+            !root.TryGetProperty("maxApi",out var max) || !max.TryGetInt32(out int maximum) ||
+            minimum!=2 || maximum<2 || Field("execution")!="isolated-worker" || Field("surface")!="headless")
+            throw new InvalidDataException("SDK2 requires the headless isolated worker protocol.");
+        if (root.TryGetProperty("dependencies",out _)) throw new InvalidDataException("SDK2 preview does not support declared dependency lists yet.");
+        string id=Field("id"), name=Field("name"), version=Field("version"), entry=Field("entrypoint");
+        if (id.Length is <1 or >80 || id.Any(c=>!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '_')) ||
+            name.Length is <1 or >120 || name.Any(char.IsControl) ||
+            !Version.TryParse(version,out _) || !ValidDependencyFile(entry) || !entry.EndsWith("Plugin.dll",StringComparison.OrdinalIgnoreCase) ||
+            !PackagePaths.IsExistingUnlinkedPath(folder,Path.Combine(folder,entry)))
+            throw new InvalidDataException("Invalid SDK2 worker identity or entrypoint.");
+        if (!HostVersionAllowed(AppVersion.Number, ReadOptionalVersion(root,"minHostVersion"),ReadOptionalVersion(root,"maxHostVersion")))
+            throw new InvalidDataException("Worker does not support this host version.");
+        string? feedKey=null;
+        if(root.TryGetProperty("feedKey",out var feed))
+        {
+            if(feed.ValueKind!=JsonValueKind.String || !ValidFeedKey(feed.GetString()))
+                throw new InvalidDataException("Invalid SDK2 feed key.");
+            feedKey=feed.GetString();
+        }
+        return new(id,name,version,entry,feedKey);
+    }
+
+    internal static bool ValidFeedKey(string? value) => value is { Length: >0 and <=80 } &&
+        value.All(c=>char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
+
     internal static void RequireCompatibleApi(string folder)
     {
+        if (ReadWorker(folder) != null) return;
         var path = Path.Combine(folder, "opsis-sdk.json");
         if (!File.Exists(path)) return; // legacy contract adapter
         using var doc = ReadBoundedDeclaration(folder, path);

@@ -5126,6 +5126,30 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         finally { if (!signatureButton.IsDisposed) signatureButton.Enabled = true; }
                     };
                     details.Controls.Add(signatureButton);
+                    if (Services.PluginHost.Instance.HasIsolatedFeed(capturedId))
+                    {
+                        var previewFeed = NewHoverButton(StudioText("Preview isolated plugin feed", "Προεπισκόπηση απομονωμένης ροής plugin"), () => { });
+                        previewFeed.Click += async (_, _) =>
+                        {
+                            if (!previewFeed.Enabled) return;
+                            previewFeed.Enabled = false;
+                            try
+                            {
+                                var items = await Services.PluginHost.Instance.ReadIsolatedFeedAsync(capturedId);
+                                string content = items.Count == 0 ? StudioText("No items returned.", "Δεν επιστράφηκαν στοιχεία.") :
+                                    string.Join(Environment.NewLine + Environment.NewLine, items.Select(x=>x.Text));
+                                if (!previewFeed.IsDisposed && !IsDisposed && !Disposing)
+                                    ShowTextDialog(captured.Name, StudioText("Isolated feed — read only", "Απομονωμένη ροή — μόνο ανάγνωση"), content);
+                            }
+                            catch (Exception ex)
+                            {
+                                if (!previewFeed.IsDisposed && !IsDisposed && !Disposing)
+                                    MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            }
+                            finally { if (!previewFeed.IsDisposed) previewFeed.Enabled = true; }
+                        };
+                        details.Controls.Add(previewFeed);
+                    }
                     var revokeBtn = NewHoverButton(StudioText("Revoke plugin approval", "Ανάκληση έγκρισης plugin"), () =>
                     {
                         if (MessageBox.Show(this, StudioText(

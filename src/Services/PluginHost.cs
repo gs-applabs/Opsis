@@ -77,6 +77,7 @@ namespace MotionDesk.Services
 
         private bool CanDispatch(Loaded p) =>
             p.Started && !p.Retired && !p.StopFailed &&
+            (p.Plugin is not IsolatedPluginWorker worker || worker.WorkerPid != 0) &&
             MayDispatch(p.Started, p.Retired, p.StopFailed, CanRun(p.Plugin.Id));
 
         private void AttachNavigation(Loaded p)
@@ -153,6 +154,68 @@ namespace MotionDesk.Services
         internal static bool MayStartOwner(bool started, bool retired, bool failed, bool revoked, bool transitioning) =>
             !started && !retired && !failed && !revoked && !transitioning;
 
+        // Only the SDK2 proxy is safe to operate outside the UI thread.
+        // Legacy plugins still receive their established WinForms lifecycle.
+        private static readonly System.Threading.SemaphoreSlim WorkerStarts = new(4,4);
+        private void NotifyWorkerChanged(System.Threading.SynchronizationContext? context)
+        {
+            if (_shutdownRequested || context == null) return;
+            try { context.Post(_ => { if (!_shutdownRequested) Changed?.Invoke(); }, null); }
+            catch (Exception ex) { Log("Worker notification skipped: " + ex.GetType().Name); }
+        }
+
+        private async System.Threading.Tasks.Task StartWorkerAsync(Loaded p, bool testOnly,
+            System.Threading.SynchronizationContext? context)
+        {
+            await WorkerStarts.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await System.Threading.Tasks.Task.Run(() => StartReserved(p,testOnly)).ConfigureAwait(false);
+                if (!testOnly && context != null && !_shutdownRequested)
+                    context.Post(_ =>
+                    {
+                        if (!CanDispatch(p)) return;
+                        PushLanguage(p.Plugin, publishSettings:false);
+                        PushTheme(p.Plugin);
+                        PushHardwareProfile(p.Plugin, publishSettings:false);
+                    },null);
+            }
+            catch (Exception ex)
+            {
+                Log("SDK2 activation failed: " + ex.Message);
+                if (!testOnly) PluginFailureQuarantine.RecordFailure(p.Plugin.Id);
+            }
+            finally
+            {
+                WorkerStarts.Release();
+                NotifyWorkerChanged(context);
+            }
+        }
+
+        private void RequestStop(Loaded p, string reason)
+        {
+            if (p.Plugin is not IsolatedPluginWorker) { TryStop(p,reason); return; }
+            lock (p.Lifecycle)
+            {
+                if (p.Starting) { p.StopRequested = true; return; }
+                if (p.Stopping || p.StopFailed || !p.Started) return;
+                p.Started = false; // close dispatch before scheduling stop
+                p.Stopping = true;
+            }
+            var context = System.Threading.SynchronizationContext.Current;
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try { p.Plugin.Stop(); }
+                catch (Exception ex) { p.StopFailed = true; Log("SDK2 stop failed: " + ex.Message); }
+                finally
+                {
+                    DetachNavigation(p);
+                    lock (p.Lifecycle) p.Stopping = false;
+                    NotifyWorkerChanged(context);
+                }
+            });
+        }
+
         private void StartOwned(Loaded p, bool testOnly = false)
         {
             lock (p.Lifecycle)
@@ -162,10 +225,20 @@ namespace MotionDesk.Services
                 p.Starting = true;
                 p.StopRequested = false;
             }
+            if (p.Plugin is IsolatedPluginWorker)
+            {
+                _ = StartWorkerAsync(p,testOnly,System.Threading.SynchronizationContext.Current);
+                return;
+            }
+            StartReserved(p,testOnly);
+        }
+
+        private void StartReserved(Loaded p, bool testOnly)
+        {
             bool enteredStart = false, succeeded = false;
             try
             {
-                if (!testOnly)
+                if (!testOnly && p.Plugin is not IsolatedPluginWorker)
                 {
                     AttachNavigation(p);
                     PushLanguage(p.Plugin, publishSettings: false);
@@ -211,6 +284,23 @@ namespace MotionDesk.Services
         public IReadOnlyList<IOpsisNewsCrawlerPlugin> Plugins => Snap().Select(p => p.Plugin).ToList();
         public bool IsPluginActive(string id) =>
             Snap().Any(p => string.Equals(p.Plugin.Id, id, StringComparison.OrdinalIgnoreCase) && CanDispatch(p));
+
+        /// <summary>Explicit, asynchronous data-only request to an active, approved SDK2 provider.
+        /// No automatic global feed registration, background polling or URL execution.</summary>
+        public bool HasIsolatedFeed(string id) =>
+            Snap().Any(p=>SamePluginId(p.Plugin.Id,id) && p.Plugin is IsolatedPluginWorker { DeclaredFeedKey: not null });
+
+        public async System.Threading.Tasks.Task<IReadOnlyList<PluginFeedItem>> ReadIsolatedFeedAsync(string id)
+        {
+            var owner=Snap().FirstOrDefault(p=>SamePluginId(p.Plugin.Id,id) && CanDispatch(p));
+            if(owner?.Plugin is not IsolatedPluginWorker worker || worker.DeclaredFeedKey==null)
+                throw new InvalidOperationException("No active SDK2 feed provider.");
+            int pid=worker.WorkerPid;
+            var items=await worker.ReadFeedAsync().ConfigureAwait(false);
+            if(pid==0 || worker.WorkerPid!=pid || !CanDispatch(owner))
+                throw new InvalidOperationException("SDK2 feed provider changed during request.");
+            return items;
+        }
         internal static bool HasInstalledEntrypoint(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) ||
@@ -272,7 +362,7 @@ namespace MotionDesk.Services
             // Close dispatch and stop before persisting revocation. A failed
             // settings write must not permit the resident instance to restart.
             found.TrustRevoked = true;
-            TryStop(found, "trust revoked");
+            RequestStop(found, "trust revoked");
             try { TrustStore.Revoke(Path.GetFileName(found.Folder)); }
             finally { SetPluginEnabled(id, false); }
             return true;
@@ -321,6 +411,12 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("Trust was revoked. Restart Opsis and explicitly approve the package again.");
             if (enabled && p is { StopFailed: true })
                 throw new InvalidOperationException("The previous plugin stop failed. Restart Opsis before activating it.");
+            if (enabled && p != null)
+            {
+                lock (p.Lifecycle)
+                    if (p.Stopping || p.Starting && p.StopRequested)
+                        throw new InvalidOperationException("Plugin is still stopping. Try again after it has stopped.");
+            }
             var settings = AppSettings.Load();
             SetDisabledId(settings.DisabledPluginIds, p?.Plugin.Id ?? id, !enabled);
             if (enabled) PluginFailureQuarantine.Clear(id);
@@ -331,7 +427,7 @@ namespace MotionDesk.Services
                 try
                 {
                     if (enabled) StartOwned(p);
-                    else TryStop(p, "toggle");
+                    else RequestStop(p, "toggle");
                 }
                 catch (Exception ex)
                 {
@@ -470,7 +566,7 @@ namespace MotionDesk.Services
             _compatibilitySuspended = true;
             foreach (var p in Snap())
             {
-                TryStop(p, "compatibility hold");
+                RequestStop(p, "compatibility hold");
             }
             Changed?.Invoke();
         }
@@ -505,7 +601,7 @@ namespace MotionDesk.Services
             lock (_pending) _pending.Clear();
             foreach (var p in Snap())
             {
-                TryStop(p, "host shutdown");
+                RequestStop(p, "host shutdown");
             }
         }
 
@@ -796,7 +892,7 @@ namespace MotionDesk.Services
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
             // A package explicitly requesting capabilities requires consent even there.
-            if (!trustedRoot || requested.Length > 0)
+            if (!trustedRoot || requested.Length > 0 || PluginCapabilityManifest.ReadWorker(folder) != null)
             {
                 string name = Path.GetFileName(folder), hash;
                 try { hash = PluginTrust.HashFolder(folder); }
@@ -997,6 +1093,17 @@ namespace MotionDesk.Services
             PluginCapabilityManifest.RequireCompatibleApi(folder);
             _ = PluginCapabilityManifest.Read(folder);
             if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
+            var worker = PluginCapabilityManifest.ReadWorker(folder);
+            if (worker != null)
+            {
+                var hash = PluginTrust.HashFolder(folder);
+                if (!TrustStore.IsApproved(Path.GetFileName(folder),hash,PluginCapabilityManifest.Read(folder)))
+                    throw new InvalidOperationException("SDK2 worker requires explicit hash-bound approval.");
+                if (Snap().Any(p=>SamePluginId(p.Plugin.Id,worker.Id)))
+                    throw new InvalidOperationException("SDK2 worker identity is already owned.");
+                if (!_shutdownRequested) AddLoaded(new Loaded { Plugin=new IsolatedPluginWorker(folder,worker,hash),Folder=folder });
+                return; // never load the worker DLL into the host
+            }
             var entrypoints = Directory.EnumerateFiles(folder, "*Plugin.dll").Take(81).ToArray();
             if (entrypoints.Length > 80) throw new InvalidDataException("Plugin entrypoint quota exceeded.");
             foreach (var dll in entrypoints.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
@@ -1052,6 +1159,19 @@ namespace MotionDesk.Services
                     if (_shutdownRequested) break;
                     AddLoaded(new Loaded { Plugin = plugin, Folder = folder });
                 }
+        }
+
+        internal static IOpsisNewsCrawlerPlugin CreateWorkerEntrypoint(string folder, PluginCapabilityManifest.WorkerDeclaration declaration)
+        {
+            string path=Path.Combine(folder,declaration.EntryPoint);
+            if (!PackagePaths.IsExistingUnlinkedPath(folder,path) || new FileInfo(path).Length is <=0 or >100L*1024*1024)
+                throw new InvalidDataException("Unsafe worker entrypoint.");
+            var assembly=new PluginLoadContext(path).LoadFromAssemblyPath(path);
+            var candidates=assembly.GetTypes().Where(t=>!t.IsAbstract && typeof(IOpsisNewsCrawlerPlugin).IsAssignableFrom(t)).ToArray();
+            if(candidates.Length!=1 || Activator.CreateInstance(candidates[0]) is not IOpsisNewsCrawlerPlugin plugin ||
+                !SamePluginId(plugin.Id,declaration.Id) || plugin.Version!=declaration.Version)
+                throw new InvalidDataException("Worker identity mismatch.");
+            return plugin;
         }
 
         private static bool IsNewerVersion(string candidate, string current)

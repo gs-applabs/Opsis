@@ -1,0 +1,89 @@
+name: SDK2 worker and Windows VM certification candidate
+on:
+  push:
+    branches: [test/3600-sdk2-worker-vm, test/3600-container-recovery-gate]
+  pull_request:
+    branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events, feat/3600-sdk2-return-events]
+  workflow_dispatch:
+concurrency:
+  group: sdk2-worker-vm-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build actual published host
+        shell: pwsh
+        run: |
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build independent fixture
+        shell: pwsh
+        run: |
+          dotnet build tests/Opsis.WorkerFixture/Opsis.WorkerFixture.csproj -c Release -o worker-fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute separate process, crash, hang and abrupt parent exit
+        shell: pwsh
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'OpsisSDK2'
+          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA | Out-Null
+          dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll sdk2-worker-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r=Get-Content sdk2-worker-report.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.results.Count -ne 9 -or @($r.results | Where-Object { !$_.passed }).Count -ne 0) { throw 'Worker evidence incomplete' }
+          $r.results | Format-Table mode,pid,passed -AutoSize
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdk2-worker-${{ matrix.os }}
+          path: sdk2-worker-report.json
+          if-no-files-found: warn
+  installer:
+    if: github.base_ref != 'test/3600-sdk2-worker-vm' && github.base_ref != 'feat/3600-sdk2-async-lifecycle' && github.base_ref != 'feat/3600-sdk2-async-ipc' && github.base_ref != 'feat/3600-sdk2-host-events' && github.base_ref != 'feat/3600-sdk2-return-events'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build existing Inno installer
+        shell: pwsh
+        run: |
+          $paths = @("${env:ProgramFiles}\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe")
+          $compiler = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) {
+            winget install --id JRSoftware.InnoSetup.7 --exact --silent --accept-package-agreements --accept-source-agreements
+            $compiler = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$compiler) { throw 'Inno Setup 7 compiler missing' }
+          & ./installer/build.ps1 -Compiler $compiler
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup=Get-ChildItem Output -Filter 'OpsisSetup-*.exe' | Select-Object -First 1
+          if (!$setup) { throw 'Installer missing' }
+          Get-FileHash $setup.FullName | ConvertTo-Json | Set-Content installer-sha.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdk2-installer-build
+          path: |
+            installer-sha.json
+            Output/release-identity.json
+          if-no-files-found: warn
