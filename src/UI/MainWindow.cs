@@ -1029,15 +1029,19 @@ namespace MotionDesk.UI
         private void AnimateSidebarWidth(int targetWidth, Action? onComplete = null)
         {
             // Η ρύθμιση "Animations" (Ρυθμίσεις → Εκκίνηση) δεν είχε καμία επίδραση — τώρα την τηρούμε.
+            // Cancel an earlier transition even when animations were just disabled.
+            _sidebarAnimTimer?.Stop();
+            _sidebarAnimTimer?.Dispose();
+            _sidebarAnimTimer = null;
             if (!AppSettings.Load().EnableAnimations)
             {
                 _sidebar.Width = targetWidth;
                 foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                 onComplete?.Invoke();
+                _nav.Invalidate(true);
+                _sidebar.Invalidate(true);
                 return;
             }
-            _sidebarAnimTimer?.Stop();
-            _sidebarAnimTimer?.Dispose();
             int startWidth = _sidebar.Width;
             // 1.7.8 - animation βασισμένη στον ΠΡΑΓΜΑΤΙΚΟ χρόνο (220 ms, ease-out cubic) αντί για 10 σταθερά βήματα:
             // ο timer των WinForms έχει ανάλυση ~15 ms, οπότε τα 10 βήματα ήταν λίγα/ανομοιόμορφα (σκαλοπάτια).
@@ -1046,9 +1050,11 @@ namespace MotionDesk.UI
             const double durationMs = 220;
             foreach (var btn in _navButtons.Values) btn.SuppressWidth = true;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            _sidebarAnimTimer = new System.Windows.Forms.Timer { Interval = 8 };
-            _sidebarAnimTimer.Tick += (_, _) =>
+            var animation = new System.Windows.Forms.Timer { Interval = 8 };
+            _sidebarAnimTimer = animation;
+            animation.Tick += (_, _) =>
             {
+                if (!ReferenceEquals(_sidebarAnimTimer, animation) || IsDisposed || Disposing) return;
                 double t = Math.Min(1.0, clock.Elapsed.TotalMilliseconds / durationMs);
                 double eased = 1 - Math.Pow(1 - t, 3);
                 int w = (int)Math.Round(startWidth + (targetWidth - startWidth) * eased);
@@ -1060,13 +1066,17 @@ namespace MotionDesk.UI
                 }
                 if (t >= 1.0)
                 {
-                    _sidebarAnimTimer?.Stop();
+                    animation.Stop();
+                    animation.Dispose();
+                    _sidebarAnimTimer = null;
                     _sidebar.Width = targetWidth;
                     foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                     onComplete?.Invoke();
+                    _nav.Invalidate(true);
+                    _sidebar.Invalidate(true);
                 }
             };
-            _sidebarAnimTimer.Start();
+            animation.Start();
         }
 
         // Σελίδα που παρέχεται από plugin. Αν το plugin αποτύχει να φτιάξει τη σελίδα, δείχνουμε μήνυμα αντί να ρίξουμε το Opsis.
@@ -3192,9 +3202,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 bool deskFlipGreek = LocalizationManager.CurrentLanguage == "el";
                 var flipCard = AddCardSection(panel, deskFlipGreek ? "DeskFlip — Εναλλαγή παραθύρων" : "DeskFlip — Window switcher");
-                var flipPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
-                flipPicker.Items.AddRange(new object[] { "Flip 3D", "Thumbnail grid", "Compact list" });
-                flipPicker.SelectedItem = DeskFlipEngine.Style;
+                var flipPicker = new FlatComboBox { Width = 280, AccessibleName = StudioText("DeskFlip appearance", "Εμφάνιση DeskFlip") };
+                flipPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.Style);
                 flipCard.Controls.Add(flipPicker);
                 AddText(flipCard, deskFlipGreek
                     ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."

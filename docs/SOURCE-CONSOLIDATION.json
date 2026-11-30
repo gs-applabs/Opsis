@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U02 continued: recover remaining RC3 splash, responsive UI, catalog/receipt, family download, actual assets; review Crawler pin and installer test, dedicated merged SDK2 VM run. Then U03 real P0 gaps only.",
+    "required_next": "U02 continued: inspect actual add-on installed manifests and receipt source, direct family install, approved logo and exact media. Fix confirmed real bugs before U03 P0 gaps. Check exact cumulative CI.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -217,21 +217,20 @@
       }
     ],
     "latest_pass": {
-      "id": "U02-A",
-      "base": "af0361e70b8781648c42fbb3960b29bb1fa3bc21",
+      "id": "U02-B",
+      "base": "32cbfd0ce045f839950163bb03b14c9c69439d11",
       "changes": [
-        "Header Light/Dark from RC3 without old category routing",
-        "Workspace toggle-all, classic action deduplication and organization card moved after picker",
-        "Gallery FlatComboBox, refresh button, no forced navigation on import completion; native Weather dedup retained",
-        "Optional Crawler pinned v0.30.1 task and hash; actual child exit handling; historical release, verify current compatibility before final",
-        "R5 authoring scripts restored by exact blob; no media replacement"
+        "Cancel/dispose stale sidebar animation even when disabled; identity-guard queued ticks and invalidate sidebar/nav after completion",
+        "DeskFlip existing style picker uses FlatComboBox, same engine/settings",
+        "Concise foreground-only startup splash moved before runtime setup, excludes background, explicit page, desktop actions and safe mode; no fixed delay",
+        "MonitorTopologyService reads per-monitor DPI through existing owner, no new sampler"
       ],
       "remaining": [
-        "RC3 16-item acceptance table retained in rc3_acceptance_evidence; remaining exact UI inspection, installer/receipt and approved assets",
-        "Cumulative CI and installer E2E not yet verified"
+        "Physical mixed DPI and visual checks",
+        "RC3 Gallery receipt, direct family install, seasonal logo, exact intro/addon source, native shell gaps, SDK2 integrated worker/installer evidence"
       ],
-      "score_previous_points": 31.95,
-      "score_current_points": 32.65
+      "score_previous_points": 32.65,
+      "score_current_points": 33
     }
   },
   "feature_audit": {
@@ -2125,7 +2124,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 32.65,
+        "weighted_points": 33,
         "maximum": 52,
         "estimated_percent": 63,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2166,8 +2165,8 @@
             "id": "G05",
             "aliases": "100:1,9,24,38,41,50; B01/B04/B10/B12",
             "weight": 2,
-            "estimated_fraction": 0.6,
-            "remaining_gap_and_evidence": "Finish exclusive CPU attribution, RDP freeze, real triptych, portrait density, keyboard zone and external-window preview; reuse existing owners.",
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Per-display DPI now uses actual monitor-specific query with 96 fallback; shared sampler unchanged. Physical mixed-DPI proof, exclusive CPU attribution and other preview gaps remain.",
             "ownership_boundary": "Original 1/9/24/38/41/50; G22 only cross-system test campaign, not duplicate instrumentation."
           },
           {
@@ -2230,8 +2229,8 @@
             "id": "G13",
             "aliases": "B10; X12; S3; C3/C4/C7/C8/C9/C11",
             "weight": 2,
-            "estimated_fraction": 0.7,
-            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery FlatComboBox and safe refresh recovered without old Personalization rewrite. Ghosting, remaining dropdowns, splash, logos, all UI skins/DPI and secondary windows remain.",
+            "estimated_fraction": 0.75,
+            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade.",
             "ownership_boundary": "G13 shared visual framework; G02 per-control semantics; G19 weather visuals."
           },
           {
@@ -2294,8 +2293,8 @@
             "id": "G21",
             "aliases": "B13; B09",
             "weight": 3,
-            "estimated_fraction": 0.6,
-            "remaining_gap_and_evidence": "Three exact R5 generation/pack/import scripts recovered, source notes archived. Actual approved R5/R6 WebM, Christmas and final installer art remain.",
+            "estimated_fraction": 0.65,
+            "remaining_gap_and_evidence": "Three exact R5 scripts recovered; foreground splash now concise, shown during real startup including reduced mode, not background/explicit-page/safe mode; no artificial delay. Approved R5/R6 WebM, Christmas, logo, installer art and visual QA remain.",
             "ownership_boundary": "G21 exact asset identity/production; G23 installer integration. Distinguish Spectrum wallpaper series from intro."
           },
           {
