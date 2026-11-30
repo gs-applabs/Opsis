@@ -168,6 +168,29 @@ try
         MotionDesk.Widgets.LockScreenEngine.OwnedPolicy(ownedPolicy,missingPolicy,ownedPolicy,ownedPolicy) &&
         !MotionDesk.Widgets.LockScreenEngine.OwnedPolicy(changedPolicy,missingPolicy,ownedPolicy,ownedPolicy),
         "Lock-screen policy restoration admits original and owned values but refuses external policy");
+    var automationTemplateBytes=System.Text.Encoding.UTF8.GetBytes("""{"Name":"Gallery Work","TriggerProcess":"notepad.exe","Profile":"Work","Enabled":true}""");
+    var automationTemplate=AutomationService.ParseTemplate(automationTemplateBytes);
+    Check(!automationTemplate.Enabled && automationTemplate.TriggerProcess=="notepad.exe",
+        "Automation template cannot enable itself during parsing");
+    bool unsafeTemplateDenied=false;
+    try { AutomationService.ParseTemplate(System.Text.Encoding.UTF8.GetBytes("""{"Name":"Bad","TriggerProcess":"notepad.exe","Profile":"../Work"}""")); }
+    catch(InvalidDataException) { unsafeTemplateDenied=true; }
+    Check(unsafeTemplateDenied,"Automation template refuses profile paths");
+    bool duplicateWidgetDenied=false;
+    try { OpsisWidgetDesigner.ParsePortable(System.Text.Encoding.UTF8.GetBytes("""{"Name":"Test","Name":"Other","Binding":"Clock"}""")); }
+    catch(InvalidDataException) { duplicateWidgetDenied=true; }
+    Check(duplicateWidgetDenied,"Shared widget parser rejects ambiguous duplicate fields");
+    var automationGalleryZip=Path.Combine(folder,"automation-gallery-fixture.zip");
+    using(var zip=System.IO.Compression.ZipFile.Open(automationGalleryZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        using(var writer=new StreamWriter(zip.CreateEntry("opsis-contributions.json").Open()))
+            writer.Write(JsonSerializer.Serialize(new OpsisEcosystemGallery.Manifest { PluginId="fixture.automation",Version="1.0.0",
+                Contributions=new() { new() { Id="rule1", Type="automation-template", Title="Work rule", Category="Test", Asset="automations/work.json" } } }));
+        using var entry=zip.CreateEntry("automations/work.json").Open(); entry.Write(automationTemplateBytes);
+    }
+    Check(OpsisEcosystemGallery.ImportGalleryPack(automationGalleryZip)==1 &&
+        !OpsisEcosystemGallery.ReadAutomationContribution(OpsisEcosystemGallery.Discover().Single(x=>x.PluginId=="fixture.automation")).Enabled,
+        "Gallery stages automation metadata without activation");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
