@@ -260,12 +260,17 @@ namespace MotionDesk.Widgets
                     WriteIni(ini, backup.Original, (FileAttributes)backup.IniAttributes);
                     var attrs = File.GetAttributes(folder);
                     File.SetAttributes(folder, backup.FolderReadOnly ? attrs | FileAttributes.ReadOnly : attrs & ~FileAttributes.ReadOnly);
+                    if (Digest(ReadIni(ini)) != Digest(backup.Original) ||
+                        ((File.GetAttributes(folder) & FileAttributes.ReadOnly) != 0) != backup.FolderReadOnly ||
+                        (backup.Original != null && File.GetAttributes(ini) != (FileAttributes)backup.IniAttributes))
+                        throw new IOException("Folder icon restoration could not be verified; backup retained.");
                     File.Delete(journal);
                     RefreshShellIcons();
                     return;
                 }
                 if (!Path.IsPathFullyQualified(icoPath) || !File.Exists(icoPath)) throw new IOException("Choose an existing icon.");
                 RequireUnlinked(icoPath);
+                ShellAssetPack.ValidateLocalAsset(icoPath, false);
                 backup ??= new FolderOriginal { Folder = folder, Original = current,
                     IniAttributes = (int)(current == null ? FileAttributes.Normal : File.GetAttributes(ini)),
                     FolderReadOnly = (File.GetAttributes(folder) & FileAttributes.ReadOnly) != 0 };
@@ -276,6 +281,9 @@ namespace MotionDesk.Widgets
                 AtomicFile.WriteAllText(journal, JsonSerializer.Serialize(backup));
                 WriteIni(ini, updated, FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive);
                 File.SetAttributes(folder, File.GetAttributes(folder) | FileAttributes.ReadOnly);
+                if (Digest(ReadIni(ini)) != backup.PendingHash ||
+                    (File.GetAttributes(folder) & FileAttributes.ReadOnly) == 0)
+                    throw new IOException("Folder icon write could not be verified; backup retained.");
                 backup.LastHash = backup.PendingHash;
                 backup.PendingHash = null;
                 AtomicFile.WriteAllText(journal, JsonSerializer.Serialize(backup));
@@ -287,6 +295,8 @@ namespace MotionDesk.Widgets
         // new renderer service. Windows Explorer uses the same folder owner.
         public static void SetFolderColor(string folderPath, Color color)
         {
+            ShellAssetPack.CheckWritable();
+            folderPath = FolderPath(folderPath);
             string root = Path.Combine(AppPaths.AppDataFolder, "folder-icons");
             Directory.CreateDirectory(root);
             RequireUnlinked(root);
