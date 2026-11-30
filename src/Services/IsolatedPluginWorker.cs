@@ -12,7 +12,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
 {
     private readonly PluginCapabilityManifest.WorkerDeclaration _manifest;
     private readonly string _folder, _hash, _exe;
-    private readonly object _gate = new();
+    private readonly SemaphoreSlim _gate = new(1,1);
+    private int _acceptCommands, _pendingCommands, _generation;
+    internal const int MaximumPendingCommands = 8;
     private Process? _process;
     private NamedPipeServerStream? _pipe;
     private SafeFileHandle? _job;
@@ -30,17 +32,18 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
 
     private static async Task Send(Stream stream, byte command, CancellationToken token)
     {
-        await stream.WriteAsync(new byte[]{command},token);
-        await stream.FlushAsync(token);
+        await stream.WriteAsync(new byte[]{command},token).ConfigureAwait(false);
+        await stream.FlushAsync(token).ConfigureAwait(false);
     }
     private static async Task<byte> Receive(Stream stream, CancellationToken token)
     {
-        var b=new byte[1]; await stream.ReadExactlyAsync(b,token); return b[0];
+        var b=new byte[1]; await stream.ReadExactlyAsync(b,token).ConfigureAwait(false); return b[0];
     }
 
     public void Start()
     {
-        lock (_gate)
+        _gate.Wait();
+        try
         {
             if (_process != null) throw new InvalidOperationException("Worker already exists.");
             if (!string.Equals(PluginTrust.HashFolder(_folder),_hash,StringComparison.OrdinalIgnoreCase))
@@ -69,42 +72,92 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
                 var child = _process;
                 int childPid = child.Id;
                 Volatile.Write(ref _workerPid, childPid);
-                child.Exited += (_, _) => Interlocked.CompareExchange(ref _workerPid, 0, childPid);
+                child.Exited += (_, _) =>
+                {
+                    Interlocked.CompareExchange(ref _workerPid, 0, childPid);
+                    _ = CleanupExitedAsync(child);
+                };
                 child.EnableRaisingEvents = true;
                 if (child.HasExited) throw new IOException("Worker exited during activation.");
+                Interlocked.Increment(ref _generation);
+                Volatile.Write(ref _acceptCommands,1);
             }
             catch { Release(); throw; }
         }
+        finally { _gate.Release(); }
     }
 
-    private void Exchange(byte command,CancellationToken token)
+    private async Task CleanupExitedAsync(Process child)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try { if (ReferenceEquals(_process,child)) Release(); }
+        catch (Exception ex) { RotatingLogger.Write("SDK2 exit cleanup: "+ex.GetType().Name); }
+        finally { _gate.Release(); }
+    }
+
+    private void Exchange(byte command,CancellationToken token) => ExchangeAsync(command,token).GetAwaiter().GetResult();
+
+    private async Task ExchangeAsync(byte command,CancellationToken token)
     {
         var pipe=_pipe ?? throw new InvalidOperationException("Worker not running.");
-        Send(pipe,command,token).GetAwaiter().GetResult();
-        if (Receive(pipe,token).GetAwaiter().GetResult()!=0)
+        await Send(pipe,command,token).ConfigureAwait(false);
+        if (await Receive(pipe,token).ConfigureAwait(false)!=0)
             throw new IOException("Worker command failed.");
     }
 
-    private void Command(byte command)
+    internal async Task CommandAsync(byte command)
     {
-        lock(_gate)
+        if (command is <3 or >5) throw new ArgumentOutOfRangeException(nameof(command));
+        int generation=Volatile.Read(ref _generation);
+        if (Volatile.Read(ref _acceptCommands)==0) throw new InvalidOperationException("Worker is not accepting commands.");
+        if (Interlocked.Increment(ref _pendingCommands)>MaximumPendingCommands)
         {
-            if (_process==null) return;
-            try { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(command,deadline.Token); }
-            catch { Release(); throw; }
+            Interlocked.Decrement(ref _pendingCommands);
+            throw new InvalidOperationException("Worker command queue is full.");
         }
+        try
+        {
+            using var queueDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false);
+            try
+            {
+                if (_process==null || Volatile.Read(ref _acceptCommands)==0 || generation!=Volatile.Read(ref _generation))
+                    throw new InvalidOperationException("Worker session ended before command execution.");
+                try
+                {
+                    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await ExchangeAsync(command,deadline.Token).ConfigureAwait(false);
+                }
+                catch { Release(); throw; }
+            }
+            finally { _gate.Release(); }
+        }
+        finally { Interlocked.Decrement(ref _pendingCommands); }
     }
+
+    private async Task ObserveCommand(byte command)
+    {
+        try { await CommandAsync(command).ConfigureAwait(false); }
+        catch (Exception ex) { RotatingLogger.Write("SDK2 command "+Id+": "+ex.GetType().Name); }
+    }
+
     public void Stop()
     {
-        lock(_gate)
+        Volatile.Write(ref _acceptCommands,0);
+        Interlocked.Increment(ref _generation);
+        _gate.Wait();
+        try
         {
             if (_process==null) return;
             try { if (!_process.HasExited) { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(2,deadline.Token); } }
             finally { Release(); }
         }
+        finally { _gate.Release(); }
     }
     private void Release()
     {
+        Volatile.Write(ref _acceptCommands,0);
+        Interlocked.Increment(ref _generation);
         Volatile.Write(ref _workerPid, 0);
         _pipe?.Dispose(); _pipe=null;
         _job?.Dispose(); _job=null; // OS terminates the worker even if Stop hung
@@ -118,9 +171,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
         }
     }
     public void Dispose()=>Stop();
-    public void Pause()=>Command(3);
-    public void Resume()=>Command(4);
-    public void Refresh()=>Command(5);
+    public void Pause()=>_ = ObserveCommand(3);
+    public void Resume()=>_ = ObserveCommand(4);
+    public void Refresh()=>_ = ObserveCommand(5);
     // Headless preview intentionally exposes no remote WinForms objects.
     public void SetMode(string mode) { }
     public void SetPosition(string position) { }
