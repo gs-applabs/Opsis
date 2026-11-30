@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4621847f563f38e0e8963fcce18620fbcd043b35
+          ref: 875ebf2c219afb5ac96cdb808bbc604acd46746a
           persist-credentials: false
           path: host
       - name: Require authorized read-only access for private shared UI
@@ -141,7 +141,7 @@ jobs:
             $version=(Get-Item $dll).VersionInfo.FileVersion
           }
           if((Get-FileHash host/lib/Opsis.UI.dll).Hash -ne $before){throw 'Frozen host UI changed'}
-          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='4621847f563f38e0e8963fcce18620fbcd043b35';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='875ebf2c219afb5ac96cdb808bbc604acd46746a';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
