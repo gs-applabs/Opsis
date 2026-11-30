@@ -73,9 +73,11 @@ internal static class PluginCapabilityManifest
         var bytes = new byte[4097];
         int read = stream.ReadAtLeast(bytes, bytes.Length, false);
         if (read > 4096) throw new InvalidDataException("Unsafe plugin declaration.");
-        // File.ReadAllText used to accept a UTF-8 BOM; preserve that compatibility.
-        int offset = read >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
-        return JsonDocument.Parse(bytes.AsMemory(offset, read - offset));
+        // Preserve the BOM encodings previously accepted by File.ReadAllText
+        // for permissions, without reading any further bytes from the file.
+        using var buffer = new MemoryStream(bytes, 0, read, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return JsonDocument.Parse(reader.ReadToEnd());
     }
 
     private static Version? ReadOptionalVersion(JsonElement root, string key)
