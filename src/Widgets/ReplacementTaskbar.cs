@@ -124,6 +124,7 @@ internal sealed class ReplacementTaskbar : Form
         foreach (var bar in Bars.Values) bar.Dispose();
         Bars.Clear();
         _windows = [];
+        TaskWindowSnapshot.ClearIfIdle();
         _displayIdentities = Array.Empty<MonitorTopologyService.Display>();
         _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
         AppActivity.RequestRefresh();
@@ -159,7 +160,7 @@ internal sealed class ReplacementTaskbar : Form
             Bars[stale].Dispose();
             Bars.Remove(stale);
         }
-        _windows = WinApi.EnumerateAppWindows().ToArray();
+        _windows = TaskWindowSnapshot.ReadOrRequest().ToArray();
         var shellBounds = NativeTaskbars();
         var active = WinApi.GetForegroundWindow();
         var pins = DeskStripHostEngine.Instance.GetPinnedApps();
