@@ -2795,7 +2795,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 foreach (var (registryName, labelKey) in DeskCursorsEngine.Roles)
                 {
                     var row = new Panel { Width = 720, Height = 36, Margin = new Padding(0, 0, 0, 6) };
-                    row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(0, 6), Size = new Size(185, 24) });
+                    row.Controls.Add(new Label { Text = DeskCursorsEngine.ExtendedRoleLabel(registryName, LocalizationManager.CurrentLanguage == "el") is { Length: > 0 } extendedRole ? extendedRole : LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(0, 6), Size = new Size(185, 24) });
                     var pathLabel = new Label { Text = Path.GetFileName(DeskCursorsEngine.GetCursor(registryName) ?? "") is { Length: > 0 } fn ? fn : LocalizationManager.T("Personalization.NotSet"), ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Location = new Point(190, 6), Size = new Size(230, 24) };
                     row.Controls.Add(pathLabel);
 
