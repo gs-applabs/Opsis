@@ -143,9 +143,21 @@ jobs:
           if($uninstall.Count -ne 1){throw 'Candidate uninstaller missing'}
           $code=Run-BoundedSetup $uninstall[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'candidate-uninstall'
           if($code -ne 0){throw 'Candidate uninstall failed'}
-          $final=Scan
-          foreach($key in $before.Keys){if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Host damaged by uninstall: $key"}}
-          if($final.Count -ne $before.Count){throw 'Candidate uninstall left files'}
+          # Inno's launcher can return before its cleanup helper removes the
+          # temporary uninstaller marker and executable. Wait for exact parity,
+          # never exclude leftovers or waive the host preservation check.
+          $deadline=[DateTime]::UtcNow.AddSeconds(25)
+          do {
+            $final=Scan
+            foreach($key in $before.Keys){
+              if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Host damaged by uninstall: $key"}
+            }
+            $left=@($final.Keys | Where-Object {!$before.ContainsKey($_)})
+            if($left.Count -eq 0){break}
+            Start-Sleep -Milliseconds 500
+          } while([DateTime]::UtcNow -lt $deadline)
+          if($left.Count -gt 0){throw ('Candidate uninstall left files: '+($left -join ', '))}
+          Write-Host 'Uninstall restored exact host file inventory'
           $hash=(Get-FileHash $candidate).Hash.ToLowerInvariant()
           "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
           [pscustomobject]@{channel='recovery candidate only';themes=@($inventory.themes).Count;files=@($inventory.files).Count;videos=@($inventory.videos).Count;sha256=$hash;install='pass';existingPackRefusal='pass';uninstall='pass';host='2.8.0.2511';playback='not tested';migration='not tested'} | ConvertTo-Json | Set-Content evidence/candidate-result.json
