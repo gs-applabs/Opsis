@@ -30,7 +30,7 @@ jobs:
             family: gearwin
           - id: gearwin-final
             repo: GearWin
-            ref: 6afcab209972ea369318dff80db41ddc51b01eae
+            ref: c7e7f26ca2b6fdff133b3b0d62c12d864a44545f
             project: wpf/OptimizerWpf/OptimizerWpf.csproj
             tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
             exe: GearWin.exe
