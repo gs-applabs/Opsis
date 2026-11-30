@@ -107,6 +107,23 @@ try
     catch(AggregateException) { shellConflict=true; }
     Check(shellConflict && shellState["first"]==null && shellState["second"]==2,
         "Shared shell rollback reports uncertain external state without overwriting it");
+    var popupWork = new System.Drawing.Rectangle(-1920,0,1920,1080);
+    var popupSize = new System.Drawing.Size(300,200);
+    var topPopup = MotionDesk.Widgets.PopupPlacement.NearBar(new System.Drawing.Rectangle(-1920,0,1920,48),popupWork,popupSize);
+    var bottomPopup = MotionDesk.Widgets.PopupPlacement.NearBar(new System.Drawing.Rectangle(-1920,1032,1920,48),popupWork,popupSize);
+    Check(topPopup.Y==54 && bottomPopup.Y==826 && popupWork.Contains(new System.Drawing.Rectangle(bottomPopup,popupSize)),
+        "Taskbar companion popup opens inward from horizontal bars on secondary monitor");
+    var leftPopup = MotionDesk.Widgets.PopupPlacement.NearBar(new System.Drawing.Rectangle(-1920,0,48,1080),popupWork,popupSize);
+    var rightPopup = MotionDesk.Widgets.PopupPlacement.NearBar(new System.Drawing.Rectangle(-48,0,48,1080),popupWork,popupSize);
+    Check(leftPopup.X==-1866 && rightPopup.X==-354, "Taskbar companion popup opens inward from both vertical edges");
+    Check(MotionDesk.Widgets.OpsisVolumeFlyout.HasAudioConflict(.5f,false,.8f,false,true,false) &&
+        !MotionDesk.Widgets.OpsisVolumeFlyout.HasAudioConflict(.5f,false,.8f,false,false,true),
+        "Audio companion rejects conflicting edited volume but leaves unrelated external volume alone");
+    Check(MotionDesk.Widgets.OpsisVolumeFlyout.HasAudioConflict(.5f,false,.5f,true,false,true) &&
+        !MotionDesk.Widgets.OpsisVolumeFlyout.HasAudioConflict(.5f,false,.5f,true,true,false),
+        "Audio companion detects external mute only for requested mute edits");
+    Check(OpsisTaskbarDesigner.ValidGesture("Opsis Quick settings") && OpsisTaskbarDesigner.Default.EmptyMiddleClick=="None",
+        "Opsis companion quick settings is opt-in and does not change default gestures");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
