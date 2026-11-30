@@ -54,19 +54,22 @@ namespace MotionDesk.Widgets
             try
             {
                 using var doc = JsonDocument.Parse(json);
-                string owner = doc.RootElement.TryGetProperty("owner", out var o) ? o.GetString() ?? "" : "";
-                foreach (var a in doc.RootElement.GetProperty("apps").EnumerateArray())
+                string owner = doc.RootElement.TryGetProperty("owner", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() ?? "" : "";
+                foreach (var a in doc.RootElement.GetProperty("apps").EnumerateArray().Take(100))
                 {
-                    string id = a.TryGetProperty("id", out var i) ? i.GetString() ?? "" : "";
-                    string name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                    string repo = a.TryGetProperty("repo", out var r) ? r.GetString() ?? "" : "";
-                    if (id.Length == 0 || name.Length == 0) continue;
+                    if (a.ValueKind != JsonValueKind.Object) continue;
+                    string id = a.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() ?? "" : "";
+                    string name = a.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
+                    string repo = a.TryGetProperty("repo", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+                    if (id.Length == 0 || name.Length == 0 || list.Any(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) continue;
                     string tagline = "";
                     if (a.TryGetProperty("tagline", out var t) && t.ValueKind == JsonValueKind.Object)
-                        tagline = (t.TryGetProperty(language, out var tl) ? tl.GetString() : null) ?? (t.TryGetProperty("en", out var te) ? te.GetString() : null) ?? "";
-                    var paths = a.TryGetProperty("paths", out var p) && p.ValueKind == JsonValueKind.Array ? p.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToArray() : Array.Empty<string>();
+                        tagline = (t.TryGetProperty(language, out var tl) && tl.ValueKind == JsonValueKind.String ? tl.GetString() : null) ?? (t.TryGetProperty("en", out var te) && te.ValueKind == JsonValueKind.String ? te.GetString() : null) ?? "";
+                    var paths = a.TryGetProperty("paths", out var p) && p.ValueKind == JsonValueKind.Array
+                        ? p.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => !string.IsNullOrWhiteSpace(x)).Take(32).ToArray()
+                        : Array.Empty<string>();
                     var previewPaths = a.TryGetProperty("previewPaths", out var pp) && pp.ValueKind == JsonValueKind.Array
-                        ? pp.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0).ToArray()
+                        ? pp.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => !string.IsNullOrWhiteSpace(x)).Take(32).ToArray()
                         : Array.Empty<string>();
                     string[] capabilities = [];
                     if (a.TryGetProperty("capabilities", out var descriptions) && descriptions.ValueKind == JsonValueKind.Object &&
@@ -217,11 +220,11 @@ namespace MotionDesk.Widgets
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = previewLaunchable, Margin = new Padding(0) };
             if (launchable)
-                actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenTarget(installed!)));
+                actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenExecutable(installed!)));
             else if (installed == null && !previewLaunchable && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.download"), true, () => OpenTarget(app.ReleasesUrl)));
             if (previewLaunchable)
-                actions.Controls.Add(FamilyButton(greek ? "Άνοιγμα Preview" : "Open Preview", !launchable, () => OpenTarget(preview!)));
+                actions.Controls.Add(FamilyButton(greek ? "Άνοιγμα Preview" : "Open Preview", !launchable, () => OpenExecutable(preview!)));
             if (app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(LocalizationManager.T("Family.Details"), false, () => OpenTarget($"https://github.com/{app.Owner}/{app.Repo}")));
             card.Controls.Add(actions, 0, 4);
@@ -234,6 +237,17 @@ namespace MotionDesk.Widgets
             var button = new Opsis.UI.FlatButton { Text = text, Primary = primary, Width = 112, Height = 32, Margin = new Padding(0, 0, 8, 3) };
             button.Click += (_, _) => click();
             return button;
+        }
+
+        private static void OpenExecutable(string path)
+        {
+            // Revalidate at click time, not just when rendering the family card.
+            if (!SafeLaunch.IsAllowed(path, requireExe: true))
+            {
+                RotatingLogger.Write("Family window: executable no longer available or allowed.");
+                return;
+            }
+            OpenTarget(path);
         }
 
         private static void OpenTarget(string target)
