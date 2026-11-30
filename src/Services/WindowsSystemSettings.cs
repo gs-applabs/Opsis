@@ -32,7 +32,8 @@ namespace MotionDesk.Services
                 using var explorer = Process.GetProcessById((int)pid);
                 using var current = Process.GetCurrentProcess();
                 if (!string.Equals(explorer.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase) ||
-                    explorer.SessionId != current.SessionId || GetShellWindow() != shell)
+                    explorer.SessionId != current.SessionId || GetShellWindow() != shell ||
+                    GetWindowThreadProcessId(shell, out uint verifiedPid) == 0 || verifiedPid != pid)
                     throw new InvalidOperationException(LocalizationManager.T("Win.ExplorerUnavailable"));
 
                 explorer.Kill();
