@@ -1,0 +1,55 @@
+name: 3600 native Containers recovery gate
+on:
+  push:
+    branches: [test/3600-container-recovery-gate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Record exact source and publish host
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force recovery-results | Out-Null
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:GITHUB_SHA) { throw 'Incorrect source SHA' }
+          $actual | Set-Content recovery-results/source-sha.txt
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Host publish failed' }
+          (Get-Item publish/Opsis.exe).VersionInfo.FileVersion | Set-Content recovery-results/version.txt
+          Get-FileHash publish/Opsis.exe -Algorithm SHA256 | Format-List | Out-File recovery-results/executable-hash.txt
+      - name: Execute native migration and recovery smoke suite
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release 2>&1 | Tee-Object -FilePath recovery-results/experience.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Experience smoke failed' }
+      - name: Execute real container host on disposable data
+        shell: pwsh
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'opsis-container-isolated'
+          $env:OPSIS_E2E = '1'
+          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA | Out-Null
+          $report = (Resolve-Path recovery-results).Path
+          $p = Start-Process (Resolve-Path publish/Opsis.exe).Path -ArgumentList '--test-container-host',('"' + $report + '"') -PassThru
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Container host timed out' }
+          if ($p.ExitCode -ne 0) { throw "Container host exited $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-recovery-${{ matrix.os }}
+          path: recovery-results/
+          if-no-files-found: error
+          retention-days: 14
