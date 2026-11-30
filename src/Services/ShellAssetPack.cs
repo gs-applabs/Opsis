@@ -29,13 +29,21 @@ internal static class ShellAssetPack
             throw new InvalidOperationException("Windows compatibility review required.");
     }
 
-    private static void RequireUnlinkedLocal(string path)
+    private static void RequireUnlinkedLocal(string path, bool allowMissingLeaf = false)
     {
         if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
             new DriveInfo(Path.GetPathRoot(path)!).DriveType is not (DriveType.Fixed or DriveType.Removable))
             throw new InvalidDataException("Select a local file.");
-        for (string? item = Path.GetFullPath(path); item != null; item = Path.GetDirectoryName(item))
-            if (PackagePaths.IsLink(item)) throw new InvalidDataException("Linked paths are not supported.");
+        string full = Path.GetFullPath(path);
+        for (string? item = full; item != null; item = Path.GetDirectoryName(item))
+        {
+            try
+            {
+                if (PackagePaths.IsLink(item)) throw new InvalidDataException("Linked paths are not supported.");
+            }
+            catch (FileNotFoundException) when (allowMissingLeaf && item == full) { }
+            catch (DirectoryNotFoundException) when (allowMissingLeaf && item == full) { }
+        }
     }
 
     private static byte[] ReadBounded(string path, int limit)
@@ -285,8 +293,9 @@ internal static class ShellAssetPack
         var data=ReadAsset(source,false);
         lock(Gate)
         {
-            RequireUnlinkedLocal(Root);
+            RequireUnlinkedLocal(Root, allowMissingLeaf: true);
             Directory.CreateDirectory(Root);
+            RequireUnlinkedLocal(Root);
             return Path.GetFileNameWithoutExtension(Store(data,".ico"));
         }
     }
