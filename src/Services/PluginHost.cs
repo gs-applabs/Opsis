@@ -140,7 +140,10 @@ namespace MotionDesk.Services
         // Never repeat an attempted package within the same process.
         private bool LoadOnce(string folder)
         {
-            if (_shutdownRequested || !_attemptedFolders.Add(PackageIdentity(folder))) return false;
+            if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended ||
+                WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode ||
+                !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) ||
+                !_attemptedFolders.Add(PackageIdentity(folder))) return false;
             (FolderLoader ?? LoadFolderCore)(folder);
             return !_shutdownRequested;
         }
@@ -363,22 +366,30 @@ namespace MotionDesk.Services
                 Log("Plugin disabled; use its own installer to remove an external/shared package.");
                 return false;
             }
+            string fingerprint;
+            try { fingerprint = PluginTrust.RemovalFingerprint(p.Folder); }
+            catch (Exception ex) { Log("Plugin removal rejected: " + ex.GetType().Name); return false; }
             if (!TryStop(p, "uninstall"))
             {
                 Changed?.Invoke();
                 return false;
             }
-            string fingerprint;
-            try { fingerprint = PluginTrust.RemovalFingerprint(p.Folder); }
-            catch (Exception ex) { Log("Plugin removal rejected: " + ex.GetType().Name); return false; }
-            RemoveLoaded(p);
             var settings = AppSettings.Load();
             // Keep disabled intent until removal has actually succeeded.
             SetDisabledId(settings.DisabledPluginIds, p.Plugin.Id, true);
             if (!settings.PendingPluginRemovals.Contains(p.Folder, StringComparer.OrdinalIgnoreCase))
                 settings.PendingPluginRemovals.Add(p.Folder);
             settings.PendingPluginRemovalHashes[p.Folder] = fingerprint;
-            settings.Save();
+            try { settings.Save(); }
+            catch
+            {
+                // Keep the resident owner visible; never start it automatically
+                // after an uncertain persistence failure.
+                p.TrustRevoked = true;
+                Changed?.Invoke();
+                throw;
+            }
+            RemoveLoaded(p);
             bool deletedNow = false;
             try
             {
