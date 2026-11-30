@@ -50,9 +50,9 @@ internal sealed class OpsisVolumeFlyout : Form
             void RefreshPower()
             {
                 var power = SystemInformation.PowerStatus;
-                battery.Text = power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)
-                    ? "AC / Χωρίς μπαταρία"
-                    : power.BatteryChargeStatus == BatteryChargeStatus.Unknown ? "Battery unavailable / Μη διαθέσιμη μπαταρία"
+                battery.Text = power.BatteryChargeStatus == BatteryChargeStatus.Unknown
+                    ? "Battery unavailable / Μη διαθέσιμη μπαταρία"
+                    : power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery) ? "AC / Χωρίς μπαταρία"
                     : $"Battery / Μπαταρία: {Math.Round(power.BatteryLifePercent * 100)}% · {power.PowerLineStatus}";
             }
             shortcuts.Controls.Add(battery);
@@ -74,7 +74,11 @@ internal sealed class OpsisVolumeFlyout : Form
             Link("Sound / Ήχος", "ms-settings:sound");
             Link("Notifications / Ειδοποιήσεις", "ms-settings:notifications");
             var native = new Button { Text = "Windows Quick Settings", AutoSize = true };
-            native.Click += (_, _) => { Close(); VirtualWorkspaces.OpenQuickSettings(); };
+            native.Click += (_, _) =>
+            {
+                if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
+                Close(); VirtualWorkspaces.OpenQuickSettings();
+            };
             shortcuts.Controls.Add(native);
             Controls.Add(shortcuts);
             Shown += (_, _) => RefreshPower();
