@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "hostVersion": "3.0.0.3600",
+  "baseline": "f8b8bc2e74ae5259574a6ecef57dd43b9c125f12",
+  "observedOn": "2026-11-30",
+  "channel": "candidate-only",
+  "policy": "Additive to development-lock.json and published lock; never substitute a tested pin. No auto-download, auto-start, installation or host DLL replacement. Private repositories require separately authorized CI access. A source head is not evidence of compatibility.",
+  "candidates": [
+    {
+      "id": "crawler-quality",
+      "repo": "OpsisNewsCrawler",
+      "branch": "fix/030-quality-opsis3-r28",
+      "ref": "b1b722108ed9db10d08c1f17914f9de7b3237fad",
+      "role": "host plugin quality branch; compare with main",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "chronikologio-current",
+      "repo": "san-shmera",
+      "branch": "feat/wpf-heritage-shell",
+      "ref": "81c491aac82be4b00e0154ca0038740abaa85885",
+      "role": "WPF standalone and plugin; strict ABI test",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "gearwin-final-current",
+      "repo": "GearWin",
+      "branch": "release/7.1.0-final",
+      "ref": "c7e7f26ca2b6fdff133b3b0d62c12d864a44545f",
+      "role": "standalone; actual metadata and cleanup regressions",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "media-current",
+      "repo": "OpsisMediaSuite",
+      "branch": "feat/photo-tools-fxsound-coexistence",
+      "ref": "9a1cb1eb70941d7cfb521bbec2cea352da8644ca",
+      "role": "standalone/native playback; compare bridge fix",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "media-bridge-fix",
+      "repo": "OpsisMediaSuite",
+      "branch": "fix/opsis-3600-bridge-detection",
+      "ref": "523f45c88638a0cd23a8ac260cde460b32de2360",
+      "role": "separate bridge patch; merge and regression required",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "host-detection",
+      "repo": "Opsis",
+      "branch": "fix/3.0.0.3600-provider-detection",
+      "ref": "74fee1550deeeac1182c886be53a084635caea52",
+      "role": "host patch; do not modify frozen R2",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "ui-glass",
+      "repo": "Opsis.UI",
+      "branch": "feat/signature-glass-ui6",
+      "ref": "aba15495a4c9f5caf2278d033103243a1b047676",
+      "role": "shared UI source; private access required",
+      "visibility": "private",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "ui-wpf",
+      "repo": "Opsis.UI",
+      "branch": "feat/wpf-shared-controls",
+      "ref": "c6967f6f9a499eda410432c6850f9866e7ee8a02",
+      "role": "shared UI source; private access required",
+      "visibility": "private",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "hellenika",
+      "repo": "HELLENIKA",
+      "branch": "main",
+      "ref": "8ba7d360e563f6543b4eb1059cfde962f2d99364",
+      "role": "standalone reader; no plugin assumed",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "world-literature-app",
+      "repo": "Pagkosmia-Logotechnia-App",
+      "branch": "main",
+      "ref": "fffb1ab7d848f08f96764bafaa33c5cf4fff962e",
+      "role": "standalone reader; no plugin assumed",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "enfiapro",
+      "repo": "EnfiaPro",
+      "branch": "integration/opsis-ui6-wpf-tokens",
+      "ref": "092638699bff5e55763b3a29b922830e8ec44fd6",
+      "role": "standalone UI integration; private access required",
+      "visibility": "private",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "kombos-net11",
+      "repo": "Kombos",
+      "branch": "net11",
+      "ref": "c4905d8a6133b6f34a730fdc8091637713fc9144",
+      "role": "standalone alternative to intro branch; compare before merge",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "chronikologio-parity",
+      "repo": "san-shmera",
+      "branch": "feat/wpf-parity-and-source-register",
+      "ref": "1ac54206ccc529043874b589cbe75002c34d4bb6",
+      "role": "separate parity branch; compare before merge",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    },
+    {
+      "id": "host-unified",
+      "repo": "Opsis",
+      "branch": "integration/opsis-unified-r102",
+      "ref": "fe1e3312b83b3cf78a1c5f167e97b59de2ce539b",
+      "role": "full roadmap development source; reconcile with 3600",
+      "visibility": "public",
+      "status": "source-head-observed-not-certified"
+    }
+  ]
+}
