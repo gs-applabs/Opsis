@@ -125,7 +125,25 @@ namespace MotionDesk.Services
             }
             return !p.StopFailed;
         }
-        private bool _started;
+        private volatile bool _started, _shutdownRequested;
+        private readonly object _hostLifecycle = new();
+        private int _admissionBusy;
+        private readonly HashSet<string> _attemptedFolders = new(StringComparer.OrdinalIgnoreCase);
+        private bool _eventsAttached;
+
+        private bool TryEnterAdmission() => !_shutdownRequested &&
+            System.Threading.Interlocked.CompareExchange(ref _admissionBusy, 1, 0) == 0;
+        private void LeaveAdmission() => System.Threading.Volatile.Write(ref _admissionBusy, 0);
+        internal bool IsShutdown => _shutdownRequested;
+
+        // A noncollectible load can have executed constructors before failing.
+        // Never repeat an attempted package within the same process.
+        private bool LoadOnce(string folder)
+        {
+            if (_shutdownRequested || !_attemptedFolders.Add(PackageIdentity(folder))) return false;
+            (FolderLoader ?? LoadFolderCore)(folder);
+            return !_shutdownRequested;
+        }
 
         // A failed Start may have created native windows, hooks or workers before throwing.
         // Attempt the same owner cleanup once; prohibit same-process restart if it is uncertain.
@@ -136,7 +154,7 @@ namespace MotionDesk.Services
         {
             lock (p.Lifecycle)
             {
-                if (!MayStartOwner(p.Started, p.Retired, p.StopFailed, p.TrustRevoked, p.Starting || p.Stopping) ||
+                if (_shutdownRequested || !MayStartOwner(p.Started, p.Retired, p.StopFailed, p.TrustRevoked, p.Starting || p.Stopping) ||
                     (!testOnly && (!CanRun(p.Plugin.Id) || PluginFailureQuarantine.IsQuarantined(p.Plugin.Id)))) return;
                 p.Starting = true;
                 p.StopRequested = false;
@@ -153,7 +171,7 @@ namespace MotionDesk.Services
                     PushHostSettings(p.Plugin); // exactly one aggregate publication during activation
                 }
                 lock (p.Lifecycle)
-                    if (p.StopRequested || p.TrustRevoked || p.Retired ||
+                    if (_shutdownRequested || p.StopRequested || p.TrustRevoked || p.Retired ||
                         (!testOnly && !CanRun(p.Plugin.Id))) return;
                 enteredStart = true;
                 p.Plugin.Start();
@@ -164,7 +182,7 @@ namespace MotionDesk.Services
                 bool cleanup;
                 lock (p.Lifecycle)
                 {
-                    cleanup = enteredStart && (!succeeded || p.StopRequested || p.TrustRevoked || p.Retired ||
+                    cleanup = enteredStart && (!succeeded || _shutdownRequested || p.StopRequested || p.TrustRevoked || p.Retired ||
                         (!testOnly && !CanRun(p.Plugin.Id)));
                     p.Started = succeeded && !cleanup;
                     p.Starting = false;
@@ -234,6 +252,7 @@ namespace MotionDesk.Services
 
         private bool CanRun(string id)
         {
+            if (_shutdownRequested) return false;
             var settings = AppSettings.Peek();
             if (Snap().Any(p => p.TrustRevoked && SamePluginId(p.Plugin.Id, id))) return false;
             return MayRunPlugin(settings.PluginsEnabled, IsDisabledId(settings.DisabledPluginIds, id),
@@ -290,7 +309,7 @@ namespace MotionDesk.Services
 
         public void SetPluginEnabled(string id, bool enabled)
         {
-            if (enabled && (_globalHoldUntilRestart || !AppSettings.Peek().PluginsEnabled || SafeModeService.IsSafeMode))
+            if (enabled && (_shutdownRequested || _globalHoldUntilRestart || !AppSettings.Peek().PluginsEnabled || SafeModeService.IsSafeMode))
                 throw new InvalidOperationException("Enable global plugins and restart Opsis before activating this plugin.");
             if (enabled && (_compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold))
                 throw new InvalidOperationException("Windows compatibility review and Opsis restart required before enabling plugins.");
@@ -386,14 +405,17 @@ namespace MotionDesk.Services
         public event Action? Changed;
 
         /// <summary>Φορτώνει και ξεκινά όλα τα plugin. Πρέπει να κληθεί στο UI thread.</summary>
-        internal bool CanStartDeferred => !_started && !_globalHoldUntilRestart && !_compatibilitySuspended &&
+        internal bool CanStartDeferred => !_shutdownRequested && !_started && !_globalHoldUntilRestart && !_compatibilitySuspended &&
             !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold &&
             !SafeModeService.IsSafeMode && AppSettings.Peek().PluginsEnabled;
 
         public void StartAll()
         {
-            if (_started || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-            _started = true;
+            lock (_hostLifecycle)
+            {
+                if (_shutdownRequested || _started || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
+                _started = true;
+            }
             if (!AppSettings.Peek().PluginsEnabled || SafeModeService.IsSafeMode) { _globalHoldUntilRestart = true; return; }
             try { PluginPackageMaintenance.ApplyPending(); }
             catch (Exception ex)
@@ -416,9 +438,16 @@ namespace MotionDesk.Services
 
             foreach (var p in Snap()) Activate(p);
 
-            ThemeManager.Changed += OnThemeChanged;
-            LocalizationManager.Changed += OnLanguageChanged;
-            HardwareProfileService.ProfileChanged += OnHardwareChanged;
+            lock (_hostLifecycle)
+            {
+                if (!_shutdownRequested && !_compatibilitySuspended && !_eventsAttached)
+                {
+                    ThemeManager.Changed += OnThemeChanged;
+                    LocalizationManager.Changed += OnLanguageChanged;
+                    HardwareProfileService.ProfileChanged += OnHardwareChanged;
+                    _eventsAttached = true;
+                }
+            }
             Changed?.Invoke();
         }
 
@@ -451,9 +480,18 @@ namespace MotionDesk.Services
 
         public void StopAll()
         {
-            ThemeManager.Changed -= OnThemeChanged;
-            LocalizationManager.Changed -= OnLanguageChanged;
-            HardwareProfileService.ProfileChanged -= OnHardwareChanged;
+            lock (_hostLifecycle)
+            {
+                _shutdownRequested = true;
+                if (_eventsAttached)
+                {
+                    ThemeManager.Changed -= OnThemeChanged;
+                    LocalizationManager.Changed -= OnLanguageChanged;
+                    HardwareProfileService.ProfileChanged -= OnHardwareChanged;
+                    _eventsAttached = false;
+                }
+            }
+            lock (_pending) _pending.Clear();
             foreach (var p in Snap())
             {
                 TryStop(p, "host shutdown");
@@ -734,6 +772,14 @@ namespace MotionDesk.Services
 
         internal bool ConsiderFolder(string folder, bool trustedRoot)
         {
+            if (!TryEnterAdmission()) return false;
+            try { return ConsiderFolderCore(folder, trustedRoot); }
+            finally { LeaveAdmission(); }
+        }
+
+        private bool ConsiderFolderCore(string folder, bool trustedRoot)
+        {
+            if (_shutdownRequested || _attemptedFolders.Contains(PackageIdentity(folder))) return false;
             if (PackageExcluded(folder)) { Log("Plugin package excluded by user: " + folder); return false; }
             PluginCapabilityManifest.RequireCompatibleApi(folder);
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
@@ -752,8 +798,7 @@ namespace MotionDesk.Services
                 }
             }
             if (PackageExcluded(folder)) return false;
-            (FolderLoader ?? LoadFolder)(folder);
-            return true;
+            return LoadOnce(folder);
         }
 
         private void RefreshPending(string folder, string name, string hash)
@@ -762,13 +807,25 @@ namespace MotionDesk.Services
             var requested = PluginCapabilityManifest.Read(folder);
             var request = new PluginTrustRequest(name, folder, hash, publisher, signature,
                 requested.Length == 0 ? "Not declared / Δεν δηλώθηκαν" : string.Join(", ", requested), Array.AsReadOnly(requested));
-            lock (_pending) { _pending.RemoveAll(p => string.Equals(p.Folder, folder, StringComparison.OrdinalIgnoreCase)); _pending.Add(request); }
+            lock (_pending)
+            {
+                if (_shutdownRequested) return;
+                _pending.RemoveAll(p => string.Equals(PackageIdentity(p.Folder), PackageIdentity(folder), StringComparison.OrdinalIgnoreCase));
+                _pending.Add(request);
+            }
         }
 
         /// <summary>Asks about every pending plugin (on the UI thread, after start-up); the approved ones are loaded and started at once. Returns how many were approved.</summary>
         public int ResolvePending(Func<PluginTrustRequest, bool> ask)
         {
-            if (_globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) return 0;
+            if (!TryEnterAdmission()) return 0;
+            try { return ResolvePendingCore(ask); }
+            finally { LeaveAdmission(); }
+        }
+
+        private int ResolvePendingCore(Func<PluginTrustRequest, bool> ask)
+        {
+            if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) return 0;
             int approved = 0;
             foreach (var req in PendingApprovals)
             {
@@ -790,7 +847,7 @@ namespace MotionDesk.Services
                 bool yes;
                 try { yes = ask(req); } catch (Exception ex) { Log($"Plugin '{req.Name}' approval prompt failed: {ex.Message}"); yes = false; }
                 if (!yes) { Log($"Plugin '{req.Name}' not approved by the user (sha256 {req.Sha256})."); continue; }
-                if (_globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
+                if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
                 try
                 {
                     string currentHash = PluginTrust.HashFolder(req.Folder);
@@ -800,7 +857,7 @@ namespace MotionDesk.Services
                         Log($"Plugin '{req.Name}' changed before approval completed; it requires a new approval.");
                         continue;
                     }
-                    if (_globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
+                    if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
                     if (PackageExcluded(req.Folder))
                     {
                         lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
@@ -813,7 +870,7 @@ namespace MotionDesk.Services
                     TrustStore.Approve(req.Name, req.Sha256, granted);
                     Log($"Plugin '{req.Name}' approved by the user (sha256 {req.Sha256}).");
                     var before = Snap().ToHashSet();
-                    (FolderLoader ?? LoadFolder)(req.Folder);
+                    if (!LoadOnce(req.Folder)) continue;
                     foreach (var p in Snap().Where(p => !before.Contains(p))) Activate(p);
                     lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
                     approved++;
@@ -919,7 +976,13 @@ namespace MotionDesk.Services
 
         internal void LoadFolder(string folder)
         {
-            if (PackageExcluded(folder)) return;
+            if (!TryEnterAdmission()) return;
+            try { LoadOnce(folder); } finally { LeaveAdmission(); }
+        }
+
+        private void LoadFolderCore(string folder)
+        {
+            if (_shutdownRequested || PackageExcluded(folder)) return;
             PluginCapabilityManifest.RequireCompatibleApi(folder);
             _ = PluginCapabilityManifest.Read(folder);
             if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
@@ -927,6 +990,7 @@ namespace MotionDesk.Services
             if (entrypoints.Length > 80) throw new InvalidDataException("Plugin entrypoint quota exceeded.");
             foreach (var dll in entrypoints.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
             {
+                if (_shutdownRequested) break;
                 try { LoadEntrypoint(folder, dll); }
                 catch (Exception ex) { Log($"Plugin entrypoint '{dll}' failed: {ex}"); }
             }
@@ -934,7 +998,7 @@ namespace MotionDesk.Services
 
         private void LoadEntrypoint(string folder, string dll)
         {
-                if (PackageExcluded(folder) || !PackagePaths.IsExistingUnlinkedPath(folder, dll)) return;
+                if (_shutdownRequested || PackageExcluded(folder) || !PackagePaths.IsExistingUnlinkedPath(folder, dll)) return;
                 if (new FileInfo(dll).Length > 100L * 1024 * 1024) throw new InvalidDataException("Plugin entrypoint exceeds size quota.");
                 // #97: only known 1.0.0.0 plugin entrypoints are gated.
                 // Unknown third-party plugins retain the established ABI policy.
@@ -953,6 +1017,7 @@ namespace MotionDesk.Services
                 var assembly = context.LoadFromAssemblyPath(dll);
                 foreach (var type in assembly.GetTypes())
                 {
+                    if (_shutdownRequested) break;
                     if (type.IsAbstract || !typeof(IOpsisNewsCrawlerPlugin).IsAssignableFrom(type)) continue;
                     if (Activator.CreateInstance(type) is not IOpsisNewsCrawlerPlugin plugin) continue;
                     if (string.IsNullOrWhiteSpace(plugin.Id) || plugin.Id.Length > 180 || plugin.Id.Any(char.IsControl))
@@ -973,6 +1038,7 @@ namespace MotionDesk.Services
                         if (!TryStop(existing, "replacement")) continue;
                         RemoveLoaded(existing);
                     }
+                    if (_shutdownRequested) break;
                     AddLoaded(new Loaded { Plugin = plugin, Folder = folder });
                 }
         }
