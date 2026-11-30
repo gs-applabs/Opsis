@@ -30,7 +30,7 @@ jobs:
             family: gearwin
           - id: gearwin-final
             repo: GearWin
-            ref: 4d940b055bf82147f9e2b20768bb247f3f89b66d
+            ref: b95708b9f8a9addeb0668e9037e3a142eb8379e0
             project: wpf/OptimizerWpf/OptimizerWpf.csproj
             tests: wpf/OptimizerWpf.Tests/OptimizerWpf.Tests.csproj
             exe: GearWin.exe
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e862f5e56aeb2493d1b7b5806d97cce543dc32a3
+          ref: df52b2f44b6bc042d1be54382129fec0fd792391
           persist-credentials: false
           path: host
       - name: Require authorized read-only access for private shared UI
@@ -141,7 +141,7 @@ jobs:
             $version=(Get-Item $dll).VersionInfo.FileVersion
           }
           if((Get-FileHash host/lib/Opsis.UI.dll).Hash -ne $before){throw 'Frozen host UI changed'}
-          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='e862f5e56aeb2493d1b7b5806d97cce543dc32a3';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{id=$id;providerSha=$sha;hostSha='df52b2f44b6bc042d1be54382129fec0fd792391';fileVersion=$version;build='pass';tests=$(if($tests){'pass'}else{'not requested'});runtime='not tested';hostUi='unchanged'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
