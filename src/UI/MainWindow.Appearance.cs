@@ -40,6 +40,8 @@ namespace MotionDesk.UI
             if (svc.AutomaticSessionSuspended) AddText(panel, StudioText("Automatic appearance and live effects suspended for this session; saved choices retained.", "Αυτόματη εμφάνιση και ζωντανά εφέ σε αναστολή για τη συνεδρία· οι επιλογές διατηρούνται."));
             var cur = svc.Engine.ReadCurrent();
             var s = svc.Settings;
+            void Fx(Action<EffectsSettings> change) { try { svc.Backup(); change(s.Effects); svc.Store.Save(s); svc.ApplyEffects(); } catch (Exception ex) { Fail(ex); } }
+            var fx = s.Effects;
 
             FlatToggle Tg(Control card, string key, bool value, Action<bool> on)
             {
@@ -264,8 +266,6 @@ namespace MotionDesk.UI
                 MotionDesk.Services.HangTrace.Mark("page: window effects (documented DWM APIs, event driven)");
                 var fxCard = AddCardSection(panel, T("Win.SecEffects"));
                 AddText(fxCard, T("Win.EffectsNote"));
-                void Fx(Action<EffectsSettings> change) { try { svc.Backup(); change(s.Effects); svc.Store.Save(s); svc.ApplyEffects(); } catch (Exception ex) { Fail(ex); } }
-                var fx = s.Effects;
                 Tg(fxCard, "Win.Border", fx.ActiveBorder, v => Fx(e => e.ActiveBorder = v));
                 var fr1 = Row(fxCard);
                 Bt(fr1, "Win.BorderColor", () => { if (PickColor() is int c) Fx(e => { e.BorderRgb = c; e.ActiveBorder = true; }); }, 180);
