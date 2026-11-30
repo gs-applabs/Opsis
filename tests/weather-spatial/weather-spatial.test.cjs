@@ -76,3 +76,14 @@ test('photo grade SDR tone mapping is bounded and monotonic', () => {
   for(let n=0;n<=100;n++){const mapped=a.toneMap(n/100); assert.ok(mapped>=previous && mapped<=1); previous=mapped;}
   assert.ok(a.photoGrade(.8,0,{storm:0,rain:0,fog:0}).exposure > a.photoGrade(.1,0,{storm:0,rain:0,fog:0}).exposure);
 });
+
+
+test('native photo cities use a safe procedural fallback while the WebP loads', () => {
+  const sandbox={window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../src/Widgets/wallpaper/city-landscape.js'),'utf8'),sandbox);
+  const noop=()=>{};
+  const gradient={addColorStop:noop};
+  const g=new Proxy({}, {get:(target,key)=>target[key]??(key==='createLinearGradient'?()=>gradient:noop),set:(target,key,value)=>(target[key]=value,true)});
+  const pal={amb:.8,fog:0,haze:[120,140,160],hor:[150,160,170]};
+  for(const terrain of ['city','plain','unknown']) assert.doesNotThrow(()=>sandbox.window.OpsisCityLandscape.draw(g,{id:'eu-test-'+terrain,terrain,motif:'photo'},960,250,pal));
+});

@@ -14,7 +14,7 @@
         for (const ch of city.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
         const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
         const entries = [];
-        const { ridge: bend, skyline } = profiles[city.terrain];
+        const { ridge: bend, skyline } = (profiles[city.terrain] ?? profiles.plain);
         const center = .34 + random() * .32;
         const riverMouth = .23 + random() * .53;
         for (let i = 0; i < 45; i++) {
@@ -93,7 +93,7 @@
     }
 
     function draw(g, city, width, horizon, pal) {
-        const profile = profiles[city.terrain];
+        const profile = (profiles[city.terrain] ?? profiles.plain);
         const scene = layout(city);
         const scale = Math.max(10, Math.min(horizon * .12, width * .055));
         const color = shade(profile.stone, pal);
