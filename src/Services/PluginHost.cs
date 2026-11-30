@@ -154,6 +154,60 @@ namespace MotionDesk.Services
         internal static bool MayStartOwner(bool started, bool retired, bool failed, bool revoked, bool transitioning) =>
             !started && !retired && !failed && !revoked && !transitioning;
 
+        // Only the SDK2 proxy is safe to operate outside the UI thread.
+        // Legacy plugins still receive their established WinForms lifecycle.
+        private static readonly System.Threading.SemaphoreSlim WorkerStarts = new(4,4);
+        private void NotifyWorkerChanged(System.Threading.SynchronizationContext? context)
+        {
+            if (_shutdownRequested || context == null) return;
+            try { context.Post(_ => { if (!_shutdownRequested) Changed?.Invoke(); }, null); }
+            catch (Exception ex) { Log("Worker notification skipped: " + ex.GetType().Name); }
+        }
+
+        private async System.Threading.Tasks.Task StartWorkerAsync(Loaded p, bool testOnly,
+            System.Threading.SynchronizationContext? context)
+        {
+            await WorkerStarts.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await System.Threading.Tasks.Task.Run(() => StartReserved(p,testOnly)).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log("SDK2 activation failed: " + ex.Message);
+                if (!testOnly) PluginFailureQuarantine.RecordFailure(p.Plugin.Id);
+            }
+            finally
+            {
+                WorkerStarts.Release();
+                NotifyWorkerChanged(context);
+            }
+        }
+
+        private void RequestStop(Loaded p, string reason)
+        {
+            if (p.Plugin is not IsolatedPluginWorker) { TryStop(p,reason); return; }
+            lock (p.Lifecycle)
+            {
+                if (p.Starting) { p.StopRequested = true; return; }
+                if (p.Stopping || p.StopFailed || !p.Started) return;
+                p.Started = false; // close dispatch before scheduling stop
+                p.Stopping = true;
+            }
+            var context = System.Threading.SynchronizationContext.Current;
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try { p.Plugin.Stop(); }
+                catch (Exception ex) { p.StopFailed = true; Log("SDK2 stop failed: " + ex.Message); }
+                finally
+                {
+                    DetachNavigation(p);
+                    lock (p.Lifecycle) p.Stopping = false;
+                    NotifyWorkerChanged(context);
+                }
+            });
+        }
+
         private void StartOwned(Loaded p, bool testOnly = false)
         {
             lock (p.Lifecycle)
@@ -163,10 +217,20 @@ namespace MotionDesk.Services
                 p.Starting = true;
                 p.StopRequested = false;
             }
+            if (p.Plugin is IsolatedPluginWorker)
+            {
+                _ = StartWorkerAsync(p,testOnly,System.Threading.SynchronizationContext.Current);
+                return;
+            }
+            StartReserved(p,testOnly);
+        }
+
+        private void StartReserved(Loaded p, bool testOnly)
+        {
             bool enteredStart = false, succeeded = false;
             try
             {
-                if (!testOnly)
+                if (!testOnly && p.Plugin is not IsolatedPluginWorker)
                 {
                     AttachNavigation(p);
                     PushLanguage(p.Plugin, publishSettings: false);
@@ -273,7 +337,7 @@ namespace MotionDesk.Services
             // Close dispatch and stop before persisting revocation. A failed
             // settings write must not permit the resident instance to restart.
             found.TrustRevoked = true;
-            TryStop(found, "trust revoked");
+            RequestStop(found, "trust revoked");
             try { TrustStore.Revoke(Path.GetFileName(found.Folder)); }
             finally { SetPluginEnabled(id, false); }
             return true;
@@ -322,6 +386,12 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("Trust was revoked. Restart Opsis and explicitly approve the package again.");
             if (enabled && p is { StopFailed: true })
                 throw new InvalidOperationException("The previous plugin stop failed. Restart Opsis before activating it.");
+            if (enabled && p != null)
+            {
+                lock (p.Lifecycle)
+                    if (p.Stopping || p.Starting && p.StopRequested)
+                        throw new InvalidOperationException("Plugin is still stopping. Try again after it has stopped.");
+            }
             var settings = AppSettings.Load();
             SetDisabledId(settings.DisabledPluginIds, p?.Plugin.Id ?? id, !enabled);
             if (enabled) PluginFailureQuarantine.Clear(id);
@@ -332,7 +402,7 @@ namespace MotionDesk.Services
                 try
                 {
                     if (enabled) StartOwned(p);
-                    else TryStop(p, "toggle");
+                    else RequestStop(p, "toggle");
                 }
                 catch (Exception ex)
                 {
@@ -471,7 +541,7 @@ namespace MotionDesk.Services
             _compatibilitySuspended = true;
             foreach (var p in Snap())
             {
-                TryStop(p, "compatibility hold");
+                RequestStop(p, "compatibility hold");
             }
             Changed?.Invoke();
         }
@@ -506,7 +576,7 @@ namespace MotionDesk.Services
             lock (_pending) _pending.Clear();
             foreach (var p in Snap())
             {
-                TryStop(p, "host shutdown");
+                RequestStop(p, "host shutdown");
             }
         }
 
