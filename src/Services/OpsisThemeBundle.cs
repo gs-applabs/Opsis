@@ -72,20 +72,26 @@ public static class OpsisThemeBundle
     {
         if (entry.Length > 64 * 1024 || entry.CompressedLength > 128 * 1024)
             throw new InvalidDataException("Theme entry too large.");
-        using var reader = new StreamReader(entry.Open(), Encoding.UTF8, true);
-        var text = reader.ReadToEnd();
-        if (Encoding.UTF8.GetByteCount(text) > 64 * 1024)
-            throw new InvalidDataException("Theme entry exceeds quota.");
-        return text;
+        using var input = entry.Open();
+        var bytes = new byte[64 * 1024 + 1];
+        int count = input.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > 64 * 1024 || count != entry.Length) throw new InvalidDataException("Theme entry exceeds quota or declared length.");
+        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
+        using var reader = new StreamReader(buffer, Encoding.UTF8, true);
+        return reader.ReadToEnd();
     }
 
-    public static string Import(string file)
+    internal static string ValidateBundle(byte[] data)
     {
-        ValidatePackagePath(file);
-        if (new FileInfo(file).Length > 1024 * 1024)
-            throw new InvalidDataException("Theme package too large.");
+        if (data.Length is <= 0 or > 1024 * 1024) throw new InvalidDataException("Theme package too large.");
+        using var stream = new MemoryStream(data, writable: false);
+        return ReadBundle(stream).Header.Name;
+    }
+
+    private static (PackageHeader Header, AppearancePresets.Preset Appearance, WeatherSceneComposer.Scene Scene) ReadBundle(Stream stream)
+    {
         string manifestText, appearanceText, sceneText;
-        using (var zip = ZipFile.OpenRead(file))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true))
         {
             var names = new[] { "manifest.json", "appearance.json", "weather-scene.json" };
             if (zip.Entries.Count != names.Length ||
@@ -108,13 +114,27 @@ public static class OpsisThemeBundle
             !Hash(sceneText).Equals(header.SceneSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Theme integrity or schema validation failed.");
         WeatherSceneComposer.Validate(scene);
+        AppearancePresets.Validate(appearance);
+        return (header, appearance, scene);
+    }
+
+    private static readonly object ImportGate = new();
+    public static string Import(string file)
+    {
+        ValidatePackagePath(file);
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 or > 1024 * 1024) throw new InvalidDataException("Theme package too large.");
+        var (header, appearance, scene) = ReadBundle(stream);
+        lock (ImportGate)
+        {
         // Neither target may be overwritten. No OS setting changes during import.
-        if (AppearancePresets.List().Contains(appearance.Name) ||
-            WeatherSceneComposer.List().Contains(scene.Name))
+        if (AppearancePresets.List().Contains(appearance.Name, StringComparer.OrdinalIgnoreCase) ||
+            WeatherSceneComposer.List().Contains(scene.Name, StringComparer.OrdinalIgnoreCase))
             throw new IOException("A local preset or scene already uses this name.");
         AppearancePresets.SavePortable(appearance);
         try { WeatherSceneComposer.Save(scene); }
         catch { AppearancePresets.Delete(appearance.Name); throw; }
         return header.Name;
+        }
     }
 }
