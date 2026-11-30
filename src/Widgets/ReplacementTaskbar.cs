@@ -62,7 +62,13 @@ internal sealed class ReplacementTaskbar : Form
             WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode)
         { ClearHover(); return; }
         if (_hoverItem is not { IsDisposed:false, Visible:true } item || item.Tag is not IntPtr hwnd ||
-            !item.RectangleToScreen(item.ClientRectangle).Contains(Cursor.Position)) return;
+            !item.RectangleToScreen(item.ClientRectangle).Contains(Cursor.Position))
+        {
+            // Reset the dwell when the pointer leaves the item. The preview owner
+            // independently keeps an already-open preview alive over its own bounds.
+            _hoverItem = null; _hoverOpened = false; _hoverSince = 0;
+            return;
+        }
         if (_hoverOpened || Environment.TickCount64-_hoverSince<450 ||
             Control.MouseButtons!=MouseButtons.None || item.ContextMenuStrip?.Visible==true) return;
         _hoverOpened=true;
