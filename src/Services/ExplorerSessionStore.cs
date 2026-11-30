@@ -45,6 +45,14 @@ public static class ExplorerSessionStore
         return result;
     }
 
+    private static void WriteNamedCore(Dictionary<string, string[]> sessions)
+    {
+        var json = JsonSerializer.Serialize(sessions);
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024)
+            throw new InvalidDataException("Explorer named sessions oversized.");
+        AtomicFile.WriteAllText(NamedPath, json);
+    }
+
     public static string[] ListNamed()
     {
         lock (SessionGate) return ReadNamedCore().Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray();
@@ -64,7 +72,11 @@ public static class ExplorerSessionStore
     public static void SaveNamed(string name, IEnumerable<string> paths, bool replace = false)
     {
         if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));
-        var selected = Normalize(paths);
+        // Retain unavailable/removable paths in an edited saved session. Device
+        // admission still happens immediately before any actual restore request.
+        var selected = paths.Where(IsLocalFolderSyntax).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaximumFolders + 1).ToArray();
+        if (selected.Length > MaximumFolders) throw new InvalidOperationException("Maximum 64 folders.");
         if (selected.Length == 0) throw new InvalidOperationException("No local Explorer folders selected.");
         lock (SessionGate)
         {
@@ -78,7 +90,7 @@ public static class ExplorerSessionStore
                 throw new InvalidOperationException("Maximum 32 named sessions.");
             sessions[name] = selected;
             OpsisRecoveryHub.Snapshot("Before saving named Explorer session");
-            AtomicFile.WriteAllText(NamedPath, JsonSerializer.Serialize(sessions));
+            WriteNamedCore(sessions);
         }
     }
 
@@ -90,7 +102,7 @@ public static class ExplorerSessionStore
             var sessions = ReadNamedCore();
             if (!sessions.Remove(name)) return false;
             OpsisRecoveryHub.Snapshot("Before deleting named Explorer session");
-            AtomicFile.WriteAllText(NamedPath, JsonSerializer.Serialize(sessions));
+            WriteNamedCore(sessions);
             return true;
         }
     }
