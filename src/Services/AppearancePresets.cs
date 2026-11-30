@@ -188,7 +188,7 @@ public static class AppearancePresets
 
     public static void Apply(string name)
     {
-        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview) throw new InvalidOperationException("Windows compatibility review required.");
+        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) throw new InvalidOperationException("Windows compatibility review required.");
         var target = Read(name);
         var before = Capture("Rollback");
         // Validate the entire preset before touching any Windows or Opsis settings.
@@ -229,32 +229,24 @@ public static class AppearancePresets
     private static void ApplyCore(Preset p)
     {
         // Only changed options are written; no needless SSD or registry activity.
-        if (ExplorerViewProfiles.ReadOption("HideFileExt") != p.HideFileExt)
-            ExplorerViewProfiles.ApplyOption("HideFileExt", p.HideFileExt);
-        if (ExplorerViewProfiles.ReadOption("Hidden") != p.Hidden)
-            ExplorerViewProfiles.ApplyOption("Hidden", p.Hidden);
-        if (ExplorerViewProfiles.ReadOption("UseCompactMode") != p.CompactMode)
-            ExplorerViewProfiles.ApplyOption("UseCompactMode", p.CompactMode);
-        if (ExplorerViewProfiles.ReadOption("LaunchTo") != p.ExplorerLaunchTo)
-            ExplorerViewProfiles.ApplyOption("LaunchTo", p.ExplorerLaunchTo);
+        var explorer = new Dictionary<string,int>
+        {
+            ["HideFileExt"]=p.HideFileExt, ["Hidden"]=p.Hidden, ["UseCompactMode"]=p.CompactMode, ["LaunchTo"]=p.ExplorerLaunchTo
+        };
+        if (p.ExplorerStatusBar is int status) explorer["ShowStatusBar"]=status;
+        if (p.ExplorerSyncNotifications is int sync) explorer["ShowSyncProviderNotifications"]=sync;
+        if (p.ExplorerPreviewHandlers is int handlers) explorer["ShowPreviewHandlers"]=handlers;
+        ExplorerViewProfiles.ApplyOptions(explorer);
         if (TaskbarViewProfiles.IsWindows11)
         {
-            if (TaskbarViewProfiles.ReadOption("TaskbarAl") != p.TaskbarAlignment)
-                TaskbarViewProfiles.ApplyOption("TaskbarAl", p.TaskbarAlignment);
-            if (TaskbarViewProfiles.ReadOption("TaskbarDa") != p.TaskbarWidgets)
-                TaskbarViewProfiles.ApplyOption("TaskbarDa", p.TaskbarWidgets);
-            if (TaskbarViewProfiles.ReadOption("ShowTaskViewButton") != p.TaskbarTaskView)
-                TaskbarViewProfiles.ApplyOption("ShowTaskViewButton", p.TaskbarTaskView);
-            if (TaskbarViewProfiles.ReadOption("SearchboxTaskbarMode") != p.TaskbarSearch)
-                TaskbarViewProfiles.ApplyOption("SearchboxTaskbarMode", p.TaskbarSearch);
-        }
-        if (p.ExplorerStatusBar is int status) ExplorerViewProfiles.ApplyOption("ShowStatusBar", status);
-        if (p.ExplorerSyncNotifications is int sync) ExplorerViewProfiles.ApplyOption("ShowSyncProviderNotifications", sync);
-        if (p.ExplorerPreviewHandlers is int handlers) ExplorerViewProfiles.ApplyOption("ShowPreviewHandlers", handlers);
-        if (TaskbarViewProfiles.IsWindows11)
-        {
-            if (p.TaskbarCombine is int combine) TaskbarViewProfiles.ApplyOption("TaskbarGlomLevel", combine);
-            if (p.SecondaryTaskbarCombine is int secondary) TaskbarViewProfiles.ApplyOption("MMTaskbarGlomLevel", secondary);
+            var taskbar = new Dictionary<string,int>
+            {
+                ["TaskbarAl"]=p.TaskbarAlignment, ["TaskbarDa"]=p.TaskbarWidgets, ["ShowTaskViewButton"]=p.TaskbarTaskView,
+                ["SearchboxTaskbarMode"]=p.TaskbarSearch
+            };
+            if (p.TaskbarCombine is int combine) taskbar["TaskbarGlomLevel"]=combine;
+            if (p.SecondaryTaskbarCombine is int secondary) taskbar["MMTaskbarGlomLevel"]=secondary;
+            TaskbarViewProfiles.ApplyOptions(taskbar);
         }
         if (p.OpsisTaskbar != null)
             OpsisTaskbarDesigner.Save(p.OpsisTaskbar);
@@ -278,7 +270,7 @@ public static class AppearancePresets
         s.Save();
     }
 
-    private static void Validate(Preset p)
+    internal static void Validate(Preset p)
     {
         if (p.Schema != 1 || string.IsNullOrWhiteSpace(p.Name)) throw new InvalidDataException("Unsupported preset version.");
         SafeName(p.Name);
