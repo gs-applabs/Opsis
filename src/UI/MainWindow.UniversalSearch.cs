@@ -5,6 +5,7 @@ namespace MotionDesk.UI;
 
 public sealed partial class MainWindow
 {
+    private HoverButton? _headerThemeToggle;
     private TextBox? _universalSearch;
     private UniversalSearchField? _universalSearchField;
     private ListBox? _universalSearchResults;
@@ -26,10 +27,20 @@ public sealed partial class MainWindow
 
     private void AttachUniversalSearch()
     {
-        var wrap = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Color.Transparent };
+        var wrap = new Panel { Dock = DockStyle.Right, Width = 370, BackColor = Color.Transparent };
         var field = _universalSearchField = new UniversalSearchField(() => CurrentSkinColors);
         var input = _universalSearch = field.Input;
+        var themeToggle = _headerThemeToggle = new HoverButton(keyboard: true)
+        {
+            Name = "header-theme-toggle",
+            Width = 40, Height = 34, Text = ThemeManager.Current.IsDark ? "☀" : "☾",
+            AccessibleName = StudioText("Switch light / dark theme", "Εναλλαγή φωτεινού / σκοτεινού θέματος"),
+            ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
+            HoverBackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand
+        };
+        themeToggle.Click += (_, _) => ThemeManager.SetMode(ThemeManager.Current.IsDark ? "Light" : "Dark");
         wrap.Controls.Add(field);
+        wrap.Controls.Add(themeToggle);
         _header.Controls.Add(wrap);
         wrap.BringToFront();
         wrap.Resize += (_, _) => ArrangeField();
@@ -38,7 +49,11 @@ public sealed partial class MainWindow
         {
             int inset = 8;
             int height = Math.Max(input.PreferredHeight + 10, (int)Math.Round(34d * field.DeviceDpi / 96));
-            field.SetBounds(inset, Math.Max(0, (wrap.ClientSize.Height - height) / 2), Math.Max(1, wrap.ClientSize.Width - 2 * inset), height);
+            int toggleWidth = Math.Max(40, (int)Math.Round(40d * field.DeviceDpi / 96));
+            themeToggle.SetBounds(Math.Max(inset, wrap.ClientSize.Width - inset - toggleWidth),
+                Math.Max(0, (wrap.ClientSize.Height - height) / 2), toggleWidth, height);
+            field.SetBounds(inset, Math.Max(0, (wrap.ClientSize.Height - height) / 2),
+                Math.Max(1, themeToggle.Left - 2 * inset), height);
             if (_universalSearchResults is { Visible: true } list) PositionSearchResults(list);
         }
         ArrangeField();
@@ -83,6 +98,15 @@ public sealed partial class MainWindow
         _universalSearch.BackColor = palette.Surface;
         _universalSearch.ForeColor = palette.Text;
         _universalSearchField.Invalidate();
+        if (_headerThemeToggle is { IsDisposed: false } toggle)
+        {
+            toggle.Text = ThemeManager.Current.IsDark ? "☀" : "☾";
+            toggle.AccessibleName = StudioText("Switch light / dark theme", "Εναλλαγή φωτεινού / σκοτεινού θέματος");
+            toggle.BackColor = palette.Surface;
+            toggle.ForeColor = palette.Text;
+            toggle.HoverBackColor = UiTheme.SurfaceHover;
+            toggle.Invalidate();
+        }
         if (_universalSearchResults is { } results)
         {
             results.BackColor = palette.Surface;

@@ -113,14 +113,14 @@ greek.DesktopMenuTask=Εμφάνιση του Opsis στο δεξί κλικ τ�
 english.DesktopMenuTask=Show Opsis in the desktop right-click menu
 english.LegacyFolder=This folder contains the earlier Opsis branch (Opsis.exe). Select a separate folder for this installation.
 greek.LegacyFolder=Αυτός ο φάκελος περιέχει το παλιό branch του Opsis (Opsis.exe). Επιλέξτε ξεχωριστό φάκελο για αυτή την εγκατάσταση.
-greek.CrawlerTask=Εγκατάσταση του News Crawler ως πρόσθετου του Opsis
-english.CrawlerTask=Install the News Crawler as an Opsis plugin
+greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
+english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
+greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
+english.CrawlerInstallFailed=Opsis was installed, but the optional News Crawler installer failed (code %1). Check the prerequisites before retrying.
 
 [Tasks]
 Name: "desktopmenu"; Description: "{cm:DesktopMenuTask}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-#ifdef CrawlerSetup
 Name: "installcrawler"; Description: "{cm:CrawlerTask}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-#endif
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked
 
@@ -131,7 +131,9 @@ Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restar
 Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef CrawlerSetup
-Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Flags: deleteafterinstall
+Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: deleteafterinstall
+#else
+Source: "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; ExternalSize: 7857223; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: external download ignoreversion deleteafterinstall
 #endif
 
 [Icons]
@@ -145,14 +147,41 @@ Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\Opsis"; Flags: don
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Opsis"; ValueData: """{app}\{#MyAppExeName}"" --background"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-#ifdef CrawlerSetup
-Filename: "{tmp}\OpsisNewsCrawler-Setup.exe"; Parameters: "/MODE=integrated /PLUGINROOT=""{app}\plugins"" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none"; Tasks: installcrawler; Flags: waituntilterminated
-#endif
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu off {language}"; Tasks: not desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: DotNetDesktop11Present
 
 [Code]
+var
+  CrawlerInstallFailed: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Params, MessageText: String;
+begin
+  if (CurStep <> ssPostInstall) or not WizardIsTaskSelected('installcrawler') then Exit;
+  Params := '/MODE=integrated /PLUGINROOT="' + ExpandConstant('{app}\plugins') +
+    '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none';
+  ResultCode := -1;
+  if Exec(ExpandConstant('{tmp}\OpsisNewsCrawler-Setup.exe'), Params, '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+  begin
+    Log('Optional Crawler installer exited with code 0.');
+    Exit;
+  end;
+  CrawlerInstallFailed := True;
+  MessageText := FmtMessage(CustomMessage('CrawlerInstallFailed'), [IntToStr(ResultCode)]);
+  Log(MessageText);
+  SuppressibleMsgBox(MessageText, mbError, MB_OK, IDOK);
+end;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if CrawlerInstallFailed then Result := 10;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Current, Marker, Original, OwnSaver: String;

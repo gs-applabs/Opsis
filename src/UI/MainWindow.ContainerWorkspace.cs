@@ -197,6 +197,11 @@ public sealed partial class MainWindow
             SetSelection(_selectedWorkspaceContainer);
         }, 145, emphasized: true));
         if (split || inspector) actions.Controls.Add(picker);
+        actions.Controls.Add(StudioButton(StudioText("Show / hide all", "Εμφάνιση / απόκρυψη όλων"), () =>
+        {
+            host.ToggleAll();
+            RefreshModels(chooseFirst: true);
+        }, 155));
         actions.Controls.Add(StudioButton(StudioText("Open settings", "Άνοιγμα ρυθμίσεων"), () =>
         {
             if (Current() is { } selected) ContainerSettingsForm.Open(host, selected.Id);

@@ -126,7 +126,7 @@ public sealed partial class MainWindow
         page.Controls.Add(library);
         AddSection(page, StudioText("Installed wallpaper add-ons", "Εγκατεστημένα πρόσθετα φόντων"));
         var packControls = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
-        var categoryPicker = new ComboBox { Width = 195, DropDownStyle = ComboBoxStyle.DropDownList };
+        var categoryPicker = new FlatComboBox { Width = 220, AccessibleName = StudioText("Wallpaper category", "Κατηγορία φόντων") };
         var previousPackPage = new Button { Text = "‹", AutoSize = true };
         var nextPackPage = new Button { Text = "›", AutoSize = true };
         var packCount = new Label { AutoSize = true, Margin = new Padding(5, 8, 5, 3) };
@@ -146,21 +146,22 @@ public sealed partial class MainWindow
                 finally { if (importPackButton is { IsDisposed: false }) importPackButton.Enabled = true; }
                 if (IsDisposed) return;
                 MessageBox.Show(this, count + " wallpaper images installed.", "Opsis");
-                ShowWallpaper();
+                if (_currentPageKey == "Wallpaper" && !page.IsDisposed) SafeBuildPage("Wallpaper", ShowWallpaper);
             }
             catch (Exception ex) { if (!IsDisposed) MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }, 195);
         importPackButton = importPack;
-        packControls.Controls.AddRange([categoryPicker, previousPackPage, nextPackPage, packCount, importPack]);
+        var refreshPack = StudioButton(StudioText("Refresh gallery", "Ανανέωση συλλογής"),
+            () => SafeBuildPage("Wallpaper", ShowWallpaper), 160);
+        packControls.Controls.AddRange([categoryPicker, previousPackPage, nextPackPage, packCount, importPack, refreshPack]);
         page.Controls.Add(packControls);
         var addonGrid = NewGrid();
         page.Controls.Add(addonGrid);
         int packPage = 0;
         const int PackPageSize = 18;
-        categoryPicker.Items.Add(StudioText("All categories", "Όλες οι κατηγορίες"));
-        foreach (var category in addonItems.Select(x => x.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x))
-            categoryPicker.Items.Add(category);
-        categoryPicker.SelectedIndex = 0;
+        string allCategories = StudioText("All categories", "Όλες οι κατηγορίες");
+        categoryPicker.SetItems(new[] { allCategories }.Concat(addonItems.Select(x => x.Category)
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x)).ToArray(), allCategories);
 
         int lastLayoutWidth = 0;
         void ResizeTiles()
