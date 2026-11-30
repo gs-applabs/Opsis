@@ -1,0 +1,67 @@
+using MotionDesk.Services;
+
+namespace MotionDesk.Widgets;
+
+/// <summary>Demand-only shared view of the existing WinApi window enumerator.
+/// No timer, subscription or persistent index. Consumers use their existing UI
+/// refresh ticks; one worker serves all monitors and both taskbar surfaces.</summary>
+internal static class TaskWindowSnapshot
+{
+    internal const int RefreshMs = 900;
+    internal const int MaxAgeMs = 10000;
+    private static readonly object Gate = new();
+    private static WinApi.AppWindow[] _snapshot = [];
+    private static long _completedAt = -1, _requestedAt = -1;
+    private static bool _busy;
+    private static int _generation;
+
+    internal static bool IsFresh(long now, long stamp, int maxAge) =>
+        stamp >= 0 && now >= stamp && now - stamp < maxAge;
+
+    internal static IReadOnlyList<WinApi.AppWindow> ReadOrRequest()
+    {
+        lock (Gate)
+        {
+            long now = Environment.TickCount64;
+            if (!_busy && !IsFresh(now, _requestedAt, RefreshMs) && !IsFresh(now, _completedAt, RefreshMs))
+            {
+                _requestedAt = now;
+                _busy = true;
+                int generation = _generation;
+                try { _ = Task.Run(() => Capture(generation)); }
+                catch { _busy = false; throw; }
+            }
+            return IsFresh(now, _completedAt, MaxAgeMs) ? _snapshot : Array.Empty<WinApi.AppWindow>();
+        }
+    }
+
+    private static void Capture(int generation)
+    {
+        try
+        {
+            var next = WinApi.EnumerateAppWindows().Take(2048).ToArray();
+            lock (Gate)
+            {
+                if (generation == _generation)
+                {
+                    _snapshot = next;
+                    _completedAt = Environment.TickCount64;
+                }
+            }
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Task window snapshot: " + ex.Message); }
+        finally { lock (Gate) _busy = false; }
+    }
+
+    internal static void ClearIfIdle()
+    {
+        if (DeskStripHostEngine.ActivityDemand || ReplacementTaskbar.ActivityDemand) return;
+        lock (Gate)
+        {
+            _generation++;
+            _snapshot = [];
+            _completedAt = _requestedAt = -1;
+            // Keep the worker gate until the actual enumeration exits.
+        }
+    }
+}
