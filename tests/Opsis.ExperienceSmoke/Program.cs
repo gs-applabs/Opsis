@@ -191,6 +191,30 @@ try
     Check(OpsisEcosystemGallery.ImportGalleryPack(automationGalleryZip)==1 &&
         !OpsisEcosystemGallery.ReadAutomationContribution(OpsisEcosystemGallery.Discover().Single(x=>x.PluginId=="fixture.automation")).Enabled,
         "Gallery stages automation metadata without activation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Compact list")==30 &&
+        MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Thumbnail grid")==20 &&
+        MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Flip 3D")==12,"DeskFlip style-specific bounded window capacity");
+    Check(WindowRulesEngine.RestoreOwnedField(true,true) && !WindowRulesEngine.RestoreOwnedField(true,false) &&
+        !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
+    Check(WindowRulesEngine.NormalizeProcess("notepad.EXE")=="notepad" && WindowRulesEngine.NormalizeProcess("notepad")=="notepad",
+        "Window rules normalize executable suffixes");
+    var portableLayoutBytes=JsonSerializer.SerializeToUtf8Bytes(new WorkspaceProfile { Name="Gallery Layout" });
+    Check(WorkspaceProfileService.ParsePortable(portableLayoutBytes).Name=="Gallery Layout","Shared workspace layout parser accepts portable profile");
+    bool invalidLayoutDenied=false;
+    try { WorkspaceProfileService.ParsePortable(System.Text.Encoding.UTF8.GetBytes("""{"Name":"Invalid","AppSettings":{},"Wallpaper":{},"Widgets":[null]}""")); }
+    catch(InvalidDataException) { invalidLayoutDenied=true; }
+    Check(invalidLayoutDenied,"Workspace layout parser rejects null widget entries");
+    var workspaceGalleryZip=Path.Combine(folder,"workspace-gallery-fixture.zip");
+    using(var zip=System.IO.Compression.ZipFile.Open(workspaceGalleryZip,System.IO.Compression.ZipArchiveMode.Create))
+    {
+        using(var writer=new StreamWriter(zip.CreateEntry("opsis-contributions.json").Open()))
+            writer.Write(JsonSerializer.Serialize(new OpsisEcosystemGallery.Manifest { PluginId="fixture.workspace",Version="1.0.0",
+                Contributions=new() { new() { Id="layout1",Type="layout",Title="Gallery Layout",Category="Test",Asset="layouts/work.json" } } }));
+        using var entry=zip.CreateEntry("layouts/work.json").Open(); entry.Write(portableLayoutBytes);
+    }
+    Check(OpsisEcosystemGallery.ImportGalleryPack(workspaceGalleryZip)==1 &&
+        File.Exists(OpsisEcosystemGallery.ResolveWorkspaceContribution(OpsisEcosystemGallery.Discover().Single(x=>x.PluginId=="fixture.workspace"))) &&
+        !WorkspaceProfileService.ListProfiles().Contains("Gallery Layout"), "Gallery stages workspace layout without activating or installing a profile");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
