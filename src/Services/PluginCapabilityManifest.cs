@@ -49,12 +49,24 @@ internal static class PluginCapabilityManifest
             if (!PackagePaths.IsExistingUnlinkedPath(folder, candidate) || !File.Exists(candidate) ||
                 new FileInfo(candidate).Length > 100L * 1024 * 1024)
                 throw new InvalidDataException("Missing or unsafe dependency: " + file);
+            if (dependency.TryGetProperty("sha256", out var sha))
+            {
+                if (sha.ValueKind != JsonValueKind.String || !ValidDigest(sha.GetString()))
+                    throw new InvalidDataException("Invalid dependency checksum: " + file);
+                using var input = new FileStream(candidate, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (input.Length is <= 0 or > 100L * 1024 * 1024 ||
+                    !string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)),
+                        sha.GetString(), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Dependency checksum mismatch: " + file);
+            }
             var identity = AssemblyName.GetAssemblyName(candidate);
             if (!string.Equals(identity.Name, Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase) ||
                 identity.Version != required)
                 throw new InvalidDataException("Dependency identity/version mismatch: " + file);
         }
     }
+
+    internal static bool ValidDigest(string? hash) => hash is { Length: 64 } && hash.All(char.IsAsciiHexDigit);
 
     internal static void RequireUniqueFields(JsonElement root)
     {
