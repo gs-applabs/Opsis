@@ -118,7 +118,13 @@ namespace MotionDesk.Services
                     }
                     else
                     {
-                        container["Items"] = ItemsOf(s.Items ?? (s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }).ToList());
+                        // A legacy one-tab container can keep all references inside that tab.
+                        // Merge historical storage locations without duplicating paths.
+                        var combined = (s.Items ?? new List<ContainerItem>())
+                            .Concat((s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }))
+                            .Concat(s.Tabs?.SelectMany(t => t.Items) ?? Enumerable.Empty<ContainerItem>())
+                            .DistinctBy(item => item.Path, StringComparer.OrdinalIgnoreCase);
+                        container["Items"] = ItemsOf(combined);
                         container["TabsEnabled"] = "false"; container["CurrentTab"] = 0; container["Tabs"] = new JsonArray();
                     }
                 }
