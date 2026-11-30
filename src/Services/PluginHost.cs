@@ -1028,8 +1028,10 @@ namespace MotionDesk.Services
 
                 // Πρώτα χρησιμοποιούμε το .deps.json μέσω του AssemblyDependencyResolver.
                 var path = _resolver.ResolveAssemblyToPath(name);
-                if (path != null && File.Exists(path) && PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, path))
+                if (path != null)
                 {
+                    if (!File.Exists(path) || !PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, path))
+                        throw new FileLoadException("Plugin dependency resolves outside its admitted package: " + name.Name);
                     RequireDependencyIdentity(name, AssemblyName.GetAssemblyName(path));
                     return LoadFromAssemblyPath(path);
                 }
@@ -1039,8 +1041,10 @@ namespace MotionDesk.Services
                 if (!string.IsNullOrEmpty(name.Name))
                 {
                     var candidate = Path.Combine(_pluginDirectory, name.Name + ".dll");
-                    if (File.Exists(candidate) && PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, candidate))
+                    if (File.Exists(candidate))
                     {
+                        if (!PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, candidate))
+                            throw new FileLoadException("Plugin dependency is linked or outside its package: " + name.Name);
                         // Έλεγχος ταυτότητας ώστε να μη φορτωθεί DLL άλλης έκδοσης με το ίδιο όνομα.
                         try
                         {
@@ -1067,7 +1071,10 @@ namespace MotionDesk.Services
             protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)
             {
                 var path = _resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
-                return path != null && PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, path) ? LoadUnmanagedDllFromPath(path) : IntPtr.Zero;
+                if (path == null) return IntPtr.Zero; // normal OS/framework resolution
+                if (!File.Exists(path) || !PackagePaths.IsExistingUnlinkedPath(_pluginDirectory, path))
+                    throw new DllNotFoundException("Plugin native dependency resolves outside its admitted package: " + unmanagedDllName);
+                return LoadUnmanagedDllFromPath(path);
             }
         }
 
