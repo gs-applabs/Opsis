@@ -31,6 +31,7 @@ namespace MotionDesk.Widgets
             ("SizeAll", "Cursors.RoleSizeAll"),
             ("Pin", "Cursors.RolePin"),
             ("Person", "Cursors.RolePerson"),
+            ("NWPen", "Cursors.RoleNWPen"),
         };
 
         internal static string ExtendedRoleLabel(string role, bool greek) => role switch
@@ -45,6 +46,7 @@ namespace MotionDesk.Widgets
             "SizeAll" => greek ? "Μετακίνηση" : "Move",
             "Pin" => greek ? "Επιλογή τοποθεσίας" : "Location select",
             "Person" => greek ? "Επιλογή ατόμου" : "Person select",
+            "NWPen" => greek ? "Χειρόγραφη εισαγωγή" : "Handwriting",
             _ => ""
         };
 
