@@ -148,6 +148,26 @@ try
     Check(!PluginCapabilityManifest.ValidDependencyFile("CON.dll") &&
         !PluginCapabilityManifest.ValidDependencyFile("LPT1.extra.dll") &&
         PluginCapabilityManifest.ValidDependencyFile("Opsis.Dependency.dll"), "SDK rejects reserved device dependencies while admitting ordinary DLLs");
+    var saverLayout = new OpsisScreensaverStudio.Profile { ClockPosition="BottomRight", ImageFit="Fit" };
+    OpsisScreensaverStudio.Validate(saverLayout);
+    Check(new OpsisScreensaverStudio.Profile().ClockPosition=="Center" && new OpsisScreensaverStudio.Profile().ImageFit=="Fill",
+        "Existing screensaver profiles preserve original layout defaults");
+    var saverArea = new System.Drawing.Rectangle(0,0,1920,1080);
+    var squareImage = new System.Drawing.Size(1000,1000);
+    Check(MotionDesk.UI.OpsisScreensaverPreviewForm.ImageBounds(saverArea,squareImage,"Fit")==new System.Drawing.Rectangle(420,0,1080,1080) &&
+        MotionDesk.UI.OpsisScreensaverPreviewForm.ImageBounds(saverArea,squareImage,"Fill")==new System.Drawing.Rectangle(0,-420,1920,1920),
+        "Screensaver fit preserves complete image while fill covers the screen");
+    var minute = new DateTime(2026,1,1,12,30,0);
+    Check(MotionDesk.UI.OpsisScreensaverPreviewForm.ClockText(minute,false)==MotionDesk.UI.OpsisScreensaverPreviewForm.ClockText(minute.AddSeconds(1),false) &&
+        MotionDesk.UI.OpsisScreensaverPreviewForm.ClockText(minute,true)!=MotionDesk.UI.OpsisScreensaverPreviewForm.ClockText(minute.AddSeconds(1),true),
+        "Screensaver minute-only clock avoids unchanged second redraws");
+    var missingPolicy = new MotionDesk.Widgets.LockScreenEngine.PolicyValue(false,0,"",0);
+    var ownedPolicy = new MotionDesk.Widgets.LockScreenEngine.PolicyValue(true,1,"owned.png",0);
+    var changedPolicy = new MotionDesk.Widgets.LockScreenEngine.PolicyValue(true,1,"external.png",0);
+    Check(MotionDesk.Widgets.LockScreenEngine.OwnedPolicy(missingPolicy,missingPolicy,ownedPolicy,ownedPolicy) &&
+        MotionDesk.Widgets.LockScreenEngine.OwnedPolicy(ownedPolicy,missingPolicy,ownedPolicy,ownedPolicy) &&
+        !MotionDesk.Widgets.LockScreenEngine.OwnedPolicy(changedPolicy,missingPolicy,ownedPolicy,ownedPolicy),
+        "Lock-screen policy restoration admits original and owned values but refuses external policy");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
