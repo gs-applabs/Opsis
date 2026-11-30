@@ -22,6 +22,10 @@ try
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
+    var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
+    Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
+    Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
+    Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{previewFixture}, new HashSet<string>(), a=>MotionDesk.Widgets.FamilyApp.SelectExecutablePath(a.Paths,p=>p=="Preview.exe")).Count==0, "Preview-only installation is not auto-pinned by stable family discovery");
     Check(PluginHost.WidgetProviderRank("calendar","CHRONIKOLOGIO") < PluginHost.WidgetProviderRank("calendar","other") &&
           PluginHost.WidgetProviderRank("clock","chronikologio")==PluginHost.WidgetProviderRank("clock","other"), "Calendar prefers active Chronikologio only for calendar");
     Check(!WorkspaceProfileService.MayRestoreSession(true, true, true) &&
