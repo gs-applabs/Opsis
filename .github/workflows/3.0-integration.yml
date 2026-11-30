@@ -80,7 +80,7 @@ jobs:
           dotnet run --project tests/Opsis.TaskbarVmSmoke/Opsis.TaskbarVmSmoke.csproj -c Release -- taskbar-vm-report.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $r = Get-Content taskbar-vm-report.json -Raw | ConvertFrom-Json
-          if (!$r.passed -or $r.results.Count -ne 11) { throw 'Taskbar VM evidence incomplete' }
+          if (!$r.passed -or $r.results.Count -ne 12) { throw 'Taskbar VM evidence incomplete' }
       - name: Archive taskbar VM evidence
         uses: actions/upload-artifact@v4
         if: always()
