@@ -55,7 +55,24 @@ namespace MotionDesk.UI
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.DragCopies"), AppSettings.Load().ContainerDragCopies, v => { var a = AppSettings.Load(); a.ContainerDragCopies = v; a.Save(); }));
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.OfferSelection"), AppSettings.Load().OfferContainerFromSelection, v => { var a = AppSettings.Load(); a.OfferContainerFromSelection = v; a.Save(); }));
             var backupBtn = new HoverButton { Text = LocalizationManager.T("DCM.BackupNow"), Width = 260, Height = 32, FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand, Margin = new Padding(0, 4, 0, 4) };
-            backupBtn.FlatAppearance.BorderSize = 0; backupBtn.Click += (_, _) => { try { host.Backup(true); } catch (Exception) { } };
+            backupBtn.FlatAppearance.BorderSize = 0;
+            backupBtn.Click += (_, _) =>
+            {
+                try
+                {
+                    var path = host.Backup(true);
+                    if (path == null)
+                        MessageBox.Show(this, Lx("Δεν δημιουργήθηκε αντίγραφο ασφαλείας. Ελέγξτε τον χώρο αποθήκευσης και το αρχείο καταγραφής.",
+                            "No backup was created. Check available storage and the log."), "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    else
+                        MessageBox.Show(this, Lx("Δημιουργήθηκε αντίγραφο ασφαλείας:", "Backup created:") + Environment.NewLine + path,
+                            "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
             engine.Controls.Add(backupBtn);
             AddText(engine, Lx("Συντομεύσεις: Ctrl+Alt+Shift+N νέο container, Ctrl+Alt+Shift+H απόκρυψη/εμφάνιση όλων, Ctrl+Alt+Shift+F εστίαση στο επόμενο container.", "Shortcuts: Ctrl+Alt+Shift+N new container, Ctrl+Alt+Shift+H hide / show all, Ctrl+Alt+Shift+F focus the next container."));
 

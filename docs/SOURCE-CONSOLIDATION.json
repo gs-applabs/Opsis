@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U02/U03: inspect remaining actual legacy runtime install paths and Glass demand; recover approved assets and family download; verify Windows smoke regression before any release.",
+    "required_next": "U03: verify exact Windows CI and taskbar smoke, finish ownership-verified old Containers installed runtime cleanup; continue measured Glass idle investigation and minimal host audit. U02 remaining asset/receipt and family controls stay open.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -117,13 +117,15 @@
         "id": "G07",
         "existing": "Existing 21 session admission flags, reduced startup",
         "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Profile automation and music overlay owners now defer initialization in reduced sessions; existing admission, explicit settings and reactivation preserved. Other ungated services and actual minimal Containers-only startup remain."
       },
       {
         "id": "G08",
         "existing": "Native Host, tabs/notes/portals, auto-hide, roll-up, drag/drop, profiles, snapshots, dual migration passed prior CI",
         "remaining": "Finish installed old executable cleanup, settings conversion, spacers, persistent write recovery, stress and parity; audit context menus, title frame, search, backup/restore and toggle availability; do not duplicate already existing buttons.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Native migration/host previously certified on both VMs; backup UI now reports returned path or real failure instead of silently ignoring it. Legacy executable installer cleanup, persistent write recovery, settings conversion, spacers, parity and long-run remain."
       },
       {
         "id": "G09",
@@ -217,18 +219,17 @@
       }
     ],
     "latest_pass": {
-      "id": "U02-D / G07 targeted",
-      "base": "72004bc5fc7ddd6834f6dcfb9fca87b56c54e1ed",
+      "id": "U02-E / G07 G08",
+      "base": "6eb44a98012cffbbe8d353faaf641defbfd15f38",
       "changes": [
-        "Scope Gallery regression fixture to avoid CS0128",
-        "Defer automation owner and rule load in reduced sessions until admitted",
-        "Use instance property for Taskbar preview anchor to avoid CS1690"
+        "Music controller creation deferred during reduced startup; explicit settings opens same owner, admission still blocks playback; re-enable uses existing session reconciler",
+        "Native Containers manual backup button reports success path or warning instead of silently swallowing failure"
       ],
       "remaining": [
-        "Retest exact new SHA; true minimal host, legacy installer cleanup, add-on receipt and real assets remain"
+        "Exact Windows CI pending; no claims of measured RAM/CPU reduction or full minimal startup. Old installer ownership, Glass renderer idle regression, add-on receipt and approved media unresolved."
       ],
-      "score_previous_points": 33.2,
-      "score_current_points": 33.24
+      "score_previous_points": 33.24,
+      "score_current_points": 33.32
     }
   },
   "feature_audit": {
@@ -2122,7 +2123,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 33.24,
+        "weighted_points": 33.32,
         "maximum": 52,
         "estimated_percent": 64,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2179,16 +2180,16 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.67,
-            "remaining_gap_and_evidence": "Reduced startup uses existing session mask. Profile automation now defers rule load and timer allocation until admitted; explicit session activation uses same owner. Remaining: other ungated services, Glass resources, true minimal Containers-only startup, lifecycle and resource certification.",
+            "estimated_fraction": 0.7,
+            "remaining_gap_and_evidence": "Profile automation and music overlay owners now defer initialization in reduced sessions; existing admission, explicit settings and reactivation preserved. Other ungated services and actual minimal Containers-only startup remain.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
             "id": "G08",
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
-            "estimated_fraction": 0.9,
-            "remaining_gap_and_evidence": "Both Windows runners and plugin compatibility passed cleanup SHA 47bd39d. Installed legacy executable cleanup, all settings mapping, spacers, persistent disk failure and long-run remain.",
+            "estimated_fraction": 0.91,
+            "remaining_gap_and_evidence": "Native migration/host previously certified on both VMs; backup UI now reports returned path or real failure instead of silently ignoring it. Legacy executable installer cleanup, persistent write recovery, settings conversion, spacers, parity and long-run remain.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
