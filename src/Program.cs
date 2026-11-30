@@ -23,7 +23,8 @@ namespace MotionDesk
             // Ο‡ΟΞµΞΉΞ¬Ξ¶ΞµΟ„Ξ±ΞΉ ΞΏΞ»ΟΞΊΞ»Ξ·ΟΞ· Ξ· ΞµΟ†Ξ±ΟΞΌΞΏΞ³Ξ® Ξ½Ξ± Ο„ΟΞ­Ο‡ΞµΞΉ elevated Ξ³ΞΉΞ± ΞΌΞ―Ξ± ΞΌΟΞ½ΞΏ ΞµΞ½Ξ­ΟΞ³ΞµΞΉΞ±.
             if (args.Length == 2 && args[0] == "--set-lockscreen")
             {
-                try { LockScreenEngine.WriteLockScreenRegistry(args[1]); } catch (Exception) { }
+                try { LockScreenEngine.WriteLockScreenRegistry(args[1]); Environment.ExitCode = 0; }
+                catch (Exception) { Environment.ExitCode = 1; }
                 return;
             }
 
@@ -32,7 +33,8 @@ namespace MotionDesk
             // ΞΊΞ»ΞµΞΉΞ΄ΟΞΌΞ±Ο„ΞΏΟ‚ Ξ±Ξ½Ο„Ξ― Ξ±Ο…Ο„Ξ® Ο€ΞΏΟ… ΟΟΞΉΟƒΞµ Ο„ΞΏ Opsis (Ξ²Ξ». LockScreenEngine.TryResetLockScreenElevated).
             if (args.Length == 1 && args[0] == "--reset-lockscreen")
             {
-                try { LockScreenEngine.ClearLockScreenRegistry(); } catch (Exception) { }
+                try { LockScreenEngine.ClearLockScreenRegistry(); Environment.ExitCode = 0; }
+                catch (Exception) { Environment.ExitCode = 1; }
                 return;
             }
 
