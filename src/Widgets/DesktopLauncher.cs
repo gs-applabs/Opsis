@@ -30,7 +30,11 @@ internal sealed class DesktopLauncher : Form
 
     internal static void Open()
     {
-        if (_visible is { IsDisposed: false } existing) { existing.Activate(); return; }
+        if (_visible is { IsDisposed: false } existing)
+        {
+            if (!existing._startMenu) { existing.Activate(); return; }
+            existing.Close();
+        }
         var window = _visible = new DesktopLauncher();
         window.FormClosed += (_, _) => { if (ReferenceEquals(_visible, window)) _visible = null; };
         window.Show();
@@ -39,7 +43,12 @@ internal sealed class DesktopLauncher : Form
 
     internal static void OpenStart(Rectangle bar)
     {
-        if (_visible is { IsDisposed: false } current) { current.Close(); return; }
+        if (_visible is { IsDisposed: false } current)
+        {
+            bool wasStartMenu = current._startMenu;
+            current.Close();
+            if (wasStartMenu) return;
+        }
         var window = _visible = new DesktopLauncher(startMenu: true);
         window.FormClosed += (_, _) => { if (ReferenceEquals(_visible, window)) _visible = null; };
         var screen = Screen.FromRectangle(bar).WorkingArea;
@@ -96,6 +105,7 @@ internal sealed class DesktopLauncher : Form
         if (startMenu)
         {
             Text = MainWindow.StudioText("Opsis Start", "Έναρξη Opsis");
+            _query.AccessibleName = Text;
             Deactivate += (_, _) => { if (Visible && !IsDisposed) Close(); };
             layout.RowCount = 3;
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -181,7 +191,7 @@ internal sealed class DesktopLauncher : Form
             switch (e.KeyCode)
             {
                 case Keys.Escape: Close(); break;
-                case Keys.Enter: LaunchSelection(); break;
+                case Keys.Enter when _query.Focused || _results.Focused: LaunchSelection(); break;
                 case Keys.F3: PreviewSelection(); break;
                 case Keys.Up when _query.Focused && _results.Items.Count > 0: MoveSelection(-1); break;
                 case Keys.Down when _query.Focused && _results.Items.Count > 0: MoveSelection(1); break;
@@ -432,6 +442,15 @@ internal sealed class DesktopLauncher : Form
             Close();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        {
+            if (_startMenu)
+            {
+                // A modal dialog would deactivate and close this transient popup.
+                _query.PlaceholderText = ex.Message;
+                RotatingLogger.Write("Start launch: " + ex.Message);
+                return;
+            }
+            MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 }
