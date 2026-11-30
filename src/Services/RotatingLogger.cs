@@ -61,7 +61,7 @@ namespace MotionDesk.Services
                 lock (Gate)
                 {
                     Directory.CreateDirectory(LogDir);
-                    RotateIfNeeded();
+                    RotateIfNeeded(CurrentPath);
                     File.AppendAllText(CurrentPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}");
                 }
             }
@@ -70,21 +70,38 @@ namespace MotionDesk.Services
 
         public static void WriteException(string context, Exception ex) => Write($"{context}: {ex}");
 
-        private static void RotateIfNeeded()
+        // Keep the existing plugins.log path used by diagnostics and older builds,
+        // but apply the same bounded rotation policy and lock as the host log.
+        internal static void WritePlugin(string message)
         {
-            var info = new FileInfo(CurrentPath);
+            try
+            {
+                lock (Gate)
+                {
+                    var path = Path.Combine(AppPaths.AppDataFolder, "plugins.log");
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    if (message.Length > 8192) message = message[..8192] + " [truncated]";
+                    RotateIfNeeded(path);
+                    File.AppendAllText(path, $"[{DateTime.Now:O}] {message}{Environment.NewLine}");
+                }
+            }
+            catch (Exception) { }
+        }
+
+        internal static void RotateIfNeeded(string path)
+        {
+            var info = new FileInfo(path);
             if (!info.Exists || info.Length < MaxBytesPerFile) return;
 
-            // opsis.log.4 -> deleted, opsis.log.3 -> .4, ..., opsis.log -> .1
-            string oldest = Path.Combine(LogDir, $"opsis.log.{MaxFiles - 1}");
+            string oldest = path + "." + (MaxFiles - 1);
             if (File.Exists(oldest)) File.Delete(oldest);
             for (int i = MaxFiles - 2; i >= 1; i--)
             {
-                string src = Path.Combine(LogDir, $"opsis.log.{i}");
-                string dst = Path.Combine(LogDir, $"opsis.log.{i + 1}");
+                string src = path + "." + i;
+                string dst = path + "." + (i + 1);
                 if (File.Exists(src)) File.Move(src, dst);
             }
-            File.Move(CurrentPath, Path.Combine(LogDir, "opsis.log.1"));
+            File.Move(path, path + ".1");
         }
 
         // Εγγράφεται ΜΙΑ φορά στο Main(), πριν από οτιδήποτε άλλο — πιάνει κατηγορίες σφαλμάτων που
