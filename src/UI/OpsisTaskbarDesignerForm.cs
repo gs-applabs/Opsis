@@ -18,6 +18,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
     private readonly System.Collections.Generic.List<string?> _monitorKeys = new() { null };
     private bool _loading;
     private readonly ComboBox _style = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 145 };
+    private readonly CheckBox _hoverPreview = new() { Text = "Hover preview / Προεπισκόπηση με δείκτη", AutoSize = true };
     private readonly ComboBox _thumbnail = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
     private readonly ComboBox _edge = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
     private readonly CheckBox _floating = new() { Text = "Floating", AutoSize = true };
@@ -73,6 +74,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _volume.SelectedItem = _profile.VolumeStyle;
         _thumbnail.Items.AddRange(new object[] { "Off", "Compact", "Large" });
         _thumbnail.SelectedItem = _profile.ThumbnailStyle;
+        _hoverPreview.Checked = _profile.HoverPreview; _hoverPreview.Enabled = _profile.ThumbnailStyle != "Off";
         LoadGeometry(_profile);
         _style.SelectedItem = _profile.Style;
         _alignment.SelectedItem = _profile.Alignment;
@@ -110,6 +112,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         grid.Controls.Add(_animate);
         grid.Controls.Add(Labeled("Pulse ms", _speed));
         grid.Controls.Add(Labeled("Window preview", _thumbnail));
+        grid.Controls.Add(_hoverPreview);
         grid.Controls.Add(Labeled("Edge / Πλευρά", _edge));
         grid.Controls.Add(Labeled("Margin", _margin));
         grid.Controls.Add(Labeled("Length %", _length));
@@ -155,7 +158,8 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _clock.CheckedChanged += (_, _) => Redraw();
         _animate.CheckedChanged += (_, _) => Redraw();
         _speed.ValueChanged += (_, _) => Redraw();
-        _thumbnail.SelectedIndexChanged += (_, _) => Redraw();
+        _thumbnail.SelectedIndexChanged += (_, _) => { _hoverPreview.Enabled = _thumbnail.SelectedItem?.ToString() != "Off"; Redraw(); };
+        _hoverPreview.CheckedChanged += (_, _) => Redraw();
         _edge.SelectedIndexChanged += (_, _) => Redraw();
         _margin.ValueChanged += (_, _) => Redraw();
         _length.ValueChanged += (_, _) => Redraw();
@@ -208,6 +212,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
             _opacity.Value = _profile.OpacityPercent; _taskView.Checked = _profile.ShowTaskView;
             _clock.Checked = _profile.ShowClock; _animate.Checked = _profile.ActiveButtonAnimation;
             _speed.Value = _profile.AnimationIntervalMs; _thumbnail.SelectedItem = _profile.ThumbnailStyle;
+            _hoverPreview.Checked = _profile.HoverPreview; _hoverPreview.Enabled = _profile.ThumbnailStyle != "Off";
             _middle.SelectedItem = _profile.EmptyMiddleClick; _double.SelectedItem = _profile.EmptyDoubleClick;
             _volume.SelectedItem = _profile.VolumeStyle;
             LoadGeometry(_profile);
@@ -228,6 +233,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
             _taskView.Checked = p.ShowTaskView; _clock.Checked = p.ShowClock;
             _animate.Checked = p.ActiveButtonAnimation; _speed.Value = p.AnimationIntervalMs;
             _thumbnail.SelectedItem = p.ThumbnailStyle; _middle.SelectedItem = p.EmptyMiddleClick;
+            _hoverPreview.Checked = p.HoverPreview; _hoverPreview.Enabled = p.ThumbnailStyle != "Off";
             _double.SelectedItem = p.EmptyDoubleClick; _volume.SelectedItem = p.VolumeStyle;
             LoadGeometry(p);
         }
@@ -257,6 +263,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _profile.EmptyDoubleClick = _double.SelectedItem?.ToString() ?? "None";
         _profile.VolumeStyle = _volume.SelectedItem?.ToString() ?? "Windows";
         _profile.ThumbnailStyle = _thumbnail.SelectedItem?.ToString() ?? "Off";
+        _profile.HoverPreview = _hoverPreview.Checked && _profile.ThumbnailStyle != "Off";
         _profile.Edge = _edge.SelectedItem?.ToString() ?? "Native";
         _profile.Floating = _floating.Checked; _profile.Segmented = _segmented.Checked; _profile.DynamicSize = _dynamic.Checked;
         _profile.EdgeMargin = (int)_margin.Value; _profile.LengthPercent = (int)_length.Value;
