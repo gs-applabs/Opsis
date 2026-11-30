@@ -244,15 +244,56 @@ public static class WorkspaceProfileService
         File.Copy(source, destination, true);
     }
 
+    internal static WorkspaceProfile ParsePortable(byte[] data)
+    {
+        if (data.Length is < 2 or > 8 * 1024 * 1024) throw new InvalidDataException("Invalid profile size");
+        using var doc = JsonDocument.Parse(data);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        foreach (var key in new[] { "AppSettings", "Wallpaper" })
+        {
+            if (!doc.RootElement.TryGetProperty(key, out var part)) throw new InvalidDataException("Missing profile field: " + key);
+            PluginCapabilityManifest.RequireUniqueFields(part);
+        }
+        if (!doc.RootElement.TryGetProperty("Widgets", out var widgets) || widgets.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Missing widgets.");
+        foreach (var widget in widgets.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(widget);
+        if (doc.RootElement.TryGetProperty("Monitors", out var monitors))
+        {
+            if (monitors.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Invalid monitors.");
+            foreach (var monitor in monitors.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(monitor);
+        }
+        var profile = doc.RootElement.Deserialize<WorkspaceProfile>() ?? throw new InvalidDataException("Missing profile data");
+        if (profile.AppSettings == null || profile.Wallpaper == null || profile.Widgets == null || profile.Widgets.Count > 120 ||
+            profile.Monitors == null || profile.Monitors.Count > 16 ||
+            profile.Widgets.Any(w => w == null || string.IsNullOrWhiteSpace(w.WidgetId) || w.WidgetId.Length > 255 ||
+                w.Width is < 1 or > 2400 || w.Height is < 1 or > 1600) ||
+            profile.Monitors.Any(m => m == null || string.IsNullOrWhiteSpace(m.Id) || m.Id.Length > 255 ||
+                m.DeviceName == null || m.DeviceName.Length > 255 || m.Width is < 1 or > 32768 || m.Height is < 1 or > 32768) ||
+            profile.Monitors.GroupBy(m=>m.Id,StringComparer.OrdinalIgnoreCase).Any(g=>g.Count()>1))
+            throw new InvalidDataException("Invalid portable profile content");
+        _ = WidgetHostEngine.CopyLayout(profile.Widgets);
+        return profile;
+    }
+
+    private static WorkspaceProfile ReadPortable(string sourcePath)
+    {
+        if (!Path.IsPathFullyQualified(sourcePath) || sourcePath.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Select a local profile.");
+        for (string? item = Path.GetFullPath(sourcePath); item != null; item = Path.GetDirectoryName(item))
+            if (PackagePaths.IsLink(item)) throw new InvalidDataException("Linked profile files are not supported.");
+        using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        const int limit = 8 * 1024 * 1024;
+        if (input.Length is < 2 or > limit) throw new InvalidDataException("Invalid profile size");
+        var data = new byte[(int)input.Length];
+        input.ReadExactly(data);
+        if (input.ReadByte() != -1) throw new InvalidDataException("Profile changed during read.");
+        return ParsePortable(data);
+    }
+
     /// <summary>Import into local profile storage, remapping only monitor identities. Does not activate the profile.</summary>
     public static string ImportPortable(string sourcePath, IReadOnlyDictionary<string,string> map)
     {
-        var source = new FileInfo(sourcePath);
-        if (!source.Exists || source.Length is < 2 or > 8 * 1024 * 1024) throw new InvalidDataException("Invalid profile size");
-        var profile = JsonSerializer.Deserialize<WorkspaceProfile>(File.ReadAllText(sourcePath))
-            ?? throw new InvalidDataException("Missing profile data");
-        if (profile.AppSettings == null || profile.Wallpaper == null || profile.Widgets == null || profile.Widgets.Count > 120)
-            throw new InvalidDataException("Invalid profile content");
+        var profile = ReadPortable(sourcePath);
         var connected = MonitorTopologyService.Current();
         foreach (var widget in profile.Widgets)
         {
@@ -273,6 +314,7 @@ public static class WorkspaceProfileService
         // Never silently overwrite an import made in the same second.
         var suffix=DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8];
         var name=$"{basename}-import-{suffix}";
+        profile.Name = name;
         Directory.CreateDirectory(Root);
         AtomicFile.WriteAllText(Path.Combine(Root,name+".json"),JsonSerializer.Serialize(profile));
         return name;
@@ -280,9 +322,7 @@ public static class WorkspaceProfileService
 
     public static IReadOnlyList<ProfileMonitor> PreviewPortableMonitors(string sourcePath)
     {
-        var source = new FileInfo(sourcePath);
-        if (!source.Exists || source.Length is < 2 or > 8 * 1024 * 1024) throw new InvalidDataException("Invalid profile size");
-        return (JsonSerializer.Deserialize<WorkspaceProfile>(File.ReadAllText(sourcePath))?.Monitors ?? new()).Take(16).ToArray();
+        return ReadPortable(sourcePath).Monitors.ToArray();
     }
 
     public static void Delete(string name)
