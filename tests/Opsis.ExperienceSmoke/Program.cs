@@ -34,6 +34,21 @@ try
     }
     using (var validDependency = JsonDocument.Parse("""{"file":"a.dll","assemblyVersion":"1.0.0.0"}"""))
         PluginCapabilityManifest.RequireUniqueFields(validDependency.RootElement);
+    var disabledIdentities = new HashSet<string> { "CRAWLER", "crawler", "other" };
+    Check(PluginHost.SamePluginId("Crawler","CRAWLER") && PluginHost.IsDisabledId(disabledIdentities,"Crawler") &&
+        !PluginHost.SamePluginId("",""), "Plugin identity is case-insensitive and nonempty");
+    PluginHost.SetDisabledId(disabledIdentities,"Crawler",true);
+    Check(disabledIdentities.Count==2 && PluginHost.IsDisabledId(disabledIdentities,"crawler"), "Disable collapses legacy case-duplicate identities");
+    PluginHost.SetDisabledId(disabledIdentities,"CRAWLER",false);
+    Check(disabledIdentities.SetEquals(new[]{"other"}), "Enable removes every case variant but preserves unrelated plugin choices");
+    var pluginLogFixture = Path.Combine(folder,"plugin-rotation-fixture.log");
+    File.WriteAllBytes(pluginLogFixture,new byte[1024*1024]);
+    File.WriteAllText(pluginLogFixture+".1","previous");
+    File.WriteAllText(pluginLogFixture+".4","oldest");
+    RotatingLogger.RotateIfNeeded(pluginLogFixture);
+    Check(!File.Exists(pluginLogFixture) && new FileInfo(pluginLogFixture+".1").Length==1024*1024 &&
+        File.ReadAllText(pluginLogFixture+".2")=="previous" && !File.Exists(pluginLogFixture+".4"),
+        "Shared rotation retains bounded diagnostic generations on the original plugin log path");
     var startBefore = new Dictionary<string,int?> { ["layout"]=null, ["pins"]=0 };
     var startChanges = new Dictionary<string,int?> { ["layout"]=1, ["pins"]=1 };
     var startState = new Dictionary<string,int?>(startBefore);
