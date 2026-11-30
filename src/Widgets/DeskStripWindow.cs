@@ -108,6 +108,8 @@ namespace MotionDesk.Widgets
         // Opsis.Glass directly below it (real transparency, live refraction of what is behind). When off or unavailable everything is as before (DWM blur).
         private bool _wantGpu;
         private Action? _glassPolicyHandler;
+        private Action? _lookHandler;
+        private bool _dockResourcesReleased, _visualResourcesReleased;
         private int _policyRefreshQueued;
         private int _glassPane = -1;
         private LayeredSurface? _layered;
@@ -151,7 +153,19 @@ namespace MotionDesk.Widgets
 
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnScreenChanged;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnScreenChanged;
-            Action look = () => { if (IsHandleCreated && !IsDisposed) try { BeginInvoke(() => { RefreshMaterial(); ApplyLayout(animate: false); Invalidate(); }); } catch (Exception) { } };
+            _lookHandler = () =>
+            {
+                if (!IsHandleCreated || IsDisposed || Disposing || _dockResourcesReleased) return;
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        if (IsDisposed || Disposing || _dockResourcesReleased) return;
+                        RefreshMaterial(); ApplyLayout(animate: false); Invalidate();
+                    });
+                }
+                catch (InvalidOperationException) { }
+            };
             _glassPolicyHandler = () =>
             {
                 if (IsDisposed || Disposing || !IsHandleCreated || Interlocked.Exchange(ref _policyRefreshQueued, 1) != 0) return;
@@ -159,18 +173,8 @@ namespace MotionDesk.Widgets
                 catch (InvalidOperationException) { Interlocked.Exchange(ref _policyRefreshQueued, 0); }
             };
             GlassService.PolicyChanged += _glassPolicyHandler;
-            MotionDesk.UI.ThemeManager.Changed += look; MotionDesk.UI.ThemeManager.Repainted += look;                       // live: theme / tint / glass changes repaint the open strip
-            FormClosed += (_, _) =>
-            {
-                MotionDesk.UI.ThemeManager.Changed -= look; MotionDesk.UI.ThemeManager.Repainted -= look;
-                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreenChanged;
-                Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnScreenChanged;
-                _saveTimer.Stop(); _pollTimer.Stop(); _animTimer.Stop(); _hideTimer.Stop(); _hoverTimer.Stop();
-                _popup?.Close();
-                SaveState();
-                foreach (var t in new[] { _saveTimer, _pollTimer, _animTimer, _hideTimer, _hoverTimer }) t.Dispose();
-                foreach (var b in _iconCache.Values) b?.Dispose();
-            };
+            MotionDesk.UI.ThemeManager.Changed += _lookHandler; MotionDesk.UI.ThemeManager.Repainted += _lookHandler;
+            FormClosed += (_, _) => ReleaseDockResources();
         }
 
         public DeskStripSettings Settings => _s;
@@ -257,7 +261,18 @@ namespace MotionDesk.Widgets
 
         private void OnScreenChanged(object? sender, EventArgs e)
         {
-            if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => { MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: start"); ApplyLayout(animate: false); MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: done"); }));
+            if (!IsHandleCreated || IsDisposed || Disposing || _dockResourcesReleased) return;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed || Disposing || _dockResourcesReleased) return;
+                    MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: start");
+                    ApplyLayout(animate: false);
+                    MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: done");
+                }));
+            }
+            catch (InvalidOperationException) { }
         }
 
         // ---- ανίχνευση παραθύρων ----------------------------------------------------------------------------------
@@ -308,7 +323,7 @@ namespace MotionDesk.Widgets
                     BeginInvoke(new Action(() =>
                     {
                         _enumerating = false;
-                        if (IsDisposed || t.IsFaulted) return;
+                        if (IsDisposed || Disposing || _dockResourcesReleased || t.Status != TaskStatus.RanToCompletion) return;
                         if (SyncItems(t.Result)) ApplyLayout(animate: true); else UpdateActiveFlags();
                     }));
                 }
@@ -1046,10 +1061,40 @@ namespace MotionDesk.Widgets
             if (_s.Paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) > 0) { SyncItems(); ApplyLayout(true); QueueSave(); }
         }
 
+        private void ReleaseDockResources()
+        {
+            if (_dockResourcesReleased) return;
+            _dockResourcesReleased = true;
+            if (_lookHandler != null)
+            {
+                MotionDesk.UI.ThemeManager.Changed -= _lookHandler;
+                MotionDesk.UI.ThemeManager.Repainted -= _lookHandler;
+                _lookHandler = null;
+            }
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnScreenChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnScreenChanged;
+            foreach (var timer in new[] { _saveTimer, _pollTimer, _animTimer, _hideTimer, _hoverTimer })
+            {
+                timer.Stop();
+                timer.Dispose();
+            }
+            var popup = _popup;
+            _popup = null;
+            try { popup?.Close(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup close: " + ex.Message); }
+            try { popup?.Dispose(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup dispose: " + ex.Message); }
+            try { SaveState(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip close save: " + ex.Message); }
+            foreach (var bitmap in _iconCache.Values) bitmap?.Dispose();
+            _iconCache.Clear();
+            _lnkCache.Clear();
+            foreach (var item in _items) item.Icon = null;
+        }
+
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && !_visualResourcesReleased)
             {
+                _visualResourcesReleased = true;
+                ReleaseDockResources();
                 if (_glassPolicyHandler != null) { GlassService.PolicyChanged -= _glassPolicyHandler; _glassPolicyHandler = null; }
                 GlassService.SetSurfaceDemand(this, false);
                 _layeredTimer.Stop(); _layeredTimer.Dispose(); _layered?.Dispose();
