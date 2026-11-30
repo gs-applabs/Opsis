@@ -147,9 +147,10 @@ namespace MotionDesk.Services
         public bool ContainerPeekDim { get; set; } = true;
         public bool QuickHideDoubleClickEnabled { get; set; } = true;
         // v2.2.0 (ιδέες από το DesktopFences, MIT): γενικές ρυθμίσεις DeskContainers.
-        // DeskContainers are provided by the bundled engine (containers\OpsisContainers.exe); false = the engine is not started.
+        // Historical configuration fields retained for compatibility with older settings files.
+        // Only UseNativeContainers controls the in-process Native Container Host.
         public bool DeskContainersEnabled { get; set; } = true;
-        // The four settings below belong to the removed built-in containers; they are only READ once by ContainersMigration.MigrateLegacySettings.
+        // Legacy settings retained for upgrade compatibility; not a separate runtime or settings writer.
         public bool ContainersAutoHide { get; set; } = false;          // κρύβονται μετά από αδράνεια χρήστη
         public int ContainersAutoHideSeconds { get; set; } = 20;
         public bool ContainersChameleon { get; set; } = false;         // χρώμα από το κυρίαρχο χρώμα του wallpaper
