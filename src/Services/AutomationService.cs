@@ -15,6 +15,46 @@ public sealed class AutomationRule
 
 public sealed class AutomationService : IDisposable
 {
+    internal const int MaximumRules = 200;
+    internal static AutomationRule ParseTemplate(byte[] data)
+    {
+        if (data.Length is <= 0 or > 16384) throw new InvalidDataException("Automation template exceeds quota.");
+        using var doc = JsonDocument.Parse(data);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Name", "TriggerProcess", "Profile", "Enabled", "PowerCondition", "BatteryBelowPercent" };
+        if (doc.RootElement.EnumerateObject().Any(x => !allowed.Contains(x.Name)))
+            throw new InvalidDataException("Unsupported automation template field.");
+        var rule = doc.RootElement.Deserialize<AutomationRule>() ?? throw new InvalidDataException("Invalid automation template.");
+        ValidateTemplate(rule);
+        rule.Enabled = false;
+        return rule;
+    }
+
+    internal static void ValidateTemplate(AutomationRule rule)
+    {
+        if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Length > 80 || rule.Name.Any(char.IsControl) ||
+            string.IsNullOrWhiteSpace(rule.Profile) || rule.Profile.Length > 60 || rule.Profile != rule.Profile.Trim() ||
+            rule.Profile.Any(c => !char.IsLetterOrDigit(c) && c is not (' ' or '_' or '-')) ||
+            rule.TriggerProcess == null || rule.TriggerProcess.Length > 128 ||
+            rule.TriggerProcess.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '_' or '-' or ' ')) ||
+            rule.TriggerProcess is "." or ".." || rule.PowerCondition is not ("Any" or "Battery" or "AC") ||
+            rule.BatteryBelowPercent is < 0 or > 100 ||
+            (string.IsNullOrWhiteSpace(rule.TriggerProcess) && rule.PowerCondition == "Any" && rule.BatteryBelowPercent == 0))
+            throw new InvalidDataException("Invalid automation rule; choose a process or power trigger and a local profile name.");
+    }
+
+    internal void ImportDisabled(AutomationRule rule)
+    {
+        ValidateTemplate(rule);
+        if (Rules.Count >= MaximumRules || Rules.Any(x => string.Equals(x.Name,rule.Name,StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Rule limit reached or rule name already exists.");
+        var copy = new AutomationRule { Name=rule.Name, TriggerProcess=rule.TriggerProcess, Profile=rule.Profile,
+            PowerCondition=rule.PowerCondition, BatteryBelowPercent=rule.BatteryBelowPercent, Enabled=false };
+        OpsisRecoveryHub.Snapshot("Before importing automation template");
+        Rules.Add(copy);
+        try { Save(); } catch { Rules.Remove(copy); Reconcile(); throw; }
+    }
+
     private static AutomationService? _instance;
     public static AutomationService Instance => _instance ??= new AutomationService();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 10000 };
@@ -55,7 +95,7 @@ public sealed class AutomationService : IDisposable
             {
                 if (new FileInfo(_path).Length > 1024 * 1024) throw new InvalidDataException("Profile rules exceed quota.");
                 next = JsonSerializer.Deserialize<List<AutomationRule>>(File.ReadAllText(_path)) ?? new();
-                if (next.Any(rule => rule == null)) throw new InvalidDataException("Invalid profile rule.");
+                if (next.Count > MaximumRules || next.Any(rule => rule == null)) throw new InvalidDataException("Invalid profile rule.");
             }
             else next = new();
         }
@@ -68,7 +108,10 @@ public sealed class AutomationService : IDisposable
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(Rules, new JsonSerializerOptions { WriteIndented = true }));
+        if (Rules.Count > MaximumRules) throw new InvalidDataException("Automation rule quota reached.");
+        var json = JsonSerializer.Serialize(Rules, new JsonSerializerOptions { WriteIndented = true });
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 1024 * 1024) throw new InvalidDataException("Automation rules exceed quota.");
+        if (!File.Exists(_path) || File.ReadAllText(_path) != json) AtomicFile.WriteAllText(_path, json);
         Reconcile();
     }
 
