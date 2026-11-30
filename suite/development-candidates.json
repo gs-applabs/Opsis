@@ -163,8 +163,8 @@
       "id": "host-3600-unified-preview",
       "repo": "Opsis",
       "branch": "integration/opsis-3600-unified-candidate",
-      "ref": "4621847f563f38e0e8963fcce18620fbcd043b35",
-      "role": "Latest unified 3600 host with shared shell rollback, named Explorer sessions, quick settings companion, Start ordering, expanded cursor roles and dependency admission",
+      "ref": "875ebf2c219afb5ac96cdb808bbc604acd46746a",
+      "role": "Current unified host including plugin terminal lifecycle, Gallery themes/automation/workspace, DeskFlip, Screen Saver and Lock Screen ownership",
       "visibility": "public",
       "status": "source-integrated-not-certified"
     },
@@ -246,8 +246,8 @@
       "status": "success",
       "scope": "previous paired snapshots, not R12 PR 5"
     },
-    "hostRuntimeCandidateWorkflow": "41572b19843c9f9873d21e6bc4fc3dd94ff9fd10",
-    "standaloneCandidateWorkflow": "253d55fb6004b6317dae44f68918196ae7ac5f68",
+    "hostRuntimeCandidateWorkflow": "cf0eb4a59152707433fcb572093f604f9fa25779",
+    "standaloneCandidateWorkflow": "474165a26e6bfba339c37e7f3448863735191aae",
     "policy": "Updated CI pending; do not carry old results forward. Published Chronikologio asset remains incompatible. R5/R6 and corrected Christmas binary not certified.",
     "chronikologioPackage": {
       "run": 46357050226,
@@ -291,7 +291,7 @@
       "gearwinUltra": "CS0121 ambiguous overload in regression test",
       "privateUi": "checkout 404; requires authorized repository-scoped read credential; UI own historical runs failed and logs unavailable"
     },
-    "latestHost": "4621847f563f38e0e8963fcce18620fbcd043b35",
+    "latestHost": "875ebf2c219afb5ac96cdb808bbc604acd46746a",
     "priorCandidateRefs": {
       "chronikologio-current": "81c491aac82be4b00e0154ca0038740abaa85885",
       "media-current": "9a1cb1eb70941d7cfb521bbec2cea352da8644ca",
@@ -303,6 +303,6 @@
       "media": "Two exact patch files ported to current active source after comparing merge base; no other files modified; latest snapshot not certified",
       "gearwin": "Current active FINAL head, not certified"
     },
-    "previousUnifiedHost": "df52b2f44b6bc042d1be54382129fec0fd792391"
+    "previousUnifiedHost": "4621847f563f38e0e8963fcce18620fbcd043b35"
   }
 }
