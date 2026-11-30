@@ -77,6 +77,13 @@ jobs:
           if($p.ExitCode -ne 0){throw 'Inno compiler setup failed'}
           & (Join-Path $dir 'ISCC.exe') ('/DPayloadRoot='+(Resolve-Path staged/payload).Path) ('/DOutputFolder='+(Resolve-Path output).Path) addons/opsis-100/authoring/recovery-candidate.iss
           if($LASTEXITCODE -ne 0){throw 'Inno compilation failed'}
+      - name: Preserve compiled candidate separately (not certified)
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpapers-recovery-1.3.1-compiled-UNVERIFIED
+          path: output/*.exe
+          if-no-files-found: error
+          retention-days: 90
       - name: Install real published OPSIS host and verify exact candidate payload
         run: |
           $ErrorActionPreference='Stop'
@@ -85,8 +92,23 @@ jobs:
           if((Get-FileHash $hostExe).Hash.ToLowerInvariant() -ne 'ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b'){throw 'Host hash mismatch'}
           $root=Join-Path $env:RUNNER_TEMP 'OpsisCandidateE2E'
           $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$root+'"'
-          $p=Start-Process $hostExe -ArgumentList ($args+' /DEPS=none') -Wait -PassThru
-          if($p.ExitCode -ne 0 -or !(Test-Path (Join-Path $root 'Opsis.exe'))){throw 'Host install failed'}
+          $e=(Resolve-Path evidence).Path
+          function Run-BoundedSetup($file,$arguments,$label) {
+            $log=Join-Path $e ($label+'.log')
+            Write-Host "Starting $label"
+            $process=Start-Process -FilePath $file -ArgumentList ($arguments+' /LOG="'+$log+'"') -PassThru
+            if(!$process.WaitForExit(180000)){
+              taskkill /PID $process.Id /T /F | Out-Host
+              if(Test-Path $log){Get-Content $log -Tail 30 | Out-Host}
+              throw "Timed out: $label"
+            }
+            $process.Refresh()
+            Write-Host "$label exit code: $($process.ExitCode)"
+            if(Test-Path $log){Get-Content $log -Tail 12 | Out-Host}
+            return $process.ExitCode
+          }
+          $code=Run-BoundedSetup $hostExe ($args+' /DEPS=none') 'host-install'
+          if($code -ne 0 -or !(Test-Path (Join-Path $root 'Opsis.exe'))){throw 'Host install failed'}
           function Scan {
             $map=@{}
             Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
@@ -97,8 +119,8 @@ jobs:
           }
           $before=Scan
           $candidate=(Resolve-Path output/OpsisWallpapers-Recovery-1.3.1-Candidate.exe).Path
-          $p=Start-Process $candidate -ArgumentList $args -Wait -PassThru
-          if($p.ExitCode -ne 0){throw "Candidate install failed: $($p.ExitCode)"}
+          $code=Run-BoundedSetup $candidate $args 'candidate-install'
+          if($code -ne 0){throw "Candidate install failed: $code"}
           $after=Scan
           foreach($key in $before.Keys){if(!$after.ContainsKey($key) -or $after[$key] -ne $before[$key]){throw "Host changed: $key"}}
           $inventory=Get-Content staged/inventory.json -Raw | ConvertFrom-Json
@@ -113,14 +135,14 @@ jobs:
             if(!$before.ContainsKey($key) -and $key -notmatch '^wallpapers/packs/(opsis-100|opsis-recovery-candidate-installer)/'){throw "Unexpected addon path: $key"}
           }
           # Candidate must refuse existing data; do not silently overwrite old packs.
-          $p=Start-Process $candidate -ArgumentList $args -Wait -PassThru
-          if($p.ExitCode -eq 0){throw 'Existing pack was not refused'}
+          $code=Run-BoundedSetup $candidate $args 'candidate-conflict-refusal'
+          if($code -eq 0){throw 'Existing pack was not refused'}
           $again=Scan
           foreach($key in $after.Keys){if(!$again.ContainsKey($key) -or $again[$key] -ne $after[$key]){throw "Existing data changed: $key"}}
           $uninstall=@(Get-ChildItem (Join-Path $root 'wallpapers/packs/opsis-recovery-candidate-installer') -Filter 'unins*.exe' -File)
           if($uninstall.Count -ne 1){throw 'Candidate uninstaller missing'}
-          $p=Start-Process $uninstall[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
-          if($p.ExitCode -ne 0){throw 'Candidate uninstall failed'}
+          $code=Run-BoundedSetup $uninstall[0].FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 'candidate-uninstall'
+          if($code -ne 0){throw 'Candidate uninstall failed'}
           $final=Scan
           foreach($key in $before.Keys){if(!$final.ContainsKey($key) -or $final[$key] -ne $before[$key]){throw "Host damaged by uninstall: $key"}}
           if($final.Count -ne $before.Count){throw 'Candidate uninstall left files'}
@@ -130,8 +152,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: candidate-recovery-originals
-          path: extracted/
+          name: candidate-recovery-stage-inventory
+          path: staged/inventory.json
           if-no-files-found: warn
           retention-days: 90
       - uses: actions/upload-artifact@v4
