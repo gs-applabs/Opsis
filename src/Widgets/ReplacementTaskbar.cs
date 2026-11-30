@@ -44,6 +44,7 @@ internal sealed class ReplacementTaskbar : Form
     private OpsisTaskbarDesigner.Profile _visual = OpsisTaskbarDesigner.Default;
     private readonly System.Windows.Forms.Timer _pulse = new() { Interval = 300 };
     private Button? _activeItem;
+    private IntPtr _activeHandle;
     private bool _pulseBright;
     private bool SignatureLook => AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
     private bool CanPulse => !IsDisposed && !Disposing && _visual.ActiveButtonAnimation && Visible &&
@@ -308,10 +309,11 @@ internal sealed class ReplacementTaskbar : Form
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = "Opsis Glass"; }
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;
-        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{active}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
+        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
             string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
         if (_content == key)
         {
+            UpdateActiveItem(active);
             SyncPulse();
             return;
         }
@@ -334,6 +336,8 @@ internal sealed class ReplacementTaskbar : Form
         {
             _pulse.Stop();
             _activeItem = null;
+            _activeHandle = active;
+            _pulseBright = false;
             foreach (Control old in _apps.Controls.Cast<Control>().ToArray()) old.Dispose();
             foreach (var file in pins.Take(14))
             {
@@ -370,6 +374,7 @@ internal sealed class ReplacementTaskbar : Form
             Height = OpsisTaskbarDesigner.ButtonHeight(_visual, _vertical, Height),
             Margin = new Padding(_visual.Segmented ? Math.Max(3, _visual.ButtonGap) : _visual.ButtonGap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
+        item.Tag = window;
         StyleButton(item, active);
         if (active) _activeItem = item;
         item.Click += (_, _) => click();
@@ -382,6 +387,19 @@ internal sealed class ReplacementTaskbar : Form
             item.Disposed += (_, _) => menu.Dispose();
         }
         _apps.Controls.Add(item);
+    }
+
+    // A foreground change is not a content change. Keep existing controls,
+    // menu instances, scroll position and keyboard focus rather than rebuild them.
+    private void UpdateActiveItem(IntPtr active)
+    {
+        if (_activeHandle == active) return;
+        _activeHandle = active;
+        _pulseBright = false;
+        if (_activeItem is { IsDisposed: false } previous) StyleButton(previous, false);
+        _activeItem = active == IntPtr.Zero ? null : _apps.Controls.OfType<Button>()
+            .FirstOrDefault(button => button.Tag is IntPtr handle && handle == active);
+        if (_activeItem != null) StyleButton(_activeItem, true);
     }
 
     private void StyleButton(Button button, bool active)
