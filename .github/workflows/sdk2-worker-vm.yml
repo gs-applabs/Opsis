@@ -1,0 +1,73 @@
+name: SDK2 worker and Windows VM certification candidate
+on:
+  push:
+    branches: [test/3600-sdk2-worker-vm]
+  pull_request:
+    branches: [integration/opsis-3600-unified-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build actual published host
+        shell: pwsh
+        run: |
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build independent fixture
+        shell: pwsh
+        run: |
+          dotnet build tests/Opsis.WorkerFixture/Opsis.WorkerFixture.csproj -c Release -o worker-fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute separate process, crash, hang and cleanup
+        shell: pwsh
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'OpsisSDK2'
+          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA | Out-Null
+          dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll sdk2-worker-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r=Get-Content sdk2-worker-report.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.results.Count -ne 3) { throw 'Worker evidence incomplete' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdk2-worker-${{ matrix.os }}
+          path: sdk2-worker-report.json
+          if-no-files-found: warn
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build existing Inno installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          & ./installer/build.ps1 -Compiler $compiler
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup=Get-ChildItem Output -Filter '*.exe' | Select-Object -First 1
+          if (!$setup) { throw 'Installer missing' }
+          Get-FileHash $setup.FullName | ConvertTo-Json | Set-Content installer-sha.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdk2-installer-build
+          path: |
+            installer-sha.json
+            Output/release-identity.json
+          if-no-files-found: warn
