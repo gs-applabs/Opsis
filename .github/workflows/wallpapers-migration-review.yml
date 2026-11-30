@@ -203,27 +203,7 @@ jobs:
           $backup=$backups[0].FullName
           if(!(Test-Path (Join-Path $backup 'MIGRATION-COMPLETE.txt')) -or !(Get-ChildItem $backup -Filter 'registry-*.reg')){throw 'Migration receipt or registry backup missing'}
           foreach($key in $legacyBefore.Keys){
-            if($key -match '^wallpapers/packs/(opsis-100|opsis-110-installer)/(.+)
-          "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
-          [pscustomobject]@{gallery=112;weatherPreview=49;legacyMigration='pass';host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: OPSIS-migration-review-evidence
-          path: evidence/
-          if-no-files-found: warn
-          retention-days: 90
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: OPSIS-migration-1.4.2-REVIEW-tested
-          path: |
-            output/*.exe
-            output/*.sha256
-            evidence/result.json
-          if-no-files-found: error
-          retention-days: 90
-){
+            if($key -match '^wallpapers/packs/(opsis-100|opsis-110-installer)/(.+)$'){
               $saved=Join-Path $backup ($Matches[1]+'/'+$Matches[2])
               if(!(Test-Path -LiteralPath $saved) -or (Get-FileHash -LiteralPath $saved).Hash.ToLowerInvariant() -ne $legacyBefore[$key]){throw "Original not preserved: $key"}
             }
@@ -248,7 +228,7 @@ jobs:
           [pscustomobject]@{legacy='real published 1.3.0';brokenUninstaller='disabled in test';oldRegistryRetired=$true;originalFilesPreserved=$true;newInstall='pass';newUninstall='pass';hostPreserved=$true} | ConvertTo-Json | Set-Content evidence/migration-result.json
           $hash=(Get-FileHash $candidate).Hash.ToLowerInvariant()
           "$hash  $(Split-Path $candidate -Leaf)" | Set-Content -Encoding ascii ($candidate+'.sha256')
-          [pscustomobject]@{gallery=112;weatherPreview=49;host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{gallery=112;weatherPreview=49;legacyMigration='pass';host='ee05146491ac27509461b8d561cc07eb0601dbc5';install='pass';discovery='pass';conflictRefusal='pass';uninstall='pass';playback='not verified';productionApproval='not granted';spectrumR6='missing'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
