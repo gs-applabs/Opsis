@@ -1102,6 +1102,24 @@ try
         !ExplorerSessionStore.IsLocalFolderPath("https://example.invalid") &&
         ExplorerSessionStore.Normalize(new[] { localFolder, localFolder }).Length == 1,
         "Explorer session accepts only distinct local filesystem paths");
+    ExplorerSessionStore.SaveNamed("Work", new[]{localFolder});
+    bool namedOverwriteDenied = false;
+    try { ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder}); }
+    catch(InvalidOperationException) { namedOverwriteDenied=true; }
+    Check(namedOverwriteDenied && ExplorerSessionStore.ListNamed().SequenceEqual(new[]{"Work"}) &&
+        ExplorerSessionStore.ReadNamed("work").SequenceEqual(new[]{localFolder}),
+        "Explorer named sessions preserve identity and require explicit overwrite");
+    ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder},replace:true);
+    Check(ExplorerSessionStore.DeleteNamed("work") && ExplorerSessionStore.ListNamed().Length==0,
+        "Explorer named session deletion only removes metadata");
+    var restoreReport = ExplorerSessionStore.RunRestoreBatch(new[]{"first","missing","failed","last"},
+        path=>path!="missing",path=>path!="failed",()=>false);
+    Check(restoreReport.Opened==2 && restoreReport.Skipped==1 && restoreReport.Failed==1 && !restoreReport.Interrupted,
+        "Explorer folder restore continues after a missing folder or failed request");
+    int requestedFolders=0;
+    var interruptedReport = ExplorerSessionStore.RunRestoreBatch(new[]{"one","two"},_=>true,_=>{requestedFolders++;return true;},()=>requestedFolders>0);
+    Check(interruptedReport.Opened==1 && interruptedReport.Remaining==1 && interruptedReport.Interrupted,
+        "Explorer restore interruption prevents subsequent launch requests");
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");
