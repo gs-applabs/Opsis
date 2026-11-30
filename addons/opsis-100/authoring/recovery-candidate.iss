@@ -28,17 +28,52 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#PayloadRoot}\*"; DestDir: "{app}\wallpapers\packs\opsis-100"; Flags: recursesubdirs createallsubdirs
 [Code]
-function CheckTarget: String;
+function CheckTargetDir(Target: String): String;
 begin
   Result := '';
-  if not FileExists(ExpandConstant('{app}\Opsis.exe')) then
+  if not FileExists(AddBackslash(Target) + 'Opsis.exe') then
     Result := 'Select an existing OPSIS installation containing Opsis.exe.'
-  else if DirExists(ExpandConstant('{app}\wallpapers\packs\opsis-100')) then
+  else if DirExists(AddBackslash(Target) + 'wallpapers\packs\opsis-100') then
     Result := 'Existing wallpaper pack detected. This recovery candidate will not overwrite it.'
-  else if DirExists(ExpandConstant('{app}\wallpapers\packs\opsis-110-installer')) then
+  else if DirExists(AddBackslash(Target) + 'wallpapers\packs\opsis-110-installer') then
     Result := 'Legacy add-on installer detected. Migration must be verified before replacing it.'
-  else if DirExists(ExpandConstant('{app}\wallpapers\packs\opsis-recovery-candidate-installer')) then
+  else if DirExists(AddBackslash(Target) + 'wallpapers\packs\opsis-recovery-candidate-installer') then
     Result := 'Uninstall the earlier recovery candidate first.';
+end;
+
+function CheckTarget: String;
+begin
+  Result := CheckTargetDir(ExpandConstant('{app}'));
+end;
+
+function InitializeSetup: Boolean;
+var
+  I: Integer;
+  Arg, Target, Problem: String;
+  SilentMode: Boolean;
+begin
+  Result := True;
+  SilentMode := False;
+  Target := '';
+  for I := 1 to ParamCount do
+  begin
+    Arg := ParamStr(I);
+    if (CompareText(Arg, '/SILENT') = 0) or (CompareText(Arg, '/VERYSILENT') = 0) then
+      SilentMode := True;
+    if CompareText(Copy(Arg, 1, 5), '/DIR=') = 0 then
+      Target := Copy(Arg, 6, Length(Arg));
+  end;
+  if SilentMode then
+  begin
+    if Target = '' then
+      Target := ExpandConstant('{autopf}\Opsis - Desktop Customization');
+    Problem := CheckTargetDir(Target);
+    if Problem <> '' then
+    begin
+      Log('Silent recovery candidate refusal: ' + Problem);
+      Result := False;
+    end;
+  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
