@@ -124,6 +124,21 @@ try
         "Audio companion detects external mute only for requested mute edits");
     Check(OpsisTaskbarDesigner.ValidGesture("Opsis Quick settings") && OpsisTaskbarDesigner.Default.EmptyMiddleClick=="None",
         "Opsis companion quick settings is opt-in and does not change default gestures");
+    var visiblePinOrder = new List<string> { "a.lnk", "missing.lnk", "b.lnk" };
+    Check(StartStudioPreferences.MoveVisiblePin(visiblePinOrder,"A.lnk",1,new[]{"a.lnk","b.lnk"}) &&
+        visiblePinOrder.SequenceEqual(new[]{"b.lnk","missing.lnk","a.lnk"}), "Start moves visible pins without deleting unavailable shortcuts");
+    Check(!StartStudioPreferences.MoveVisiblePin(visiblePinOrder,"a.lnk",1,new[]{"a.lnk","b.lnk"}),
+        "Start visible pin ordering stops at boundary");
+    Check(MotionDesk.Widgets.DesktopLauncher.ResultLimit(true)==250 && MotionDesk.Widgets.DesktopLauncher.ResultLimit(false)==75,
+        "Pinned-only Start view retains full supported capacity without expanding ordinary search");
+    var generatedA = new Opsis.Containers.ContainerItem { Id="fixture", Path="C:\\fixture", DisplayName="Old", IsFolder=false };
+    var generatedB = new Opsis.Containers.ContainerItem { Id="fixture", Path="C:\\fixture", DisplayName="Old", IsFolder=false };
+    Check(MotionDesk.Containers.ContainerWindow.SameGeneratedItems(new[]{generatedA},new[]{generatedB}),
+        "Container organization suppresses unchanged generated results");
+    generatedB.DisplayName="New";
+    Check(!MotionDesk.Containers.ContainerWindow.SameGeneratedItems(new[]{generatedA},new[]{generatedB}) &&
+        !MotionDesk.Containers.ContainerWindow.SameGeneratedItems(new[]{generatedA},null),
+        "Container refresh detects renamed metadata and removed results");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
