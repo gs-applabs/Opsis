@@ -1,0 +1,28 @@
+name: Preserve original Spectrum orb and locate Christmas authoring source
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/christmas-authoring-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          mkdir -p recovered-authoring
+          git show d504ca934895864ebf3038ae00717dfdc5a919dd:tools/intro/icons/spectrum-blue.png > recovered-authoring/spectrum-blue.png
+          git show d504ca934895864ebf3038ae00717dfdc5a919dd:tools/intro/assets/spectrum-reference.png > recovered-authoring/spectrum-reference.png
+          git log --all --name-only --format= -- '*christmas*' '*Christmas*' '*spectrum*' '*Spectrum*' | sort -u > recovered-authoring/history-paths.txt
+          cat recovered-authoring/history-paths.txt
+          (cd recovered-authoring && sha256sum *.png > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-spectrum-authoring-assets
+          path: recovered-authoring/
+          retention-days: 90
