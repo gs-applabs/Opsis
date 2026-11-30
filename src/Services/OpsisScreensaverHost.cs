@@ -119,9 +119,24 @@ internal static class OpsisScreensaverHost
             backup.SetValue("SelectedPath", SaverPath, RegistryValueKind.String);
             backup.Flush();
         }
-        desktop.SetValue(ValueName, SaverPath, RegistryValueKind.String);
-        desktop.Flush();
-        if (!Same(desktop.GetValue(ValueName) as string, SaverPath)) throw new IOException("Screensaver selection could not be verified.");
+        ShellPreferenceTransaction.Apply(
+            new Dictionary<string, string?> { [ValueName] = previous as string },
+            new Dictionary<string, string?> { [ValueName] = SaverPath },
+            _ => ReadSelection(desktop), (_, value) => WriteSelection(desktop, value), CheckWritable);
+    }
+    private static string? ReadSelection(RegistryKey key)
+    {
+        var value = key.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value == null) return null;
+        if (value is not string text || key.GetValueKind(ValueName) != RegistryValueKind.String)
+            throw new InvalidDataException("Unsupported screensaver selection.");
+        return text;
+    }
+    private static void WriteSelection(RegistryKey key, string? value)
+    {
+        if (value == null) key.DeleteValue(ValueName, false);
+        else key.SetValue(ValueName, value, RegistryValueKind.String);
+        key.Flush();
     }
     internal static void RestoreSelection()
     {
@@ -134,9 +149,10 @@ internal static class OpsisScreensaverHost
         if (backup.GetValue("OriginalPresent") is not int present || present is not (0 or 1) ||
             backup.GetValue("OriginalValue") is not string prior)
             throw new InvalidDataException("Invalid screensaver backup.");
-        if (present == 1) desktop.SetValue(ValueName, prior, RegistryValueKind.String);
-        else desktop.DeleteValue(ValueName, false);
-        desktop.Flush();
+        ShellPreferenceTransaction.Apply(
+            new Dictionary<string, string?> { [ValueName] = ReadSelection(desktop) },
+            new Dictionary<string, string?> { [ValueName] = present == 1 ? prior : null },
+            _ => ReadSelection(desktop), (_, value) => WriteSelection(desktop, value), () => { });
         backup.DeleteValue("SelectedPath", false);
         backup.DeleteValue("OriginalValue", false);
         backup.DeleteValue("OriginalPresent", false);
