@@ -4,6 +4,7 @@ const
   LegacyKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{D289C942-61CC-49B6-9CE0-78DE72938C1A}_is1';
   RecoveryKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{D90D9C46-21BF-4DC4-A5D2-FBCED19304F8}_is1';
   ReviewKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{E69D49DB-DA75-4F7C-BF1C-5D0A7CE6B216}_is1';
+  Migration142Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{60D7D5B4-3962-4A99-81AD-33A42C389043}_is1';
   AttrReparsePoint = $400;
   InvalidAttributes = $FFFFFFFF;
 
@@ -48,7 +49,8 @@ begin
   Prefix := AddBackslash(Target) + Folder + '\unins';
   if CompareText(Copy(U, 1, Length(Prefix)), Prefix) <> 0 then Exit;
   Tail := Copy(U, Length(Prefix) + 1, Length(U));
-  Result := (Length(Tail) = 7) and (CompareText(Copy(Tail, 4, 4), '.exe') = 0)
+  if Length(Tail) <> 7 then Exit;
+  Result := (CompareText(Copy(Tail, 4, 4), '.exe') = 0)
     and (Tail[1] >= '0') and (Tail[1] <= '9')
     and (Tail[2] >= '0') and (Tail[2] <= '9')
     and (Tail[3] >= '0') and (Tail[3] <= '9');
@@ -62,7 +64,12 @@ begin
     or KnownKey(RecoveryKey,Target,'wallpapers\packs\opsis-recovery-candidate-installer','64')
     or KnownKey(RecoveryKey,Target,'wallpapers\packs\opsis-recovery-candidate-installer','32')
     or KnownKey(ReviewKey,Target,'wallpapers\packs\opsis-unified-review-installer','64')
-    or KnownKey(ReviewKey,Target,'wallpapers\packs\opsis-unified-review-installer','32');
+    or KnownKey(ReviewKey,Target,'wallpapers\packs\opsis-unified-review-installer','32')
+#ifdef CompactMigration
+    or KnownKey(Migration142Key,Target,'wallpapers\packs\opsis-migration-installer','64')
+    or KnownKey(Migration142Key,Target,'wallpapers\packs\opsis-migration-installer','32')
+#endif
+    ;
 end;
 
 function CheckMigrationTarget(Target: String): String;
@@ -78,10 +85,23 @@ begin
     or Linked(B+'wallpapers\packs\opsis-110-installer')
     or Linked(B+'wallpapers\packs\opsis-recovery-candidate-installer')
     or Linked(B+'wallpapers\packs\opsis-unified-review-installer')
+    or Linked(B+'wallpapers\packs\opsis-migration-installer')
+    or Linked(B+'wallpapers\packs\opsis-compact-migration-installer')
     or Linked(B+'widgets\wallpaper\scenes\europe-preview') then
     Result := 'A linked add-on directory was detected. No files have been changed.'
+#ifdef CompactMigration
+  else if not FileExists(B+'widgets\wallpaper\compact-addon-v1.capability') then
+    Result := 'Update OPSIS to a build supporting compact WebP Weather posters first.'
+  else if DirExists(B+'wallpapers\packs\opsis-compact-migration-installer') then
+    Result := 'This compact migration-capable add-on is already installed.'
+  else if DirExists(B+'wallpapers\packs\opsis-migration-installer') and not
+    (KnownKey(Migration142Key,Target,'wallpapers\packs\opsis-migration-installer','64') or
+     KnownKey(Migration142Key,Target,'wallpapers\packs\opsis-migration-installer','32')) then
+    Result := 'Previous migration folder has no recognized registration.'
+#else
   else if DirExists(B+'wallpapers\packs\opsis-migration-installer') then
     Result := 'This migration-capable add-on is already installed. Uninstall it normally before reinstalling.'
+#endif
   else if DirExists(B+'widgets\wallpaper\scenes\europe') then
     Result := 'Approved Europe pack exists. REVIEW will not replace approved scenes.'
   else if (DirExists(B+'wallpapers\packs\opsis-100') or
@@ -162,13 +182,21 @@ begin
     and SaveRegistration(RecoveryKey,'wallpapers\packs\opsis-recovery-candidate-installer','64')
     and SaveRegistration(RecoveryKey,'wallpapers\packs\opsis-recovery-candidate-installer','32')
     and SaveRegistration(ReviewKey,'wallpapers\packs\opsis-unified-review-installer','64')
-    and SaveRegistration(ReviewKey,'wallpapers\packs\opsis-unified-review-installer','32')) then begin
+    and SaveRegistration(ReviewKey,'wallpapers\packs\opsis-unified-review-installer','32')
+#ifdef CompactMigration
+    and SaveRegistration(Migration142Key,'wallpapers\packs\opsis-migration-installer','64')
+    and SaveRegistration(Migration142Key,'wallpapers\packs\opsis-migration-installer','32')
+#endif
+    ) then begin
       Result := 'Could not back up old registration. No files have been replaced.'; Exit;
   end;
   if not (MoveOwned('wallpapers\packs\opsis-100','opsis-100')
     and MoveOwned('wallpapers\packs\opsis-110-installer','opsis-110-installer')
     and MoveOwned('wallpapers\packs\opsis-recovery-candidate-installer','opsis-recovery-candidate-installer')
     and MoveOwned('wallpapers\packs\opsis-unified-review-installer','opsis-unified-review-installer')
+#ifdef CompactMigration
+    and MoveOwned('wallpapers\packs\opsis-migration-installer','opsis-migration-installer')
+#endif
     and MoveOwned('widgets\wallpaper\scenes\europe-preview','europe-preview')) then begin
       RestoreMigration;
       Result := 'Could not move old add-on files. Close OPSIS and retry. Backup: '+BackupRoot;
