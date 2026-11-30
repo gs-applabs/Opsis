@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "host": "3.0.0.3600",
+  "checked": "2026-11-30",
+  "shared": {
+    "contractAssembly": "1.0.0.0",
+    "uiAssembly": "0.1.0.0",
+    "uiFileVersion": "0.6.0.0"
+  },
+  "providers": [
+    {
+      "id": "newscrawler",
+      "repo": "OpsisNewsCrawler",
+      "tag": "v0.30.1",
+      "role": "news provider, hosted DLL or standalone",
+      "assets": [
+        {
+          "name": "OpsisNewsCrawler-Setup.exe",
+          "sha256": "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"
+        }
+      ]
+    },
+    {
+      "id": "chronikologio",
+      "repo": "san-shmera",
+      "tag": "v1.2.1",
+      "role": "calendar widget and feeds; native fallback",
+      "assets": [
+        {
+          "name": "Chronikologio-Plugin.zip",
+          "sha256": "faf2dca865d9b45075aa9ebdeb564e006f618e24d5f5a8f8aa947a21f6525829"
+        },
+        {
+          "name": "ChronikologioSetup.exe",
+          "sha256": "5eb58e0e668388b20cf31b7776dd55410583c207df3126b86c0001ebdc52f178"
+        }
+      ]
+    },
+    {
+      "id": "mediasuite",
+      "repo": "OpsisMediaSuite",
+      "tag": "v2.4.2",
+      "role": "standalone player; optional launcher bridge; no DSP or playback IPC",
+      "assets": [
+        {
+          "name": "MediaSuite-Plugin.zip",
+          "sha256": "edde736dd2399ab41868ac36880747d963c780f9b9720bff8fa220a4e11db1ca"
+        },
+        {
+          "name": "OpsisMediaSuite-Setup-2.4.2.exe",
+          "sha256": "2e82a1b3bcf5bdc2e80c88bff29b691fda03a6d2f288ba1cde3bc419cbe5ad6c"
+        }
+      ]
+    },
+    {
+      "id": "appearance",
+      "repo": "OpsisAppearance",
+      "tag": "v1.7.5",
+      "role": "native OPSIS owner; suppress superseded hosted plugin; independent standalone optional",
+      "assets": [
+        {
+          "name": "OpsisAppearance-Plugin-1.7.5.zip",
+          "sha256": "f8095733611c6d6ce5c4a0d4608806bd7d3f2499296c6a20aca75c8e6f368d88"
+        },
+        {
+          "name": "OpsisAppearance-Setup.exe",
+          "sha256": "4a4656304d51d33ab9867c3fcefe506186679ae8d1f2c1ce8ef1dc0db78a7811"
+        }
+      ]
+    },
+    {
+      "id": "gearwin",
+      "repo": "GearWin",
+      "tag": "v7.0.0",
+      "role": "independent explicit launch, no automatic maintenance",
+      "assets": [
+        {
+          "name": "GearWin-Setup-7.0.0.exe",
+          "sha256": "c2cd4ad1094ab24d6c6e0c3f178d2652d95abe573156c92fe0d4a47e26cd7276"
+        }
+      ]
+    },
+    {
+      "id": "kombos",
+      "repo": "Kombos",
+      "tag": "v4.9.9",
+      "role": "independent explicit launch, no AI processes on Opsis startup",
+      "assets": [
+        {
+          "name": "KombosSetup-4.9.9.exe",
+          "sha256": "2fac2d8132c5115a6475d5ce2fde598142a57cf6f2380113505ec75b1009f39c"
+        }
+      ]
+    }
+  ],
+  "addon": {
+    "version": "1.4.5",
+    "run": 46352885800,
+    "artifact": 15346489469,
+    "role": "content only; 49 preview scenes; original animated Christmas retained"
+  },
+  "policy": {
+    "noAutomaticLaunch": true,
+    "noDuplicateExclusiveOwner": true,
+    "keepIndependentPlayback": true,
+    "unknownProviders": "not certified",
+    "productionApproval": false
+  }
+}

@@ -13,6 +13,11 @@ void Check(bool condition, string description)
 }
 try
 {
+    var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
+    Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
+    Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
+    Check(PluginHost.WidgetProviderRank("calendar","CHRONIKOLOGIO") < PluginHost.WidgetProviderRank("calendar","other") &&
+          PluginHost.WidgetProviderRank("clock","chronikologio")==PluginHost.WidgetProviderRank("clock","other"), "Calendar prefers active Chronikologio only for calendar");
     Check(!WorkspaceProfileService.MayRestoreSession(true, true, true) &&
         !WorkspaceProfileService.MayRestoreSession(false, false, true) &&
         !WorkspaceProfileService.MayRestoreSession(false, true, false) &&

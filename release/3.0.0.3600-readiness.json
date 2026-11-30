@@ -4,7 +4,7 @@
   "targetVersion": "3.0.0.3600",
   "currentPublishedVersion": "2.8.0.2511",
   "state": "rc-validation",
-  "branch": "test/3.0.0.3600-ecosystem",
+  "branch": "test/3.0.0.3600-ecosystem-r2",
   "releaseBlocked": true,
   "requireAllGatesPassed": true,
   "gates": [
@@ -72,8 +72,13 @@
       "id": "published-crawler-0301-and-wallpaper-addon-coexistence",
       "status": "pending",
       "evidence": "Actual released installer and combined runtime test required."
+    },
+    {
+      "id": "published-family-bridges-and-independent-app-ownership",
+      "status": "pending",
+      "evidence": "Published ZIP runtime and standalone install/launch validation required"
     }
   ],
   "channel": "RC3600",
-  "candidateSourceBase": "2b3a19d1e00701f62e204c910e79a130cc022a32"
+  "candidateSourceBase": "d12f9a73055278d94964354459b6080be91a380f"
 }
