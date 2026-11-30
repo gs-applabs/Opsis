@@ -13,7 +13,7 @@ on:
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: 'da439bed3751024483e945ecd129c845f123c194'
+        default: '1748d23bfaa03a0bdbf2aaf103f230e525202f1c'
         type: string
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 3482a57638239f6f8bc3c6fd5dade26c946f0097
+          ref: df52b2f44b6bc042d1be54382129fec0fd792391
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || 'da439bed3751024483e945ecd129c845f123c194' }}
+          ref: ${{ inputs.chronikologio_ref || '1748d23bfaa03a0bdbf2aaf103f230e525202f1c' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: 'dbc2abb84833228e3c15baa0b3513342a8f4f262'
+          ref: '9e649caf8cdf2813d4d50872115079b957a3e7a5'
           path: _compat/media-bridge
           persist-credentials: false
       - name: Record actual host and provider source identities
@@ -68,9 +68,9 @@ jobs:
             chronikologio = (git -C _compat/chronikologio rev-parse HEAD).Trim()
             media = (git -C _compat/media-bridge rev-parse HEAD).Trim()
           }
-          $expected = '3482a57638239f6f8bc3c6fd5dade26c946f0097'
+          $expected = 'df52b2f44b6bc042d1be54382129fec0fd792391'
           if ($refs.host -ne $expected) { throw 'Unexpected host checkout SHA' }
-          if ($refs.media -ne 'dbc2abb84833228e3c15baa0b3513342a8f4f262') { throw 'Unexpected Media Suite checkout SHA' }
+          if ($refs.media -ne '9e649caf8cdf2813d4d50872115079b957a3e7a5') { throw 'Unexpected Media Suite checkout SHA' }
           $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
           $refs | ConvertTo-Json
       - name: Stage host UI for both plugin builds and check canonical contract
@@ -197,11 +197,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 3482a57638239f6f8bc3c6fd5dade26c946f0097
+          ref: df52b2f44b6bc042d1be54382129fec0fd792391
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: 'dbc2abb84833228e3c15baa0b3513342a8f4f262'
+          ref: '9e649caf8cdf2813d4d50872115079b957a3e7a5'
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
