@@ -88,44 +88,8 @@ public static class NativeStartPreferences
     // regression tests without editing the test machine's Start preferences.
     internal static void ApplyVerifiedChanges(
         IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes,
-        Func<string, int?> read, Action<string, int?> write, Action checkWritable)
-    {
-        var attempted = new List<string>();
-        try
-        {
-            foreach (var pair in changes)
-            {
-                if (before[pair.Key] == pair.Value) continue;
-                checkWritable();
-                if (read(pair.Key) != before[pair.Key])
-                    throw new InvalidOperationException("Start preference changed outside Opsis: " + pair.Key);
-                attempted.Add(pair.Key);
-                write(pair.Key, pair.Value);
-                if (read(pair.Key) != pair.Value)
-                    throw new IOException("Start preference could not be verified: " + pair.Key);
-            }
-        }
-        catch (Exception failure)
-        {
-            var errors = new List<Exception> { failure };
-            foreach (var id in attempted.AsEnumerable().Reverse())
-            {
-                try
-                {
-                    var current = read(id);
-                    if (current == before[id]) continue;
-                    if (current != changes[id])
-                        throw new InvalidOperationException("Start rollback refused external change: " + id);
-                    write(id, before[id]);
-                    if (read(id) != before[id]) throw new IOException("Start rollback verification failed: " + id);
-                }
-                catch (Exception ex) { errors.Add(ex); }
-            }
-            if (errors.Count > 1)
-                throw new AggregateException("Start update and rollback failed; original backup retained.", errors);
-            throw;
-        }
-    }
+        Func<string, int?> read, Action<string, int?> write, Action checkWritable) =>
+        ShellPreferenceTransaction.Apply(before, changes, read, write, checkWritable);
 
     public static void Apply(Dictionary<string, int> changes)
     {
