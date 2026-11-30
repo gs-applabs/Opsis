@@ -10,6 +10,14 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
     {
         if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="slow-start") Thread.Sleep(1500);
         File.WriteAllText(Path.Combine(Folder,"started.txt"),Environment.ProcessId.ToString());
+        if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="feed")
+            PluginFeeds.Register(new PluginFeed("fixture.news","Δοκιμή","Fixture",()=>new PluginFeedItem[]
+            {
+                new("First item","https://example.com/news"),
+                new("Unsafe link","file:///C:/Windows/win.ini"),
+                new("Second item"),
+                new(new string('x',513))
+            }));
     }
     public void Stop()=>File.WriteAllText(Path.Combine(Folder,"stopped.txt"),"stop");
     public void Pause(){}
