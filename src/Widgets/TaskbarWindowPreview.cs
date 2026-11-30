@@ -14,31 +14,63 @@ internal sealed class TaskbarWindowPreview : Form
     private static TaskbarWindowPreview? _current;
     private IntPtr _thumbnail;
     private readonly IntPtr _source;
+    private readonly uint _sourcePid, _sourceThread;
+    private readonly bool _hover;
+    private readonly Rectangle _anchor;
+    protected override bool ShowWithoutActivation => _hover;
+
+    internal static bool MatchesIdentity(uint pid, uint thread, uint actualPid, uint actualThread) =>
+        pid != 0 && thread != 0 && pid == actualPid && thread == actualThread;
+    internal static (uint Pid, uint Thread) Identity(IntPtr source)
+    {
+        uint thread = GetWindowThreadProcessId(source, out uint pid);
+        return (pid,thread);
+    }
+    internal static bool MatchesWindow(IntPtr source,uint pid,uint thread)
+    {
+        var actual=Identity(source);
+        return IsWindow(source) && MatchesIdentity(pid,thread,actual.Pid,actual.Thread);
+    }
+    private bool SourceStillOwned => MatchesWindow(_source,_sourcePid,_sourceThread);
+    internal static void CloseHoverOutside(Point point)
+    {
+        if (_current is { _hover:true } window &&
+            (!window.SourceStillOwned || !window.Bounds.Contains(point) && !window._anchor.Contains(point)))
+            CloseCurrent();
+    }
+    internal static void CloseHoverFor(Rectangle anchor)
+    {
+        if (_current is { _hover:true } window && window._anchor.IntersectsWith(anchor)) CloseCurrent();
+    }
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 32, AutoEllipsis = true };
 
     internal static void CloseCurrent() { _current?.Close(); _current = null; }
-    internal static void Open(IntPtr source, string title, Rectangle anchor, string style)
+    internal static void Open(IntPtr source, string title, Rectangle anchor, string style, bool hover=false, uint expectedPid=0,uint expectedThread=0)
     {
         if (source == IntPtr.Zero || !IsWindow(source) || style is not ("Compact" or "Large") ||
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
+        var identity=Identity(source);
+        if (!MatchesIdentity(identity.Pid,identity.Thread,identity.Pid,identity.Thread) ||
+            expectedPid!=0 && !MatchesIdentity(expectedPid,expectedThread,identity.Pid,identity.Thread)) return;
+        if (hover && _current != null) return; // never replace an explicit preview
         CloseCurrent();
-        var window = _current = new TaskbarWindowPreview(source, title, style);
+        var window = _current = new TaskbarWindowPreview(source, title, style,anchor,hover,identity.Pid,identity.Thread);
         var work = Screen.FromRectangle(anchor).WorkingArea;
         OpsisVolumeFlyout.CloseCurrent();
         window.Location = PopupPlacement.NearBar(anchor, work, window.Size);
         window.Show();
     }
 
-    private TaskbarWindowPreview(IntPtr source, string title, string style)
+    private TaskbarWindowPreview(IntPtr source, string title, string style,Rectangle anchor,bool hover,uint pid,uint thread)
     {
-        _source = source; Text = title;
+        _source = source; _sourcePid=pid; _sourceThread=thread; _anchor=anchor; _hover=hover; Text = title;
         StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
         ClientSize = style == "Large" ? new Size(480, 300) : new Size(280, 190);
         BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
         _status.Text = title; Controls.Add(_status);
         var activate = new Button { Dock = DockStyle.Bottom, Height = 32, Text = "Activate / Ενεργοποίηση" };
-        activate.Click += (_, _) => { Close(); if (IsWindow(_source)) WinApi.BringToFront(_source); };
+        activate.Click += (_, _) => { bool owned=SourceStillOwned; Close(); if (owned && SourceStillOwned) WinApi.BringToFront(_source); };
         Controls.Add(activate);
         Shown += (_, _) => Attach();
         Resize += (_, _) => UpdateThumbnail();
@@ -48,12 +80,13 @@ internal sealed class TaskbarWindowPreview : Form
 
     private void Attach()
     {
-        if (DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
+        if (!SourceStillOwned || DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
         UpdateThumbnail();
     }
     private void UpdateThumbnail()
     {
         if (_thumbnail == IntPtr.Zero) return;
+        if (!SourceStillOwned) { Release(); _status.Text = "Window no longer available"; return; }
         if (DwmQueryThumbnailSourceSize(_thumbnail, out var size) != 0 || size.Width <= 0 || size.Height <= 0)
         { Release(); _status.Text = "Live thumbnail unavailable"; return; }
         var available = new Rectangle(8, 36, Math.Max(1, ClientSize.Width - 16), Math.Max(1, ClientSize.Height - 76));
@@ -77,5 +110,6 @@ internal sealed class TaskbarWindowPreview : Form
     [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(IntPtr thumbnail);
     [DllImport("dwmapi.dll")] private static extern int DwmQueryThumbnailSourceSize(IntPtr thumbnail, out NativeSize size);
     [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(IntPtr thumbnail, ref Properties properties);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window,out uint processId);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindow(IntPtr window);
 }
