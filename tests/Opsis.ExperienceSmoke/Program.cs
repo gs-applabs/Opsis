@@ -13,6 +13,35 @@ void Check(bool condition, string description)
 }
 try
 {
+    var startBefore = new Dictionary<string,int?> { ["layout"]=null, ["pins"]=0 };
+    var startChanges = new Dictionary<string,int?> { ["layout"]=1, ["pins"]=1 };
+    var startState = new Dictionary<string,int?>(startBefore);
+    NativeStartPreferences.ApplyVerifiedChanges(startBefore,startChanges,k=>startState[k],(k,v)=>startState[k]=v,()=>{});
+    Check(startState.SequenceEqual(startChanges), "Native Start verifies each changed registry value");
+    startState = new Dictionary<string,int?>(startBefore);
+    bool startRollback = false;
+    try
+    {
+        NativeStartPreferences.ApplyVerifiedChanges(startBefore,startChanges,k=>startState[k],(k,v)=>
+        {
+            if(k=="pins" && v==1) return; // Simulate a write that did not persist.
+            startState[k]=v;
+        },()=>{});
+    }
+    catch(IOException) { startRollback=true; }
+    Check(startRollback && startState.SequenceEqual(startBefore), "Native Start readback failure restores exact original absence");
+    startState = new Dictionary<string,int?>(startBefore);
+    bool startExternal = false;
+    try
+    {
+        NativeStartPreferences.ApplyVerifiedChanges(startBefore,startChanges,k=>startState[k],(k,v)=>
+        {
+            startState[k]=v;
+            if(k=="layout" && v==1) startState["pins"]=2;
+        },()=>{});
+    }
+    catch(InvalidOperationException) { startExternal=true; }
+    Check(startExternal && startState["layout"]==null && startState["pins"]==2, "Native Start does not overwrite externally changed preference");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
     File.WriteAllText(Path.Combine(mediaFixture,"unins000.exe"),"fixture");
