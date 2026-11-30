@@ -13,6 +13,9 @@ internal sealed class TaskbarWindowPreview : Form
 {
     private static TaskbarWindowPreview? _current;
     private IntPtr _thumbnail;
+    internal static TaskbarWindowPreview? CurrentForTest => _current;
+    internal bool ThumbnailAttached => _thumbnail != IntPtr.Zero;
+    internal bool HoverMode => _hover;
     private readonly IntPtr _source;
     private readonly uint _sourcePid, _sourceThread;
     private readonly bool _hover;
@@ -45,6 +48,11 @@ internal sealed class TaskbarWindowPreview : Form
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 32, AutoEllipsis = true };
 
     internal static void CloseCurrent() { _current?.Close(); _current = null; }
+    internal static void ValidateCurrent()
+    {
+        if (_current != null && (!_current.SourceStillOwned || WindowsUpdateGuard.RuntimeHold ||
+            WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode)) CloseCurrent();
+    }
     internal static void Open(IntPtr source, string title, Rectangle anchor, string style, bool hover=false, uint expectedPid=0,uint expectedThread=0)
     {
         if (source == IntPtr.Zero || !IsWindow(source) || style is not ("Compact" or "Large") ||
