@@ -13,6 +13,8 @@ namespace MotionDesk.Containers
         private const string OwnerFile = "owner.txt";
         private const string ManifestFile = "manifest.json";
         private const int Version = 1;
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetDpiForSystem();
         private sealed record SnapshotEntry(string Name, string Sha256);
         private sealed record Manifest(int Version, string LiveSha256, SnapshotEntry[] Snapshots, string Summary);
 
@@ -28,7 +30,8 @@ namespace MotionDesk.Containers
             RejectReparsePath(stage);
             RejectReparsePath(snapDir);
             RejectReparsePath(manifestPath);
-            if (!File.Exists(manifestPath) && !Directory.Exists(Path.Combine(legacyRoot, "Profiles"))) return null;
+            string customRoot = Path.Combine(parent, "deskcontainers");
+            if (!File.Exists(manifestPath) && !Directory.Exists(Path.Combine(legacyRoot, "Profiles")) && !Directory.Exists(customRoot)) return null;
 
             // A second process may see an incomplete import. Do not let it
             // prepare or publish concurrently. No persistent lock handle.
@@ -56,7 +59,47 @@ namespace MotionDesk.Containers
                 }
                 Directory.CreateDirectory(stage);
                 WriteDurable(Path.Combine(stage, OwnerFile), System.Text.Encoding.UTF8.GetBytes(Owner));
-                var (docs, report) = LegacyImporter.Import(legacyRoot, monitors);
+                string importRoot = legacyRoot;
+                if (!Directory.Exists(Path.Combine(legacyRoot, "Profiles")))
+                {
+                    importRoot = Path.Combine(stage, "empty-legacy");
+                    Directory.CreateDirectory(Path.Combine(importRoot, "Profiles"));
+                }
+                else RejectReparsePath(legacyRoot);
+                var (forkDocs, report) = LegacyImporter.Import(importRoot, monitors);
+                var docs = forkDocs.ToList();
+                // The original custom runtime is not started. Read its files into
+                // the owned migration staging directory using the existing converter.
+                // If a fork layout also exists, keep the custom layout as a separate
+                // snapshot, never merge duplicate references into the active layout.
+                int customCount = 0;
+                if (Directory.Exists(customRoot))
+                {
+                    RejectReparsePath(customRoot);
+                    string scratchRoot = Path.Combine(stage, "custom-import");
+                    string scratchProfile = Path.Combine(scratchRoot, "Profiles", "Default");
+                    var customFiles = Directory.EnumerateFiles(customRoot, "*_config.json").OrderBy(x => x, StringComparer.OrdinalIgnoreCase).Take(1001).ToArray();
+                    if (customFiles.Length > 1000) throw new IOException("Too many legacy custom container files.");
+                    var states = new List<MotionDesk.Widgets.DeskContainerState>();
+                    foreach (string file in customFiles)
+                    {
+                        RejectReparsePath(file);
+                        using var stream = File.OpenRead(file);
+                        if (stream.Length > 8 * 1024 * 1024) throw new IOException("Legacy custom container exceeds size limit.");
+                        states.Add(JsonSerializer.Deserialize<MotionDesk.Widgets.DeskContainerState>(stream)
+                            ?? throw new IOException("Invalid legacy custom container: " + Path.GetFileName(file)));
+                    }
+                    if (states.Count > 0)
+                    {
+                        Directory.CreateDirectory(scratchProfile);
+                        WriteDurable(Path.Combine(scratchProfile, "containers.json"), System.Text.Encoding.UTF8.GetBytes(
+                            MotionDesk.Services.ContainersMigration.Convert(states, Math.Max(1.0, GetDpiForSystem() / 96.0))));
+                        var (customDocs, customReport) = LegacyImporter.Import(scratchRoot, monitors);
+                        if (customDocs.Count == 0) throw new IOException("Legacy custom containers could not be imported; source retained.");
+                        customCount = customReport.Containers;
+                        docs.AddRange(customDocs);
+                    }
+                }
                 if (docs.Count == 0)
                 {
                     DeleteOwnedStage(stage);
@@ -98,7 +141,7 @@ namespace MotionDesk.Containers
                 string stagedLive = Path.Combine(stage, "live.json");
                 new ContainersStore(stagedLive).Save(docs[0]);
                 plan = new Manifest(Version, Hash(stagedLive), entries.ToArray(),
-                    $"legacy import: {report.Containers} containers, {report.Items} items, {report.Profiles} profile(s) ({entries.Count} as snapshots), {report.NotImported.Count} not carried");
+                    $"legacy import: {report.Containers} containers, {report.Items} items, {report.Profiles} profile(s) ({entries.Count} as snapshots), {report.NotImported.Count} not carried; custom containers: {customCount}");
                 // Manifest is the commit point for the preparation stage.
                 // No snapshot is visible before this durable write completes.
                 WriteDurable(manifestPath, JsonSerializer.SerializeToUtf8Bytes(plan));
