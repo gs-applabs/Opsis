@@ -77,6 +77,7 @@ namespace MotionDesk.Services
 
         private bool CanDispatch(Loaded p) =>
             p.Started && !p.Retired && !p.StopFailed &&
+            (p.Plugin is not IsolatedPluginWorker worker || worker.WorkerPid != 0) &&
             MayDispatch(p.Started, p.Retired, p.StopFailed, CanRun(p.Plugin.Id));
 
         private void AttachNavigation(Loaded p)
@@ -796,7 +797,7 @@ namespace MotionDesk.Services
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
             // A package explicitly requesting capabilities requires consent even there.
-            if (!trustedRoot || requested.Length > 0)
+            if (!trustedRoot || requested.Length > 0 || PluginCapabilityManifest.ReadWorker(folder) != null)
             {
                 string name = Path.GetFileName(folder), hash;
                 try { hash = PluginTrust.HashFolder(folder); }
@@ -997,6 +998,17 @@ namespace MotionDesk.Services
             PluginCapabilityManifest.RequireCompatibleApi(folder);
             _ = PluginCapabilityManifest.Read(folder);
             if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
+            var worker = PluginCapabilityManifest.ReadWorker(folder);
+            if (worker != null)
+            {
+                var hash = PluginTrust.HashFolder(folder);
+                if (!TrustStore.IsApproved(Path.GetFileName(folder),hash,PluginCapabilityManifest.Read(folder)))
+                    throw new InvalidOperationException("SDK2 worker requires explicit hash-bound approval.");
+                if (Snap().Any(p=>SamePluginId(p.Plugin.Id,worker.Id)))
+                    throw new InvalidOperationException("SDK2 worker identity is already owned.");
+                if (!_shutdownRequested) AddLoaded(new Loaded { Plugin=new IsolatedPluginWorker(folder,worker,hash),Folder=folder });
+                return; // never load the worker DLL into the host
+            }
             var entrypoints = Directory.EnumerateFiles(folder, "*Plugin.dll").Take(81).ToArray();
             if (entrypoints.Length > 80) throw new InvalidDataException("Plugin entrypoint quota exceeded.");
             foreach (var dll in entrypoints.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
@@ -1052,6 +1064,19 @@ namespace MotionDesk.Services
                     if (_shutdownRequested) break;
                     AddLoaded(new Loaded { Plugin = plugin, Folder = folder });
                 }
+        }
+
+        internal static IOpsisNewsCrawlerPlugin CreateWorkerEntrypoint(string folder, PluginCapabilityManifest.WorkerDeclaration declaration)
+        {
+            string path=Path.Combine(folder,declaration.EntryPoint);
+            if (!PackagePaths.IsExistingUnlinkedPath(folder,path) || new FileInfo(path).Length is <=0 or >100L*1024*1024)
+                throw new InvalidDataException("Unsafe worker entrypoint.");
+            var assembly=new PluginLoadContext(path).LoadFromAssemblyPath(path);
+            var candidates=assembly.GetTypes().Where(t=>!t.IsAbstract && typeof(IOpsisNewsCrawlerPlugin).IsAssignableFrom(t)).ToArray();
+            if(candidates.Length!=1 || Activator.CreateInstance(candidates[0]) is not IOpsisNewsCrawlerPlugin plugin ||
+                !SamePluginId(plugin.Id,declaration.Id) || plugin.Version!=declaration.Version)
+                throw new InvalidDataException("Worker identity mismatch.");
+            return plugin;
         }
 
         private static bool IsNewerVersion(string candidate, string current)
