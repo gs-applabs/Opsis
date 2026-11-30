@@ -34,10 +34,14 @@ internal sealed partial class ContainerHost
         }
         else
         {
+            bool wasPolling = _organizationRefreshTimer.Enabled;
             _organizationRefreshTimer.Stop();
+            // Invalidate an in-flight periodic scan even if its first results have not arrived.
+            // A manual rules request can still run through the existing explicit refresh path.
+            if (wasPolling)
+                _organizationRevision++;
             if (_organizationSmartResults.Count != 0)
             {
-                _organizationRevision++;
                 _organizationSmartResults.Clear();
                 ShowOrganizationResults();
             }
