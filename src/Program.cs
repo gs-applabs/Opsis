@@ -11,6 +11,11 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length == 4 && args[0] == "--sdk2-worker")
+            {
+                Environment.ExitCode = Services.IsolatedPluginWorker.RunChild(args[1],args[2],args[3]);
+                return;
+            }
             if (Services.OpsisScreensaverHost.IsScreenSaverProcess)
             {
                 Services.OpsisScreensaverHost.Run(args);
