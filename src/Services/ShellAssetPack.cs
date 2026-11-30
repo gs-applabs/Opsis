@@ -279,6 +279,30 @@ internal static class ShellAssetPack
         if (!ReadBounded(path, FileLimit).AsSpan().SequenceEqual(data)) throw new InvalidDataException("Stored asset checksum mismatch.");
         return path;
     }
+    internal static string StoreTrayIcon(string source)
+    {
+        CheckWritable();
+        var data=ReadAsset(source,false);
+        lock(Gate)
+        {
+            RequireUnlinkedLocal(Root);
+            Directory.CreateDirectory(Root);
+            return Path.GetFileNameWithoutExtension(Store(data,".ico"));
+        }
+    }
+
+    internal static Icon ReadTrayIcon(string digest)
+    {
+        if(digest.Length!=64 || !digest.All(char.IsAsciiHexDigit))
+            throw new InvalidDataException("Invalid tray icon identifier.");
+        var data=ReadAsset(Path.Combine(Root,digest.ToLowerInvariant()+".ico"),false);
+        if(!string.Equals(Convert.ToHexString(SHA256.HashData(data)),digest,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Tray icon checksum mismatch.");
+        using var stream=new MemoryStream(data,false);
+        using var icon=new Icon(stream);
+        return (Icon)icon.Clone();
+    }
+
     private static void Refresh(bool cursor)
     {
         if (cursor) DeskCursorsEngine.RefreshCurrent(); else IconAtlasEngine.RefreshShellIcons();

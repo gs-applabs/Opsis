@@ -14,6 +14,11 @@ namespace MotionDesk.Widgets
         private MotionDesk.Containers.ContainerHost? _nativeContainers;
         private Opsis.Containers.PipeServer? _controlPipe;
         private readonly NotifyIcon _trayIcon = null!;
+        private Icon? _ownedTrayIcon;
+        private string _appliedTrayStyle="Original";
+        private static readonly string[] TrayStyles = { "Original", "Information", "Shield", "Warning", "Question" };
+        internal static bool ValidTrayStyle(string? style) => TrayStyles.Contains(style) ||
+            style is { Length:71 } && style.StartsWith("Custom:",StringComparison.Ordinal) && style.AsSpan(7).ToString().All(char.IsAsciiHexDigit);
         private MainWindow? _mainWindow;
         private readonly HotkeyManager _hotkeys = new(); // mandatory recovery/show-window shortcut
         private HotkeyManager? _optionalHotkeys;
@@ -270,7 +275,7 @@ namespace MotionDesk.Widgets
             _trayIcon.DoubleClick += (s, e) => ShowMainWindow();
             // Reuse the current NotifyIcon; no added background process or timer.
             var trayStudio = new ToolStripMenuItem("Opsis tray icon / Εικονίδιο Opsis");
-            foreach (var option in new[] { "Original", "Information", "Shield" })
+            foreach (var option in TrayStyles)
             {
                 var entry = new ToolStripMenuItem(option);
                 entry.Click += (_, _) =>
@@ -284,6 +289,27 @@ namespace MotionDesk.Widgets
                 };
                 trayStudio.DropDownItems.Add(entry);
             }
+            var customTray = new ToolStripMenuItem("Custom icon / Προσαρμοσμένο εικονίδιο…");
+            customTray.Click += (_, _) =>
+            {
+                using var picker=new OpenFileDialog { Filter="Windows icon (*.ico)|*.ico", CheckFileExists=true, Multiselect=false };
+                if(picker.ShowDialog()!=DialogResult.OK) return;
+                try
+                {
+                    string digest=ShellAssetPack.StoreTrayIcon(picker.FileName);
+                    using var preview=ShellAssetPack.ReadTrayIcon(digest);
+                    OpsisModCore.SetOption("control.opsis-center","tray-icon","Custom:"+digest);
+                    ApplyTrayIconStyle();
+                }
+                catch(Exception ex) { MessageBox.Show(ex.Message,"Opsis"); }
+            };
+            trayStudio.DropDownItems.Add(customTray);
+            trayStudio.DropDownOpening += (_, _) =>
+            {
+                foreach(var entry in trayStudio.DropDownItems.OfType<ToolStripMenuItem>())
+                    entry.Checked = ReferenceEquals(entry,customTray) ? _appliedTrayStyle.StartsWith("Custom:",StringComparison.Ordinal) :
+                        string.Equals(entry.Text,_appliedTrayStyle,StringComparison.Ordinal);
+            };
             trayStudio.DropDownItems.Add("Windows taskbar / notification area", null, (_, _) => TaskbarViewProfiles.OpenWindowsTaskbarSettings());
             contextMenu.Items.Insert(1, trayStudio);
             _pluginMenuIndex++; // preserve insertion point after adding the icon studio
@@ -1316,7 +1342,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("control pipe", () => _controlPipe?.Dispose());
             Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
             Step("plugins", () => PluginHost.Instance.StopAll());
-            Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); });
+            Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
             Step("application exit", Application.Exit);
             ExitThread();
         }
@@ -1329,12 +1355,26 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 string? style = null;
                 if (state.Options.TryGetValue("control.opsis-center", out var options))
                     options.TryGetValue("tray-icon", out style);
-                _trayIcon.Icon = style switch
+                style = ValidTrayStyle(style) ? style! : "Original";
+                if (style==_appliedTrayStyle) return;
+                Icon? owned=null;
+                try
                 {
-                    "Information" => System.Drawing.SystemIcons.Information,
-                    "Shield" => System.Drawing.SystemIcons.Shield,
-                    _ => MotionDesk.UI.AppWindowIcon.Value
-                };
+                    if(style.StartsWith("Custom:",StringComparison.Ordinal)) owned=ShellAssetPack.ReadTrayIcon(style[7..]);
+                    _trayIcon.Icon = owned ?? (style switch
+                    {
+                        "Information" => SystemIcons.Information,
+                        "Shield" => SystemIcons.Shield,
+                        "Warning" => SystemIcons.Warning,
+                        "Question" => SystemIcons.Question,
+                        _ => MotionDesk.UI.AppWindowIcon.Value
+                    });
+                    var previous=_ownedTrayIcon;
+                    _ownedTrayIcon=owned; owned=null;
+                    _appliedTrayStyle=style;
+                    previous?.Dispose();
+                }
+                finally { owned?.Dispose(); }
             }
             catch (Exception ex) { RotatingLogger.Write("Tray icon style: " + ex.Message); }
         }
