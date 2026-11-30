@@ -264,12 +264,12 @@ namespace MotionDesk.Services
                 using var host = new MotionDesk.Containers.ContainerHost(new Opsis.Containers.ContainersStore(file), pipe);
                 var r = Opsis.Containers.PipeClient.Send(pipe, "create", new System.Text.Json.Nodes.JsonObject { ["title"] = "Host test", ["x"] = 200, ["y"] = 200, ["width"] = 300, ["height"] = 220 });
                 var id = r["data"]?["id"]?.ToString() ?? ""; Pump(600);
-                report.Add($"create via pipe -> windows={host.Windows.Count} (expected 1)");
+                report.Add((host.Windows.Count == 1 ? "PASS " : "FAIL ") + "create via pipe");
                 Opsis.Containers.PipeClient.Send(pipe, "set-title-style", new System.Text.Json.Nodes.JsonObject { ["id"] = id, ["color"] = "#336699", ["height"] = 40 }); Pump(300);
                 Opsis.Containers.PipeClient.Send(pipe, "hide", new System.Text.Json.Nodes.JsonObject { ["id"] = id }); Pump(600);
-                report.Add($"hide via pipe -> windows={host.Windows.Count} (expected 0)");
+                report.Add((host.Windows.Count == 0 ? "PASS " : "FAIL ") + "hide via pipe");
                 Opsis.Containers.PipeClient.Send(pipe, "show", new System.Text.Json.Nodes.JsonObject { ["id"] = id }); Pump(600);
-                report.Add($"show via pipe -> windows={host.Windows.Count} (expected 1)");
+                report.Add((host.Windows.Count == 1 ? "PASS " : "FAIL ") + "show via pipe");
                 var w = host.Windows.First();
                 // live settings: every change shows in the OPEN window (same object, no recreation)
                 void Live(string what, bool ok) => report.Add((ok ? "live ok: " : "FAIL live: ") + what);
@@ -300,11 +300,21 @@ namespace MotionDesk.Services
                 w.AcceptDrop(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe") }, new Point(60, 80));
                 Pump(900);   // debounced save
                 var doc = new Opsis.Containers.ContainersStore(file).Load();
-                report.Add($"window change saved: items={doc.Containers[0].Items.Count} (expected 1), titleColor={doc.Containers[0].TitleBar.Color} (expected #aa3300)");
-                var ta = Opsis.Containers.PipeClient.Send(pipe, "toggle-all"); Pump(500);
-                report.Add($"toggle-all -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected true, 0)");
-                ta = Opsis.Containers.PipeClient.Send(pipe, "toggle-all"); Pump(500);
-                report.Add($"toggle-all again -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected false, 1)");
+                Live("window change persisted", doc.Containers.Single().Items.Count == 1 && doc.Containers.Single().TitleBar.Color == "#aa3300");
+                // External clients run on a different thread. Pump the host UI while
+                // awaiting IPC commands that marshal to it; never block its dispatcher.
+                System.Text.Json.Nodes.JsonNode ToggleFromClient()
+                {
+                    var pending = Task.Run(() => Opsis.Containers.PipeClient.Send(pipe, "toggle-all"));
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (!pending.IsCompleted && clock.ElapsedMilliseconds < 10000) Pump(20);
+                    if (!pending.IsCompleted) throw new TimeoutException("Toggle IPC did not complete.");
+                    return pending.GetAwaiter().GetResult();
+                }
+                var ta = ToggleFromClient(); Pump(500);
+                Live("toggle-all IPC hides containers", ta["data"]?["hidden"]?.GetValue<bool>() == true && host.Windows.Count == 0);
+                ta = ToggleFromClient(); Pump(500);
+                Live("toggle-all IPC restores containers", ta["data"]?["hidden"]?.GetValue<bool>() == false && host.Windows.Count == 1);
                 // Exercise the real backup API with the actual persisted native document.
                 string? backup1 = host.Backup(force: true);
                 string? backup2 = host.Backup(force: true);
