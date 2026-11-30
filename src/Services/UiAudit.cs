@@ -308,7 +308,21 @@ namespace MotionDesk.Services
 
                 if (!noClick && key == "Personalization" && Environment.GetEnvironmentVariable("OPSIS_AUDIT_TASKBAR") == "1")
                 {
-                    try { VerifyTaskbarControls(win, problems, Mark); }
+                    try
+                    {
+                        var tab = win.Controls.Find("personalization-tab-start-taskbar", true).OfType<Button>().SingleOrDefault();
+                        if (tab == null || !tab.Visible || !tab.Enabled)
+                            problems.Add("[Taskbar] Start & Taskbar tab is unavailable");
+                        else
+                        {
+                            tab.PerformClick();
+                            Pump(500);
+                            if (win.Controls.Find("opsis-page-build-error", true).Length != 0)
+                                problems.Add("[Taskbar] Start & Taskbar tab rendered an error");
+                            else
+                                VerifyTaskbarControls(win, problems, Mark);
+                        }
+                    }
                     catch (Exception ex) { problems.Add("[Taskbar] Audit failed: " + ex.Message); }
                 }
 

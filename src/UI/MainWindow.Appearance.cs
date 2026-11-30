@@ -221,6 +221,10 @@ namespace MotionDesk.UI
                 Tg(tb, "Win.TbSearch", cur.ShowSearch == true, v => Do(() => svc.Engine.Apply(new Look { ShowSearch = v })));
                 Tg(tb, "Win.TbTaskView", cur.ShowTaskView == true, v => Do(() => svc.Engine.Apply(new Look { ShowTaskView = v })));
                 Tg(tb, "Win.TbWidgets", cur.ShowWidgets == true, v => Do(() => svc.Engine.Apply(new Look { ShowWidgets = v })));
+                Tg(tb, "Win.AutoHideTb", fx.AutoHideTaskbar, v => Fx(e => e.AutoHideTaskbar = v));
+                Tg(tb, "Win.ClockSecs", cur.ClockSeconds == true, v => Do(() => svc.Engine.Apply(new Look { ClockSeconds = v })));
+                var groupingRow = Row(tb);
+                Cb(groupingRow, "Win.Combine", Opts("Win.Combine.Always", "Win.Combine.Full", "Win.Combine.Never"), Math.Clamp(cur.TaskbarCombine ?? 0, 0, 2), i => Do(() => svc.Engine.Apply(new Look { TaskbarCombine = i })), 220);
             }
 
             if (section == "start-taskbar")
@@ -273,7 +277,6 @@ namespace MotionDesk.UI
                 Cb(fr2, "Win.Corners", Opts("Win.Opt.Default", "Win.Opt.Round", "Win.Opt.RoundSmall", "Win.Opt.Square"), (int)fx.Corners, i => Fx(e => e.Corners = (CornerStyle)i));
                 Cb(fr2, "Win.TitleBars", Opts("Win.Opt.Off", "Win.Opt.On", "Win.Opt.Follow"), (int)fx.DarkTitle, i => Fx(e => e.DarkTitle = (DarkTitleBars)i), 150);
                 Cb(fr2, "Win.Backdrop", Opts("Win.Opt.Default", "Win.Opt.None", "=Mica", "=Acrylic", "=Tabbed"), (int)fx.Backdrop, i => Fx(e => e.Backdrop = (BackdropStyle)i), 150);
-                Tg(fxCard, "Win.AutoHideTb", fx.AutoHideTaskbar, v => Fx(e => e.AutoHideTaskbar = v));
                 var fxAdv = AdvBox(fxCard);
                 var fr3 = Row(fxAdv);
                 fr3.Controls.Add(Lb("Win.Exclude"));
@@ -303,10 +306,8 @@ namespace MotionDesk.UI
                 shell.Controls.Add(explorerGlass);
                 Tg(shell, "Win.FileExt", cur.ShowFileExtensions == true, v => Do(() => svc.Engine.Apply(new Look { ShowFileExtensions = v })));
                 Tg(shell, "Win.HiddenFiles", cur.ShowHiddenFiles == true, v => Do(() => svc.Engine.Apply(new Look { ShowHiddenFiles = v })));
-                Tg(shell, "Win.ClockSecs", cur.ClockSeconds == true, v => Do(() => svc.Engine.Apply(new Look { ClockSeconds = v })));
                 Tg(shell, "Win.Animations", cur.Animations == true, v => Do(() => svc.Engine.Apply(new Look { Animations = v })));
                 var cr = Row(shell);
-                Cb(cr, "Win.Combine", Opts("Win.Combine.Always", "Win.Combine.Full", "Win.Combine.Never"), Math.Clamp(cur.TaskbarCombine ?? 0, 0, 2), i => Do(() => svc.Engine.Apply(new Look { TaskbarCombine = i })), 220);
                 Bt(cr, "Win.RestartExplorer", async () =>
                 {
                     if (MessageBox.Show(this, T("Win.RestartExplorerAsk"), T("Win.RestartExplorer"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
