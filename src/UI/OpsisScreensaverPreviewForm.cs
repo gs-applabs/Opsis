@@ -18,6 +18,8 @@ public sealed class OpsisScreensaverPreviewForm : Form
     private Image? _image;
     private readonly DateTime _opened = DateTime.UtcNow;
     private Point? _lastMouse;
+    private string? _lastClockText;
+    private bool _resourcesReleased;
     private readonly IntPtr _parent;
     private readonly bool _embedded;
     protected override bool ShowWithoutActivation => _embedded;
@@ -70,7 +72,11 @@ public sealed class OpsisScreensaverPreviewForm : Form
                 if (!OpsisScreensaverHost.TryPreviewSize(_parent, out var size)) { Close(); return; }
                 if (Size != size) Size = size;
             }
-            if (_profile.Mode != "StaticImage") Invalidate();
+            if (_profile.Mode != "StaticImage")
+            {
+                string text = ClockText(DateTime.Now, _profile.ShowSeconds);
+                if (text != _lastClockText) Invalidate();
+            }
         };
         Shown += (_, _) =>
         {
@@ -92,8 +98,19 @@ public sealed class OpsisScreensaverPreviewForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _clock.Stop(); _clock.Dispose(); _image?.Dispose(); _image = null; }
+        if (disposing && !_resourcesReleased)
+        { _resourcesReleased = true; _clock.Stop(); _clock.Dispose(); _image?.Dispose(); _image = null; }
         base.Dispose(disposing);
+    }
+
+    internal static string ClockText(DateTime time, bool seconds) => time.ToString(seconds ? "HH:mm:ss" : "HH:mm");
+    internal static Rectangle ImageBounds(Rectangle bounds, Size image, string fit)
+    {
+        if (bounds.Width <= 0 || bounds.Height <= 0 || image.Width <= 0 || image.Height <= 0) return Rectangle.Empty;
+        double x = (double)bounds.Width / image.Width, y = (double)bounds.Height / image.Height;
+        double scale = fit == "Fit" ? Math.Min(x, y) : Math.Max(x, y);
+        int width = Math.Max(1, (int)Math.Ceiling(image.Width * scale)), height = Math.Max(1, (int)Math.Ceiling(image.Height * scale));
+        return new Rectangle(bounds.Left + (bounds.Width-width)/2, bounds.Top + (bounds.Height-height)/2, width, height);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -104,22 +121,23 @@ public sealed class OpsisScreensaverPreviewForm : Form
         if (_image != null)
         {
             var bounds = ClientRectangle;
-            var factor = Math.Max((double)bounds.Width / _image.Width,
-                (double)bounds.Height / _image.Height);
-            var width = (int)Math.Ceiling(_image.Width * factor);
-            var height = (int)Math.Ceiling(_image.Height * factor);
-            g.DrawImage(_image, (bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height);
+            g.DrawImage(_image, ImageBounds(bounds, _image.Size, _profile.ImageFit));
         }
         using var shade = new SolidBrush(Color.FromArgb((int)(255 * _profile.DimPercent / 100.0),
             Color.Black));
         g.FillRectangle(shade, ClientRectangle);
         if (_profile.Mode == "StaticImage") return;
-        var text = DateTime.Now.ToString(_profile.ShowSeconds ? "HH:mm:ss" : "HH:mm");
+        var text = _lastClockText = ClockText(DateTime.Now, _profile.ShowSeconds);
         using var font = new Font("Segoe UI Variable Display", Math.Clamp(Width / 20f, _embedded ? 8f : 32f, 90f),
             FontStyle.Regular, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(Color.White);
-        using var center = new StringFormat { Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center };
-        g.DrawString(text, font, brush, ClientRectangle, center);
+        using var center = new StringFormat { Alignment = _profile.ClockPosition.EndsWith("Left") ? StringAlignment.Near :
+            _profile.ClockPosition.EndsWith("Right") ? StringAlignment.Far : StringAlignment.Center,
+            LineAlignment = _profile.ClockPosition.StartsWith("Top") ? StringAlignment.Near :
+            _profile.ClockPosition.StartsWith("Bottom") ? StringAlignment.Far : StringAlignment.Center };
+        var area = ClientRectangle;
+        int inset = Math.Min(24, Math.Min(area.Width, area.Height) / 8);
+        area.Inflate(-inset, -inset);
+        g.DrawString(text, font, brush, area, center);
     }
 }
