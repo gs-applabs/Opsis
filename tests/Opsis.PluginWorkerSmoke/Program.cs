@@ -75,6 +75,29 @@ try
     }
     catch(ArgumentException) { } // PID already gone
     results.Add(new {mode="host-exit",pid=abandonedPid,passed=true});
+    // Real PluginHost lifecycle, not only direct proxy calls.
+    string asyncFolder=Path.Combine(root,"async-host"); Directory.CreateDirectory(asyncFolder);
+    File.Copy(fixture,Path.Combine(asyncFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(asyncFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(asyncFolder,"mode.txt"),"slow-start");
+    var asyncManifest=PluginCapabilityManifest.ReadWorker(asyncFolder)!;
+    using(var asyncWorker=new IsolatedPluginWorker(asyncFolder,asyncManifest,PluginTrust.HashFolder(asyncFolder),exe))
+    {
+        var host=new PluginHost();
+        host.AddForTest(asyncWorker,false);
+        var uiClock=Stopwatch.StartNew();
+        host.StartAllForTest();
+        if(uiClock.ElapsedMilliseconds>=1000) throw new Exception("Worker startup blocked the caller.");
+        if(!SpinWait.SpinUntil(()=>asyncWorker.WorkerPid!=0,15000)) throw new Exception("Async worker failed to start.");
+        int asyncPid=asyncWorker.WorkerPid;
+        using var child=Process.GetProcessById(asyncPid);
+        uiClock.Restart();
+        host.StopAll();
+        if(uiClock.ElapsedMilliseconds>=1000) throw new Exception("Worker stop blocked the caller.");
+        if(!child.WaitForExit(10000) || !SpinWait.SpinUntil(()=>asyncWorker.WorkerPid==0,5000))
+            throw new Exception("Async worker did not stop.");
+        results.Add(new {mode="async-host",pid=asyncPid,passed=true});
+    }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }
