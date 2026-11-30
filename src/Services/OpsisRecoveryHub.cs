@@ -55,7 +55,7 @@ public static class OpsisRecoveryHub
     {
         var p = path.Replace('\\', '/');
         if (p.Contains("..", StringComparison.Ordinal) || p.StartsWith('/') || p.Contains(':')) return false;
-        if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json") return true;
+        if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json") return true;
         if (p is "native-profiles/explorer-view-before-opsis.json" or
             "native-profiles/taskbar-before-opsis.json") return true;
         if (p.StartsWith("widget-designs/", StringComparison.OrdinalIgnoreCase) &&
@@ -85,6 +85,7 @@ public static class OpsisRecoveryHub
         yield return "module-core.json";
         yield return "wallpaper.json";
         yield return "automations.json";
+        yield return "automation.json";
         yield return "window-rules.json";
         yield return "start-studio.json";
         yield return "taskbar-designer.json";
