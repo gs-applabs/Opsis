@@ -46,6 +46,30 @@ internal sealed class ReplacementTaskbar : Form
     private Button? _activeItem;
     private IntPtr _activeHandle;
     private bool _pulseBright;
+    private Button? _hoverItem;
+    private long _hoverSince;
+    private uint _hoverPid, _hoverThread;
+    private bool _hoverOpened;
+    internal static int CenterOffset(int available, int occupied) => Math.Max(0,(available-Math.Max(0,occupied))/2);
+    private void ClearHover()
+    {
+        if (_hoverItem is { IsDisposed:false } item && item.IsHandleCreated)
+            TaskbarWindowPreview.CloseHoverFor(item.RectangleToScreen(item.ClientRectangle));
+        _hoverItem=null; _hoverOpened=false; _hoverSince=0;
+    }
+    private void UpdateHover()
+    {
+        if (!_visual.HoverPreview || _visual.ThumbnailStyle=="Off" || !Visible ||
+            WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode)
+        { ClearHover(); return; }
+        if (_hoverItem is not { IsDisposed:false, Visible:true } item || item.Tag is not IntPtr hwnd ||
+            !item.RectangleToScreen(item.ClientRectangle).Contains(Cursor.Position)) return;
+        if (_hoverOpened || Environment.TickCount64-_hoverSince<450 ||
+            Control.MouseButtons!=MouseButtons.None || item.ContextMenuStrip?.Visible==true) return;
+        _hoverOpened=true;
+        TaskbarWindowPreview.Open(hwnd,item.Text,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
+            hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread);
+    }
     private bool SignatureLook => AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
     private bool CanPulse => !IsDisposed && !Disposing && _visual.ActiveButtonAnimation && Visible &&
         _activeItem is { IsDisposed: false } && Opsis.UI.OpsisMotion.Enabled &&
@@ -153,6 +177,7 @@ internal sealed class ReplacementTaskbar : Form
     {
         if (!Admission) { Stop(); return; }
         if (_timer == null) return; // a stale queued callback cannot create another owner
+        TaskbarWindowPreview.CloseHoverOutside(Cursor.Position);
         if (Environment.TickCount64 < _windowsTrayUntil) return;
         var screens = Screen.AllScreens.ToDictionary(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase);
         foreach (var stale in Bars.Keys.Where(id => !screens.ContainsKey(id)).ToArray())
@@ -201,6 +226,7 @@ internal sealed class ReplacementTaskbar : Form
             if (AppActivity.IsFullscreenOn(screen)) { bar.Hide(); TaskbarWindowPreview.CloseCurrent(); OpsisVolumeFlyout.CloseCurrent(); continue; }
             if (!bar.Visible) bar.Show();
             bar.ApplyState(pins, localWindows, active, effective);
+            bar.UpdateHover();
             // Keep the overlay above Explorer without raising it over an open Start panel or another app.
             var visited = new HashSet<IntPtr>();
             for (IntPtr preceding = GetWindow(bar.Handle, 3); preceding != IntPtr.Zero && visited.Count < 1024 && visited.Add(preceding); preceding = GetWindow(preceding, 3))
@@ -254,7 +280,7 @@ internal sealed class ReplacementTaskbar : Form
             surface.MouseUp += (_, e) => { if (e.Button == MouseButtons.Middle) RunGesture(_visual.EmptyMiddleClick); };
             surface.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) RunGesture(_visual.EmptyDoubleClick); };
         }
-        Disposed += (_, _) => { _pulse.Stop(); _pulse.Dispose(); menu.Dispose(); _opsisIcon?.Dispose(); };
+        Disposed += (_, _) => { ClearHover(); _pulse.Stop(); _pulse.Dispose(); menu.Dispose(); _opsisIcon?.Dispose(); };
         _pulse.Tick += (_, _) =>
         {
             if (!CanPulse || _activeItem is not { IsDisposed: false } active) { SyncPulse(); return; }
@@ -265,6 +291,7 @@ internal sealed class ReplacementTaskbar : Form
         };
         VisibleChanged += (_, _) =>
         {
+            if (!Visible) ClearHover();
             SyncPulse();
         };
         _root.Controls.AddRange([_apps, _clock, _taskView, _start]);
@@ -313,7 +340,7 @@ internal sealed class ReplacementTaskbar : Form
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = "Opsis Glass"; }
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;
-        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
+        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
             string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
         if (_content == key)
         {
@@ -329,7 +356,8 @@ internal sealed class ReplacementTaskbar : Form
         _taskView.Visible = _visual.ShowTaskView;
         _clock.Visible = _visual.ShowClock;
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
-        _apps.Padding = (!vertical && _visual.Alignment == "Center") ? new Padding(Math.Min(80, Width / 10), 0, 0, 0) : Padding.Empty;
+        ClearHover();
+        _apps.Padding = Padding.Empty;
         _start.Size = new Size(_visual.Style == "Compact" ? 60 : 66, _visual.Style == "Compact" ? 32 : 38);
         _taskView.Size = new Size(_visual.Style == "Compact" ? 35 : 42, _visual.Style == "Compact" ? 32 : 36);
         _clock.Size = new Size(104, _visual.Style == "Compact" ? 35 : 42);
@@ -357,11 +385,18 @@ internal sealed class ReplacementTaskbar : Form
             }
             foreach (var window in list)
             {
+                var identity=TaskbarWindowPreview.Identity(window.Handle);
                 AddItem(window.Title, () =>
                 {
+                    if (!TaskbarWindowPreview.MatchesWindow(window.Handle,identity.Pid,identity.Thread)) return;
                     if (WinApi.GetForegroundWindow() == window.Handle) WinApi.Minimize(window.Handle);
                     else WinApi.BringToFront(window.Handle);
-                }, window.Handle == active, window.Handle);
+                }, window.Handle == active, window.Handle,identity.Pid,identity.Thread);
+            }
+            if (!vertical && _visual.Alignment=="Center")
+            {
+                int occupied=_apps.Controls.Cast<Control>().Sum(item=>item.Width+item.Margin.Horizontal);
+                _apps.Padding=new Padding(CenterOffset(_apps.ClientSize.Width,occupied),0,0,0);
             }
         }
         finally
@@ -371,7 +406,7 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
-    private void AddItem(string label, Action click, bool active, IntPtr window = default)
+    private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0)
     {
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
             Width = _vertical ? Math.Max(24, Width - 2 * Math.Max(3, _visual.ButtonGap) - 2) : _visual.ButtonWidth,
@@ -386,7 +421,25 @@ internal sealed class ReplacementTaskbar : Form
         {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Window preview / Προεπισκόπηση", null, (_, _) =>
-                TaskbarWindowPreview.Open(window, label, item.RectangleToScreen(item.ClientRectangle), _visual.ThumbnailStyle));
+            {
+                if (TaskbarWindowPreview.MatchesWindow(window,pid,thread))
+                    TaskbarWindowPreview.Open(window,label,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
+                        expectedPid:pid,expectedThread:thread);
+            });
+            if (_visual.HoverPreview)
+            {
+                item.MouseEnter += (_, _) =>
+                {
+                    if (!TaskbarWindowPreview.MatchesWindow(window,pid,thread)) return;
+                    _hoverItem=item; _hoverSince=Environment.TickCount64; _hoverOpened=false;
+                    _hoverPid=pid; _hoverThread=thread;
+                };
+                item.MouseLeave += (_, _) =>
+                {
+                    if (ReferenceEquals(_hoverItem,item))
+                    { _hoverItem=null; _hoverSince=0; _hoverOpened=false; }
+                };
+            }
             item.ContextMenuStrip = menu;
             item.Disposed += (_, _) => menu.Dispose();
         }
