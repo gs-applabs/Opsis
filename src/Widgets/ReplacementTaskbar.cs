@@ -176,6 +176,7 @@ internal sealed class ReplacementTaskbar : Form
     {
         if (!Admission) { Stop(); return; }
         if (_timer == null) return; // a stale queued callback cannot create another owner
+        TaskbarWindowPreview.ValidateCurrent();
         TaskbarWindowPreview.CloseHoverOutside(Cursor.Position);
         if (Environment.TickCount64 < _windowsTrayUntil) return;
         var screens = Screen.AllScreens.ToDictionary(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase);
