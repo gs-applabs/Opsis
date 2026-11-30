@@ -1,7 +1,7 @@
 name: OPSIS RC2-R2 supplemental recovery, security, assets and one-hour stress
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3200-rc3-full-certification]
 permissions:
   contents: read
 env:
