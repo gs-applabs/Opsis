@@ -167,7 +167,28 @@ internal static class ShellAssetPack
             using var bitmap = image.ToBitmap();
         }
     }
-    internal static void ValidateLocalAsset(string path, bool cursor, bool allowAnimated = false) => _ = ReadAsset(path, cursor, allowAnimated);
+    internal static void ValidateLocalAsset(string path, bool cursor, bool allowAnimated = false)
+    {
+        _ = ReadAsset(path, cursor, allowAnimated);
+        if (cursor) VerifyNativeCursor(path);
+    }
+
+    // Structural admission is retained for data-only Gallery imports. Before
+    // changing HKCU, verify that Windows can actually load the cursor.
+    internal static void VerifyNativeCursor(string path)
+    {
+        var handle = LoadImage(IntPtr.Zero, path, 2 /* IMAGE_CURSOR */, 0, 0, 0x10 /* LR_LOADFROMFILE */);
+        if (handle == IntPtr.Zero)
+            throw new InvalidDataException("Windows could not decode the cursor.");
+        if (!DestroyCursor(handle))
+            RotatingLogger.Write("Native cursor verification: handle release failed.");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "LoadImageW", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImage(IntPtr instance, string name, uint type, int width, int height, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool DestroyCursor(IntPtr cursor);
 
     internal static IReadOnlyDictionary<string,string> ParseRoles(byte[] data, bool cursor)
     {
@@ -243,8 +264,15 @@ internal static class ShellAssetPack
         {
             if (Directory.EnumerateFiles(Root).Take(256).Count() >= 256)
                 throw new InvalidDataException("Shell asset storage quota reached.");
-            using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            output.Write(data); output.Flush(true);
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { output.Write(data); output.Flush(true); }
+                try { File.Move(temp, path, overwrite: false); }
+                catch (IOException) when (File.Exists(path)) { }
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
         }
         if (!ReadBounded(path, FileLimit).AsSpan().SequenceEqual(data)) throw new InvalidDataException("Stored asset checksum mismatch.");
         return path;
@@ -270,6 +298,7 @@ internal static class ShellAssetPack
                 var data = ReadAsset(item.Source, cursor, allowAnimated: cursor);
                 if (Convert.ToHexString(SHA256.HashData(data)) != item.Sha256) throw new InvalidDataException("Pack asset changed after preview.");
                 string stored = Store(data, Path.GetExtension(item.Source).ToLowerInvariant());
+                if (cursor) VerifyNativeCursor(stored);
                 var next = new Value(true, stored + slot.Suffix, (int)RegistryValueKind.ExpandString);
                 var prior = Read(slot);
                 if (prior != next) changes.Add(new(item.Role, prior, next));
@@ -279,13 +308,11 @@ internal static class ShellAssetPack
             AtomicFile.WriteAllText(Journal(cursor), JsonSerializer.Serialize(new Backup(cursor, changes.ToArray())));
             try
             {
-                foreach (var change in changes)
-                {
-                    CheckWritable();
-                    var slot = Resolve(change.Role, cursor);
-                    if (Read(slot) != change.Original) throw new IOException("Registry changed during pack application.");
-                    Write(slot, change.Applied);
-                }
+                ShellPreferenceTransaction.Apply(
+                    changes.ToDictionary(x => x.Role, x => x.Original),
+                    changes.ToDictionary(x => x.Role, x => x.Applied),
+                    role => Read(Resolve(role, cursor)),
+                    (role, value) => Write(Resolve(role, cursor), value), CheckWritable);
             }
             finally { Refresh(cursor); }
         }
@@ -304,10 +331,12 @@ internal static class ShellAssetPack
             var backup = JsonSerializer.Deserialize<Backup>(ReadBounded(path, 65536)) ??
                 throw new InvalidDataException("Invalid pack backup.");
             if (backup.Cursor != cursor || backup.Changes is not { Length: >= 1 and <= 6 } ||
+                backup.Changes.Any(x => x == null || string.IsNullOrEmpty(x.Role)) ||
                 backup.Changes.Select(x => x.Role).Distinct(StringComparer.Ordinal).Count() != backup.Changes.Length)
                 throw new InvalidDataException("Invalid pack backup.");
             // A partially applied pack is also recoverable. Never overwrite an
             // unrelated manual change; validate every slot before writing any.
+            var before = new Dictionary<string, Value>(StringComparer.Ordinal);
             foreach (var change in backup.Changes)
             {
                 var slot = Resolve(change.Role, cursor);
@@ -316,16 +345,14 @@ internal static class ShellAssetPack
                 var current = Read(slot);
                 if (current != change.Original && current != change.Applied)
                     throw new InvalidOperationException("A role was modified outside the pack; no settings overwritten.");
+                before.Add(change.Role, current);
             }
             try
             {
-                foreach (var change in backup.Changes.Reverse())
-                {
-                    var slot = Resolve(change.Role, cursor);
-                    var current = Read(slot);
-                    if (current != change.Original && current != change.Applied) throw new IOException("Registry changed during restore.");
-                    if (current != change.Original) Write(slot, change.Original);
-                }
+                ShellPreferenceTransaction.Apply(before,
+                    backup.Changes.Reverse().ToDictionary(x => x.Role, x => x.Original),
+                    role => Read(Resolve(role, cursor)),
+                    (role, value) => Write(Resolve(role, cursor), value), () => { });
                 File.Delete(path);
             }
             finally { Refresh(cursor); }
