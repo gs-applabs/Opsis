@@ -54,6 +54,7 @@ namespace MotionDesk.Widgets
             public bool Pinned;
             public List<IntPtr> Windows = new();
             public Bitmap? Icon;
+            public bool OwnsIcon; // WindowIcon creates a bitmap; IconFor returns a shared cached bitmap.
             public double Scale = 1, Entrance = 1;
             public double Dot;                      // 0..1 fade της ένδειξης
             public bool Active;
@@ -212,9 +213,9 @@ namespace MotionDesk.Widgets
         {
             if (_displayIconSize != _s.IconSize)
             {
+                ReleaseItemIcons();
                 foreach (var b in _iconCache.Values) b?.Dispose();
                 _iconCache.Clear();
-                foreach (var it in _items) it.Icon = null;
                 _displayIconSize = _s.IconSize;
             }
             if (_s.AutoHide && !_hideTimer.Enabled)
@@ -310,33 +311,14 @@ namespace MotionDesk.Widgets
                 UpdateDockVisibility();
             }
             if (fs) return;
-            // Plan 9.1: the window enumeration (EnumWindows + the image path of every window) is the expensive part: it runs on a worker thread and only
-            // the cheap merge into the item list happens on the UI thread. One enumeration at a time; a slow one is simply skipped, never queued.
-            if (_enumerating) return;
-            if (!(_s.ShowRunning || _s.Paths.Count > 0)) { if (SyncItems()) ApplyLayout(animate: true); else UpdateActiveFlags(); return; }
-            _enumerating = true;
-            Task.Run(WinApi.EnumerateAppWindows).ContinueWith(t =>
-            {
-                try
-                {
-                    if (IsDisposed || !IsHandleCreated) return;
-                    BeginInvoke(new Action(() =>
-                    {
-                        _enumerating = false;
-                        if (IsDisposed || Disposing || _dockResourcesReleased || t.Status != TaskStatus.RanToCompletion) return;
-                        if (SyncItems(t.Result)) ApplyLayout(animate: true); else UpdateActiveFlags();
-                    }));
-                }
-                catch (Exception) { _enumerating = false; }
-            });
+            if (SyncItems()) ApplyLayout(animate: true);
         }
 
-        private volatile bool _enumerating;
-
         /// <summary>Συγχρονίζει τη λίστα (καρφιτσωμένα + τρέχοντα). Επιστρέφει true αν άλλαξε το πλήθος των στοιχείων.</summary>
-        private bool SyncItems(List<WinApi.AppWindow>? enumerated = null)
+        private bool SyncItems()
         {
-            var windows = enumerated ?? (_s.ShowRunning || _s.Paths.Count > 0 ? WinApi.EnumerateAppWindows() : new List<WinApi.AppWindow>());
+            var windows = _s.ShowRunning || _s.Paths.Count > 0
+                ? TaskWindowSnapshot.ReadOrRequest() : Array.Empty<WinApi.AppWindow>();
             var before = _items.Select(item => item.Key).ToArray();
             var previous = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
             foreach (var i in _items) previous[i.Key] = i;
@@ -372,16 +354,44 @@ namespace MotionDesk.Widgets
                         run = new Item { Key = key, Pinned = false, Target = w.ExePath, Entrance = 0 };
                     run.Display = uwp ? w.Title : Path.GetFileNameWithoutExtension(w.ExePath);
                     run.Windows = new List<IntPtr>();
-                    run.Icon ??= uwp ? WinApi.WindowIcon(w.Handle) ?? IconFor(w.ExePath) : IconFor(w.ExePath) ?? WinApi.WindowIcon(w.Handle);
+                    if (run.Icon == null)
+                    {
+                        if (uwp)
+                        {
+                            run.Icon = WinApi.WindowIcon(w.Handle);
+                            run.OwnsIcon = run.Icon != null;
+                        }
+                        run.Icon ??= IconFor(w.ExePath);
+                        if (!uwp && run.Icon == null)
+                        {
+                            run.Icon = WinApi.WindowIcon(w.Handle);
+                            run.OwnsIcon = run.Icon != null;
+                        }
+                    }
                     list.Add(run); runningByKey[key] = run;
                 }
                 run.Windows.Add(w.Handle); run.Title = w.Title;
             }
             _pendingEntrance.Clear();
+            var retained = list.ToHashSet();
+            foreach (var removed in _items.Where(item => !retained.Contains(item)))
+                ReleaseItemIcon(removed);
             _items.Clear(); _items.AddRange(list);
             PruneIconCaches();
             UpdateActiveFlags();
             return !before.SequenceEqual(_items.Select(item => item.Key), StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static void ReleaseItemIcon(Item item)
+        {
+            if (item.OwnsIcon) item.Icon?.Dispose();
+            item.OwnsIcon = false;
+            item.Icon = null;
+        }
+
+        private void ReleaseItemIcons()
+        {
+            foreach (var item in _items) ReleaseItemIcon(item);
         }
 
         // Cache only current dock items and their launch targets. The cache owns
@@ -1083,10 +1093,10 @@ namespace MotionDesk.Widgets
             try { popup?.Close(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup close: " + ex.Message); }
             try { popup?.Dispose(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup dispose: " + ex.Message); }
             try { SaveState(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip close save: " + ex.Message); }
+            ReleaseItemIcons();
             foreach (var bitmap in _iconCache.Values) bitmap?.Dispose();
             _iconCache.Clear();
             _lnkCache.Clear();
-            foreach (var item in _items) item.Icon = null;
         }
 
         protected override void Dispose(bool disposing)
@@ -1517,6 +1527,7 @@ namespace MotionDesk.Widgets
                 primary.SettingsChanged -= OnSettingsChanged;
                 primary.Close();
             }
+            TaskWindowSnapshot.ClearIfIdle();
             AppActivity.RequestRefresh();
         }
 
