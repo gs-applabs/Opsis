@@ -214,7 +214,37 @@ public static class ExplorerSessionStore
     private static int _restoreBusy;
     public static int Restore(IEnumerable<string> paths) => Restore(paths, System.Threading.CancellationToken.None);
 
-    public static int Restore(IEnumerable<string> paths, System.Threading.CancellationToken token)
+    public static int Restore(IEnumerable<string> paths, System.Threading.CancellationToken token) =>
+        RestoreDetailed(paths, token).Opened;
+
+    public sealed record RestoreResult(int Opened, int Skipped, int Failed, int Remaining, bool Interrupted);
+
+    internal static RestoreResult RunRestoreBatch(IReadOnlyList<string> folders,
+        Func<string, bool> available, Func<string, bool> launch, Func<bool> interrupted)
+    {
+        int opened = 0, skipped = 0, failed = 0, processed = 0;
+        foreach (var folder in folders)
+        {
+            if (interrupted()) break;
+            try
+            {
+                if (!available(folder)) skipped++;
+                else if (interrupted()) break;
+                else if (launch(folder)) opened++;
+                else failed++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+                System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                failed++;
+                RotatingLogger.Write("Explorer folder restore: " + ex.GetType().Name);
+            }
+            processed++;
+        }
+        return new RestoreResult(opened, skipped, failed, folders.Count - processed, processed < folders.Count);
+    }
+
+    public static RestoreResult RestoreDetailed(IEnumerable<string> paths, CancellationToken token)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Compatibility review required.");
@@ -222,17 +252,22 @@ public static class ExplorerSessionStore
             throw new InvalidOperationException("An Explorer folder restore is already running.");
         try
         {
-            int opened = 0;
-            foreach (var folder in Normalize(paths))
-            {
-                if (token.IsCancellationRequested || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) break;
-                if (!Directory.Exists(folder) || !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder)) continue;
-                var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
-                start.ArgumentList.Add(folder);
-                using var process = Process.Start(start);
-                if (process != null) opened++;
-            }
-            return opened;
+            // Validate syntax first so disconnected drives count as skipped,
+            // not silently removed from the selected folder list.
+            var folders = paths.Where(IsLocalFolderSyntax).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(MaximumFolders).ToArray();
+            return RunRestoreBatch(folders,
+                folder => IsLocalFolderPath(folder) && Directory.Exists(folder) &&
+                    PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder),
+                folder =>
+                {
+                    var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+                    start.ArgumentList.Add(folder);
+                    using var process = Process.Start(start);
+                    return process != null;
+                },
+                () => token.IsCancellationRequested || SafeModeService.IsSafeMode ||
+                    WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
         }
         finally { System.Threading.Volatile.Write(ref _restoreBusy, 0); }
     }
