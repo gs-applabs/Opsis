@@ -14,6 +14,8 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
     private readonly string _folder, _hash, _exe;
     private readonly SemaphoreSlim _gate = new(1,1);
     private int _acceptCommands, _pendingCommands, _generation;
+    private readonly object _queueGate = new();
+    private Task _commandTail = Task.CompletedTask;
     internal const int MaximumPendingCommands = 8;
     private Process? _process;
     private NamedPipeServerStream? _pipe;
@@ -105,34 +107,46 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IDisposabl
             throw new IOException("Worker command failed.");
     }
 
-    internal async Task CommandAsync(byte command)
+    internal Task CommandAsync(byte command)
     {
-        if (command is <3 or >5) throw new ArgumentOutOfRangeException(nameof(command));
-        int generation=Volatile.Read(ref _generation);
-        if (Volatile.Read(ref _acceptCommands)==0) throw new InvalidOperationException("Worker is not accepting commands.");
-        if (Interlocked.Increment(ref _pendingCommands)>MaximumPendingCommands)
+        if (command is <3 or >5) return Task.FromException(new ArgumentOutOfRangeException(nameof(command)));
+        lock (_queueGate)
         {
-            Interlocked.Decrement(ref _pendingCommands);
-            throw new InvalidOperationException("Worker command queue is full.");
-        }
-        try
-        {
-            using var queueDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false);
-            try
+            int generation=Volatile.Read(ref _generation);
+            if (Volatile.Read(ref _acceptCommands)==0)
+                return Task.FromException(new InvalidOperationException("Worker is not accepting commands."));
+            if (_pendingCommands>=MaximumPendingCommands)
+                return Task.FromException(new InvalidOperationException("Worker command queue is full."));
+            _pendingCommands++;
+            var previous=_commandTail;
+            long submitted=Stopwatch.GetTimestamp();
+            var next=Task.Run(async () =>
             {
-                if (_process==null || Volatile.Read(ref _acceptCommands)==0 || generation!=Volatile.Read(ref _generation))
-                    throw new InvalidOperationException("Worker session ended before command execution.");
                 try
                 {
-                    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                    await ExchangeAsync(command,deadline.Token).ConfigureAwait(false);
+                    try { await previous.ConfigureAwait(false); } catch { /* each caller observes its own result */ }
+                    if (Stopwatch.GetElapsedTime(submitted)>TimeSpan.FromSeconds(6))
+                        throw new TimeoutException("Worker command expired before execution.");
+                    using var queueDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false);
+                    try
+                    {
+                        if (_process==null || Volatile.Read(ref _acceptCommands)==0 || generation!=Volatile.Read(ref _generation))
+                            throw new InvalidOperationException("Worker session ended before command execution.");
+                        try
+                        {
+                            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                            await ExchangeAsync(command,deadline.Token).ConfigureAwait(false);
+                        }
+                        catch { Release(); throw; }
+                    }
+                    finally { _gate.Release(); }
                 }
-                catch { Release(); throw; }
-            }
-            finally { _gate.Release(); }
+                finally { lock (_queueGate) _pendingCommands--; }
+            });
+            _commandTail=next;
+            return next;
         }
-        finally { Interlocked.Decrement(ref _pendingCommands); }
     }
 
     private async Task ObserveCommand(byte command)
