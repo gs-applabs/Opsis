@@ -9,6 +9,9 @@ if(args.Length==4 && args[0]=="--abandon")
     var orphan=new IsolatedPluginWorker(package,manifest,PluginTrust.HashFolder(package),app);
     orphan.Start();
     File.WriteAllText(args[3],orphan.WorkerPid.ToString());
+    _ = Task.Run(() => { try { orphan.Refresh(); } catch { } });
+    if(!SpinWait.SpinUntil(()=>File.Exists(Path.Combine(package,"hung.txt")),1500))
+        Environment.Exit(74);
     Environment.Exit(73);
 }
 if(args.Length!=3) return 2;
@@ -53,7 +56,7 @@ try
     string abandon=Path.Combine(root,"abandon"); Directory.CreateDirectory(abandon);
     File.Copy(fixture,Path.Combine(abandon,"Opsis.WorkerFixturePlugin.dll"));
     File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(abandon,"opsis-sdk.json"));
-    File.WriteAllText(Path.Combine(abandon,"mode.txt"),"normal");
+    File.WriteAllText(Path.Combine(abandon,"mode.txt"),"hang");
     string pidFile=Path.Combine(abandon,"pid.txt");
     var launch=new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute=false,CreateNoWindow=true };
     if(Path.GetFileNameWithoutExtension(launch.FileName).Equals("dotnet",StringComparison.OrdinalIgnoreCase))
