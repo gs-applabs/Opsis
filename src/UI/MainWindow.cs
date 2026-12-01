@@ -4109,7 +4109,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 keepIconsBtn.Enabled = quickHideCheck.Checked;
                 var a = AppSettings.Load(); a.QuickHideDoubleClickEnabled = quickHideCheck.Checked; a.Save();
-                MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.ReconcileSession();
+                try { MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.ReconcileSession(); }
+                catch (Exception ex)
+                {
+                    RotatingLogger.Write("Quick Hide settings reconciliation: " + ex.Message);
+                    MessageBox.Show(this, StudioText("The preference was saved, but the live Quick Hide hook could not be reconciled. Restart Opsis before trying again.", "Η προτίμηση αποθηκεύτηκε, αλλά δεν ήταν δυνατή η αλλαγή του ενεργού μηχανισμού Quick Hide. Επανεκκινήστε το Opsis πριν δοκιμάσετε ξανά."),
+                        "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             };
             panel.Controls.Add(quickHideCheck);
             panel.Controls.Add(keepIconsBtn);

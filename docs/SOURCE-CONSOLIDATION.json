@@ -225,22 +225,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-H / demand-owned shell, dock and wallpaper resume",
-      "base": "f505c289ebe2630f801ca94b575dfc949442de5e",
+      "id": "U03-I / development provider integration and hook error UX",
+      "base": "ec303266410fe29066d2c7436b4df2cc9db8dacb",
       "changes": [
-        "Demand-only appearance Explorer watcher, session and compatibility reconciliation, no hidden native HWND under suspension.",
-        "DeskStrip startup restores intent without rewriting saved selection; shutdown does not instantiate absent dock owner.",
-        "Wallpaper resumes current schedule before scene reveal; suspended independent overlay does not read weather settings.",
-        "Quick Hide retains native hook identity and delegate after failed removal; stale events blocked, no duplicate hook.",
-        "One new admission assertion; existing 23 groups and 100 requirements retained."
+        "Integrate exact tested four-line development provider pins from PR38 into existing workflow; keep frozen RC2 and release locks untouched.",
+        "Retain real host load, ABI, byte identity, calendar/feed and Electron checks.",
+        "Quick Hide settings reports failed live reconciliation without an unhandled UI event exception.",
+        "Record existing U03-H and PR38 evidence in sole canonical JSON; no new roadmap."
       ],
       "remaining": [
-        "Exact SHA Windows build/CI, physical mouse, Explorer restart, DeskStrip and wallpaper resume verification",
-        "True minimal Containers-only, install legacy cleanup and approved assets/add-on, native shell, SDK security and cumulative release gates."
+        "Exact combined SHA Windows tests, native WPF Media Suite and newer Opsis.UI ABI remain separate",
+        "Remaining P0 isolation/installer/asset work; full G01–G23 gates"
       ],
-      "score_previous_points": 34.41,
+      "score_previous_points": 34.47,
       "score_current_points": 34.47,
-      "score_reason": "Credit only prior U03-G scoped successful Windows gates, not new untested source."
+      "score_reason": "No credit for untested cumulative provider integration."
     }
   },
   "feature_audit": {
@@ -2192,7 +2191,7 @@
             "aliases": "B03/MP2F",
             "weight": 2,
             "estimated_fraction": 0.79,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending.",
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2224,7 +2223,7 @@
             "aliases": "B08; SDK1/3/4; C10/C11; 100:97",
             "weight": 2,
             "estimated_fraction": 0.85,
-            "remaining_gap_and_evidence": "Direct Family Installer candidate passed both Windows runners on b8be39c; actual sibling release availability/real wizard installation not certified; dependency graph and SDK kit remain.",
+            "remaining_gap_and_evidence": "Direct Family Installer candidate passed both Windows runners on b8be39c; actual sibling release availability/real wizard installation not certified; dependency graph and SDK kit remain. PR38 scoped actual host/provider development test succeeded; exact tested provider pins are integrated into cumulative workflow. Latest merged host and native Media Suite development bridge remain open.",
             "ownership_boundary": "G11 SDK contracts/provider routing; G18 worker/security transport."
           },
           {
@@ -2427,6 +2426,25 @@
           "recovery_run": 46569039282,
           "plugin_run": 46569039204,
           "conclusion": "Both workflows completed success; policy assertion passed within available gates; physical mouse/desktop interaction remains pending."
+        },
+        "development_provider_pins": {
+          "source_pr": 38,
+          "source_sha": "3fbb1c4d36b88bc53349421c184cd5fd694a98c5",
+          "run": 46569412299,
+          "job_plugins": 142376498281,
+          "job_electron": 142376497836,
+          "conclusion": "Both jobs completed success on PR38's exact host; integration onto latest cumulative host requires retest.",
+          "crawler": "a20704bd3f6110be2fe7b831c4b4c001a9aefeeb",
+          "chronikologio": "da439bed3751024483e945ecd129c845f123c194",
+          "media_suite": "a1562d77c11021cd5f576814397a7e0c5cb9ce1f",
+          "scope": "No frozen release changes; existing workflow exact four-line pin-only change; no native WPF Media Suite certification or SDK2 security claim."
+        },
+        "u03h_pending": {
+          "sha": "ec303266410fe29066d2c7436b4df2cc9db8dacb",
+          "recovery_run": 46569964481,
+          "plugin_run": 46569964239,
+          "weather_run": 46569964224,
+          "conclusion": "Pending at integration time; no PASS inferred."
         }
       },
       "execution_order": [
