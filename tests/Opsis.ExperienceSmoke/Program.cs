@@ -743,6 +743,22 @@ try
     Check(legacyChangedRefused && (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) != 0,
         "U03-N changed legacy journal after receipt requires review");
     File.SetAttributes(legacyOriginal, FileAttributes.Normal); File.SetAttributes(legacyOutside, FileAttributes.Normal);
+    var archiveRoot = Path.Combine(migrationDir, "settings-archive-fixture");
+    Directory.CreateDirectory(archiveRoot);
+    var archiveSource = Path.Combine(archiveRoot, "settings.json");
+    var oldSettingsBytes = System.Text.Encoding.UTF8.GetBytes("""{"GridSnap":true,"SnapThreshold":23,"MusicOverlayAutoHideSeconds":17,"FfmpegPath":"legacy-path"}""");
+    File.WriteAllBytes(archiveSource, oldSettingsBytes);
+    MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(archiveRoot, "settings.json");
+    var archiveTarget = Path.Combine(archiveRoot, "legacy-settings-v1", "settings.json");
+    Check(File.ReadAllBytes(archiveTarget).SequenceEqual(oldSettingsBytes),
+        "U03-O historical settings archive preserves exact bytes including retired fields");
+    var migratedSettings = AppSettings.NewStore(archiveSource).Load();
+    Check(migratedSettings.GridSnap && migratedSettings.SnapThreshold == 23 && migratedSettings.UseNativeContainers,
+        "U03-O actual settings store migrates pre-schema settings and preserves non-default supported values");
+    AppSettings.NewStore(archiveSource).Save(migratedSettings);
+    MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(archiveRoot, "settings.json");
+    Check(File.ReadAllBytes(archiveTarget).SequenceEqual(oldSettingsBytes),
+        "U03-O repeated archive after typed save cannot overwrite original values");
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
     var uniqueIcons = MotionDesk.Widgets.DesktopIconVisibilityEngine.UniqueIconNames(new[] { iconEntries[0], iconEntries[2] }, iconEntries);

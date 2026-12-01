@@ -604,6 +604,7 @@ namespace MotionDesk.Widgets
 
         public static WallpaperSettings Load()
         {
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "wallpaper.json");
             try
             {
                 if (File.Exists(ConfigPath))
@@ -634,6 +635,7 @@ namespace MotionDesk.Widgets
         public void Save()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "wallpaper.json");
             MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(this));
         }
 

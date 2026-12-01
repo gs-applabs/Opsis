@@ -1211,6 +1211,7 @@ namespace MotionDesk.Widgets
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+                MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "deskstrip/config.json");
                 AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(_s));
             }
             catch (IOException) { }

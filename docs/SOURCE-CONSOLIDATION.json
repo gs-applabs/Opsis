@@ -225,21 +225,20 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-N / current-user legacy hidden originals recovery",
-      "base": "9ff0f91531c79ac2e299b0ac2c2c11f922e36482",
+      "id": "U03-O1 / historical settings preservation",
+      "base": "d61411fc642fbeefc263f6b80fddd45c3bf0d640",
       "changes": [
-        "Verified U03-L six CI workflows success; U03-M still pending.",
-        "Read active fork profile journal with bounded JSON, direct desktop target scope, existing profile reference, duplicate rejection and reparse protection.",
-        "Clear only legacy Hidden bit, preserve other attributes and source journal, persist completed receipt; refuse changed journal after receipt.",
-        "Prevent native host ownership while old mutex exists; three filesystem regression assertions."
+        "Verified all six U03-M CI workflows PASS including six actual release upgrades on each VM.",
+        "Source comparison finds seven retired persisted properties; archive original raw settings before typed rewrite, preserve without reactivating removed executable features.",
+        "Add three actual settings archive/store assertions."
       ],
       "remaining": [
-        "Exact SHA Windows and expanded actual release upgrade acceptance; old journal skipped entries, stale reference/identity and crash-before-receipt review; actual user data/settings migration",
-        "All remaining canonical groups; no side-by-side requirement"
+        "Exact U03-O1 CI and complete legacy profile/settings semantic mapping, abrupt interruption and owned runtime cleanup",
+        "All remaining canonical groups"
       ],
-      "score_previous_points": 35.52,
-      "score_current_points": 35.58,
-      "score_reason": "Credit only U03-L targeted cumulative CI; no credit for untested U03-M/N upgrades."
+      "score_previous_points": 35.58,
+      "score_current_points": 36,
+      "score_reason": "Credit only completed U03-M six-version in-place matrix."
     }
   },
   "feature_audit": {
@@ -2133,9 +2132,9 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 35.58,
+        "weighted_points": 36,
         "maximum": 52,
-        "estimated_percent": 68,
+        "estimated_percent": 69,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
         "groups": [
           {
@@ -2310,7 +2309,7 @@
             "id": "G22",
             "aliases": "B01/B14; C1/C3/C5/C6; Q1/Q2; 100 archived_qa",
             "weight": 3,
-            "estimated_fraction": 0.54,
+            "estimated_fraction": 0.56,
             "remaining_gap_and_evidence": "Reuse previous exact-SHA evidence; latest Containers recovery and SDK2 tested separately. Final cumulative matrix, all settings, physical Win11/GPU/DPI, stress and security remain. U03-K six cumulative CI gates passed including actual two-VM installer upgrade; physical and complete final acceptance remain.",
             "ownership_boundary": "Only cross-system and release acceptance; individual implementation groups link evidence, no duplicate work tickets."
           },
@@ -2318,8 +2317,8 @@
             "id": "G23",
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
-            "estimated_fraction": 0.66,
-            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress.",
+            "estimated_fraction": 0.78,
+            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress. U03-M exact actual six historical upgrade matrix passed both VMs. U03-O1 candidate preserves raw historical settings bytes before rewrite, adds fixture roundtrip; actual all-setting semantic migration and permanent retirement pending.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2497,6 +2496,37 @@
           "sdk2_run": 46574875726,
           "installer_run": 46574875839,
           "conclusion": "All six completed success; old installer protection policy superseded by user requirement U03-M, not evidence for actual 2.4.6 upgrades."
+        },
+        "u03m": {
+          "sha": "9ff0f91531c79ac2e299b0ac2c2c11f922e36482",
+          "installer_run": 46575589118,
+          "installer_jobs": [
+            142397136016,
+            142397136502
+          ],
+          "recovery_runs": [
+            46575589211,
+            46575596776
+          ],
+          "plugin_run": 46575596808,
+          "weather_run": 46575596803,
+          "sdk2_run": 46575589106,
+          "conclusion": "All six completed success; actual six released historical installers upgraded in place on both Windows 2022 and 2025, no duplicate install, user sentinels preserved, reversible legacy binary retirement verified."
+        },
+        "historical_setting_source_audit": {
+          "scope": "Historical public auto-property source comparison of AppSettings, WallpaperSettings and DeskStripSettings across all six released tags. Runtime-only WallpaperBridge delegates excluded.",
+          "retired_app_settings": [
+            "LockscreenGifConsent",
+            "FfmpegPath",
+            "MusicOverlayAutoHideSeconds",
+            "MusicOverlayClickThrough"
+          ],
+          "retired_wallpaper_settings": [
+            "AppWallpaperPath",
+            "AppWallpaperArgs",
+            "Visualizer"
+          ],
+          "disposition": "Exact original settings archived, not reactivated. Application mode already normalizes to Desktop; other historical replacements require explicit migration review. Full fork options and nested runtime semantic transfer not certified."
         }
       },
       "execution_order": [

@@ -266,6 +266,39 @@ namespace MotionDesk.Containers
                 ? bytes[3..] : bytes;
         }
 
+        // Preserve the exact old bytes before any typed settings serializer
+        // rewrites the document. An interrupted archive never overwrites a
+        // completed backup. The original source is not modified here.
+        internal static void ArchiveSettingsBeforeRewrite(string dataRoot, string relativePath)
+        {
+            if (relativePath is not ("settings.json" or "wallpaper.json" or "deskstrip/config.json"))
+                throw new ArgumentException("Unknown settings archive source.");
+            string root = Path.GetFullPath(dataRoot);
+            string source = Path.Combine(root, relativePath);
+            if (!File.Exists(source)) return;
+            string archive = Path.Combine(root, "legacy-settings-v1");
+            string target = Path.Combine(archive, relativePath.Replace('/', '-'));
+            RejectReparsePath(source);
+            RejectReparsePath(target);
+            if (File.Exists(target)) return;
+            Directory.CreateDirectory(archive);
+            string lockPath = Path.Combine(archive, "archive.lock");
+            RejectReparsePath(lockPath);
+            using var guard = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            if (File.Exists(target)) return;
+            byte[] data;
+            using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (input.Length > 16 * 1024 * 1024) throw new IOException("Settings archive source exceeds size limit.");
+                data = new byte[(int)input.Length];
+                input.ReadExactly(data);
+                if (input.ReadByte() != -1) throw new IOException("Settings archive source changed.");
+            }
+            WriteDurable(target, data);
+            if (!string.Equals(Hash(target), Convert.ToHexString(SHA256.HashData(data)), StringComparison.Ordinal))
+                throw new IOException("Settings archive verification failed.");
+        }
+
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");
         internal static bool ValidSnapshotName(string name) =>
             !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) &&
