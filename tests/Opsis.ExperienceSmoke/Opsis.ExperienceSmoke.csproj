@@ -10,6 +10,10 @@
   <ItemGroup>
     <ProjectReference Include="../../Opsis.csproj" />
     <!-- Real migration fixture uses the host's bundled native serializer types. -->
+    <Reference Include="Opsis.UI">
+      <HintPath>../../lib/Opsis.UI.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="Opsis.Containers.Core">
       <HintPath>../../lib/Opsis.Containers.Core.dll</HintPath>
       <Private>true</Private>

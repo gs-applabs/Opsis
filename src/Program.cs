@@ -11,6 +11,11 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length == 4 && args[0] == "--sdk2-worker")
+            {
+                Environment.ExitCode = Services.IsolatedPluginWorker.RunChild(args[1],args[2],args[3]);
+                return;
+            }
             if (Services.OpsisScreensaverHost.IsScreenSaverProcess)
             {
                 Services.OpsisScreensaverHost.Run(args);
@@ -159,6 +164,25 @@ namespace MotionDesk
             {
                 ApplicationConfiguration.Initialize();
                 Environment.Exit(Services.DesktopDiagnostics.TestContainerHost(args[1]));
+                return;
+            }
+
+            if (args.Length == 1 && args[0] == "--prepare-legacy-upgrade")
+            {
+                try
+                {
+                    ApplicationConfiguration.Initialize();
+                    var monitors = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
+                    MotionDesk.Containers.NativeMigration.PrepareInstalledUpgrade(Services.AppPaths.AppDataFolder, monitors,
+                        new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) });
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex)
+                {
+                    Services.RotatingLogger.Write("Legacy upgrade preparation failed: " + ex.Message);
+                    Environment.ExitCode = 1;
+                }
                 return;
             }
 

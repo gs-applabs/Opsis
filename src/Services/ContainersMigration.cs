@@ -2,63 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MotionDesk.Widgets;
 
 namespace MotionDesk.Services
 {
-    // One-time import of the legacy Opsis DeskContainers (AppData\deskcontainers\*_config.json) into the DeskContainers engine's
-    // containers.json, run before the engine's first start. The legacy files are only read, never changed or deleted.
+    // Compatibility serializer only. The native migration owns staging, validation
+    // and publication; no legacy settings/layout writer or runtime entry point remains.
     internal static class ContainersMigration
     {
-        [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
-
-        public static string ContainersJsonPath => Path.Combine(AppPaths.AppDataFolder, "containers", "Profiles", "Default", "containers.json");
-
-        /// <summary>Carries the legacy container settings (auto-hide, chameleon, daily backup, spot search) into the engine options.json once, before its first start.</summary>
-        public static void MigrateLegacySettings()
-        {
-            try
-            {
-                string optionsPath = Path.Combine(AppPaths.AppDataFolder, "containers", "Profiles", "Default", "options.json");
-                if (File.Exists(optionsPath)) return;
-                var a = AppSettings.Load();
-                var o = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["AutoHideContainers"] = a.ContainersAutoHide, ["AutoHideTime"] = Math.Clamp(a.ContainersAutoHideSeconds, 1, 300),
-                    ["EnableChameleonMode"] = a.ContainersChameleon, ["EnableAutoBackup"] = a.ContainersDailyBackup, ["EnableSpotSearchHotkey"] = a.ContainersSpotSearch
-                };
-                Directory.CreateDirectory(Path.GetDirectoryName(optionsPath)!);
-                File.WriteAllText(optionsPath, o.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-
-        /// <summary>Imports legacy containers when the engine has no containers.json yet. Returns how many containers were written.</summary>
-        public static int MigrateLegacyContainers()
-        {
-            try
-            {
-                if (File.Exists(ContainersJsonPath)) return 0;
-                string dir = Path.Combine(AppPaths.AppDataFolder, "deskcontainers");
-                if (!Directory.Exists(dir)) return 0;
-                var states = new List<DeskContainerState>();
-                foreach (var f in Directory.GetFiles(dir, "*_config.json"))
-                {
-                    try { var s = JsonSerializer.Deserialize<DeskContainerState>(AtomicFile.ReadAllText(f)); if (s != null) states.Add(s); }
-                    catch (Exception ex) when (ex is JsonException or IOException) { }
-                }
-                if (states.Count == 0) return 0;
-                double scale = Math.Max(1.0, GetDpiForSystem() / 96.0);
-                Directory.CreateDirectory(Path.GetDirectoryName(ContainersJsonPath)!);
-                File.WriteAllText(ContainersJsonPath, Convert(states, scale));
-                return states.Count;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
-        }
-
         /// <summary>Builds the containers.json text (DeskContainers schema) for the given legacy container states. Pixel sizes are divided by <paramref name="dpiScale"/>.</summary>
         internal static string Convert(IReadOnlyList<DeskContainerState> states, double dpiScale)
         {
@@ -112,13 +65,31 @@ namespace MotionDesk.Services
                         container["TabsEnabled"] = "true";
                         container["CurrentTab"] = Math.Clamp(s.ActiveTab, 0, s.Tabs.Count - 1);
                         var tabs = new JsonArray();
+                        // Preserve root-only references in the first tab without
+                        // duplicating items already stored in any existing tab.
+                        var tabPaths = s.Tabs.SelectMany(t => t.Items ?? new()).Select(item => item.Path)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var rootOnly = (s.Items ?? new List<ContainerItem>())
+                            .Concat((s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }))
+                            .Where(item => !tabPaths.Contains(item.Path))
+                            .DistinctBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
                         for (int i = 0; i < s.Tabs.Count; i++)
-                            tabs.Add(new JsonObject { ["TabName"] = string.IsNullOrWhiteSpace(s.Tabs[i].Name) ? (i == 0 ? (s.Title ?? "Main") : $"Tab {i + 1}") : s.Tabs[i].Name, ["Items"] = ItemsOf(s.Tabs[i].Items) });
+                        {
+                            IEnumerable<ContainerItem> items = s.Tabs[i].Items ?? new();
+                            if (i == 0) items = items.Concat(rootOnly);
+                            tabs.Add(new JsonObject { ["TabName"] = string.IsNullOrWhiteSpace(s.Tabs[i].Name) ? (i == 0 ? (s.Title ?? "Main") : $"Tab {i + 1}") : s.Tabs[i].Name, ["Items"] = ItemsOf(items) });
+                        }
                         container["Tabs"] = tabs;
                     }
                     else
                     {
-                        container["Items"] = ItemsOf(s.Items ?? (s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }).ToList());
+                        // A legacy one-tab container can keep all references inside that tab.
+                        // Merge historical storage locations without duplicating paths.
+                        var combined = (s.Items ?? new List<ContainerItem>())
+                            .Concat((s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }))
+                            .Concat(s.Tabs?.SelectMany(t => t.Items) ?? Enumerable.Empty<ContainerItem>())
+                            .DistinctBy(item => item.Path, StringComparer.OrdinalIgnoreCase);
+                        container["Items"] = ItemsOf(combined);
                         container["TabsEnabled"] = "false"; container["CurrentTab"] = 0; container["Tabs"] = new JsonArray();
                     }
                 }

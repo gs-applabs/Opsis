@@ -289,8 +289,55 @@ namespace MotionDesk.Services
     internal sealed class GlassPaneBinder : IDisposable
     {
         private readonly Form _f; private readonly int _radius; private readonly DesktopSurface? _surface; private readonly Func<bool> _wants; private int _id = -1; private bool _disposed;
-        // a widget changes its z-order without any event of ours (TopMost, BringToFront, another topmost window): re-seat the pane below it twice a second
-        private readonly System.Windows.Forms.Timer _reseat = new() { Interval = 500 };
+        // One demand-owned UI timer for all panes on this UI thread. No per-pane
+        // timer, no polling when none is active, no new renderer or capture worker.
+        [ThreadStatic] private static HashSet<GlassPaneBinder>? _reseatOwners;
+        [ThreadStatic] private static System.Windows.Forms.Timer? _reseatTimer;
+        internal static int ReseatOwnerCount => _reseatOwners?.Count ?? 0;
+        internal static int ReseatTimerCount => _reseatTimer == null ? 0 : 1;
+
+        private void StartReseat()
+        {
+            (_reseatOwners ??= new()).Add(this);
+            if (_reseatTimer != null) return;
+            var timer = new System.Windows.Forms.Timer { Interval = 500 };
+            _reseatTimer = timer;
+            timer.Tick += (_, _) =>
+            {
+                if (!ReferenceEquals(timer, _reseatTimer)) return;
+                foreach (var owner in _reseatOwners?.ToArray() ?? Array.Empty<GlassPaneBinder>())
+                {
+                    if (owner._disposed || owner._f.IsDisposed || !owner._f.IsHandleCreated || !owner._f.Visible)
+                    {
+                        owner.StopReseat();
+                        continue;
+                    }
+                    try { owner.Reseat(); }
+                    catch (Exception ex) { RotatingLogger.WriteRecurring(RotatingLogger.RecurringSource.Glass, "Glass pane reseat: " + ex.Message); }
+                }
+            };
+            timer.Start();
+        }
+
+        private void StopReseat()
+        {
+            if (_reseatOwners == null || !_reseatOwners.Remove(this) || _reseatOwners.Count != 0) return;
+            var timer = _reseatTimer;
+            _reseatTimer = null;
+            _reseatOwners = null;
+            timer?.Stop();
+            timer?.Dispose();
+        }
+
+        private void Reseat()
+        {
+#if SIGNATURE_COMPOSITION_PREVIEW
+            Sync();
+#else
+            if (_id >= 0 && !PaneIsBelow())
+                GlassService.ExistingManager?.PlaceBelow(_id, _f.Handle);
+#endif
+        }
         private OpsisGlass.GlassStyle? _shownStyle;
         private Rectangle _shownBounds;
         private bool _shownVisible;
@@ -387,15 +434,7 @@ namespace MotionDesk.Services
             MotionDesk.UI.ThemeManager.Repainted += OnTheme;
             GlassService.PolicyChanged += OnPolicyChanged;
             form.HandleDestroyed += HandleDestroyed;
-            _reseat.Tick += (_, _) =>
-            {
-#if SIGNATURE_COMPOSITION_PREVIEW
-                if (!_disposed && _f.Visible) Sync();
-#else
-                if (_id >= 0 && !_disposed && _f.Visible && !PaneIsBelow())
-                    GlassService.ExistingManager?.PlaceBelow(_id, _f.Handle);
-#endif
-            };
+
         }
 
         private void HandleCreated(object? sender, EventArgs e) => Sync();
@@ -444,7 +483,7 @@ namespace MotionDesk.Services
 #if SIGNATURE_COMPOSITION_PREVIEW
             // Reuse the existing reseat timer for policy and z-order changes;
             // no per-frame timer and no additional legacy pane for this form.
-            if (!_reseat.Enabled) _reseat.Start();
+            StartReseat();
             if (_signature == null)
             {
                 _signature = new Opsis.UI.Composition.CompositionPaneBinding(_f, SignatureRenderer(),
@@ -481,7 +520,7 @@ namespace MotionDesk.Services
             if (created || !_shownVisible) m.SetPaneVisible(_id, true);
             _shownStyle = style;
             _shownVisible = true;
-            if (!_reseat.Enabled) _reseat.Start();
+            StartReseat();
             if (created) PaneChanged?.Invoke();
 #endif
         }
@@ -496,7 +535,7 @@ namespace MotionDesk.Services
 
         private void Remove()
         {
-            _reseat.Stop();
+            StopReseat();
 #if SIGNATURE_COMPOSITION_PREVIEW
             _signature?.Dispose(); _signature = null;
 #endif
@@ -524,7 +563,6 @@ namespace MotionDesk.Services
             GlassService.PolicyChanged -= OnPolicyChanged;
             if (_trackPolicyDemand) GlassService.SetSurfaceDemand(this, false);
             Remove();
-            _reseat.Dispose();
             PaneChanged = null;
         }
     }

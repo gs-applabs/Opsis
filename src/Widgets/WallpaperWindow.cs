@@ -604,6 +604,7 @@ namespace MotionDesk.Widgets
 
         public static WallpaperSettings Load()
         {
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "wallpaper.json");
             try
             {
                 if (File.Exists(ConfigPath))
@@ -634,6 +635,7 @@ namespace MotionDesk.Widgets
         public void Save()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "wallpaper.json");
             MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(this));
         }
 
@@ -1394,6 +1396,8 @@ namespace MotionDesk.Widgets
             else
             {
                 EnsureScheduleTimer();
+                // Evaluate the current time slot before revealing the resumed scene.
+                ScheduleTick(refreshScene: false);
                 if (_enabled) ActivateRequestedScene();
                 else UpdateOverlayOnly();
             }
@@ -1743,9 +1747,14 @@ namespace MotionDesk.Widgets
         public void UpdateOverlayOnly()
         {
             if (_exiting) return;
-            var s = WallpaperSettings.Load();
             bool weatherAllowed = RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.IndependentWeatherOverlay);
-            bool want = !AnimationActive && NeedsScene(false, weatherAllowed && s.WeatherShowInfo && s.InfoOnAllModes, _musicSceneRequested);
+            bool weatherRequested = false;
+            if (!AnimationActive && weatherAllowed)
+            {
+                var s = WallpaperSettings.Load();
+                weatherRequested = s.WeatherShowInfo && s.InfoOnAllModes;
+            }
+            bool want = !AnimationActive && NeedsScene(false, weatherRequested, _musicSceneRequested);
             bool changed = want != _overlayOnly;
             _overlayOnly = want;
             if (!Active)
@@ -2148,7 +2157,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
 
         // Applies a rule only when the ACTIVE rule changes (so a manual mode change stays until the next boundary), and never turns
         // the wallpaper on by itself.
-        private void ScheduleTick()
+        private void ScheduleTick(bool refreshScene = true)
         {
             if (_exiting || !_sessionAnimationAllowed) return;
             try
@@ -2164,7 +2173,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
                 if (string.Equals(settings.Mode, rule.Mode, StringComparison.Ordinal)) return;
                 settings.Mode = rule.Mode;
                 settings.Save();
-                if (AnimationActive) _ = RefreshAllAsync();
+                if (refreshScene && AnimationActive) _ = RefreshAllAsync();
             }
             catch (Exception) { /* a schedule tick must never throw into the UI loop */ }
         }

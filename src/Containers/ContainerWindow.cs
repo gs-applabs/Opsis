@@ -211,7 +211,7 @@ namespace MotionDesk.Containers
             using (var font = new Font(string.IsNullOrWhiteSpace(tb.FontFamily) ? material.TitleFont ?? "Segoe UI Variable Display" : tb.FontFamily, Math.Max(1f, tb.FontSize * scale), tb.Bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point))
             using (var tbrush = new SolidBrush(textColor))
             {
-                var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                 var title = model.Title + (items.Count > 0 ? $"  ({items.Count})" : "");
                 g.DrawString(title, font, tbrush, new RectangleF(m.Margin + 18 * scale, barRect.Top, client.Width - 2 * m.Margin - 36 * scale, m.TitleBarHeight), sf);
             }
@@ -275,6 +275,9 @@ namespace MotionDesk.Containers
                 var labelRect = rows
                     ? new RectangleF(textLeft, cell.Y, Math.Max(1, nameRight - textLeft), cell.Height)
                     : new RectangleF(cell.X + 2, iconRect.Bottom + 3 * scale, cell.Width - 4, m.LabelHeight);
+                // The old icon-label option applies to icon grids. List/detail
+                // rows and high contrast retain names for accessible navigation.
+                if (!rows && !hc && !ContainerWindow.ShowItemLabels(model)) continue;
                 var shadowRect = labelRect; shadowRect.Offset(1, 1);
                 g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
                 using var selectedBrush = hc && chosen ? new SolidBrush(SystemColors.HighlightText) : null;
@@ -347,6 +350,13 @@ namespace MotionDesk.Containers
     /// </summary>
     internal sealed partial class ContainerWindow : Form
     {
+        internal const string ShowItemLabelsKey = "opsisShowItemLabels";
+        internal static bool ShowItemLabels(Container model) =>
+            model.Extra?.TryGetValue(ShowItemLabelsKey, out var value) != true ||
+            value.ValueKind != System.Text.Json.JsonValueKind.False;
+        internal static void SetItemLabels(Container model, bool visible) =>
+            (model.Extra ??= new())[ShowItemLabelsKey] = System.Text.Json.JsonSerializer.SerializeToElement(visible);
+
         private readonly ContainerIcons _icons = new();
         private readonly LayeredSurface _surface = new();
         private readonly System.Windows.Forms.Timer _repaint = new() { Interval = 8 };
@@ -729,7 +739,13 @@ namespace MotionDesk.Containers
             {
                 if (!IsCollapsed) _scroll = new ContainerItemLayout(target.Size, Metrics, UsesRows).ClampScroll(_scroll, Items.Count);
                 // The native call applies the size and the new pixels in the same update.
-                if (!PresentFrame(target)) Dirty();
+                if (PresentFrame(target))
+                {
+                    // UpdateLayeredWindow changes the HWND rectangle directly. WinForms
+                    // may retain stale managed dimensions when no size message is delivered.
+                    UpdateBounds();
+                }
+                else Dirty();
             }
             if (Bounds != target) Bounds = target;
             _pane?.Sync();
@@ -885,7 +901,12 @@ namespace MotionDesk.Containers
 
         private void LayoutHeight()
         {
-            if (_expandedBounds.IsEmpty) return;
+            // Standalone windows and initial layout must also have an expanded anchor.
+            if (_expandedBounds.IsEmpty)
+            {
+                _expandedBounds = Bounds;
+                if (_expandedBounds.IsEmpty) return;
+            }
             var area = Screen.FromRectangle(_expandedBounds).WorkingArea;
             var expanded = _expandedBounds;
             if (AutoHeightOf(Model) && Model.Kind != ContainerKind.Note)
@@ -975,6 +996,7 @@ namespace MotionDesk.Containers
 
         public void ToggleRollUp()
         {
+            if (_expandedBounds.IsEmpty) _expandedBounds = Bounds;
             if (Model.Appearance.HoverRollUp)
             {
                 _autoCollapsed = !IsCollapsed;

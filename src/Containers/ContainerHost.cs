@@ -61,6 +61,9 @@ namespace MotionDesk.Containers
             MotionDesk.Services.AppActivity.RequestRefresh();
         }
         private int _saveFailures;
+        private string? _pendingRecoveryFile;
+        private bool _saveFailureReported;
+        internal event Action<string?>? PersistenceFailed;
         private const int PendingSync = 1, PendingLook = 2, PendingMonitor = 4;
         private int _pendingUi;
         internal event Action<string, string>? ContainerRenamed;
@@ -112,12 +115,12 @@ namespace MotionDesk.Containers
         /// <summary>Daily backup of the containers file (at most one per day, the newest 7 are kept); <paramref name="force"/> makes one more now ("Back up now" in the tray).</summary>
         public string? Backup(bool force)
         {
+            Flush();
             var src = _service.StorePath; if (!File.Exists(src)) return null;
             var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(src)) ?? ".", "container-backups"); Directory.CreateDirectory(dir);
             var name = Path.Combine(dir, "containers-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss-fffffff" : "yyyyMMdd") +
                 (force ? "-" + Guid.NewGuid().ToString("N") : "") + ".json");
             if (!force && File.Exists(name)) return null;
-            Flush();
             // Validate the captured bytes before publishing a recovery point. The
             // existing atomic writer stages and flushes before exposing the file.
             var contents = File.ReadAllText(src);
@@ -125,7 +128,7 @@ namespace MotionDesk.Containers
                 if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
                     throw new InvalidDataException("Invalid container backup document.");
             MotionDesk.Services.AtomicFile.WriteAllText(name, contents);
-            foreach (var old in Directory.GetFiles(dir, "containers-*.json").OrderByDescending(f => f).Skip(7)) try { File.Delete(old); } catch (Exception) { }
+            foreach (var old in Directory.GetFiles(dir, "containers-*.json").OrderByDescending(File.GetLastWriteTimeUtc).ThenByDescending(f => f, StringComparer.Ordinal).Skip(7)) try { File.Delete(old); } catch (Exception) { }
             return name;
         }
 
@@ -505,23 +508,134 @@ namespace MotionDesk.Containers
         {
             _save.Stop();
             if (_dirty.Count == 0) return;
-            var changed = _dirty.Values.ToList();
+            try
+            {
+                var changed = _dirty.Values.ToList();
+                _service.Update(doc =>
+                {
+                    var any = false;
+                    foreach (var c in changed)
+                    {
+                        var i = doc.Containers.FindIndex(x => x.Id == c.Id);
+                        if (i < 0) continue;
+                        _layoutHistory.Remember(doc.Containers[i]);
+                        doc.Containers[i] = c; any = true;
+                    }
+                    if (any && !_layoutHistorySave.Enabled) _layoutHistorySave.Start();
+                    return any;
+                });
+                // Clear only after persistence succeeds. On failure retain edits for a later flush.
+                foreach (var c in changed)
+                    if (_dirty.TryGetValue(c.Id, out var current) && ReferenceEquals(current, c)) _dirty.Remove(c.Id);
+
+                _saveFailures = 0;
+                _save.Interval = 400;
+                _pendingRecoveryFile = null;
+                _saveFailureReported = false;
+            }
+            catch (Exception ex)
+            {
+                try { MotionDesk.Services.RotatingLogger.Write("Container save failed: " + ex.Message); } catch { }
+                // Retry even if the failure originated in a manual command rather
+                // than the debounce timer. Never run a retry during disposal.
+                if (!_disposed && ++_saveFailures <= 3)
+                {
+                    _save.Interval = 1000 * (1 << _saveFailures);
+                    _save.Start();
+                }
+                else
+                {
+                    string? recovery = null;
+                    try { recovery = SavePendingRecovery(); }
+                    catch (Exception recoveryError)
+                    {
+                        try { MotionDesk.Services.RotatingLogger.Write("Container recovery export failed: " + recoveryError.Message); } catch { }
+                    }
+                    if (!_saveFailureReported)
+                    {
+                        _saveFailureReported = true;
+                        try { PersistenceFailed?.Invoke(recovery); } catch { }
+                    }
+                }
+                throw;
+            }
+        }
+
+        // Export only unsaved container models, not a purported complete layout.
+        // Never replace the live layout or any named snapshot automatically:
+        // other stored containers may have changed since the failed write.
+        internal string? SavePendingRecovery()
+        {
+            if (_dirty.Count == 0) return null;
+            var folder = RecoveryFolder;
+            NativeMigration.RejectReparsePath(folder);
+            Directory.CreateDirectory(folder);
+            NativeMigration.RejectReparsePath(folder);
+            _pendingRecoveryFile ??= Path.Combine(folder, "pending-containers-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") +
+                "-" + Guid.NewGuid().ToString("N") + ".json");
+            var document = new ContainersDocument();
+            document.Containers.AddRange(_dirty.Values);
+            new ContainersStore(_pendingRecoveryFile).Save(document);
+            MotionDesk.Services.RotatingLogger.Write("Unsaved container models exported (partial recovery): " + _pendingRecoveryFile);
+            return _pendingRecoveryFile;
+        }
+
+        internal string RecoveryFolder => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_service.StorePath))!, "container-recovery");
+        internal sealed record RecoveryCandidate(Container Recovered, string CurrentTitle, string ExpectedCurrent);
+        private static string RecoveryFingerprint(Container model) =>
+            System.Text.Json.JsonSerializer.Serialize(model);
+
+        // Only accept a locally generated partial export in the owned recovery
+        // directory. The preview is read before a separately confirmed update.
+        internal IReadOnlyList<RecoveryCandidate> PreviewPendingRecovery(string path)
+        {
+            string full = Path.GetFullPath(path);
+            if (!string.Equals(Path.GetDirectoryName(full), RecoveryFolder, StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(full).StartsWith("pending-containers-", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetExtension(full), ".json", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Select an Opsis pending recovery file.");
+            NativeMigration.RejectReparsePath(full);
+            if (new FileInfo(full).Length is <= 0 or > 32 * 1024 * 1024)
+                throw new InvalidDataException("Recovery file size is outside the supported range.");
+            using (var stream = File.OpenRead(full))
+            using (var json = System.Text.Json.JsonDocument.Parse(stream))
+                if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid recovery document.");
+            var recovered = new ContainersStore(full).Load().Containers;
+            if (recovered.Count is < 1 or > 512 || recovered.Any(c => string.IsNullOrWhiteSpace(c.Id)) ||
+                recovered.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count() != recovered.Count)
+                throw new InvalidDataException("Invalid recovery container IDs or count.");
+            Flush();
+            var current = Containers().ToDictionary(c => c.Id, StringComparer.Ordinal);
+            return recovered.Where(c => current.ContainsKey(c.Id))
+                .Select(c => new RecoveryCandidate(c, current[c.Id].Title, RecoveryFingerprint(current[c.Id])))
+                .Where(c => RecoveryFingerprint(c.Recovered) != c.ExpectedCurrent).ToArray();
+        }
+
+        // All selected entries are checked before any write. No deletion,
+        // re-creation of removed containers, file movement or whole-layout swap.
+        internal int RestorePendingRecovery(IReadOnlyList<RecoveryCandidate> selected)
+        {
+            if (selected.Count == 0) return 0;
+            var replacements = selected.ToDictionary(c => c.Recovered.Id, StringComparer.Ordinal);
+            Flush();
+            if (Backup(force: true) == null)
+                throw new IOException("Cannot create the pre-recovery backup.");
             _service.Update(doc =>
             {
-                var any = false;
-                foreach (var c in changed)
+                foreach (var entry in selected)
                 {
-                    var i = doc.Containers.FindIndex(x => x.Id == c.Id);
-                    if (i < 0) continue;
-                    _layoutHistory.Remember(doc.Containers[i]);
-                    doc.Containers[i] = c; any = true;
+                    var existing = doc.Containers.SingleOrDefault(c => c.Id == entry.Recovered.Id);
+                    if (existing == null || RecoveryFingerprint(existing) != entry.ExpectedCurrent)
+                        throw new InvalidOperationException("The layout changed after preview. Open the recovery preview again.");
                 }
-                if (any && !_layoutHistorySave.Enabled) _layoutHistorySave.Start();
-                return any;
+                for (int i = 0; i < doc.Containers.Count; i++)
+                    if (replacements.TryGetValue(doc.Containers[i].Id, out var entry))
+                        doc.Containers[i] = entry.Recovered;
+                return true;
             });
-            // Clear only after persistence succeeds. On failure retain edits for a later flush.
-            foreach (var c in changed)
-                if (_dirty.TryGetValue(c.Id, out var current) && ReferenceEquals(current, c)) _dirty.Remove(c.Id);
+            ReplaceOrganizationWindows(c => replacements.ContainsKey(c.Id));
+            return selected.Count;
         }
 
         private void RunTimerAction(string name, Action action)
@@ -545,13 +659,8 @@ namespace MotionDesk.Containers
         private void FlushFromTimer()
         {
             if (_disposed) return;
-            try { Flush(); _saveFailures = 0; _save.Interval = 400; }
-            catch (Exception ex)
-            {
-                try { MotionDesk.Services.RotatingLogger.Write("Container save failed: " + ex.Message); } catch { }
-                // Bounded backoff; preserve pending edits for the next user action or exit.
-                if (++_saveFailures <= 3) { _save.Interval = 1000 * (1 << _saveFailures); _save.Start(); }
-            }
+            try { Flush(); }
+            catch (Exception) { /* Flush owns logging, bounded retry and recovery export. */ }
         }
 
         private void OnDisplayChanged(object? sender, EventArgs args) => QueueUi(PendingMonitor);

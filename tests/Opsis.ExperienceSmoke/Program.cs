@@ -1,6 +1,62 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Separate child executable for abrupt migration interruption testing.
+if (args.Length == 3 && args[0] == "--migration-crash")
+{
+    string root = Path.GetFullPath(args[1]);
+    string point = args[2];
+    Directory.CreateDirectory(root);
+    var fork = Path.Combine(root, "containers");
+    var profile = Path.Combine(fork, "Profiles", "Default");
+    var custom = Path.Combine(root, "deskcontainers");
+    Directory.CreateDirectory(profile);
+    Directory.CreateDirectory(custom);
+    var forkFile = Path.Combine(profile, "containers.json");
+    var customFile = Path.Combine(custom, "fixture_config.json");
+    File.WriteAllText(forkFile, ContainersMigration.Convert(new[] {
+        new MotionDesk.Widgets.DeskContainerState { Title = "Fork crash fixture", X = 100, Y = 100, Width = 400, Height = 300,
+            Paths = new[] { Path.Combine(root, "fork-reference.txt") } } }, 1));
+    File.WriteAllText(customFile, JsonSerializer.Serialize(new MotionDesk.Widgets.DeskContainerState {
+        Title = "Custom crash fixture", X = 120, Y = 120, Width = 400, Height = 300,
+        Paths = new[] { Path.Combine(root, "custom-reference.txt") } }));
+    File.WriteAllLines(Path.Combine(root, "source-hashes.txt"), new[] {
+        MotionDesk.Containers.NativeMigration.Hash(forkFile), MotionDesk.Containers.NativeMigration.Hash(customFile) });
+    var store = new Opsis.Containers.ContainersStore(Path.Combine(root, "containers-native.json"));
+    var monitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors, checkpoint =>
+    {
+        if (checkpoint != point) return;
+        File.WriteAllText(Path.Combine(root, "checkpoint.txt"), checkpoint);
+        // Actual process termination by the parent CI job; no finally runs.
+        System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+    });
+    throw new InvalidOperationException("Requested crash checkpoint was not reached.");
+}
+if (args.Length == 2 && args[0] == "--migration-resume")
+{
+    string root = Path.GetFullPath(args[1]);
+    var fork = Path.Combine(root, "containers");
+    var store = new Opsis.Containers.ContainersStore(Path.Combine(root, "containers-native.json"));
+    var monitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors);
+    var hashes = File.ReadAllLines(Path.Combine(root, "source-hashes.txt"));
+    var snapshots = Directory.GetFiles(Path.Combine(root, "container-snapshots"), "*.json");
+    if (store.Load().Containers.Single().Title != "Fork crash fixture" || snapshots.Length != 1 ||
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(fork, "Profiles", "Default", "containers.json")) != hashes[0] ||
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(root, "deskcontainers", "fixture_config.json")) != hashes[1] ||
+        Directory.Exists(Path.Combine(root, "container-migration-v1")))
+        throw new IOException("Interrupted migration did not resume with intact source and one snapshot.");
+    var liveHash = MotionDesk.Containers.NativeMigration.Hash(store.Path);
+    var snapHash = MotionDesk.Containers.NativeMigration.Hash(snapshots[0]);
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors);
+    if (MotionDesk.Containers.NativeMigration.Hash(store.Path) != liveHash ||
+        MotionDesk.Containers.NativeMigration.Hash(snapshots[0]) != snapHash)
+        throw new IOException("Migration retry changed committed layout.");
+    Console.WriteLine("PASS forced-process termination recovery: " + File.ReadAllText(Path.Combine(root, "checkpoint.txt")));
+    return;
+}
+
 var folder = Path.Combine(Path.GetTempPath(), "opsis-experience-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable("OPSIS_APPDATA", folder);
@@ -239,6 +295,27 @@ try
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
+    Check(OpsisWidgetDesigner.NormalizeStartupNames(new[] { "Clock", "clock", "../bad", "CON", "Valid design" })
+        .SequenceEqual(new[] { "Clock", "Valid design" }), "Startup widget identities reject traversal, reserved names and duplicates");
+    Check(OpsisWidgetDesigner.NormalizeStartupNames(Enumerable.Range(0, 40).Select(i => "Widget " + i)).Count == 24,
+        "Startup custom widget count is bounded");
+    var installFamilyFixture = familyFixture with { InstallerAssetPattern = @"^OpsisNewsCrawler-Setup\.exe$" };
+    string familyDigest = new string('a', 64);
+    string familyUrl = "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe";
+    string FamilyReleaseJson(string url, string? digest, bool pre = false, bool duplicate = false)
+    {
+        var asset = new { name = "OpsisNewsCrawler-Setup.exe", browser_download_url = url, size = 1234, digest };
+        return JsonSerializer.Serialize(new { draft = false, prerelease = pre, tag_name = "v0.30.1",
+            assets = duplicate ? new[] { asset, asset } : new[] { asset } });
+    }
+    Check(FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest))?.Sha256 == familyDigest,
+        "Family accepts unique stable exact-repository installer with digest");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl + "?x=1", "sha256:" + familyDigest)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, null)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, pre: true)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
+        "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
@@ -265,6 +342,17 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(WorkspaceProfileService.MayResumeDeferredWidgets(true, true, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(false, true, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, false, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, true, true, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, true, false, true),
+        "U03-L deferred startup widget restore requires explicit admission and never overrides a user-claimed layout");
+    Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
+        !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
+        WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
+        !WorkspaceProfileService.MaySaveLastSession(false, false, true),
+        "Reduced startup neither restores nor overwrites the full Last Session");
     Check(!WorkspaceProfileService.MaySaveLastSession(true, false) &&
         !WorkspaceProfileService.MaySaveLastSession(false, true) &&
         WorkspaceProfileService.MaySaveLastSession(false, false),
@@ -632,6 +720,137 @@ try
     Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(recoveryStore, legacyMissing, noMonitors) == null &&
         MotionDesk.Containers.NativeMigration.Hash(recoveryLive) == liveHash,
         "R89 existing native layout wins and repeated import is a no-op");
+    // Direct upgrade from the original custom engine, without starting or
+    // writing into either legacy runtime. Both legacy formats may coexist.
+    var customRoot = Path.Combine(migrationDir, "custom-only");
+    var customFiles = Path.Combine(customRoot, "deskcontainers");
+    Directory.CreateDirectory(customFiles);
+    var customFile = Path.Combine(customFiles, "fixture_config.json");
+    var customState = new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "Custom migration fixture", X = 100, Y = 100, Width = 400, Height = 300,
+        Paths = new[] { Path.Combine(folder, "custom-reference.txt") },
+        ExcludeFromQuickHide = true, IconPx = 56, TitleFontFamily = "Arial", TitleFontSize = 17,
+        AccentColorArgb = unchecked((int)0xFF123456), SortMode = "Name", ShowLabels = false,
+        AutoCollectExtensions = ".txt", WindowOpacity = 0.6
+    };
+    File.WriteAllText(customFile, JsonSerializer.Serialize(customState));
+    var customHash = MotionDesk.Containers.NativeMigration.Hash(customFile);
+    var customStore = new Opsis.Containers.ContainersStore(Path.Combine(customRoot, "containers-native.json"));
+    var migrationMonitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    var customLegacyFork = Path.Combine(customRoot, "containers");
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(customStore, customLegacyFork, migrationMonitors);
+    var migratedCustom = customStore.Load().Containers.Single();
+    Check(migratedCustom.Title == customState.Title && migratedCustom.Items.Single().Path == customState.Paths[0] &&
+        MotionDesk.Containers.NativeMigration.Hash(customFile) == customHash && !Directory.Exists(customLegacyFork),
+        "Original custom containers migrate without launching or writing the fork");
+    Check(migratedCustom.ExcludeFromQuickHide && migratedCustom.Appearance.IconSize == 56 &&
+        migratedCustom.TitleBar.FontFamily == "Arial" && migratedCustom.TitleBar.FontSize == 17 &&
+        migratedCustom.Appearance.FrameColor == "#123456" &&
+        !MotionDesk.Containers.ContainerWindow.ShowItemLabels(migratedCustom) &&
+        migratedCustom.Extra![MotionDesk.Containers.ContainerWindow.SortKey].GetString() == "name" &&
+        migratedCustom.Extra["opsisLegacyCustomPreferences"].GetProperty("AutoCollectExtensions").GetString() == ".txt",
+        "U03-P native roundtrip preserves supported custom preferences and archives unsupported values without enabling rules");
+    var labelFixture = new Opsis.Containers.Container();
+    Check(MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R default grid labels remain visible");
+    MotionDesk.Containers.ContainerWindow.SetItemLabels(labelFixture, false);
+    Check(!MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R explicit grid label preference hides names");
+    MotionDesk.Containers.ContainerWindow.SetItemLabels(labelFixture, true);
+    Check(MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R label preference can be reversed");
+    var tabState = new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "Mixed storage", Paths = new[] { "root.txt", "tab.txt" },
+        Tabs = new() {
+            new() { Name = "First", Items = new() { new() { Path = "tab.txt" } } },
+            new() { Name = "Second", Items = new() { new() { Path = "other.txt" } } }
+        }
+    };
+    using (var tabConverted = JsonDocument.Parse(ContainersMigration.Convert(new[] { tabState }, 1)))
+    {
+        var tabs = tabConverted.RootElement[0].GetProperty("Tabs");
+        var firstItems = tabs[0].GetProperty("Items").EnumerateArray()
+            .Select(item => item.GetProperty("Filename").GetString()).ToArray();
+        Check(firstItems.SequenceEqual(new[] { "tab.txt", "root.txt" }) &&
+            tabs[1].GetProperty("Items").GetArrayLength() == 1,
+            "U03-P mixed root/tab storage retains root-only reference without duplicate tab items");
+    }
+    var importedCustomHash = MotionDesk.Containers.NativeMigration.Hash(customStore.Path);
+    Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(customStore, customLegacyFork, migrationMonitors) == null &&
+        MotionDesk.Containers.NativeMigration.Hash(customStore.Path) == importedCustomHash,
+        "Original custom migration retry preserves the native layout");
+    var dualRoot = Path.Combine(migrationDir, "dual-legacy");
+    var dualCustom = Path.Combine(dualRoot, "deskcontainers");
+    var dualFork = Path.Combine(dualRoot, "containers");
+    var dualProfile = Path.Combine(dualFork, "Profiles", "Default");
+    Directory.CreateDirectory(dualCustom); Directory.CreateDirectory(dualProfile);
+    File.Copy(customFile, Path.Combine(dualCustom, "fixture_config.json"));
+    var forkFile = Path.Combine(dualProfile, "containers.json");
+    File.WriteAllText(forkFile, MotionDesk.Services.ContainersMigration.Convert(new[] {
+        new MotionDesk.Widgets.DeskContainerState { Title = "Fork fixture", X = 120, Y = 120, Width = 400, Height = 300,
+            Paths = new[] { Path.Combine(folder, "fork-reference.txt") } } }, 1));
+    var forkHash = MotionDesk.Containers.NativeMigration.Hash(forkFile);
+    var dualStore = new Opsis.Containers.ContainersStore(Path.Combine(dualRoot, "containers-native.json"));
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(dualStore, dualFork, migrationMonitors);
+    Check(dualStore.Load().Containers.Single().Title == "Fork fixture" &&
+        Directory.GetFiles(Path.Combine(dualRoot, "container-snapshots"), "*.json").Length == 1 &&
+        MotionDesk.Containers.NativeMigration.Hash(forkFile) == forkHash &&
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(dualCustom,"fixture_config.json")) == customHash,
+        "Coexisting custom and fork data keep the fork active and custom layout as a separate snapshot");
+    var legacyRecoveryRoot = Path.Combine(migrationDir, "hidden-legacy");
+    var legacyRecoveryFork = Path.Combine(legacyRecoveryRoot, "containers");
+    var legacyRecoveryProfile = Path.Combine(legacyRecoveryFork, "Profiles", "Default");
+    var legacyRecoveryDesktop = Path.Combine(legacyRecoveryRoot, "desktop");
+    var legacyRecoveryShortcuts = Path.Combine(legacyRecoveryProfile, "Shortcuts");
+    Directory.CreateDirectory(legacyRecoveryShortcuts); Directory.CreateDirectory(legacyRecoveryDesktop);
+    var legacyOriginal = Path.Combine(legacyRecoveryDesktop, "original.txt");
+    var legacyOutside = Path.Combine(legacyRecoveryRoot, "outside.txt");
+    var legacyLink = Path.Combine(legacyRecoveryShortcuts, "original.lnk");
+    var legacyOtherLink = Path.Combine(legacyRecoveryShortcuts, "outside.lnk");
+    File.WriteAllText(legacyOriginal, "original bytes"); File.WriteAllText(legacyOutside, "outside bytes");
+    File.WriteAllText(legacyLink, "legacy reference"); File.WriteAllText(legacyOtherLink, "legacy reference");
+    File.SetAttributes(legacyOriginal, FileAttributes.Hidden | FileAttributes.Archive);
+    File.SetAttributes(legacyOutside, FileAttributes.Hidden);
+    var legacyJournal = Path.Combine(legacyRecoveryProfile, "hidden_originals.json");
+    File.WriteAllText(legacyJournal, JsonSerializer.Serialize(new Dictionary<string, string> {
+        [legacyLink] = legacyOriginal, [legacyOtherLink] = legacyOutside }));
+    var legacyJournalHash = MotionDesk.Containers.NativeMigration.Hash(legacyJournal);
+    var legacyRecoveryReport = MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop });
+    Check(legacyRecoveryReport != null && legacyRecoveryReport.Contains("1 restored, 1 skipped") &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) == 0 &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Archive) != 0 &&
+        (File.GetAttributes(legacyOutside) & FileAttributes.Hidden) != 0 &&
+        MotionDesk.Containers.NativeMigration.Hash(legacyJournal) == legacyJournalHash,
+        "U03-N legacy desktop original recovery restores only eligible desktop attribute and preserves source map");
+    File.SetAttributes(legacyOriginal, File.GetAttributes(legacyOriginal) | FileAttributes.Hidden);
+    Check(MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop }) == null &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) != 0,
+        "U03-N completed legacy recovery cannot unhide a later user change");
+    File.WriteAllText(legacyJournal, "{}");
+    bool legacyChangedRefused = false;
+    try { MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop }); }
+    catch (IOException) { legacyChangedRefused = true; }
+    Check(legacyChangedRefused && (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) != 0,
+        "U03-N changed legacy journal after receipt requires review");
+    File.SetAttributes(legacyOriginal, FileAttributes.Normal); File.SetAttributes(legacyOutside, FileAttributes.Normal);
+    var archiveRoot = Path.Combine(migrationDir, "settings-archive-fixture");
+    Directory.CreateDirectory(archiveRoot);
+    var archiveSource = Path.Combine(archiveRoot, "settings.json");
+    var oldSettingsBytes = System.Text.Encoding.UTF8.GetBytes("""{"GridSnap":true,"SnapThreshold":23,"MusicOverlayAutoHideSeconds":17,"FfmpegPath":"legacy-path"}""");
+    File.WriteAllBytes(archiveSource, oldSettingsBytes);
+    MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(archiveRoot, "settings.json");
+    var archiveTarget = Path.Combine(archiveRoot, "legacy-settings-v1", "settings.json");
+    Check(File.ReadAllBytes(archiveTarget).SequenceEqual(oldSettingsBytes),
+        "U03-O historical settings archive preserves exact bytes including retired fields");
+    var migratedSettings = AppSettings.NewStore(archiveSource).Load();
+    Check(migratedSettings.GridSnap && migratedSettings.SnapThreshold == 23 && migratedSettings.UseNativeContainers,
+        "U03-O actual settings store migrates pre-schema settings and preserves non-default supported values");
+    AppSettings.NewStore(archiveSource).Save(migratedSettings);
+    MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(archiveRoot, "settings.json");
+    Check(File.ReadAllBytes(archiveTarget).SequenceEqual(oldSettingsBytes),
+        "U03-O repeated archive after typed save cannot overwrite original values");
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
     var uniqueIcons = MotionDesk.Widgets.DesktopIconVisibilityEngine.UniqueIconNames(new[] { iconEntries[0], iconEntries[2] }, iconEntries);
@@ -669,6 +888,15 @@ try
         !DesktopMenu.OwnsClassicFallback($"\"{Path.Combine(folder, "other", "Opsis.exe")}\" --desktop-action new-container", ownMenuExe) &&
         !DesktopMenu.OwnsClassicFallback(null, ownMenuExe),
         "R81 classic desktop fallback cleanup checks executable ownership");
+    Check(DesktopMenu.MayDispatch("new-container", true, false, false, false) &&
+        DesktopMenu.MayDispatch("ping", true, false, false, true) &&
+        !DesktopMenu.MayDispatch("next-wallpaper", true, false, false, false) &&
+        !DesktopMenu.MayDispatch("next-video", true, false, true, true) &&
+        DesktopMenu.MayDispatch("toggle-wallpaper", true, false, true, false) &&
+        !DesktopMenu.MayDispatch("new-container", false, false, true, false) &&
+        !DesktopMenu.MayDispatch("new-container", true, true, true, false) &&
+        !DesktopMenu.MayDispatch("unknown", true, false, true, false),
+        "U03-K reduced session preserves native container commands without admitting suspended wallpaper mutations");
     Check(GlassService.NeedsPolicyMonitor(1, GpuGlassMode.Auto, false) &&
         GlassService.NeedsPolicyMonitor(1, GpuGlassMode.Always, false) &&
         !GlassService.NeedsPolicyMonitor(0, GpuGlassMode.Auto, false) &&
@@ -690,7 +918,7 @@ try
     Check(!RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.UsageAlerts, false, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.UsageAlerts, true, true) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.None, true, false) &&
-        !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, (SessionBackgroundService)2097152, true, false),
+        !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, (SessionBackgroundService)4194304, true, false),
         "R83 session selection cannot bypass saved opt-in, safe mode or known capabilities");
     var sessionPrefs = new AppSettings { RestoreWindowsAfterDocking = true, UsageAlertsEnabled = true };
     Check(MotionDesk.Widgets.TrayApplicationContext.SelectOptionalServices(sessionPrefs, false, SessionBackgroundService.DockRestore) == (true, false) &&
@@ -701,6 +929,17 @@ try
     Check(RuntimeSessionPolicy.StartupMask(true) == SessionBackgroundService.None &&
         RuntimeSessionPolicy.StartupMask(false) == SessionBackgroundService.All,
         "R109 reduced startup changes admission only");
+    Check(MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(RuntimeSessionPolicy.StartupMask(true), true, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, false, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, true, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, true),
+        "U03-G Quick Hide hook observes session admission, saved preference, safe mode and compatibility hold");
+    Check(MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, false, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(false, false, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, true, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, false, true),
+        "U03-H Explorer appearance watcher requires session admission and no compatibility/exit hold");
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.IndependentWeatherOverlay, SessionBackgroundService.IndependentWeatherOverlay, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AnimatedWallpaper, SessionBackgroundService.IndependentWeatherOverlay, true, false),
         "R109 independent weather overlay admission");
@@ -1250,6 +1489,30 @@ try
         bool sta = false;
         ExplorerSessionStore.Capture(() => { sta = System.Threading.Thread.CurrentThread.GetApartmentState() == System.Threading.ApartmentState.STA; return Array.Empty<string>(); }, 3000);
         Check(sta, "Explorer capture runs on an STA worker");
+    }
+    {
+    // Folder counts are not evidence of an installed or usable add-on.
+    var installedCatalogRoot = Path.Combine(folder, "catalog-status");
+    var installedCatalog = Path.Combine(installedCatalogRoot, "wallpapers", "packs", "opsis-100");
+    Directory.CreateDirectory(Path.Combine(installedCatalog, "empty"));
+    var catalogReport = WallpaperGalleryCatalog.Inspect(installedCatalogRoot);
+    Check(catalogReport.PackFolders == 1 && catalogReport.RecognizedPackScenes == 0 &&
+        catalogReport.Entries.Count == 0 && !catalogReport.ScanLimited, "Gallery detects empty installed pack folder without claiming valid content");
+    var validScene = Path.Combine(installedCatalog, "valid");
+    Directory.CreateDirectory(validScene);
+    File.WriteAllText(Path.Combine(validScene, "index.html"), "<!doctype html><title>fixture</title>");
+    File.WriteAllText(Path.Combine(validScene, "opsis-wallpaper.json"), JsonSerializer.Serialize(new
+    {
+        WallpaperId = "fixture-scene", Name = "Fixture", Category = "Abstract", Collection = "OPSIS 100 3D Wallpapers"
+    }));
+    using (var poster = new System.Drawing.Bitmap(8, 8))
+        poster.Save(Path.Combine(validScene, "poster.png"), System.Drawing.Imaging.ImageFormat.Png);
+    catalogReport = WallpaperGalleryCatalog.Inspect(installedCatalogRoot);
+    Check(catalogReport.PackFolders == 2 && catalogReport.RecognizedPackScenes == 1 &&
+        catalogReport.Entries.Single().Id == "fixture-scene", "Gallery reports only recognized manifest-backed installed scenes");
+    File.Delete(Path.Combine(validScene, "opsis-wallpaper.json"));
+    catalogReport = WallpaperGalleryCatalog.Inspect(installedCatalogRoot);
+    Check(catalogReport.PackFolders == 2 && catalogReport.RecognizedPackScenes == 0, "Gallery detects damaged manifest without deleting user folders");
     }
     var localFolder = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar);
     Check(ExplorerSessionStore.IsLocalFolderPath(localFolder) &&

@@ -40,6 +40,7 @@ namespace MotionDesk.Services
         public System.Collections.Generic.Dictionary<string, string>? PerfFeatureTier { get; set; }
         public bool ShowSystemMonitor { get; set; }
         public bool RestoreLastSession { get; set; } = true;
+        public List<string> StartupCustomWidgets { get; set; } = new();
         // Opt-in startup admission only; never clear the user's saved feature choices.
         public bool ReducedStartup { get; set; }
         public bool MinimizeToTray { get; set; } = true;
@@ -147,9 +148,10 @@ namespace MotionDesk.Services
         public bool ContainerPeekDim { get; set; } = true;
         public bool QuickHideDoubleClickEnabled { get; set; } = true;
         // v2.2.0 (ιδέες από το DesktopFences, MIT): γενικές ρυθμίσεις DeskContainers.
-        // DeskContainers are provided by the bundled engine (containers\OpsisContainers.exe); false = the engine is not started.
+        // Historical configuration fields retained for compatibility with older settings files.
+        // Only UseNativeContainers controls the in-process Native Container Host.
         public bool DeskContainersEnabled { get; set; } = true;
-        // The four settings below belong to the removed built-in containers; they are only READ once by ContainersMigration.MigrateLegacySettings.
+        // Legacy settings retained for upgrade compatibility; not a separate runtime or settings writer.
         public bool ContainersAutoHide { get; set; } = false;          // κρύβονται μετά από αδράνεια χρήστη
         public int ContainersAutoHideSeconds { get; set; } = 20;
         public bool ContainersChameleon { get; set; } = false;         // χρώμα από το κυρίαρχο χρώμα του wallpaper
@@ -236,7 +238,11 @@ namespace MotionDesk.Services
         /// <summary>Version 2 (2.6.0): the native DeskContainers core is the default. Earlier betas wrote UseNativeContainers=false into the file, which would keep the new core OFF after an upgrade: the step turns it on once.</summary>
         internal static SettingsStore<AppSettings> NewStore(string path) => new SettingsStore<AppSettings>(path, SchemaVersion).AddMigration(1, o => o["UseNativeContainers"] = true);
 
-        public static AppSettings Load() => Store().Load();
+        public static AppSettings Load()
+        {
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "settings.json");
+            return Store().Load();
+        }
 
         // READ-ONLY snapshot for hot paths (paint, timers, property getters): the file is parsed at most every 1.5 s and after a Save. The returned object is
         // shared: never change it and never Save it (use Load() for that).
@@ -262,6 +268,7 @@ namespace MotionDesk.Services
 
         public void Save()
         {
+            MotionDesk.Containers.NativeMigration.ArchiveSettingsBeforeRewrite(AppPaths.AppDataFolder, "settings.json");
             Store().Save(this);
             lock (PeekLock) _peek = null;
             // A successful persistent write must not become a reported failure

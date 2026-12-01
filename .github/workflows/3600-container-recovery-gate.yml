@@ -1,0 +1,103 @@
+name: 3600 native Containers recovery gate
+on:
+  push:
+    branches: [test/3600-container-recovery-gate]
+  pull_request:
+    branches: [fix/3600-p0-container-recovery]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Record exact source and publish host
+        id: publish
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force recovery-results | Out-Null
+          $actual = (git rev-parse HEAD).Trim()
+          $expected = '${{ github.event.pull_request.head.sha || github.sha }}'
+          if ($actual -ne $expected) { throw 'Incorrect source SHA' }
+          $actual | Set-Content recovery-results/source-sha.txt
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Host publish failed' }
+          if (Get-ChildItem publish -Recurse -File -Filter OpsisContainers.exe) { throw 'Legacy Containers executable present in publish output' }
+          'Legacy executable absent from publish output' | Set-Content recovery-results/legacy-engine.txt
+          (Get-Item publish/Opsis.exe).VersionInfo.FileVersion | Set-Content recovery-results/version.txt
+          Get-FileHash publish/Opsis.exe -Algorithm SHA256 | Format-List | Out-File recovery-results/executable-hash.txt
+      - name: Execute native migration and recovery smoke suite
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release 2>&1 | Tee-Object -FilePath recovery-results/experience.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Experience smoke failed' }
+      - name: Force-kill migration process at three durable boundaries and verify restart
+        shell: pwsh
+        run: |
+          $smoke = @(Get-ChildItem tests/Opsis.ExperienceSmoke/bin/Release -Recurse -File -Filter Opsis.ExperienceSmoke.exe | Where-Object { Test-Path (Join-Path $_.DirectoryName 'Opsis.ExperienceSmoke.runtimeconfig.json') })
+          if ($smoke.Count -ne 1) { throw 'Expected exactly one built experience smoke executable' }
+          foreach ($point in @('manifest','snapshot','live')) {
+            $root = Join-Path $env:RUNNER_TEMP ("migration-crash-" + $point)
+            New-Item -ItemType Directory -Force $root | Out-Null
+            $p = Start-Process -FilePath $smoke[0].FullName -ArgumentList @('--migration-crash',('"' + $root + '"'),$point) -PassThru
+            try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(90)
+              $marker = Join-Path $root 'checkpoint.txt'
+              while (!(Test-Path -LiteralPath $marker) -and !$p.HasExited -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100; $p.Refresh() }
+              if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $point -or $p.HasExited) { throw "Crash checkpoint not reached: $point" }
+              Stop-Process -Id $p.Id -Force -ErrorAction Stop
+              if (!$p.WaitForExit(15000)) { throw "Forced termination did not exit: $point" }
+              if ($p.ExitCode -eq 0) { throw "Unexpected normal exit: $point" }
+              & $smoke[0].FullName --migration-resume $root 2>&1 | Tee-Object -FilePath ("recovery-results/crash-" + $point + ".txt")
+              if ($LASTEXITCODE -ne 0) { throw "Migration restart failed: $point" }
+            } finally {
+              if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            }
+          }
+      - name: Execute native Containers functional and resource diagnostics
+        if: ${{ always() && steps.publish.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $env:OPSIS_E2E = '1'
+          $exe = (Resolve-Path publish/Opsis.exe).Path
+          $root = (Resolve-Path recovery-results).Path
+          $failed = [System.Collections.Generic.List[string]]::new()
+          foreach ($case in @('host','window','dnd','zorder','budget','shell')) {
+            $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP "opsis-container-$case"
+            $report = Join-Path $root $case
+            New-Item -ItemType Directory -Force $env:OPSIS_APPDATA,$report | Out-Null
+            $arguments = @("--test-container-$case",('"' + $report + '"'))
+            if ($case -eq 'budget') { $arguments += '12' }
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(180000)) {
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              $failed.Add("$case timeout")
+            } elseif ($p.ExitCode -ne 0) {
+              $failed.Add("$case exit $($p.ExitCode)")
+            }
+            $result = Join-Path $report "container-$case.txt"
+            if (!(Test-Path -LiteralPath $result)) { $failed.Add("$case missing report"); continue }
+            Write-Host "=== $case ==="
+            Get-Content -LiteralPath $result | Write-Host
+            if (Select-String -LiteralPath $result -Pattern '^SKIPPED|^FAIL|^EXCEPTION' -Quiet) { $failed.Add("$case report not passed") }
+          }
+          if ($failed.Count -gt 0) { throw ($failed -join '; ') }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-recovery-${{ matrix.os }}
+          path: recovery-results/
+          if-no-files-found: error
+          retention-days: 14

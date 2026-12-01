@@ -35,11 +35,23 @@ internal static class MonitorTopologyService
                     stable = device.DeviceID.Trim(); // PnP identity survives most DISPLAY1 renumberings
             }
             catch { }
-            var dpi = 96;
-            try { using var g = Graphics.FromHwnd(IntPtr.Zero); dpi = (int)Math.Round(g.DpiX); } catch { }
-            screens.Add(new Display(stable, s.DeviceName, s.Bounds, s.WorkingArea, dpi, s.Primary));
+            screens.Add(new Display(stable, s.DeviceName, s.Bounds, s.WorkingArea, DpiOf(s.Bounds), s.Primary));
         }
         return screens;
+    }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(Point point, uint flags);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
+    // Effective DPI per display, with a conservative fallback on unsupported systems.
+    private static int DpiOf(Rectangle bounds)
+    {
+        try
+        {
+            var centre = new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+            var monitor = MonitorFromPoint(centre, 2);
+            if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, 0, out var x, out _) == 0 && x is >= 48 and <= 960) return (int)x;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
+        return 96;
     }
     internal static Display? ForDevice(string? device) => Current().FirstOrDefault(s => s.DeviceName == device);
     // Single identity predicate for native presentation privacy checks.

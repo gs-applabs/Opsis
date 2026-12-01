@@ -36,7 +36,7 @@ namespace MotionDesk.Widgets
         // Explorer επανεκκινήσει (crash, "Restart Explorer" από Task Manager, Windows theme service).
         // Ξεχωριστό instance από αυτό που ήδη χρησιμοποιεί το wallpaper (WallpaperWindow) — αυτό εδώ
         // πρέπει να ζει όσο ζει η ίδια η εφαρμογή, ανεξάρτητα από το αν το wallpaper είναι ενεργό.
-        private readonly ExplorerRestartWatcher _taskbarWatcher = new();
+        private ExplorerRestartWatcher? _taskbarWatcher;
         private readonly HotCornersService _hotCorners;
         private readonly System.Windows.Forms.Timer _experienceTimer = new() { Interval = 60_000 };
         private long _lastExperienceSafetyCheck = Environment.TickCount64;
@@ -77,6 +77,13 @@ namespace MotionDesk.Widgets
             // μετά την εκκίνηση να εξακολουθεί να μετράει.
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
+            var startupArgs = Environment.GetCommandLineArgs();
+            using var intro = !safeMode && desktopAction == null &&
+                !startupArgs.Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase) ||
+                                      a.Equals("--page", StringComparison.OrdinalIgnoreCase))
+                ? CreateStartupIntro() : null;
+            intro?.Show();
+            intro?.Refresh();
             bool reviewRequired = false;
             try
             {
@@ -333,14 +340,10 @@ namespace MotionDesk.Widgets
             // όλα τα εικονίδια εκτός του Ο Υπολογιστής μου/φάκελος χρήστη/Πίνακας Ελέγχου/Κάδος
             // Ανακύκλωσης — ζητήθηκε ρητά. Τρέχει σε όλη τη διάρκεια ζωής της εφαρμογής, εκτός αν ο
             // χρήστης το απενεργοποίησε ρητά (DeskZones page, "AppSettings.QuickHideDoubleClickEnabled").
-            _taskbarWatcher.ExplorerRestarted += () =>
-            {
-                try { if (!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic)) GlassBlur.SetTaskbarTranslucency(WindowsSystemSettings.GetTransparencyEffectsEnabled()); }
-                catch (Exception) { } // σιωπηλό fallback — ζητήθηκε ρητά, βλ. E2
-            };
+            ReconcileTaskbarWatcher();
 
-            if (!safeMode && AppSettings.Load().QuickHideDoubleClickEnabled) DesktopIconVisibilityEngine.Instance.Start();
-            else DesktopIconVisibilityEngine.Instance.RestoreIfHidden();
+            // Always recover desktop icon journals before starting native containers, even in reduced/safe mode.
+            DesktopIconVisibilityEngine.Instance.RecoverBeforeHostStartup();
             ThemeManager.UiContext = _exitUi;
             AppActivity.Start(() => _nativeContainers?.HasActivityRules == true);
             _desktopServicesReady = !reviewRequired;
@@ -390,9 +393,9 @@ namespace MotionDesk.Widgets
             }
             DesktopToolbar.RefreshSettings();
             if (!reviewRequired) ReplacementTaskbar.RefreshSettings();
-            if (!safeMode) VirtualWorkspaces.Start();
+            if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper)) VirtualWorkspaces.Start();
             AutoTileService.RefreshSettings();
-            MotionDesk.Services.DiscordPresence.Instance.Apply();
+            // Discord already reconciled by RefreshOptionalServices above.
             RefreshDesktopMenuPipe();
             if (!safeMode)
             {
@@ -404,8 +407,7 @@ namespace MotionDesk.Widgets
                 catch (Exception ex) { RotatingLogger.Write("Desktop menu setup failed: " + ex.Message); }
             }
             if (!safeMode) { try { StudioMusic.Start(); } catch (Exception ex) { RotatingLogger.Write("music overlay failed to start: " + ex.Message); } }
-            if (!safeMode && DeskStripHostEngine.Instance.GetSettings().StartEnabled)
-                DeskStripHostEngine.Instance.Enable();
+            if (!safeMode) DeskStripHostEngine.Instance.RestoreStartupSelection();
             if (!safeMode && AppSettings.Load().UseNativeContainers) StartNativeContainers();
             // Include the seven native-container registrations in the same conflict summary.
             var failedHotkeys = HotkeyManager.TakeFailureSummary();
@@ -439,7 +441,8 @@ namespace MotionDesk.Widgets
             // The tray owns startup restoration and desktop shortcuts. The management
             // window and its Dashboard are constructed only when explicitly opened.
             WorkspaceProfileService.ExitSaveDone = false;
-            WorkspaceProfileService.RestoreStartupSession();
+            WorkspaceProfileService.RestoreStartupSession(reducedStartup, reviewRequired || WindowsUpdateGuard.RuntimeHold);
+            if (!safeMode && !reviewRequired && !reducedStartup) MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
             if (!safeMode && !reviewRequired)
             {
                 try { AutomationService.StartForHost(); }
@@ -459,10 +462,8 @@ namespace MotionDesk.Widgets
                 // "--page <key>": ανοίγει κατευθείαν σε μια σελίδα (χρήσιμο για δοκιμές και συντομεύσεις), π.χ. --page plugin:OpsisNewsCrawler
                 var cmd = Environment.GetCommandLineArgs();
                 int pageArg = Array.FindIndex(cmd, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase));
-                using var intro = pageArg < 0 && !safeMode && !reducedStartup ? CreateStartupIntro() : null;
-                intro?.Show();
-                intro?.Refresh();
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
+                intro?.Close();
             }
         }
 
@@ -476,7 +477,19 @@ namespace MotionDesk.Widgets
                 try
                 {
                     var mons = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
-                    var note = MotionDesk.Containers.NativeMigration.ImportIfNeeded(nativeStore, Path.Combine(AppPaths.AppDataFolder, "containers"), mons);
+                    string legacyRoot = Path.Combine(AppPaths.AppDataFolder, "containers");
+                    // The retired fork must not be writing its layout or hidden
+                    // attribute journal while the native host takes ownership.
+                    if (System.Threading.Mutex.TryOpenExisting(@"Global\OpsisContainers_Mutex_UniqueId_v2", out var legacyMutex))
+                    {
+                        legacyMutex.Dispose();
+                        throw new IOException("Close the old Containers process before migration.");
+                    }
+                    var restored = MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRoot,
+                        new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) });
+                    if (restored != null) RotatingLogger.Write(restored);
+                    var note = MotionDesk.Containers.NativeMigration.ImportIfNeeded(nativeStore, legacyRoot, mons);
                     if (note != null) RotatingLogger.Write(note);
                 }
                 catch (Exception ex)
@@ -485,6 +498,13 @@ namespace MotionDesk.Widgets
                     throw;
                 }
                 var host = _nativeContainers = new MotionDesk.Containers.ContainerHost(nativeStore, DesktopMenu.ContainerPipeName);
+                host.PersistenceFailed += recovery => ShowPrivateBalloon(10000, "OPSIS",
+                    recovery != null
+                        ? MainWindow.StudioText("Container save failed. Unsaved models exported to container-recovery; see log.",
+                            "Αποτυχία αποθήκευσης Containers. Οι μη αποθηκευμένες αλλαγές εξήχθησαν στον φάκελο container-recovery· δείτε το log.")
+                        : MainWindow.StudioText("Container save and recovery export failed. Check disk access and the log.",
+                            "Απέτυχε η αποθήκευση και η εξαγωγή ανάκτησης Containers. Ελέγξτε τον δίσκο και το log."),
+                    ToolTipIcon.Warning);
                 var containerKeys = _containerHotkeys = new HotkeyManager();
                 // global hotkeys of the native containers: Ctrl+Alt+Shift+H = hide / show all, Ctrl+Alt+Shift+N = new container at the cursor (neither is a Windows default)
                 containerKeys.RegisterCtrlAltShift(Keys.H, () => host.ToggleAll());
@@ -522,32 +542,30 @@ namespace MotionDesk.Widgets
             {
                 Text = $"Opsis - Desktop Customization {AppVersion.Label}",
                 StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.FixedToolWindow,
-                ClientSize = new Size(545, 340),
-                ShowInTaskbar = false, ControlBox = false,
-                BackColor = UiTheme.PageBackground
+                FormBorderStyle = FormBorderStyle.None,
+                AutoScaleMode = AutoScaleMode.Dpi,
+                AutoScaleDimensions = new SizeF(96, 96),
+                ClientSize = new Size(440, 150),
+                ShowInTaskbar = false, TopMost = true,
+                BackColor = UiTheme.Surface
             };
-            var brand = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = UiTheme.Surface };
-            brand.Paint += (_, e) =>
+            var card = new Panel { Dock = DockStyle.Fill };
+            card.Paint += (_, e) =>
             {
-                int iconSize = Math.Min(brand.Height - 20, brand.Width / 4);
-                if (iconSize < 16) return;
-                MotionDesk.UI.OpsisBrandMark.Draw(e.Graphics, new RectangleF(20, 10, iconSize, iconSize));
-                using var title = new Font("Segoe UI", 24, FontStyle.Bold);
+                var g = e.Graphics;
+                int iconSize = Math.Max(16, card.Height * 3 / 5);
+                int top = (card.Height - iconSize) / 2;
+                using (var border = new Pen(UiTheme.Border)) g.DrawRectangle(border, 0, 0, card.Width - 1, card.Height - 1);
+                MotionDesk.UI.OpsisBrandMark.Draw(g, new RectangleF(top, top, iconSize, iconSize));
+                using var title = new Font("Segoe UI", 20, FontStyle.Bold);
                 using var sub = new Font("Segoe UI", 10);
-                var left = 30 + iconSize;
-                TextRenderer.DrawText(e.Graphics, "OPSIS", title, new Rectangle(left, 14, Math.Max(1, brand.Width-left-12), 42),
-                    UiTheme.TextPrimary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(e.Graphics, "Desktop Customization  •  " + AppVersion.Label, sub,
-                    new Rectangle(left, 58, Math.Max(1, brand.Width-left-12), 32), UiTheme.TextSecondary,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                int left = top * 2 + iconSize, width = Math.Max(1, card.Width - left - 12), row = iconSize / 3;
+                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(g, "OPSIS", title, new Rectangle(left, top - 4, width, row + 8), UiTheme.TextPrimary, flags);
+                TextRenderer.DrawText(g, "Desktop Customization  •  " + AppVersion.Label, sub, new Rectangle(left, top + row + 6, width, row), UiTheme.TextSecondary, flags);
+                TextRenderer.DrawText(g, LocalizationManager.T("Splash.Opening"), sub, new Rectangle(left, top + row * 2 + 8, width, row), UiTheme.TextPrimary, flags);
             };
-            form.Controls.Add(new Label { Dock = DockStyle.Fill, Padding = new Padding(18),
-                Text = MainWindow.StudioText(
-                    "Opening the Opsis workspace…\n\nFind tools and settings: Ctrl+K.\nHelp for the current page or selected control: F1.\nVersion changes and plugin compatibility: About.\n\nThe tray menu also provides quick access to desktop functions.",
-                    "Άνοιγμα του χώρου εργασίας Opsis…\n\nΕύρεση εργαλείων και ρυθμίσεων: Ctrl+K.\nΒοήθεια για τη σελίδα ή το επιλεγμένο στοιχείο: F1.\nΑλλαγές έκδοσης και συμβατότητα προσθέτων: Σχετικά.\n\nΤο μενού του tray προσφέρει γρήγορη πρόσβαση στις λειτουργίες επιφάνειας εργασίας."),
-                Font = UiTheme.FontBody, ForeColor = UiTheme.TextPrimary });
-            form.Controls.Add(brand);
+            form.Controls.Add(card);
             return form;
         }
 
@@ -630,11 +648,14 @@ namespace MotionDesk.Widgets
             Hold(AutoTileService.Stop, "auto tile");
             Hold(AutomationService.SuspendIfCreated, "profile automations");
             Hold(ZoneSnapEngine.Stop, "zone hooks");
+            Hold(StopTaskbarWatcher, "appearance Explorer watcher");
+            Hold(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
             Hold(StopOptionalHotkeys, "optional hotkeys");
             Hold(_hotCorners.Stop, "hot corners");
             Hold(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
             Hold(() => MotionDesk.Appearance.AppearanceService.Instance.Stop(), "appearance");
             Hold(PluginHost.Instance.SuspendForCompatibility, "plugins");
+            Hold(MotionDesk.UI.OpsisCustomWidgetWindow.ReconcileSession, "custom widgets");
             RotatingLogger.Write("Windows update isolation applied. Preferences preserved; restart after explicit approval.");
         }
 
@@ -911,6 +932,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 var svc = MotionDesk.Appearance.AppearanceService.Instance;
                 if (svc.Started) svc.SetSessionAllowed(!held && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic));
+                ReconcileTaskbarWatcher();
             });
             Apply(SessionBackgroundService.AutoTile, AutoTileService.RefreshSettings);
             Apply(SessionBackgroundService.AdaptiveSampling, PerformanceGovernor.ReconcileSession);
@@ -922,7 +944,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             });
             Apply(SessionBackgroundService.HotCorners | SessionBackgroundService.WindowRules |
                 SessionBackgroundService.CursorEffects | SessionBackgroundService.DesktopHotkeys |
-                SessionBackgroundService.AutoTile, ReconcileDesktopServices);
+                SessionBackgroundService.AutoTile | SessionBackgroundService.QuickHideMouseHook, ReconcileDesktopServices);
             Apply(SessionBackgroundService.Background, RefreshSessionBackgroundServices);
             RefreshExperienceCadence();
             AppActivity.RequestRefresh();
@@ -936,11 +958,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             string T(string en, string el) => MainWindow.StudioText(en, el);
             var menu = new ToolStripMenuItem(T("Desktop services · this session", "Υπηρεσίες επιφάνειας εργασίας · αυτή η συνεδρία"));
-            var reduced = new ToolStripMenuItem(T("Suspend 21 optional service groups", "Αναστολή 21 προαιρετικών ομάδων υπηρεσιών"));
+            var reduced = new ToolStripMenuItem(T("Suspend 22 optional service groups", "Αναστολή 22 προαιρετικών ομάδων υπηρεσιών"));
             var restore = new ToolStripMenuItem(T("Restore previous session selections", "Επαναφορά προηγούμενων επιλογών συνεδρίας"));
             var full = new ToolStripMenuItem(T("Allow all saved selections", "Επιτρέπονται όλες οι αποθηκευμένες επιλογές"));
             reduced.ToolTipText = T("Keeps containers, recovery UI, plugins and other ungated services unchanged. Not an isolated containers-only mode.",
                 "Διατηρεί containers, ανάκτηση, plugins και άλλες μη ελεγχόμενες υπηρεσίες. Δεν είναι αποκλειστική λειτουργία containers.");
+            var preserved = new ToolStripMenuItem(T("Last Session preserved (reduced startup)", "Η τελευταία συνεδρία διατηρείται (μειωμένη εκκίνηση)"))
+            { Enabled = false, Visible = false, ToolTipText = T("Automatic workspace restore/save is skipped for this session. Named profiles remain available.",
+                "Η αυτόματη επαναφορά/αποθήκευση χώρου παραλείπεται. Τα ονομαστικά προφίλ παραμένουν διαθέσιμα.") };
+            menu.DropDownItems.Add(preserved);
+            menu.DropDownOpening += (_, _) => preserved.Visible = WorkspaceProfileService.PreservesLastSession;
             reduced.Click += (_, _) =>
             {
                 if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.Allowed == SessionBackgroundService.None) return;
@@ -985,7 +1012,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 (SessionBackgroundService.HotCorners, new ToolStripMenuItem(T("Allow hot corners", "Επιτρέπονται οι ενεργές γωνίες"))),
                 (SessionBackgroundService.WindowRules, new ToolStripMenuItem(T("Allow window rules", "Επιτρέπονται οι κανόνες παραθύρων"))),
                 (SessionBackgroundService.CursorEffects, new ToolStripMenuItem(T("Allow cursor effects", "Επιτρέπονται τα εφέ δείκτη"))),
-                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις")))
+                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις"))),
+                (SessionBackgroundService.QuickHideMouseHook, new ToolStripMenuItem(T("Allow desktop double-click Quick Hide", "Επιτρέπεται η απόκρυψη με διπλό κλικ στην επιφάνεια")))
             };
             void Change(SessionBackgroundService flag, Action reconcile)
             {
@@ -1010,6 +1038,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     var svc = MotionDesk.Appearance.AppearanceService.Instance;
                     if (svc.Started) svc.SetSessionAllowed(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic));
+                    ReconcileTaskbarWatcher();
                 });
             };
             autoTile.Click += (_, _) =>
@@ -1110,9 +1139,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Apply(WindowRulesEngine.Instance.Stop, "window rules");
                 Apply(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
                 Apply(StopOptionalHotkeys, "hotkeys");
+                Apply(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
                 return;
             }
             Apply(_hotCorners.ReconcileSession, "hot corners");
+            Apply(DesktopIconVisibilityEngine.Instance.ReconcileSession, "quick hide mouse hook");
             Apply(WindowRulesEngine.Instance.ReconcileSession, "window rules");
             Apply(MotionDesk.UI.OpsisCursorFx.ReconcileSession, "cursor effects");
             Apply(() =>
@@ -1129,6 +1160,39 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 catch { keys.Dispose(); throw; }
             }, "hotkeys");
+        }
+
+        internal static bool NeedsTaskbarWatcher(bool permitted, bool compatibilityHeld, bool exiting) =>
+            permitted && !compatibilityHeld && !exiting;
+
+        private void OnTaskbarExplorerRestarted()
+        {
+            if (!NeedsTaskbarWatcher(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic),
+                _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
+                System.Threading.Volatile.Read(ref _exitStarted) != 0)) return;
+            try { GlassBlur.SetTaskbarTranslucency(WindowsSystemSettings.GetTransparencyEffectsEnabled()); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        }
+
+        private void StopTaskbarWatcher()
+        {
+            var watcher = _taskbarWatcher;
+            if (watcher == null) return;
+            watcher.ExplorerRestarted -= OnTaskbarExplorerRestarted;
+            watcher.Dispose();
+            _taskbarWatcher = null;
+        }
+
+        private void ReconcileTaskbarWatcher()
+        {
+            bool desired = NeedsTaskbarWatcher(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic),
+                _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
+                System.Threading.Volatile.Read(ref _exitStarted) != 0);
+            if (!desired) { StopTaskbarWatcher(); return; }
+            if (_taskbarWatcher != null) return;
+            var watcher = new ExplorerRestartWatcher();
+            watcher.ExplorerRestarted += OnTaskbarExplorerRestarted;
+            _taskbarWatcher = watcher;
         }
 
         private void RefreshOptionalServices()
@@ -1327,7 +1391,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("cursor effects", MotionDesk.UI.OpsisCursorFx.Stop);
             Step("window rules", () => WindowRulesEngine.Instance.Dispose());
             Step("hot corners", () => _hotCorners.Dispose());
-            Step("taskbar watcher", () => _taskbarWatcher.Dispose());
+            Step("taskbar watcher", StopTaskbarWatcher);
             Step("containers and hotkeys", StopNativeContainers);
             Step("music", StudioMusic.Stop);
             Step("wallpaper host", WallpaperHostEngine.StopForExit);
@@ -1338,7 +1402,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("replacement taskbar", ReplacementTaskbar.Stop);
             Step("virtual workspaces", VirtualWorkspaces.Stop);
             Step("auto tile", AutoTileService.Stop);
-            Step("desk strip", () => DeskStripHostEngine.Instance.CloseForExit());
+            Step("desk strip", DeskStripHostEngine.CloseForExitIfCreated);
             Step("control pipe", () => _controlPipe?.Dispose());
             Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
             Step("plugins", () => PluginHost.Instance.StopAll());

@@ -46,21 +46,102 @@ namespace MotionDesk.UI
         // DeskContainers page: on/off, the containers (title bar colour / opacity / height / font, lock, delete) and the layout snapshots.
         private void BuildContainersSettings(Control panel, bool includeContainerPicker)
         {
-            var engine = AddCardSection(panel, Lx("DeskContainers (νέος πυρήνας)", "DeskContainers (new core)"));
+            var engine = AddCardSection(panel, "DeskContainers");
             engine.Controls.Add(SettingsView.Checkbox(Lx("Ενεργοποίηση DeskContainers", "Enable DeskContainers"), AppSettings.Load().UseNativeContainers,
                 v => { var a = AppSettings.Load(); a.UseNativeContainers = v; a.Save(); }, Lx("Τα containers ομαδοποιούν συντομεύσεις/αρχεία σε γυάλινα παράθυρα στην επιφάνεια εργασίας.", "Containers group shortcuts and files in glass windows on the desktop."), restart: true));
             var host = MotionDesk.Containers.ContainerHost.Current;
             if (host == null) { AddText(engine, Lx("Τα containers δεν τρέχουν αυτή τη στιγμή (απενεργοποιημένα ή ασφαλής λειτουργία).", "Containers are not running right now (disabled or safe mode).")); return; }
-            BuildOrganizationCard(panel, host);
             engine.Controls.Add(SettingsView.Checkbox(Lx("Απόκρυψη του αρχικού εικονιδίου της επιφάνειας όταν το ρίχνεις σε container", "Hide the desktop icon when you drop it into a container"), AppSettings.Load().HideOriginalsOnDrop, v => { var a = AppSettings.Load(); a.HideOriginalsOnDrop = v; a.Save(); if (!v) MotionDesk.Widgets.DesktopIconVisibilityEngine.RestoreOriginals(); }, Lx("Τα εικονίδια επιστρέφουν πάντα όταν κλείσει το Opsis, στην επόμενη εκκίνηση και με «Επαναφορά εικονιδίων».", "Icons always come back when Opsis exits, at the next start and with Restore desktop icons.")));
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.DragCopies"), AppSettings.Load().ContainerDragCopies, v => { var a = AppSettings.Load(); a.ContainerDragCopies = v; a.Save(); }));
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.OfferSelection"), AppSettings.Load().OfferContainerFromSelection, v => { var a = AppSettings.Load(); a.OfferContainerFromSelection = v; a.Save(); }));
             var backupBtn = new HoverButton { Text = LocalizationManager.T("DCM.BackupNow"), Width = 260, Height = 32, FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand, Margin = new Padding(0, 4, 0, 4) };
-            backupBtn.FlatAppearance.BorderSize = 0; backupBtn.Click += (_, _) => { try { host.Backup(true); } catch (Exception) { } };
+            backupBtn.FlatAppearance.BorderSize = 0;
+            backupBtn.Click += (_, _) =>
+            {
+                try
+                {
+                    var path = host.Backup(true);
+                    if (path == null)
+                        MessageBox.Show(this, Lx("Δεν δημιουργήθηκε αντίγραφο ασφαλείας. Ελέγξτε τον χώρο αποθήκευσης και το αρχείο καταγραφής.",
+                            "No backup was created. Check available storage and the log."), "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    else
+                        MessageBox.Show(this, Lx("Δημιουργήθηκε αντίγραφο ασφαλείας:", "Backup created:") + Environment.NewLine + path,
+                            "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
             engine.Controls.Add(backupBtn);
+            var recoverBtn = StudioButton(Lx("Ανάκτηση μη αποθηκευμένων Containers…", "Recover unsaved Containers…"),
+                () =>
+                {
+                    try
+                    {
+                        if (!System.IO.Directory.Exists(host.RecoveryFolder))
+                        {
+                            MessageBox.Show(this, Lx("Δεν βρέθηκε φάκελος ανάκτησης.", "No recovery folder exists."), "OPSIS");
+                            return;
+                        }
+                        using var picker = new OpenFileDialog
+                        {
+                            InitialDirectory = host.RecoveryFolder,
+                            Filter = "Opsis recovery (*.json)|pending-containers-*.json",
+                            CheckFileExists = true, Multiselect = false
+                        };
+                        if (picker.ShowDialog(this) != DialogResult.OK) return;
+                        var candidates = host.PreviewPendingRecovery(picker.FileName);
+                        if (candidates.Count == 0)
+                        {
+                            MessageBox.Show(this, Lx("Δεν υπάρχουν διαφορετικές ανακτήσιμες αλλαγές σε υπάρχοντα Containers.",
+                                "No differing recovery models for existing containers."), "OPSIS");
+                            return;
+                        }
+                        using var dialog = new Form
+                        {
+                            Text = Lx("Προεπισκόπηση ανάκτησης", "Recovery preview"),
+                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(600, 400),
+                            MinimumSize = new Size(480, 320), ShowInTaskbar = false,
+                            BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary
+                        };
+                        var hint = new Label
+                        {
+                            Dock = DockStyle.Top, Height = 80, Padding = new Padding(12),
+                            Text = Lx("Επίλεξε μόνο όσα υπάρχοντα Containers θέλεις να αντικαταστήσεις με την ανακτημένη διάταξη. Θα δημιουργηθεί αντίγραφο ασφαλείας. Δεν μετακινούνται αρχεία.",
+                                "Select only existing containers whose current models you want to replace with recovered models. A backup will be created. No files are moved.")
+                        };
+                        var list = new CheckedListBox
+                        {
+                            Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false,
+                            BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary
+                        };
+                        list.AccessibleName = Lx("Containers προς ανάκτηση", "Containers to recover");
+                        foreach (var candidate in candidates)
+                            list.Items.Add(candidate.CurrentTitle + " → " + candidate.Recovered.Title +
+                                " · " + (candidate.Recovered.Items.Count + candidate.Recovered.Tabs.Sum(t => t.Items.Count)) +
+                                Lx(" αναφορές", " references"));
+                        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
+                        var apply = new Button { Text = Lx("Επαναφορά επιλεγμένων", "Restore selected"), AutoSize = true, DialogResult = DialogResult.OK, Enabled = false };
+                        var cancel = new Button { Text = Lx("Ακύρωση", "Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+                        list.ItemCheck += (_, e) => apply.Enabled = list.CheckedItems.Count +
+                            (e.NewValue == CheckState.Checked ? 1 : -1) > 0;
+                        footer.Controls.Add(apply); footer.Controls.Add(cancel);
+                        dialog.Controls.Add(list); dialog.Controls.Add(hint); dialog.Controls.Add(footer);
+                        dialog.CancelButton = cancel;
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        var selected = list.CheckedIndices.Cast<int>().Select(i => candidates[i]).ToArray();
+                        int restored = host.RestorePendingRecovery(selected);
+                        MessageBox.Show(this, Lx("Επαναφέρθηκαν Containers: ", "Restored containers: ") + restored,
+                            "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                }, 330);
+            recoverBtn.Name = "native-container-recovery";
+            engine.Controls.Add(recoverBtn);
             AddText(engine, Lx("Συντομεύσεις: Ctrl+Alt+Shift+N νέο container, Ctrl+Alt+Shift+H απόκρυψη/εμφάνιση όλων, Ctrl+Alt+Shift+F εστίαση στο επόμενο container.", "Shortcuts: Ctrl+Alt+Shift+N new container, Ctrl+Alt+Shift+H hide / show all, Ctrl+Alt+Shift+F focus the next container."));
 
-            AddIconButtonGrid(panel,
+            if (includeContainerPicker) AddIconButtonGrid(panel,
                 ("Container", LocalizationManager.T("DeskZones.NewContainerBtn"), (_, _) => { host.NewContainerAtCursor(); ShowDeskContainers(); }),
                 ("Close", LocalizationManager.T("DeskZones.CloseAllContainers"), (_, _) => host.ToggleAll()));
 
@@ -119,6 +200,8 @@ namespace MotionDesk.UI
                     card.Controls.Add(pick); card.Controls.Add(holder); Build();
                 }
             }
+
+            BuildOrganizationCard(panel, host);
 
             // ---- layout snapshots (named layouts; the rules of the installation are kept when one is loaded)
             var snapCard = AddCardSection(panel, Lx("Στιγμιότυπα διάταξης", "Layout snapshots"));

@@ -127,6 +127,8 @@ namespace MotionDesk.Widgets
         private IntPtr _hookHandle = IntPtr.Zero;
         private LowLevelMouseProc? _hookProc;
         private uint _lastDownTime;
+        private int _hookEpoch;
+        private bool _acceptHookEvents;
         private Point _lastDownPos;
         private bool _hidden;
         private bool _originalRecoveryDone;
@@ -361,9 +363,37 @@ namespace MotionDesk.Widgets
 
         private static string StateFilePath => Path.Combine(Services.AppPaths.AppDataFolder, "desktopicons_hidden_state.json");
 
+        internal static bool CanRunQuickHide(Services.SessionBackgroundService allowed, bool savedEnabled, bool safeMode, bool compatibilityHeld) =>
+            !compatibilityHeld && Services.RuntimeSessionPolicy.Allows(allowed, Services.SessionBackgroundService.QuickHideMouseHook, savedEnabled, safeMode);
+
+        private static bool CanRunNow() => CanRunQuickHide(Services.RuntimeSessionPolicy.Allowed,
+            Services.AppSettings.Peek().QuickHideDoubleClickEnabled, Services.SafeModeService.IsSafeMode,
+            Services.WindowsUpdateGuard.RequiresReview || Services.WindowsUpdateGuard.RuntimeHold);
+
+        // Startup recovery is independent of permission to install the optional hook.
+        internal void RecoverBeforeHostStartup()
+        {
+            RestoreIfHidden();
+            _originalRecoveryDone = true;
+        }
+
+        internal void ReconcileSession()
+        {
+            if (CanRunNow()) Start();
+            else if (_hookHandle != IntPtr.Zero || _hidden) Stop();
+        }
+
         public void Start()
         {
-            if (_hookHandle != IntPtr.Zero) return;
+            if (!CanRunNow()) return;
+            if (_hookHandle != IntPtr.Zero)
+            {
+                if (_acceptHookEvents) return;
+                throw new InvalidOperationException("Quick Hide hook removal was not verified; restart Opsis before resuming.");
+            }
+            unchecked { _hookEpoch++; }
+            _lastDownTime = 0;
+            _lastDownPos = Point.Empty;
             _uiContext = System.Threading.SynchronizationContext.Current is System.Windows.Forms.WindowsFormsSynchronizationContext ui ? ui : null;
             try
             {
@@ -373,6 +403,8 @@ namespace MotionDesk.Widgets
                 _hookHandle = SetWindowsHookEx(WH_MOUSE_LL, _hookProc, hMod, 0);
             }
             catch { _hookHandle = IntPtr.Zero; }
+            _acceptHookEvents = _hookHandle != IntPtr.Zero;
+            if (!_acceptHookEvents) { _hookProc = null; _uiContext = null; }
 
             // Αν η εφαρμογή τερματίστηκε/κράσαρε ενώ τα εικονίδια ήταν κρυμμένα (το state file υπάρχει
             // ΜΟΝΟ όσο είναι κρυμμένα), τα εικονίδια έμεναν για πάντα εκτός οθόνης (-10000,-10000).
@@ -584,22 +616,27 @@ namespace MotionDesk.Widgets
 
         public void Stop()
         {
+            _acceptHookEvents = false;
+            unchecked { _hookEpoch++; }
+            _lastDownTime = 0;
+            _lastDownPos = Point.Empty;
+            bool removed = _hookHandle == IntPtr.Zero || UnhookWindowsHookEx(_hookHandle);
+            // Preserve the delegate and native identity if Windows refused removal.
+            if (removed) { _hookHandle = IntPtr.Zero; _hookProc = null; _uiContext = null; }
             RestoreQuickHide();
-            if (_hookHandle != IntPtr.Zero) { UnhookWindowsHookEx(_hookHandle); _hookHandle = IntPtr.Zero; }
-            _hookProc = null;
-            _uiContext = null;
+            if (!removed) throw new InvalidOperationException("Quick Hide hook removal failed; restart Opsis before resuming.");
         }
 
         private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
             try
             {
-                if (nCode >= 0 && wParam.ToInt64() == WM_LBUTTONDOWN)
+                if (_acceptHookEvents && nCode >= 0 && wParam.ToInt64() == WM_LBUTTONDOWN)
                 {
                     var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                     uint now = data.time;
                     var pos = new Point(data.pt.X, data.pt.Y);
-                    bool isDoubleClick = (now - _lastDownTime) <= GetDoubleClickTime()
+                    bool isDoubleClick = _lastDownTime != 0 && (now - _lastDownTime) <= GetDoubleClickTime()
                         && Math.Abs(pos.X - _lastDownPos.X) <= GetSystemMetrics(SM_CXDOUBLECLK)
                         && Math.Abs(pos.Y - _lastDownPos.Y) <= GetSystemMetrics(SM_CYDOUBLECLK);
                     _lastDownTime = now;
@@ -608,9 +645,10 @@ namespace MotionDesk.Widgets
                     if (isDoubleClick)
                     {
                         _lastDownTime = 0; // "καταναλώνει" το ζευγάρι — ένα τρίτο συνεχόμενο κλικ δεν μετράει ξανά ως 2ο μισό
+                        int epoch = _hookEpoch;
                         if (_uiContext is { } ui)
-                            ui.Post(_ => { if (_hookHandle != IntPtr.Zero) HandlePossibleDesktopDoubleClick(pos); }, null);
-                        else HandlePossibleDesktopDoubleClick(pos);
+                            ui.Post(_ => { if (epoch == _hookEpoch && _acceptHookEvents && _hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos); }, null);
+                        else if (_acceptHookEvents && _hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos);
                     }
                 }
             }

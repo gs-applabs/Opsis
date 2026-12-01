@@ -29,8 +29,9 @@ internal enum SessionBackgroundService
     DesktopToolbar = 262144,
     VirtualWorkspaceWallpaper = 524288,
     IndependentWeatherOverlay = 1048576,
+    QuickHideMouseHook = 2097152,
     Background = DockRestore | UsageAlerts | DiscordPresence | ScheduledAutomations | PeriodicWallpaperAccent,
-    All = Background | AnimatedWallpaper | DeskStrip | Widgets | MusicVisualizer | AppearanceAutomatic | AutoTile | AdaptiveSampling | ReplacementTaskbar | ZoneSnap | HotCorners | WindowRules | CursorEffects | DesktopHotkeys | DesktopToolbar | VirtualWorkspaceWallpaper | IndependentWeatherOverlay
+    All = Background | AnimatedWallpaper | DeskStrip | Widgets | MusicVisualizer | AppearanceAutomatic | AutoTile | AdaptiveSampling | ReplacementTaskbar | ZoneSnap | HotCorners | WindowRules | CursorEffects | DesktopHotkeys | DesktopToolbar | VirtualWorkspaceWallpaper | IndependentWeatherOverlay | QuickHideMouseHook
 }
 
 internal static class RuntimeSessionPolicy

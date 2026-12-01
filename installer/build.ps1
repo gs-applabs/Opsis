@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)] [string] $Compiler,
     [string] $CrawlerSetup,
-    [string] $CrawlerSha256 = '0971cc56e64f25fe608303144ac18f8854cc1c41f894d4989693ffbff8af0fc5'
+    [string] $CrawlerSha256 = 'ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0'
 )
 $ErrorActionPreference = 'Stop'
 $compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
@@ -20,6 +20,10 @@ if ($CrawlerSetup) {
 
 dotnet publish $dotnetProject --configuration Release --runtime win-x64 --self-contained false -o $destination
 if ($LASTEXITCODE -ne 0) { throw 'Opsis publish failed.' }
+# dotnet publish may leave stale outputs in a reused directory. Refuse to
+# package any old external Containers engine, rather than silently ship it.
+$legacyContainers = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter 'OpsisContainers.exe')
+if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers.exe found in publish output. Use a clean publish directory.' }
 & (Join-Path $repo 'tools/emit-release-identity.ps1') -PublishDir $destination -OutFile (Join-Path $repo 'Output/release-identity.json')
 & (Join-Path $PSScriptRoot 'explorer/Build-Explorer.ps1') -OutputDirectory $destination -AllowClassicMenu
 & $compilerPath @arguments $installer

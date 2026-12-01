@@ -2698,11 +2698,29 @@ namespace MotionDesk.Widgets
         // snapshot owns no HWND, WebView, timer, audio stream or plugin instance.
         private List<WidgetSnapshot>? _suspendedLayout;
         private bool _transitioning;
+        // A user action, even clearing an empty layout, takes precedence over
+        // deferred startup restoration. Inspecting the widget catalogue does not.
+        private bool _layoutClaimed;
         public bool SessionSuspended => (RuntimeSessionPolicy.Allowed & SessionBackgroundService.Widgets) == 0;
         internal static void ReconcileSessionIfCreated()
         {
+            if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets))
+            {
+                var layout = WorkspaceProfileService.TakeDeferredWidgetLayout(_instance?._layoutClaimed == true);
+                if (layout != null)
+                {
+                    var owner = Instance;
+                    owner._layoutClaimed = true;
+                    owner._suspendedLayout = CopyLayout(layout);
+                }
+            }
+            // Existing reconciliation owns rollback and retains the snapshot if
+            // any live widget fails to open; never create a second widget host.
             _instance?.ReconcileSession();
             MotionDesk.UI.OpsisCustomWidgetWindow.ReconcileSession();
+            // Explicit admission of widgets can restore the opted-in saved designs
+            // once; no extra runtime, poller or duplicate window.
+            MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
         }
 
         internal static List<WidgetSnapshot> CopyLayout(IEnumerable<WidgetSnapshot> snapshots)
@@ -2804,6 +2822,7 @@ namespace MotionDesk.Widgets
 
         public void RestoreSnapshots(IEnumerable<WidgetSnapshot> snapshots)
         {
+            _layoutClaimed = true;
             // Materialize/validate before changing the current layout. The
             // profile service can use GetSnapshots for its existing rollback.
             var desired = CopyLayout(snapshots);
@@ -2865,12 +2884,14 @@ namespace MotionDesk.Widgets
 
         public void CloseAll()
         {
+            _layoutClaimed = true;
             CloseLiveWidgets();
             _suspendedLayout = SessionSuspended ? new List<WidgetSnapshot>() : null;
         }
 
         public void CloseWidget(string id)
         {
+            _layoutClaimed = true;
             foreach (var widget in _activeWidgets.Where(w => !w.IsDisposed &&
                 string.Equals(w.WidgetId,id,StringComparison.OrdinalIgnoreCase)).ToArray())
             {
@@ -2884,6 +2905,7 @@ namespace MotionDesk.Widgets
         // cannot create a hidden live widget as a substitute for a snapshot.
         public void RequestWidget(string widgetId, int x, int y, int width, int height)
         {
+            _layoutClaimed = true;
             ValidateWidgetId(widgetId);
             if (!SessionSuspended) { SpawnWidget(widgetId, x, y, width, height); return; }
             _suspendedLayout ??= CopyLayout(CaptureLiveSnapshots());
@@ -2907,6 +2929,7 @@ namespace MotionDesk.Widgets
 
         public WidgetWindow SpawnWidget(string widgetId, int x, int y, int width, int height)
         {
+            _layoutClaimed = true;
             if (SessionSuspended) throw new InvalidOperationException("Widgets are suspended for this session. Use the tray to resume them.");
             return SpawnCore(widgetId, x, y, width, height, persistStartup: true);
         }

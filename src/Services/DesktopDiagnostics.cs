@@ -204,8 +204,16 @@ namespace MotionDesk.Services
                 }
                 Shot("container-glass");
                 win.ScrollBy(260); Pump(400); Shot("container-scrolled");
-                win.ToggleRollUp(); Pump(600); report.Add($"rolled up: height={win.Height} (title bar 44)"); Shot("container-rolled");
-                win.ToggleRollUp(); Pump(400); report.Add($"unrolled: height={win.Height}");
+                int expandedHeight = win.Height;
+                win.ToggleRollUp(); Pump(600);
+                GetWindowRect(win.Handle, out var manualRolledRect);
+                bool manualRolled = win.IsCollapsed && win.Height == manualRolledRect.B - manualRolledRect.T &&
+                    win.Height <= (int)Math.Ceiling(model.TitleBar.Height * win.DeviceDpi / 96d) + 3;
+                report.Add((manualRolled ? "PASS" : "FAIL") + $": manual roll-up managed/native height={win.Height}/{manualRolledRect.B - manualRolledRect.T}");
+                Shot("container-rolled");
+                win.ToggleRollUp(); Pump(400);
+                GetWindowRect(win.Handle, out var manualExpandedRect);
+                report.Add((!win.IsCollapsed && win.Height == expandedHeight && win.Height == manualExpandedRect.B - manualExpandedRect.T ? "PASS" : "FAIL") + $": manual expansion restores height={win.Height}");
                 // phase 3: drop adds references (no duplicates), reorder moves, the files themselves are never touched
                 int before = model.Items.Count; var fired = 0; win.Changed += _ => fired++;
                 var extra = Path.Combine(win32, "winhlp32.exe"); var dupe = model.Items[0].Path;
@@ -248,7 +256,7 @@ namespace MotionDesk.Services
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
             finally { win?.Close(); anim.Stop(); GlassService.Shutdown(); }
             File.WriteAllLines(Path.Combine(folder, "container-window.txt"), report);
-            return report.Any(l => l.StartsWith("EXCEPTION")) ? 1 : 0;
+            return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
         }
 
         /// <summary>Phase 5/9: the host keeps real container windows in step with the stored data driven only through the named pipe. No screenshots, nothing captured.</summary>
@@ -264,12 +272,12 @@ namespace MotionDesk.Services
                 using var host = new MotionDesk.Containers.ContainerHost(new Opsis.Containers.ContainersStore(file), pipe);
                 var r = Opsis.Containers.PipeClient.Send(pipe, "create", new System.Text.Json.Nodes.JsonObject { ["title"] = "Host test", ["x"] = 200, ["y"] = 200, ["width"] = 300, ["height"] = 220 });
                 var id = r["data"]?["id"]?.ToString() ?? ""; Pump(600);
-                report.Add($"create via pipe -> windows={host.Windows.Count} (expected 1)");
+                report.Add((host.Windows.Count == 1 ? "PASS " : "FAIL ") + "create via pipe");
                 Opsis.Containers.PipeClient.Send(pipe, "set-title-style", new System.Text.Json.Nodes.JsonObject { ["id"] = id, ["color"] = "#336699", ["height"] = 40 }); Pump(300);
                 Opsis.Containers.PipeClient.Send(pipe, "hide", new System.Text.Json.Nodes.JsonObject { ["id"] = id }); Pump(600);
-                report.Add($"hide via pipe -> windows={host.Windows.Count} (expected 0)");
+                report.Add((host.Windows.Count == 0 ? "PASS " : "FAIL ") + "hide via pipe");
                 Opsis.Containers.PipeClient.Send(pipe, "show", new System.Text.Json.Nodes.JsonObject { ["id"] = id }); Pump(600);
-                report.Add($"show via pipe -> windows={host.Windows.Count} (expected 1)");
+                report.Add((host.Windows.Count == 1 ? "PASS " : "FAIL ") + "show via pipe");
                 var w = host.Windows.First();
                 // live settings: every change shows in the OPEN window (same object, no recreation)
                 void Live(string what, bool ok) => report.Add((ok ? "live ok: " : "FAIL live: ") + what);
@@ -298,13 +306,65 @@ namespace MotionDesk.Services
                 host.Apply(id, k => { k.TitleBar.Height = 28; k.Locked = false; return true; });
                 var moved = new Rectangle(w.Left + 50, w.Top + 40, w.Width, w.Height);
                 w.AcceptDrop(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe") }, new Point(60, 80));
-                Pump(900);   // debounced save
+                // Deny replacement/writes to the existing document on Windows.
+                // Four explicit flush attempts exercise the same retry exhaustion
+                // path without sleeping through the backoff intervals.
+                string? recovery = null;
+                int failures = 0, notices = 0;
+                host.PersistenceFailed += path => { recovery = path; notices++; };
+                string beforeFailedWrite = File.ReadAllText(file);
+                using (var locked = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    for (int attempt = 0; attempt < 4; attempt++)
+                    {
+                        try { host.Flush(); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failures++; }
+                    }
+                    Live("persistent save failure preserves last valid live file", failures == 4 &&
+                        File.ReadAllText(file) == beforeFailedWrite);
+                    Live("retry exhaustion exports unsaved models once", notices == 1 && recovery != null &&
+                        File.Exists(recovery) && new Opsis.Containers.ContainersStore(recovery).Load()
+                            .Containers.Single().Items.Count == 1);
+                }
+                host.Flush();
+                Pump(900);
                 var doc = new Opsis.Containers.ContainersStore(file).Load();
-                report.Add($"window change saved: items={doc.Containers[0].Items.Count} (expected 1), titleColor={doc.Containers[0].TitleBar.Color} (expected #aa3300)");
-                var ta = Opsis.Containers.PipeClient.Send(pipe, "toggle-all"); Pump(500);
-                report.Add($"toggle-all -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected true, 0)");
-                ta = Opsis.Containers.PipeClient.Send(pipe, "toggle-all"); Pump(500);
-                report.Add($"toggle-all again -> resp={ta.ToJsonString()} windows={host.Windows.Count} (expected false, 1)");
+                Live("window change persisted", doc.Containers.Single().Items.Count == 1 && doc.Containers.Single().TitleBar.Color == "#aa3300");
+                // External clients run on a different thread. Pump the host UI while
+                // awaiting IPC commands that marshal to it; never block its dispatcher.
+                System.Text.Json.Nodes.JsonNode ToggleFromClient()
+                {
+                    var pending = Task.Run(() => Opsis.Containers.PipeClient.Send(pipe, "toggle-all"));
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (!pending.IsCompleted && clock.ElapsedMilliseconds < 10000) Pump(20);
+                    if (!pending.IsCompleted) throw new TimeoutException("Toggle IPC did not complete.");
+                    return pending.GetAwaiter().GetResult();
+                }
+                var ta = ToggleFromClient(); Pump(500);
+                Live("toggle-all IPC hides containers", ta["data"]?["hidden"]?.GetValue<bool>() == true && host.Windows.Count == 0);
+                ta = ToggleFromClient(); Pump(500);
+                Live("toggle-all IPC restores containers", ta["data"]?["hidden"]?.GetValue<bool>() == false && host.Windows.Count == 1);
+                // Exercise the real backup API with the actual persisted native document.
+                string? backup1 = host.Backup(force: true);
+                string? backup2 = host.Backup(force: true);
+                Live("manual backups are distinct and preserve the native layout", backup1 != null && backup2 != null &&
+                    backup1 != backup2 && File.Exists(backup1) && File.Exists(backup2) &&
+                    File.ReadAllText(backup1) == File.ReadAllText(file) && File.ReadAllText(backup2) == File.ReadAllText(file));
+                if (recovery == null) throw new InvalidOperationException("Recovery export missing.");
+                host.Apply(id, k => { k.Appearance.IconSize = 96; return true; });
+                var preview = host.PreviewPendingRecovery(recovery);
+                Live("recovery preview selects existing changed container only", preview.Count == 1 && preview[0].Recovered.Id == id);
+                host.Apply(id, k => { k.Appearance.IconSize = 88; return true; });
+                bool conflict = false;
+                try { host.RestorePendingRecovery(preview); }
+                catch (InvalidOperationException) { conflict = true; }
+                Live("stale recovery preview cannot overwrite a newer layout", conflict &&
+                    host.Containers().Single().Appearance.IconSize == 88);
+                preview = host.PreviewPendingRecovery(recovery);
+                Live("confirmed selective recovery restores the saved pending model",
+                    host.RestorePendingRecovery(preview) == 1 &&
+                    host.Containers().Single().Appearance.IconSize == 72 &&
+                    host.Containers().Single().Items.Count == 1 && File.Exists(recovery));
                 bool deleted = host.Delete(id);
                 Live("deleting the container closes its window and settings", deleted && host.Windows.Count == 0 &&
                     settingsForm.IsDisposed && new Opsis.Containers.ContainersStore(file).Load().Containers.Count == 0);
@@ -576,7 +636,11 @@ namespace MotionDesk.Services
                 }
                 Pump(2500);
                 var t0 = DateTime.UtcNow; var c0 = proc.TotalProcessorTime; Pump(8000);
-                var live = Snap(c0, t0); var mgr = GlassService.Manager;
+                var live = Snap(c0, t0); var mgr = GlassService.ExistingManager;
+                int reseatOwners = GlassPaneBinder.ReseatOwnerCount;
+                int reseatTimers = GlassPaneBinder.ReseatTimerCount;
+                report.Add((reseatTimers == (reseatOwners > 0 ? 1 : 0) ? "PASS " : "FAIL ") +
+                    $"shared pane reseat owner count={reseatOwners}, timer count={reseatTimers}");
                 report.Add($"{count} glass containers, background MOVING 8 s: cpu={live.cpu:0.0}% of all cores, priv={live.priv / 1048576} MB, handles={live.handles}, GDI={live.gdi}, USER={live.user}" + (mgr != null ? $", panes={mgr.Stats.Panes}, captures={mgr.Stats.Captures}, renders={mgr.Stats.Renders}" : ""));
                 moving = false; anim.Stop(); Pump(2500);
                 var t1 = DateTime.UtcNow; var c1 = proc.TotalProcessorTime; Pump(8000);
@@ -585,9 +649,16 @@ namespace MotionDesk.Services
                 report.Add($"growth over the run: priv +{(idle.priv - baseline.priv) / 1048576} MB, GDI +{(int)idle.gdi - (int)baseline.gdi}, USER +{(int)idle.user - (int)baseline.user}, handles +{idle.handles - baseline.handles}");
             }
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
-            finally { foreach (var w in windows) w.Close(); anim.Stop(); GlassService.Shutdown(); }
+            finally
+            {
+                foreach (var w in windows) w.Close();
+                anim.Stop();
+                GlassService.Shutdown();
+                report.Add((GlassPaneBinder.ReseatOwnerCount == 0 && GlassPaneBinder.ReseatTimerCount == 0 ? "PASS " : "FAIL ") +
+                    "shared pane reseat scheduler released after all windows close");
+            }
             File.WriteAllLines(Path.Combine(folder, "container-budget.txt"), report);
-            return report.Any(l => l.StartsWith("EXCEPTION")) ? 1 : 0;
+            return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
         }
 
         /// <summary>Test helper: loads a local HTML page in WebView2 (same engine as the wallpaper), waits until its title becomes "done", saves a PNG of the page. Used to look at the landscapes without the desktop.</summary>

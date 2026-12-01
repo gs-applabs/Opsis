@@ -47,29 +47,73 @@ public static class WorkspaceProfileService
     // Application.Exit() κλείνει τα Forms με τυχαία σειρά — αν τα widgets έκλειναν πρώτα, το αποθηκευμένο
     // "Last Session" του MainWindow.FormClosed ήταν ΑΔΕΙΟ και τα widgets/containers χάνονταν στην επόμενη εκκίνηση.
     public static bool ExitSaveDone { get; set; }
+    private static bool _preserveLastSession;
+    private static bool _deferredStartupWidgets;
+    internal static bool PreservesLastSession => _preserveLastSession;
 
     internal static bool MayRestoreSession(bool safeMode, bool restoreEnabled, bool exists) =>
         !safeMode && restoreEnabled && exists;
 
-    internal static bool MaySaveLastSession(bool safeMode, bool alreadySaved) =>
-        !safeMode && !alreadySaved;
+    internal static bool MaySaveLastSession(bool safeMode, bool alreadySaved, bool preserveLastSession = false) =>
+        !safeMode && !alreadySaved && !preserveLastSession;
 
-    internal static void RestoreStartupSession()
+    internal static bool MayRestoreAtStartup(bool safeMode, bool reducedStartup) => !safeMode && !reducedStartup;
+
+    internal static void RestoreStartupSession(bool reducedStartup = false, bool compatibilityHeld = false)
     {
-        if (SafeModeService.IsSafeMode) return;
+        // Reduced startup intentionally leaves the full saved workspace alone.
+        // Do not save an incomplete workspace over it on exit, even if the
+        // persisted startup preference changes during this session.
+        _preserveLastSession = reducedStartup || compatibilityHeld;
+        _deferredStartupWidgets = reducedStartup && !compatibilityHeld && !SafeModeService.IsSafeMode;
+        if (!MayRestoreAtStartup(SafeModeService.IsSafeMode, _preserveLastSession)) return;
         var saved = AppSettings.Load();
         if (MayRestoreSession(false, saved.RestoreLastSession, (File.Exists(Path.Combine(Root, "Last Session.json")) ||
             File.Exists(Path.Combine(Root, "Last Session.json.bak")))))
         {
-            try { Load("Last Session"); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            try
+            {
+                if (!Load("Last Session")) _preserveLastSession = true;
+            }
+            catch (Exception ex) { _preserveLastSession = true; System.Diagnostics.Debug.WriteLine(ex); }
         }
         else if (saved.ShowSystemMonitor && !WidgetHostEngine.Instance.HasRequestedWidget("sysmon"))
             WidgetHostEngine.Instance.RequestWidget("sysmon", 100, 100, 300, 200);
     }
 
+    internal static bool MayResumeDeferredWidgets(bool deferred, bool permitted, bool compatibilityHeld, bool userLayoutClaimed)
+        => deferred && permitted && !compatibilityHeld && !userLayoutClaimed;
+
+    // Only the widget portion is read when a reduced session explicitly admits
+    // widgets. The old workspace's wallpaper, preferences and other services
+    // must not be activated as a side effect of this choice.
+    internal static IReadOnlyList<WidgetSnapshot>? TakeDeferredWidgetLayout(bool userLayoutClaimed)
+    {
+        bool permitted = RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets);
+        bool held = WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold;
+        if (!_deferredStartupWidgets || !permitted || held) return null;
+        if (!MayResumeDeferredWidgets(_deferredStartupWidgets, permitted, held, userLayoutClaimed))
+        {
+            _deferredStartupWidgets = false;
+            return null;
+        }
+        var saved = AppSettings.Peek();
+        var path = Path.Combine(Root, "Last Session.json");
+        IReadOnlyList<WidgetSnapshot>? layout = null;
+        if (saved.RestoreLastSession && (File.Exists(path) || File.Exists(path + ".bak")))
+        {
+            var profile = ReadValidated(path);
+            if (profile != null) layout = WidgetHostEngine.CopyLayout(profile.Widgets);
+        }
+        else if (saved.ShowSystemMonitor)
+            layout = new[] { new WidgetSnapshot { WidgetId = "sysmon", X = 100, Y = 100, Width = 300, Height = 200 } };
+        _deferredStartupWidgets = false;
+        return layout;
+    }
+
     internal static void SaveLastSessionOnce()
     {
-        if (!MaySaveLastSession(SafeModeService.IsSafeMode, ExitSaveDone)) return;
+        if (!MaySaveLastSession(SafeModeService.IsSafeMode, ExitSaveDone, _preserveLastSession)) return;
         Save("Last Session");
         ExitSaveDone = true;
     }

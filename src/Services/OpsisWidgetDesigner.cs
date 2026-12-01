@@ -50,6 +50,48 @@ public static class OpsisWidgetDesigner
         return Path.Combine(Folder, name + ".json");
     }
 
+    // Only named, validated local designs are eligible. No Gallery preview,
+    // arbitrary path or executable is persisted as an automatic startup request.
+    internal static IReadOnlyList<string> NormalizeStartupNames(IEnumerable<string>? names)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in (names ?? Array.Empty<string>()).Take(250))
+        {
+            try
+            {
+                _ = FileFor(name);
+                if (seen.Add(name)) result.Add(name);
+                if (result.Count == 24) break;
+            }
+            catch (ArgumentException) { }
+        }
+        return result;
+    }
+
+    internal static bool IsStartupSelected(string name) =>
+        NormalizeStartupNames(AppSettings.Peek().StartupCustomWidgets).Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    internal static void SetStartupSelected(string name, bool enabled)
+    {
+        _ = FileFor(name);
+        if (enabled) _ = Read(name); // verify design before enabling
+        var settings = AppSettings.Load();
+        var names = NormalizeStartupNames(settings.StartupCustomWidgets).ToList();
+        bool changed;
+        if (enabled)
+        {
+            if (names.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
+            if (names.Count >= 24) throw new InvalidOperationException("Startup custom widget limit reached (24).");
+            names.Add(name);
+            changed = true;
+        }
+        else changed = names.RemoveAll(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)) != 0;
+        if (!changed) return;
+        settings.StartupCustomWidgets = names;
+        settings.Save();
+    }
+
     public static Layout Copy(Layout layout)
     {
         Validate(layout);

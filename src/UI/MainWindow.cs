@@ -1029,15 +1029,19 @@ namespace MotionDesk.UI
         private void AnimateSidebarWidth(int targetWidth, Action? onComplete = null)
         {
             // Η ρύθμιση "Animations" (Ρυθμίσεις → Εκκίνηση) δεν είχε καμία επίδραση — τώρα την τηρούμε.
+            // Cancel an earlier transition even when animations were just disabled.
+            _sidebarAnimTimer?.Stop();
+            _sidebarAnimTimer?.Dispose();
+            _sidebarAnimTimer = null;
             if (!AppSettings.Load().EnableAnimations)
             {
                 _sidebar.Width = targetWidth;
                 foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                 onComplete?.Invoke();
+                _nav.Invalidate(true);
+                _sidebar.Invalidate(true);
                 return;
             }
-            _sidebarAnimTimer?.Stop();
-            _sidebarAnimTimer?.Dispose();
             int startWidth = _sidebar.Width;
             // 1.7.8 - animation βασισμένη στον ΠΡΑΓΜΑΤΙΚΟ χρόνο (220 ms, ease-out cubic) αντί για 10 σταθερά βήματα:
             // ο timer των WinForms έχει ανάλυση ~15 ms, οπότε τα 10 βήματα ήταν λίγα/ανομοιόμορφα (σκαλοπάτια).
@@ -1046,9 +1050,11 @@ namespace MotionDesk.UI
             const double durationMs = 220;
             foreach (var btn in _navButtons.Values) btn.SuppressWidth = true;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            _sidebarAnimTimer = new System.Windows.Forms.Timer { Interval = 8 };
-            _sidebarAnimTimer.Tick += (_, _) =>
+            var animation = new System.Windows.Forms.Timer { Interval = 8 };
+            _sidebarAnimTimer = animation;
+            animation.Tick += (_, _) =>
             {
+                if (!ReferenceEquals(_sidebarAnimTimer, animation) || IsDisposed || Disposing) return;
                 double t = Math.Min(1.0, clock.Elapsed.TotalMilliseconds / durationMs);
                 double eased = 1 - Math.Pow(1 - t, 3);
                 int w = (int)Math.Round(startWidth + (targetWidth - startWidth) * eased);
@@ -1060,13 +1066,17 @@ namespace MotionDesk.UI
                 }
                 if (t >= 1.0)
                 {
-                    _sidebarAnimTimer?.Stop();
+                    animation.Stop();
+                    animation.Dispose();
+                    _sidebarAnimTimer = null;
                     _sidebar.Width = targetWidth;
                     foreach (var btn in _navButtons.Values) { btn.SuppressWidth = false; btn.ApplyWidth(); }
                     onComplete?.Invoke();
+                    _nav.Invalidate(true);
+                    _sidebar.Invalidate(true);
                 }
             };
-            _sidebarAnimTimer.Start();
+            animation.Start();
         }
 
         // Σελίδα που παρέχεται από plugin. Αν το plugin αποτύχει να φτιάξει τη σελίδα, δείχνουμε μήνυμα αντί να ρίξουμε το Opsis.
@@ -3192,9 +3202,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 bool deskFlipGreek = LocalizationManager.CurrentLanguage == "el";
                 var flipCard = AddCardSection(panel, deskFlipGreek ? "DeskFlip — Εναλλαγή παραθύρων" : "DeskFlip — Window switcher");
-                var flipPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
-                flipPicker.Items.AddRange(new object[] { "Flip 3D", "Thumbnail grid", "Compact list" });
-                flipPicker.SelectedItem = DeskFlipEngine.Style;
+                var flipPicker = new FlatComboBox { Width = 280, AccessibleName = StudioText("DeskFlip appearance", "Εμφάνιση DeskFlip") };
+                flipPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.Style);
                 flipCard.Controls.Add(flipPicker);
                 AddText(flipCard, deskFlipGreek
                     ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."
@@ -3646,6 +3655,43 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                 }));
+                AddText(ecosystemCard, StudioText("Saved custom widgets — startup selection", "Αποθηκευμένα custom widgets — επιλογή εκκίνησης"));
+                ecosystemCard.Controls.Add(NewHoverButton(StudioText("Manage saved widgets", "Διαχείριση αποθηκευμένων widgets"), () =>
+                {
+                    using var form = new Form
+                    {
+                        Text = StudioText("Saved widget designs", "Αποθηκευμένα σχέδια widgets"),
+                        StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 420),
+                        MinimumSize = new Size(480, 320), ShowInTaskbar = false,
+                        BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary
+                    };
+                    var list = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true,
+                        BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, IntegralHeight = false,
+                        AccessibleName = StudioText("Open on startup", "Άνοιγμα κατά την εκκίνηση") };
+                    foreach (var name in OpsisWidgetDesigner.List()) list.Items.Add(name, OpsisWidgetDesigner.IsStartupSelected(name));
+                    var hint = new Label { Dock = DockStyle.Top, Height = 68, Padding = new Padding(12),
+                        Text = StudioText("Checked designs reopen on full startup (up to 24). Reduced startup skips them. Select Open to open a saved widget now.",
+                            "Τα επιλεγμένα σχέδια ανοίγουν στην πλήρη εκκίνηση (έως 24). Η μειωμένη εκκίνηση τα παραλείπει. Επίλεξε Άνοιγμα για προβολή τώρα.") };
+                    var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(8), FlowDirection = FlowDirection.RightToLeft };
+                    void OpenSelected()
+                    {
+                        if (list.SelectedItem is not string name) return;
+                        try { OpsisCustomWidgetWindow.OpenSaved(name); }
+                        catch (Exception ex) { MessageBox.Show(form, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }
+                    var close = new Button { Text = StudioText("Close", "Κλείσιμο"), AutoSize = true, DialogResult = DialogResult.OK };
+                    var open = new Button { Text = StudioText("Open", "Άνοιγμα"), AutoSize = true };
+                    open.Click += (_, _) => OpenSelected();
+                    list.ItemCheck += (_, args) =>
+                    {
+                        try { OpsisWidgetDesigner.SetStartupSelected((string)list.Items[args.Index], args.NewValue == CheckState.Checked); }
+                        catch (Exception ex) { args.NewValue = args.CurrentValue; MessageBox.Show(form, ex.Message, "OPSIS"); }
+                    };
+                    bottom.Controls.Add(close); bottom.Controls.Add(open);
+                    form.Controls.Add(list); form.Controls.Add(hint); form.Controls.Add(bottom);
+                    form.CancelButton = close;
+                    form.ShowDialog(this);
+                }));
                 ecosystemCard.Controls.Add(NewHoverButton(StudioText("Save contributed widget to Studio", "Αποθήκευση widget στο Studio"), () =>
                 {
                     if (ecosystemList.SelectedItems.Count != 1 || ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
@@ -4063,8 +4109,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 keepIconsBtn.Enabled = quickHideCheck.Checked;
                 var a = AppSettings.Load(); a.QuickHideDoubleClickEnabled = quickHideCheck.Checked; a.Save();
-                if (quickHideCheck.Checked) MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.Start();
-                else MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.Stop();
+                try { MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.ReconcileSession(); }
+                catch (Exception ex)
+                {
+                    RotatingLogger.Write("Quick Hide settings reconciliation: " + ex.Message);
+                    MessageBox.Show(this, StudioText("The preference was saved, but the live Quick Hide hook could not be reconciled. Restart Opsis before trying again.", "Η προτίμηση αποθηκεύτηκε, αλλά δεν ήταν δυνατή η αλλαγή του ενεργού μηχανισμού Quick Hide. Επανεκκινήστε το Opsis πριν δοκιμάσετε ξανά."),
+                        "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             };
             panel.Controls.Add(quickHideCheck);
             panel.Controls.Add(keepIconsBtn);
@@ -5126,6 +5177,30 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         finally { if (!signatureButton.IsDisposed) signatureButton.Enabled = true; }
                     };
                     details.Controls.Add(signatureButton);
+                    if (Services.PluginHost.Instance.HasIsolatedFeed(capturedId))
+                    {
+                        var previewFeed = NewHoverButton(StudioText("Preview isolated plugin feed", "Προεπισκόπηση απομονωμένης ροής plugin"), () => { });
+                        previewFeed.Click += async (_, _) =>
+                        {
+                            if (!previewFeed.Enabled) return;
+                            previewFeed.Enabled = false;
+                            try
+                            {
+                                var items = await Services.PluginHost.Instance.ReadIsolatedFeedAsync(capturedId);
+                                string content = items.Count == 0 ? StudioText("No items returned.", "Δεν επιστράφηκαν στοιχεία.") :
+                                    string.Join(Environment.NewLine + Environment.NewLine, items.Select(x=>x.Text));
+                                if (!previewFeed.IsDisposed && !IsDisposed && !Disposing)
+                                    ShowTextDialog(captured.Name, StudioText("Isolated feed — read only", "Απομονωμένη ροή — μόνο ανάγνωση"), content);
+                            }
+                            catch (Exception ex)
+                            {
+                                if (!previewFeed.IsDisposed && !IsDisposed && !Disposing)
+                                    MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            }
+                            finally { if (!previewFeed.IsDisposed) previewFeed.Enabled = true; }
+                        };
+                        details.Controls.Add(previewFeed);
+                    }
                     var revokeBtn = NewHoverButton(StudioText("Revoke plugin approval", "Ανάκληση έγκρισης plugin"), () =>
                     {
                         if (MessageBox.Show(this, StudioText(

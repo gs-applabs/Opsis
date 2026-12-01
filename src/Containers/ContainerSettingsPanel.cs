@@ -136,6 +136,8 @@ namespace MotionDesk.Containers
                 Row(L("File view", "Προβολή αρχείων"), view);
             }
             Row(T("DCM.IconSize"), Num(c.Appearance.IconSize > 0 ? c.Appearance.IconSize : 48, 16, 128, (k, v) => k.Appearance.IconSize = (int)v));
+            Chk(L("Show icon names", "Εμφάνιση ονομάτων εικονιδίων"), ContainerWindow.ShowItemLabels(c),
+                (k, v) => ContainerWindow.SetItemLabels(k, v));
             Row(T("DCM.ItemFont"), Fonts(c.Appearance.ItemFontFamily, (k, f) => k.Appearance.ItemFontFamily = f));
             Row(T("DCM.ItemFontSize"), Num((decimal)(c.Appearance.ItemFontSize > 0 ? c.Appearance.ItemFontSize : 9f), 6, 24, (k, v) => k.Appearance.ItemFontSize = (float)v, 1));
             Chk(T("DCM.SingleClick"), c.Appearance.OpenOnSingleClick, (k, v) => k.Appearance.OpenOnSingleClick = v);
