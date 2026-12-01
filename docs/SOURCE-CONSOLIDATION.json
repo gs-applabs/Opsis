@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-O2 exact CI installer, source/settings and layout checks, hard interruption and remaining legacy-owned files; no coexistence.",
+    "required_next": "U03-P exact CI, real historical profile and settings acceptance, remaining safe owned runtime cleanup and hard interruption; then all outstanding groups.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -225,21 +225,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-O2 / resumable installer retirement and native migration preparation",
-      "base": "671f7360fe1dd0a0da4eedf2e9c5a27b729cd814",
+      "id": "U03-P / recovery test repair and custom layout migration coverage",
+      "base": "606759da78569d7be6e6a64f811715e432cd05db",
       "changes": [
-        "Verified all six U03-N cumulative CI gates success.",
-        "Preserve exact historical settings archive from O1; call current-user native migration owner before retiring verified old entrypoint permanently.",
-        "Write persistent hash intent before rename; resume interrupted rename and refuse ambiguous or changed legacy files.",
-        "Extend actual released-installer Windows matrix with interrupted rename fixture and absence of retired entrypoint/marker."
+        "Verified actual six-release installer upgrade, resumed interrupted rename and permanent old entrypoint removal on both Windows VMs.",
+        "Repair ExperienceSmoke reference to exact bundled Opsis.UI assembly; no test removed.",
+        "Preserve root-only legacy items alongside tabs; map supported custom preferences via source identity, preserve non-equivalent historical fields in native metadata.",
+        "Add roundtrip and mixed storage assertions; maintain single importer and no automatic legacy routing activation."
       ],
       "remaining": [
-        "Exact O1/O2 CI, comprehensive legacy settings semantic mapping and layout validation, real hard interruption at multiple boundaries, remaining owned legacy DLL/uninstaller log cleanup",
-        "All remaining canonical groups and full release gates"
+        "Exact Windows CI; full fork options, unsupported historical semantics, layout and per-profile settings mapping, real hard interruption at boundaries, remaining owned legacy DLLs/uninstaller records",
+        "All remaining canonical groups"
       ],
       "score_previous_points": 36,
-      "score_current_points": 36,
-      "score_reason": "No credit for untested cleanup candidate."
+      "score_current_points": 36.12,
+      "score_reason": "Credit only completed U03-O2 actual installer acceptance, not failed smoke or candidate changes."
     }
   },
   "feature_audit": {
@@ -2133,7 +2133,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 36,
+        "weighted_points": 36.12,
         "maximum": 52,
         "estimated_percent": 69,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2199,7 +2199,7 @@
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
             "estimated_fraction": 0.97,
-            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain. U03-N candidate reads the old fork active profile hidden_originals.json before native host start, restores eligible direct desktop items only (existing profile reference, no reparse/system/outside path), retains the old journal and records a durable receipt to avoid repeating on later user changes. Old mutex blocks ownership transfer. Changed journal after receipt requires manual review. Incomplete recovery before receipt, stale/invalid references and real desktop interaction remain open; no broad deletion.",
+            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain. U03-N candidate reads the old fork active profile hidden_originals.json before native host start, restores eligible direct desktop items only (existing profile reference, no reparse/system/outside path), retains the old journal and records a durable receipt to avoid repeating on later user changes. Old mutex blocks ownership transfer. Changed journal after receipt requires manual review. Incomplete recovery before receipt, stale/invalid references and real desktop interaction remain open; no broad deletion. U03-P candidate maps custom native preferences (quick-hide exclusion, icon/font size, font, frame color, supported sort) after existing import; preserves unsupported original values in Extra and retains root-only references in multi-tab layouts. Fail closed on ambiguous source identity. Retest pending.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2318,8 +2318,8 @@
             "id": "G23",
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
-            "estimated_fraction": 0.78,
-            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress. U03-M exact actual six historical upgrade matrix passed both VMs. U03-O1 candidate preserves raw historical settings bytes before rewrite, adds fixture roundtrip; actual all-setting semantic migration and permanent retirement pending. U03-O2 candidate writes persistent retirement hash intent, recognizes interrupted rename, runs current-user native migration preparation and removes only verified retired entrypoint after success. New CI pending; full semantic mapping, remaining old DLLs, old uninstaller log behavior and abrupt power-loss recovery need validation.",
+            "estimated_fraction": 0.82,
+            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress. U03-M exact actual six historical upgrade matrix passed both VMs. U03-O1 candidate preserves raw historical settings bytes before rewrite, adds fixture roundtrip; actual all-setting semantic migration and permanent retirement pending. U03-O2 candidate writes persistent retirement hash intent, recognizes interrupted rename, runs current-user native migration preparation and removes only verified retired entrypoint after success. New CI pending; full semantic mapping, remaining old DLLs, old uninstaller log behavior and abrupt power-loss recovery need validation. U03-O2 both installer VM jobs PASS for actual six-release upgrade, interrupted-rename fixture and removal of retired entrypoint. Full settings/layout semantics, actual kill/power-loss and other legacy-owned DLLs remain open.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2540,6 +2540,19 @@
           "weather_run": 46576144207,
           "sdk2_run": 46576137762,
           "conclusion": "All six completed success; hidden-original filesystem regression and actual six-version upgrade matrix passed. Physical desktop interactions not yet certified."
+        },
+        "u03o2": {
+          "sha": "606759da78569d7be6e6a64f811715e432cd05db",
+          "installer_run": 46577384668,
+          "installer_jobs": [
+            142403179057,
+            142403179293
+          ],
+          "recovery_runs": [
+            46577384585,
+            46577391860
+          ],
+          "conclusion": "Actual six-release upgrade and interrupted rename fixture, verified retired entrypoint deletion passed on both VMs. Recovery smoke compile failed CS0012 due to missing Opsis.UI reference, no runtime result. Weather passed. Other exact gates pending."
         }
       },
       "execution_order": [

@@ -673,7 +673,10 @@ try
     var customState = new MotionDesk.Widgets.DeskContainerState
     {
         Title = "Custom migration fixture", X = 100, Y = 100, Width = 400, Height = 300,
-        Paths = new[] { Path.Combine(folder, "custom-reference.txt") }
+        Paths = new[] { Path.Combine(folder, "custom-reference.txt") },
+        ExcludeFromQuickHide = true, IconPx = 56, TitleFontFamily = "Arial", TitleFontSize = 17,
+        AccentColorArgb = unchecked((int)0xFF123456), SortMode = "Name", ShowLabels = false,
+        AutoCollectExtensions = ".txt", WindowOpacity = 0.6
     };
     File.WriteAllText(customFile, JsonSerializer.Serialize(customState));
     var customHash = MotionDesk.Containers.NativeMigration.Hash(customFile);
@@ -685,6 +688,29 @@ try
     Check(migratedCustom.Title == customState.Title && migratedCustom.Items.Single().Path == customState.Paths[0] &&
         MotionDesk.Containers.NativeMigration.Hash(customFile) == customHash && !Directory.Exists(customLegacyFork),
         "Original custom containers migrate without launching or writing the fork");
+    Check(migratedCustom.ExcludeFromQuickHide && migratedCustom.Appearance.IconSize == 56 &&
+        migratedCustom.TitleBar.FontFamily == "Arial" && migratedCustom.TitleBar.FontSize == 17 &&
+        migratedCustom.Appearance.FrameColor == "#123456" &&
+        migratedCustom.Extra![MotionDesk.Containers.ContainerWindow.SortKey].GetString() == "name" &&
+        migratedCustom.Extra["opsisLegacyCustomPreferences"].GetProperty("AutoCollectExtensions").GetString() == ".txt",
+        "U03-P native roundtrip preserves supported custom preferences and archives unsupported values without enabling rules");
+    var tabState = new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "Mixed storage", Paths = new[] { "root.txt", "tab.txt" },
+        Tabs = new() {
+            new() { Name = "First", Items = new() { new() { Path = "tab.txt" } } },
+            new() { Name = "Second", Items = new() { new() { Path = "other.txt" } } }
+        }
+    };
+    using (var tabConverted = JsonDocument.Parse(ContainersMigration.Convert(new[] { tabState }, 1)))
+    {
+        var tabs = tabConverted.RootElement[0].GetProperty("Tabs");
+        var firstItems = tabs[0].GetProperty("Items").EnumerateArray()
+            .Select(item => item.GetProperty("Filename").GetString()).ToArray();
+        Check(firstItems.SequenceEqual(new[] { "tab.txt", "root.txt" }) &&
+            tabs[1].GetProperty("Items").GetArrayLength() == 1,
+            "U03-P mixed root/tab storage retains root-only reference without duplicate tab items");
+    }
     var importedCustomHash = MotionDesk.Containers.NativeMigration.Hash(customStore.Path);
     Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(customStore, customLegacyFork, migrationMonitors) == null &&
         MotionDesk.Containers.NativeMigration.Hash(customStore.Path) == importedCustomHash,

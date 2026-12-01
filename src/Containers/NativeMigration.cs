@@ -92,10 +92,31 @@ namespace MotionDesk.Containers
                     if (states.Count > 0)
                     {
                         Directory.CreateDirectory(scratchProfile);
-                        WriteDurable(Path.Combine(scratchProfile, "containers.json"), System.Text.Encoding.UTF8.GetBytes(
-                            MotionDesk.Services.ContainersMigration.Convert(states, Math.Max(1.0, GetDpiForSystem() / 96.0))));
+                        string converted = MotionDesk.Services.ContainersMigration.Convert(states, Math.Max(1.0, GetDpiForSystem() / 96.0));
+                        WriteDurable(Path.Combine(scratchProfile, "containers.json"), System.Text.Encoding.UTF8.GetBytes(converted));
                         var (customDocs, customReport) = LegacyImporter.Import(scratchRoot, monitors);
                         if (customDocs.Count == 0) throw new IOException("Legacy custom containers could not be imported; source retained.");
+                        var models = customDocs.SelectMany(doc => doc.Containers).ToList();
+                        using var convertedDoc = JsonDocument.Parse(converted);
+                        var identities = convertedDoc.RootElement.EnumerateArray().Select(row =>
+                            (Id: row.GetProperty("Id").GetString()!, Title: row.GetProperty("Title").GetString()!)).ToArray();
+                        if (models.Count != states.Count || identities.Length != states.Count)
+                            throw new IOException("Incomplete custom container migration; original data retained.");
+                        var remaining = models.ToList();
+                        for (int i = 0; i < identities.Length; i++)
+                        {
+                            var id = identities[i];
+                            var model = remaining.FirstOrDefault(c => string.Equals(c.Id, id.Id, StringComparison.OrdinalIgnoreCase));
+                            if (model == null)
+                            {
+                                var matches = remaining.Where(c => c.Title == id.Title).ToArray();
+                                if (matches.Length != 1 || identities.Count(x => x.Title == id.Title) != 1)
+                                    throw new IOException("Ambiguous custom container identity; original data retained.");
+                                model = matches[0];
+                            }
+                            ApplyCustomPreferences(model, states[i]);
+                            remaining.Remove(model);
+                        }
                         customCount = customReport.Containers;
                         docs.AddRange(customDocs);
                     }
@@ -342,6 +363,30 @@ namespace MotionDesk.Containers
                 // store cannot subsequently be loaded.
                 _ = store.Load();
             }
+        }
+
+        internal static void ApplyCustomPreferences(Container model, MotionDesk.Widgets.DeskContainerState state)
+        {
+            model.ExcludeFromQuickHide = state.ExcludeFromQuickHide;
+            model.Appearance.IconSize = Math.Clamp(state.IconPx, 16, 128);
+            if (!string.IsNullOrWhiteSpace(state.TitleFontFamily)) model.TitleBar.FontFamily = state.TitleFontFamily;
+            if (float.IsFinite(state.TitleFontSize)) model.TitleBar.FontSize = Math.Clamp(state.TitleFontSize, 6, 36);
+            if (state.AccentColorArgb != 0)
+                model.Appearance.FrameColor = "#" + (state.AccentColorArgb & 0xFFFFFF).ToString("X6");
+            var extra = model.Extra ??= new();
+            string? sort = state.SortMode switch
+            {
+                "None" => "manual", "Name" => "name", "ItemType" => "type", _ => null
+            };
+            if (sort != null) extra[ContainerWindow.SortKey] = JsonSerializer.SerializeToElement(sort);
+            // Preserve non-equivalent historical values without silently
+            // reactivating legacy automatic collection or routing.
+            extra["opsisLegacyCustomPreferences"] = JsonSerializer.SerializeToElement(new
+            {
+                state.WindowOpacity, state.ShowLabels, state.SortMode, state.AutoCollectExtensions,
+                state.PlaceNewIconsHereByDefault, state.AccentColorArgb,
+                state.IconPx, state.TitleFontSize, state.TitleFontFamily
+            });
         }
 
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");

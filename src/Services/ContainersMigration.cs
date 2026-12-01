@@ -65,8 +65,20 @@ namespace MotionDesk.Services
                         container["TabsEnabled"] = "true";
                         container["CurrentTab"] = Math.Clamp(s.ActiveTab, 0, s.Tabs.Count - 1);
                         var tabs = new JsonArray();
+                        // Preserve root-only references in the first tab without
+                        // duplicating items already stored in any existing tab.
+                        var tabPaths = s.Tabs.SelectMany(t => t.Items ?? new()).Select(item => item.Path)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var rootOnly = (s.Items ?? new List<ContainerItem>())
+                            .Concat((s.Paths ?? Array.Empty<string>()).Select(p => new ContainerItem { Path = p }))
+                            .Where(item => !tabPaths.Contains(item.Path))
+                            .DistinctBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
                         for (int i = 0; i < s.Tabs.Count; i++)
-                            tabs.Add(new JsonObject { ["TabName"] = string.IsNullOrWhiteSpace(s.Tabs[i].Name) ? (i == 0 ? (s.Title ?? "Main") : $"Tab {i + 1}") : s.Tabs[i].Name, ["Items"] = ItemsOf(s.Tabs[i].Items) });
+                        {
+                            IEnumerable<ContainerItem> items = s.Tabs[i].Items ?? new();
+                            if (i == 0) items = items.Concat(rootOnly);
+                            tabs.Add(new JsonObject { ["TabName"] = string.IsNullOrWhiteSpace(s.Tabs[i].Name) ? (i == 0 ? (s.Title ?? "Main") : $"Tab {i + 1}") : s.Tabs[i].Name, ["Items"] = ItemsOf(items) });
+                        }
                         container["Tabs"] = tabs;
                     }
                     else
