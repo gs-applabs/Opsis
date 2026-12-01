@@ -288,7 +288,7 @@ public static class OpsisRecoveryHub
                     {
                         entries.Add(new UpgradeEntry(root.Name, relative, true, 0, null));
                         if (copy) { RejectUpgradeLinks(target); Directory.CreateDirectory(target); }
-                        foreach (var child in Directory.EnumerateFileSystemEntries(source).OrderBy(p => p, StringComparer.Ordinal))
+                        foreach (var child in Directory.EnumerateFileSystemEntries(source))
                             Walk(root, child, Path.Combine(relative, Path.GetFileName(child)), depth + 1);
                         return;
                     }
@@ -318,7 +318,8 @@ public static class OpsisRecoveryHub
                     if ((a & FileAttributes.Directory) == 0) throw new IOException("Upgrade root is not a directory.");
                     Walk(root, root.Source, "", 0);
                 }
-                return entries;
+                return entries.OrderBy(e => e.Root, StringComparer.Ordinal)
+                    .ThenBy(e => e.RelativePath, StringComparer.Ordinal).ToList();
             }
 
             var copied = Scan(true);
