@@ -1453,6 +1453,7 @@ namespace MotionDesk.Widgets
         public bool IsEnabled => _window is { IsDisposed: false };
         internal static bool SessionPermitted => RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DeskStrip);
         internal static void ReconcileSessionIfCreated() => _instance?.ReconcileSession();
+        internal static void CloseForExitIfCreated() => _instance?.CloseForExit();
         private bool _resumeRequested;
         private bool _sessionPermitted = SessionPermitted;
 
@@ -1474,6 +1475,15 @@ namespace MotionDesk.Widgets
                 OpenDock(persistStartup: false);
                 _resumeRequested = false;
             }
+        }
+
+        // Restoring an existing preference must not rewrite it or emit a
+        // settings-change event merely because the session is suspended.
+        internal void RestoreStartupSelection()
+        {
+            if (!GetSettings().StartEnabled) return;
+            if (!_sessionPermitted) { _resumeRequested = true; return; }
+            OpenDock(persistStartup: false);
         }
 
         public void Enable()

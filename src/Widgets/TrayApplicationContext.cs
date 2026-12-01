@@ -36,7 +36,7 @@ namespace MotionDesk.Widgets
         // Explorer επανεκκινήσει (crash, "Restart Explorer" από Task Manager, Windows theme service).
         // Ξεχωριστό instance από αυτό που ήδη χρησιμοποιεί το wallpaper (WallpaperWindow) — αυτό εδώ
         // πρέπει να ζει όσο ζει η ίδια η εφαρμογή, ανεξάρτητα από το αν το wallpaper είναι ενεργό.
-        private readonly ExplorerRestartWatcher _taskbarWatcher = new();
+        private ExplorerRestartWatcher? _taskbarWatcher;
         private readonly HotCornersService _hotCorners;
         private readonly System.Windows.Forms.Timer _experienceTimer = new() { Interval = 60_000 };
         private long _lastExperienceSafetyCheck = Environment.TickCount64;
@@ -340,11 +340,7 @@ namespace MotionDesk.Widgets
             // όλα τα εικονίδια εκτός του Ο Υπολογιστής μου/φάκελος χρήστη/Πίνακας Ελέγχου/Κάδος
             // Ανακύκλωσης — ζητήθηκε ρητά. Τρέχει σε όλη τη διάρκεια ζωής της εφαρμογής, εκτός αν ο
             // χρήστης το απενεργοποίησε ρητά (DeskZones page, "AppSettings.QuickHideDoubleClickEnabled").
-            _taskbarWatcher.ExplorerRestarted += () =>
-            {
-                try { if (!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic)) GlassBlur.SetTaskbarTranslucency(WindowsSystemSettings.GetTransparencyEffectsEnabled()); }
-                catch (Exception) { } // σιωπηλό fallback — ζητήθηκε ρητά, βλ. E2
-            };
+            ReconcileTaskbarWatcher();
 
             // Always recover desktop icon journals before starting native containers, even in reduced/safe mode.
             DesktopIconVisibilityEngine.Instance.RecoverBeforeHostStartup();
@@ -411,8 +407,7 @@ namespace MotionDesk.Widgets
                 catch (Exception ex) { RotatingLogger.Write("Desktop menu setup failed: " + ex.Message); }
             }
             if (!safeMode) { try { StudioMusic.Start(); } catch (Exception ex) { RotatingLogger.Write("music overlay failed to start: " + ex.Message); } }
-            if (!safeMode && DeskStripHostEngine.Instance.GetSettings().StartEnabled)
-                DeskStripHostEngine.Instance.Enable();
+            if (!safeMode) DeskStripHostEngine.Instance.RestoreStartupSelection();
             if (!safeMode && AppSettings.Load().UseNativeContainers) StartNativeContainers();
             // Include the seven native-container registrations in the same conflict summary.
             var failedHotkeys = HotkeyManager.TakeFailureSummary();
@@ -641,6 +636,7 @@ namespace MotionDesk.Widgets
             Hold(AutoTileService.Stop, "auto tile");
             Hold(AutomationService.SuspendIfCreated, "profile automations");
             Hold(ZoneSnapEngine.Stop, "zone hooks");
+            Hold(StopTaskbarWatcher, "appearance Explorer watcher");
             Hold(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
             Hold(StopOptionalHotkeys, "optional hotkeys");
             Hold(_hotCorners.Stop, "hot corners");
@@ -923,6 +919,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 var svc = MotionDesk.Appearance.AppearanceService.Instance;
                 if (svc.Started) svc.SetSessionAllowed(!held && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic));
+                ReconcileTaskbarWatcher();
             });
             Apply(SessionBackgroundService.AutoTile, AutoTileService.RefreshSettings);
             Apply(SessionBackgroundService.AdaptiveSampling, PerformanceGovernor.ReconcileSession);
@@ -1028,6 +1025,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     var svc = MotionDesk.Appearance.AppearanceService.Instance;
                     if (svc.Started) svc.SetSessionAllowed(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic));
+                    ReconcileTaskbarWatcher();
                 });
             };
             autoTile.Click += (_, _) =>
@@ -1149,6 +1147,39 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 catch { keys.Dispose(); throw; }
             }, "hotkeys");
+        }
+
+        internal static bool NeedsTaskbarWatcher(bool permitted, bool compatibilityHeld, bool exiting) =>
+            permitted && !compatibilityHeld && !exiting;
+
+        private void OnTaskbarExplorerRestarted()
+        {
+            if (!NeedsTaskbarWatcher(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic),
+                _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
+                System.Threading.Volatile.Read(ref _exitStarted) != 0)) return;
+            try { GlassBlur.SetTaskbarTranslucency(WindowsSystemSettings.GetTransparencyEffectsEnabled()); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        }
+
+        private void StopTaskbarWatcher()
+        {
+            var watcher = _taskbarWatcher;
+            if (watcher == null) return;
+            watcher.ExplorerRestarted -= OnTaskbarExplorerRestarted;
+            watcher.Dispose();
+            _taskbarWatcher = null;
+        }
+
+        private void ReconcileTaskbarWatcher()
+        {
+            bool desired = NeedsTaskbarWatcher(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic),
+                _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
+                System.Threading.Volatile.Read(ref _exitStarted) != 0);
+            if (!desired) { StopTaskbarWatcher(); return; }
+            if (_taskbarWatcher != null) return;
+            var watcher = new ExplorerRestartWatcher();
+            watcher.ExplorerRestarted += OnTaskbarExplorerRestarted;
+            _taskbarWatcher = watcher;
         }
 
         private void RefreshOptionalServices()
@@ -1347,7 +1378,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("cursor effects", MotionDesk.UI.OpsisCursorFx.Stop);
             Step("window rules", () => WindowRulesEngine.Instance.Dispose());
             Step("hot corners", () => _hotCorners.Dispose());
-            Step("taskbar watcher", () => _taskbarWatcher.Dispose());
+            Step("taskbar watcher", StopTaskbarWatcher);
             Step("containers and hotkeys", StopNativeContainers);
             Step("music", StudioMusic.Stop);
             Step("wallpaper host", WallpaperHostEngine.StopForExit);
@@ -1358,7 +1389,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("replacement taskbar", ReplacementTaskbar.Stop);
             Step("virtual workspaces", VirtualWorkspaces.Stop);
             Step("auto tile", AutoTileService.Stop);
-            Step("desk strip", () => DeskStripHostEngine.Instance.CloseForExit());
+            Step("desk strip", DeskStripHostEngine.CloseForExitIfCreated);
             Step("control pipe", () => _controlPipe?.Dispose());
             Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
             Step("plugins", () => PluginHost.Instance.StopAll());

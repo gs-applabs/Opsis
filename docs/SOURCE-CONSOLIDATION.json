@@ -225,20 +225,22 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-G / Quick Hide session admission",
-      "base": "f3abfba15cd804c8ad5925ebc0f76a7de8a9fefc",
+      "id": "U03-H / demand-owned shell, dock and wallpaper resume",
+      "base": "f505c289ebe2630f801ca94b575dfc949442de5e",
       "changes": [
-        "Add QuickHideMouseHook to existing RuntimeSessionPolicy; existing tray session menu now controls 22 optional groups.",
-        "Route saved preference and tray changes to one reconciler; suspend on Windows compatibility hold and keep startup desktop-icon journal recovery independent.",
-        "Reset double-click state and invalidate queued old-generation callbacks on stop/restart; no added hook, scheduler, or persistent setting.",
-        "Add pure admission regression assertion."
+        "Demand-only appearance Explorer watcher, session and compatibility reconciliation, no hidden native HWND under suspension.",
+        "DeskStrip startup restores intent without rewriting saved selection; shutdown does not instantiate absent dock owner.",
+        "Wallpaper resumes current schedule before scene reveal; suspended independent overlay does not read weather settings.",
+        "Quick Hide retains native hook identity and delegate after failed removal; stale events blocked, no duplicate hook.",
+        "One new admission assertion; existing 23 groups and 100 requirements retained."
       ],
       "remaining": [
-        "Exact new SHA compile and Windows runtime hook/recovery/rapid-toggle testing; no physical acceptance yet",
-        "True minimal Containers-only; legacy executable cleanup; approved add-on receipt and assets; native shell and remaining UI/SDK gates."
+        "Exact SHA Windows build/CI, physical mouse, Explorer restart, DeskStrip and wallpaper resume verification",
+        "True minimal Containers-only, install legacy cleanup and approved assets/add-on, native shell, SDK security and cumulative release gates."
       ],
       "score_previous_points": 34.41,
-      "score_current_points": 34.41
+      "score_current_points": 34.47,
+      "score_reason": "Credit only prior U03-G scoped successful Windows gates, not new untested source."
     }
   },
   "feature_audit": {
@@ -2132,7 +2134,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 34.41,
+        "weighted_points": 34.47,
         "maximum": 52,
         "estimated_percent": 66,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2189,8 +2191,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.76,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open.",
+            "estimated_fraction": 0.79,
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2286,7 +2288,7 @@
             "aliases": "B09/B10/B12; X14/X16; W1/W2",
             "weight": 3,
             "estimated_fraction": 0.7,
-            "remaining_gap_and_evidence": "Glass pane z-order checks consolidated to one demand-only 500ms timer per UI thread, no timer when no panes; existing shared renderer remains. Actual CPU/RAM/GDI improvement and long run not certified; weather HDR/scene gaps remain.",
+            "remaining_gap_and_evidence": "Glass pane z-order checks consolidated to one demand-only 500ms timer per UI thread, no timer when no panes; existing shared renderer remains. Actual CPU/RAM/GDI improvement and long run not certified; weather HDR/scene gaps remain. U03-H avoids weather settings read when independent overlay is not admitted and applies current schedule before scene reactivation.",
             "ownership_boundary": "G19 renderer/quality; G20 artwork inventory; G21 Spectrum production assets."
           },
           {
@@ -2419,6 +2421,12 @@
           "recovery_run": 46507595129,
           "plugin_run": 46507595067,
           "conclusion": "Both workflows reported completed success; exact resource improvement and physical Windows acceptance not inferred."
+        },
+        "u03g": {
+          "sha": "f505c289ebe2630f801ca94b575dfc949442de5e",
+          "recovery_run": 46569039282,
+          "plugin_run": 46569039204,
+          "conclusion": "Both workflows completed success; policy assertion passed within available gates; physical mouse/desktop interaction remains pending."
         }
       },
       "execution_order": [

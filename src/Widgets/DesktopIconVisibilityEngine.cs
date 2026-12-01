@@ -128,6 +128,7 @@ namespace MotionDesk.Widgets
         private LowLevelMouseProc? _hookProc;
         private uint _lastDownTime;
         private int _hookEpoch;
+        private bool _acceptHookEvents;
         private Point _lastDownPos;
         private bool _hidden;
         private bool _originalRecoveryDone;
@@ -384,7 +385,12 @@ namespace MotionDesk.Widgets
 
         public void Start()
         {
-            if (_hookHandle != IntPtr.Zero || !CanRunNow()) return;
+            if (!CanRunNow()) return;
+            if (_hookHandle != IntPtr.Zero)
+            {
+                if (_acceptHookEvents) return;
+                throw new InvalidOperationException("Quick Hide hook removal was not verified; restart Opsis before resuming.");
+            }
             unchecked { _hookEpoch++; }
             _lastDownTime = 0;
             _lastDownPos = Point.Empty;
@@ -397,6 +403,8 @@ namespace MotionDesk.Widgets
                 _hookHandle = SetWindowsHookEx(WH_MOUSE_LL, _hookProc, hMod, 0);
             }
             catch { _hookHandle = IntPtr.Zero; }
+            _acceptHookEvents = _hookHandle != IntPtr.Zero;
+            if (!_acceptHookEvents) { _hookProc = null; _uiContext = null; }
 
             // Αν η εφαρμογή τερματίστηκε/κράσαρε ενώ τα εικονίδια ήταν κρυμμένα (το state file υπάρχει
             // ΜΟΝΟ όσο είναι κρυμμένα), τα εικονίδια έμεναν για πάντα εκτός οθόνης (-10000,-10000).
@@ -608,20 +616,22 @@ namespace MotionDesk.Widgets
 
         public void Stop()
         {
+            _acceptHookEvents = false;
             unchecked { _hookEpoch++; }
             _lastDownTime = 0;
             _lastDownPos = Point.Empty;
-            if (_hookHandle != IntPtr.Zero) { UnhookWindowsHookEx(_hookHandle); _hookHandle = IntPtr.Zero; }
-            _hookProc = null;
-            _uiContext = null;
+            bool removed = _hookHandle == IntPtr.Zero || UnhookWindowsHookEx(_hookHandle);
+            // Preserve the delegate and native identity if Windows refused removal.
+            if (removed) { _hookHandle = IntPtr.Zero; _hookProc = null; _uiContext = null; }
             RestoreQuickHide();
+            if (!removed) throw new InvalidOperationException("Quick Hide hook removal failed; restart Opsis before resuming.");
         }
 
         private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
             try
             {
-                if (nCode >= 0 && wParam.ToInt64() == WM_LBUTTONDOWN)
+                if (_acceptHookEvents && nCode >= 0 && wParam.ToInt64() == WM_LBUTTONDOWN)
                 {
                     var data = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                     uint now = data.time;
@@ -637,8 +647,8 @@ namespace MotionDesk.Widgets
                         _lastDownTime = 0; // "καταναλώνει" το ζευγάρι — ένα τρίτο συνεχόμενο κλικ δεν μετράει ξανά ως 2ο μισό
                         int epoch = _hookEpoch;
                         if (_uiContext is { } ui)
-                            ui.Post(_ => { if (epoch == _hookEpoch && _hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos); }, null);
-                        else if (_hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos);
+                            ui.Post(_ => { if (epoch == _hookEpoch && _acceptHookEvents && _hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos); }, null);
+                        else if (_acceptHookEvents && _hookHandle != IntPtr.Zero && CanRunNow()) HandlePossibleDesktopDoubleClick(pos);
                     }
                 }
             }

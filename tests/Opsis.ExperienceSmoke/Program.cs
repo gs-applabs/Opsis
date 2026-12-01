@@ -776,6 +776,11 @@ try
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, true, false) &&
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, true),
         "U03-G Quick Hide hook observes session admission, saved preference, safe mode and compatibility hold");
+    Check(MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, false, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(false, false, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, true, false) &&
+        !MotionDesk.Widgets.TrayApplicationContext.NeedsTaskbarWatcher(true, false, true),
+        "U03-H Explorer appearance watcher requires session admission and no compatibility/exit hold");
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.IndependentWeatherOverlay, SessionBackgroundService.IndependentWeatherOverlay, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AnimatedWallpaper, SessionBackgroundService.IndependentWeatherOverlay, true, false),
         "R109 independent weather overlay admission");
