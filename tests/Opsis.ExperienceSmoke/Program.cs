@@ -1852,6 +1852,64 @@ try
         File.ReadAllBytes(upgradeData).SequenceEqual(upgradeBytes),
         "locked source cannot publish another successful archive or change original");
 
+    // A restore may recreate missing bytes, never overwrite a later edit.
+    var upgradeSecond = Path.Combine(upgradeSource, "containers", "second.txt");
+    File.WriteAllText(upgradeSecond, "original second");
+    var restoreArchive = OpsisRecoveryHub.CreateUpgradeArchive(upgradeDestination, upgradeRoots);
+    File.Delete(upgradeData);
+    File.WriteAllText(upgradeSecond, "new user edit");
+    var restoreRejected = false;
+    try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots); }
+    catch (InvalidDataException) { restoreRejected = true; }
+    Check(restoreRejected && !File.Exists(upgradeData) && File.ReadAllText(upgradeSecond) == "new user edit",
+        "upgrade restore preflights every conflict before publishing any file");
+    File.Delete(upgradeSecond);
+    Directory.Delete(Path.Combine(upgradeSource, "containers", "empty"));
+    OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots);
+    OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots);
+    Check(File.ReadAllBytes(upgradeData).SequenceEqual(upgradeBytes) &&
+        File.ReadAllText(upgradeSecond) == "original second" &&
+        Directory.Exists(Path.Combine(upgradeSource, "containers", "empty")) &&
+        !Directory.Exists(upgradeRoots[1].Source),
+        "upgrade restore preserves bytes and empty directories and is retryable");
+
+    var restoreManifestPath = Path.Combine(restoreArchive, "manifest.json");
+    var restoreManifestText = File.ReadAllText(restoreManifestPath);
+    var restoreManifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradeManifest>(restoreManifestText)!;
+    File.Delete(upgradeData);
+    var archiveBinary = Path.Combine(restoreArchive, "files", "legacy", "containers", "personal.bin");
+    File.WriteAllBytes(archiveBinary, new byte[] { 1, 2, 3 });
+    restoreRejected = false;
+    try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots); }
+    catch (InvalidDataException) { restoreRejected = true; }
+    Check(restoreRejected && !File.Exists(upgradeData), "upgrade restore rejects tampered payload before writing");
+    File.WriteAllBytes(archiveBinary, upgradeBytes);
+    var archiveExtra = Path.Combine(restoreArchive, "files", "legacy", "unlisted.txt");
+    File.WriteAllText(archiveExtra, "unlisted");
+    restoreRejected = false;
+    try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots); }
+    catch (InvalidDataException) { restoreRejected = true; }
+    Check(restoreRejected && !File.Exists(upgradeData), "upgrade restore rejects unlisted payload");
+    File.Delete(archiveExtra);
+
+    var changedEntries = restoreManifest.Entries.Select(e =>
+        !e.Directory && e.RelativePath.EndsWith("personal.bin", StringComparison.Ordinal)
+            ? e with { RelativePath = @"..\escaped.bin" } : e).ToArray();
+    File.WriteAllText(restoreManifestPath, JsonSerializer.Serialize(restoreManifest with { Entries = changedEntries }));
+    restoreRejected = false;
+    try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots); }
+    catch (InvalidDataException) { restoreRejected = true; }
+    Check(restoreRejected && !File.Exists(upgradeData) && !File.Exists(Path.Combine(upgradeFixture, "escaped.bin")),
+        "upgrade restore rejects manifest traversal");
+    File.WriteAllText(restoreManifestPath, restoreManifestText);
+    var wrongRoots = upgradeRoots.Select(e => e.Name == "legacy"
+        ? e with { Source = Path.Combine(upgradeFixture, "foreign") } : e).ToArray();
+    restoreRejected = false;
+    try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, wrongRoots); }
+    catch (InvalidDataException) { restoreRejected = true; }
+    Check(restoreRejected && !Directory.Exists(wrongRoots[0].Source), "archive cannot redirect caller-approved restore roots");
+    OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots);
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
