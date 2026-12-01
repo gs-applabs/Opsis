@@ -1,6 +1,25 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Narrow real-release preflight mode, used only by the disposable installer
+// matrix after each official baseline has been installed. Never executes setup.
+if (args.Length == 4 && args[0] == "--registered-upgrade-preflight")
+{
+    var installed = OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1], args[2]);
+    using var previous = OpsisRecoveryHub.OpenKnownUpgradeSetup(args[2], args[3]);
+    OpsisRecoveryHub.RequireUpgradeQuiescent(installed);
+    bool wrongDirectoryRejected = false;
+    try { OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1] + "-foreign", args[2]); }
+    catch (InvalidDataException) { wrongDirectoryRejected = true; }
+    if (!wrongDirectoryRejected) throw new InvalidOperationException("Foreign registration passed.");
+    bool wrongVersionRejected = false;
+    try { OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1], "2.4.6.2"); }
+    catch (InvalidDataException) { wrongVersionRejected = true; }
+    if (!wrongVersionRejected) throw new InvalidOperationException("Wrong registration version passed.");
+    Console.WriteLine("PASS registered release, pinned images, rollback installer and quiescence: " + args[2]);
+    return;
+}
+
 var folder = Path.Combine(Path.GetTempPath(), "opsis-experience-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable("OPSIS_APPDATA", folder);
