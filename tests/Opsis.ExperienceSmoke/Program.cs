@@ -759,7 +759,7 @@ try
     Check(!RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.UsageAlerts, false, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.UsageAlerts, true, true) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, SessionBackgroundService.None, true, false) &&
-        !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, (SessionBackgroundService)2097152, true, false),
+        !RuntimeSessionPolicy.Allows(SessionBackgroundService.All, (SessionBackgroundService)4194304, true, false),
         "R83 session selection cannot bypass saved opt-in, safe mode or known capabilities");
     var sessionPrefs = new AppSettings { RestoreWindowsAfterDocking = true, UsageAlertsEnabled = true };
     Check(MotionDesk.Widgets.TrayApplicationContext.SelectOptionalServices(sessionPrefs, false, SessionBackgroundService.DockRestore) == (true, false) &&
@@ -770,6 +770,12 @@ try
     Check(RuntimeSessionPolicy.StartupMask(true) == SessionBackgroundService.None &&
         RuntimeSessionPolicy.StartupMask(false) == SessionBackgroundService.All,
         "R109 reduced startup changes admission only");
+    Check(MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(RuntimeSessionPolicy.StartupMask(true), true, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, false, false, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, true, false) &&
+        !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, true),
+        "U03-G Quick Hide hook observes session admission, saved preference, safe mode and compatibility hold");
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.IndependentWeatherOverlay, SessionBackgroundService.IndependentWeatherOverlay, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AnimatedWallpaper, SessionBackgroundService.IndependentWeatherOverlay, true, false),
         "R109 independent weather overlay admission");

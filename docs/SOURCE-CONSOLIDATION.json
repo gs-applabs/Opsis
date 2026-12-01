@@ -225,19 +225,19 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-F / Glass demand and virtual workspace",
-      "base": "64f2e3e8eeec62ed5f739e86bbb04a3d95d8ddd1",
+      "id": "U03-G / Quick Hide session admission",
+      "base": "f3abfba15cd804c8ad5925ebc0f76a7de8a9fefc",
       "changes": [
-        "Shared per-UI-thread Glass pane reseat scheduler uses existing pane binder and renderer, released with final owner",
-        "Resource diagnostic uses ExistingManager; asserts shared timer count and zero after close; logs active pane counts",
-        "Dispose container title StringFormat deterministically",
-        "Deferred virtual-workspace startup under session admission; load before explicit read/edit, resume same owner"
+        "Add QuickHideMouseHook to existing RuntimeSessionPolicy; existing tray session menu now controls 22 optional groups.",
+        "Route saved preference and tray changes to one reconciler; suspend on Windows compatibility hold and keep startup desktop-icon journal recovery independent.",
+        "Reset double-click state and invalidate queued old-generation callbacks on stop/restart; no added hook, scheduler, or persistent setting.",
+        "Add pure admission regression assertion."
       ],
       "remaining": [
-        "Latest exact-SHA certification, measured Glass improvement and long stress remain",
-        "True minimal Containers-only, provenance-safe installed executable cleanup, add-on transaction receipt, native shell and remaining UI/assets unchanged"
+        "Exact new SHA compile and Windows runtime hook/recovery/rapid-toggle testing; no physical acceptance yet",
+        "True minimal Containers-only; legacy executable cleanup; approved add-on receipt and assets; native shell and remaining UI/SDK gates."
       ],
-      "score_previous_points": 34.14,
+      "score_previous_points": 34.41,
       "score_current_points": 34.41
     }
   },
@@ -2190,7 +2190,7 @@
             "aliases": "B03/MP2F",
             "weight": 2,
             "estimated_fraction": 0.76,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain.",
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2413,6 +2413,12 @@
           "sha": "b8be39c7103b51a38a6bd4d2504af27091d62ae0",
           "recovery_run": 46506131825,
           "conclusion": "both Windows 2022 and 2025 jobs success; family selection/parser checked, actual installer execution not inferred"
+        },
+        "u03f": {
+          "sha": "f3abfba15cd804c8ad5925ebc0f76a7de8a9fefc",
+          "recovery_run": 46507595129,
+          "plugin_run": 46507595067,
+          "conclusion": "Both workflows reported completed success; exact resource improvement and physical Windows acceptance not inferred."
         }
       },
       "execution_order": [

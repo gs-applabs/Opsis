@@ -346,8 +346,8 @@ namespace MotionDesk.Widgets
                 catch (Exception) { } // σιωπηλό fallback — ζητήθηκε ρητά, βλ. E2
             };
 
-            if (!safeMode && AppSettings.Load().QuickHideDoubleClickEnabled) DesktopIconVisibilityEngine.Instance.Start();
-            else DesktopIconVisibilityEngine.Instance.RestoreIfHidden();
+            // Always recover desktop icon journals before starting native containers, even in reduced/safe mode.
+            DesktopIconVisibilityEngine.Instance.RecoverBeforeHostStartup();
             ThemeManager.UiContext = _exitUi;
             AppActivity.Start(() => _nativeContainers?.HasActivityRules == true);
             _desktopServicesReady = !reviewRequired;
@@ -641,6 +641,7 @@ namespace MotionDesk.Widgets
             Hold(AutoTileService.Stop, "auto tile");
             Hold(AutomationService.SuspendIfCreated, "profile automations");
             Hold(ZoneSnapEngine.Stop, "zone hooks");
+            Hold(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
             Hold(StopOptionalHotkeys, "optional hotkeys");
             Hold(_hotCorners.Stop, "hot corners");
             Hold(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
@@ -933,7 +934,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             });
             Apply(SessionBackgroundService.HotCorners | SessionBackgroundService.WindowRules |
                 SessionBackgroundService.CursorEffects | SessionBackgroundService.DesktopHotkeys |
-                SessionBackgroundService.AutoTile, ReconcileDesktopServices);
+                SessionBackgroundService.AutoTile | SessionBackgroundService.QuickHideMouseHook, ReconcileDesktopServices);
             Apply(SessionBackgroundService.Background, RefreshSessionBackgroundServices);
             RefreshExperienceCadence();
             AppActivity.RequestRefresh();
@@ -947,7 +948,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             string T(string en, string el) => MainWindow.StudioText(en, el);
             var menu = new ToolStripMenuItem(T("Desktop services · this session", "Υπηρεσίες επιφάνειας εργασίας · αυτή η συνεδρία"));
-            var reduced = new ToolStripMenuItem(T("Suspend 21 optional service groups", "Αναστολή 21 προαιρετικών ομάδων υπηρεσιών"));
+            var reduced = new ToolStripMenuItem(T("Suspend 22 optional service groups", "Αναστολή 22 προαιρετικών ομάδων υπηρεσιών"));
             var restore = new ToolStripMenuItem(T("Restore previous session selections", "Επαναφορά προηγούμενων επιλογών συνεδρίας"));
             var full = new ToolStripMenuItem(T("Allow all saved selections", "Επιτρέπονται όλες οι αποθηκευμένες επιλογές"));
             reduced.ToolTipText = T("Keeps containers, recovery UI, plugins and other ungated services unchanged. Not an isolated containers-only mode.",
@@ -1001,7 +1002,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 (SessionBackgroundService.HotCorners, new ToolStripMenuItem(T("Allow hot corners", "Επιτρέπονται οι ενεργές γωνίες"))),
                 (SessionBackgroundService.WindowRules, new ToolStripMenuItem(T("Allow window rules", "Επιτρέπονται οι κανόνες παραθύρων"))),
                 (SessionBackgroundService.CursorEffects, new ToolStripMenuItem(T("Allow cursor effects", "Επιτρέπονται τα εφέ δείκτη"))),
-                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις")))
+                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις"))),
+                (SessionBackgroundService.QuickHideMouseHook, new ToolStripMenuItem(T("Allow desktop double-click Quick Hide", "Επιτρέπεται η απόκρυψη με διπλό κλικ στην επιφάνεια")))
             };
             void Change(SessionBackgroundService flag, Action reconcile)
             {
@@ -1126,9 +1128,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Apply(WindowRulesEngine.Instance.Stop, "window rules");
                 Apply(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
                 Apply(StopOptionalHotkeys, "hotkeys");
+                Apply(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
                 return;
             }
             Apply(_hotCorners.ReconcileSession, "hot corners");
+            Apply(DesktopIconVisibilityEngine.Instance.ReconcileSession, "quick hide mouse hook");
             Apply(WindowRulesEngine.Instance.ReconcileSession, "window rules");
             Apply(MotionDesk.UI.OpsisCursorFx.ReconcileSession, "cursor effects");
             Apply(() =>

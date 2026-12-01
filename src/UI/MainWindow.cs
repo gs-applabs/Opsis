@@ -4109,8 +4109,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 keepIconsBtn.Enabled = quickHideCheck.Checked;
                 var a = AppSettings.Load(); a.QuickHideDoubleClickEnabled = quickHideCheck.Checked; a.Save();
-                if (quickHideCheck.Checked) MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.Start();
-                else MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.Stop();
+                MotionDesk.Widgets.DesktopIconVisibilityEngine.Instance.ReconcileSession();
             };
             panel.Controls.Add(quickHideCheck);
             panel.Controls.Add(keepIconsBtn);
