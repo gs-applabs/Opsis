@@ -1812,6 +1812,46 @@ try
     Check(File.ReadAllText(Path.Combine(folder, "module-core.json")) == untouched,
         "failed recovery cannot modify live settings");
 
+    // Pre-upgrade archive must preserve opaque legacy data and refuse unsafe
+    // input without publishing a successful archive or changing live files.
+    var upgradeFixture = Path.Combine(folder, "upgrade-archive-fixture");
+    var upgradeSource = Path.Combine(upgradeFixture, "old");
+    var upgradeDestination = Path.Combine(upgradeFixture, "recovery");
+    Directory.CreateDirectory(Path.Combine(upgradeSource, "containers", "empty"));
+    var upgradeData = Path.Combine(upgradeSource, "containers", "personal.bin");
+    var upgradeBytes = new byte[] { 0, 255, 17, 128, 42 };
+    File.WriteAllBytes(upgradeData, upgradeBytes);
+    var upgradeRoots = new[] {
+        new OpsisRecoveryHub.UpgradeRoot("legacy", upgradeSource),
+        new OpsisRecoveryHub.UpgradeRoot("absent", Path.Combine(upgradeFixture, "absent"))
+    };
+    var archive = OpsisRecoveryHub.CreateUpgradeArchive(upgradeDestination, upgradeRoots);
+    var archiveManifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradeManifest>(
+        File.ReadAllText(Path.Combine(archive, "manifest.json")))!;
+    Check(archiveManifest.Roots.Length == 2 && archiveManifest.Entries.All(e => e.Root == "legacy"),
+        "upgrade archive records absent roots explicitly");
+    Check(File.ReadAllBytes(Path.Combine(archive, "files", "legacy", "containers", "personal.bin")).SequenceEqual(upgradeBytes) &&
+        Directory.Exists(Path.Combine(archive, "files", "legacy", "containers", "empty")),
+        "upgrade archive retains binary data and empty folders");
+    Check(archiveManifest.Entries.Single(e => !e.Directory).Sha256 ==
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(upgradeBytes)),
+        "upgrade archive manifest matches original bytes");
+    var overlapRejected = false;
+    try { OpsisRecoveryHub.CreateUpgradeArchive(Path.Combine(upgradeSource, "backup"), upgradeRoots); }
+    catch (ArgumentException) { overlapRejected = true; }
+    Check(overlapRejected && !Directory.Exists(Path.Combine(upgradeSource, "backup")),
+        "upgrade archive refuses overlapping source and destination");
+    var lockedRejected = false;
+    using (var locked = new FileStream(upgradeData, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        try { OpsisRecoveryHub.CreateUpgradeArchive(upgradeDestination, upgradeRoots); }
+        catch (IOException) { lockedRejected = true; }
+    }
+    Check(lockedRejected && Directory.EnumerateDirectories(upgradeDestination)
+        .Count(p => !p.EndsWith(".pending", StringComparison.Ordinal)) == 1 &&
+        File.ReadAllBytes(upgradeData).SequenceEqual(upgradeBytes),
+        "locked source cannot publish another successful archive or change original");
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
