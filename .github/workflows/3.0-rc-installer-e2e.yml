@@ -167,6 +167,10 @@ jobs:
           Invoke-Setup $old $base '01-real-2.8-install' $true
           Assert-Registration $base
           Write-ReleaseImageEvidence $base $old 'v2.8.0.2510'
+          if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old
+            if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.8.0.2510' }
+          }
           if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '2.8.0.2510') { throw 'Unexpected baseline executable version' }
           New-Item -ItemType Directory -Force $foreign | Out-Null
           $sentinel = Join-Path $foreign 'Opsis.exe'
@@ -190,6 +194,10 @@ jobs:
           Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
           Assert-Registration $legacy
           Write-ReleaseImageEvidence $legacy $oldLegacy 'v2.4.6.1'
+          if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy
+            if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
+          }
           $oldExe = Join-Path $legacy 'Opsis.exe'
           $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
           $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe' | ForEach-Object {
