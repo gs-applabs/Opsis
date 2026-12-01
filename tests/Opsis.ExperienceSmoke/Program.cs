@@ -1,6 +1,62 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Separate child executable for abrupt migration interruption testing.
+if (args.Length == 3 && args[0] == "--migration-crash")
+{
+    string root = Path.GetFullPath(args[1]);
+    string point = args[2];
+    Directory.CreateDirectory(root);
+    var fork = Path.Combine(root, "containers");
+    var profile = Path.Combine(fork, "Profiles", "Default");
+    var custom = Path.Combine(root, "deskcontainers");
+    Directory.CreateDirectory(profile);
+    Directory.CreateDirectory(custom);
+    var forkFile = Path.Combine(profile, "containers.json");
+    var customFile = Path.Combine(custom, "fixture_config.json");
+    File.WriteAllText(forkFile, ContainersMigration.Convert(new[] {
+        new MotionDesk.Widgets.DeskContainerState { Title = "Fork crash fixture", X = 100, Y = 100, Width = 400, Height = 300,
+            Paths = new[] { Path.Combine(root, "fork-reference.txt") } } }, 1));
+    File.WriteAllText(customFile, JsonSerializer.Serialize(new MotionDesk.Widgets.DeskContainerState {
+        Title = "Custom crash fixture", X = 120, Y = 120, Width = 400, Height = 300,
+        Paths = new[] { Path.Combine(root, "custom-reference.txt") } }));
+    File.WriteAllLines(Path.Combine(root, "source-hashes.txt"), new[] {
+        MotionDesk.Containers.NativeMigration.Hash(forkFile), MotionDesk.Containers.NativeMigration.Hash(customFile) });
+    var store = new Opsis.Containers.ContainersStore(Path.Combine(root, "containers-native.json"));
+    var monitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors, checkpoint =>
+    {
+        if (checkpoint != point) return;
+        File.WriteAllText(Path.Combine(root, "checkpoint.txt"), checkpoint);
+        // Actual process termination by the parent CI job; no finally runs.
+        System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+    });
+    throw new InvalidOperationException("Requested crash checkpoint was not reached.");
+}
+if (args.Length == 2 && args[0] == "--migration-resume")
+{
+    string root = Path.GetFullPath(args[1]);
+    var fork = Path.Combine(root, "containers");
+    var store = new Opsis.Containers.ContainersStore(Path.Combine(root, "containers-native.json"));
+    var monitors = new[] { new Opsis.Containers.MonitorInfo("fixture", new System.Drawing.Rectangle(0,0,1920,1080), true) };
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors);
+    var hashes = File.ReadAllLines(Path.Combine(root, "source-hashes.txt"));
+    var snapshots = Directory.GetFiles(Path.Combine(root, "container-snapshots"), "*.json");
+    if (store.Load().Containers.Single().Title != "Fork crash fixture" || snapshots.Length != 1 ||
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(fork, "Profiles", "Default", "containers.json")) != hashes[0] ||
+        MotionDesk.Containers.NativeMigration.Hash(Path.Combine(root, "deskcontainers", "fixture_config.json")) != hashes[1] ||
+        Directory.Exists(Path.Combine(root, "container-migration-v1")))
+        throw new IOException("Interrupted migration did not resume with intact source and one snapshot.");
+    var liveHash = MotionDesk.Containers.NativeMigration.Hash(store.Path);
+    var snapHash = MotionDesk.Containers.NativeMigration.Hash(snapshots[0]);
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, fork, monitors);
+    if (MotionDesk.Containers.NativeMigration.Hash(store.Path) != liveHash ||
+        MotionDesk.Containers.NativeMigration.Hash(snapshots[0]) != snapHash)
+        throw new IOException("Migration retry changed committed layout.");
+    Console.WriteLine("PASS forced-process termination recovery: " + File.ReadAllText(Path.Combine(root, "checkpoint.txt")));
+    return;
+}
+
 var folder = Path.Combine(Path.GetTempPath(), "opsis-experience-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable("OPSIS_APPDATA", folder);

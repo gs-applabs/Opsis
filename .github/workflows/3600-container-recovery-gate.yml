@@ -43,6 +43,29 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release 2>&1 | Tee-Object -FilePath recovery-results/experience.txt
           if ($LASTEXITCODE -ne 0) { throw 'Experience smoke failed' }
+      - name: Force-kill migration process at three durable boundaries and verify restart
+        shell: pwsh
+        run: |
+          $smoke = @(Get-ChildItem tests/Opsis.ExperienceSmoke/bin/Release -Recurse -File -Filter Opsis.ExperienceSmoke.exe | Where-Object { Test-Path (Join-Path $_.DirectoryName 'Opsis.ExperienceSmoke.runtimeconfig.json') })
+          if ($smoke.Count -ne 1) { throw 'Expected exactly one built experience smoke executable' }
+          foreach ($point in @('manifest','snapshot','live')) {
+            $root = Join-Path $env:RUNNER_TEMP ("migration-crash-" + $point)
+            New-Item -ItemType Directory -Force $root | Out-Null
+            $p = Start-Process -FilePath $smoke[0].FullName -ArgumentList @('--migration-crash',('"' + $root + '"'),$point) -PassThru
+            try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(90)
+              $marker = Join-Path $root 'checkpoint.txt'
+              while (!(Test-Path -LiteralPath $marker) -and !$p.HasExited -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100; $p.Refresh() }
+              if (!(Test-Path -LiteralPath $marker) -or (Get-Content -LiteralPath $marker -Raw) -ne $point -or $p.HasExited) { throw "Crash checkpoint not reached: $point" }
+              Stop-Process -Id $p.Id -Force -ErrorAction Stop
+              if (!$p.WaitForExit(15000)) { throw "Forced termination did not exit: $point" }
+              if ($p.ExitCode -eq 0) { throw "Unexpected normal exit: $point" }
+              & $smoke[0].FullName --migration-resume $root 2>&1 | Tee-Object -FilePath ("recovery-results/crash-" + $point + ".txt")
+              if ($LASTEXITCODE -ne 0) { throw "Migration restart failed: $point" }
+            } finally {
+              if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            }
+          }
       - name: Execute native Containers functional and resource diagnostics
         if: ${{ always() && steps.publish.outcome == 'success' }}
         shell: pwsh

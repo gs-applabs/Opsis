@@ -18,14 +18,20 @@ namespace MotionDesk.Containers
         private sealed record SnapshotEntry(string Name, string Sha256);
         private sealed record Manifest(int Version, string LiveSha256, SnapshotEntry[] Snapshots, string Summary);
 
-        public static string? ImportIfNeeded(ContainersStore store, string legacyRoot, IReadOnlyList<MonitorInfo> monitors)
+        public static string? ImportIfNeeded(ContainersStore store, string legacyRoot, IReadOnlyList<MonitorInfo> monitors, Action<string>? checkpoint = null)
         {
             string live = Path.GetFullPath(store.Path);
             string parent = Path.GetDirectoryName(live)!;
             string stage = Path.Combine(parent, "container-migration-v1");
             string manifestPath = Path.Combine(stage, ManifestFile);
             string snapDir = Path.Combine(parent, "container-snapshots");
-            if (File.Exists(live)) return null; // native layout always wins
+            // A committed live layout always wins, including after a crash
+            // between its publication and cleanup of the owned staging area.
+            if (File.Exists(live))
+            {
+                FinishCommittedStage(live, stage, snapDir, manifestPath);
+                return null;
+            }
             RejectReparsePath(parent);
             RejectReparsePath(stage);
             RejectReparsePath(snapDir);
@@ -40,7 +46,11 @@ namespace MotionDesk.Containers
             RejectReparsePath(lockPath);
             using var migrationLock = new FileStream(lockPath,
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            if (File.Exists(live)) return null;
+            if (File.Exists(live))
+            {
+                FinishCommittedStageLocked(live, stage, snapDir, manifestPath);
+                return null;
+            }
             Manifest plan;
             if (File.Exists(manifestPath))
             {
@@ -166,6 +176,7 @@ namespace MotionDesk.Containers
                 // Manifest is the commit point for the preparation stage.
                 // No snapshot is visible before this durable write completes.
                 WriteDurable(manifestPath, JsonSerializer.SerializeToUtf8Bytes(plan));
+                checkpoint?.Invoke("manifest");
             }
 
             ValidatePlan(stage, snapDir, plan);
@@ -175,8 +186,10 @@ namespace MotionDesk.Containers
                 var entry = plan.Snapshots[i];
                 PublishStagedFile(Payload(stage, i), Path.Combine(snapDir, entry.Name),
                     entry.Sha256, Path.Combine(stage, "publish.tmp"));
+                checkpoint?.Invoke("snapshot");
             }
             PublishStagedFile(Path.Combine(stage, "live.json"), live, plan.LiveSha256, Path.Combine(stage, "publish.tmp"));
+            checkpoint?.Invoke("live");
             try { DeleteOwnedStage(stage); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Migration cleanup: " + ex.Message); }
             return plan.Summary;
@@ -387,6 +400,40 @@ namespace MotionDesk.Containers
                 state.PlaceNewIconsHereByDefault, state.AccentColorArgb,
                 state.IconPx, state.TitleFontSize, state.TitleFontFamily
             });
+        }
+
+        private static void FinishCommittedStage(string live, string stage, string snapDir, string manifestPath)
+        {
+            if (!File.Exists(manifestPath)) return;
+            try
+            {
+                string lockPath = Path.Combine(Path.GetDirectoryName(live)!, "container-migration-v1.lock");
+                RejectReparsePath(lockPath);
+                using var guard = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                FinishCommittedStageLocked(live, stage, snapDir, manifestPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            { System.Diagnostics.Debug.WriteLine("Committed migration cleanup deferred: " + ex.Message); }
+        }
+
+        private static void FinishCommittedStageLocked(string live, string stage, string snapDir, string manifestPath)
+        {
+            if (!File.Exists(manifestPath)) return;
+            try
+            {
+                RequireOwnedStage(stage);
+                RejectReparsePath(manifestPath);
+                var plan = JsonSerializer.Deserialize<Manifest>(ReadLegacyRecoveryBytes(manifestPath))
+                    ?? throw new IOException("Missing migration manifest.");
+                ValidatePlan(stage, snapDir, plan);
+                if (Hash(live) != plan.LiveSha256 ||
+                    plan.Snapshots.Any(entry => !File.Exists(Path.Combine(snapDir, entry.Name)) ||
+                        Hash(Path.Combine(snapDir, entry.Name)) != entry.Sha256))
+                    return; // new layout or snapshot changed: preserve staging for review
+                DeleteOwnedStage(stage);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            { System.Diagnostics.Debug.WriteLine("Committed migration cleanup deferred: " + ex.Message); }
         }
 
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");
