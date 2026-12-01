@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-N exact SHA Windows tests and historical in-place upgrades; complete migration data coverage, legacy retirement and rollback, remaining canonical groups.",
+    "required_next": "U03-O2 exact CI installer, source/settings and layout checks, hard interruption and remaining legacy-owned files; no coexistence.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -225,20 +225,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-O1 / historical settings preservation",
-      "base": "d61411fc642fbeefc263f6b80fddd45c3bf0d640",
+      "id": "U03-O2 / resumable installer retirement and native migration preparation",
+      "base": "671f7360fe1dd0a0da4eedf2e9c5a27b729cd814",
       "changes": [
-        "Verified all six U03-M CI workflows PASS including six actual release upgrades on each VM.",
-        "Source comparison finds seven retired persisted properties; archive original raw settings before typed rewrite, preserve without reactivating removed executable features.",
-        "Add three actual settings archive/store assertions."
+        "Verified all six U03-N cumulative CI gates success.",
+        "Preserve exact historical settings archive from O1; call current-user native migration owner before retiring verified old entrypoint permanently.",
+        "Write persistent hash intent before rename; resume interrupted rename and refuse ambiguous or changed legacy files.",
+        "Extend actual released-installer Windows matrix with interrupted rename fixture and absence of retired entrypoint/marker."
       ],
       "remaining": [
-        "Exact U03-O1 CI and complete legacy profile/settings semantic mapping, abrupt interruption and owned runtime cleanup",
-        "All remaining canonical groups"
+        "Exact O1/O2 CI, comprehensive legacy settings semantic mapping and layout validation, real hard interruption at multiple boundaries, remaining owned legacy DLL/uninstaller log cleanup",
+        "All remaining canonical groups and full release gates"
       ],
-      "score_previous_points": 35.58,
+      "score_previous_points": 36,
       "score_current_points": 36,
-      "score_reason": "Credit only completed U03-M six-version in-place matrix."
+      "score_reason": "No credit for untested cleanup candidate."
     }
   },
   "feature_audit": {
@@ -2246,7 +2247,7 @@
             "aliases": "B07; X13; 100:15/16/20/92/93/99; C2",
             "weight": 3,
             "estimated_fraction": 0.67,
-            "remaining_gap_and_evidence": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain.",
+            "remaining_gap_and_evidence": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain. U03-O2 candidate preserves exact settings archive and hashes retired entrypoint; no claim of full power-loss atomicity.",
             "ownership_boundary": "G14 safety transactions; G04 display; G23 delivery."
           },
           {
@@ -2318,7 +2319,7 @@
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
             "estimated_fraction": 0.78,
-            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress. U03-M exact actual six historical upgrade matrix passed both VMs. U03-O1 candidate preserves raw historical settings bytes before rewrite, adds fixture roundtrip; actual all-setting semantic migration and permanent retirement pending.",
+            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress. U03-M exact actual six historical upgrade matrix passed both VMs. U03-O1 candidate preserves raw historical settings bytes before rewrite, adds fixture roundtrip; actual all-setting semantic migration and permanent retirement pending. U03-O2 candidate writes persistent retirement hash intent, recognizes interrupted rename, runs current-user native migration preparation and removes only verified retired entrypoint after success. New CI pending; full semantic mapping, remaining old DLLs, old uninstaller log behavior and abrupt power-loss recovery need validation.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2527,6 +2528,18 @@
             "Visualizer"
           ],
           "disposition": "Exact original settings archived, not reactivated. Application mode already normalizes to Desktop; other historical replacements require explicit migration review. Full fork options and nested runtime semantic transfer not certified."
+        },
+        "u03n": {
+          "sha": "d61411fc642fbeefc263f6b80fddd45c3bf0d640",
+          "installer_run": 46576137556,
+          "recovery_runs": [
+            46576137717,
+            46576144204
+          ],
+          "plugin_run": 46576144228,
+          "weather_run": 46576144207,
+          "sdk2_run": 46576137762,
+          "conclusion": "All six completed success; hidden-original filesystem regression and actual six-version upgrade matrix passed. Physical desktop interactions not yet certified."
         }
       },
       "execution_order": [

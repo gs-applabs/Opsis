@@ -167,6 +167,25 @@ namespace MotionDesk
                 return;
             }
 
+            if (args.Length == 1 && args[0] == "--prepare-legacy-upgrade")
+            {
+                try
+                {
+                    ApplicationConfiguration.Initialize();
+                    var monitors = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
+                    MotionDesk.Containers.NativeMigration.PrepareInstalledUpgrade(Services.AppPaths.AppDataFolder, monitors,
+                        new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) });
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex)
+                {
+                    Services.RotatingLogger.Write("Legacy upgrade preparation failed: " + ex.Message);
+                    Environment.ExitCode = 1;
+                }
+                return;
+            }
+
             string? desktopAction = null;
             if (args.Length == 3 && args[0] == "--setup-desktop-menu" && args[1] is "on" or "off")
             {

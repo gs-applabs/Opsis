@@ -165,13 +165,21 @@ jobs:
             New-Item -ItemType Directory -Force (Split-Path $dataMarker) | Out-Null
             'legacy AppData stays intact' | Set-Content -LiteralPath $dataMarker
             $dataHash = (Get-FileHash -LiteralPath $dataMarker).Hash
+            # Emulate interruption after persistent retirement intent and rename.
+            if ($tag -eq 'v2.4.6.1') {
+              $engine = $engines[0]
+              $original = Join-Path $legacy $engine.relativePath
+              [IO.File]::WriteAllText($original + '.opsis-retired.sha256', $engine.sha256)
+              Move-Item -LiteralPath $original -Destination ($original + '.opsis-retired')
+            }
             Invoke-Setup $env:OPSIS_RC_INSTALLER $legacy "$tag-03-in-place-upgrade" $true
             Assert-Registration $legacy
+            if ($tag -eq 'v2.4.6.1' -and !(Select-String -Path (Join-Path $evidence "$tag-03-in-place-upgrade.log") -Pattern 'recovered interrupted legacy retirement' -Quiet)) { throw 'Interrupted retirement was not recovered' }
             if ((Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw "Upgrade version mismatch: $tag" }
             if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe') { throw "Old executable still active: $tag" }
             foreach ($engine in $engines) {
               $retired = (Join-Path $legacy $engine.relativePath) + '.opsis-retired'
-              if (!(Test-Path -LiteralPath $retired) -or (Get-FileHash -LiteralPath $retired -Algorithm SHA256).Hash -ne $engine.sha256) { throw "Retired entrypoint bytes changed: $tag" }
+              if ((Test-Path -LiteralPath $retired) -or (Test-Path -LiteralPath ($retired + '.sha256'))) { throw "Verified retired entrypoint or intent marker remains: $tag" }
             }
             if ((Get-FileHash -LiteralPath $marker).Hash -ne $markerHash -or (Get-FileHash -LiteralPath $dataMarker).Hash -ne $dataHash) { throw "User data altered: $tag" }
             Remove-TestInstall $legacy

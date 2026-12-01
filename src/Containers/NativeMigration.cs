@@ -299,6 +299,51 @@ namespace MotionDesk.Containers
                 throw new IOException("Settings archive verification failed.");
         }
 
+        // Setup calls this as the original user. No legacy executable is
+        // launched; the same read-only migration owner prepares the native store.
+        internal static void PrepareInstalledUpgrade(string dataRoot, IReadOnlyList<MonitorInfo> monitors,
+            IEnumerable<string> desktopRoots)
+        {
+            if (System.Threading.Mutex.TryOpenExisting(@"Global\OpsisContainers_Mutex_UniqueId_v2", out var legacyMutex))
+            {
+                legacyMutex.Dispose();
+                throw new IOException("Old Containers still running.");
+            }
+            foreach (string file in new[] { "settings.json", "wallpaper.json", "deskstrip/config.json" })
+                ArchiveSettingsBeforeRewrite(dataRoot, file);
+            string legacy = Path.Combine(dataRoot, "containers");
+            var restored = RecoverLegacyHiddenOriginals(legacy, desktopRoots);
+            if (restored != null) MotionDesk.Services.RotatingLogger.Write(restored);
+            var store = new ContainersStore(Path.Combine(dataRoot, "containers-native.json"));
+            var imported = ImportIfNeeded(store, legacy, monitors);
+            if (imported != null) MotionDesk.Services.RotatingLogger.Write(imported);
+            // Do not discard the old binary if real layout files exist but
+            // the importer could not publish a native layout.
+            if (!File.Exists(store.Path))
+            {
+                string profiles = Path.Combine(legacy, "Profiles");
+                string custom = Path.Combine(dataRoot, "deskcontainers");
+                bool hasFiles = Directory.Exists(custom) && Directory.EnumerateFiles(custom, "*_config.json").Any();
+                if (Directory.Exists(profiles))
+                    foreach (var profile in Directory.EnumerateDirectories(profiles))
+                    {
+                        RejectReparsePath(profile);
+                        string layout = Path.Combine(profile, "containers.json");
+                        if (!File.Exists(layout)) continue;
+                        using var document = JsonDocument.Parse(ReadLegacyRecoveryBytes(layout));
+                        if (document.RootElement.ValueKind != JsonValueKind.Array || document.RootElement.GetArrayLength() > 0)
+                            hasFiles = true;
+                    }
+                if (hasFiles) throw new IOException("Legacy layout exists but no native layout was published; retained for review.");
+            }
+            else
+            {
+                // A successfully returned importer is not enough if the native
+                // store cannot subsequently be loaded.
+                _ = store.Load();
+            }
+        }
+
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");
         internal static bool ValidSnapshotName(string name) =>
             !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) &&

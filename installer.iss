@@ -160,15 +160,43 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 [Code]
 var
   CrawlerInstallFailed: Boolean;
-  LegacyRetiredHere, InstallCommitted: Boolean;
-  LegacyOriginal, LegacyRetired: String;
+  LegacyRetiredHere, InstallCommitted, LegacyCleanupFailed: Boolean;
+  LegacyOriginal, LegacyRetired, LegacyMarker, LegacyDigest: String;
+
+function IsExistingUnlinkedPath(Path: String): Boolean; forward;
+
+procedure FinishLegacyRetirement();
+var
+  ResultCode: Integer;
+begin
+  if not LegacyRetiredHere then Exit;
+  LegacyCleanupFailed := True;
+  if not IsExistingUnlinkedPath(LegacyRetired) or not IsExistingUnlinkedPath(LegacyMarker) then Exit;
+  if CompareText(GetSHA256OfFile(LegacyRetired), LegacyDigest) <> 0 then Exit;
+  ResultCode := -1;
+  if not ExecAsOriginalUser(ExpandConstant('{app}\Opsis.exe'), '--prepare-legacy-upgrade', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+  begin
+    Log('OPSIS upgrade: native preparation failed; retired executable and journal retained.');
+    Exit;
+  end;
+  if not IsExistingUnlinkedPath(LegacyRetired) or
+     (CompareText(GetSHA256OfFile(LegacyRetired), LegacyDigest) <> 0) then Exit;
+  if not DeleteFile(LegacyRetired) then Exit;
+  if not DeleteFile(LegacyMarker) then Log('OPSIS upgrade: retired bytes removed; marker cleanup remains.');
+  LegacyCleanupFailed := False;
+  Log('OPSIS upgrade: verified obsolete entrypoint removed after native preparation.');
+end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
   Params, MessageText: String;
 begin
-  if CurStep = ssPostInstall then InstallCommitted := True;
+  if CurStep = ssPostInstall then
+  begin
+    InstallCommitted := True;
+    FinishLegacyRetirement();
+  end;
   if (CurStep <> ssPostInstall) or not WizardIsTaskSelected('installcrawler') then Exit;
   Params := '/MODE=integrated /PLUGINROOT="' + ExpandConstant('{app}\plugins') +
     '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none';
@@ -189,6 +217,7 @@ function GetCustomSetupExitCode(): Integer;
 begin
   Result := 0;
   if CrawlerInstallFailed then Result := 10;
+  if LegacyCleanupFailed then Result := 11;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -273,22 +302,46 @@ begin
 end;
 
 function RetireLegacyEngine(const TargetDir: String; Registered: Boolean): Boolean;
+var
+  ExistingDigest: AnsiString;
 begin
   Result := False;
   LegacyOriginal := AddBackslash(TargetDir) + 'containers\OpsisContainers.exe';
   LegacyRetired := LegacyOriginal + '.opsis-retired';
-  { No root-level unknown binary, directory junction, or arbitrary path. }
+  LegacyMarker := LegacyRetired + '.sha256';
   if FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then Exit;
+  if CheckForMutexes('Global\OpsisContainers_Mutex_UniqueId_v2') then Exit;
+  { Persist intent before rename. Retry recognizes only the exact hash
+    in the registered, unlinked install location. }
+  if FileExists(LegacyRetired) then
+  begin
+    if not Registered or FileExists(LegacyOriginal) or
+       not IsExistingUnlinkedPath(LegacyRetired) or not IsExistingUnlinkedPath(LegacyMarker) then Exit;
+    if not LoadStringFromFile(LegacyMarker, ExistingDigest) then Exit;
+    LegacyDigest := String(ExistingDigest);
+    if (Length(LegacyDigest) <> 64) or
+       (CompareText(GetSHA256OfFile(LegacyRetired), LegacyDigest) <> 0) then Exit;
+    LegacyRetiredHere := True;
+    Log('OPSIS upgrade: recovered interrupted legacy retirement.');
+    Result := True;
+    Exit;
+  end;
   if not FileExists(LegacyOriginal) then
   begin
+    if FileExists(LegacyMarker) and Registered and IsExistingUnlinkedPath(LegacyMarker) then
+      DeleteFile(LegacyMarker);
     Result := True;
     Exit;
   end;
   if not Registered or not IsExistingUnlinkedPath(LegacyOriginal) then Exit;
-  if FileExists(LegacyRetired) or DirExists(LegacyRetired) then Exit;
-  if CheckForMutexes('Global\OpsisContainers_Mutex_UniqueId_v2') then Exit;
-  { Rename only the exact old entrypoint; retain its bytes and all other
-    files, never run it elevated or kill unrelated processes. }
+  if DirExists(LegacyRetired) or DirExists(LegacyMarker) then Exit;
+  LegacyDigest := GetSHA256OfFile(LegacyOriginal);
+  if FileExists(LegacyMarker) then
+  begin
+    if not IsExistingUnlinkedPath(LegacyMarker) or not LoadStringFromFile(LegacyMarker, ExistingDigest) or
+       (CompareText(String(ExistingDigest), LegacyDigest) <> 0) then Exit;
+  end
+  else if not SaveStringToFile(LegacyMarker, AnsiString(LegacyDigest), False) then Exit;
   if not RenameFile(LegacyOriginal, LegacyRetired) then Exit;
   LegacyRetiredHere := True;
   Log('OPSIS upgrade: obsolete Containers entrypoint retired; legacy data retained.');
@@ -299,10 +352,14 @@ procedure DeinitializeSetup();
 begin
   if LegacyRetiredHere and not InstallCommitted then
   begin
-    if not FileExists(LegacyOriginal) and FileExists(LegacyRetired) then
+    if not FileExists(LegacyOriginal) and IsExistingUnlinkedPath(LegacyRetired) and
+       (CompareText(GetSHA256OfFile(LegacyRetired), LegacyDigest) = 0) then
     begin
       if RenameFile(LegacyRetired, LegacyOriginal) then
-        Log('OPSIS upgrade: legacy entrypoint restored after cancelled setup.')
+      begin
+        DeleteFile(LegacyMarker);
+        Log('OPSIS upgrade: legacy entrypoint restored after cancelled setup.');
+      end
       else Log('OPSIS upgrade: retirement rollback failed; retained bytes at ' + LegacyRetired);
     end;
   end;
