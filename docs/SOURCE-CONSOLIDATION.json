@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03 installer: verify journal CI; confirm old executable ownership and prior installer from independently trusted package manifests, use exact process handles and graceful stop/revalidation across sessions, bind trusted recovery evidence to journal, implement original-user orchestration, then real legacy replacement, rollback and abrupt interruption tests. Keep legacy refusal until E2E proof; reconcile cumulative branch. Retain U03–U06.",
+    "required_next": "U03 installer: reconcile previous journal and new image evidence CI, compare pristine release image digests on both Windows VMs, pin agreed independent evidence, establish trusted registered installation identity and original-user execution, use existing Restart Manager where possible and verified handle/session revalidation for graceful quiescence. Then full transaction coordinator, verified removal and rollback with real interruption tests; preserve legacy refusal until E2E proof, reconcile cumulative branch. Retain U03–U06.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -221,28 +221,27 @@
         "existing": "Existing Inno installer and previous upgrade tests",
         "remaining": "Transactional legacy-to-3600 replacement: identify actual releases 2.4.6/2.4.6.1/2.4.6.2/2.6/2.8 and incompatible prereleases, enumerate owned old files and backup/verify settings, durable journal, quiesce shell and workers, rollback after interruption, no second installation, preserve unknown personal files, migrate and verify runtime before retirement; current 2.4.6.1 block stays until proven. Complete installer intro, addon, Help/History/MIT and real Windows validation.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Registry capture/replay fixture and installer matrix certified 46582582400. Added immutable sequential phase journal with flushed staging and no-overwrite publication, evidence digest chain and rollback milestones, plus read-only exact image path candidate inventory. Seven smoke assertions, 46582996315 pending. No actual stop, package authorization, process-handle revalidation, transaction coordination or rollback execution."
+        "latest_source_changes": "Added known rollback package digest pins for 2.4.6.1 and 2.8.0.2510, bounded locked setup verification, expected image hash/size/absence preflight, five new smoke assertions and both-VM pristine release image inventories. Prior journal CI in progress; new CI not yet visible. Expected hashes must be independently pinned from VM evidence; no destructive authority."
       }
     ],
     "latest_pass": {
-      "id": "U03 installer journal and process inventory",
-      "base": "6adf286fb2be741a80f8c23b0667e6a5fc0726e9",
-      "code": "ebba566b9f7fb5241f6af26ac278ada20ef1e1c2",
-      "test_source": "f4ee9bb366914f56f16e42eaaad5fc9c8a9d310d",
+      "id": "U03 installer rollback package and installed image evidence",
+      "base": "0055c9c5df3221bad6f9d4b6bfaf9387779fd729",
+      "code": "2ffb6352e3dffacd4952043decc4566ef30c6937",
+      "test_source": "07f189f2ab4830424ae21e1e814784b4a0a040ec",
       "changes": [
-        "Registry and scoped installer certification PASS both Windows VMs 46582582400.",
-        "Append-only phase journal: flushed pending file, no-overwrite publish, SHA256 predecessor chain, validated transition/evidence consistency and rollback intent.",
-        "Read-only process candidate inventory: exact registered path, start time, foreign or inaccessible classification; no name-only kill.",
-        "Seven smoke assertions; new CI 46582996315 queued."
+        "Pinned exact official setup SHA256 for v2.4.6.1 and v2.8.0.2510; reject unknown rollback package or changed bytes, reuse existing OpenVerified.",
+        "Read-only exact primary/legacy image size/hash/absence verification with caller-supplied independent evidence, rejects unexpected executable and path.",
+        "Five new smoke checks and both-VM independent pristine release executable inventory emission."
       ],
       "remaining": [
-        "Journal cannot authenticate all records or detect deletion of complete chain or tail; external trust and single coordinator necessary.",
-        "No package signature/ownership proof or process handle revalidation/termination; no original-user orchestration, full registry/ACL/ADS or external assets.",
-        "No actual clean legacy replacement or rollback execution; branch integration open."
+        "Both VM prior journal CI not completed at last read; new CI not yet visible.",
+        "Executable inventories not yet independently reconciled or pinned; no full payload ownership or trust grant.",
+        "No actual process termination, installer invocation, full rollback, ACL/ADS/external assets or cumulative branch integration."
       ],
-      "score_previous_points": 35.04,
+      "score_previous_points": 35.13,
       "score_current_points": 35.13,
-      "score_reason": "G23 +0.03 fraction for previous two-VM Registry certification; no credit for pending journal/process work."
+      "score_reason": "No new fully certified gate; keep score."
     }
   },
   "feature_audit": {
@@ -2322,7 +2321,7 @@
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
             "estimated_fraction": 0.59,
-            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted. Actual Windows 2022 and 2025 installer CI run 46580484296 on c4d27fb passed both jobs: fresh/reinstall/uninstall, numeric version rejection fixtures and hash-pinned real 2.8 upgrade and 2.4.6.1 preservation. Not a clean legacy replacement. Actual v2.4.6.1 uninstaller asks whether to delete all Opsis and MotionDeskStudio roaming data; never invoke unattended until safe original-user backup, explicit retention and tested recovery. RecoveryHub now has bounded two-pass byte archive (source f8ecd8f), tests aeb02e3, run 46581055129 both Windows VM jobs passed. No installer invocation, registry export, ACL/ADS, external assets or rollback yet. Verified missing-data restore added (8da154d/a18ebdb), six smoke scenarios (4e43368), run 46581522844 both Windows VMs PASS. Validates caller-selected roots, manifest/path structure, all payload hashes and conflicts before publication; only fills missing files, matching bytes are a no-op, conflicting live bytes are preserved. No automated install integration, full transaction journal, registry/ACL/ADS, rollback binary or legacy removal. Archive is not a trusted signature or OS snapshot; no elevated restore. Current-user typed Registry archive and conflict-safe missing-value replay (555e39c, 2d37952) captures 12 explicit values in 64-bit HKCU, binds SHA256 sidecar to archive manifest, checks current SID on production read and requires independently approved exact values for replay. Seven fixture assertions including sidecar corruption rejection in aabe946; CI 46582582400 both Windows VMs PASS. No installer invocation, registry tree/ACL/HKLM capture, executable authority or full journal yet. Old 2.4.6.1 uninstaller uses taskkill by image name; do not invoke unattended. Immutable phase journal and read-only process inventory added ebba566; seven smoke assertions f4ee9bb; CI 46582996315 queued. Journal requires sequential milestones, exact identity and unchanged evidence digests, rejects unpublished pending records and detects prior-step corruption; process inventory classifies exact registered image paths and captures start times. Not an authenticated journal, no protection against removal of tail or whole chain, no package ownership/signature verification, no actual process stopping or installer integration.",
+            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted. Actual Windows 2022 and 2025 installer CI run 46580484296 on c4d27fb passed both jobs: fresh/reinstall/uninstall, numeric version rejection fixtures and hash-pinned real 2.8 upgrade and 2.4.6.1 preservation. Not a clean legacy replacement. Actual v2.4.6.1 uninstaller asks whether to delete all Opsis and MotionDeskStudio roaming data; never invoke unattended until safe original-user backup, explicit retention and tested recovery. RecoveryHub now has bounded two-pass byte archive (source f8ecd8f), tests aeb02e3, run 46581055129 both Windows VM jobs passed. No installer invocation, registry export, ACL/ADS, external assets or rollback yet. Verified missing-data restore added (8da154d/a18ebdb), six smoke scenarios (4e43368), run 46581522844 both Windows VMs PASS. Validates caller-selected roots, manifest/path structure, all payload hashes and conflicts before publication; only fills missing files, matching bytes are a no-op, conflicting live bytes are preserved. No automated install integration, full transaction journal, registry/ACL/ADS, rollback binary or legacy removal. Archive is not a trusted signature or OS snapshot; no elevated restore. Current-user typed Registry archive and conflict-safe missing-value replay (555e39c, 2d37952) captures 12 explicit values in 64-bit HKCU, binds SHA256 sidecar to archive manifest, checks current SID on production read and requires independently approved exact values for replay. Seven fixture assertions including sidecar corruption rejection in aabe946; CI 46582582400 both Windows VMs PASS. No installer invocation, registry tree/ACL/HKLM capture, executable authority or full journal yet. Old 2.4.6.1 uninstaller uses taskkill by image name; do not invoke unattended. Immutable phase journal and read-only process inventory added ebba566; seven smoke assertions f4ee9bb; CI 46582996315 queued. Journal requires sequential milestones, exact identity and unchanged evidence digests, rejects unpublished pending records and detects prior-step corruption; process inventory classifies exact registered image paths and captures start times. Not an authenticated journal, no protection against removal of tail or whole chain, no package ownership/signature verification, no actual process stopping or installer integration. Added read-only independent expected image digest verification and exact version-pinned rollback setup verification (2ffb635), five regression assertions (ea51f71), real official 2.4.6.1 and 2.8.0.2510 pristine VM executable SHA256 inventory emission (07f189f). Previous journal CI 46582996315 still in progress at last inspection (Windows 2025 experience smoke PASS); new CI not yet visible. No ownership claim or process termination; independent image manifests must be reconciled between both VMs and pinned in source before any destructive use. No full installed payload ownership, original-user orchestration or rollback execution.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2500,7 +2499,11 @@
           "journal": {
             "sha": "f4ee9bb366914f56f16e42eaaad5fc9c8a9d310d",
             "run": 46582996315,
-            "status": "queued; not certified"
+            "status": "in_progress; Windows 2025 experience smoke passed, full matrix not yet certified"
+          },
+          "image_verification": {
+            "sha": "07f189f2ab4830424ae21e1e814784b4a0a040ec",
+            "status": "new workflow run not yet visible; no certification"
           }
         }
       },
