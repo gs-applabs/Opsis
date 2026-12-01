@@ -1927,6 +1927,23 @@ try
             var upgradeRegAddresses = new[] { "Expand", "Number", "Binary", "Multi", "Absent" }
                 .Select(name => new OpsisRecoveryHub.UpgradeRegistryAddress(upgradeRegPath, name)).ToArray();
             var regSnapshot = OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses);
+            var registryArchive = OpsisRecoveryHub.CreateUpgradeArchiveCore(upgradeDestination,
+                () => OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses), upgradeRoots);
+            var registryManifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradeManifest>(
+                File.ReadAllText(Path.Combine(registryArchive, "manifest.json")))!;
+            var registrySidecar = Path.Combine(registryArchive, "registry.json");
+            var registrySidecarBytes = File.ReadAllBytes(registrySidecar);
+            Check(registryManifest.RegistrySha256 ==
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(registrySidecarBytes)),
+                "upgrade archive includes verified registry sidecar");
+            File.AppendAllText(registrySidecar, "tamper");
+            var sidecarRejected = false;
+            try { OpsisRecoveryHub.RestoreUpgradeArchiveMissing(registryArchive, upgradeRoots); }
+            catch (InvalidDataException) { sidecarRejected = true; }
+            Check(sidecarRejected, "file restore rejects corrupt registry sidecar");
+            File.WriteAllBytes(registrySidecar, registrySidecarBytes);
+            OpsisRecoveryHub.RestoreUpgradeArchiveMissing(registryArchive, upgradeRoots);
+
             Check(regSnapshot.Values[0].Kind == Microsoft.Win32.RegistryValueKind.ExpandString &&
                 JsonSerializer.Deserialize<string>(regSnapshot.Values[0].Payload!) == "%TEMP%\\Opsis" &&
                 regSnapshot.Values[4].Kind == null, "registry archive preserves literal expansion and absent state");
