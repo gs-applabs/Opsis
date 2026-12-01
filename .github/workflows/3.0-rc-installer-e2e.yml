@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
@@ -70,13 +70,41 @@ jobs:
             if (!(Test-Path $exe)) { throw "Installed exe missing after $pass" }
             if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Version regression' }
           }
+          # Synthetic registry fixtures exercise rejection only, not real legacy migration.
+          if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
+            $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
+            $before = (Get-FileHash (Join-Path $target 'Opsis.exe')).Hash
+            $evidence = Join-Path $PWD 'Output/upgrade-evidence'
+            New-Item -ItemType Directory -Force $evidence | Out-Null
+            $fixtures = @(
+              @{version='2.4.5.9999'; reason='predates supported migration floor'; name='floor'},
+              @{version='3.0.0.3601'; reason='installed version is newer'; name='downgrade'},
+              @{version='3.0.0.10000'; reason='installed version is newer'; name='numeric-order'},
+              @{version='2.4.bad'; reason='malformed registered version'; name='malformed'},
+              @{version='2.4.6.'; reason='malformed registered version'; name='trailing-dot'}
+            )
+            try {
+              foreach ($f in $fixtures) {
+                Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $f.version
+                $log = Join-Path $evidence ('fixture-' + $f.name + '.log')
+                $p = Start-Process -FilePath $env:OPSIS_RC_INSTALLER -ArgumentList ($args + ' /LOG="' + $log + '"') -PassThru
+                if (!$p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "Fixture timed out: $($f.name)" }
+                if ($p.ExitCode -eq 0) { throw "Fixture incorrectly accepted: $($f.name)" }
+                if (!(Select-String -LiteralPath $log -Pattern $f.reason -SimpleMatch -Quiet)) { throw "Incorrect refusal reason: $($f.name)" }
+                if ((Get-FileHash (Join-Path $target 'Opsis.exe')).Hash -ne $before) { throw 'Installed executable changed on refusal' }
+                if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $f.version) { throw 'Registration changed on refusal' }
+              }
+            } finally {
+              Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3600'
+            }
+          }
           $uninstall = @(Get-ChildItem $target -Filter 'unins*.exe' | Select-Object -First 1)
           if ($uninstall.Count -ne 1) { throw 'Uninstaller missing' }
           $p = Start-Process $uninstall[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
           if (Test-Path (Join-Path $target 'Opsis.exe')) { throw 'Uninstall left executable' }
       - name: Actual release upgrade and protected legacy branch acceptance
-        if: github.ref_name == 'test/3600-container-recovery-gate'
+        if: github.ref_name == 'test/3600-container-recovery-gate' || github.ref_name == 'fix/3600-installer-transaction-policy'
         run: |
           $ErrorActionPreference = 'Stop'
           $evidence = Join-Path $PWD 'Output/upgrade-evidence'
