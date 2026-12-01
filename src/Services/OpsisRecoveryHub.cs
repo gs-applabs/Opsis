@@ -741,6 +741,172 @@ public static class OpsisRecoveryHub
         }
     }
 
+    // Installer migration uses a dedicated immutable step journal instead of
+    // AtomicFile.ReadAllText's settings fallback: an unpublished .tmp or older
+    // .bak must never authorize a destructive operation.
+    internal enum UpgradePhase
+    {
+        Prepared, Quiesced, BackupVerified, ReplacementIntent, ReplacementCompleted,
+        DataVerified, Completed, RollbackIntent, RolledBack
+    }
+    internal sealed record UpgradeJournalStep(int Sequence, UpgradePhase Phase, string UserSid,
+        string InstalledVersion, string TargetVersion, string InstallDirectory,
+        string? ArchiveManifestSha256, string? PreviousInstallerSha256, string? PreviousStepSha256);
+
+    private static bool ValidUpgradeDigest(string? hash) =>
+        hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
+
+    private static bool ValidUpgradeTransition(UpgradePhase from, UpgradePhase to) => (from, to) switch
+    {
+        (UpgradePhase.Prepared, UpgradePhase.Quiesced) => true,
+        (UpgradePhase.Quiesced, UpgradePhase.BackupVerified) => true,
+        (UpgradePhase.BackupVerified, UpgradePhase.ReplacementIntent) => true,
+        (UpgradePhase.ReplacementIntent, UpgradePhase.ReplacementCompleted) => true,
+        (UpgradePhase.ReplacementCompleted, UpgradePhase.DataVerified) => true,
+        (UpgradePhase.DataVerified, UpgradePhase.Completed) => true,
+        (UpgradePhase.ReplacementIntent or UpgradePhase.ReplacementCompleted or UpgradePhase.DataVerified,
+            UpgradePhase.RollbackIntent) => true,
+        (UpgradePhase.RollbackIntent, UpgradePhase.RolledBack) => true,
+        _ => false
+    };
+
+    private static void ValidateUpgradeStep(UpgradeJournalStep step, UpgradeJournalStep? previous, string? digest)
+    {
+        if (step == null || string.IsNullOrWhiteSpace(step.UserSid) || step.UserSid.Length > 184 ||
+            !Version.TryParse(step.InstalledVersion, out var oldVersion) ||
+            !Version.TryParse(step.TargetVersion, out var targetVersion) ||
+            oldVersion < new Version(2, 4, 6) || targetVersion < oldVersion ||
+            string.IsNullOrWhiteSpace(step.InstallDirectory) || !Path.IsPathFullyQualified(step.InstallDirectory) ||
+            !string.Equals(Path.GetFullPath(step.InstallDirectory), step.InstallDirectory, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Invalid upgrade journal identity.");
+        if (previous == null)
+        {
+            if (step.Sequence != 0 || step.Phase != UpgradePhase.Prepared ||
+                step.PreviousStepSha256 != null || step.ArchiveManifestSha256 != null ||
+                step.PreviousInstallerSha256 != null)
+                throw new InvalidDataException("Invalid initial upgrade journal step.");
+            return;
+        }
+        if (step.Sequence != previous.Sequence + 1 || !ValidUpgradeTransition(previous.Phase, step.Phase) ||
+            step.UserSid != previous.UserSid || step.InstalledVersion != previous.InstalledVersion ||
+            step.TargetVersion != previous.TargetVersion || step.InstallDirectory != previous.InstallDirectory ||
+            step.PreviousStepSha256 != digest)
+            throw new InvalidDataException("Invalid upgrade journal transition or chain.");
+        if (step.Phase == UpgradePhase.Quiesced)
+        {
+            if (step.ArchiveManifestSha256 != null || step.PreviousInstallerSha256 != null)
+                throw new InvalidDataException("Unexpected premature upgrade evidence.");
+        }
+        else if (!ValidUpgradeDigest(step.ArchiveManifestSha256) || !ValidUpgradeDigest(step.PreviousInstallerSha256) ||
+                 (previous.ArchiveManifestSha256 != null && previous.ArchiveManifestSha256 != step.ArchiveManifestSha256) ||
+                 (previous.PreviousInstallerSha256 != null && previous.PreviousInstallerSha256 != step.PreviousInstallerSha256))
+            throw new InvalidDataException("Upgrade evidence missing or changed.");
+    }
+
+    private static (UpgradeJournalStep? Step, string? Digest) ReadUpgradeJournalCore(string directory)
+    {
+        RejectUpgradeLinks(directory);
+        if (!Directory.Exists(directory)) return (null, null);
+        // Pending files are not committed authority, even when valid JSON.
+        var files = Directory.EnumerateFiles(directory, "*.json").Take(17)
+            .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        if (files.Length > 16) throw new InvalidDataException("Too many upgrade journal records.");
+        UpgradeJournalStep? previous = null;
+        string? digest = null;
+        foreach (var file in files)
+        {
+            if (Path.GetFileName(file) != $"step-{(previous?.Sequence ?? -1) + 1:D3}.json")
+                throw new InvalidDataException("Missing or unexpected upgrade journal step.");
+            RejectUpgradeLinks(file);
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is <= 0 or > 16 * 1024) throw new InvalidDataException("Invalid journal record size.");
+            var step = JsonSerializer.Deserialize<UpgradeJournalStep>(stream)
+                ?? throw new InvalidDataException("Invalid upgrade journal record.");
+            ValidateUpgradeStep(step, previous, digest);
+            stream.Position = 0;
+            digest = Convert.ToHexString(SHA256.HashData(stream));
+            previous = step;
+        }
+        return (previous, digest);
+    }
+
+    internal static UpgradeJournalStep? ReadUpgradeJournal(string directory)
+    {
+        lock (Sync) return ReadUpgradeJournalCore(Path.GetFullPath(directory)).Step;
+    }
+
+    // Only records observations/intents; no executable or deletion authority.
+    // Caller must independently verify package ownership, current identity and
+    // archive data before recording each milestone. Single coordinator required.
+    internal static UpgradeJournalStep AppendUpgradeJournal(string directory, UpgradeJournalStep proposed)
+    {
+        lock (Sync)
+        {
+            directory = Path.GetFullPath(directory);
+            RejectUpgradeLinks(directory);
+            Directory.CreateDirectory(directory);
+            RejectUpgradeLinks(directory);
+            var (previous, digest) = ReadUpgradeJournalCore(directory);
+            var step = proposed with { PreviousStepSha256 = digest };
+            ValidateUpgradeStep(step, previous, digest);
+            string final = Path.Combine(directory, $"step-{step.Sequence:D3}.json");
+            string staging = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".pending");
+            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            { JsonSerializer.Serialize(stream, step); stream.Flush(flushToDisk: true); }
+            RejectUpgradeLinks(final);
+            File.Move(staging, final, overwrite: false);
+            return step;
+        }
+    }
+
+    // Non-destructive process inventory: names only select candidates. Exact
+    // registered install path and readable start time identify a candidate.
+    // A foreign/unknown instance blocks quiescence rather than being killed.
+    internal sealed record UpgradeProcess(int Id, string Name, string? Image, long? StartedUtcTicks, bool Owned);
+    internal static bool IsUpgradeProcessPath(string registeredDirectory, string? image)
+    {
+        if (string.IsNullOrWhiteSpace(image) || !Path.IsPathFullyQualified(image)) return false;
+        string root = Path.GetFullPath(registeredDirectory);
+        string actual = Path.GetFullPath(image);
+        return new[] { "Opsis.exe", "OpsisContainers.exe", Path.Combine("containers", "OpsisContainers.exe") }
+            .Any(name => string.Equals(Path.Combine(root, name), actual, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static UpgradeProcess[] InspectUpgradeProcesses(string registeredDirectory)
+    {
+        registeredDirectory = Path.GetFullPath(registeredDirectory);
+        RejectUpgradeLinks(registeredDirectory);
+        var results = new List<UpgradeProcess>();
+        foreach (string name in new[] { "Opsis", "OpsisContainers" })
+        {
+            foreach (var process in Process.GetProcessesByName(name))
+            {
+                using (process)
+                {
+                    string? image = null;
+                    long? started = null;
+                    bool owned = false;
+                    try
+                    {
+                        if (process.HasExited) continue;
+                        image = process.MainModule?.FileName;
+                        started = process.StartTime.ToUniversalTime().Ticks;
+                        if (image != null && IsUpgradeProcessPath(registeredDirectory, image))
+                        {
+                            RejectUpgradeLinks(image);
+                            owned = File.Exists(image);
+                        }
+                    }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or
+                        IOException or UnauthorizedAccessException or NotSupportedException)
+                    { owned = false; }
+                    results.Add(new(process.Id, name, image, started, owned));
+                }
+            }
+        }
+        return results.ToArray();
+    }
+
     private static readonly string[] MonitoredNames =
     {
         "explorer.exe", "shell32.dll", "twinui.pcshell.dll",
