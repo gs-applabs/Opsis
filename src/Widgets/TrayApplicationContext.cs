@@ -441,7 +441,7 @@ namespace MotionDesk.Widgets
             // The tray owns startup restoration and desktop shortcuts. The management
             // window and its Dashboard are constructed only when explicitly opened.
             WorkspaceProfileService.ExitSaveDone = false;
-            WorkspaceProfileService.RestoreStartupSession(reducedStartup);
+            WorkspaceProfileService.RestoreStartupSession(reducedStartup, reviewRequired || WindowsUpdateGuard.RuntimeHold);
             if (!safeMode && !reviewRequired && !reducedStartup) MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
             if (!safeMode && !reviewRequired)
             {
@@ -643,6 +643,7 @@ namespace MotionDesk.Widgets
             Hold(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
             Hold(() => MotionDesk.Appearance.AppearanceService.Instance.Stop(), "appearance");
             Hold(PluginHost.Instance.SuspendForCompatibility, "plugins");
+            Hold(MotionDesk.UI.OpsisCustomWidgetWindow.ReconcileSession, "custom widgets");
             RotatingLogger.Write("Windows update isolation applied. Preferences preserved; restart after explicit approval.");
         }
 

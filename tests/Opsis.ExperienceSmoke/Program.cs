@@ -286,6 +286,12 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(WorkspaceProfileService.MayResumeDeferredWidgets(true, true, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(false, true, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, false, false, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, true, true, false) &&
+        !WorkspaceProfileService.MayResumeDeferredWidgets(true, true, false, true),
+        "U03-L deferred startup widget restore requires explicit admission and never overrides a user-claimed layout");
     Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
         !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
         WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
