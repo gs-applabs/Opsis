@@ -111,8 +111,12 @@ hindi.StartupGroup=स्टार्टअप सेटिंग्स:
 
 greek.DesktopMenuTask=Εμφάνιση του Opsis στο δεξί κλικ της επιφάνειας εργασίας
 english.DesktopMenuTask=Show Opsis in the desktop right-click menu
-english.LegacyFolder=This folder contains the earlier Opsis branch (Opsis.exe). Select a separate folder for this installation.
-greek.LegacyFolder=Αυτός ο φάκελος περιέχει το παλιό branch του Opsis (Opsis.exe). Επιλέξτε ξεχωριστό φάκελο για αυτή την εγκατάσταση.
+english.LegacyFolder=An unregistered Opsis installation was found. Setup cannot establish ownership. No second installation or automatic deletion is permitted.
+greek.LegacyFolder=Βρέθηκε μη καταχωρισμένη εγκατάσταση Opsis. Δεν μπορεί να επαληθευτεί η προέλευσή της. Δεν επιτρέπεται δεύτερη εγκατάσταση ή αυτόματη διαγραφή.
+english.UnsupportedUpgrade=Automatic upgrade requires a verified Opsis version 2.4.6 or newer. The existing installation has not been changed.
+greek.UnsupportedUpgrade=Η αυτόματη αναβάθμιση απαιτεί επαληθευμένη έκδοση Opsis 2.4.6 ή νεότερη. Η υπάρχουσα εγκατάσταση δεν τροποποιήθηκε.
+english.DowngradeBlocked=A newer version of Opsis is installed. Automatic downgrade is not supported.
+greek.DowngradeBlocked=Είναι εγκατεστημένη νεότερη έκδοση του Opsis. Δεν υποστηρίζεται αυτόματη υποβάθμιση.
 english.InstallLocationConflict=An Opsis installation is registered at a different or unknown location. A second installation with the same product identity is blocked to protect its uninstall record.
 greek.InstallLocationConflict=Υπάρχει καταχωρισμένη εγκατάσταση Opsis σε διαφορετικό ή άγνωστο φάκελο. Δεν επιτρέπεται δεύτερη εγκατάσταση με την ίδια ταυτότητα προϊόντος.
 english.LegacyEngineConflict=The selected folder contains an obsolete Containers executable, or the registered installation is the protected 2.4.6.1 branch. Preserve its data and use a verified migration before proceeding.
@@ -233,10 +237,61 @@ begin
     Result := DepsDownloadSelected();
 end;
 
+{ Compare numeric 3/4-component Windows file versions; reject malformed
+  registry data instead of treating it as an older installation. }
+function ParseUpgradeVersion(Value: String; var A, B, C, D: Integer): Boolean;
+var
+  I, J, Part, N, Count: Integer;
+  Token: String;
+begin
+  Result := False;
+  A := 0; B := 0; C := 0; D := 0;
+  if (Length(Value) = 0) or (Length(Value) > 23) then Exit;
+  Count := 0;
+  J := 1;
+  for I := 1 to Length(Value) + 1 do
+  begin
+    if I <= Length(Value) then
+      if Value[I] <> '.' then Continue;
+    Token := Copy(Value, J, I - J);
+    if (Length(Token) = 0) or (Length(Token) > 5) then Exit;
+    for N := 1 to Length(Token) do
+      if (Token[N] < '0') or (Token[N] > '9') then Exit;
+    Part := StrToIntDef(Token, -1);
+    if (Part < 0) or (Part > 65535) then Exit;
+    Count := Count + 1;
+    case Count of
+      1: A := Part;
+      2: B := Part;
+      3: C := Part;
+      4: D := Part;
+      else Exit;
+    end;
+    J := I + 1;
+  end;
+  Result := (Count = 3) or (Count = 4);
+end;
+
+function CompareUpgradeVersion(Left, Right: String; var Order: Integer): Boolean;
+var
+  A, B, C, D, E, F, G, H: Integer;
+begin
+  Result := False;
+  Order := 0;
+  if not ParseUpgradeVersion(Left, A, B, C, D) then Exit;
+  if not ParseUpgradeVersion(Right, E, F, G, H) then Exit;
+  if A <> E then Order := A - E
+  else if B <> F then Order := B - F
+  else if C <> G then Order := C - G
+  else Order := D - H;
+  Result := True;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   PreviousVersion, RegisteredDir, TargetDir, UninstallKey: String;
   Registered: Boolean;
+  VersionOrder: Integer;
 begin
   Result := '';
   TargetDir := ExpandConstant('{app}');
@@ -252,6 +307,29 @@ begin
     begin
       Log('OPSIS upgrade blocked: registered location/version unavailable.');
       Result := CustomMessage('InstallLocationConflict');
+      Exit;
+    end;
+    if not CompareUpgradeVersion(PreviousVersion, '2.4.6', VersionOrder) then
+    begin
+      Log('OPSIS upgrade blocked: malformed registered version.');
+      Result := CustomMessage('UnsupportedUpgrade');
+      Exit;
+    end;
+    if VersionOrder < 0 then
+    begin
+      Log('OPSIS upgrade blocked: version predates supported migration floor.');
+      Result := CustomMessage('UnsupportedUpgrade');
+      Exit;
+    end;
+    if not CompareUpgradeVersion(PreviousVersion, '{#MyAppVersion}', VersionOrder) then
+    begin
+      Result := CustomMessage('UnsupportedUpgrade');
+      Exit;
+    end;
+    if VersionOrder > 0 then
+    begin
+      Log('OPSIS upgrade blocked: installed version is newer.');
+      Result := CustomMessage('DowngradeBlocked');
       Exit;
     end;
     if CompareText(AddBackslash(ExpandFileName(RegisteredDir)), AddBackslash(ExpandFileName(TargetDir))) <> 0 then
