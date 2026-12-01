@@ -707,6 +707,42 @@ try
         MotionDesk.Containers.NativeMigration.Hash(forkFile) == forkHash &&
         MotionDesk.Containers.NativeMigration.Hash(Path.Combine(dualCustom,"fixture_config.json")) == customHash,
         "Coexisting custom and fork data keep the fork active and custom layout as a separate snapshot");
+    var legacyRecoveryRoot = Path.Combine(migrationDir, "hidden-legacy");
+    var legacyRecoveryFork = Path.Combine(legacyRecoveryRoot, "containers");
+    var legacyRecoveryProfile = Path.Combine(legacyRecoveryFork, "Profiles", "Default");
+    var legacyRecoveryDesktop = Path.Combine(legacyRecoveryRoot, "desktop");
+    var legacyRecoveryShortcuts = Path.Combine(legacyRecoveryProfile, "Shortcuts");
+    Directory.CreateDirectory(legacyRecoveryShortcuts); Directory.CreateDirectory(legacyRecoveryDesktop);
+    var legacyOriginal = Path.Combine(legacyRecoveryDesktop, "original.txt");
+    var legacyOutside = Path.Combine(legacyRecoveryRoot, "outside.txt");
+    var legacyLink = Path.Combine(legacyRecoveryShortcuts, "original.lnk");
+    var legacyOtherLink = Path.Combine(legacyRecoveryShortcuts, "outside.lnk");
+    File.WriteAllText(legacyOriginal, "original bytes"); File.WriteAllText(legacyOutside, "outside bytes");
+    File.WriteAllText(legacyLink, "legacy reference"); File.WriteAllText(legacyOtherLink, "legacy reference");
+    File.SetAttributes(legacyOriginal, FileAttributes.Hidden | FileAttributes.Archive);
+    File.SetAttributes(legacyOutside, FileAttributes.Hidden);
+    var legacyJournal = Path.Combine(legacyRecoveryProfile, "hidden_originals.json");
+    File.WriteAllText(legacyJournal, JsonSerializer.Serialize(new Dictionary<string, string> {
+        [legacyLink] = legacyOriginal, [legacyOtherLink] = legacyOutside }));
+    var legacyJournalHash = MotionDesk.Containers.NativeMigration.Hash(legacyJournal);
+    var legacyRecoveryReport = MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop });
+    Check(legacyRecoveryReport != null && legacyRecoveryReport.Contains("1 restored, 1 skipped") &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) == 0 &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Archive) != 0 &&
+        (File.GetAttributes(legacyOutside) & FileAttributes.Hidden) != 0 &&
+        MotionDesk.Containers.NativeMigration.Hash(legacyJournal) == legacyJournalHash,
+        "U03-N legacy desktop original recovery restores only eligible desktop attribute and preserves source map");
+    File.SetAttributes(legacyOriginal, File.GetAttributes(legacyOriginal) | FileAttributes.Hidden);
+    Check(MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop }) == null &&
+        (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) != 0,
+        "U03-N completed legacy recovery cannot unhide a later user change");
+    File.WriteAllText(legacyJournal, "{}");
+    bool legacyChangedRefused = false;
+    try { MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRecoveryFork, new[] { legacyRecoveryDesktop }); }
+    catch (IOException) { legacyChangedRefused = true; }
+    Check(legacyChangedRefused && (File.GetAttributes(legacyOriginal) & FileAttributes.Hidden) != 0,
+        "U03-N changed legacy journal after receipt requires review");
+    File.SetAttributes(legacyOriginal, FileAttributes.Normal); File.SetAttributes(legacyOutside, FileAttributes.Normal);
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
     var uniqueIcons = MotionDesk.Widgets.DesktopIconVisibilityEngine.UniqueIconNames(new[] { iconEntries[0], iconEntries[2] }, iconEntries);

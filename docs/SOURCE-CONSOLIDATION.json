@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03-M: verify expanded actual historical upgrade matrix; preserve one installation, restore hidden desktop originals and migrate layouts/settings without deleting legacy data; continue all remaining groups.",
+    "required_next": "U03-N exact SHA Windows tests and historical in-place upgrades; complete migration data coverage, legacy retirement and rollback, remaining canonical groups.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -225,21 +225,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-M / user-corrected single installation upgrade policy",
-      "base": "225a4db87326b6ee88d52880121ae15a5b9ac612",
+      "id": "U03-N / current-user legacy hidden originals recovery",
+      "base": "9ff0f91531c79ac2e299b0ac2c2c11f922e36482",
       "changes": [
-        "Remove active side-by-side requirement; use same registered AppId and exact folder.",
-        "Allow supported versions from 2.4.6 through candidate version; refuse unrelated directories, unknown versions and unsafe legacy path.",
-        "Retire exact legacy entrypoint by reversible rename; no elevated old executable invocation or broad deletion; normal setup cancellation attempts restore.",
-        "Expand existing Windows VM workflow to five additional hash-pinned released baseline installers and preserve user file/AppData sentinels."
+        "Verified U03-L six CI workflows success; U03-M still pending.",
+        "Read active fork profile journal with bounded JSON, direct desktop target scope, existing profile reference, duplicate rejection and reparse protection.",
+        "Clear only legacy Hidden bit, preserve other attributes and source journal, persist completed receipt; refuse changed journal after receipt.",
+        "Prevent native host ownership while old mutex exists; three filesystem regression assertions."
       ],
       "remaining": [
-        "Exact Windows CI results for new policy; old hidden-original journal restoration and real legacy layout/settings migration; power-loss rollback and final cleanup",
-        "Other canonical G01-G23 groups and release gates"
+        "Exact SHA Windows and expanded actual release upgrade acceptance; old journal skipped entries, stale reference/identity and crash-before-receipt review; actual user data/settings migration",
+        "All remaining canonical groups; no side-by-side requirement"
       ],
       "score_previous_points": 35.52,
-      "score_current_points": 35.52,
-      "score_reason": "No credit for changed acceptance scope or untested historical upgrades."
+      "score_current_points": 35.58,
+      "score_reason": "Credit only U03-L targeted cumulative CI; no credit for untested U03-M/N upgrades."
     }
   },
   "feature_audit": {
@@ -2133,7 +2133,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 35.52,
+        "weighted_points": 35.58,
         "maximum": 52,
         "estimated_percent": 68,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2190,8 +2190,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.85,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status. U03-K checks desktop control pipe action admission both before dispatch and on the UI thread; preserves native container commands and blocks suspended wallpaper mutations without new pipe or settings. Exact retest pending. U03-K scoped recovery gates PASS. U03-L candidate restores only deferred built-in widget layout on explicit admission (never the full workspace), respects user-claimed layout, preserves Last Session after failed/held restore, and reconciles custom widgets on compatibility hold. Physical resource census and exact retest remain.",
+            "estimated_fraction": 0.88,
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status. U03-K checks desktop control pipe action admission both before dispatch and on the UI thread; preserves native container commands and blocks suspended wallpaper mutations without new pipe or settings. Exact retest pending. U03-K scoped recovery gates PASS. U03-L candidate restores only deferred built-in widget layout on explicit admission (never the full workspace), respects user-claimed layout, preserves Last Session after failed/held restore, and reconciles custom widgets on compatibility hold. Physical resource census and exact retest remain. U03-L cumulative CI PASS; deferred widget restoration admission tested by smoke, actual interactive resource census still open.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2199,7 +2199,7 @@
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
             "estimated_fraction": 0.97,
-            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain.",
+            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain. U03-N candidate reads the old fork active profile hidden_originals.json before native host start, restores eligible direct desktop items only (existing profile reference, no reparse/system/outside path), retains the old journal and records a durable receipt to avoid repeating on later user changes. Old mutex blocks ownership transfer. Changed journal after receipt requires manual review. Incomplete recovery before receipt, stale/invalid references and real desktop interaction remain open; no broad deletion.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2319,7 +2319,7 @@
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
             "estimated_fraction": 0.66,
-            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain.",
+            "remaining_gap_and_evidence": "U03-K actual two-VM clean/install/reinstall/uninstall/2.8.0.2510 upgrade and refusal of conflicting folders passed. User supersedes old 2.4.6.1 protection/side-by-side requirement: a single registered installation must upgrade in place from 2.4.6 onward. U03-M candidate enables version-bounded upgrade and reversible retirement of exact old entrypoint, preserves legacy bytes and user data, rejects running old mutex/linked paths and conflicting folders. Actual 2.4.6, 2.4.6.1, 2.4.6.2, 2.6.0, 2.8.0.2511 tests pending; full legacy hidden-original recovery, crash rollback, settings migration, assets/add-on, sibling E2E and final acceptance remain. U03-N adds current-user legacy hidden attribute restoration in existing host startup, before native migration; actual expanded in-place upgrade matrix still in progress.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2485,6 +2485,18 @@
           "date": "2026-12-01",
           "requirement": "No coexistence; direct upgrades from 2.4.6 onward",
           "supersedes": "Previous 2.4.6.1 preservation/side-by-side acceptance target. Historical evidence retained, not an active requirement."
+        },
+        "u03l": {
+          "sha": "225a4db87326b6ee88d52880121ae15a5b9ac612",
+          "recovery_runs": [
+            46574875732,
+            46574882434
+          ],
+          "plugin_run": 46574882449,
+          "weather_run": 46574882426,
+          "sdk2_run": 46574875726,
+          "installer_run": 46574875839,
+          "conclusion": "All six completed success; old installer protection policy superseded by user requirement U03-M, not evidence for actual 2.4.6 upgrades."
         }
       },
       "execution_order": [

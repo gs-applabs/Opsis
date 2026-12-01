@@ -161,6 +161,111 @@ namespace MotionDesk.Containers
             return plan.Summary;
         }
 
+        // The 2.4.6-era fork used FILE_ATTRIBUTE_HIDDEN, unlike the native
+        // engine's position journal. Read its active profile only, never
+        // execute the old binary or modify the original legacy map.
+        internal static string? RecoverLegacyHiddenOriginals(string legacyRoot, IEnumerable<string> desktopRoots)
+        {
+            string root = Path.GetFullPath(legacyRoot);
+            if (!Directory.Exists(root)) return null;
+            RejectReparsePath(root);
+            string profiles = Path.Combine(root, "Profiles");
+            if (!Directory.Exists(profiles)) return null;
+            RejectReparsePath(profiles);
+            string active = "Default";
+            string options = Path.Combine(root, "ProfileOptions.json");
+            if (File.Exists(options))
+            {
+                using var settings = JsonDocument.Parse(ReadLegacyRecoveryBytes(options));
+                if (settings.RootElement.ValueKind != JsonValueKind.Object)
+                    throw new IOException("Invalid legacy profile options.");
+                var activeFields = settings.RootElement.EnumerateObject().Where(p => p.NameEquals("ActiveProfile")).ToArray();
+                if (activeFields.Length > 1) throw new IOException("Ambiguous active legacy profile.");
+                if (activeFields.Length == 1)
+                    active = activeFields[0].Value.ValueKind == JsonValueKind.String
+                        ? activeFields[0].Value.GetString() ?? "" : "";
+            }
+            if (string.IsNullOrWhiteSpace(active) || active != Path.GetFileName(active) ||
+                active.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || active is "." or ".." ||
+                active.EndsWith('.') || active.EndsWith(' '))
+                throw new IOException("Invalid active legacy profile name.");
+            string profile = Path.Combine(profiles, active);
+            string journal = Path.Combine(profile, "hidden_originals.json");
+            if (!File.Exists(journal)) return null;
+            byte[] data = ReadLegacyRecoveryBytes(journal);
+            string digest = Convert.ToHexString(SHA256.HashData(data));
+            string receipt = Path.Combine(Path.GetDirectoryName(root)!, "legacy-hidden-originals-v1.receipt");
+            RejectReparsePath(receipt);
+            // A completed migration must never unhide a user's later changes.
+            if (File.Exists(receipt))
+            {
+                string recorded = System.Text.Encoding.UTF8.GetString(ReadLegacyRecoveryBytes(receipt));
+                if (recorded == active + "\n" + digest) return null;
+                throw new IOException("Legacy hidden-original journal changed after recovery; manual review required.");
+            }
+            var desktops = desktopRoots.Where(p => !string.IsNullOrWhiteSpace(p) && Path.IsPathFullyQualified(p))
+                .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            using var document = JsonDocument.Parse(data);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new IOException("Invalid legacy hidden-original journal.");
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int skipped = 0, count = 0;
+            foreach (var item in document.RootElement.EnumerateObject())
+            {
+                if (++count > 10000 || !keys.Add(item.Name))
+                    throw new IOException("Oversized or ambiguous legacy hidden-original journal.");
+                if (item.Value.ValueKind != JsonValueKind.String ||
+                    !Path.IsPathFullyQualified(item.Name) ||
+                    item.Value.GetString() is not string original || !Path.IsPathFullyQualified(original))
+                { skipped++; continue; }
+                string shortcut = Path.GetFullPath(item.Name);
+                string target = Path.GetFullPath(original);
+                string relative = Path.GetRelativePath(profile, shortcut);
+                if (Path.IsPathRooted(relative) || relative == "." || relative == ".." ||
+                    relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                    !File.Exists(shortcut) || !desktops.Contains(Path.GetDirectoryName(target) ?? ""))
+                { skipped++; continue; }
+                RejectReparsePath(shortcut);
+                RejectReparsePath(target);
+                targets.Add(target);
+            }
+            // Validate the complete journal before changing any attributes.
+            // Keep the original journal and write a separate durable receipt
+            // only after all eligible items have been processed.
+            int restored = 0;
+            foreach (string target in targets)
+            {
+                RejectReparsePath(target);
+                if (!File.Exists(target) && !Directory.Exists(target)) { skipped++; continue; }
+                var attributes = File.GetAttributes(target);
+                if ((attributes & (FileAttributes.System | FileAttributes.ReparsePoint)) != 0)
+                { skipped++; continue; }
+                if ((attributes & FileAttributes.Hidden) == 0) continue;
+                File.SetAttributes(target, attributes & ~FileAttributes.Hidden);
+                if ((File.GetAttributes(target) & FileAttributes.Hidden) != 0)
+                    throw new IOException("Legacy desktop original could not be restored.");
+                restored++;
+            }
+            WriteDurable(receipt, System.Text.Encoding.UTF8.GetBytes(active + "\n" + digest));
+            return $"legacy hidden originals: {restored} restored, {skipped} skipped; source journal retained";
+        }
+
+        private static byte[] ReadLegacyRecoveryBytes(string path)
+        {
+            RejectReparsePath(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is < 1 or > 8 * 1024 * 1024)
+                throw new IOException("Legacy recovery file exceeds permitted size.");
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            if (stream.ReadByte() != -1) throw new IOException("Legacy recovery file changed during read.");
+            // Newtonsoft's old File.ReadAllText accepted UTF-8 BOM.
+            return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+                ? bytes[3..] : bytes;
+        }
+
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");
         internal static bool ValidSnapshotName(string name) =>
             !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) &&

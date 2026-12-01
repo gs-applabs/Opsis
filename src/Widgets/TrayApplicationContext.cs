@@ -477,7 +477,19 @@ namespace MotionDesk.Widgets
                 try
                 {
                     var mons = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
-                    var note = MotionDesk.Containers.NativeMigration.ImportIfNeeded(nativeStore, Path.Combine(AppPaths.AppDataFolder, "containers"), mons);
+                    string legacyRoot = Path.Combine(AppPaths.AppDataFolder, "containers");
+                    // The retired fork must not be writing its layout or hidden
+                    // attribute journal while the native host takes ownership.
+                    if (System.Threading.Mutex.TryOpenExisting(@"Global\OpsisContainers_Mutex_UniqueId_v2", out var legacyMutex))
+                    {
+                        legacyMutex.Dispose();
+                        throw new IOException("Close the old Containers process before migration.");
+                    }
+                    var restored = MotionDesk.Containers.NativeMigration.RecoverLegacyHiddenOriginals(legacyRoot,
+                        new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) });
+                    if (restored != null) RotatingLogger.Write(restored);
+                    var note = MotionDesk.Containers.NativeMigration.ImportIfNeeded(nativeStore, legacyRoot, mons);
                     if (note != null) RotatingLogger.Write(note);
                 }
                 catch (Exception ex)
