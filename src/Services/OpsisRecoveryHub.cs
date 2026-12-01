@@ -196,6 +196,145 @@ public static class OpsisRecoveryHub
         }
     }
 
+    // Pre-upgrade archive is intentionally separate from the small settings
+    // restore format: it includes opaque files and empty folders, and is never
+    // interpreted as permission to execute a binary or delete a source.
+    internal sealed record UpgradeRoot(string Name, string Source);
+    internal sealed record UpgradeEntry(string Root, string RelativePath, bool Directory, long Bytes, string? Sha256);
+    internal sealed record UpgradeManifest(int Schema, DateTime CreatedUtc, UpgradeRoot[] Roots, UpgradeEntry[] Entries);
+    private const int UpgradeEntryLimit = 20000;
+    private const long UpgradeByteLimit = 4L * 1024 * 1024 * 1024;
+
+    internal static string CreateUserUpgradeArchive()
+    {
+        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(roaming) || string.IsNullOrWhiteSpace(local))
+            throw new IOException("User profile paths unavailable.");
+        // Do not access AppPaths.AppDataFolder here: its lazy migration can move
+        // an old directory before the backup is made.
+        return CreateUpgradeArchive(Path.Combine(local, "OpsisUpgradeRecovery"),
+            new UpgradeRoot("roaming-opsis", Path.Combine(roaming, "Opsis")),
+            new UpgradeRoot("roaming-motiondesk", Path.Combine(roaming, "MotionDeskStudio")),
+            new UpgradeRoot("roaming-studio", Path.Combine(roaming, "Opsis Studio")),
+            new UpgradeRoot("local-opsis", Path.Combine(local, "Opsis")));
+    }
+
+    private static FileAttributes? UpgradeAttributes(string path)
+    {
+        try { return File.GetAttributes(path); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    private static void RejectUpgradeLinks(string path)
+    {
+        for (string? p = Path.GetFullPath(path); p != null; p = Path.GetDirectoryName(p))
+            if (UpgradeAttributes(p) is FileAttributes a && (a & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Upgrade archive refuses linked paths.");
+    }
+
+    private static bool UpgradeContains(string parent, string child)
+    {
+        var relative = Path.GetRelativePath(parent, child);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    // Only call as the original user, after stopping all writers. This is a
+    // bounded, verified byte archive, not an OS snapshot or a transaction lock.
+    // Failed preparation deliberately leaves a .pending folder for inspection;
+    // a final directory is published only after both passes agree.
+    internal static string CreateUpgradeArchive(string destinationRoot, params UpgradeRoot[] roots)
+    {
+        lock (Sync)
+        {
+            destinationRoot = Path.GetFullPath(destinationRoot);
+            if (roots.Length is < 1 or > 16) throw new ArgumentException("Invalid upgrade roots.");
+            roots = roots.Select(r => new UpgradeRoot(r.Name, Path.GetFullPath(r.Source))).ToArray();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var root in roots)
+            {
+                if (root.Name.Length is < 1 or > 48 || !root.Name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ||
+                    !names.Add(root.Name) || UpgradeContains(root.Source, destinationRoot) ||
+                    UpgradeContains(destinationRoot, root.Source))
+                    throw new ArgumentException("Invalid or overlapping upgrade roots.");
+                RejectUpgradeLinks(root.Source);
+                if (roots.Any(other => !ReferenceEquals(other, root) &&
+                    UpgradeContains(root.Source, other.Source)))
+                    throw new ArgumentException("Overlapping source roots.");
+            }
+            RejectUpgradeLinks(destinationRoot);
+            Directory.CreateDirectory(destinationRoot);
+            RejectUpgradeLinks(destinationRoot);
+            var id = DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N");
+            var staging = Path.Combine(destinationRoot, id + ".pending");
+            var final = Path.Combine(destinationRoot, id);
+            Directory.CreateDirectory(staging);
+            RejectUpgradeLinks(staging);
+
+            List<UpgradeEntry> Scan(bool copy)
+            {
+                var entries = new List<UpgradeEntry>();
+                long total = 0;
+                void Walk(UpgradeRoot root, string source, string relative, int depth)
+                {
+                    if (depth > 64 || entries.Count >= UpgradeEntryLimit)
+                        throw new InvalidDataException("Upgrade archive entry quota exceeded.");
+                    RejectUpgradeLinks(source);
+                    var attr = UpgradeAttributes(source) ?? throw new IOException("Upgrade source disappeared.");
+                    var target = Path.Combine(staging, "files", root.Name, relative);
+                    if ((attr & FileAttributes.Directory) != 0)
+                    {
+                        entries.Add(new UpgradeEntry(root.Name, relative, true, 0, null));
+                        if (copy) { RejectUpgradeLinks(target); Directory.CreateDirectory(target); }
+                        foreach (var child in Directory.EnumerateFileSystemEntries(source).OrderBy(p => p, StringComparer.Ordinal))
+                            Walk(root, child, Path.Combine(relative, Path.GetFileName(child)), depth + 1);
+                        return;
+                    }
+                    using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    long bytes = input.Length;
+                    if (bytes < 0 || bytes > UpgradeByteLimit - total)
+                        throw new InvalidDataException("Upgrade archive byte quota exceeded.");
+                    total += bytes;
+                    var hash = Convert.ToHexString(SHA256.HashData(input));
+                    if (copy)
+                    {
+                        input.Position = 0;
+                        RejectUpgradeLinks(target);
+                        using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        { input.CopyTo(output); output.Flush(flushToDisk: true); }
+                    }
+                    RejectUpgradeLinks(target);
+                    if (new FileInfo(target).Length != bytes ||
+                        !string.Equals(Sha(target), hash, StringComparison.Ordinal))
+                        throw new InvalidDataException("Upgrade archive checksum mismatch.");
+                    entries.Add(new UpgradeEntry(root.Name, relative, false, bytes, hash));
+                }
+                foreach (var root in roots)
+                {
+                    RejectUpgradeLinks(root.Source);
+                    if (UpgradeAttributes(root.Source) is not FileAttributes a) continue;
+                    if ((a & FileAttributes.Directory) == 0) throw new IOException("Upgrade root is not a directory.");
+                    Walk(root, root.Source, "", 0);
+                }
+                return entries;
+            }
+
+            var copied = Scan(true);
+            var verified = Scan(false);
+            if (!copied.SequenceEqual(verified))
+                throw new IOException("Upgrade source changed during backup.");
+            var manifest = new UpgradeManifest(1, DateTime.UtcNow, roots, copied.ToArray());
+            using (var output = new FileStream(Path.Combine(staging, "manifest.json"), FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            { JsonSerializer.Serialize(output, manifest); output.Flush(flushToDisk: true); }
+            RejectUpgradeLinks(staging);
+            RejectUpgradeLinks(final);
+            Directory.Move(staging, final);
+            return final;
+        }
+    }
+
     private static readonly string[] MonitoredNames =
     {
         "explorer.exe", "shell32.dll", "twinui.pcshell.dll",
