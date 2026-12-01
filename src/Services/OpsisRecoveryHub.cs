@@ -256,7 +256,12 @@ public static class OpsisRecoveryHub
     {
         using var key = hive.OpenSubKey(address.Key);
         var value = key?.GetValue(address.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (value == null) return new(address, null, null);
+        if (value == null)
+        {
+            if (key != null && key.GetValueNames().Contains(address.Name, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException("Registry value exists but could not be decoded.");
+            return new(address, null, null);
+        }
         var kind = key!.GetValueKind(address.Name);
         string payload = kind switch
         {
@@ -274,7 +279,7 @@ public static class OpsisRecoveryHub
     internal static UpgradeRegistrySnapshot CaptureUpgradeRegistry(RegistryKey hive, string userSid,
         params UpgradeRegistryAddress[] addresses)
     {
-        if (addresses.Length is < 1 or > 64 || addresses.Distinct().Count() != addresses.Length ||
+        if (addresses.Length is < 1 or > 64 || addresses.Select(a => a.Key + "\0" + a.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != addresses.Length ||
             string.IsNullOrWhiteSpace(userSid))
             throw new ArgumentException("Invalid registry backup scope.");
         return new(userSid, addresses.Select(a => ReadUpgradeRegistry(hive, a)).ToArray());
@@ -358,6 +363,53 @@ public static class OpsisRecoveryHub
             () => { });
     }
 
+    // Read the production sidecar only for the current Windows identity.
+    // The transaction coordinator must still bind the archive digest to its
+    // own durable journal and independently authorize each executable value.
+    internal static UpgradeRegistrySnapshot ReadUserUpgradeRegistry(string archive)
+    {
+        archive = Path.GetFullPath(archive);
+        RejectUpgradeLinks(archive);
+        if (!Directory.Exists(archive) || archive.EndsWith(".pending", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Upgrade archive was not published.");
+        var manifestPath = Path.Combine(archive, "manifest.json");
+        var registryPath = Path.Combine(archive, "registry.json");
+        RejectUpgradeLinks(manifestPath);
+        RejectUpgradeLinks(registryPath);
+        UpgradeManifest manifest;
+        using (var input = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (input.Length is <= 0 or > 16 * 1024 * 1024)
+                throw new InvalidDataException("Invalid upgrade manifest size.");
+            manifest = JsonSerializer.Deserialize<UpgradeManifest>(input)
+                ?? throw new InvalidDataException("Invalid upgrade manifest.");
+        }
+        if (manifest.Schema != 1 || manifest.RegistrySha256 is not { Length: 64 } ||
+            !manifest.RegistrySha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("Missing registry backup digest.");
+        using var stream = new FileStream(registryPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 or > 8 * 1024 * 1024 ||
+            !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), manifest.RegistrySha256,
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Registry backup digest mismatch.");
+        stream.Position = 0;
+        var snapshot = JsonSerializer.Deserialize<UpgradeRegistrySnapshot>(stream)
+            ?? throw new InvalidDataException("Missing registry backup.");
+        if (snapshot.UserSid != CurrentUserSid() || snapshot.Values == null ||
+            snapshot.Values.Length != InstallerRegistryValues.Length ||
+            !snapshot.Values.Select(v => v?.Address).SequenceEqual(InstallerRegistryValues))
+            throw new InvalidDataException("Registry backup identity or scope mismatch.");
+        foreach (var entry in snapshot.Values)
+        {
+            if (entry.Kind == null)
+            {
+                if (entry.Payload != null) throw new InvalidDataException("Malformed absent registry value.");
+            }
+            else _ = DecodeUpgradeRegistry(entry);
+        }
+        return snapshot;
+    }
+
     private static FileAttributes? UpgradeAttributes(string path)
     {
         try { return File.GetAttributes(path); }
@@ -386,7 +438,7 @@ public static class OpsisRecoveryHub
     internal static string CreateUpgradeArchive(string destinationRoot, params UpgradeRoot[] roots) =>
         CreateUpgradeArchiveCore(destinationRoot, null, roots);
 
-    private static string CreateUpgradeArchiveCore(string destinationRoot, Func<UpgradeRegistrySnapshot>? captureRegistry,
+    internal static string CreateUpgradeArchiveCore(string destinationRoot, Func<UpgradeRegistrySnapshot>? captureRegistry,
         params UpgradeRoot[] roots)
     {
         lock (Sync)
