@@ -336,6 +336,195 @@ public static class OpsisRecoveryHub
         }
     }
 
+    private static bool ValidUpgradeRelative(string relative)
+    {
+        if (relative == "") return true; // root directory only
+        if (relative.Length > 1024 || Path.IsPathRooted(relative) || relative.Contains('/') ||
+            relative.Contains(':')) return false;
+        foreach (var part in relative.Split('\\'))
+        {
+            if (part.Length == 0 || part.Length > 255 || part is "." or ".." ||
+                part.EndsWith(' ') || part.EndsWith('.') ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return false;
+            var stem = part.Split('.')[0].TrimEnd().ToUpperInvariant();
+            if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+                (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) &&
+                 "123456789¹²³".Contains(stem[3]))) return false;
+        }
+        return true;
+    }
+
+    private sealed record UpgradeRestoreItem(UpgradeEntry Entry, string Backup, string Destination);
+
+    private static List<UpgradeRestoreItem> PrepareUpgradeRestore(string archive, UpgradeRoot[] expectedRoots)
+    {
+        archive = Path.GetFullPath(archive);
+        RejectUpgradeLinks(archive);
+        if (!Directory.Exists(archive) || archive.EndsWith(".pending", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Upgrade archive was not published.");
+        var manifestPath = Path.Combine(archive, "manifest.json");
+        RejectUpgradeLinks(manifestPath);
+        UpgradeManifest manifest;
+        using (var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (stream.Length is <= 0 or > 16 * 1024 * 1024)
+                throw new InvalidDataException("Invalid upgrade manifest size.");
+            manifest = JsonSerializer.Deserialize<UpgradeManifest>(stream)
+                ?? throw new InvalidDataException("Invalid upgrade manifest.");
+        }
+        if (manifest.Schema != 1 || manifest.Roots == null || manifest.Entries == null ||
+            expectedRoots.Length is < 1 or > 16 || manifest.Roots.Length != expectedRoots.Length ||
+            manifest.Entries.Length > UpgradeEntryLimit)
+            throw new InvalidDataException("Invalid upgrade manifest schema or count.");
+
+        var roots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in expectedRoots)
+        {
+            if (root.Name.Length is < 1 or > 48 || !root.Name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                throw new ArgumentException("Invalid expected root.");
+            string source = Path.GetFullPath(root.Source);
+            RejectUpgradeLinks(source);
+            if (UpgradeContains(source, archive) || UpgradeContains(archive, source) ||
+                roots.Values.Any(p => UpgradeContains(p, source) || UpgradeContains(source, p)) ||
+                !roots.TryAdd(root.Name, source))
+                throw new ArgumentException("Invalid or overlapping restore roots.");
+        }
+        var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in manifest.Roots)
+        {
+            if (root == null || root.Name == null || root.Source == null ||
+                !roots.TryGetValue(root.Name, out var expected) ||
+                !seenRoots.Add(root.Name) ||
+                !string.Equals(expected, root.Source, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Archive roots do not match caller-approved roots.");
+        }
+
+        var items = new List<UpgradeRestoreItem>();
+        var byPath = new Dictionary<string, UpgradeRestoreItem>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        foreach (var entry in manifest.Entries)
+        {
+            if (entry == null || entry.Root == null || entry.RelativePath == null ||
+                !roots.TryGetValue(entry.Root, out var root) || !ValidUpgradeRelative(entry.RelativePath) ||
+                (!entry.Directory && entry.RelativePath == ""))
+                throw new InvalidDataException("Invalid upgrade archive entry.");
+            if (entry.Directory ? entry.Bytes != 0 || entry.Sha256 != null :
+                entry.Bytes < 0 || entry.Bytes > UpgradeByteLimit - total ||
+                entry.Sha256 == null || entry.Sha256.Length != 64 || !entry.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException("Invalid upgrade entry metadata.");
+            if (!entry.Directory) total += entry.Bytes;
+            string backup = Path.Combine(archive, "files", entry.Root, entry.RelativePath);
+            string destination = Path.Combine(root, entry.RelativePath);
+            RejectUpgradeLinks(backup);
+            RejectUpgradeLinks(destination);
+            var item = new UpgradeRestoreItem(entry, backup, destination);
+            if (!byPath.TryAdd(backup, item))
+                throw new InvalidDataException("Duplicate archive entry.");
+            items.Add(item);
+        }
+        foreach (var item in items)
+        {
+            if (item.Entry.RelativePath != "" &&
+                (!byPath.TryGetValue(Path.GetDirectoryName(item.Backup)!, out var parent) || !parent.Entry.Directory))
+                throw new InvalidDataException("Archive entry is missing its parent directory.");
+        }
+
+        // Verify all archive payloads, and reject unlisted files/directories.
+        // No destination is changed during this entire preflight.
+        var payload = Path.Combine(archive, "files");
+        RejectUpgradeLinks(payload);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Walk(string directory, int depth)
+        {
+            if (depth > 66) throw new InvalidDataException("Archive tree too deep.");
+            foreach (var child in Directory.EnumerateFileSystemEntries(directory))
+            {
+                if (visited.Count >= UpgradeEntryLimit || !byPath.TryGetValue(child, out var item) || !visited.Add(child))
+                    throw new InvalidDataException("Unlisted or excessive archive payload.");
+                RejectUpgradeLinks(child);
+                bool isDirectory = (File.GetAttributes(child) & FileAttributes.Directory) != 0;
+                if (isDirectory != item.Entry.Directory)
+                    throw new InvalidDataException("Archive entry type mismatch.");
+                if (isDirectory) Walk(child, depth + 1);
+                else VerifyUpgradeFile(child, item.Entry);
+            }
+        }
+        if (Directory.Exists(payload)) Walk(payload, 0);
+        if (visited.Count != items.Count) throw new InvalidDataException("Archive payload missing.");
+        foreach (var item in items)
+        {
+            var attr = UpgradeAttributes(item.Destination);
+            if (attr == null) continue;
+            if (((attr.Value & FileAttributes.Directory) != 0) != item.Entry.Directory)
+                throw new IOException("Restore conflicts with existing entry type.");
+            if (!item.Entry.Directory) VerifyUpgradeFile(item.Destination, item.Entry);
+        }
+        return items;
+    }
+
+    private static void VerifyUpgradeFile(string path, UpgradeEntry entry)
+    {
+        RejectUpgradeLinks(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length != entry.Bytes ||
+            !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), entry.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Upgrade archive or existing destination checksum mismatch.");
+    }
+
+    // Only the original non-elevated user may use this in the eventual
+    // transaction coordinator. Caller supplies trusted roots, never the manifest.
+    // Existing matching bytes are a no-op; differing bytes are a hard conflict.
+    // On interruption, rerunning is safe for already published matching files.
+    // No registry writes, deletion of live files, or execution of restored files.
+    internal static void RestoreUpgradeArchiveMissing(string archive, params UpgradeRoot[] expectedRoots)
+    {
+        lock (Sync)
+        {
+            var items = PrepareUpgradeRestore(archive, expectedRoots);
+            foreach (var item in items.Where(x => x.Entry.Directory)
+                         .OrderBy(x => x.Destination.Length))
+            {
+                RejectUpgradeLinks(item.Destination);
+                Directory.CreateDirectory(item.Destination);
+                RejectUpgradeLinks(item.Destination);
+            }
+            foreach (var item in items.Where(x => !x.Entry.Directory))
+            {
+                RejectUpgradeLinks(item.Destination);
+                if (File.Exists(item.Destination))
+                {
+                    VerifyUpgradeFile(item.Destination, item.Entry);
+                    continue;
+                }
+                var temporary = Path.Combine(Path.GetDirectoryName(item.Destination)!,
+                    ".opsis-restore-" + Guid.NewGuid().ToString("N") + ".part");
+                bool created = false;
+                try
+                {
+                    RejectUpgradeLinks(item.Backup);
+                    using (var source = new FileStream(item.Backup, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        created = true;
+                        if (source.Length != item.Entry.Bytes) throw new InvalidDataException("Archive changed.");
+                        source.CopyTo(target);
+                        target.Flush(flushToDisk: true);
+                    }
+                    VerifyUpgradeFile(temporary, item.Entry);
+                    RejectUpgradeLinks(item.Destination);
+                    File.Move(temporary, item.Destination, overwrite: false);
+                    created = false;
+                }
+                finally
+                {
+                    if (created)
+                        try { RejectUpgradeLinks(temporary); File.Delete(temporary); }
+                        catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+    }
+
     private static readonly string[] MonitoredNames =
     {
         "explorer.exe", "shell32.dll", "twinui.pcshell.dll",
