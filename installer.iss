@@ -113,6 +113,10 @@ greek.DesktopMenuTask=Εμφάνιση του Opsis στο δεξί κλικ τ�
 english.DesktopMenuTask=Show Opsis in the desktop right-click menu
 english.LegacyFolder=This folder contains the earlier Opsis branch (Opsis.exe). Select a separate folder for this installation.
 greek.LegacyFolder=Αυτός ο φάκελος περιέχει το παλιό branch του Opsis (Opsis.exe). Επιλέξτε ξεχωριστό φάκελο για αυτή την εγκατάσταση.
+english.InstallLocationConflict=An Opsis installation is registered at a different or unknown location. A second installation with the same product identity is blocked to protect its uninstall record.
+greek.InstallLocationConflict=Υπάρχει καταχωρισμένη εγκατάσταση Opsis σε διαφορετικό ή άγνωστο φάκελο. Δεν επιτρέπεται δεύτερη εγκατάσταση με την ίδια ταυτότητα προϊόντος.
+english.LegacyEngineConflict=The selected folder contains an obsolete Containers executable, or the registered installation is the protected 2.4.6.1 branch. Preserve its data and use a verified migration before proceeding.
+greek.LegacyEngineConflict=Ο φάκελος περιέχει παλιό εκτελέσιμο Containers ή η καταχωρισμένη εγκατάσταση είναι η προστατευμένη έκδοση 2.4.6.1. Διατηρήστε τα δεδομένα και χρησιμοποιήστε επαληθευμένη μεταφορά πριν συνεχίσετε.
 greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
 english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
@@ -231,16 +235,44 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  PreviousVersion: String;
+  PreviousVersion, RegisteredDir, TargetDir, UninstallKey: String;
+  Registered: Boolean;
 begin
   Result := '';
-  { Protect a folder containing an unregistered Opsis executable, but allow
-    recognized in-place upgrades/reinstalls with this exact product AppId. }
-  if FileExists(ExpandConstant('{app}\Opsis.exe')) and
-     not RegQueryStringValue(HKLM64,
-       'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#OpsisAppId}' + '}_is1',
-       'DisplayVersion', PreviousVersion) then
+  TargetDir := ExpandConstant('{app}');
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#OpsisAppId}' + '}_is1';
+  Registered := RegKeyExists(HKLM64, UninstallKey);
+  { A matching AppId somewhere in the registry is not ownership of this directory. }
+  if Registered then
   begin
+    if not RegQueryStringValue(HKLM64, UninstallKey, 'InstallLocation', RegisteredDir) or
+       (Trim(RegisteredDir) = '') or
+       not RegQueryStringValue(HKLM64, UninstallKey, 'DisplayVersion', PreviousVersion) or
+       (Trim(PreviousVersion) = '') then
+    begin
+      Log('OPSIS upgrade blocked: registered location/version unavailable.');
+      Result := CustomMessage('InstallLocationConflict');
+      Exit;
+    end;
+    if CompareText(AddBackslash(ExpandFileName(RegisteredDir)), AddBackslash(ExpandFileName(TargetDir))) <> 0 then
+    begin
+      Log('OPSIS upgrade blocked: registered location differs from destination.');
+      Result := CustomMessage('InstallLocationConflict');
+      Exit;
+    end;
+  end;
+  { No name-only removal, taskkill, elevated execution, or folder deletion. }
+  if (Registered and (CompareText(PreviousVersion, '2.4.6.1') = 0)) or
+     FileExists(AddBackslash(TargetDir) + 'containers\OpsisContainers.exe') or
+     FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then
+  begin
+    Log('OPSIS upgrade blocked: protected legacy branch or obsolete Containers executable.');
+    Result := CustomMessage('LegacyEngineConflict');
+    Exit;
+  end;
+  if FileExists(AddBackslash(TargetDir) + 'Opsis.exe') and not Registered then
+  begin
+    Log('OPSIS upgrade blocked: destination contains an unregistered executable.');
     Result := CustomMessage('LegacyFolder');
     Exit;
   end;

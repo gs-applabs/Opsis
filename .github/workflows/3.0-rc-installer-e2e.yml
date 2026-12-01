@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -25,13 +25,16 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $actual = (git rev-parse HEAD).Trim()
+          if ($env:GITHUB_REF_NAME -eq 'test/3600-container-recovery-gate' -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.exe') { throw 'Legacy Containers runtime in installer input' }
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
       - name: Download verified official Inno Setup 7
@@ -59,7 +62,7 @@ jobs:
       - name: Clean install, in-place reinstall, silent uninstall
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'Opsis-RC-E2E'
-          $args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $target + '"'
+          $args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=english /TASKS="" /DIR="' + $target + '"'
           foreach ($pass in @('clean','reinstall')) {
             $p = Start-Process -FilePath $env:OPSIS_RC_INSTALLER -ArgumentList $args -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "$pass failed: $($p.ExitCode)" }
@@ -72,6 +75,84 @@ jobs:
           $p = Start-Process $uninstall[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
           if (Test-Path (Join-Path $target 'Opsis.exe')) { throw 'Uninstall left executable' }
+      - name: Actual release upgrade and protected legacy branch acceptance
+        if: github.ref_name == 'test/3600-container-recovery-gate'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $PWD 'Output/upgrade-evidence'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
+          function Get-VerifiedSetup($tag, $digest) {
+            $file = Join-Path $env:RUNNER_TEMP ("OPSIS-" + $tag + ".exe")
+            Invoke-WebRequest -Uri "https://github.com/gs-applabs/Opsis/releases/download/$tag/OpsisSetup.exe" -OutFile $file
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $digest) { throw "Release digest mismatch: $tag" }
+            return $file
+          }
+          function Invoke-Setup($file, $target, $name, [bool]$success) {
+            $log = Join-Path $evidence "$name.log"
+            $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=english /TASKS="" /DIR="' + $target + '" /LOG="' + $log + '"'
+            $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "Installer timed out: $name" }
+            if (($p.ExitCode -eq 0) -ne $success) { throw "Unexpected setup exit code: $name $($p.ExitCode)" }
+            if (!(Test-Path -LiteralPath $log)) { throw "Missing setup log: $name" }
+          }
+          function Assert-Registration($target) {
+            $record = Get-ItemProperty -LiteralPath $key
+            if ([IO.Path]::GetFullPath($record.InstallLocation).TrimEnd('\') -ne [IO.Path]::GetFullPath($target).TrimEnd('\')) { throw 'Registered folder mismatch' }
+          }
+          function Remove-TestInstall($target) {
+            $uninstaller = @(Get-ChildItem -LiteralPath $target -Filter 'unins*.exe' | Select-Object -First 1)
+            if ($uninstaller.Count -ne 1) { throw 'Uninstaller missing' }
+            $p = Start-Process -FilePath $uninstaller[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+            if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Uninstall timeout' }
+            if ($p.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'Opsis.exe')) -or (Test-Path -LiteralPath $key)) { throw 'Test uninstall failed' }
+          }
+          if (Test-Path -LiteralPath $key) { throw 'Unexpected pre-existing installation registration' }
+          $base = Join-Path $env:RUNNER_TEMP 'Opsis-real-upgrade'
+          $foreign = Join-Path $env:RUNNER_TEMP 'Opsis-foreign-folder'
+          $legacy = Join-Path $env:RUNNER_TEMP 'Opsis-protected-2461'
+          $alternate = Join-Path $env:RUNNER_TEMP 'Opsis-alternate-destination'
+          $old = Get-VerifiedSetup 'v2.8.0.2510' 'e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9'
+          Invoke-Setup $old $base '01-real-2.8-install' $true
+          Assert-Registration $base
+          if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '2.8.0.2510') { throw 'Unexpected baseline executable version' }
+          New-Item -ItemType Directory -Force $foreign | Out-Null
+          $sentinel = Join-Path $foreign 'Opsis.exe'
+          'foreign executable sentinel; never execute' | Set-Content -LiteralPath $sentinel
+          $before = (Get-FileHash -LiteralPath $sentinel).Hash
+          Invoke-Setup $env:OPSIS_RC_INSTALLER $foreign '02-refuse-foreign-folder' $false
+          if ((Get-FileHash -LiteralPath $sentinel).Hash -ne $before) { throw 'Foreign file overwritten' }
+          Assert-Registration $base
+          if (!(Select-String -Path (Join-Path $evidence '02-refuse-foreign-folder.log') -Pattern 'registered location differs from destination' -Quiet)) { throw 'Wrong reason for refusal' }
+          $keep = Join-Path $base 'user-preserve.txt'
+          'preserve across upgrade' | Set-Content -LiteralPath $keep
+          $keepHash = (Get-FileHash -LiteralPath $keep).Hash
+          Invoke-Setup $env:OPSIS_RC_INSTALLER $base '03-real-2.8-to-3.0-upgrade' $true
+          Assert-Registration $base
+          if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Upgrade version mismatch' }
+          if ((Get-FileHash -LiteralPath $keep).Hash -ne $keepHash) { throw 'Unowned file altered by upgrade' }
+          if (Get-ChildItem -LiteralPath $base -Recurse -File -Filter 'OpsisContainers.exe') { throw 'Obsolete engine in upgraded native installation' }
+          Remove-TestInstall $base
+          if ((Get-FileHash -LiteralPath $keep).Hash -ne $keepHash) { throw 'Unowned file removed on uninstall' }
+          $oldLegacy = Get-VerifiedSetup 'v2.4.6.1' '44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599'
+          Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
+          Assert-Registration $legacy
+          $oldExe = Join-Path $legacy 'Opsis.exe'
+          $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
+          $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe' | ForEach-Object {
+            [pscustomobject]@{ relativePath = $_.FullName.Substring($legacy.Length + 1); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); bytes = $_.Length; version = $_.VersionInfo.FileVersion }
+          })
+          Invoke-Setup $env:OPSIS_RC_INSTALLER $legacy '05-refuse-protected-legacy-in-place' $false
+          if (!(Select-String -Path (Join-Path $evidence '05-refuse-protected-legacy-in-place.log') -Pattern 'protected legacy branch or obsolete Containers executable' -Quiet)) { throw 'Legacy in-place refusal reason missing' }
+          Invoke-Setup $env:OPSIS_RC_INSTALLER $alternate '06-refuse-duplicate-appid' $false
+          if (!(Select-String -Path (Join-Path $evidence '06-refuse-duplicate-appid.log') -Pattern 'registered location differs from destination' -Quiet)) { throw 'Duplicate identity refusal reason missing' }
+          Assert-Registration $legacy
+          if ((Get-FileHash -LiteralPath $oldExe).Hash -ne $oldHash -or (Test-Path (Join-Path $alternate 'Opsis.exe'))) { throw 'Legacy installation changed' }
+          foreach ($engine in $engines) {
+            if ((Get-FileHash -LiteralPath (Join-Path $legacy $engine.relativePath) -Algorithm SHA256).Hash -ne $engine.sha256) { throw 'Legacy executable changed' }
+          }
+          [pscustomobject]@{ host = (git rev-parse HEAD).Trim(); runner = $env:ImageOS; baselineUpgrade = 'pass'; foreignFolder = 'preserved'; userFile = 'preserved'; legacyBranch = 'protected'; duplicateIdentity = 'refused'; legacyEngineInventory = $engines; sideBySide = 'not implemented; same AppId' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'upgrade-summary.json')
+          # The old installer is intentionally left intact on the disposable VM.
       - name: Package tested RC installer (not a production release)
         if: success()
         run: |
@@ -96,6 +177,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: opsis30-rc-installer-e2e-${{ matrix.os }}
-          path: Output/rc-installer-sha256.txt
+          path: |
+            Output/rc-installer-sha256.txt
+            Output/upgrade-evidence/
           if-no-files-found: warn
           retention-days: 7
