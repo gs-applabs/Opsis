@@ -1,0 +1,84 @@
+name: Recover and archive exact Christmas Spectrum source and revision
+on:
+  push:
+    branches: ['recovery/wallpapers-addon-1.3.0']
+    paths: ['.github/workflows/christmas-spectrum-exact-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recover original only from checksum-verified installer
+        run: |
+          set -euo pipefail
+          mkdir -p original extracted output evidence
+          curl -fL --retry 3 https://github.com/gs-applabs/Opsis/releases/download/wallpapers-addon-v1.3.0/OpsisWallpapersAddOnSetup-1.3.0.exe -o original/addon.exe
+          curl -fL --retry 3 https://github.com/crazy-max/innoextract/releases/download/v1.13.0/innoextract-linux-amd64 -o original/innoextract
+          printf '%s\n' 'f46b09acb8236e1fe2befd83102c1b4ad6e58885c6fdac11c64d15c685a5d624  original/addon.exe' 'c898db2ecc282ff8d943e9868d03dd6f1fc6069ddd40430341b211f93826b360  original/innoextract' | sha256sum -c
+          chmod 700 original/innoextract
+          original/innoextract --test original/addon.exe
+          original/innoextract --extract --output-dir extracted original/addon.exe
+          python - <<'PY'
+          import hashlib,pathlib,shutil,json
+          expected='9fa1f9e0e191c9e11e517cdfe1dda643b09330e2b87bdbbdd59d45363f9e9ebd'
+          rows=[]
+          for p in pathlib.Path('extracted').rglob('*'):
+              if p.is_file() and p.suffix.lower() in ('.mp4','.webm'):
+                  with p.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+                  rows.append({'path':str(p),'sha256':digest,'bytes':p.stat().st_size})
+                  if digest==expected:
+                      shutil.copyfile(p,'output/OPSIS-Christmas-Spectrum-60sec.mp4')
+          pathlib.Path('evidence/video-inventory.json').write_text(json.dumps(rows,indent=2))
+          assert pathlib.Path('output/OPSIS-Christmas-Spectrum-60sec.mp4').is_file(), 'Exact original not present in installer; do not substitute a different encode'
+          PY
+      - name: Reproduce local ornament-only correction with historical logo
+        run: |
+          set -euo pipefail
+          git show d504ca934895864ebf3038ae00717dfdc5a919dd:tools/intro/icons/spectrum-blue.png > output/spectrum-blue.png
+          cp addons/opsis-100/authoring/retouch-christmas-ornaments.py output/
+          cp addons/opsis-100/authoring/christmas-assets/christmas-static.webp output/
+          python -m pip install numpy opencv-python-headless Pillow
+          python output/retouch-christmas-ornaments.py output/OPSIS-Christmas-Spectrum-60sec.mp4 output/spectrum-blue.png evidence/ornament-preview.png --preview
+          python output/retouch-christmas-ornaments.py output/OPSIS-Christmas-Spectrum-60sec.mp4 output/spectrum-blue.png output/OPSIS-Christmas-Spectrum-Corrected-60s.webm | tee evidence/render.log
+          ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_read_frames:format=duration -of json output/OPSIS-Christmas-Spectrum-Corrected-60s.webm > evidence/ffprobe.json
+          python - <<'PY'
+          import json
+          p=json.load(open('evidence/ffprobe.json'));s=p['streams'][0]
+          assert s['codec_name']=='vp9' and s['width']==1920 and s['height']==1080 and s['r_frame_rate']=='60/1' and int(s['nb_read_frames'])==3600
+          assert abs(float(p['format']['duration'])-60)<0.05
+          PY
+          ffmpeg -v error -xerror -i output/OPSIS-Christmas-Spectrum-Corrected-60s.webm -f null -
+          (cd output && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: christmas-spectrum-exact-recovery-evidence
+          path: evidence/
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: christmas-spectrum-exact-source-and-revised
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Preserve source and revision as durable draft release assets, not a production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="christmas-spectrum-assets-20261201"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Archive already exists; refusing to overwrite it automatically' >&2
+            exit 1
+          fi
+          gh release create "$tag" output/* --draft --target "$GITHUB_SHA" --title "Christmas Spectrum source and reproduced revision (asset archive)" --notes "Exact installer-extracted source SHA-256 verified; ornament-only reproduction using pinned historical Spectrum logo; video frame count and decode verified. Visual approval and add-on integration are separate. See SHA256SUMS."
