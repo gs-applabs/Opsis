@@ -931,6 +931,65 @@ public static class OpsisRecoveryHub
     private static readonly string[] UpgradeImageNames =
         ["Opsis.exe", "OpsisContainers.exe", @"containers\OpsisContainers.exe"];
 
+    // Identical byte inventories from clean official installers on Windows
+    // Server 2022 and 2025, run 46583327538, jobs 142423047939/142423048306.
+    internal static UpgradeImageEvidence[] KnownUpgradeImages(string version) => version switch
+    {
+        "2.4.6.1" =>
+        [
+            new("Opsis.exe", 189952, "282a3c7b71af5b73fb1b00611353c2ab09f726c600f3c9c395765adc51508e13"),
+            new(@"containers\OpsisContainers.exe", 189952, "2fc8a672df4bfeffce3a1fe32602c0becfa46974569547f401dd45a20a20fb78")
+        ],
+        "2.8.0.2510" =>
+        [
+            new("Opsis.exe", 101376, "a768ffe0fd655ca2df93ee80bb5a211576bc74244578464e0f82f4397f1654b8")
+        ],
+        _ => throw new InvalidDataException("No independently certified executable inventory for this release.")
+    };
+
+    private const string UpgradeUninstallKey =
+        @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1";
+
+    internal sealed record RegisteredUpgrade(string Version, string Directory);
+
+    // Registry is a locator, not authorization. Only the exact registered
+    // machine-wide directory and known release evidence can pass this preflight.
+    internal static RegisteredUpgrade VerifyRegisteredUpgrade(string requestedDirectory, string requestedVersion)
+    {
+        string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(requestedDirectory));
+        RejectUpgradeLinks(directory);
+        using var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var user64 = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+        using var user32 = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32);
+        using var registration = machine64.OpenSubKey(UpgradeUninstallKey);
+        using var duplicateMachine = machine32.OpenSubKey(UpgradeUninstallKey);
+        using var duplicateUser64 = user64.OpenSubKey(UpgradeUninstallKey);
+        using var duplicateUser32 = user32.OpenSubKey(UpgradeUninstallKey);
+        if (registration == null || duplicateMachine != null || duplicateUser64 != null || duplicateUser32 != null)
+            throw new InvalidDataException("Missing or ambiguous OPSIS installation identity.");
+        var version = registration.GetValue("DisplayVersion") as string;
+        var location = registration.GetValue("InstallLocation") as string;
+        if (version != requestedVersion || string.IsNullOrWhiteSpace(location) ||
+            !Path.IsPathFullyQualified(location) ||
+            !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)), directory,
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Registered installation does not match upgrade request.");
+        VerifyUpgradeImages(directory, KnownUpgradeImages(requestedVersion));
+        return new(requestedVersion, directory);
+    }
+
+    // Gate for an original-user coordinator. Do not send a shutdown message
+    // to unknown or foreign instances; headless or cross-session instances
+    // must be closed through their supported mechanism before continuing.
+    // Repeated inventory is intentionally fail-closed, not a process lock.
+    internal static void RequireUpgradeQuiescent(RegisteredUpgrade installation)
+    {
+        VerifyRegisteredUpgrade(installation.Directory, installation.Version);
+        if (InspectUpgradeProcesses(installation.Directory).Length != 0)
+            throw new IOException("OPSIS or legacy Containers is still running; close all instances before upgrading.");
+    }
+
     // expected must come from an independently trusted release inventory, not
     // from a scan of this same installed folder or from the local journal.
     // Read-only preflight, not an ownership grant for deletion or execution.
