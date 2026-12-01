@@ -129,6 +129,24 @@ jobs:
             if (($p.ExitCode -eq 0) -ne $success) { throw "Unexpected setup exit code: $name $($p.ExitCode)" }
             if (!(Test-Path -LiteralPath $log)) { throw "Missing setup log: $name" }
           }
+          # Collect independent executable evidence from pristine, digest-pinned
+          # official installers on each disposable VM, before running an upgrade.
+          function Write-ReleaseImageEvidence($target, $setup, $tag) {
+            $paths = @('Opsis.exe', 'OpsisContainers.exe', 'containers\OpsisContainers.exe')
+            $images = @(foreach ($relative in $paths) {
+              $path = Join-Path $target $relative
+              if (Test-Path -LiteralPath $path -PathType Leaf) {
+                $item = Get-Item -LiteralPath $path
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected linked executable' }
+                [pscustomobject]@{ relativePath = $relative; bytes = $item.Length; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant(); version = $item.VersionInfo.FileVersion }
+              }
+            })
+            if (!($images | Where-Object relativePath -eq 'Opsis.exe')) { throw 'Primary release image missing' }
+            $record = [pscustomobject]@{ schema = 1; release = $tag; installerSha256 = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant(); images = $images }
+            $json = $record | ConvertTo-Json -Depth 5
+            $json | Set-Content -LiteralPath (Join-Path $evidence "$tag-image-evidence.json")
+            Write-Host "RELEASE IMAGE EVIDENCE: $($record | ConvertTo-Json -Depth 5 -Compress)"
+          }
           function Assert-Registration($target) {
             $record = Get-ItemProperty -LiteralPath $key
             if ([IO.Path]::GetFullPath($record.InstallLocation).TrimEnd('\') -ne [IO.Path]::GetFullPath($target).TrimEnd('\')) { throw 'Registered folder mismatch' }
@@ -148,6 +166,7 @@ jobs:
           $old = Get-VerifiedSetup 'v2.8.0.2510' 'e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9'
           Invoke-Setup $old $base '01-real-2.8-install' $true
           Assert-Registration $base
+          Write-ReleaseImageEvidence $base $old 'v2.8.0.2510'
           if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '2.8.0.2510') { throw 'Unexpected baseline executable version' }
           New-Item -ItemType Directory -Force $foreign | Out-Null
           $sentinel = Join-Path $foreign 'Opsis.exe'
@@ -170,6 +189,7 @@ jobs:
           $oldLegacy = Get-VerifiedSetup 'v2.4.6.1' '44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599'
           Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
           Assert-Registration $legacy
+          Write-ReleaseImageEvidence $legacy $oldLegacy 'v2.4.6.1'
           $oldExe = Join-Path $legacy 'Opsis.exe'
           $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
           $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe' | ForEach-Object {
