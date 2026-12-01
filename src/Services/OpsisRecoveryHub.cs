@@ -279,7 +279,7 @@ public static class OpsisRecoveryHub
                 long total = 0;
                 void Walk(UpgradeRoot root, string source, string relative, int depth)
                 {
-                    if (depth > 64 || entries.Count >= UpgradeEntryLimit)
+                    if (depth > 64 || entries.Count >= UpgradeEntryLimit || !ValidUpgradeRelative(relative))
                         throw new InvalidDataException("Upgrade archive entry quota exceeded.");
                     RejectUpgradeLinks(source);
                     var attr = UpgradeAttributes(source) ?? throw new IOException("Upgrade source disappeared.");
