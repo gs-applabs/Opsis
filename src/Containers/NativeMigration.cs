@@ -381,6 +381,7 @@ namespace MotionDesk.Containers
         internal static void ApplyCustomPreferences(Container model, MotionDesk.Widgets.DeskContainerState state)
         {
             model.ExcludeFromQuickHide = state.ExcludeFromQuickHide;
+            ContainerWindow.SetItemLabels(model, state.ShowLabels);
             model.Appearance.IconSize = Math.Clamp(state.IconPx, 16, 128);
             if (!string.IsNullOrWhiteSpace(state.TitleFontFamily)) model.TitleBar.FontFamily = state.TitleFontFamily;
             if (float.IsFinite(state.TitleFontSize)) model.TitleBar.FontSize = Math.Clamp(state.TitleFontSize, 6, 36);

@@ -275,6 +275,9 @@ namespace MotionDesk.Containers
                 var labelRect = rows
                     ? new RectangleF(textLeft, cell.Y, Math.Max(1, nameRight - textLeft), cell.Height)
                     : new RectangleF(cell.X + 2, iconRect.Bottom + 3 * scale, cell.Width - 4, m.LabelHeight);
+                // The old icon-label option applies to icon grids. List/detail
+                // rows and high contrast retain names for accessible navigation.
+                if (!rows && !hc && !ContainerWindow.ShowItemLabels(model)) continue;
                 var shadowRect = labelRect; shadowRect.Offset(1, 1);
                 g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
                 using var selectedBrush = hc && chosen ? new SolidBrush(SystemColors.HighlightText) : null;
@@ -347,6 +350,13 @@ namespace MotionDesk.Containers
     /// </summary>
     internal sealed partial class ContainerWindow : Form
     {
+        internal const string ShowItemLabelsKey = "opsisShowItemLabels";
+        internal static bool ShowItemLabels(Container model) =>
+            model.Extra?.TryGetValue(ShowItemLabelsKey, out var value) != true ||
+            value.ValueKind != System.Text.Json.JsonValueKind.False;
+        internal static void SetItemLabels(Container model, bool visible) =>
+            (model.Extra ??= new())[ShowItemLabelsKey] = System.Text.Json.JsonSerializer.SerializeToElement(visible);
+
         private readonly ContainerIcons _icons = new();
         private readonly LayeredSurface _surface = new();
         private readonly System.Windows.Forms.Timer _repaint = new() { Interval = 8 };

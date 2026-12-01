@@ -747,9 +747,19 @@ try
     Check(migratedCustom.ExcludeFromQuickHide && migratedCustom.Appearance.IconSize == 56 &&
         migratedCustom.TitleBar.FontFamily == "Arial" && migratedCustom.TitleBar.FontSize == 17 &&
         migratedCustom.Appearance.FrameColor == "#123456" &&
+        !MotionDesk.Containers.ContainerWindow.ShowItemLabels(migratedCustom) &&
         migratedCustom.Extra![MotionDesk.Containers.ContainerWindow.SortKey].GetString() == "name" &&
         migratedCustom.Extra["opsisLegacyCustomPreferences"].GetProperty("AutoCollectExtensions").GetString() == ".txt",
         "U03-P native roundtrip preserves supported custom preferences and archives unsupported values without enabling rules");
+    var labelFixture = new Opsis.Containers.Container();
+    Check(MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R default grid labels remain visible");
+    MotionDesk.Containers.ContainerWindow.SetItemLabels(labelFixture, false);
+    Check(!MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R explicit grid label preference hides names");
+    MotionDesk.Containers.ContainerWindow.SetItemLabels(labelFixture, true);
+    Check(MotionDesk.Containers.ContainerWindow.ShowItemLabels(labelFixture),
+        "U03-R label preference can be reversed");
     var tabState = new MotionDesk.Widgets.DeskContainerState
     {
         Title = "Mixed storage", Paths = new[] { "root.txt", "tab.txt" },
