@@ -37,6 +37,11 @@ jobs:
           if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.exe') { throw 'Legacy Containers runtime in installer input' }
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
+      - name: Run existing experience smoke including upgrade archive regression
+        if: github.ref_name == 'fix/3600-installer-transaction-policy'
+        run: |
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Upgrade archive / experience smoke failed' }
       - name: Download verified official Inno Setup 7
         run: |
           $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
