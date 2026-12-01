@@ -146,8 +146,22 @@ public static class DesktopMenu
         catch (Exception) { return false; }
     }
 
+    // The existing control pipe remains available for native Containers in a
+    // reduced session, but cannot mutate the suspended wallpaper preferences.
+    internal static bool MayDispatch(string action, bool enabled, bool safeMode, bool wallpaperPermitted, bool compatibilityHeld)
+    {
+        if (!enabled || safeMode || !Allowed.Contains(action)) return false;
+        if (action is "ping" or "new-container") return true;
+        return wallpaperPermitted && !compatibilityHeld;
+    }
+
+    private static bool MayDispatchNow(string action) => MayDispatch(action, AppSettings.Peek().DesktopMenuEnabled,
+        SafeModeService.IsSafeMode, RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AnimatedWallpaper),
+        WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
+
     internal static void Run(string action)
     {
+        if (!MayDispatchNow(action)) return;
         try
         {
             switch (action)
@@ -174,12 +188,11 @@ public static class DesktopMenu
         public JsonNode? Handle(string cmd, JsonObject args)
         {
             if (!Allowed.Contains(cmd)) throw new PipeException("unknown-command", "not allowed");
-            if (SafeModeService.IsSafeMode || !AppSettings.Peek().DesktopMenuEnabled)
-                throw new PipeException("disabled", "desktop menu is disabled");
-            if (cmd != "ping") _ui.Post(_ =>
-            {
-                if (!SafeModeService.IsSafeMode && AppSettings.Peek().DesktopMenuEnabled) Run(cmd);
-            }, null);
+            if (!MayDispatchNow(cmd))
+                throw new PipeException("disabled", "desktop action is disabled or suspended");
+            // Run rechecks admission on the UI thread after posting, so a queued
+            // command cannot mutate a feature that was suspended in the meantime.
+            if (cmd != "ping") _ui.Post(_ => Run(cmd), null);
             return new JsonObject { ["accepted"] = cmd };
         }
     }

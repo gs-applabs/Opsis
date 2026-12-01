@@ -225,22 +225,21 @@
       }
     ],
     "latest_pass": {
-      "id": "U03-J / installer ownership and real released-baseline upgrade gate",
-      "base": "cea1299110392950f7bb32b1a7a34f8517cfa078",
+      "id": "U03-K / baseline inventory reconciliation and desktop command admission",
+      "base": "f76e09d0c60a9ae4a3822a4ed50726b2d14ac4d4",
       "changes": [
-        "Verified U03-I all three cumulative workflows PASS.",
-        "Installer validates actual registered InstallLocation and version; fails closed on identity collision and protected legacy runtime.",
-        "Extend existing Windows 2022/2025 E2E to actual SHA256-pinned 2.8.0.2510 upgrade and actual 2.4.6.1 preservation, foreign target refusal, unowned sentinel retention, inventory legacy engine bytes.",
-        "No new installer, no frozen ref change, no destructive cleanup, no release gate weakened."
+        "Read actual U03-J CI job logs: strict settings inventory omitted StartupCustomWidgets; no installer runtime test executed.",
+        "Reconcile full baseline inventory from all three source owners: 205 retained, 22 additive, 0 removed/retyped, 227 total; no gate bypass.",
+        "Use existing desktop control pipe and session mask for both request and queued dispatch; native container creation and ping retained.",
+        "Add admission regression assertion; keep frozen RC2 and release gates unchanged."
       ],
       "remaining": [
-        "Exact candidate Inno 7 compile and actual two-VM install/upgrade/uninstall tests, legacy engine provenance before reversible cleanup",
-        "True simultaneous 2.4.6.1/3600 install requires identity and data/runtime isolation; no claim of side-by-side support",
-        "Actual remaining functional UI, native shell, SDK security, approved assets/add-on, stress and physical Windows tests"
+        "Exact SHA baseline gate, real installer E2E, desktop pipe UI/Explorer acceptance",
+        "Actual Containers-only resource census, native shell, OS plugin capability isolation, approved assets/add-on, physical acceptance"
       ],
-      "score_previous_points": 34.47,
-      "score_current_points": 34.65,
-      "score_reason": "Credit only cumulative U03-I targeted PASS, not untested installer changes."
+      "score_previous_points": 34.65,
+      "score_current_points": 34.74,
+      "score_reason": "Credit only U03-J successful cumulative SDK2 tests; no credit for untested installer fix."
     }
   },
   "feature_audit": {
@@ -2134,7 +2133,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 34.65,
+        "weighted_points": 34.74,
         "maximum": 52,
         "estimated_percent": 67,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2192,7 +2191,7 @@
             "aliases": "B03/MP2F",
             "weight": 2,
             "estimated_fraction": 0.82,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status.",
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status. U03-K checks desktop control pipe action admission both before dispatch and on the UI thread; preserves native container commands and blocks suspended wallpaper mutations without new pipe or settings. Exact retest pending.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2279,8 +2278,8 @@
             "id": "G18",
             "aliases": "SDK2; B08; X13",
             "weight": 3,
-            "estimated_fraction": 0.85,
-            "remaining_gap_and_evidence": "SDK2 isolated worker and bounded authenticated IPC merged from c1a266b; prior 9-scenario two-VM evidence retained. Integrated VM, OS capability enforcement and installer remain.",
+            "estimated_fraction": 0.88,
+            "remaining_gap_and_evidence": "SDK2 isolated worker and bounded authenticated IPC merged from c1a266b; prior 9-scenario two-VM evidence retained. Integrated VM, OS capability enforcement and installer remain. U03-J exact cumulative SDK2 worker separate process/crash/hang/abrupt parent exit on Windows 2022 and 2025 and existing Inno build passed; OS capability enforcement and actual installer acceptance remain open.",
             "ownership_boundary": "G18 owns worker isolation, IPC, event transport; G11 API and provider contracts."
           },
           {
@@ -2320,7 +2319,7 @@
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
             "estimated_fraction": 0.46,
-            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI.",
+            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2453,6 +2452,18 @@
           "plugin_run": 46570147568,
           "weather_run": 46570147604,
           "conclusion": "All three exact cumulative workflows completed success. Physical Windows behavior and native WPF Media Suite remain open."
+        },
+        "u03j": {
+          "sha": "f76e09d0c60a9ae4a3822a4ed50726b2d14ac4d4",
+          "recovery_runs": [
+            46571801817,
+            46571796103
+          ],
+          "plugin_run": 46571801773,
+          "weather_run": 46571801838,
+          "sdk2_run": 46571796118,
+          "installer_run": 46571796100,
+          "conclusion": "Recovery/plugin/weather/SDK2 success. SDK2 actual independent fixture crash, hang and abrupt parent exit passed on both Windows VMs; existing Inno build job passed. Installer E2E failed before publish because the additive StartupCustomWidgets setting was omitted from settings delta; install/upgrade acceptance not executed."
         }
       },
       "execution_order": [

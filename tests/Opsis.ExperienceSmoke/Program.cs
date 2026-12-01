@@ -738,6 +738,15 @@ try
         !DesktopMenu.OwnsClassicFallback($"\"{Path.Combine(folder, "other", "Opsis.exe")}\" --desktop-action new-container", ownMenuExe) &&
         !DesktopMenu.OwnsClassicFallback(null, ownMenuExe),
         "R81 classic desktop fallback cleanup checks executable ownership");
+    Check(DesktopMenu.MayDispatch("new-container", true, false, false, false) &&
+        DesktopMenu.MayDispatch("ping", true, false, false, true) &&
+        !DesktopMenu.MayDispatch("next-wallpaper", true, false, false, false) &&
+        !DesktopMenu.MayDispatch("next-video", true, false, true, true) &&
+        DesktopMenu.MayDispatch("toggle-wallpaper", true, false, true, false) &&
+        !DesktopMenu.MayDispatch("new-container", false, false, true, false) &&
+        !DesktopMenu.MayDispatch("new-container", true, true, true, false) &&
+        !DesktopMenu.MayDispatch("unknown", true, false, true, false),
+        "U03-K reduced session preserves native container commands without admitting suspended wallpaper mutations");
     Check(GlassService.NeedsPolicyMonitor(1, GpuGlassMode.Auto, false) &&
         GlassService.NeedsPolicyMonitor(1, GpuGlassMode.Always, false) &&
         !GlassService.NeedsPolicyMonitor(0, GpuGlassMode.Auto, false) &&
