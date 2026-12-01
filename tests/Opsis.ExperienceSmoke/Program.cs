@@ -1910,6 +1910,59 @@ try
     Check(restoreRejected && !Directory.Exists(wrongRoots[0].Source), "archive cannot redirect caller-approved restore roots");
     OpsisRecoveryHub.RestoreUpgradeArchiveMissing(restoreArchive, upgradeRoots);
 
+    // Registry replay uses only an ephemeral key and explicit approved values.
+    var upgradeRegPath = @"Software\Opsis\UpgradeSmoke-" + Guid.NewGuid().ToString("N");
+    using (var upgradeHive = Microsoft.Win32.RegistryKey.OpenBaseKey(
+        Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
+    {
+        try
+        {
+            using (var key = upgradeHive.CreateSubKey(upgradeRegPath))
+            {
+                key.SetValue("Expand", "%TEMP%\\Opsis", Microsoft.Win32.RegistryValueKind.ExpandString);
+                key.SetValue("Number", 27, Microsoft.Win32.RegistryValueKind.DWord);
+                key.SetValue("Binary", upgradeBytes, Microsoft.Win32.RegistryValueKind.Binary);
+                key.SetValue("Multi", new[] { "one", "two" }, Microsoft.Win32.RegistryValueKind.MultiString);
+            }
+            var upgradeRegAddresses = new[] { "Expand", "Number", "Binary", "Multi", "Absent" }
+                .Select(name => new OpsisRecoveryHub.UpgradeRegistryAddress(upgradeRegPath, name)).ToArray();
+            var regSnapshot = OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses);
+            Check(regSnapshot.Values[0].Kind == Microsoft.Win32.RegistryValueKind.ExpandString &&
+                JsonSerializer.Deserialize<string>(regSnapshot.Values[0].Payload!) == "%TEMP%\\Opsis" &&
+                regSnapshot.Values[4].Kind == null, "registry archive preserves literal expansion and absent state");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            {
+                key.DeleteValue("Expand");
+                key.SetValue("Number", 99, Microsoft.Win32.RegistryValueKind.DWord);
+                key.SetValue("Absent", "new user value");
+            }
+            var regRejected = false;
+            try { OpsisRecoveryHub.RestoreMissingUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, regSnapshot.Values); }
+            catch (InvalidDataException) { regRejected = true; }
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath)!)
+                Check(regRejected && key.GetValue("Expand") == null && (int)key.GetValue("Number")! == 99,
+                    "registry restore rejects conflict before writing missing value");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            { key.DeleteValue("Number"); key.DeleteValue("Binary"); key.DeleteValue("Multi"); }
+            regRejected = false;
+            try { OpsisRecoveryHub.RestoreMissingUpgradeRegistry(upgradeHive, "other-sid", regSnapshot, regSnapshot.Values); }
+            catch (InvalidDataException) { regRejected = true; }
+            Check(regRejected, "registry restore refuses wrong user identity");
+            var alteredApproval = regSnapshot.Values[0] with { Payload = JsonSerializer.Serialize("different") };
+            regRejected = false;
+            try { OpsisRecoveryHub.RestoreMissingUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, alteredApproval); }
+            catch (InvalidDataException) { regRejected = true; }
+            Check(regRejected, "registry restore requires exact approved payload");
+            OpsisRecoveryHub.RestoreMissingUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, regSnapshot.Values);
+            OpsisRecoveryHub.RestoreMissingUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, regSnapshot.Values);
+            var replayed = OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses);
+            Check(replayed.Values.Take(4).SequenceEqual(regSnapshot.Values.Take(4)) &&
+                JsonSerializer.Deserialize<string>(replayed.Values[4].Payload!) == "new user value",
+                "registry restore preserves typed values, retry and newly added value");
+        }
+        finally { upgradeHive.DeleteSubKeyTree(upgradeRegPath, throwOnMissingSubKey: false); }
+    }
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
