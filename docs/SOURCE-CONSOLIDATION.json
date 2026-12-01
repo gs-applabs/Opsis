@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03 installer: reconcile latest cumulative U03-M and this isolated patch, implement verified backup/manifest and transaction journal using existing RecoveryHub/native migration/verified rollback owners, then actual legacy uninstall/clean install/migrate/rollback VM scenarios; no old-engine retirement until verified. Retain all other U03–U06 requirements.",
+    "required_next": "U03 installer: after scoped archive tests, reconcile latest cumulative branch; verify original-user execution, backup readback and restore preflight, registry and external references, exact old installed payload/verified rollback installer, journal, old-engine quiescence and explicit retention. Test real clean replacement and fault recovery on Windows 2022/2025. Keep legacy refusal until proof; do not invoke old uninstaller unattended. Preserve U03–U06.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -221,25 +221,27 @@
         "existing": "Existing Inno installer and previous upgrade tests",
         "remaining": "Transactional legacy-to-3600 replacement: identify actual releases 2.4.6/2.4.6.1/2.4.6.2/2.6/2.8 and incompatible prereleases, enumerate owned old files and backup/verify settings, durable journal, quiesce shell and workers, rollback after interruption, no second installation, preserve unknown personal files, migrate and verify runtime before retirement; current 2.4.6.1 block stays until proven. Complete installer intro, addon, Help/History/MIT and real Windows validation.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Installer version floor/downgrade guard and corrected unregistered-installation message (589444d); existing Windows matrix extended with synthetic refusal fixtures and actual 2.8/2.4.6.1 protection tests (c4d27fb). No destructive uninstall implemented. No CI success claimed."
+        "latest_source_changes": "Run 46580484296 both Windows VMs PASS on c4d27fb. v2.4.6.1 uninstaller data deletion prompt confirmed from tagged source; RecoveryHub byte archive covers current user roaming Opsis/MotionDeskStudio/Opsis Studio and local Opsis with 4 GiB/20k entry bounds, reparse rejection, SHA256 and two-pass source inventory, pending/final publication. New regressions pending run 46581055129; not invoked by installer and not complete migration."
       }
     ],
     "latest_pass": {
-      "id": "U03 installer transaction policy (isolated candidate)",
-      "base": "4b3b8704788de6e16df6cfe2d578833ce9e3f061",
-      "code": "589444d7b0e80165d635ca139aacf29e2dba2788",
-      "test_source": "c4d27fb734e369070b9c96e679ab13ae05941d57",
+      "id": "U03 installer archive preparation",
+      "base": "71d7e2e8e011396290e772b3e66364d3dcd4daa4",
+      "code": "f8ecd8fb87ad8431cb1d4dff36995daa99ff4fe7",
+      "test_source": "b441b53fb08bf37066991caa94091231859f79f7",
       "changes": [
-        "Reject malformed and pre-2.4.6 registered versions; reject downgrade by numeric comparison.",
-        "Remove misleading suggestion to install another copy.",
-        "Extend existing Windows 2022/2025 installer gate with version refusal fixtures and retained real-release tests.",
-        "No unsafe uninstall, recursive delete or parallel engine."
+        "Inspect tagged 2.4.6.1 AppPaths/uninstaller and 2.8.0.2510 source; old data deletion prompt is not safe for unattended migration.",
+        "Extend existing RecoveryHub, not parallel service; no source mutation, no restore/execution authority.",
+        "Five regression assertions and existing two-VM workflow smoke."
       ],
       "remaining": [
-        "Integrate with actual latest U03-M branch; current connector did not expose it.",
-        "Verified migration backup and rollback journal, actual legacy retirement and data parity, physical acceptance; no final release."
+        "Current-user archive only, no registry/ACL/ADS or external file backup; caller must quiesce writers, incomplete .pending folders retained.",
+        "New archive not wired into installer; verified restore/rollback and safe migration still open.",
+        "Latest cumulative branch not exposed; isolated candidate only."
       ],
-      "score_reason": "No credit for untested isolated patch; preserve canonical base estimate."
+      "score_previous_points": 34.74,
+      "score_current_points": 34.86,
+      "score_reason": "G23 +0.04 fraction for actual successful scoped installer CI; no score for pending archive tests."
     }
   },
   "feature_audit": {
@@ -2133,7 +2135,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 34.74,
+        "weighted_points": 34.86,
         "maximum": 52,
         "estimated_percent": 67,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2318,8 +2320,8 @@
             "id": "G23",
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
-            "estimated_fraction": 0.46,
-            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted.",
+            "estimated_fraction": 0.5,
+            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted. Actual Windows 2022 and 2025 installer CI run 46580484296 on c4d27fb passed both jobs: fresh/reinstall/uninstall, numeric version rejection fixtures and hash-pinned real 2.8 upgrade and 2.4.6.1 preservation. Not a clean legacy replacement. Actual v2.4.6.1 uninstaller asks whether to delete all Opsis and MotionDeskStudio roaming data; never invoke unattended until safe original-user backup, explicit retention and tested recovery. RecoveryHub now has bounded two-pass byte archive (source f8ecd8f), tests aeb02e3, run 46581055129 pending. No installer invocation, registry export, ACL/ADS, external assets or rollback yet.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2464,6 +2466,18 @@
           "sdk2_run": 46571796118,
           "installer_run": 46571796100,
           "conclusion": "Recovery/plugin/weather/SDK2 success. SDK2 actual independent fixture crash, hang and abrupt parent exit passed on both Windows VMs; existing Inno build job passed. Installer E2E failed before publish because the additive StartupCustomWidgets setting was omitted from settings delta; install/upgrade acceptance not executed."
+        },
+        "installer_transaction": {
+          "tested_sha": "c4d27fb734e369070b9c96e679ab13ae05941d57",
+          "run": 46580484296,
+          "jobs": [
+            142413477797,
+            142413478140
+          ],
+          "conclusion": "both success; actual upgrade 2.8 in-place, 2.4.6.1 refusal; not legacy replacement",
+          "new_sha": "b441b53fb08bf37066991caa94091231859f79f7",
+          "new_run": 46581055129,
+          "new_conclusion": "pending"
         }
       },
       "execution_order": [
