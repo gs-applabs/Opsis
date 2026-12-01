@@ -201,7 +201,7 @@ public static class OpsisRecoveryHub
     // interpreted as permission to execute a binary or delete a source.
     internal sealed record UpgradeRoot(string Name, string Source);
     internal sealed record UpgradeEntry(string Root, string RelativePath, bool Directory, long Bytes, string? Sha256);
-    internal sealed record UpgradeManifest(int Schema, DateTime CreatedUtc, UpgradeRoot[] Roots, UpgradeEntry[] Entries);
+    internal sealed record UpgradeManifest(int Schema, DateTime CreatedUtc, UpgradeRoot[] Roots, UpgradeEntry[] Entries, string? RegistrySha256 = null);
     private const int UpgradeEntryLimit = 20000;
     private const long UpgradeByteLimit = 4L * 1024 * 1024 * 1024;
 
@@ -213,11 +213,149 @@ public static class OpsisRecoveryHub
             throw new IOException("User profile paths unavailable.");
         // Do not access AppPaths.AppDataFolder here: its lazy migration can move
         // an old directory before the backup is made.
-        return CreateUpgradeArchive(Path.Combine(local, "OpsisUpgradeRecovery"),
+        return CreateUpgradeArchiveCore(Path.Combine(local, "OpsisUpgradeRecovery"), CaptureUserUpgradeRegistry,
             new UpgradeRoot("roaming-opsis", Path.Combine(roaming, "Opsis")),
             new UpgradeRoot("roaming-motiondesk", Path.Combine(roaming, "MotionDeskStudio")),
             new UpgradeRoot("roaming-studio", Path.Combine(roaming, "Opsis Studio")),
             new UpgradeRoot("local-opsis", Path.Combine(local, "Opsis")));
+    }
+
+    internal sealed record UpgradeRegistryAddress(string Key, string Name);
+    internal sealed record UpgradeRegistryValue(UpgradeRegistryAddress Address, RegistryValueKind? Kind, string? Payload);
+    internal sealed record UpgradeRegistrySnapshot(string UserSid, UpgradeRegistryValue[] Values);
+    private const int RegistryPayloadLimit = 64 * 1024;
+    private static readonly UpgradeRegistryAddress[] InstallerRegistryValues =
+    [
+        new(@"Software\Microsoft\Windows\CurrentVersion\Run", "Opsis"),
+        new(@"Software\Microsoft\Windows\CurrentVersion\Run", "MotionDesk Studio"),
+        new(@"Software\Microsoft\Windows\CurrentVersion\Run", "Opsis - Desktop Customization"),
+        new(@"Control Panel\Desktop", "SCRNSAVE.EXE"),
+        new(@"Software\Opsis\ScreensaverBackup", "SelectedPath"),
+        new(@"Software\Opsis\ScreensaverBackup", "OriginalPresent"),
+        new(@"Software\Opsis\ScreensaverBackup", "OriginalValue"),
+        new(@"Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Opsis", ""),
+        new(@"Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Opsis", "Executable"),
+        new(@"Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Opsis", "Greek"),
+        new(@"Software\Classes\CLSID\{7F45B246-0BA9-4C86-AB71-09F969610F62}\InprocServer32", ""),
+        new(@"Software\Classes\CLSID\{7F45B246-0BA9-4C86-AB71-09F969610F62}\InprocServer32", "ThreadingModel")
+    ];
+
+    private static string CurrentUserSid()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return identity.User?.Value ?? throw new IOException("Windows user SID unavailable.");
+    }
+
+    private static UpgradeRegistrySnapshot CaptureUserUpgradeRegistry()
+    {
+        using var hive = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+        return CaptureUpgradeRegistry(hive, CurrentUserSid(), InstallerRegistryValues);
+    }
+
+    private static UpgradeRegistryValue ReadUpgradeRegistry(RegistryKey hive, UpgradeRegistryAddress address)
+    {
+        using var key = hive.OpenSubKey(address.Key);
+        var value = key?.GetValue(address.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value == null) return new(address, null, null);
+        var kind = key!.GetValueKind(address.Name);
+        string payload = kind switch
+        {
+            RegistryValueKind.String or RegistryValueKind.ExpandString when value is string v => JsonSerializer.Serialize(v),
+            RegistryValueKind.DWord when value is int v => JsonSerializer.Serialize(v),
+            RegistryValueKind.QWord when value is long v => JsonSerializer.Serialize(v),
+            RegistryValueKind.Binary when value is byte[] v => JsonSerializer.Serialize(v),
+            RegistryValueKind.MultiString when value is string[] v => JsonSerializer.Serialize(v),
+            _ => throw new InvalidDataException("Unsupported registry value type.")
+        };
+        if (payload.Length > RegistryPayloadLimit) throw new InvalidDataException("Registry value exceeds backup limit.");
+        return new(address, kind, payload);
+    }
+
+    internal static UpgradeRegistrySnapshot CaptureUpgradeRegistry(RegistryKey hive, string userSid,
+        params UpgradeRegistryAddress[] addresses)
+    {
+        if (addresses.Length is < 1 or > 64 || addresses.Distinct().Count() != addresses.Length ||
+            string.IsNullOrWhiteSpace(userSid))
+            throw new ArgumentException("Invalid registry backup scope.");
+        return new(userSid, addresses.Select(a => ReadUpgradeRegistry(hive, a)).ToArray());
+    }
+
+    // Private decoder for the restricted replay helper. Treat the archive as data,
+    // never as authority to select registry destinations or executable commands.
+    private static object DecodeUpgradeRegistry(UpgradeRegistryValue entry)
+    {
+        if (entry.Payload == null || entry.Payload.Length > RegistryPayloadLimit)
+            throw new InvalidDataException("Invalid registry backup payload.");
+        object? decoded = entry.Kind switch
+        {
+            RegistryValueKind.String or RegistryValueKind.ExpandString => JsonSerializer.Deserialize<string>(entry.Payload),
+            RegistryValueKind.DWord => JsonSerializer.Deserialize<int>(entry.Payload),
+            RegistryValueKind.QWord => JsonSerializer.Deserialize<long>(entry.Payload),
+            RegistryValueKind.Binary => JsonSerializer.Deserialize<byte[]>(entry.Payload),
+            RegistryValueKind.MultiString => JsonSerializer.Deserialize<string[]>(entry.Payload),
+            _ => throw new InvalidDataException("Unsupported registry restore type.")
+        };
+        return decoded ?? throw new InvalidDataException("Invalid registry restore value.");
+    }
+
+    // A caller must explicitly supply the approved values, not just paths.
+    // The real installer does not invoke replay until old executable ownership
+    // and rollback authorization are independently verified. Test fixtures use
+    // a disposable HKCU key; no production autostart command is replayed here.
+    internal static void RestoreMissingUpgradeRegistry(RegistryKey hive, string userSid,
+        UpgradeRegistrySnapshot snapshot, params UpgradeRegistryValue[] approved)
+    {
+        if (snapshot == null || snapshot.Values == null || snapshot.UserSid != userSid ||
+            approved.Length > 64 || snapshot.Values.Length > 64)
+            throw new InvalidDataException("Registry backup user or scope mismatch.");
+        var saved = new Dictionary<UpgradeRegistryAddress, UpgradeRegistryValue>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in snapshot.Values)
+        {
+            if (item == null || item.Address == null || item.Address.Key == null || item.Address.Name == null ||
+                !paths.Add(item.Address.Key + "\0" + item.Address.Name) ||
+                !saved.TryAdd(item.Address, item))
+                throw new InvalidDataException("Duplicate or invalid registry backup address.");
+        }
+        var before = new Dictionary<string, UpgradeRegistryValue>();
+        var changes = new Dictionary<string, UpgradeRegistryValue>();
+        var decoded = new Dictionary<string, object>();
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in approved)
+        {
+            if (!saved.TryGetValue(item.Address, out var original) || original != item ||
+                !selected.Add(item.Address.Key + "\0" + item.Address.Name))
+                throw new InvalidDataException("Registry restore value not independently approved.");
+            if (item.Kind == null)
+            {
+                if (item.Payload != null) throw new InvalidDataException("Malformed absent registry value.");
+                continue; // never remove an existing value merely because the old one was absent
+            }
+            string id = changes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            decoded.Add(id, DecodeUpgradeRegistry(item));
+            var current = ReadUpgradeRegistry(hive, item.Address);
+            if (current.Kind != null && current != item)
+                throw new InvalidDataException("Registry restore conflicts with a live value.");
+            before.Add(id, current);
+            changes.Add(id, item);
+        }
+        ShellPreferenceTransaction.Apply(before, changes,
+            id => ReadUpgradeRegistry(hive, changes[id].Address),
+            (id, value) =>
+            {
+                if (value.Kind == null)
+                {
+                    using var existing = hive.OpenSubKey(value.Address.Key, writable: true);
+                    existing?.DeleteValue(value.Address.Name, throwOnMissingValue: false);
+                }
+                else
+                {
+                    using var key = hive.CreateSubKey(value.Address.Key);
+                    key.SetValue(value.Address.Name, decoded[id], value.Kind.Value);
+                    key.Flush();
+                }
+            },
+            () => { });
     }
 
     private static FileAttributes? UpgradeAttributes(string path)
@@ -245,7 +383,11 @@ public static class OpsisRecoveryHub
     // bounded, verified byte archive, not an OS snapshot or a transaction lock.
     // Failed preparation deliberately leaves a .pending folder for inspection;
     // a final directory is published only after both passes agree.
-    internal static string CreateUpgradeArchive(string destinationRoot, params UpgradeRoot[] roots)
+    internal static string CreateUpgradeArchive(string destinationRoot, params UpgradeRoot[] roots) =>
+        CreateUpgradeArchiveCore(destinationRoot, null, roots);
+
+    private static string CreateUpgradeArchiveCore(string destinationRoot, Func<UpgradeRegistrySnapshot>? captureRegistry,
+        params UpgradeRoot[] roots)
     {
         lock (Sync)
         {
@@ -322,11 +464,24 @@ public static class OpsisRecoveryHub
                     .ThenBy(e => e.RelativePath, StringComparer.Ordinal).ToList();
             }
 
+            var registryBefore = captureRegistry?.Invoke();
             var copied = Scan(true);
             var verified = Scan(false);
             if (!copied.SequenceEqual(verified))
                 throw new IOException("Upgrade source changed during backup.");
-            var manifest = new UpgradeManifest(1, DateTime.UtcNow, roots, copied.ToArray());
+            string? registryHash = null;
+            if (registryBefore != null)
+            {
+                var registryAfter = captureRegistry!.Invoke();
+                if (registryBefore.UserSid != registryAfter.UserSid ||
+                    !registryBefore.Values.SequenceEqual(registryAfter.Values))
+                    throw new IOException("Registry changed during upgrade backup.");
+                var registryPath = Path.Combine(staging, "registry.json");
+                using (var output = new FileStream(registryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { JsonSerializer.Serialize(output, registryBefore); output.Flush(flushToDisk: true); }
+                registryHash = Sha(registryPath);
+            }
+            var manifest = new UpgradeManifest(1, DateTime.UtcNow, roots, copied.ToArray(), registryHash);
             using (var output = new FileStream(Path.Combine(staging, "manifest.json"), FileMode.CreateNew, FileAccess.Write, FileShare.None))
             { JsonSerializer.Serialize(output, manifest); output.Flush(flushToDisk: true); }
             RejectUpgradeLinks(staging);
@@ -377,6 +532,15 @@ public static class OpsisRecoveryHub
             manifest.Entries.Length > UpgradeEntryLimit)
             throw new InvalidDataException("Invalid upgrade manifest schema or count.");
 
+        if (manifest.RegistrySha256 != null)
+        {
+            var registryPath = Path.Combine(archive, "registry.json");
+            RejectUpgradeLinks(registryPath);
+            if (manifest.RegistrySha256.Length != 64 || !manifest.RegistrySha256.All(Uri.IsHexDigit) ||
+                !File.Exists(registryPath) || new FileInfo(registryPath).Length > 8 * 1024 * 1024 ||
+                !string.Equals(Sha(registryPath), manifest.RegistrySha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Registry sidecar integrity verification failed.");
+        }
         var roots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in expectedRoots)
         {
