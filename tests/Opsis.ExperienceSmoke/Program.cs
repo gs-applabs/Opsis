@@ -1980,6 +1980,55 @@ try
         finally { upgradeHive.DeleteSubKeyTree(upgradeRegPath, throwOnMissingSubKey: false); }
     }
 
+    // The upgrade journal is append-only, and never recovers unpublished
+    // pending JSON as authority to continue replacement.
+    var journalDir = Path.Combine(upgradeFixture, "journal");
+    var journalInstall = Path.Combine(upgradeFixture, "installed");
+    var phase0 = new OpsisRecoveryHub.UpgradeJournalStep(0, OpsisRecoveryHub.UpgradePhase.Prepared,
+        "fixture-sid", "2.4.6.1", "3.0.0.3600", journalInstall, null, null, null);
+    OpsisRecoveryHub.AppendUpgradeJournal(journalDir, phase0);
+    File.WriteAllText(Path.Combine(journalDir, "interrupted.pending"), JsonSerializer.Serialize(
+        phase0 with { Sequence = 1, Phase = OpsisRecoveryHub.UpgradePhase.Quiesced }));
+    Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase0, "journal ignores unpublished pending step");
+    var phase1 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase0 with { Sequence = 1, Phase = OpsisRecoveryHub.UpgradePhase.Quiesced });
+    var journalRejected = false;
+    try { OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase1 with { Sequence = 2, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent }); }
+    catch (InvalidDataException) { journalRejected = true; }
+    Check(journalRejected && OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase1,
+        "journal cannot skip backup verification");
+    var phase2 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase1 with { Sequence = 2, Phase = OpsisRecoveryHub.UpgradePhase.BackupVerified,
+            ArchiveManifestSha256 = new string('A', 64), PreviousInstallerSha256 = new string('B', 64) });
+    journalRejected = false;
+    try { OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase2 with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent,
+            PreviousInstallerSha256 = new string('C', 64) }); }
+    catch (InvalidDataException) { journalRejected = true; }
+    Check(journalRejected, "journal rejects changed rollback evidence");
+    var phase3 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase2 with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent });
+    Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase3, "journal retains replacement intent after reopen");
+    var phase4 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase3 with { Sequence = 4, Phase = OpsisRecoveryHub.UpgradePhase.RollbackIntent });
+    var phase5 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase4 with { Sequence = 5, Phase = OpsisRecoveryHub.UpgradePhase.RolledBack });
+    Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase5, "journal persists rollback completion");
+    var journalStep = Path.Combine(journalDir, "step-001.json");
+    File.AppendAllText(journalStep, " ");
+    journalRejected = false;
+    try { OpsisRecoveryHub.ReadUpgradeJournal(journalDir); }
+    catch (InvalidDataException) { journalRejected = true; }
+    Check(journalRejected, "journal detects altered committed step via hash chain");
+    Check(OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, Path.Combine(journalInstall, "Opsis.exe")) &&
+        OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, Path.Combine(journalInstall, "containers", "OpsisContainers.exe")) &&
+        !OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, Path.Combine(journalInstall + "-other", "Opsis.exe")) &&
+        !OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, Path.Combine(journalInstall, "sub", "Opsis.exe")) &&
+        !OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, "Opsis.exe") &&
+        !OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, null),
+        "process inventory matches only exact registered image paths");
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
