@@ -868,7 +868,7 @@ public static class OpsisRecoveryHub
         if (string.IsNullOrWhiteSpace(image) || !Path.IsPathFullyQualified(image)) return false;
         string root = Path.GetFullPath(registeredDirectory);
         string actual = Path.GetFullPath(image);
-        return new[] { "Opsis.exe", "OpsisContainers.exe", Path.Combine("containers", "OpsisContainers.exe") }
+        return UpgradeImageNames
             .Any(name => string.Equals(Path.Combine(root, name), actual, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -905,6 +905,70 @@ public static class OpsisRecoveryHub
             }
         }
         return results.ToArray();
+    }
+
+    // Known official release package digests are independent of the installed
+    // folder. The same pinned packages are used by the real-release VM gate.
+    internal static string? KnownUpgradeSetupDigest(string version) => version switch
+    {
+        "2.4.6.1" => "44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599",
+        "2.8.0.2510" => "e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9",
+        _ => null
+    };
+
+    internal static FileStream OpenKnownUpgradeSetup(string version, string setupPath)
+    {
+        var digest = KnownUpgradeSetupDigest(version)
+            ?? throw new InvalidDataException("No independently pinned rollback package for this version.");
+        RejectUpgradeLinks(setupPath);
+        var length = new FileInfo(setupPath).Length;
+        if (length is <= 0 or > 512L * 1024 * 1024)
+            throw new InvalidDataException("Rollback installer size outside limits.");
+        return UpdateInstallerService.OpenVerified(setupPath, digest);
+    }
+
+    internal sealed record UpgradeImageEvidence(string RelativePath, long Bytes, string Sha256);
+    private static readonly string[] UpgradeImageNames =
+        ["Opsis.exe", "OpsisContainers.exe", @"containers\OpsisContainers.exe"];
+
+    // expected must come from an independently trusted release inventory, not
+    // from a scan of this same installed folder or from the local journal.
+    // Read-only preflight, not an ownership grant for deletion or execution.
+    internal static void VerifyUpgradeImages(string registeredDirectory,
+        params UpgradeImageEvidence[] expected)
+    {
+        string root = Path.GetFullPath(registeredDirectory);
+        RejectUpgradeLinks(root);
+        if (!Directory.Exists(root) || expected.Length is < 1 or > 3)
+            throw new InvalidDataException("Missing installed image evidence.");
+        var known = new Dictionary<string, UpgradeImageEvidence>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in expected)
+        {
+            if (item == null || !UpgradeImageNames.Contains(item.RelativePath, StringComparer.OrdinalIgnoreCase) ||
+                !ValidUpgradeDigest(item.Sha256) || item.Bytes is <= 0 or > 512L * 1024 * 1024 ||
+                !known.TryAdd(item.RelativePath, item))
+                throw new InvalidDataException("Invalid or duplicate installed image evidence.");
+        }
+        if (!known.ContainsKey("Opsis.exe"))
+            throw new InvalidDataException("Missing primary executable evidence.");
+        foreach (string relative in UpgradeImageNames)
+        {
+            string path = Path.Combine(root, relative);
+            RejectUpgradeLinks(path);
+            var attr = UpgradeAttributes(path);
+            if (!known.TryGetValue(relative, out var item))
+            {
+                if (attr != null) throw new InvalidDataException("Unexpected legacy executable.");
+                continue;
+            }
+            if (attr == null || (attr.Value & FileAttributes.Directory) != 0)
+                throw new InvalidDataException("Expected installed executable missing.");
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length != item.Bytes ||
+                !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), item.Sha256,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Installed executable digest mismatch.");
+        }
     }
 
     private static readonly string[] MonitoredNames =
