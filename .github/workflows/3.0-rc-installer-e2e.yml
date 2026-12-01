@@ -10,7 +10,7 @@ permissions:
 jobs:
   rc-installer:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 85
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,7 @@ jobs:
           $p = Start-Process $uninstall[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
           if (Test-Path (Join-Path $target 'Opsis.exe')) { throw 'Uninstall left executable' }
-      - name: Actual release upgrade and protected legacy branch acceptance
+      - name: Actual release upgrade from 2.4.6 and later
         if: github.ref_name == 'test/3600-container-recovery-gate'
         run: |
           $ErrorActionPreference = 'Stop'
@@ -134,25 +134,51 @@ jobs:
           if (Get-ChildItem -LiteralPath $base -Recurse -File -Filter 'OpsisContainers.exe') { throw 'Obsolete engine in upgraded native installation' }
           Remove-TestInstall $base
           if ((Get-FileHash -LiteralPath $keep).Hash -ne $keepHash) { throw 'Unowned file removed on uninstall' }
-          $oldLegacy = Get-VerifiedSetup 'v2.4.6.1' '44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599'
-          Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
-          Assert-Registration $legacy
-          $oldExe = Join-Path $legacy 'Opsis.exe'
-          $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
-          $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe' | ForEach-Object {
-            [pscustomobject]@{ relativePath = $_.FullName.Substring($legacy.Length + 1); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); bytes = $_.Length; version = $_.VersionInfo.FileVersion }
-          })
-          Invoke-Setup $env:OPSIS_RC_INSTALLER $legacy '05-refuse-protected-legacy-in-place' $false
-          if (!(Select-String -Path (Join-Path $evidence '05-refuse-protected-legacy-in-place.log') -Pattern 'protected legacy branch or obsolete Containers executable' -Quiet)) { throw 'Legacy in-place refusal reason missing' }
-          Invoke-Setup $env:OPSIS_RC_INSTALLER $alternate '06-refuse-duplicate-appid' $false
-          if (!(Select-String -Path (Join-Path $evidence '06-refuse-duplicate-appid.log') -Pattern 'registered location differs from destination' -Quiet)) { throw 'Duplicate identity refusal reason missing' }
-          Assert-Registration $legacy
-          if ((Get-FileHash -LiteralPath $oldExe).Hash -ne $oldHash -or (Test-Path (Join-Path $alternate 'Opsis.exe'))) { throw 'Legacy installation changed' }
-          foreach ($engine in $engines) {
-            if ((Get-FileHash -LiteralPath (Join-Path $legacy $engine.relativePath) -Algorithm SHA256).Hash -ne $engine.sha256) { throw 'Legacy executable changed' }
+          $legacyReleases = @(
+            @{ tag = 'v2.4.6'; hash = '51d8e9b66ce43bc7f33128d3e600709fde5d976bee910fb391ed802171ecd144' },
+            @{ tag = 'v2.4.6.1'; hash = '44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599' },
+            @{ tag = 'v2.4.6.2'; hash = '35051e072cbfa43356b2479b0cf48bf32edd504ad4d6dececb77342c1cbd2da9' },
+            @{ tag = 'v2.6.0'; hash = 'a010e9b8770a68339c1d2b105b9b9f3d280eeb8b51bdca1ada1bea36fb15794b' },
+            @{ tag = 'v2.8.0.2511'; hash = 'ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b' }
+          )
+          $reports = @()
+          foreach ($release in $legacyReleases) {
+            $tag = $release.tag
+            $legacy = Join-Path $env:RUNNER_TEMP ("Opsis-upgrade-" + $tag)
+            $oldLegacy = Get-VerifiedSetup $tag $release.hash
+            Invoke-Setup $oldLegacy $legacy "$tag-01-install" $true
+            Assert-Registration $legacy
+            $oldExe = Join-Path $legacy 'Opsis.exe'
+            $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
+            $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe' | ForEach-Object {
+              [pscustomobject]@{ relativePath = $_.FullName.Substring($legacy.Length + 1); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); bytes = $_.Length }
+            })
+            if ($tag -like 'v2.4.6*' -and $engines.Count -ne 1) { throw "Expected one legacy entrypoint for $tag" }
+            Invoke-Setup $env:OPSIS_RC_INSTALLER $alternate "$tag-02-refuse-duplicate-appid" $false
+            if (!(Select-String -Path (Join-Path $evidence "$tag-02-refuse-duplicate-appid.log") -Pattern 'registered location differs from destination' -Quiet)) { throw 'Duplicate identity refusal reason missing' }
+            Assert-Registration $legacy
+            if ((Get-FileHash -LiteralPath $oldExe).Hash -ne $oldHash -or (Test-Path (Join-Path $alternate 'Opsis.exe'))) { throw 'Refused second installation altered existing files' }
+            $marker = Join-Path $legacy 'user-preserve.txt'
+            'user-owned file; do not remove' | Set-Content -LiteralPath $marker
+            $markerHash = (Get-FileHash -LiteralPath $marker).Hash
+            $dataMarker = Join-Path $env:APPDATA 'Opsis\upgrade-user-preserve.txt'
+            New-Item -ItemType Directory -Force (Split-Path $dataMarker) | Out-Null
+            'legacy AppData stays intact' | Set-Content -LiteralPath $dataMarker
+            $dataHash = (Get-FileHash -LiteralPath $dataMarker).Hash
+            Invoke-Setup $env:OPSIS_RC_INSTALLER $legacy "$tag-03-in-place-upgrade" $true
+            Assert-Registration $legacy
+            if ((Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw "Upgrade version mismatch: $tag" }
+            if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe') { throw "Old executable still active: $tag" }
+            foreach ($engine in $engines) {
+              $retired = (Join-Path $legacy $engine.relativePath) + '.opsis-retired'
+              if (!(Test-Path -LiteralPath $retired) -or (Get-FileHash -LiteralPath $retired -Algorithm SHA256).Hash -ne $engine.sha256) { throw "Retired entrypoint bytes changed: $tag" }
+            }
+            if ((Get-FileHash -LiteralPath $marker).Hash -ne $markerHash -or (Get-FileHash -LiteralPath $dataMarker).Hash -ne $dataHash) { throw "User data altered: $tag" }
+            Remove-TestInstall $legacy
+            if ((Get-FileHash -LiteralPath $marker).Hash -ne $markerHash -or (Get-FileHash -LiteralPath $dataMarker).Hash -ne $dataHash) { throw "User data removed during uninstall: $tag" }
+            $reports += [pscustomobject]@{ version = $tag; upgrade = 'pass'; legacyEngineInventory = $engines; duplicateIdentity = 'refused'; userFiles = 'preserved' }
           }
-          [pscustomobject]@{ host = (git rev-parse HEAD).Trim(); runner = $env:ImageOS; baselineUpgrade = 'pass'; foreignFolder = 'preserved'; userFile = 'preserved'; legacyBranch = 'protected'; duplicateIdentity = 'refused'; legacyEngineInventory = $engines; sideBySide = 'not implemented; same AppId' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'upgrade-summary.json')
-          # The old installer is intentionally left intact on the disposable VM.
+          [pscustomobject]@{ host = (git rev-parse HEAD).Trim(); runner = $env:ImageOS; baselineUpgrade = 'pass'; foreignFolder = 'preserved'; userFile = 'preserved'; historicalUpgrades = $reports; installationPolicy = 'single in-place installation from 2.4.6 onward' } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $evidence 'upgrade-summary.json')
       - name: Package tested RC installer (not a production release)
         if: success()
         run: |

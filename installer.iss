@@ -115,8 +115,10 @@ english.LegacyFolder=This folder contains the earlier Opsis branch (Opsis.exe). 
 greek.LegacyFolder=Αυτός ο φάκελος περιέχει το παλιό branch του Opsis (Opsis.exe). Επιλέξτε ξεχωριστό φάκελο για αυτή την εγκατάσταση.
 english.InstallLocationConflict=An Opsis installation is registered at a different or unknown location. A second installation with the same product identity is blocked to protect its uninstall record.
 greek.InstallLocationConflict=Υπάρχει καταχωρισμένη εγκατάσταση Opsis σε διαφορετικό ή άγνωστο φάκελο. Δεν επιτρέπεται δεύτερη εγκατάσταση με την ίδια ταυτότητα προϊόντος.
-english.LegacyEngineConflict=The selected folder contains an obsolete Containers executable, or the registered installation is the protected 2.4.6.1 branch. Preserve its data and use a verified migration before proceeding.
-greek.LegacyEngineConflict=Ο φάκελος περιέχει παλιό εκτελέσιμο Containers ή η καταχωρισμένη εγκατάσταση είναι η προστατευμένη έκδοση 2.4.6.1. Διατηρήστε τα δεδομένα και χρησιμοποιήστε επαληθευμένη μεταφορά πριν συνεχίσετε.
+english.LegacyEngineConflict=The obsolete Containers executable could not be safely retired. Close the old Opsis and Containers processes, check the installation folder, and retry. Existing data is preserved.
+greek.LegacyEngineConflict=Δεν ήταν δυνατή η ασφαλής απόσυρση του παλαιού μηχανισμού Containers. Κλείστε τις παλιές διεργασίες Opsis και Containers, ελέγξτε τον φάκελο και δοκιμάστε ξανά. Τα δεδομένα διατηρούνται.
+english.UnsupportedUpgrade=Direct upgrade is supported from version 2.4.6 through the version of this setup. An older, newer or unrecognized version was detected.
+greek.UnsupportedUpgrade=Η απευθείας αναβάθμιση υποστηρίζεται από την 2.4.6 έως την έκδοση αυτού του installer. Εντοπίστηκε παλαιότερη, νεότερη ή μη αναγνωρίσιμη έκδοση.
 greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
 english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
@@ -158,12 +160,15 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 [Code]
 var
   CrawlerInstallFailed: Boolean;
+  LegacyRetiredHere, InstallCommitted: Boolean;
+  LegacyOriginal, LegacyRetired: String;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
   Params, MessageText: String;
 begin
+  if CurStep = ssPostInstall then InstallCommitted := True;
   if (CurStep <> ssPostInstall) or not WizardIsTaskSelected('installcrawler') then Exit;
   Params := '/MODE=integrated /PLUGINROOT="' + ExpandConstant('{app}\plugins') +
     '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none';
@@ -233,6 +238,76 @@ begin
     Result := DepsDownloadSelected();
 end;
 
+function GetPathAttributes(const Path: String): Cardinal;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function IsExistingUnlinkedPath(Path: String): Boolean;
+var
+  Attr: Cardinal;
+  Parent: String;
+begin
+  Result := False;
+  Path := ExpandFileName(Path);
+  while Path <> '' do
+  begin
+    Attr := GetPathAttributes(Path);
+    if (Attr = $FFFFFFFF) or ((Attr and $400) <> 0) then Exit;
+    Parent := ExtractFileDir(Path);
+    if (Parent = '') or (CompareText(Parent, Path) = 0) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Path := Parent;
+  end;
+end;
+
+function SupportedUpgrade(const Version: String): Boolean;
+var
+  Previous, Minimum, Target: Int64;
+begin
+  Result := StrToVersion(Version, Previous) and
+    StrToVersion('2.4.6', Minimum) and StrToVersion('{#MyAppVersion}', Target);
+  if Result then Result := (ComparePackedVersion(Previous, Minimum) >= 0) and
+    (ComparePackedVersion(Previous, Target) <= 0);
+end;
+
+function RetireLegacyEngine(const TargetDir: String; Registered: Boolean): Boolean;
+begin
+  Result := False;
+  LegacyOriginal := AddBackslash(TargetDir) + 'containers\OpsisContainers.exe';
+  LegacyRetired := LegacyOriginal + '.opsis-retired';
+  { No root-level unknown binary, directory junction, or arbitrary path. }
+  if FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then Exit;
+  if not FileExists(LegacyOriginal) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if not Registered or not IsExistingUnlinkedPath(LegacyOriginal) then Exit;
+  if FileExists(LegacyRetired) or DirExists(LegacyRetired) then Exit;
+  if CheckForMutexes('Global\OpsisContainers_Mutex_UniqueId_v2') then Exit;
+  { Rename only the exact old entrypoint; retain its bytes and all other
+    files, never run it elevated or kill unrelated processes. }
+  if not RenameFile(LegacyOriginal, LegacyRetired) then Exit;
+  LegacyRetiredHere := True;
+  Log('OPSIS upgrade: obsolete Containers entrypoint retired; legacy data retained.');
+  Result := True;
+end;
+
+procedure DeinitializeSetup();
+begin
+  if LegacyRetiredHere and not InstallCommitted then
+  begin
+    if not FileExists(LegacyOriginal) and FileExists(LegacyRetired) then
+    begin
+      if RenameFile(LegacyRetired, LegacyOriginal) then
+        Log('OPSIS upgrade: legacy entrypoint restored after cancelled setup.')
+      else Log('OPSIS upgrade: retirement rollback failed; retained bytes at ' + LegacyRetired);
+    end;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   PreviousVersion, RegisteredDir, TargetDir, UninstallKey: String;
@@ -261,13 +336,10 @@ begin
       Exit;
     end;
   end;
-  { No name-only removal, taskkill, elevated execution, or folder deletion. }
-  if (Registered and (CompareText(PreviousVersion, '2.4.6.1') = 0)) or
-     FileExists(AddBackslash(TargetDir) + 'containers\OpsisContainers.exe') or
-     FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then
+  if Registered and not SupportedUpgrade(PreviousVersion) then
   begin
-    Log('OPSIS upgrade blocked: protected legacy branch or obsolete Containers executable.');
-    Result := CustomMessage('LegacyEngineConflict');
+    Log('OPSIS upgrade blocked: unsupported installed version.');
+    Result := CustomMessage('UnsupportedUpgrade');
     Exit;
   end;
   if FileExists(AddBackslash(TargetDir) + 'Opsis.exe') and not Registered then
@@ -283,4 +355,9 @@ begin
       Exit;
     end;
   DepsInstallSelected();
+  if not RetireLegacyEngine(TargetDir, Registered) then
+  begin
+    Log('OPSIS upgrade blocked: obsolete Containers entrypoint could not be retired safely.');
+    Result := CustomMessage('LegacyEngineConflict');
+  end;
 end;
