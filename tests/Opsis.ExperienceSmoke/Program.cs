@@ -2029,6 +2029,36 @@ try
         !OpsisRecoveryHub.IsUpgradeProcessPath(journalInstall, null),
         "process inventory matches only exact registered image paths");
 
+    Directory.CreateDirectory(journalInstall);
+    var testImagePath = Path.Combine(journalInstall, "Opsis.exe");
+    File.WriteAllBytes(testImagePath, upgradeBytes);
+    var imageEvidence = new OpsisRecoveryHub.UpgradeImageEvidence("Opsis.exe", upgradeBytes.Length,
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(upgradeBytes)));
+    OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence);
+    Check(true, "installed image preflight verifies expected bytes");
+    var imageRejected = false;
+    File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });
+    try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence); }
+    catch (InvalidDataException) { imageRejected = true; }
+    Check(imageRejected, "installed image preflight refuses modified executable");
+    File.WriteAllBytes(testImagePath, upgradeBytes);
+    File.WriteAllBytes(Path.Combine(journalInstall, "OpsisContainers.exe"), upgradeBytes);
+    imageRejected = false;
+    try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence); }
+    catch (InvalidDataException) { imageRejected = true; }
+    Check(imageRejected, "installed image preflight refuses unlisted legacy executable");
+    imageRejected = false;
+    try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall,
+        imageEvidence, imageEvidence with { RelativePath = @"..\foreign.exe" }); }
+    catch (InvalidDataException) { imageRejected = true; }
+    Check(imageRejected, "installed image preflight refuses foreign path");
+    imageRejected = false;
+    try { OpsisRecoveryHub.OpenKnownUpgradeSetup("2.4.6.1", testImagePath).Dispose(); }
+    catch (InvalidDataException) { imageRejected = true; }
+    Check(imageRejected && OpsisRecoveryHub.KnownUpgradeSetupDigest("2.4.6.2") == null,
+        "rollback rejects substituted installer and unknown release");
+    File.Delete(Path.Combine(journalInstall, "OpsisContainers.exe"));
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
