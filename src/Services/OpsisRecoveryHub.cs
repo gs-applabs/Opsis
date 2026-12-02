@@ -369,6 +369,86 @@ public static class OpsisRecoveryHub
             () => { });
     }
 
+    // Restore typed registry values only when the current state equals either
+    // the trusted previous state or the independently observed replacement.
+    // The caller supplies the approved scope and both snapshots; a journal
+    // or an arbitrary registry export alone is not write authorization.
+    // No subtree deletion, execution of commands or privilege escalation.
+    internal static void RollbackUpgradeRegistry(RegistryKey hive, string identity,
+        UpgradeRegistrySnapshot previous, UpgradeRegistrySnapshot replacement,
+        params UpgradeRegistryAddress[] scope)
+    {
+        lock (Sync)
+        {
+            if (string.IsNullOrWhiteSpace(identity) || scope.Length is < 1 or > 64 ||
+                scope.Any(a => a == null || string.IsNullOrWhiteSpace(a.Key) || a.Name == null) ||
+                scope.Select(a => a.Key + "\0" + a.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != scope.Length)
+                throw new InvalidDataException("Invalid registration rollback scope.");
+
+            Dictionary<UpgradeRegistryAddress, UpgradeRegistryValue> Index(UpgradeRegistrySnapshot snapshot)
+            {
+                if (snapshot == null || snapshot.UserSid != identity || snapshot.Values == null ||
+                    snapshot.Values.Length != scope.Length)
+                    throw new InvalidDataException("Registry rollback identity or scope mismatch.");
+                var result = new Dictionary<UpgradeRegistryAddress, UpgradeRegistryValue>();
+                foreach (var value in snapshot.Values)
+                {
+                    if (value == null || value.Address == null || !scope.Contains(value.Address) ||
+                        !result.TryAdd(value.Address, value))
+                        throw new InvalidDataException("Unexpected registry rollback value.");
+                    if (value.Kind == null)
+                    {
+                        if (value.Payload != null) throw new InvalidDataException("Malformed absent registry value.");
+                    }
+                    else _ = DecodeUpgradeRegistry(value);
+                }
+                return result;
+            }
+
+            var old = Index(previous);
+            var next = Index(replacement);
+            var before = new Dictionary<string, UpgradeRegistryValue>();
+            var changes = new Dictionary<string, UpgradeRegistryValue>();
+            foreach (var address in scope)
+            {
+                var current = ReadUpgradeRegistry(hive, address);
+                if (current != old[address] && current != next[address])
+                    throw new InvalidDataException("Registry rollback refuses external change: " + address.Name);
+                string id = changes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                before.Add(id, current);
+                changes.Add(id, old[address]);
+            }
+
+            // Reuse the verified compare/write/readback and reverse-on-failure
+            // transaction. Decoding the supplied value also supports recovery
+            // to the replacement state if an attempted write fails.
+            ShellPreferenceTransaction.Apply(before, changes,
+                id => ReadUpgradeRegistry(hive, changes[id].Address),
+                (id, value) =>
+                {
+                    if (value.Kind == null)
+                    {
+                        using var key = hive.OpenSubKey(value.Address.Key, writable: true);
+                        if (key != null)
+                        {
+                            key.DeleteValue(value.Address.Name, throwOnMissingValue: false);
+                            key.Flush();
+                        }
+                    }
+                    else
+                    {
+                        using var key = hive.CreateSubKey(value.Address.Key);
+                        key.SetValue(value.Address.Name, DecodeUpgradeRegistry(value), value.Kind.Value);
+                        key.Flush();
+                    }
+                }, () => { });
+
+            foreach (var address in scope)
+                if (ReadUpgradeRegistry(hive, address) != old[address])
+                    throw new IOException("Registry rollback verification failed: " + address.Name);
+        }
+    }
+
     // Read the production sidecar only for the current Windows identity.
     // The transaction coordinator must still bind the archive digest to its
     // own durable journal and independently authorize each executable value.

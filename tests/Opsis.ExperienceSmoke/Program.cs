@@ -2269,6 +2269,36 @@ try
             Check(replayed.Values.Take(4).SequenceEqual(regSnapshot.Values.Take(4)) &&
                 JsonSerializer.Deserialize<string>(replayed.Values[4].Payload!) == "new user value",
                 "registry restore preserves typed values, retry and newly added value");
+            // Previous/replacement snapshots are independently supplied; only
+            // scoped values may be changed, never unrelated keys or values.
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            {
+                key.SetValue("Number", 77, Microsoft.Win32.RegistryValueKind.DWord);
+                key.DeleteValue("Expand");
+                key.SetValue("Personal", "untouched");
+            }
+            var newRegistration = OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses);
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+                key.SetValue("Number", 88, Microsoft.Win32.RegistryValueKind.DWord);
+            regRejected = false;
+            try { OpsisRecoveryHub.RollbackUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, newRegistration, upgradeRegAddresses); }
+            catch (InvalidDataException) { regRejected = true; }
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath)!)
+                Check(regRejected && key.GetValue("Expand") == null && (int)key.GetValue("Number")! == 88,
+                    "registration rollback refuses external changes before writing");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+                key.SetValue("Number", 77, Microsoft.Win32.RegistryValueKind.DWord);
+            OpsisRecoveryHub.RollbackUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, newRegistration, upgradeRegAddresses);
+            OpsisRecoveryHub.RollbackUpgradeRegistry(upgradeHive, "fixture-sid", regSnapshot, newRegistration, upgradeRegAddresses);
+            Check(OpsisRecoveryHub.CaptureUpgradeRegistry(upgradeHive, "fixture-sid", upgradeRegAddresses).Values.SequenceEqual(regSnapshot.Values),
+                "registration rollback restores typed values and original absence and is retryable");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath)!)
+                Check((string?)key.GetValue("Personal") == "untouched", "registration rollback preserves unscoped values");
+            regRejected = false;
+            try { OpsisRecoveryHub.RollbackUpgradeRegistry(upgradeHive, "other-sid", regSnapshot, newRegistration, upgradeRegAddresses); }
+            catch (InvalidDataException) { regRejected = true; }
+            Check(regRejected, "registration rollback refuses mismatched identity");
+
         }
         finally { upgradeHive.DeleteSubKeyTree(upgradeRegPath, throwOnMissingSubKey: false); }
     }
