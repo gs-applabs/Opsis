@@ -756,6 +756,17 @@ try
         !MotionDesk.Containers.ContainerWindow.IsSpacer("INTERNAL_BLANK_EMPTY_not-a-guid") &&
         MotionDesk.Containers.ContainerWindow.NewSpacer().Path != MotionDesk.Containers.ContainerWindow.NewSpacer().Path,
         "spacer marker is unique and never matches an ordinary absolute file path");
+    var richOrganization = new MotionDesk.Containers.DesktopOrganization(
+        [new("Rich workspace", [rich], 0, 0, new Dictionary<string,string>())],
+        [], null, false, [], 0);
+    using (var richExport = JsonDocument.Parse(MotionDesk.Containers.LayoutImport.Export(richOrganization)))
+    {
+        var richReimport = MotionDesk.Containers.LayoutImport.Read(richExport.RootElement, []);
+        Check(richReimport.Layouts.Single().Containers.Single().Tabs[0].Items.Any(item =>
+            MotionDesk.Containers.ContainerWindow.IsSpacer(item.Path)),
+            "workspace export and import preserve blank spacers");
+    }
+
 
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
