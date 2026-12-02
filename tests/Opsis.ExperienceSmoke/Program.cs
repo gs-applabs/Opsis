@@ -2455,6 +2455,52 @@ try
         File.ReadAllText(Path.Combine(rollbackRoot, "personal.txt")) == "keep",
         "replacement rollback retains replacement bytes and preserves personal files");
 
+    // Integrated resource rollback fixture: isolated directory and disposable HKCU key.
+    var combinedRoot = Path.Combine(upgradeFixture, "combined-live");
+    var combinedTransaction = Path.Combine(upgradeFixture, "combined-transaction");
+    Directory.CreateDirectory(combinedRoot);
+    File.WriteAllBytes(Path.Combine(combinedRoot, "shared.dll"), oldPayload);
+    OpsisRecoveryHub.CaptureVerifiedPayload(combinedRoot, Path.Combine(combinedTransaction, "previous-payload"), [beforePayload[0]]);
+    File.WriteAllBytes(Path.Combine(combinedRoot, "shared.dll"), newPayload);
+    var combinedKey = @"Software\OpsisRollbackFixture-" + Guid.NewGuid().ToString("N");
+    using (var combinedHive = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
+    {
+        try
+        {
+            using (var key = combinedHive.CreateSubKey(combinedKey)) key.SetValue("Version", "old");
+            var scope = new[] { new OpsisRecoveryHub.UpgradeRegistryAddress(combinedKey, "Version") };
+            var prior = OpsisRecoveryHub.CaptureUpgradeRegistry(combinedHive, "fixture-sid", scope);
+            using (var key = combinedHive.OpenSubKey(combinedKey, writable: true)!) key.SetValue("Version", "new");
+            var target = OpsisRecoveryHub.CaptureUpgradeRegistry(combinedHive, "fixture-sid", scope);
+            var cj = Path.Combine(combinedTransaction, "journal");
+            var prepared = OpsisRecoveryHub.AppendUpgradeJournal(cj, phase0 with { InstallDirectory = combinedRoot });
+            var quiet = OpsisRecoveryHub.AppendUpgradeJournal(cj, prepared with { Sequence = 1, Phase = OpsisRecoveryHub.UpgradePhase.Quiesced });
+            var verified = OpsisRecoveryHub.AppendUpgradeJournal(cj, quiet with
+            {
+                Sequence = 2, Phase = OpsisRecoveryHub.UpgradePhase.BackupVerified,
+                ArchiveManifestSha256 = new string('A', 64), PreviousInstallerSha256 = new string('B', 64),
+                RegistrationSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(prior)))
+            });
+            var intent = OpsisRecoveryHub.AppendUpgradeJournal(cj, verified with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent });
+            void Recover() => OpsisRecoveryHub.RollbackReplacementResources(combinedTransaction, combinedRoot,
+                "fixture-sid", combinedHive, prior, target, scope, [beforePayload[0]], [afterPayload[0]]);
+            using (var key = combinedHive.OpenSubKey(combinedKey, writable: true)!) key.SetValue("Version", "foreign");
+            bool conflict = false;
+            try { Recover(); } catch (InvalidDataException) { conflict = true; }
+            Check(conflict && OpsisRecoveryHub.ReadUpgradeJournal(cj) == intent &&
+                File.ReadAllBytes(Path.Combine(combinedRoot, "shared.dll")).SequenceEqual(newPayload),
+                "combined rollback preflights registration before moving files or recording intent");
+            using (var key = combinedHive.OpenSubKey(combinedKey, writable: true)!) key.SetValue("Version", "new");
+            Recover();
+            Recover();
+            Check(File.ReadAllBytes(Path.Combine(combinedRoot, "shared.dll")).SequenceEqual(oldPayload) &&
+                OpsisRecoveryHub.CaptureUpgradeRegistry(combinedHive, "fixture-sid", scope).Values.SequenceEqual(prior.Values) &&
+                OpsisRecoveryHub.ReadUpgradeJournal(cj)?.Phase == OpsisRecoveryHub.UpgradePhase.RollbackIntent,
+                "combined rollback restores both resources, supports retry and retains unfinished intent");
+        }
+        finally { combinedHive.DeleteSubKeyTree(combinedKey, throwOnMissingSubKey: false); }
+    }
+
     var imageRejected = false;
     File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });
     try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence); }

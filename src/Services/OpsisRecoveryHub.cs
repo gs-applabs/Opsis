@@ -376,7 +376,12 @@ public static class OpsisRecoveryHub
     // No subtree deletion, execution of commands or privilege escalation.
     internal static void RollbackUpgradeRegistry(RegistryKey hive, string identity,
         UpgradeRegistrySnapshot previous, UpgradeRegistrySnapshot replacement,
-        params UpgradeRegistryAddress[] scope)
+        params UpgradeRegistryAddress[] scope) =>
+        RollbackUpgradeRegistryCore(hive, identity, previous, replacement, scope, validateOnly: false);
+
+    private static void RollbackUpgradeRegistryCore(RegistryKey hive, string identity,
+        UpgradeRegistrySnapshot previous, UpgradeRegistrySnapshot replacement,
+        UpgradeRegistryAddress[] scope, bool validateOnly)
     {
         lock (Sync)
         {
@@ -419,6 +424,7 @@ public static class OpsisRecoveryHub
                 changes.Add(id, old[address]);
             }
 
+            if (validateOnly) return;
             // Reuse the verified compare/write/readback and reverse-on-failure
             // transaction. Decoding the supplied value also supports recovery
             // to the replacement state if an attempted write fails.
@@ -1493,7 +1499,8 @@ public static class OpsisRecoveryHub
     // must independently hold exclusive maintenance and authorize this action.
     // This does not restore Inno registration, user data or OS metadata.
     internal static void RollbackVerifiedReplacement(string installDirectory, string previousBackup,
-        string replacementQuarantine, UpgradeImageEvidence[] previous, UpgradeImageEvidence[] replacement)
+        string replacementQuarantine, UpgradeImageEvidence[] previous, UpgradeImageEvidence[] replacement,
+        bool validateOnly = false)
     {
         lock (Sync)
         {
@@ -1569,6 +1576,7 @@ public static class OpsisRecoveryHub
                 moves.Add((live, held, after));
             }
 
+            if (validateOnly) return;
             // Preflight everything before the first move. Retain replacement
             // bytes for inspection/retry; never delete or overwrite them.
             foreach (var move in moves)
@@ -1584,6 +1592,50 @@ public static class OpsisRecoveryHub
             foreach (var item in replacement)
                 if (!old.ContainsKey(item.RelativePath) && UpgradeAttributes(Path.Combine(root, item.RelativePath)) != null)
                     throw new InvalidDataException("Replacement-only file remains after rollback.");
+        }
+    }
+
+    // Coordinate file and registration recovery as one retryable phase.
+    // Only a trusted, exclusive-maintenance caller may supply the independently
+    // approved inventories and registry scope. This is not an elevated entry
+    // point or a production installer authorization. User data and Inno
+    // metadata still need separate verification before RolledBack is recorded.
+    internal static void RollbackReplacementResources(string transactionDirectory, string installDirectory,
+        string identity, RegistryKey hive, UpgradeRegistrySnapshot previousRegistry,
+        UpgradeRegistrySnapshot replacementRegistry, UpgradeRegistryAddress[] scope,
+        UpgradeImageEvidence[] previous, UpgradeImageEvidence[] replacement)
+    {
+        lock (Sync)
+        {
+            string transaction = Path.GetFullPath(transactionDirectory);
+            string root = Path.GetFullPath(installDirectory);
+            RejectUpgradeLinks(transaction);
+            RejectUpgradeLinks(root);
+            if (!Directory.Exists(transaction) || UpgradeContains(transaction, root) || UpgradeContains(root, transaction))
+                throw new InvalidDataException("Unsafe rollback transaction root.");
+            string lockPath = Path.Combine(transaction, "coordinator.lock");
+            RejectUpgradeLinks(lockPath);
+            using var coordinatorLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            string journal = Path.Combine(transaction, "journal");
+            var step = ReadUpgradeJournal(journal);
+            if (step == null || step.UserSid != identity ||
+                !string.Equals(step.InstallDirectory, root, StringComparison.OrdinalIgnoreCase) ||
+                step.Phase is not (UpgradePhase.ReplacementIntent or UpgradePhase.ReplacementCompleted or UpgradePhase.DataVerified or UpgradePhase.RollbackIntent) ||
+                step.RegistrationSha256 == null ||
+                step.RegistrationSha256 != Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(previousRegistry))))
+                throw new InvalidDataException("Rollback transaction identity or registration evidence mismatch.");
+            string backup = Path.Combine(transaction, "previous-payload");
+            string held = Path.Combine(transaction, "replacement-quarantine");
+            // Preflight BOTH resources before the first mutation. A subsequent
+            // external change still fails closed at the individual resource.
+            RollbackVerifiedReplacement(root, backup, held, previous, replacement, validateOnly: true);
+            RollbackUpgradeRegistryCore(hive, identity, previousRegistry, replacementRegistry, scope, validateOnly: true);
+            if (step.Phase != UpgradePhase.RollbackIntent)
+                _ = AppendUpgradeJournal(journal, step with { Sequence = step.Sequence + 1, Phase = UpgradePhase.RollbackIntent });
+            RollbackVerifiedReplacement(root, backup, held, previous, replacement);
+            RollbackUpgradeRegistryCore(hive, identity, previousRegistry, replacementRegistry, scope, validateOnly: false);
+            // Intentionally keep RollbackIntent: no false claim of complete
+            // rollback before original-user data and installer state are verified.
         }
     }
 
