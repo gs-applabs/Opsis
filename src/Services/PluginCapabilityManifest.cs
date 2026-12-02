@@ -31,12 +31,12 @@ internal static class PluginCapabilityManifest
             !root.TryGetProperty("maxApi",out var max) || !max.TryGetInt32(out int maximum) ||
             minimum!=2 || maximum<2 || Field("execution")!="isolated-worker" || Field("surface")!="headless")
             throw new InvalidDataException("SDK2 requires the headless isolated worker protocol.");
-        if (root.TryGetProperty("dependencies",out _)) throw new InvalidDataException("SDK2 preview does not support declared dependency lists yet.");
         string id=Field("id"), name=Field("name"), version=Field("version"), entry=Field("entrypoint");
         if (id.Length is <1 or >80 || id.Any(c=>!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '-' or '_')) ||
             name.Length is <1 or >120 || name.Any(char.IsControl) ||
             !Version.TryParse(version,out _) || !ValidDependencyFile(entry) || !entry.EndsWith("Plugin.dll",StringComparison.OrdinalIgnoreCase) ||
-            !PackagePaths.IsExistingUnlinkedPath(folder,Path.Combine(folder,entry)))
+            !PackagePaths.IsExistingUnlinkedPath(folder,Path.Combine(folder,entry)) ||
+            !File.Exists(Path.Combine(folder,entry)) || new FileInfo(Path.Combine(folder,entry)).Length is <=0 or >100L*1024*1024)
             throw new InvalidDataException("Invalid SDK2 worker identity or entrypoint.");
         if (!HostVersionAllowed(AppVersion.Number, ReadOptionalVersion(root,"minHostVersion"),ReadOptionalVersion(root,"maxHostVersion")))
             throw new InvalidDataException("Worker does not support this host version.");
@@ -47,7 +47,81 @@ internal static class PluginCapabilityManifest
                 throw new InvalidDataException("Invalid SDK2 feed key.");
             feedKey=feed.GetString();
         }
+        if (root.TryGetProperty("dependencies", out var dependencies))
+            ValidateWorkerDependencies(folder, entry, dependencies);
         return new(id,name,version,entry,feedKey);
+    }
+
+    // SDK2 optional package-local managed dependency inventory. This is not
+    // a cross-plugin activation graph or an OS security boundary. The whole
+    // package (including this manifest) still requires hash-bound approval.
+    private sealed record WorkerDependency(string File, Version Minimum, Version Maximum,
+        string Sha256, string[] Requires);
+
+    internal static void ValidateWorkerDependencies(string folder, string entryPoint, JsonElement dependencies)
+    {
+        if (dependencies.ValueKind != JsonValueKind.Array || dependencies.GetArrayLength() > 32)
+            throw new InvalidDataException("Invalid SDK2 dependency list.");
+        var graph = new Dictionary<string, WorkerDependency>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in dependencies.EnumerateArray())
+        {
+            RequireUniqueFields(item);
+            if (item.EnumerateObject().Any(p => p.Name is not ("file" or "minAssemblyVersion" or "maxAssemblyVersion" or "sha256" or "requires")))
+                throw new InvalidDataException("Unknown SDK2 dependency field.");
+            string Field(string key) => item.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString()! : "";
+            string file = Field("file"), digest = Field("sha256");
+            if (!ValidDependencyFile(file) || string.Equals(file, entryPoint, StringComparison.OrdinalIgnoreCase) ||
+                !ValidDigest(digest) || !Version.TryParse(Field("minAssemblyVersion"), out var minimum) ||
+                !Version.TryParse(Field("maxAssemblyVersion"), out var maximum) ||
+                minimum.Revision < 0 || maximum.Revision < 0 || minimum > maximum)
+                throw new InvalidDataException("Invalid SDK2 dependency identity, digest or version range.");
+            var requires = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (item.TryGetProperty("requires", out var edges))
+            {
+                if (edges.ValueKind != JsonValueKind.Array || edges.GetArrayLength() > 32)
+                    throw new InvalidDataException("Invalid SDK2 dependency edges.");
+                foreach (var edge in edges.EnumerateArray())
+                    if (edge.ValueKind != JsonValueKind.String || !ValidDependencyFile(edge.GetString()) ||
+                        !requires.Add(edge.GetString()!))
+                        throw new InvalidDataException("Invalid or duplicate SDK2 dependency edge.");
+            }
+            if (!graph.TryAdd(file, new(file, minimum, maximum, digest, requires.ToArray())))
+                throw new InvalidDataException("Duplicate SDK2 dependency file.");
+        }
+        // Check the graph before opening any payload. A maximum of 32 nodes
+        // bounds recursion, and each node is visited once.
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Visit(string file)
+        {
+            if (visited.Contains(file)) return;
+            if (!graph.TryGetValue(file, out var dependency))
+                throw new InvalidDataException("Undeclared SDK2 dependency edge: " + file);
+            if (!visiting.Add(file))
+                throw new InvalidDataException("Cyclic SDK2 dependency graph: " + file);
+            foreach (var edge in dependency.Requires) Visit(edge);
+            visiting.Remove(file);
+            visited.Add(file);
+        }
+        foreach (var file in graph.Keys) Visit(file);
+        long total = 0;
+        foreach (var dependency in graph.Values)
+        {
+            string path = Path.Combine(folder, dependency.File);
+            if (!PackagePaths.IsExistingUnlinkedPath(folder, path) || !File.Exists(path))
+                throw new InvalidDataException("Missing or unsafe SDK2 dependency: " + dependency.File);
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (input.Length is <=0 or >100L*1024*1024 || (total += input.Length) > 256L*1024*1024)
+                throw new InvalidDataException("SDK2 dependency payload quota exceeded.");
+            if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)),
+                dependency.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("SDK2 dependency checksum mismatch: " + dependency.File);
+            var identity = AssemblyName.GetAssemblyName(path);
+            if (!string.Equals(identity.Name, Path.GetFileNameWithoutExtension(dependency.File), StringComparison.OrdinalIgnoreCase) ||
+                identity.Version is not { } actual || actual < dependency.Minimum || actual > dependency.Maximum)
+                throw new InvalidDataException("SDK2 dependency identity/version mismatch: " + dependency.File);
+        }
     }
 
     internal static bool ValidFeedKey(string? value) => value is { Length: >0 and <=80 } &&

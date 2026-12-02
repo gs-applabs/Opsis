@@ -733,6 +733,59 @@ try
         !PluginHost.DependencyIdentityMatches(new System.Reflection.AssemblyName("Example, Version=2.0.0.0"), new System.Reflection.AssemblyName("Example, Version=1.0.0.0")) &&
         !PluginHost.DependencyIdentityMatches(new System.Reflection.AssemblyName("Example, Version=1.0.0.0"), new System.Reflection.AssemblyName("Other, Version=1.0.0.0")),
         "R118 runtime dependency identity and version checks");
+    // SDK2 graph uses real managed PE identities and payload hashes, without
+    // loading any dependency or worker code into this process.
+    var sdk2Fixture = Path.Combine(folder, "sdk2-dependency-fixture");
+    Directory.CreateDirectory(sdk2Fixture);
+    const string sdk2Entry = "ExamplePlugin.dll";
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(sdk2Fixture, sdk2Entry));
+    var sdk2Assemblies = new[] { typeof(PluginHost).Assembly, typeof(JsonDocument).Assembly };
+    var sdk2Files = sdk2Assemblies.Select(assembly =>
+    {
+        string file = assembly.GetName().Name + ".dll";
+        string destination = Path.Combine(sdk2Fixture, file);
+        File.Copy(assembly.Location, destination);
+        using var input = File.OpenRead(destination);
+        return (file, version: assembly.GetName().Version!.ToString(),
+            hash: Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)));
+    }).ToArray();
+    object Sdk2Dependency(int index, string[] requires, string? minimum = null, string? maximum = null, string? digest = null)
+    {
+        var item = sdk2Files[index];
+        return new { file = item.file, minAssemblyVersion = minimum ?? item.version,
+            maxAssemblyVersion = maximum ?? item.version, sha256 = digest ?? item.hash, requires };
+    }
+    void WriteSdk2(params object[] dependencies) => File.WriteAllText(Path.Combine(sdk2Fixture, "opsis-sdk.json"),
+        JsonSerializer.Serialize(new { schemaVersion = 2, minApi = 2, maxApi = 2,
+            execution = "isolated-worker", surface = "headless", id = "fixture.dependencies",
+            name = "SDK2 dependency fixture", version = "1.0.0", entrypoint = sdk2Entry, dependencies }));
+    bool Sdk2Rejected(params object[] dependencies)
+    {
+        WriteSdk2(dependencies);
+        try { PluginCapabilityManifest.RequireCompatibleApi(sdk2Fixture); return false; }
+        catch (InvalidDataException) { return true; }
+    }
+    var sdk2Leaf = Sdk2Dependency(1, Array.Empty<string>());
+    var sdk2Root = Sdk2Dependency(0, new[] { sdk2Files[1].file });
+    WriteSdk2(sdk2Root, sdk2Leaf);
+    Check(PluginCapabilityManifest.ReadWorker(sdk2Fixture)?.Id == "fixture.dependencies",
+        "SDK2 admits verified package-local acyclic managed dependencies");
+    Check(Sdk2Rejected(sdk2Root, Sdk2Dependency(1, new[] { sdk2Files[0].file })),
+        "SDK2 refuses dependency cycle");
+    Check(Sdk2Rejected(Sdk2Dependency(0, new[] { sdk2Files[0].file })),
+        "SDK2 refuses self cycle");
+    Check(Sdk2Rejected(sdk2Root), "SDK2 refuses undeclared dependency edge");
+    Check(Sdk2Rejected(sdk2Leaf, sdk2Leaf), "SDK2 refuses duplicate dependency file");
+    Check(Sdk2Rejected(Sdk2Dependency(0, Array.Empty<string>(), "999.0.0.0", "999.0.0.0")),
+        "SDK2 refuses out-of-range actual assembly version");
+    Check(Sdk2Rejected(Sdk2Dependency(0, Array.Empty<string>(), "2.0.0.0", "1.0.0.0")),
+        "SDK2 refuses inverted version range");
+    Check(Sdk2Rejected(Sdk2Dependency(0, Array.Empty<string>(), digest: new string('0',64))),
+        "SDK2 refuses incorrect dependency SHA256");
+    Check(Sdk2Rejected(Sdk2Dependency(0, new[] { sdk2Files[1].file, sdk2Files[1].file.ToUpperInvariant() }), sdk2Leaf),
+        "SDK2 refuses duplicate dependency edge irrespective of case");
+    WriteSdk2();
+    Check(PluginCapabilityManifest.ReadWorker(sdk2Fixture) != null, "SDK2 empty dependency list remains compatible");
     var grantFolder = Path.Combine(folder, "plugin-consent"); Directory.CreateDirectory(grantFolder);
     var permissionFile = Path.Combine(grantFolder, "opsis-permissions.json");
     File.WriteAllText(permissionFile, "{\"Network\":true,\"Audio\":false,\"LocalFiles\":true}");
