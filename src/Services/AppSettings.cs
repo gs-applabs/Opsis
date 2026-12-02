@@ -43,6 +43,7 @@ namespace MotionDesk.Services
         public List<string> StartupCustomWidgets { get; set; } = new();
         // Opt-in startup admission only; never clear the user's saved feature choices.
         public bool ReducedStartup { get; set; }
+        public bool ContainersOnlyStartup { get; set; }
         public bool MinimizeToTray { get; set; } = true;
         // DeskZones: applications (process names, without .exe) whose windows are never snapped (e.g. media players, games)
         public List<string> ZoneExcludedApps { get; set; } = new();

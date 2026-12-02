@@ -38,6 +38,8 @@ internal static class RuntimeSessionPolicy
 {
     private static int _allowed = (int)SessionBackgroundService.All;
     internal static SessionBackgroundService StartupMask(bool reduced) => reduced ? SessionBackgroundService.None : SessionBackgroundService.All;
+    internal static bool UseContainersOnly(bool requested, bool nativeEnabled, bool safeMode, bool explicitPage)
+        => requested && nativeEnabled && !safeMode && !explicitPage;
     internal static SessionBackgroundService Allowed => (SessionBackgroundService)Volatile.Read(ref _allowed);
 
     // Reject undefined/zero service requests rather than accidentally

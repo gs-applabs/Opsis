@@ -298,9 +298,17 @@ namespace MotionDesk
             Services.RotatingLogger.Write($"Startup: SafeMode={Services.SafeModeService.IsSafeMode} (shift={Services.SafeModeService.TriggeredByShift}, failedStartups={Services.SafeModeService.ConsecutiveFailedStartups})");
             Services.RotatingLogger.Write($"Hardware: tier={Services.HardwareProfileService.CurrentTier}, cores={Environment.ProcessorCount}");
             try { Services.RotatingLogger.Write("Hardware detail: " + Services.HardwareInfo.Detect()); } catch (Exception) { }
-            Services.RuntimeSessionPolicy.SetAllowed(Services.RuntimeSessionPolicy.StartupMask(Services.AppSettings.Peek().ReducedStartup));
-            Services.PerformanceGovernor.Start();
-            Services.PluginUiStyle.Publish();
+            var startupSettings = Services.AppSettings.Peek();
+            bool explicitPage = desktopAction != null || Array.Exists(args, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase) || a.Equals("--full", StringComparison.OrdinalIgnoreCase));
+            bool containersOnly = Services.RuntimeSessionPolicy.UseContainersOnly(
+                startupSettings.ContainersOnlyStartup || Array.Exists(args, a => a.Equals("--containers-only", StringComparison.OrdinalIgnoreCase)),
+                startupSettings.UseNativeContainers, Services.SafeModeService.IsSafeMode, explicitPage);
+            Services.RuntimeSessionPolicy.SetAllowed(Services.RuntimeSessionPolicy.StartupMask(startupSettings.ReducedStartup || containersOnly));
+            if (!containersOnly)
+            {
+                Services.PerformanceGovernor.Start();
+                Services.PluginUiStyle.Publish();
+            }
             Services.PerformanceGovernor.EffectiveChanged += t =>
             {
                 Services.RotatingLogger.Write("Performance: effective tier is now " + t);
@@ -321,7 +329,7 @@ namespace MotionDesk
 
             ApplicationConfiguration.Initialize();
             MotionDesk.UI.SecondaryWindowStyler.Install();
-            Application.Run(new TrayApplicationContext(desktopAction));
+            Application.Run(new TrayApplicationContext(desktopAction, containersOnly));
         }
 
         private static DateTime _lastErrorDialog = DateTime.MinValue;

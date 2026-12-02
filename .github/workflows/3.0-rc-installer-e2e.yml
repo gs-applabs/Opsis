@@ -74,6 +74,15 @@ jobs:
             $exe = Join-Path $target 'Opsis.exe'
             if (!(Test-Path $exe)) { throw "Installed exe missing after $pass" }
             if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Version regression' }
+            $scr = Join-Path $target 'Opsis.scr'
+            if (!(Test-Path -LiteralPath $scr -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $scr -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash) {
+              throw 'Installed screensaver does not match apphost'
+            }
+            $saver = Start-Process -FilePath $scr -ArgumentList '/p:0' -PassThru
+            if (!$saver.WaitForExit(30000)) { Stop-Process -Id $saver.Id -Force -ErrorAction SilentlyContinue; throw 'Invalid screensaver preview did not exit' }
+            if ($saver.ExitCode -ne 0) { throw 'Invalid screensaver preview exit code' }
+            Write-Host "PASS installed screensaver binary and invalid preview rejection: $pass"
           }
           # Synthetic registry fixtures exercise rejection only, not real legacy migration.
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {

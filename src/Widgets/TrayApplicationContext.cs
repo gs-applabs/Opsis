@@ -23,6 +23,7 @@ namespace MotionDesk.Widgets
         private readonly HotkeyManager _hotkeys = new(); // mandatory recovery/show-window shortcut
         private HotkeyManager? _optionalHotkeys;
         private bool _desktopServicesReady;
+        private readonly bool _containersOnly;
         private bool _pluginsDeferredAtStartup;
         private HotkeyManager? _containerHotkeys;
         private System.Windows.Forms.Timer? _startupHealthyTimer, _pluginApprovalTimer;
@@ -67,8 +68,64 @@ namespace MotionDesk.Widgets
         /// <summary>Lets any window ("Settings…" in its own right-click menu) open a page of the main window.</summary>
         public static Action<string>? OpenPage;
 
-        public TrayApplicationContext(string? desktopAction = null)
+        public TrayApplicationContext(string? desktopAction = null, bool containersOnly = false)
         {
+            _containersOnly = containersOnly;
+            if (_containersOnly)
+            {
+                // Same native host, single-instance lock and tray owner; do not
+                // enter the normal optional-service startup or shutdown paths.
+                _hotCorners = new HotCornersService(() => { });
+                var menu = new ContextMenuStrip();
+                menu.Items.Add(BuildContainersTrayMenu());
+                menu.Items.Add(MainWindow.StudioText("Return to normal startup (exit)", "Επιστροφή σε κανονική εκκίνηση (έξοδος)"), null, (_, _) =>
+                {
+                    var saved = AppSettings.Load();
+                    saved.ContainersOnlyStartup = false;
+                    saved.Save();
+                    PerformExit();
+                });
+                menu.Items.Add(LocalizationManager.T("Common.Exit"), null, (_, _) => PerformExit());
+                ExitRequested += PerformExit;
+                _trayIcon = new NotifyIcon
+                {
+                    Icon = MotionDesk.UI.AppWindowIcon.Value,
+                    Text = "Opsis - Containers only",
+                    ContextMenuStrip = menu,
+                    Visible = true
+                };
+                try
+                {
+                    bool review = WindowsUpdateGuard.EvaluateStartup();
+                    DesktopIconVisibilityEngine.Instance.RecoverBeforeHostStartup();
+                    ThemeManager.UiContext = _exitUi;
+                    var saved = AppSettings.Load();
+                    WidgetSnapEngine.EnableGridSnap = saved.GridSnap;
+                    WidgetSnapEngine.SnapThreshold = Math.Clamp(saved.SnapThreshold, 5, 50);
+                    WidgetSnapEngine.GridSize = Math.Clamp(saved.GridSize, 5, 100);
+                    if (!review && !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode)
+                    {
+                        AppActivity.Start(() => _nativeContainers?.HasActivityRules == true);
+                        StartNativeContainers();
+                        AppActivity.RequestRefresh();
+                    }
+                    if (_nativeContainers != null)
+                    {
+                        _startupHealthyTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+                        _startupHealthyTimer.Tick += (_, _) =>
+                        {
+                            _startupHealthyTimer?.Stop();
+                            _startupHealthyTimer?.Dispose();
+                            _startupHealthyTimer = null;
+                            SafeModeService.MarkStartupHealthy();
+                        };
+                        _startupHealthyTimer.Start();
+                    }
+                    else ShowPrivateBalloon(8000, "OPSIS", MainWindow.StudioText("Native Containers unavailable. Use normal startup for recovery.", "Τα Native Containers δεν είναι διαθέσιμα. Χρησιμοποιήστε την κανονική εκκίνηση για ανάκτηση."), ToolTipIcon.Warning);
+                }
+                catch (Exception ex) { RotatingLogger.Write("Containers-only startup: " + ex.Message); }
+                return;
+            }
             OpenPage = p => { try { ShowMainWindow(p); } catch (Exception) { } };
             _hotCorners = new HotCornersService(() => ShowMainWindow("Personalization"));
             // Safe mode (v2.0 handoff, Φάση 1 §S): αν ενεργό, παραλείπονται plugins/wallpaper/
@@ -1306,7 +1363,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             menu.DropDownItems.Add(new ToolStripSeparator());
             menu.DropDownItems.Add(T("DCM.QuickHide") + " / " + T("DCM.QuickShow"), null, (s, e) => host.ToggleAll());
             menu.DropDownItems.Add(T("DCM.RestoreIcons"), null, (s, e) => { DesktopIconVisibilityEngine.Instance.RestoreIfHidden(); });
-            menu.DropDownItems.Add(T("DCM.OpenSettingsPage"), null, (s, e) => ShowMainWindow("DeskContainers"));
+            if (!_containersOnly) menu.DropDownItems.Add(T("DCM.OpenSettingsPage"), null, (s, e) => ShowMainWindow("DeskContainers"));
         }
 
         private ToolStripMenuItem BuildContainersTrayMenu()
@@ -1327,7 +1384,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     }
                 }
                 catch (Exception ex) { RotatingLogger.Write("DeskContainers tray submenu: " + ex.Message); }
-                menu.DropDownItems.Add(T("DCM.OpenSettingsPage"), null, (_, _) => ShowMainWindow("DeskContainers"));
+                if (!_containersOnly) menu.DropDownItems.Add(T("DCM.OpenSettingsPage"), null, (_, _) => ShowMainWindow("DeskContainers"));
+                else menu.DropDownItems.Add(new ToolStripMenuItem(MainWindow.StudioText("Native host unavailable", "Μη διαθέσιμος εγγενής πυρήνας")) { Enabled = false });
             }
             menu.DropDownOpening += (s, e) => Fill();
             Fill();
@@ -1364,6 +1422,19 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 finally { HangTrace.Mark("shutdown end: " + name); try { RotatingLogger.Write("Shutdown end: " + name); } catch { } }
             }
             Step("startup timer", () => { _startupHealthyTimer?.Stop(); _startupHealthyTimer?.Dispose(); _startupHealthyTimer = null; });
+            if (_containersOnly)
+            {
+                Step("containers and hotkeys", StopNativeContainers);
+                Step("activity monitor", AppActivity.Stop);
+                Step("mandatory hotkeys", () => _hotkeys.Dispose());
+                Step("hot corners", () => _hotCorners.Dispose());
+                Step("experience timer", () => _experienceTimer.Dispose());
+                Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
+                Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
+                Step("application exit", Application.Exit);
+                ExitThread();
+                return;
+            }
             Step("plugin approval timer", () => { _pluginApprovalTimer?.Stop(); _pluginApprovalTimer?.Dispose(); _pluginApprovalTimer = null; });
             Step("plugin navigation", () => PluginHost.Instance.NavigationRequested -= NavigatePlugin);
             Step("dock restorer", () => OnApplicationExit(null, EventArgs.Empty));

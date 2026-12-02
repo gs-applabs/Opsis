@@ -2152,6 +2152,13 @@ try
         cursorDefaults[""].Text == "Windows Default" &&
         cursorDefaults.Where(x => x.Key.Length != 0).All(x => !x.Value.Present),
         "cursor reset transaction includes all 17 roles and scheme label");
+    Check(RuntimeSessionPolicy.UseContainersOnly(true, true, false, false) &&
+        !RuntimeSessionPolicy.UseContainersOnly(true, false, false, false) &&
+        !RuntimeSessionPolicy.UseContainersOnly(true, true, true, false) &&
+        !RuntimeSessionPolicy.UseContainersOnly(true, true, false, true) &&
+        !RuntimeSessionPolicy.UseContainersOnly(false, true, false, false),
+        "containers-only startup is opt-in and yields to recovery, disabled host and explicit normal page");
+
     var saverFixtureKey = @"Software\OpsisSaverFixture-" + Guid.NewGuid().ToString("N");
     using (var saverHive = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
     {

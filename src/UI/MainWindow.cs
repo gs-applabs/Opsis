@@ -6483,6 +6483,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     StudioText("After restart, use the tray service controls to allow selected groups. Plugins load only on request. Containers and ungated services retain their settings.",
                         "Μετά την επανεκκίνηση, ενεργοποιήστε τις επιθυμητές ομάδες από το tray. Τα plugins φορτώνονται κατόπιν αιτήματος. Τα containers και οι λοιπές υπηρεσίες διατηρούν τις ρυθμίσεις τους."),
                     restart: true));
+                startup.Controls.Add(Checkbox(StudioText("Containers only at startup", "Μόνο Containers κατά την εκκίνηση"),
+                    AppSettings.Load().ContainersOnlyStartup,
+                    v => { var a = AppSettings.Load(); a.ContainersOnlyStartup = v; a.Save(); },
+                    StudioText("Requires Native Containers. On restart only the native host and its tray controls start; normal startup can be restored from that tray menu. Other saved preferences are preserved.",
+                        "Απαιτεί Native Containers. Μετά την επανεκκίνηση λειτουργούν μόνο ο εγγενής πυρήνας και το μενού του tray. Η κανονική εκκίνηση επανέρχεται από το ίδιο μενού. Οι υπόλοιπες ρυθμίσεις διατηρούνται."),
+                    restart: true));
                 startup.Controls.Add(Checkbox(LocalizationManager.T("Settings.EnableAnimations"), AppSettings.Load().EnableAnimations,
                     v => { var a = AppSettings.Load(); a.EnableAnimations = v; a.Save(); AnimationsSettingChanged?.Invoke(); }));
                 startup.Controls.Add(Checkbox(LocalizationManager.T("Settings.MinimizeToTray"), AppSettings.Load().MinimizeToTray,
