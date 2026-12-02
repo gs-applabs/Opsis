@@ -244,6 +244,42 @@ jobs:
             if ((Get-FileHash -LiteralPath (Join-Path $legacy $engine.relativePath) -Algorithm SHA256).Hash -ne $engine.sha256) { throw 'Legacy executable changed' }
           }
           [pscustomobject]@{ host = (git rev-parse HEAD).Trim(); runner = $env:ImageOS; baselineUpgrade = 'pass'; foreignFolder = 'preserved'; userFile = 'preserved'; legacyBranch = 'protected'; duplicateIdentity = 'refused'; legacyEngineInventory = $engines; sideBySide = 'not implemented; same AppId' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'upgrade-summary.json')
+          # The production RC has just refused the protected old installation.
+          # A separately named VM-only installer now exercises the next phase.
+          # It is never uploaded as a release artifact.
+          if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
+            & $env:ISCC_EXE /DLegacyVmCandidate=1 installer.iss
+            if ($LASTEXITCODE -ne 0) { throw 'VM-only candidate compilation failed' }
+            $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3600.exe').Path
+            $transaction = Join-Path $env:RUNNER_TEMP 'Opsis-actual-install-phase'
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage $legacy $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $transaction
+            if ($LASTEXITCODE -ne 0) { throw 'Actual-install phase retirement staging failed' }
+            $fixture = Get-Content -LiteralPath (Join-Path $transaction 'vm-fixture.json') -Raw | ConvertFrom-Json
+            Invoke-Setup $vmSetup $legacy '07-vm-only-native-upgrade' $true
+            Assert-Registration $legacy
+            if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3600' -or
+                (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Actual native upgrade version mismatch' }
+            if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.exe') { throw 'Old engine remains in active install' }
+            if (!(Test-Path -LiteralPath $fixture.archive) -or
+                (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
+                (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
+                (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'User source or installed personal file changed' }
+            $report = Join-Path $evidence 'actual-installed-native-migration.txt'
+            Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
+            $exe = Join-Path $legacy 'Opsis.exe'
+            $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-migration "' + $report + '"') -PassThru
+            if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Installed native migration timed out' }
+            if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
+            if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
+                !(Select-String -LiteralPath $report -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Actual installed native migration failed' }
+            if ((Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Original legacy layout changed' }
+            # Retain recovery bytes and intent; not a production commit or a
+            # demonstration of full installer rollback after replacement.
+            Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
+            [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'not exercised after installation'; candidate = 'VM only, never distributed' } |
+              ConvertTo-Json | Set-Content (Join-Path $evidence 'actual-install-phase.json')
+            Remove-Item -LiteralPath $vmSetup -Force
+          }
           # The old installer is intentionally left intact on the disposable VM.
       - name: Package tested RC installer (not a production release)
         if: success()
