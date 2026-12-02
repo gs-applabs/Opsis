@@ -255,7 +255,7 @@ namespace MotionDesk.Containers
                     using var pp = MotionDesk.UI.UiTheme.RoundedPath(ring, (int)(10 * scale)); using var pen = new Pen(Color.FromArgb((int)(190 * (1 - pulse)), accent), Math.Max(1.5f, 2.5f * scale)); g.DrawPath(pen, pp);
                 }
                 var item = items[i];
-                if (IsSpacer(item.Path)) continue;
+                if (ContainerWindow.IsSpacer(item.Path)) continue;
                 var iconRect = rows
                     ? new Rectangle(cell.X + (int)(4 * scale), cell.Y + (cell.Height - m.IconSize) / 2, m.IconSize, m.IconSize)
                     : new Rectangle(cell.X + (cell.Width - m.IconSize) / 2, cell.Y + (int)(4 * scale), m.IconSize, m.IconSize);
@@ -277,10 +277,10 @@ namespace MotionDesk.Containers
                     ? new RectangleF(textLeft, cell.Y, Math.Max(1, nameRight - textLeft), cell.Height)
                     : new RectangleF(cell.X + 2, iconRect.Bottom + 3 * scale, cell.Width - 4, m.LabelHeight);
                 var shadowRect = labelRect; shadowRect.Offset(1, 1);
-                if (ShowItemLabels(model)) g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
+                if (ContainerWindow.ShowItemLabels(model)) g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
                 using var selectedBrush = hc && chosen ? new SolidBrush(SystemColors.HighlightText) : null;
                 var foreground = selectedBrush ?? labelBrush;
-                if (ShowItemLabels(model)) g.DrawString(name, labelFont, foreground, labelRect, labelFmt);
+                if (ContainerWindow.ShowItemLabels(model)) g.DrawString(name, labelFont, foreground, labelRect, labelFmt);
                 if (details && icons.Details(item.Path, m.IconSize) is { } info)
                 {
                     float dateLeft = cell.X + cell.Width * 0.73f;
