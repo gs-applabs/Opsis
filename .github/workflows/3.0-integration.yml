@@ -69,7 +69,9 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release --no-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run P1/P2 regression tests
+      - name: Run P1/P2 regression tests and live native Explorer view
+        env:
+          OPSIS_NATIVE_EXPLORER_VM: '1'
         run: |
           dotnet build tests/Opsis.ShellSmoke/Opsis.ShellSmoke.csproj -c Release -m:1 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -176,7 +178,7 @@ jobs:
             $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
             $names = @($result.names)
             if ($reduced) { if ($names.Count -ne 0) { throw 'Reduced startup restored widgets' } }
-            elseif ($names.Count -ne 5 -or ($names -join '|') -ne 'Startup Clock|Startup Text|Startup Image|Startup Shape|Startup Histogram') { throw "Unexpected restored widgets: $($names -join '|')" }
+            elseif ($names.Count -ne 5 -or ($names -join '|') -ne 'Startup Clock|Startup Histogram|Startup Image|Startup Shape|Startup Text') { throw "Unexpected restored widgets: $($names -join '|')" }
             if ($result.processId -ne $p.Id) { throw 'Wrong process evidence' }
             $pids += $result.processId
             $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json

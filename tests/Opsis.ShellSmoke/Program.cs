@@ -18,6 +18,46 @@ int originalLaunch = ExplorerViewProfiles.ReadOption("LaunchTo");
 int originalAlignment = TaskbarViewProfiles.IsWindows11 ? TaskbarViewProfiles.ReadOption("TaskbarAl") : 1;
 try
 {
+    // Real Shell automation on an isolated local folder, only in disposable CI.
+    if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1")
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            throw new InvalidOperationException("Native Explorer fixture requires disposable CI.");
+        string viewFolder = Path.Combine(root, "native-explorer-view");
+        Directory.CreateDirectory(viewFolder);
+        File.WriteAllText(Path.Combine(viewFolder, "fixture.txt"), "view fixture");
+        var launch = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+        launch.ArgumentList.Add(viewFolder);
+        using var launchRequest = System.Diagnostics.Process.Start(launch);
+        int? originalView = null;
+        Exception? viewFailure = null;
+        var deadline = DateTime.UtcNow.AddSeconds(25);
+        while (DateTime.UtcNow < deadline && !originalView.HasValue)
+        {
+            try { originalView = ExplorerSessionStore.ReadNativeViewMode(viewFolder); }
+            catch (Exception ex) { viewFailure = ex; Thread.Sleep(500); }
+        }
+        if (!originalView.HasValue) throw new InvalidOperationException("Real native Explorer view unavailable.", viewFailure);
+        int chosen = originalView.Value == 4 ? 3 : 4;
+        bool changed = false;
+        try
+        {
+            Check(ExplorerSessionStore.ApplyNativeViewMode(viewFolder, originalView.Value, chosen) == chosen, "Actual native Explorer view changed");
+            changed = true;
+            Check(ExplorerSessionStore.ReadNativeViewMode(viewFolder) == chosen, "Actual native Explorer independent mode readback");
+            bool conflict = false;
+            try { ExplorerSessionStore.ApplyNativeViewMode(viewFolder, originalView.Value, chosen); }
+            catch (InvalidOperationException) { conflict = true; }
+            Check(conflict, "Actual native Explorer stale edit refused");
+        }
+        finally
+        {
+            int actual = ExplorerSessionStore.ReadNativeViewMode(viewFolder);
+            if (actual == chosen) ExplorerSessionStore.ApplyNativeViewMode(viewFolder, chosen, originalView.Value);
+            else if (actual != originalView.Value) throw new InvalidOperationException("Native view rollback refused external change.");
+        }
+        Check(changed && ExplorerSessionStore.ReadNativeViewMode(viewFolder) == originalView.Value, "Actual native Explorer original mode restored");
+    }
     // Read-only validation / overwrite protection.
     Check(!AppearancePresets.List().Any(), "fresh preset store empty");
     Check(ExplorerViewProfiles.ReadOption("HideFileExt") is 0 or 1, "Explorer extensions read");
