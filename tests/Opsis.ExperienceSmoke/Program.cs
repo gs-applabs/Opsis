@@ -97,7 +97,8 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
                 string.Equals(installed.Directory, Path.GetFullPath(Path.Combine(runnerTemp, "Opsis-protected-2461")),
                     StringComparison.OrdinalIgnoreCase))
             {
-                var transaction = Path.Combine(scratch, "registered-retirement");
+                var transaction = Path.Combine(runnerTemp, "opsis-retirement-" + Guid.NewGuid().ToString("N"));
+                Console.WriteLine("Registered retirement journal: " + transaction);
                 var roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Opsis");
                 Directory.CreateDirectory(roaming);
                 var userSentinel = Path.Combine(roaming, "retirement-user-" + Guid.NewGuid().ToString("N") + ".txt");
@@ -146,14 +147,7 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
 
         }
     }
-    finally
-    {
-        // Never erase staged recovery bytes on a failed registered rollback.
-        var retained = Path.Combine(scratch, "registered-retirement", "retired");
-        if (!Directory.Exists(retained) || !Directory.EnumerateFiles(retained, "*", SearchOption.AllDirectories).Any())
-            Directory.Delete(scratch, recursive: true);
-        else Console.WriteLine("Retained retirement recovery evidence: " + scratch);
-    }
+    finally { Directory.Delete(scratch, recursive: true); }
     Console.WriteLine("PASS independently pinned complete payload: " + payload.Files.Length + " files");
 
     bool wrongDirectoryRejected = false;
