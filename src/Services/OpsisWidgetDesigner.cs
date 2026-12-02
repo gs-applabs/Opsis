@@ -14,6 +14,8 @@ public static class OpsisWidgetDesigner
 {
     public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null);
 
+    public sealed record ShapeSpec(string Kind, int X, int Y, int Width, int Height, string Fill, string Stroke, int StrokeWidth);
+
     public sealed class Layout
     {
         public int Schema { get; set; } = 1;
@@ -27,6 +29,7 @@ public static class OpsisWidgetDesigner
         public string? BarOrientation { get; set; }
         public bool BarFlip { get; set; }
         public string? HistogramStart { get; set; }
+        public ShapeSpec[]? Shapes { get; set; }
         public string AccentHex { get; set; } = "#00D2FF";
         public int FontSize { get; set; } = 30;
         public int Width { get; set; } = 330;
@@ -155,6 +158,16 @@ public static class OpsisWidgetDesigner
     internal static bool ValidHistogram(string? orientation, string? start) => start == null ||
         (orientation == "Vertical" && start is ("Left" or "Right"));
 
+    private static bool ShapeColor(string? color) => color is { Length: 9 } && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit);
+
+    internal static bool ValidShapes(Layout layout) => layout.Shapes == null ||
+        (layout.Binding == "Text" && layout.Rows == null && layout.BarOrientation == null &&
+        layout.Shapes.Length is >= 1 and <= 8 && layout.Shapes.All(s => s != null &&
+            (s.Kind is "Rectangle" or "Ellipse") && s.X >= 0 && s.Y >= 0 &&
+            s.Width is > 0 and <= 1200 && s.Height is > 0 and <= 700 &&
+            s.X <= layout.Width - s.Width && s.Y <= layout.Height - s.Height &&
+            ShapeColor(s.Fill) && ShapeColor(s.Stroke) && s.StrokeWidth is >= 0 and <= 20));
+
     public static bool ValidDisplayFormat(string binding, string? format) => format == null ||
         (binding == "Clock" && format is ("HH:mm" or "HH:mm:ss")) ||
         (binding == "Date" && format is ("dd/MM/yyyy" or "dddd, dd MMMM yyyy"));
@@ -174,7 +187,7 @@ public static class OpsisWidgetDesigner
     {
         if (layout == null) throw new InvalidDataException("Null layout.");
         FileFor(layout.Name);
-        if (layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
+        if (!ValidShapes(layout) || layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
             !ValidBar(layout.Binding, layout.BarOrientation, layout.BarFlip) || !ValidHistogram(layout.BarOrientation, layout.HistogramStart) || !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
             layout.Text == null || layout.Text.Length > 250 || layout.AccentHex == null ||
             layout.AccentHex.Length != 7 || layout.AccentHex[0] != '#' ||

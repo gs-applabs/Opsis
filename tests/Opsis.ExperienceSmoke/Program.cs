@@ -2031,6 +2031,20 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
+    var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
+    var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
+    Check(shapeLayout.Shapes is { Length: 2 } && shapeLayout.Shapes[0].Fill == "#800A141E" &&
+        shapeLayout.Shapes[1].X == 80 && shapeLayout.Shapes[1].Width == 40, "Rainmeter static shapes and alpha roundtrip");
+    using (var shapeBitmap = new System.Drawing.Bitmap(190,80))
+    using (var shapeGraphics = System.Drawing.Graphics.FromImage(shapeBitmap))
+    {
+        MotionDesk.UI.OpsisCustomWidgetWindow.PaintShapes(shapeGraphics,new System.Drawing.Rectangle(0,0,190,80),190,80,shapeLayout.Shapes!);
+        Check(shapeBitmap.GetPixel(20,20).A > 0 && shapeBitmap.GetPixel(180,75).A == 0, "Native shape painter draws bounded content");
+    }
+    bool shapeRefused = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | Rotate 45", "Refused Shape"); }
+    catch (InvalidDataException) { shapeRefused = true; }
+    Check(shapeRefused, "Rainmeter unsupported shape transform refused");
     var histogramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=Histogram\nMeasureName=RAM\nGraphStart=Left\nPrimaryColor=20,40,60\nFlip=1", "RAM History");
     Check(histogramRain.Binding == "RAM" && histogramRain.HistogramStart == "Left" && histogramRain.BarOrientation == "Vertical" && histogramRain.BarFlip && histogramRain.AccentHex == "#14283C", "Rainmeter fixed-scale RAM histogram mapping");
     Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(histogramRain)).HistogramStart == "Left", "Histogram survives native JSON");

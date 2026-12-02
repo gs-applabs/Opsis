@@ -277,6 +277,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _layout.FontSize = (int)_fontSize.Value;
         _layout.OpacityPercent = (int)_opacity.Value;
         _layout.Binding = _binding.SelectedItem?.ToString() ?? "Clock";
+        if (_layout.Binding != "Text") _layout.Shapes = null;
         _layout.DisplayFormat = SelectedFormat;
         if (_layout.Binding is not ("CPU" or "RAM")) { _layout.BarOrientation = null; _layout.BarFlip = false; _layout.HistogramStart = null; }
         _layout.AccentHex = _color.Text.Trim();

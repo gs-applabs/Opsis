@@ -18,7 +18,7 @@ public static class OpsisRainmeterSkinImporter
 {
     public sealed record Preview(string Name, string Binding, string Text, string AccentHex,
         int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null,
-        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null);
+        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null, OpsisWidgetDesigner.ShapeSpec[]? Shapes = null);
 
     private static readonly HashSet<string> HeaderSections = new(StringComparer.OrdinalIgnoreCase)
     { "Rainmeter", "Variables", "Metadata" };
@@ -145,6 +145,11 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Values.Any(options => options.Values.Any(value => VariableToken.IsMatch(value))))
             throw new InvalidDataException("Unresolved or unsupported skin variable.");
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
+        if (meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (meters.Length != 1) throw new InvalidDataException("Shape meters currently require a standalone skin.");
+            return PreviewShapes(sections, meters[0], importedName);
+        }
         if (meters.Length <= 1) return PreviewSingle(text, importedName);
         if (meters.Length > 8 || meters.Any(x => !SupportedMeter(x.Value["Meter"])))
             throw new InvalidDataException("Only 1–8 built-in String, Bar or Histogram meters are supported.");
@@ -177,6 +182,68 @@ public static class OpsisRainmeterSkinImporter
         var first = previews[0];
         return first with { Width = previews.Max(x => x.Width), Height = Math.Clamp(previews.Sum(x => x.Height), 80, 700),
             Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign, x.BarOrientation, x.BarFlip, x.HistogramStart)).ToArray() };
+    }
+
+    private static string ShapeColor(string raw)
+    {
+        var values = raw.Split(',');
+        if (values.Length is < 3 or > 4 || values.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException("Unsupported shape color.");
+        var rgb = values.Select(v => Number(v, -1, 0, 255)).ToArray();
+        return $"#{(rgb.Length == 4 ? rgb[3] : 255):X2}{rgb[0]:X2}{rgb[1]:X2}{rgb[2]:X2}";
+    }
+
+    private static Preview PreviewShapes(Dictionary<string, Dictionary<string, string>> sections,
+        KeyValuePair<string, Dictionary<string, string>> meter, string name)
+    {
+        foreach (var (section, options) in sections)
+        {
+            if (section.Equals(meter.Key, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!HeaderSections.Contains(section) || options.Keys.Any(key => !HeaderFields.Contains(key)))
+                throw new InvalidDataException("Unsupported active shape section.");
+        }
+        var opts = meter.Value;
+        if (HeaderSections.Contains(meter.Key) || opts.Keys.Any(k => !Regex.IsMatch(k, @"\A(?:Meter|W|H|Shape[2-8]?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+            throw new InvalidDataException("Unsupported shape meter property.");
+        var shapes = new List<OpsisWidgetDesigner.ShapeSpec>();
+        for (int i = 1; i <= 8; i++)
+        {
+            string key = i == 1 ? "Shape" : "Shape" + i;
+            if (!opts.TryGetValue(key, out string? raw)) continue;
+            if (i != shapes.Count + 1) throw new InvalidDataException("Shape sequence has a gap.");
+            var parts = raw.Split('|', StringSplitOptions.TrimEntries);
+            var first = parts[0].Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            if (first.Length != 2) throw new InvalidDataException("Missing shape coordinates.");
+            var coords = first[1].Split(',');
+            if (coords.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("Empty shape coordinate.");
+            var n = coords.Select(c => Number(c, -1, 0, 1200)).ToArray();
+            string kind; int x, y, w, h;
+            if (first[0].Equals("Rectangle", StringComparison.OrdinalIgnoreCase) && n.Length == 4)
+            { kind = "Rectangle"; x = n[0]; y = n[1]; w = n[2]; h = n[3]; }
+            else if (first[0].Equals("Ellipse", StringComparison.OrdinalIgnoreCase) && n.Length is 3 or 4)
+            { kind = "Ellipse"; int rx = n[2], ry = n.Length == 4 ? n[3] : rx; x = n[0] - rx; y = n[1] - ry; w = rx * 2; h = ry * 2; }
+            else throw new InvalidDataException("Only integer rectangle and ellipse shapes are supported.");
+            if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > 1200 || y + h > 700)
+                throw new InvalidDataException("Shape exceeds safe canvas bounds.");
+            string fill = "#FFFFFFFF", stroke = "#FF000000"; int strokeWidth = 1;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in parts.Skip(1))
+            {
+                string modifier;
+                if (part.StartsWith("Fill Color ", StringComparison.OrdinalIgnoreCase)) { modifier = "Fill"; fill = ShapeColor(part[11..]); }
+                else if (part.StartsWith("Stroke Color ", StringComparison.OrdinalIgnoreCase)) { modifier = "Stroke"; stroke = ShapeColor(part[13..]); }
+                else if (part.StartsWith("StrokeWidth ", StringComparison.OrdinalIgnoreCase)) { modifier = "Width"; strokeWidth = Number(part[12..], -1, 0, 20); }
+                else throw new InvalidDataException("Unsupported shape modifier.");
+                if (!seen.Add(modifier)) throw new InvalidDataException("Duplicate shape modifier.");
+            }
+            shapes.Add(new(kind, x, y, w, h, fill, stroke, strokeWidth));
+        }
+        if (shapes.Count == 0) throw new InvalidDataException("Missing Shape definition.");
+        int width = opts.TryGetValue("W", out var wValue) ? Number(wValue, 190, 1, 1200) : shapes.Max(s => s.X + s.Width);
+        int height = opts.TryGetValue("H", out var hValue) ? Number(hValue, 80, 1, 700) : shapes.Max(s => s.Y + s.Height);
+        if (shapes.Any(s => s.X + s.Width > width || s.Y + s.Height > height))
+            throw new InvalidDataException("Shape clipping is unsupported.");
+        return new Preview(name, "Text", "", "#00D2FF", 30, Math.Max(190, width), Math.Max(80, height), Shapes: shapes.ToArray());
     }
 
     private static Preview PreviewSingle(string text, string importedName)
@@ -326,7 +393,7 @@ public static class OpsisRainmeterSkinImporter
             AccentHex = preview.AccentHex, FontSize = preview.FontSize,
             Width = preview.Width, Height = preview.Height, Rows = preview.Rows?.ToArray(),
             DisplayFormat = preview.DisplayFormat, FontFace = preview.FontFace,
-            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip, HistogramStart = preview.HistogramStart
+            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip, HistogramStart = preview.HistogramStart, Shapes = preview.Shapes?.ToArray()
         };
         OpsisWidgetDesigner.Validate(layout);
         return layout;
