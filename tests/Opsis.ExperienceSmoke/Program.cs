@@ -756,6 +756,16 @@ try
         !MotionDesk.Containers.ContainerWindow.IsSpacer("INTERNAL_BLANK_EMPTY_not-a-guid") &&
         MotionDesk.Containers.ContainerWindow.NewSpacer().Path != MotionDesk.Containers.ContainerWindow.NewSpacer().Path,
         "spacer marker is unique and never matches an ordinary absolute file path");
+    var sortSpacer = MotionDesk.Containers.ContainerWindow.NewSpacer();
+    var sortInput = new List<Opsis.Containers.ContainerItem>
+    {
+        new() { Path = Path.Combine(folder,"z.txt"), DisplayName = "z" },
+        sortSpacer,
+        new() { Path = Path.Combine(folder,"a.txt"), DisplayName = "a" }
+    };
+    var sortedWithSpacer = MotionDesk.Containers.ContainerWindow.SortWithSpacers(sortInput, "name");
+    Check(sortedWithSpacer[0].DisplayName == "a" && sortedWithSpacer[1].Path == sortSpacer.Path &&
+        sortedWithSpacer[2].DisplayName == "z", "sorting real references preserves spacer positions");
     var richOrganization = new MotionDesk.Containers.DesktopOrganization(
         [new("Rich workspace", [rich], 0, 0, new Dictionary<string,string>())],
         [], null, false, [], 0);
