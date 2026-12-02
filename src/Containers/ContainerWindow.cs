@@ -1266,7 +1266,7 @@ namespace MotionDesk.Containers
         /// <summary>One-shot organise: sorts the icons of this container (of the current tab) by name, or by type (folders first, then extension, then name). References only; nothing on disk changes.</summary>
         public void SortItems(bool byType)
         {
-            if (!CanEditItems) return;
+            if (!CanEditItems || BaseItems.Any(item => IsSpacer(item.Path))) return;
             string Name(ContainerItem i) => string.IsNullOrEmpty(i.DisplayName) ? System.IO.Path.GetFileNameWithoutExtension(i.Path) : i.DisplayName;
             var sorted = (byType ? BaseItems.OrderByDescending(i => i.IsFolder).ThenBy(i => System.IO.Path.GetExtension(i.Path), StringComparer.OrdinalIgnoreCase).ThenBy(Name, StringComparer.CurrentCultureIgnoreCase)
                                  : BaseItems.OrderBy(Name, StringComparer.CurrentCultureIgnoreCase)).ToList();
