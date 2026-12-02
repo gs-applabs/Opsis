@@ -78,7 +78,7 @@ namespace MotionDesk.Widgets
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
             var startupArgs = Environment.GetCommandLineArgs();
-            using var intro = !safeMode && desktopAction == null &&
+            using var intro = !safeMode && !reducedStartup && desktopAction == null &&
                 !startupArgs.Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase) ||
                                       a.Equals("--page", StringComparison.OrdinalIgnoreCase))
                 ? CreateStartupIntro() : null;
@@ -139,7 +139,7 @@ namespace MotionDesk.Widgets
             try
             {
                 var early = AppSettings.Load();
-                if (!early.StartEarlyInitialized)
+                if (!reducedStartup && !safeMode && !reviewRequired && !early.StartEarlyInitialized)
                 {
                     early.StartEarlyInitialized = true; early.Save();
                     if (StartupManager.IsStartupEnabled()) System.Threading.Tasks.Task.Run(() => StartupTask.Set(true));
@@ -331,7 +331,7 @@ namespace MotionDesk.Widgets
             if (!safeMode && !reviewRequired)
             {
                 ZoneSnapEngine.AllowOwnWindow = h => _mainWindow is { IsDisposed: false, IsHandleCreated: true } window && window.Handle == h;
-                ZoneSnapEngine.Start();
+                if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ZoneSnap)) ZoneSnapEngine.Start();
             }
             // 2.4.6.1: ενημέρωση χρήστη αν κάποια global συντόμευση ήταν ήδη πιασμένη (δεν θα δουλέψει).
 
@@ -397,7 +397,7 @@ namespace MotionDesk.Widgets
             AutoTileService.RefreshSettings();
             // Discord already reconciled by RefreshOptionalServices above.
             RefreshDesktopMenuPipe();
-            if (!safeMode)
+            if (!safeMode && !reducedStartup && !reviewRequired)
             {
                 try
                 {
@@ -421,20 +421,21 @@ namespace MotionDesk.Widgets
             WidgetSnapEngine.GridSize = Math.Clamp(appSettings.GridSize, 5, 100);
             _wallpaperEnabled = !safeMode && WallpaperHostEngine.Instance.IsEnabled;
 
-            if (!safeMode)
+            if (!safeMode && !reviewRequired)
             {
-                // Time-of-day schedule (may switch the wallpaper mode before the wallpaper starts)
-                WallpaperHostEngine.Instance.ApplyScheduleNow();
-
-                if (appSettings.StartWallpaperWithWindows)
+                // Reduced startup must not change the saved wallpaper selection
+                // or schedule merely because the normal host was constructed.
+                if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AnimatedWallpaper))
                 {
-                    WallpaperHostEngine.Instance.Enable();
-                    _wallpaperEnabled = true;
+                    WallpaperHostEngine.Instance.ApplyScheduleNow();
+                    if (appSettings.StartWallpaperWithWindows)
+                    {
+                        WallpaperHostEngine.Instance.Enable();
+                        _wallpaperEnabled = true;
+                    }
                 }
-
-                // The clock/date/temperature overlay keeps working over the normal Windows wallpaper when the animated wallpaper is off
-                WallpaperHostEngine.Instance.UpdateOverlayOnly();
-
+                if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.IndependentWeatherOverlay))
+                    WallpaperHostEngine.Instance.UpdateOverlayOnly();
                 if (!reducedStartup) CheckLockScreenFollowsWallpaper();
             }
 

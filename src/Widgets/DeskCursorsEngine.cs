@@ -70,17 +70,19 @@ namespace MotionDesk.Widgets
             ShellAssetPack.CheckWritable();
             _ = PackSlot(registryName);
             if (!string.IsNullOrEmpty(path)) ShellAssetPack.ValidateLocalAsset(path, true, allowAnimated: true);
-            using var key = Registry.CurrentUser.CreateSubKey(CursorsKeyPath);
-            if (key == null) return;
-            if (string.IsNullOrEmpty(path)) key.DeleteValue(registryName, false);
-            else key.SetValue(registryName, path, RegistryValueKind.ExpandString);
+            ShellAssetPack.ApplyCursorPreferences(new System.Collections.Generic.Dictionary<string, ShellAssetPack.Value>
+            {
+                [registryName] = string.IsNullOrEmpty(path) ? new(false, "", 0) : new(true, path, (int)RegistryValueKind.ExpandString)
+            });
         }
 
         public static void ApplyNow(string schemeName = "Opsis Custom")
         {
             ShellAssetPack.CheckWritable();
-            using (var key = Registry.CurrentUser.OpenSubKey(CursorsKeyPath, true))
-                key?.SetValue(string.Empty, schemeName, RegistryValueKind.String);
+            ShellAssetPack.ApplyCursorPreferences(new System.Collections.Generic.Dictionary<string, ShellAssetPack.Value>
+            {
+                [""] = new(true, schemeName, (int)RegistryValueKind.String)
+            });
             RefreshCurrent();
         }
 
@@ -114,10 +116,15 @@ namespace MotionDesk.Widgets
 
         public static void ResetAllToWindowsDefault()
         {
-            foreach (var (regName, _) in Roles) SetCursor(regName, null);
-            using (var key = Registry.CurrentUser.OpenSubKey(CursorsKeyPath, true))
-                key?.SetValue(string.Empty, "Windows Default", RegistryValueKind.String);
+            ShellAssetPack.ApplyCursorPreferences(DefaultPreferences());
             RefreshCurrent();
+        }
+
+        internal static System.Collections.Generic.Dictionary<string, ShellAssetPack.Value> DefaultPreferences()
+        {
+            var values = Roles.ToDictionary(role => role.RegistryName, _ => new ShellAssetPack.Value(false, "", 0), StringComparer.Ordinal);
+            values.Add("", new(true, "Windows Default", (int)RegistryValueKind.String));
+            return values;
         }
 
         [DllImport("user32.dll", SetLastError = true)]

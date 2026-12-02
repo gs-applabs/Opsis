@@ -2147,6 +2147,45 @@ try
         OpsisScreensaverHost.Parse(new[] { "/p", "-1" }).Mode == OpsisScreensaverHost.Command.Invalid &&
         OpsisScreensaverHost.Parse(new[] { "--background" }).Mode == OpsisScreensaverHost.Command.Invalid,
         "R120 SCR preview handle and fail-closed unknown commands");
+    var cursorDefaults = MotionDesk.Widgets.DeskCursorsEngine.DefaultPreferences();
+    Check(cursorDefaults.Count == 18 && cursorDefaults[""].Present &&
+        cursorDefaults[""].Text == "Windows Default" &&
+        cursorDefaults.Where(x => x.Key.Length != 0).All(x => !x.Value.Present),
+        "cursor reset transaction includes all 17 roles and scheme label");
+    var saverFixtureKey = @"Software\OpsisSaverFixture-" + Guid.NewGuid().ToString("N");
+    using (var saverHive = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
+    {
+        try
+        {
+            using var desktop = saverHive.CreateSubKey(saverFixtureKey + @"\desktop");
+            using var backup = saverHive.CreateSubKey(saverFixtureKey + @"\backup");
+            const string selectedSaver = @"C:\Fixture\Opsis.scr";
+            desktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\Original.scr", Microsoft.Win32.RegistryValueKind.String);
+            desktop.SetValue("ScreenSaveTimeOut", "600");
+            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
+            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
+            Check((string?)desktop.GetValue("SCRNSAVE.EXE") == selectedSaver &&
+                (string?)backup.GetValue("OriginalValue") == @"C:\Fixture\Original.scr",
+                "screensaver selection retains original across repeated select");
+            desktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\External.scr");
+            bool saverConflict = false;
+            try { OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver); }
+            catch (InvalidOperationException) { saverConflict = true; }
+            Check(saverConflict && (string?)desktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\External.scr",
+                "screensaver restore refuses external selection");
+            desktop.SetValue("SCRNSAVE.EXE", selectedSaver);
+            OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver);
+            Check((string?)desktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\Original.scr" &&
+                (string?)desktop.GetValue("ScreenSaveTimeOut") == "600" && backup.GetValue("SelectedPath") == null,
+                "screensaver restores exact original without changing timeout");
+            desktop.DeleteValue("SCRNSAVE.EXE");
+            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
+            OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver);
+            Check(desktop.GetValue("SCRNSAVE.EXE") == null, "screensaver restores originally absent selection");
+        }
+        finally { saverHive.DeleteSubKeyTree(saverFixtureKey, throwOnMissingSubKey: false); }
+    }
+
     var icoFixture = new byte[23]; icoFixture[2] = 1; icoFixture[4] = 1;
     icoFixture[6] = 16; icoFixture[7] = 16; icoFixture[14] = 1; icoFixture[18] = 22;
     Check(ShellAssetPack.ValidImageDirectory(icoFixture, false) && !ShellAssetPack.ValidImageDirectory(icoFixture, true),

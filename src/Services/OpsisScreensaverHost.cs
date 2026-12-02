@@ -97,16 +97,23 @@ internal static class OpsisScreensaverHost
         CheckWritable();
         VerifyInstalledCopy();
         using var desktop = Registry.CurrentUser.CreateSubKey(DesktopKey);
+        using var backup = Registry.CurrentUser.CreateSubKey(BackupKey);
+        SelectCore(desktop, backup, SaverPath, CheckWritable);
+    }
+
+    // Same implementation exercised against disposable registry keys.
+    internal static void SelectCore(RegistryKey desktop, RegistryKey backup, string selectedPath, Action checkWritable)
+    {
+        checkWritable();
         object? previous = desktop.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (Same(previous as string, SaverPath)) return;
+        if (Same(previous as string, selectedPath)) return;
         if (previous != null && (previous is not string || desktop.GetValueKind(ValueName) != RegistryValueKind.String))
             throw new InvalidDataException("Unsupported existing screensaver registry value; use Windows settings.");
-        using var backup = Registry.CurrentUser.CreateSubKey(BackupKey);
         // Preserve the first original until the selection is explicitly restored.
         var marker = backup.GetValue("SelectedPath") as string;
         if (marker != null)
         {
-            if (!Same(marker, SaverPath) ||
+            if (!Same(marker, selectedPath) ||
                 backup.GetValue("OriginalPresent") is not int present ||
                 present is not (0 or 1) ||
                 (present == 1 ? !Equals(backup.GetValue("OriginalValue"), previous) : previous != null))
@@ -116,13 +123,13 @@ internal static class OpsisScreensaverHost
         {
             backup.SetValue("OriginalPresent", previous == null ? 0 : 1, RegistryValueKind.DWord);
             backup.SetValue("OriginalValue", previous as string ?? "", RegistryValueKind.String);
-            backup.SetValue("SelectedPath", SaverPath, RegistryValueKind.String);
+            backup.SetValue("SelectedPath", selectedPath, RegistryValueKind.String);
             backup.Flush();
         }
         ShellPreferenceTransaction.Apply(
             new Dictionary<string, string?> { [ValueName] = previous as string },
-            new Dictionary<string, string?> { [ValueName] = SaverPath },
-            _ => ReadSelection(desktop), (_, value) => WriteSelection(desktop, value), CheckWritable);
+            new Dictionary<string, string?> { [ValueName] = selectedPath },
+            _ => ReadSelection(desktop), (_, value) => WriteSelection(desktop, value), checkWritable);
     }
     private static string? ReadSelection(RegistryKey key)
     {
@@ -144,14 +151,19 @@ internal static class OpsisScreensaverHost
             ?? throw new InvalidOperationException("Windows desktop settings unavailable.");
         using var backup = Registry.CurrentUser.OpenSubKey(BackupKey, true)
             ?? throw new InvalidOperationException("No original screensaver selection backup.");
-        if (!Same(backup.GetValue("SelectedPath") as string, SaverPath))
+        RestoreCore(desktop, backup, SaverPath);
+    }
+
+    internal static void RestoreCore(RegistryKey desktop, RegistryKey backup, string selectedPath)
+    {
+        if (!Same(backup.GetValue("SelectedPath") as string, selectedPath))
             throw new InvalidOperationException("Windows screensaver backup belongs to a different installation.");
         if (backup.GetValue("OriginalPresent") is not int present || present is not (0 or 1) ||
             backup.GetValue("OriginalValue") is not string prior)
             throw new InvalidDataException("Invalid screensaver backup.");
         string? original = present == 1 ? prior : null;
         string? current = ReadSelection(desktop);
-        if (!Same(current, SaverPath) && !Same(current, original))
+        if (!Same(current, selectedPath) && !string.Equals(current, original, StringComparison.Ordinal))
             throw new InvalidOperationException("Windows screensaver selection has changed; no settings overwritten.");
         ShellPreferenceTransaction.Apply(
             new Dictionary<string, string?> { [ValueName] = current },
@@ -160,5 +172,6 @@ internal static class OpsisScreensaverHost
         backup.DeleteValue("SelectedPath", false);
         backup.DeleteValue("OriginalValue", false);
         backup.DeleteValue("OriginalPresent", false);
+        backup.Flush();
     }
 }

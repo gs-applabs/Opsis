@@ -264,7 +264,27 @@ internal static class ShellAssetPack
         using var key = Registry.CurrentUser.CreateSubKey(slot.Key);
         if (value.Present) key.SetValue(slot.Name, value.Text, (RegistryValueKind)value.Kind);
         else key.DeleteValue(slot.Name, false);
+        key.Flush();
         if (Read(slot) != value) throw new IOException("Registry readback failed.");
+    }
+
+    // Manual cursor writes and reset use the same verified registry transaction
+    // as packs. Do not invalidate an outstanding pack's original-value journal.
+    internal static void ApplyCursorPreferences(IReadOnlyDictionary<string, Value> desired)
+    {
+        lock (Gate)
+        {
+            CheckWritable();
+            if (File.Exists(Journal(true)))
+                throw new InvalidOperationException("Restore the active cursor pack before editing individual roles or resetting.");
+            var slots = desired.Keys.ToDictionary(role => role, role => role.Length == 0
+                ? new Slot(@"Control Panel\Cursors", "", "") : DeskCursorsEngine.PackSlot(role), StringComparer.Ordinal);
+            if (desired.Count == 0 || desired.Values.Any(v => !ValidValue(v)))
+                throw new InvalidDataException("Invalid cursor preferences.");
+            var before = slots.ToDictionary(x => x.Key, x => Read(x.Value), StringComparer.Ordinal);
+            ShellPreferenceTransaction.Apply(before, desired, role => Read(slots[role]),
+                (role, value) => Write(slots[role], value), CheckWritable);
+        }
     }
 
     private static string Store(byte[] data, string extension)
