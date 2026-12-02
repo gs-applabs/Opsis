@@ -1946,6 +1946,23 @@ try
         catch (InvalidOperationException) { nativeModeHold = true; }
         Check(nativeModeHold && nativeModeWrites == 2, "Native Explorer mode respects compatibility hold");
     }
+    {
+        Check(ExplorerSessionStore.ValidNativeDetail("IconSize","64") && !ExplorerSessionStore.ValidNativeDetail("IconSize","999") &&
+            ExplorerSessionStore.ValidNativeDetail("GroupBy","System.Null") && !ExplorerSessionStore.ValidNativeDetail("GroupBy","System.Unknown"), "Native Explorer detail property whitelist");
+        Check(ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:System.ItemNameDisplay;-System.DateModified;") &&
+            !ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:--System.Size;") &&
+            !ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:System.Size;-System.Size;"), "Native Explorer bounded canonical sort columns");
+        string nativeDetailFixture = "System.Null";
+        int detailWrites = 0;
+        string ReadDetailFixture() => nativeDetailFixture;
+        void WriteDetailFixture(string value) { nativeDetailFixture=value; detailWrites++; }
+        Check(ExplorerSessionStore.ChangeNativeDetail("GroupBy","System.Null","System.Size",ReadDetailFixture,WriteDetailFixture,()=>{}) == "System.Size" &&
+            ExplorerSessionStore.ChangeNativeDetail("GroupBy","System.Size","System.Null",ReadDetailFixture,WriteDetailFixture,()=>{}) == "System.Null" && detailWrites==2,
+            "Native Explorer detail verified apply and undo");
+        bool nativeDetailConflict=false;
+        try { ExplorerSessionStore.ChangeNativeDetail("GroupBy","System.Size","System.DateModified",ReadDetailFixture,WriteDetailFixture,()=>{}); } catch (InvalidOperationException) { nativeDetailConflict=true; }
+        Check(nativeDetailConflict && detailWrites==2,"Native Explorer detail stale edit refused");
+    }
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");

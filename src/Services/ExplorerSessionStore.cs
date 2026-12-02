@@ -177,13 +177,15 @@ public static class ExplorerSessionStore
     // IShellFolderViewDual2.CurrentViewMode is a documented automation property.
     // The existing Shell.Application owner handles explicit local folder views.
     public static int ReadNativeViewMode(string folder) =>
-        NativeViewOperation(folder, null, null);
+        NativeViewOperation(folder, (document, checkTarget, check) => ReadMode(document, checkTarget));
 
     public static int ApplyNativeViewMode(string folder, int expected, int requested)
     {
         if (!ValidNativeViewMode(expected) || !ValidNativeViewMode(requested))
             throw new ArgumentOutOfRangeException(nameof(requested));
-        return NativeViewOperation(folder, expected, requested);
+        return NativeViewOperation(folder, (document, checkTarget, check) =>
+            ChangeNativeViewMode(expected, requested, () => ReadMode(document, checkTarget),
+                value => { checkTarget(); ((dynamic)document).CurrentViewMode = (uint)value; }, check));
     }
 
     private static void CheckNativeViewWritable()
@@ -206,7 +208,83 @@ public static class ExplorerSessionStore
         return read();
     }
 
-    private static int NativeViewOperation(string folder, int? expected, int? requested)
+    private static int ReadMode(object document, Action checkTarget)
+    {
+        checkTarget();
+        int value = Convert.ToInt32(((dynamic)document).CurrentViewMode);
+        if (!ValidNativeViewMode(value)) throw new InvalidOperationException("Unsupported native view mode.");
+        return value;
+    }
+
+    private static readonly string[] NativeColumns =
+        { "System.ItemNameDisplay", "System.DateModified", "System.ItemTypeText", "System.Size", "System.DateCreated" };
+
+    // Shell returns canonical property names, not localized column captions.
+    // Unknown or complex original properties are deliberately read-only.
+    internal static bool ValidNativeDetail(string property, string? value)
+    {
+        if (value == null || value.Length > 256 || value.Any(char.IsControl)) return false;
+        if (property == "IconSize")
+            return int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int size) &&
+                size is >= 16 and <= 256 && value == size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (property == "GroupBy")
+            return value == "System.Null" || NativeColumns.Contains(value, StringComparer.Ordinal);
+        if (property != "SortColumns" || !value.StartsWith("prop:", StringComparison.Ordinal) || !value.EndsWith(';')) return false;
+        var columns = value[5..^1].Split(';');
+        return columns.Length is >= 1 and <= 5 && columns.All(x => NativeColumns.Contains(x.TrimStart('-'), StringComparer.Ordinal) &&
+            (!x.StartsWith('-') || !x.StartsWith("--", StringComparison.Ordinal))) &&
+            columns.Select(x => x.TrimStart('-')).Distinct(StringComparer.Ordinal).Count() == columns.Length;
+    }
+
+    private static string ReadDetail(object document, string property, Action checkTarget)
+    {
+        checkTarget();
+        string result = property switch
+        {
+            "IconSize" => Convert.ToInt32(((dynamic)document).IconSize).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "SortColumns" => (string)((dynamic)document).SortColumns,
+            "GroupBy" => (string)((dynamic)document).GroupBy,
+            _ => throw new ArgumentOutOfRangeException(nameof(property))
+        };
+        if (result == null || result.Length > 256 || result.Any(char.IsControl)) throw new InvalidOperationException("Invalid native view response.");
+        return result;
+    }
+
+    public static string ReadNativeDetail(string folder, string property)
+    {
+        if (property is not ("IconSize" or "SortColumns" or "GroupBy")) throw new ArgumentOutOfRangeException(nameof(property));
+        return NativeViewOperation(folder, (document, checkTarget, check) => ReadDetail(document, property, checkTarget));
+    }
+
+    internal static string ChangeNativeDetail(string property, string expected, string requested, Func<string> read, Action<string> write, Action check)
+    {
+        if (!ValidNativeDetail(property, expected) || !ValidNativeDetail(property, requested))
+            throw new ArgumentException("Unsupported native view property or original value; no change made.");
+        check();
+        if (read() != expected) throw new InvalidOperationException("Explorer view changed; read it again before applying.");
+        ShellPreferenceTransaction.Apply(new Dictionary<string,string> { [property] = expected },
+            new Dictionary<string,string> { [property] = requested }, _ => read(), (_, value) => write(value), check);
+        return read();
+    }
+
+    public static string ApplyNativeDetail(string folder, string property, string expected, string requested)
+    {
+        if (!ValidNativeDetail(property, expected) || !ValidNativeDetail(property, requested))
+            throw new ArgumentException("Unsupported native view property or original value; no change made.");
+        return NativeViewOperation(folder, (document, checkTarget, check) =>
+            ChangeNativeDetail(property, expected, requested, () => ReadDetail(document, property, checkTarget), value =>
+            {
+                checkTarget();
+                switch (property)
+                {
+                    case "IconSize": ((dynamic)document).IconSize = int.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+                    case "SortColumns": ((dynamic)document).SortColumns = value; break;
+                    case "GroupBy": ((dynamic)document).GroupBy = value; break;
+                }
+            }, check));
+    }
+
+    private static T NativeViewOperation<T>(string folder, Func<object,Action,Action,T> operation)
     {
         if (!IsLocalFolderPath(folder) || !Directory.Exists(folder) ||
             !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder))
@@ -251,14 +329,6 @@ public static class ExplorerSessionStore
                 {
                     if (!SameFolder(selected)) throw new InvalidOperationException("Explorer navigated away; operation refused.");
                 }
-                int Read()
-                {
-                    CheckTarget();
-                    int value = Convert.ToInt32(((dynamic)document).CurrentViewMode);
-                    if (!ValidNativeViewMode(value)) throw new InvalidOperationException("Unsupported native view mode.");
-                    return value;
-                }
-                if (!requested.HasValue) return Read();
                 void Check()
                 {
                     CheckNativeViewWritable();
@@ -266,8 +336,7 @@ public static class ExplorerSessionStore
                         throw new TimeoutException("Explorer operation expired before writing.");
                     CheckTarget();
                 }
-                return ChangeNativeViewMode(expected!.Value, requested.Value, Read,
-                    value => { CheckTarget(); ((dynamic)document).CurrentViewMode = (uint)value; }, Check);
+                return operation(document, CheckTarget, Check);
             }
             finally { Release(document); Release(selected); Release(windows); Release(shell); }
         }, CaptureTimeoutMs);

@@ -284,30 +284,61 @@ public sealed class OpsisExplorerStudioForm : Form
     private void ShowLiveView()
     {
         using var dialog = new Form { Text = "Native Explorer folder view", StartPosition = FormStartPosition.CenterParent,
-            ClientSize = new Size(640, 310), MinimumSize = new Size(520, 300),
+            ClientSize = new Size(640, 380), MinimumSize = new Size(520, 350),
             BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
         dialog.Controls.Add(panel);
         panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(580,0),
-            Text = "Changes the actual open local Explorer folder view using Windows Shell automation. Open one view of the folder. Undo is available in this dialog; it is not a command-bar or tab replacement." });
+            Text = "Changes the actual open local Explorer folder via Windows Shell automation. Open one view of the folder. Unsupported originals remain read-only. Undo applies to the selected property in this dialog, not a command-bar or tab replacement." });
         var folders = new ComboBox { Width = 560, DropDownStyle = ComboBoxStyle.DropDownList };
-        var modes = new ComboBox { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
-        modes.Items.AddRange(new object[] { "Icons", "Small icons", "List", "Details", "Thumbnails", "Tiles", "Thumbstrip", "Content" });
+        var properties = new ComboBox { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
+        properties.Items.AddRange(new object[] { "View mode", "Icon size", "Sort columns", "Group by" });
+        var values = new ComboBox { Width = 420, DropDownStyle = ComboBoxStyle.DropDownList, DisplayMember = "Value" };
         var refresh = new Button { AutoSize = true, Text = "Refresh open folders" };
-        var read = new Button { AutoSize = true, Text = "Read native view" };
-        var apply = new Button { AutoSize = true, Text = "Apply selected view" };
-        var undo = new Button { AutoSize = true, Text = "Undo original view" };
+        var read = new Button { AutoSize = true, Text = "Read native value" };
+        var apply = new Button { AutoSize = true, Text = "Apply selected value" };
+        var undo = new Button { AutoSize = true, Text = "Undo original value" };
         var status = new Label { AutoSize = true, MaximumSize = new Size(570,0), Text = "Select an open folder and read its actual view." };
-        panel.Controls.Add(folders); panel.Controls.Add(modes);
+        panel.Controls.Add(folders); panel.Controls.Add(properties); panel.Controls.Add(values);
         var actions = new FlowLayoutPanel { AutoSize = true, Width = 570, WrapContents = true };
         actions.Controls.AddRange([refresh, read, apply, undo]); panel.Controls.Add(actions); panel.Controls.Add(status);
-        bool busy = false; int? observed = null, original = null; string? observedFolder = null;
+        bool busy = false; string? observed = null;
+        var originals = new Dictionary<(string Folder, string Property), string>();
+        string Property() => properties.SelectedIndex switch { 0 => "Mode", 1 => "IconSize", 2 => "SortColumns", 3 => "GroupBy", _ => "" };
+        bool Valid(string value) => Property() == "Mode" ? int.TryParse(value,out int n) && ExplorerSessionStore.ValidNativeViewMode(n) : ExplorerSessionStore.ValidNativeDetail(Property(),value);
+        string? Original() => folders.SelectedItem is string folder && originals.TryGetValue((folder,Property()),out var original) ? original : null;
         void Enable()
         {
-            folders.Enabled = modes.Enabled = refresh.Enabled = !busy;
-            read.Enabled = !busy && folders.SelectedItem is string;
-            apply.Enabled = !busy && observed.HasValue && modes.SelectedIndex >= 0;
-            undo.Enabled = !busy && original.HasValue && observed.HasValue && original != observed;
+            folders.Enabled = properties.Enabled = values.Enabled = refresh.Enabled = !busy;
+            read.Enabled = !busy && folders.SelectedItem is string && properties.SelectedIndex >= 0;
+            apply.Enabled = !busy && observed != null && Valid(observed) && values.SelectedItem is KeyValuePair<string,string> choice && Valid(choice.Key);
+            undo.Enabled = !busy && observed != null && Valid(observed) && Original() is string original && Valid(original) && original != observed;
+        }
+        void Populate()
+        {
+            values.Items.Clear();
+            void Add(string key, string label) => values.Items.Add(new KeyValuePair<string,string>(key,label));
+            if (Property() == "Mode")
+            {
+                string[] modes = { "Icons", "Small icons", "List", "Details", "Thumbnails", "Tiles", "Thumbstrip", "Content" };
+                for (int k = 0; k < modes.Length; k++) Add((k+1).ToString(),modes[k]);
+            }
+            else if (Property() == "IconSize")
+                foreach (int size in new[] {16,24,32,48,64,96,128,192,256}) Add(size.ToString(),size+" px");
+            else
+            {
+                var columns = new[] { ("System.ItemNameDisplay","Name"),("System.DateModified","Date modified"),("System.ItemTypeText","Type"),("System.Size","Size"),("System.DateCreated","Date created") };
+                if (Property() == "GroupBy") Add("System.Null","None");
+                foreach (var column in columns)
+                    if (Property() == "GroupBy") Add(column.Item1,column.Item2);
+                    else { Add("prop:"+column.Item1+";",column.Item2+" ascending"); Add("prop:-"+column.Item1+";",column.Item2+" descending"); }
+            }
+        }
+        void SelectValue(string actual)
+        {
+            for (int k=0;k<values.Items.Count;k++)
+                if (values.Items[k] is KeyValuePair<string,string> item && item.Key == actual) { values.SelectedIndex=k; return; }
+            values.SelectedIndex=-1;
         }
         async Task Run(Func<Task> action)
         {
@@ -321,31 +352,32 @@ public sealed class OpsisExplorerStudioForm : Form
             var paths = await Task.Run(ExplorerSessionStore.Capture);
             folders.Items.Clear(); folders.Items.AddRange(paths.Cast<object>().ToArray());
             if (folders.Items.Count > 0) folders.SelectedIndex = 0;
-            status.Text = paths.Length == 0 ? "No local Explorer folders detected." : "Select a folder and read its native view.";
+            status.Text = paths.Length == 0 ? "No local Explorer folders detected." : "Select a folder and read its native value.";
         }
-        folders.SelectedIndexChanged += (_, _) => { observed = original = null; observedFolder = null; modes.SelectedIndex = -1; Enable(); };
-        modes.SelectedIndexChanged += (_, _) => Enable();
+        folders.SelectedIndexChanged += (_, _) => { observed = null; values.SelectedIndex = -1; Enable(); };
+        properties.SelectedIndexChanged += (_, _) => { observed = null; Populate(); Enable(); };
+        values.SelectedIndexChanged += (_, _) => Enable();
         refresh.Click += async (_, _) => await Run(ReadFolders);
         read.Click += async (_, _) => await Run(async () =>
         {
-            string folder = (string)folders.SelectedItem!;
-            int current = await Task.Run(() => ExplorerSessionStore.ReadNativeViewMode(folder));
-            if (observedFolder != folder || original == null) original = current;
-            observedFolder = folder; observed = current; modes.SelectedIndex = current - 1;
-            status.Text = "Native mode read back: " + modes.Items[current - 1];
+            string folder = (string)folders.SelectedItem!, property = Property();
+            string current = await Task.Run(() => property == "Mode" ? ExplorerSessionStore.ReadNativeViewMode(folder).ToString() : ExplorerSessionStore.ReadNativeDetail(folder,property));
+            originals.TryAdd((folder,property),current);
+            observed = current; SelectValue(current);
+            status.Text = "Native value: " + current + (Valid(current) ? "" : " — unsupported original, read-only.");
         });
-        async Task Change(int requested)
+        async Task Change(string requested)
         {
-            string folder = observedFolder!;
-            int expected = observed!.Value;
-            int actual = await Task.Run(() => ExplorerSessionStore.ApplyNativeViewMode(folder, expected, requested));
-            observed = actual; modes.SelectedIndex = actual - 1;
-            status.Text = "Verified native mode: " + modes.Items[actual - 1];
+            string folder = (string)folders.SelectedItem!, property = Property(), expected = observed!;
+            string actual = await Task.Run(() => property == "Mode" ? ExplorerSessionStore.ApplyNativeViewMode(folder,int.Parse(expected),int.Parse(requested)).ToString() : ExplorerSessionStore.ApplyNativeDetail(folder,property,expected,requested));
+            observed = actual; SelectValue(actual);
+            status.Text = "Verified native value: " + actual;
         }
-        apply.Click += async (_, _) => await Run(() => Change(modes.SelectedIndex + 1));
-        undo.Click += async (_, _) => await Run(() => Change(original!.Value));
+        apply.Click += async (_, _) => await Run(() => Change(((KeyValuePair<string,string>)values.SelectedItem!).Key));
+        undo.Click += async (_, _) => await Run(() => Change(Original()!));
         dialog.FormClosing += (_, e) => { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
         dialog.Shown += async (_, _) => await Run(ReadFolders);
+        properties.SelectedIndex=0;
         Enable(); dialog.ShowDialog(this);
     }
 
