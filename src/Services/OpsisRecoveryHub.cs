@@ -826,8 +826,25 @@ public static class OpsisRecoveryHub
             RejectUpgradeLinks(file);
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length is <= 0 or > 16 * 1024) throw new InvalidDataException("Invalid journal record size.");
-            var step = JsonSerializer.Deserialize<UpgradeJournalStep>(stream)
-                ?? throw new InvalidDataException("Invalid upgrade journal record.");
+            // Reject ambiguous JSON even in the last record, which has no
+            // successor hash to expose a changed representation.
+            UpgradeJournalStep step;
+            try
+            {
+                using var record = JsonDocument.Parse(stream);
+                if (record.RootElement.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid upgrade journal record.");
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var property in record.RootElement.EnumerateObject())
+                    if (!names.Add(property.Name))
+                        throw new InvalidDataException("Duplicate upgrade journal field.");
+                step = record.RootElement.Deserialize<UpgradeJournalStep>()
+                    ?? throw new InvalidDataException("Invalid upgrade journal record.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("Malformed upgrade journal record.", ex);
+            }
             ValidateUpgradeStep(step, previous, digest);
             stream.Position = 0;
             digest = Convert.ToHexString(SHA256.HashData(stream));

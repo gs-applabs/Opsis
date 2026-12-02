@@ -2308,6 +2308,20 @@ try
     var phase5 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
         phase4 with { Sequence = 5, Phase = OpsisRecoveryHub.UpgradePhase.RolledBack });
     Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase5, "journal persists rollback completion");
+    // The final record has no successor digest: duplicate fields and malformed
+    // JSON must still be rejected independently of the hash chain.
+    var journalTail = Path.Combine(journalDir, "step-005.json");
+    var originalTail = File.ReadAllText(journalTail);
+    foreach (var badTail in new[] { originalTail.Insert(1, "\"Sequence\":5,"), "{", "[]" })
+    {
+        File.WriteAllText(journalTail, badTail);
+        journalRejected = false;
+        try { OpsisRecoveryHub.ReadUpgradeJournal(journalDir); }
+        catch (InvalidDataException) { journalRejected = true; }
+        Check(journalRejected, "journal refuses ambiguous or malformed final record");
+    }
+    File.WriteAllText(journalTail, originalTail);
+    Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase5, "journal accepts restored valid final record");
     var journalStep = Path.Combine(journalDir, "step-001.json");
     File.AppendAllText(journalStep, " ");
     journalRejected = false;
