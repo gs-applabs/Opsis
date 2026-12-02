@@ -1449,6 +1449,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("startup timer", () => { _startupHealthyTimer?.Stop(); _startupHealthyTimer?.Dispose(); _startupHealthyTimer = null; });
             if (_containersOnly)
             {
+                // A deliberate early exit of a successfully started host is
+                // not a crash, even before the 30-second healthy timer.
+                if (_nativeContainers != null) SafeModeService.MarkStartupHealthy();
                 Step("containers and hotkeys", StopNativeContainers);
                 Step("activity monitor", AppActivity.Stop);
                 Step("mandatory hotkeys", () => _hotkeys.Dispose());

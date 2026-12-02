@@ -2210,6 +2210,54 @@ try
         cursorDefaults[""].Text == "Windows Default" &&
         cursorDefaults.Where(x => x.Key.Length != 0).All(x => !x.Value.Present),
         "cursor reset transaction includes all 17 roles and scheme label");
+    // Exercise both complete pack round trips with real Windows Registry
+    // values, actual decoded assets and production journal ownership logic.
+    var shellPackFixture = Path.Combine(folder, "pack-roundtrip");
+    Directory.CreateDirectory(shellPackFixture);
+    File.Copy(generatedIconPath, Path.Combine(shellPackFixture, "fixture.ico"));
+    File.Copy(cursorFixturePath, Path.Combine(shellPackFixture, "fixture.cur"));
+    var packFixtureKey = @"Software\OpsisPackFixture-" + Guid.NewGuid().ToString("N");
+    try
+    {
+        foreach (bool isCursor in new[] { false, true })
+        {
+            var packRoles = isCursor ? MotionDesk.Widgets.DeskCursorsEngine.Roles.Select(x => x.RegistryName).ToArray() :
+                new[] { "ThisPC", "RecycleBinEmpty", "RecycleBinFull", "Network", "ControlPanel", "UsersFiles" };
+            var packKey = packFixtureKey + (isCursor ? @"\cursor" : @"\icon");
+            var packJournal = Path.Combine(shellPackFixture, isCursor ? "cursor-journal.json" : "icon-journal.json");
+            var packManifest = Path.Combine(shellPackFixture, isCursor ? "cursor.json" : "icon.json");
+            File.WriteAllText(packManifest, JsonSerializer.Serialize(new { schema = 1, roles = packRoles.ToDictionary(x => x, _ => isCursor ? "fixture.cur" : "fixture.ico") }));
+            var approvedPack = ShellAssetPack.Preview(packManifest, isCursor);
+            ShellAssetPack.Slot FixtureSlot(string role) => new(packKey, role, isCursor ? "" : ",0");
+            using (var packKeyHandle = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(packKey))
+            {
+                packKeyHandle.SetValue(packRoles[0], "original", Microsoft.Win32.RegistryValueKind.String);
+                packKeyHandle.SetValue("Unrelated", "keep");
+            }
+            ShellAssetPack.ApplyCore(packManifest, isCursor, approvedPack, FixtureSlot, packJournal, () => { }, () => { });
+            using (var packKeyHandle = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(packKey, true)!)
+            {
+                Check(File.Exists(packJournal) && packRoles.All(role => packKeyHandle.GetValueKind(role) == Microsoft.Win32.RegistryValueKind.ExpandString),
+                    "actual shell pack writes every role: " + isCursor);
+                var installedRole = (string)packKeyHandle.GetValue(packRoles[0], "", Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames)!;
+                packKeyHandle.SetValue(packRoles[0], "external");
+                bool packConflict = false;
+                try { ShellAssetPack.RestoreCore(isCursor, FixtureSlot, packJournal, () => { }); }
+                catch (InvalidOperationException) { packConflict = true; }
+                Check(packConflict && File.Exists(packJournal) && (string?)packKeyHandle.GetValue(packRoles[0]) == "external",
+                    "shell pack refuses external changes: " + isCursor);
+                packKeyHandle.SetValue(packRoles[0], installedRole, Microsoft.Win32.RegistryValueKind.ExpandString);
+            }
+            ShellAssetPack.RestoreCore(isCursor, FixtureSlot, packJournal, () => { });
+            using (var packKeyHandle = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(packKey)!)
+                Check(!File.Exists(packJournal) && (string?)packKeyHandle.GetValue(packRoles[0]) == "original" &&
+                    packKeyHandle.GetValueKind(packRoles[0]) == Microsoft.Win32.RegistryValueKind.String &&
+                    packRoles.Skip(1).All(role => packKeyHandle.GetValue(role) == null) &&
+                    (string?)packKeyHandle.GetValue("Unrelated") == "keep", "actual shell pack restores original values: " + isCursor);
+        }
+    }
+    finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(packFixtureKey, throwOnMissingSubKey: false); }
+
     var cursorRegistryFixture = @"Software\OpsisCursorFixture-" + Guid.NewGuid().ToString("N");
     try
     {

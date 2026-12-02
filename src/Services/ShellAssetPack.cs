@@ -362,20 +362,27 @@ internal static class ShellAssetPack
     {
         if (cursor) DeskCursorsEngine.RefreshCurrent(); else IconAtlasEngine.RefreshShellIcons();
     }
-    internal static void Apply(string manifest, bool cursor, IReadOnlyList<Asset> approved)
+    internal static void Apply(string manifest, bool cursor, IReadOnlyList<Asset> approved) =>
+        ApplyCore(manifest, cursor, approved, role => Resolve(role, cursor), Journal(cursor), CheckWritable, () => Refresh(cursor));
+
+    // Internal fixture seam: production uses the same pack owner and journal.
+    internal static void ApplyCore(string manifest, bool cursor, IReadOnlyList<Asset> approved,
+        Func<string, Slot> resolve, string journalPath, Action checkWritable, Action refresh)
     {
         lock (Gate)
         {
-            CheckWritable();
+            checkWritable();
             var items = Preview(manifest, cursor);
             if (!items.SequenceEqual(approved)) throw new InvalidDataException("Pack changed after preview.");
+            RequireUnlinkedLocal(Root, allowMissingLeaf: true);
             Directory.CreateDirectory(Root);
             RequireUnlinkedLocal(Root);
-            if (File.Exists(Journal(cursor))) throw new InvalidOperationException("Restore the previous pack before applying another.");
+            RequireUnlinkedLocal(journalPath, allowMissingLeaf: true);
+            if (File.Exists(journalPath)) throw new InvalidOperationException("Restore the previous pack before applying another.");
             var changes = new List<Change>();
             foreach (var item in items)
             {
-                var slot = Resolve(item.Role, cursor);
+                var slot = resolve(item.Role);
                 var data = ReadAsset(item.Source, cursor, allowAnimated: cursor);
                 if (Convert.ToHexString(SHA256.HashData(data)) != item.Sha256) throw new InvalidDataException("Pack asset changed after preview.");
                 string stored = Store(data, Path.GetExtension(item.Source).ToLowerInvariant());
@@ -389,16 +396,16 @@ internal static class ShellAssetPack
             var journal = JsonSerializer.Serialize(new Backup(cursor, changes.ToArray()));
             if (System.Text.Encoding.UTF8.GetByteCount(journal) > JournalLimit)
                 throw new InvalidDataException("Shell asset recovery journal exceeds quota.");
-            AtomicFile.WriteAllText(Journal(cursor), journal);
+            AtomicFile.WriteAllText(journalPath, journal);
             try
             {
                 ShellPreferenceTransaction.Apply(
                     changes.ToDictionary(x => x.Role, x => x.Original),
                     changes.ToDictionary(x => x.Role, x => x.Applied),
-                    role => Read(Resolve(role, cursor)),
-                    (role, value) => Write(Resolve(role, cursor), value), CheckWritable);
+                    role => Read(resolve(role)),
+                    (role, value) => Write(resolve(role), value), checkWritable);
             }
-            finally { Refresh(cursor); }
+            finally { refresh(); }
         }
     }
 
@@ -406,12 +413,14 @@ internal static class ShellAssetPack
         value.Text.Length <= 4096 && (value.Present ? value.Kind == (int)RegistryValueKind.String ||
         value.Kind == (int)RegistryValueKind.ExpandString : value.Kind == 0 && value.Text.Length == 0);
 
-    internal static void Restore(bool cursor)
+    internal static void Restore(bool cursor) =>
+        RestoreCore(cursor, role => Resolve(role, cursor), Journal(cursor), () => Refresh(cursor));
+
+    internal static void RestoreCore(bool cursor, Func<string, Slot> resolve, string path, Action refresh)
     {
         lock (Gate)
         {
             // Explicit restore allowed even if compatibility review is active.
-            string path = Journal(cursor);
             var backup = JsonSerializer.Deserialize<Backup>(ReadBounded(path, JournalLimit)) ??
                 throw new InvalidDataException("Invalid pack backup.");
             if (backup.Cursor != cursor || backup.Changes is not { Length: >= 1 } || backup.Changes.Length > RoleLimit(cursor) ||
@@ -423,7 +432,8 @@ internal static class ShellAssetPack
             var before = new Dictionary<string, Value>(StringComparer.Ordinal);
             foreach (var change in backup.Changes)
             {
-                var slot = Resolve(change.Role, cursor);
+                _ = Resolve(change.Role, cursor); // enforce the canonical role whitelist
+                var slot = resolve(change.Role);
                 if (!ValidValue(change.Original) || !ValidValue(change.Applied))
                     throw new InvalidDataException("Invalid backup value.");
                 var current = Read(slot);
@@ -435,11 +445,11 @@ internal static class ShellAssetPack
             {
                 ShellPreferenceTransaction.Apply(before,
                     backup.Changes.Reverse().ToDictionary(x => x.Role, x => x.Original),
-                    role => Read(Resolve(role, cursor)),
-                    (role, value) => Write(Resolve(role, cursor), value), () => { });
+                    role => Read(resolve(role)),
+                    (role, value) => Write(resolve(role), value), () => { });
                 File.Delete(path);
             }
-            finally { Refresh(cursor); }
+            finally { refresh(); }
         }
     }
 }
