@@ -709,7 +709,7 @@ try
     Directory.CreateDirectory(dualCustom); Directory.CreateDirectory(dualProfile);
     File.Copy(customFile, Path.Combine(dualCustom, "fixture_config.json"));
     var forkFile = Path.Combine(dualProfile, "containers.json");
-    File.WriteAllText(forkFile, MotionDesk.Services.ContainersMigration.Convert(new[] {
+    File.WriteAllText(forkFile, LegacyForkFixture.Convert(new[] {
         new MotionDesk.Widgets.DeskContainerState { Title = "Fork fixture", X = 120, Y = 120, Width = 400, Height = 300,
             Paths = new[] { Path.Combine(folder, "fork-reference.txt") } } }, 1));
     var forkHash = MotionDesk.Containers.NativeMigration.Hash(forkFile);
@@ -770,7 +770,7 @@ try
     var forkSpacerProfiles = Path.Combine(forkSpacerRoot, "containers", "Profiles", "Default");
     Directory.CreateDirectory(forkSpacerProfiles);
     var forkSpacerFile = Path.Combine(forkSpacerProfiles, "containers.json");
-    File.WriteAllText(forkSpacerFile, MotionDesk.Services.ContainersMigration.Convert([
+    File.WriteAllText(forkSpacerFile, LegacyForkFixture.Convert([
         new MotionDesk.Widgets.DeskContainerState {
             Title = "Fork spacers", X = 100, Y = 100, Width = 400, Height = 300,
             Paths = [Path.Combine(folder,"left.txt"), "::spacer::middle", Path.Combine(folder,"right.txt")]
