@@ -151,6 +151,45 @@ namespace MotionDesk.Services
                 }
                 document.Containers.Add(c);
             }
+            // Translate known legacy auto-collection settings into the existing
+            // reference-only native rules. Import disabled for explicit review:
+            // no automatic desktop changes during migration.
+            var rules = new List<MotionDesk.Containers.DesktopFileRule>();
+            var defaults = new List<string>();
+            var issues = new List<string>();
+            for (int i = 0; i < states.Count; i++)
+            {
+                var old = states[i];
+                var model = document.Containers[i];
+                if (model.Kind != Opsis.Containers.ContainerKind.Data)
+                {
+                    if (old.PlaceNewIconsHereByDefault || !string.IsNullOrWhiteSpace(old.AutoCollectExtensions))
+                        issues.Add("Unsupported legacy rule target: " + model.Title);
+                    continue;
+                }
+                if (old.PlaceNewIconsHereByDefault) defaults.Add(model.Id);
+                var extensions = (old.AutoCollectExtensions ?? "").Split(new[] { ',', ';', ' ', '\t', '\r', '\n' },
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(x => x.TrimStart('.')).ToArray();
+                var valid = extensions.Where(x => x.Length is > 0 and <= 16 && x.All(char.IsAsciiLetterOrDigit))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToArray();
+                if (extensions.Length != valid.Length)
+                    issues.Add("Review duplicate, unsupported or excessive legacy extensions: " + model.Title);
+                if (valid.Length > 0)
+                    rules.Add(new("Legacy · " + model.Title, model.Id,
+                        [JsonSerializer.SerializeToElement(new { cond = "ext", value = valid })],
+                        false, true, Native: true));
+            }
+            if (defaults.Count > 1) issues.Add("Multiple legacy default targets: choose one in Native rules.");
+            if (rules.Count > 0 || defaults.Count > 0 || issues.Count > 0)
+            {
+                var package = new MotionDesk.Containers.DesktopOrganization(
+                    [new("Legacy custom", document.Containers)], rules.ToArray(),
+                    defaults.Count == 1 ? defaults[0] : null, true, issues.ToArray(),
+                    RulesEnabled: false);
+                (document.Extra ??= new())[MotionDesk.Containers.LayoutImport.PackageKey] =
+                    JsonSerializer.SerializeToElement(package);
+            }
             return document;
         }
 
