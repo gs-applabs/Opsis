@@ -166,6 +166,7 @@ namespace MotionDesk.Containers
             var hc = highContrast ?? SystemInformation.HighContrast;   // Windows High Contrast: system colours only, opaque, no glass
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             var material = DesktopMaterials.Get(DesktopSurface.Containers);
+            int backgroundOpacity = ContainerWindow.BackgroundOpacityOf(model);
             var radius = (int)Math.Round(material.EffectiveRadius(14) * scale);
             var tb = model.TitleBar;
             var accent = DesktopMaterial.OptionalColor(material.AccentColor, MotionDesk.UI.UiTheme.AccentCyan);
@@ -175,12 +176,12 @@ namespace MotionDesk.Containers
                 using var bg = new SolidBrush(SystemColors.Window); g.FillRectangle(bg, 0, 0, client.Width, client.Height);
                 using var bp = new Pen(SystemColors.WindowText, Math.Max(1, 2 * scale)); g.DrawRectangle(bp, 1, 1, client.Width - 3, client.Height - 3);
             }
-            else if (!glass)   // no GPU glass: a translucent dark surface of its own
+            else if (!glass || backgroundOpacity < 100)   // no GPU glass: a translucent dark surface of its own
             {
                 using var path = MotionDesk.UI.UiTheme.RoundedPath(new Rectangle(0, 0, client.Width - 1, client.Height - 1), radius);
                 var tint = material.UsesCustom ? Color.FromArgb(Math.Max(12, material.Opacity * 255 / 100), material.Color) : Color.FromArgb(150, 24, 26, 34);
-                using var fill = new SolidBrush(tint); g.FillPath(fill, path);
-                using var pen = new Pen(Color.FromArgb(70, 255, 255, 255)); g.DrawPath(pen, path);
+                using var fill = new SolidBrush(Color.FromArgb(ContainerWindow.ScaleBackgroundAlpha(tint.A, backgroundOpacity), tint)); g.FillPath(fill, path);
+                using var pen = new Pen(Color.FromArgb(ContainerWindow.ScaleBackgroundAlpha(70, backgroundOpacity), 255, 255, 255)); g.DrawPath(pen, path);
             }
 
             // ---- tint of the frame and the glossy highlight (per container, schema 2)
@@ -190,13 +191,13 @@ namespace MotionDesk.Containers
                 if (!string.IsNullOrWhiteSpace(ap.FrameColor) && !ap.FrameColor.Equals("Auto", StringComparison.OrdinalIgnoreCase))
                 {
                     using var tp0 = MotionDesk.UI.UiTheme.RoundedPath(new Rectangle(0, 0, client.Width - 1, client.Height - 1), radius);
-                    using var tb0 = new SolidBrush(Color.FromArgb(Math.Clamp(ap.TintOpacity, 0, 100) * 255 / 100, ParseColor(ap.FrameColor, Color.Transparent))); g.FillPath(tb0, tp0);
+                    using var tb0 = new SolidBrush(Color.FromArgb(ContainerWindow.ScaleBackgroundAlpha(Math.Clamp(ap.TintOpacity, 0, 100) * 255 / 100, backgroundOpacity), ParseColor(ap.FrameColor, Color.Transparent))); g.FillPath(tb0, tp0);
                 }
                 if (ap.Glossy)
                 {
                     var gr = new Rectangle(0, 0, Math.Max(2, client.Width - 1), Math.Max(2, Math.Min(client.Height - 1, m.TitleBarHeight + (client.Height - m.TitleBarHeight) / 3)));
                     using var gp = MotionDesk.UI.UiTheme.RoundedPath(gr, radius);
-                    using var gb = new LinearGradientBrush(gr, Color.FromArgb(95, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f); g.FillPath(gb, gp);
+                    using var gb = new LinearGradientBrush(gr, Color.FromArgb(ContainerWindow.ScaleBackgroundAlpha(95, backgroundOpacity), 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f); g.FillPath(gb, gp);
                 }
             }
 
@@ -424,7 +425,7 @@ namespace MotionDesk.Containers
                 _repaint.Stop();
                 if (Visible && IsHandleCreated && Width > 0 && Height > 0) PresentFrame(Bounds);
             };
-            _pane = new GlassPaneBinder(this, 14, () => DesktopMaterials.Get(DesktopSurface.Containers).Mode != "Solid", DesktopSurface.Containers, cornerOverride: () => (int)Math.Round(DesktopMaterials.Get(DesktopSurface.Containers).EffectiveRadius(14) * DpiScale));
+            _pane = new GlassPaneBinder(this, 14, () => BackgroundOpacityOf(Model) == 100 && DesktopMaterials.Get(DesktopSurface.Containers).Mode != "Solid", DesktopSurface.Containers, cornerOverride: () => (int)Math.Round(DesktopMaterials.Get(DesktopSurface.Containers).EffectiveRadius(14) * DpiScale));
             _pane.PaneChanged += Dirty;
             _icons.Loaded += Dirty;
             _portalTimer.Tick += (_, _) => { _portalTimer.Stop(); RefreshPortal(); };
