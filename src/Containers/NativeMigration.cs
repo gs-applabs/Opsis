@@ -13,8 +13,6 @@ namespace MotionDesk.Containers
         private const string OwnerFile = "owner.txt";
         private const string ManifestFile = "manifest.json";
         private const int Version = 1;
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern uint GetDpiForSystem();
         private sealed record SnapshotEntry(string Name, string Sha256);
         private sealed record Manifest(int Version, string LiveSha256, SnapshotEntry[] Snapshots, string Summary);
 
@@ -70,7 +68,7 @@ namespace MotionDesk.Containers
                 var docs = forkDocs.ToList();
                 RestoreForkSpacers(importRoot, docs);
                 // The original custom runtime is not started. Read its files into
-                // the owned migration staging directory using the existing converter.
+                // the native document using the read-only compatibility converter.
                 // If a fork layout also exists, keep the custom layout as a separate
                 // snapshot, never merge duplicate references into the active layout.
                 int customCount = 0;
