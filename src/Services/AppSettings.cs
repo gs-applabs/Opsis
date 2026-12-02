@@ -59,6 +59,7 @@ namespace MotionDesk.Services
         public string LastRunVersion { get; set; } = "";
         public bool StartWallpaperWithWindows { get; set; }
         public bool EnableAnimations { get; set; } = true;
+        public bool SeasonalBrandingEnabled { get; set; } = true;
         public string ThemeMode { get; set; } = "Follow"; // Follow | Light | Dark
         //  αντί για σταθερή παλέτα accent χρωμάτων, ακολούθησε το πραγματικό
         // accent color που έχει επιλέξει ο χρήστης στα Windows (Ρυθμίσεις > Εξατομίκευση > Χρώματα).
