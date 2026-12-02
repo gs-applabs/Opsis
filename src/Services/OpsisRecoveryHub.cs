@@ -1245,11 +1245,16 @@ public static class OpsisRecoveryHub
     // Every file exists in exactly one location, so interrupted moves can be
     // resumed or reversed. Never overwrite, execute or recursively delete.
     internal static void StageLegacyContainers(string version, string installDirectory,
-        string stagingDirectory, bool restore = false)
+        string stagingDirectory, bool restore = false) =>
+        _ = StageVerifiedRetirement(installDirectory, stagingDirectory, KnownLegacyContainerPayload(version), restore, allowAbsent: false);
+
+    // One staging owner for both initial legacy Containers retirement and
+    // old-only residual cleanup. No deletion, no overwrite.
+    private static int StageVerifiedRetirement(string installDirectory, string stagingDirectory,
+        UpgradeImageEvidence[] inventory, bool restore, bool allowAbsent)
     {
         lock (Sync)
         {
-            var inventory = KnownLegacyContainerPayload(version);
             string root = Path.GetFullPath(installDirectory);
             string stage = Path.GetFullPath(stagingDirectory);
             RejectUpgradeLinks(root);
@@ -1258,8 +1263,9 @@ public static class OpsisRecoveryHub
                 string.Equals(root, stage, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetPathRoot(root), Path.GetPathRoot(stage), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Legacy retirement requires disjoint same-volume roots.");
-            if (inventory.Length == 0) return;
+            if (inventory.Length == 0) return 0;
 
+            int present = 0;
             var moves = new List<(string Source, string Target, UpgradeImageEvidence Evidence)>();
             foreach (var item in inventory)
             {
@@ -1269,9 +1275,11 @@ public static class OpsisRecoveryHub
                 RejectUpgradeLinks(retired);
                 bool hasLive = UpgradeAttributes(live) != null;
                 bool hasRetired = UpgradeAttributes(retired) != null;
+                if (!hasLive && !hasRetired && allowAbsent) continue;
                 if (hasLive == hasRetired)
                     throw new InvalidDataException("Ambiguous legacy retirement state: " + item.RelativePath);
                 VerifyUpgradePayloadFile(hasLive ? live : retired, item);
+                present++;
                 if (restore ? hasRetired : hasLive)
                     moves.Add((restore ? retired : live, restore ? live : retired, item));
             }
@@ -1288,6 +1296,43 @@ public static class OpsisRecoveryHub
                 File.Move(move.Source, move.Target, overwrite: false);
                 VerifyUpgradePayloadFile(move.Target, move.Evidence);
             }
+            return present;
+        }
+    }
+
+    // Only the independently pinned previous manifest grants ownership of
+    // candidate old-only files. The target inventory must come from an
+    // independently trusted package, not the live installation. Caller
+    // must establish exclusive maintenance and transaction authority.
+    // VM fixture use only until the production handoff is certified.
+    internal static int StageLegacyResiduals(string version, string installDirectory,
+        string stagingDirectory, string previousManifestPath, UpgradeImageEvidence[] target)
+    {
+        lock (Sync)
+        {
+            var installed = ReadRegisteredUpgradeIdentity(installDirectory, "3.0.0.3600");
+            if (InspectUpgradeProcesses(installed.Directory).Length != 0)
+                throw new IOException("Close OPSIS before residual staging.");
+            var old = ReadKnownUpgradePayload(version, previousManifestPath);
+            var targetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (target.Length is < 1 or > 30000)
+                throw new InvalidDataException("Invalid target inventory count.");
+            long total = 0;
+            foreach (var item in target)
+            {
+                if (item == null || string.IsNullOrEmpty(item.RelativePath) || !ValidUpgradeRelative(item.RelativePath) ||
+                    !ValidUpgradeDigest(item.Sha256) || item.Bytes < 0 ||
+                    item.Bytes > 8L * 1024 * 1024 * 1024 - total || !targetNames.Add(item.RelativePath))
+                    throw new InvalidDataException("Invalid target inventory entry.");
+                total += item.Bytes;
+                VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
+            }
+            if (!targetNames.Contains("Opsis.exe"))
+                throw new InvalidDataException("Primary target executable missing.");
+            var residual = old.Files.Where(item => !targetNames.Contains(item.RelativePath)).ToArray();
+            int count = StageVerifiedRetirement(installed.Directory, stagingDirectory, residual, restore: false, allowAbsent: true);
+            foreach (var item in target) VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
+            return count;
         }
     }
 

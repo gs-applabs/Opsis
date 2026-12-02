@@ -1,6 +1,31 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Actual residual retirement is restricted to the existing disposable VM
+// installation path. The clean inventory comes from the earlier separate install.
+if (args.Length == 6 && args[0] == "--legacy-vm-stage-residuals")
+{
+    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+        Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+        !string.Equals(Path.GetFullPath(args[1]), Path.GetFullPath(Path.Combine(runner, "Opsis-protected-2461")), StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(Path.GetFullPath(args[4]), Path.GetFullPath(Path.Combine(runner, "Opsis-actual-install-phase", "residual-retirement")), StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Disposable residual fixture only.");
+    byte[] data = File.ReadAllBytes(args[3]);
+    if (data.Length is < 1 or > 8 * 1024 * 1024 ||
+        !string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)), args[5], StringComparison.OrdinalIgnoreCase))
+        throw new InvalidDataException("Clean target inventory digest mismatch.");
+    var manifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(data,
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        ?? throw new InvalidDataException("Missing target inventory.");
+    if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3600-clean" || manifest.Files == null)
+        throw new InvalidDataException("Wrong target inventory identity.");
+    int first = OpsisRecoveryHub.StageLegacyResiduals("2.4.6.1", args[1], args[4], args[2], manifest.Files);
+    int retry = OpsisRecoveryHub.StageLegacyResiduals("2.4.6.1", args[1], args[4], args[2], manifest.Files);
+    if (first != retry) throw new InvalidOperationException("Residual staging retry changed the count.");
+    Console.WriteLine($"PASS actual residual retirement and retry: {first} pinned old-only files");
+    return;
+}
+
 // Narrow real-release preflight mode, used only by the disposable installer
 // matrix after each official baseline has been installed. Never executes setup.
 if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
