@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis.svg" width="100%" alt="OPSIS — Desktop Customization"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg" alt="OPSIS — Desktop Customization" width="100%"/></picture></p>
 
 <p align="center"><a href="https://github.com/gs-applabs/Opsis/releases/latest"><img alt="Latest published release" src="https://img.shields.io/github/v/release/gs-applabs/Opsis?label=release"/></a> <a href="https://github.com/gs-applabs/Opsis/releases"><img alt="All release asset downloads, not unique users" src="https://img.shields.io/github/downloads/gs-applabs/Opsis/total?label=asset%20downloads"/></a> <a href="https://github.com/gs-applabs/Opsis/actions/workflows/windows-audit.yml"><img alt="CI workflow status" src="https://github.com/gs-applabs/Opsis/actions/workflows/windows-audit.yml/badge.svg"/></a> <a href="https://github.com/gs-applabs/Opsis/actions/workflows/product-snapshots.yml"><img alt="Screenshot workflow status" src="https://github.com/gs-applabs/Opsis/actions/workflows/product-snapshots.yml/badge.svg"/></a></p>
 
@@ -6,11 +6,13 @@
 
 <p align="center"><strong>Make Windows feel like your own.</strong><br/>Μεταμόρφωσε την επιφάνεια εργασίας σου με κινούμενα φόντα, widgets και εργαλεία εξατομίκευσης.</p>
 
-<p align="center"><a href="https://github.com/gs-applabs/Opsis/releases/latest"><img alt="Download latest published release" src="https://img.shields.io/badge/DOWNLOAD-LATEST%20RELEASE-087EA4?style=for-the-badge"/></a> <a href="docs/SHOWCASE.md"><img alt="Explore screenshots" src="https://img.shields.io/badge/EXPLORE-SCREENSHOTS-334155?style=for-the-badge"/></a></p>
+<p align="center"><a href="https://github.com/gs-applabs/Opsis/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg" alt="Download latest published release" width="170"/></picture></a> <a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg" alt="Explore screenshots" width="170"/></picture></a></p>
 
 <p align="center"><a href="#at-a-glance--με-μια-ματιά">Overview / Επισκόπηση</a> · <a href="README-EL.md">Full documentation / Τεκμηρίωση</a> · <a href="https://github.com/gs-applabs/Opsis/issues">Support / Υποστήριξη</a> · <a href="https://github.com/gs-applabs">GS App Labs</a></p>
 
 ## Visual showcase / Οπτική παρουσίαση
+
+<sub>Adaptive artwork follows the GitHub theme; real screenshots are preserved. / Τα γραφικά προσαρμόζονται στο θέμα GitHub χωρίς αλλοίωση των στιγμιοτύπων.</sub>
 
 <table>
 <tr>
