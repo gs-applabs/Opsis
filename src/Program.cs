@@ -160,10 +160,10 @@ namespace MotionDesk
                 ApplicationConfiguration.Initialize();
                 Environment.Exit(Services.DesktopDiagnostics.TestContainerDragDrop(args[1]));
             }
-            if (args.Length == 2 && args[0] == "--test-legacy-vm-migration")
+            if (args.Length == 2 && (args[0] == "--test-legacy-vm-migration" || args[0] == "--test-legacy-vm-restart"))
             {
                 ApplicationConfiguration.Initialize();
-                Environment.ExitCode = Services.DesktopDiagnostics.TestLegacyVmMigration(args[1]);
+                Environment.ExitCode = Services.DesktopDiagnostics.TestLegacyVmMigration(args[1], requireFreshMigration: args[0] == "--test-legacy-vm-migration");
                 return;
             }
             if (args.Length == 2 && args[0] == "--test-container-host")

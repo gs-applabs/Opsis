@@ -335,7 +335,7 @@ jobs:
             if ((Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
                 (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Residual retirement altered user files' }
             $reportAfter = Join-Path $evidence 'actual-installed-native-after-retirement.txt'
-            $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-migration "' + $reportAfter + '"') -PassThru
+            $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-restart "' + $reportAfter + '"') -PassThru
             if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native host retest timed out' }
             if (Test-Path -LiteralPath $reportAfter) { Get-Content -LiteralPath $reportAfter }
             if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $reportAfter) -or

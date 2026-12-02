@@ -262,7 +262,7 @@ namespace MotionDesk.Services
         /// <summary>Phase 5/9: the host keeps real container windows in step with the stored data driven only through the named pipe. No screenshots, nothing captured.</summary>
         // Actual installed executable exercises the same native import and
         // live host as tray startup, but only on the disposable legacy VM.
-        internal static int TestLegacyVmMigration(string reportPath)
+        internal static int TestLegacyVmMigration(string reportPath, bool requireFreshMigration = true)
         {
             if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
                 Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
@@ -278,9 +278,10 @@ namespace MotionDesk.Services
                 string before = MotionDesk.Containers.NativeMigration.Hash(legacy);
                 var store = new Opsis.Containers.ContainersStore(Path.Combine(data, "containers-native.json"));
                 var monitors = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
+                bool existed = File.Exists(store.Path);
                 var report = MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, Path.Combine(data, "containers"), monitors);
                 var model = store.Load().Containers.Single(c => c.Title == "VM Legacy Container");
-                if (report == null || model.Appearance.IconSize != 56 ||
+                if ((requireFreshMigration ? existed || report == null : !existed || report != null) || model.Appearance.IconSize != 56 ||
                     MotionDesk.Containers.ContainerWindow.ShowItemLabels(model) ||
                     MotionDesk.Containers.ContainerWindow.BackgroundOpacityOf(model) != 70 ||
                     model.Items.Count != 2 || !model.Items.Any(i => MotionDesk.Containers.ContainerWindow.IsSpacer(i.Path)) ||
