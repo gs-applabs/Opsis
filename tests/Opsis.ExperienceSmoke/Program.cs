@@ -3,11 +3,66 @@ using MotionDesk.Services;
 
 // Narrow real-release preflight mode, used only by the disposable installer
 // matrix after each official baseline has been installed. Never executes setup.
-if (args.Length == 4 && args[0] == "--registered-upgrade-preflight")
+if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
 {
     var installed = OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1], args[2]);
     using var previous = OpsisRecoveryHub.OpenKnownUpgradeSetup(args[2], args[3]);
     OpsisRecoveryHub.RequireUpgradeQuiescent(installed);
+    OpsisRecoveryHub.VerifyRegisteredUpgradePayload(installed, args[4]);
+    var payload = OpsisRecoveryHub.ReadKnownUpgradePayload(args[2], args[4]);
+    var scratch = Path.Combine(Path.GetTempPath(), "opsis-payload-test-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(scratch);
+    try
+    {
+        var changed = Path.Combine(scratch, "changed.json");
+        File.Copy(args[4], changed);
+        File.AppendAllText(changed, " ");
+        bool rejected = false;
+        try { OpsisRecoveryHub.ReadKnownUpgradePayload(args[2], changed); }
+        catch (InvalidDataException) { rejected = true; }
+        if (!rejected) throw new InvalidOperationException("Tampered payload manifest accepted.");
+        // The real installation remains untouched. A foreign file beside the
+        // installed program must not become an owned file merely by location.
+        var unknown = Path.Combine(installed.Directory, "opsis-unowned-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(unknown, "personal sentinel");
+        try
+        {
+            OpsisRecoveryHub.VerifyRegisteredUpgradePayload(installed, args[4]);
+            if (File.ReadAllText(unknown) != "personal sentinel" ||
+                payload.Files.Any(f => string.Equals(f.RelativePath, Path.GetFileName(unknown), StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Unknown installed file was claimed or modified.");
+        }
+        finally { File.Delete(unknown); }
+
+        // Exercise an actual byte-preserving retirement/restart/rollback of the
+        // old engine in a disposable copy, not the live registered installation.
+        if (args[2] == "2.4.6.1")
+        {
+            var engine = payload.Files.Single(f => f.RelativePath.Equals(@"containers\OpsisContainers.exe", StringComparison.OrdinalIgnoreCase));
+            var source = Path.Combine(installed.Directory, engine.RelativePath);
+            var active = Path.Combine(scratch, "OpsisContainers.exe");
+            var inactive = active + ".retired";
+            File.Copy(source, active);
+            var before = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(active)));
+            if (!before.Equals(engine.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Unexpected legacy engine copy.");
+            File.Move(active, inactive, overwrite: false);
+            if (File.Exists(active) || !File.Exists(inactive))
+                throw new InvalidOperationException("Retirement staging failed.");
+            // Simulate fresh recovery inspection: there is exactly one copy
+            // and its digest is identical before restoring the original name.
+            var staged = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(inactive)));
+            if (staged != before) throw new InvalidOperationException("Retired engine bytes changed.");
+            File.Move(inactive, active, overwrite: false);
+            if (!File.Exists(active) || File.Exists(inactive) ||
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(active))) != before)
+                throw new InvalidOperationException("Retirement rollback failed.");
+            Console.WriteLine("PASS disposable genuine legacy engine retirement/rollback copy");
+        }
+    }
+    finally { Directory.Delete(scratch, recursive: true); }
+    Console.WriteLine("PASS independently pinned complete payload: " + payload.Files.Length + " files");
+
     bool wrongDirectoryRejected = false;
     try { OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1] + "-foreign", args[2]); }
     catch (InvalidDataException) { wrongDirectoryRejected = true; }
