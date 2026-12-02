@@ -218,6 +218,32 @@ try
             "Actual native Taskbar exact original values or absence restored");
         File.Delete(taskbarBackup);
     }
+    // Actual IDesktopWallpaper read/change/readback/restore, restricted to CI.
+    if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1")
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            throw new InvalidOperationException("Native wallpaper fixture requires disposable CI.");
+        int originalPosition = DesktopWallpaperReader.ReadNativePosition();
+        int requestedPosition = originalPosition == 3 ? 4 : 3;
+        try
+        {
+            Check(DesktopWallpaperReader.ApplyNativePosition(originalPosition,requestedPosition) == requestedPosition,
+                "Actual native desktop wallpaper position changed");
+            Check(DesktopWallpaperReader.ReadNativePosition() == requestedPosition,
+                "Actual native desktop wallpaper position independent readback");
+            bool stalePosition = false;
+            try { DesktopWallpaperReader.ApplyNativePosition(originalPosition,requestedPosition); }
+            catch (InvalidOperationException) { stalePosition = true; }
+            Check(stalePosition,"Actual native desktop wallpaper stale position refused");
+        }
+        finally
+        {
+            int actualPosition = DesktopWallpaperReader.ReadNativePosition();
+            if (actualPosition == requestedPosition) DesktopWallpaperReader.ApplyNativePosition(requestedPosition,originalPosition);
+            else if (actualPosition != originalPosition) throw new InvalidOperationException("Native wallpaper rollback refused external change.");
+        }
+        Check(DesktopWallpaperReader.ReadNativePosition() == originalPosition,"Actual native desktop wallpaper original position restored");
+    }
     // Read-only validation / overwrite protection.
     Check(!AppearancePresets.List().Any(), "fresh preset store empty");
     Check(ExplorerViewProfiles.ReadOption("HideFileExt") is 0 or 1, "Explorer extensions read");

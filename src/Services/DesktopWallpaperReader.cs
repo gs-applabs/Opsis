@@ -16,6 +16,72 @@ namespace MotionDesk.Services
 
         public sealed record Info(string? Uri, string Style, string Color, long Stamp);
 
+        // Official IDesktopWallpaper vtable prefix, through GetPosition.
+        // No wallpaper source, Spotlight mode, slideshow or registry mutation.
+        [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface INativeDesktopWallpaper
+        {
+            void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitor, [MarshalAs(UnmanagedType.LPWStr)] string wallpaper);
+            void GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitor, [MarshalAs(UnmanagedType.LPWStr)] out string wallpaper);
+            void GetMonitorDevicePathAt(uint index, [MarshalAs(UnmanagedType.LPWStr)] out string path);
+            void GetMonitorDevicePathCount(out uint count);
+            void GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out NativeRect rect);
+            void SetBackgroundColor(uint color);
+            void GetBackgroundColor(out uint color);
+            void SetPosition(int position);
+            void GetPosition(out int position);
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left, Top, Right, Bottom; }
+        private static readonly Guid DesktopWallpaperClass = new("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD");
+        private static readonly object PositionGate = new();
+        public static bool ValidPosition(int position) => position is >= 0 and <= 5;
+
+        private static T WithNativeWallpaper<T>(Func<INativeDesktopWallpaper,T> operation)
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(6,2))
+                throw new PlatformNotSupportedException("Windows native desktop wallpaper API unavailable.");
+            object? instance = null;
+            try
+            {
+                var type = Type.GetTypeFromCLSID(DesktopWallpaperClass,true)!;
+                instance = Activator.CreateInstance(type) ?? throw new InvalidOperationException("Native desktop wallpaper unavailable.");
+                return operation((INativeDesktopWallpaper)instance);
+            }
+            finally { if (instance != null && Marshal.IsComObject(instance)) Marshal.ReleaseComObject(instance); }
+        }
+        private static int ReadPosition(INativeDesktopWallpaper wallpaper)
+        {
+            wallpaper.GetPosition(out int position);
+            if (!ValidPosition(position)) throw new InvalidOperationException("Unsupported native wallpaper position.");
+            return position;
+        }
+        public static int ReadNativePosition()
+        {
+            lock (PositionGate) return WithNativeWallpaper(ReadPosition);
+        }
+        private static void CheckPositionWritable()
+        {
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+                throw new InvalidOperationException("Windows compatibility review required.");
+        }
+        internal static int ChangePosition(int expected, int requested, Func<int> read, Action<int> write, Action check)
+        {
+            if (!ValidPosition(expected) || !ValidPosition(requested)) throw new ArgumentOutOfRangeException(nameof(requested));
+            check();
+            if (read() != expected) throw new InvalidOperationException("Native wallpaper position changed; refresh first.");
+            ShellPreferenceTransaction.Apply(new Dictionary<string,int> { ["position"] = expected },
+                new Dictionary<string,int> { ["position"] = requested }, _ => read(), (_, value) => write(value), check);
+            return read();
+        }
+        public static int ApplyNativePosition(int expected, int requested)
+        {
+            if (!ValidPosition(expected) || !ValidPosition(requested)) throw new ArgumentOutOfRangeException(nameof(requested));
+            lock (PositionGate)
+                return WithNativeWallpaper(wallpaper => ChangePosition(expected,requested,
+                    () => ReadPosition(wallpaper),wallpaper.SetPosition,CheckPositionWritable));
+        }
+
         public static Info Read()
         {
             string? uri = null; long stamp = 0;

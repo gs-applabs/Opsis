@@ -1705,6 +1705,11 @@ namespace MotionDesk.UI
                     settings.Mode == "Desktop" ? StudioText("Current Windows background", "Τρέχον φόντο των Windows")
                         : StudioText("Hover to play the preview", "Πέρασε τον δείκτη για κίνηση"), null, false)
                 { Size = new Size(360, 254), TabStop = false, Cursor = Cursors.Default });
+                if (settings.Mode == "Desktop")
+                {
+                    AddButtonGrid(preview,
+                        (StudioText("Native background position", "Εγγενής τοποθέτηση φόντου"), (_, _) => ShowNativeWallpaperPosition()));
+                }
             }
 
             if (settings.Mode == "Video")
@@ -2463,6 +2468,58 @@ namespace MotionDesk.UI
         }
 
         // Time-of-day schedule: up to 3 windows, each switching the wallpaper MODE
+        private void ShowNativeWallpaperPosition()
+        {
+            using var dialog = new Form { Text = StudioText("Windows background position", "Τοποθέτηση φόντου Windows"),
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(500, 300),
+                MinimumSize = new Size(460, 270), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+            var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12), AutoScroll = true };
+            dialog.Controls.Add(panel);
+            panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(440,0),
+                Text = StudioText("Changes only the actual Windows background position. Applies to all displays; does not change the image or select Spotlight. Undo is available in this dialog.",
+                    "Αλλάζει μόνο την πραγματική τοποθέτηση φόντου των Windows σε όλες τις οθόνες. Δεν αλλάζει την εικόνα ούτε επιλέγει Spotlight. Η επαναφορά είναι διαθέσιμη εδώ.") });
+            var positions = new ComboBox { Width = 300, DropDownStyle = ComboBoxStyle.DropDownList };
+            positions.Items.AddRange(new object[] { StudioText("Center","Κέντρο"), StudioText("Tile","Παράθεση"), StudioText("Stretch","Τέντωμα"),
+                StudioText("Fit","Προσαρμογή"), StudioText("Fill","Γέμισμα"), StudioText("Span","Επέκταση") });
+            var refresh = new Button { AutoSize = true, Text = StudioText("Read current","Ανάγνωση") };
+            var apply = new Button { AutoSize = true, Text = StudioText("Apply","Εφαρμογή") };
+            var undo = new Button { AutoSize = true, Text = StudioText("Undo","Επαναφορά") };
+            var actions = new FlowLayoutPanel { AutoSize = true, Width = 440 };
+            actions.Controls.AddRange([refresh,apply,undo]);
+            var status = new Label { AutoSize = true, MaximumSize = new Size(440,0) };
+            panel.Controls.Add(positions); panel.Controls.Add(actions); panel.Controls.Add(status);
+            int? observed = null, original = null;
+            void Enable()
+            {
+                apply.Enabled = observed.HasValue && positions.SelectedIndex >= 0 && positions.SelectedIndex != observed.Value;
+                undo.Enabled = original.HasValue && observed.HasValue && original.Value != observed.Value;
+            }
+            void Run(Action operation)
+            {
+                try { operation(); }
+                catch (Exception ex) { observed = null; status.Text = ex.Message; }
+                finally { Enable(); }
+            }
+            void Read()
+            {
+                int value = DesktopWallpaperReader.ReadNativePosition();
+                original ??= value; observed = value; positions.SelectedIndex = value;
+                status.Text = StudioText("Native value read back: ","Πραγματική τιμή: ") + positions.Items[value];
+            }
+            void Change(int requested)
+            {
+                int actual = DesktopWallpaperReader.ApplyNativePosition(observed!.Value,requested);
+                observed = actual; positions.SelectedIndex = actual;
+                status.Text = StudioText("Native position verified: ","Επιβεβαιωμένη τοποθέτηση: ") + positions.Items[actual];
+            }
+            positions.SelectedIndexChanged += (_,_) => Enable();
+            refresh.Click += (_,_) => Run(Read);
+            apply.Click += (_,_) => Run(() => Change(positions.SelectedIndex));
+            undo.Click += (_,_) => Run(() => Change(original!.Value));
+            dialog.Shown += (_,_) => Run(Read);
+            Enable(); dialog.ShowDialog(this);
+        }
+
         private static string WallpaperModeLabel(string mode) => StudioWallpaperCatalog.Find(mode)?.Title(StudioGreek)
             ?? (mode == WallpaperSettings.AthensMode ? StudioText("Ancient Athens", "Αρχαία Αθήνα") : mode);
 

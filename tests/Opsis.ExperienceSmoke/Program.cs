@@ -1987,6 +1987,20 @@ try
         !ExplorerSessionStore.ValidNativeChildName("..") && !ExplorerSessionStore.ValidNativeChildName(@"folder\file.txt") &&
         !ExplorerSessionStore.ValidNativeChildName("file.txt:stream") && !ExplorerSessionStore.ValidNativeChildName("file."),
         "Native Explorer selection accepts only direct child names");
+    {
+        Check(Enumerable.Range(0,6).All(DesktopWallpaperReader.ValidPosition) &&
+            !DesktopWallpaperReader.ValidPosition(-1) && !DesktopWallpaperReader.ValidPosition(6),"Native desktop wallpaper position allowlist");
+        int nativePositionFixture = 4;
+        int positionWrites = 0;
+        int ReadPositionFixture() => nativePositionFixture;
+        void WritePositionFixture(int value) { nativePositionFixture = value; positionWrites++; }
+        Check(DesktopWallpaperReader.ChangePosition(4,3,ReadPositionFixture,WritePositionFixture,()=>{}) == 3 &&
+            DesktopWallpaperReader.ChangePosition(3,4,ReadPositionFixture,WritePositionFixture,()=>{}) == 4 && positionWrites == 2,
+            "Native desktop wallpaper position apply and undo");
+        bool positionConflict = false;
+        try { DesktopWallpaperReader.ChangePosition(3,0,ReadPositionFixture,WritePositionFixture,()=>{}); } catch (InvalidOperationException) { positionConflict = true; }
+        Check(positionConflict && positionWrites == 2,"Native desktop wallpaper stale position refused");
+    }
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");
