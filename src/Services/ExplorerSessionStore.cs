@@ -219,6 +219,12 @@ public static class ExplorerSessionStore
     private static readonly string[] NativeColumns =
         { "System.ItemNameDisplay", "System.DateModified", "System.ItemTypeText", "System.Size", "System.DateCreated" };
 
+    // Some Shell builds append a second terminator to the canonical list.
+    // Normalize only this exact equivalent; do not strip arbitrary empty fields.
+    internal static string NormalizeNativeSort(string value) =>
+        value.EndsWith(";;", StringComparison.Ordinal) && !value.EndsWith(";;;", StringComparison.Ordinal)
+            ? value[..^1] : value;
+
     // Shell returns canonical property names, not localized column captions.
     // Unknown or complex original properties are deliberately read-only.
     internal static bool ValidNativeDetail(string property, string? value)
@@ -247,7 +253,7 @@ public static class ExplorerSessionStore
             _ => throw new ArgumentOutOfRangeException(nameof(property))
         };
         if (result == null || result.Length > 256 || result.Any(char.IsControl)) throw new InvalidOperationException("Invalid native view response.");
-        return result;
+        return property == "SortColumns" ? NormalizeNativeSort(result) : result;
     }
 
     public static string ReadNativeDetail(string folder, string property)

@@ -57,6 +57,60 @@ try
             else if (actual != originalView.Value) throw new InvalidOperationException("Native view rollback refused external change.");
         }
         Check(changed && ExplorerSessionStore.ReadNativeViewMode(viewFolder) == originalView.Value, "Actual native Explorer original mode restored");
+
+        // Test actual COM properties on the same unique folder. Keep the original
+        // values and fail closed on an unexpected state rather than force a reset.
+        void RoundTripDetail(string property, string first, string second)
+        {
+            string original = ExplorerSessionStore.ReadNativeDetail(viewFolder, property);
+            string requested = original == first ? second : first;
+            Console.WriteLine($"Native Explorer {property}: original={original}; requested={requested}");
+            try
+            {
+                Check(ExplorerSessionStore.ApplyNativeDetail(viewFolder, property, original, requested) == requested,
+                    "Actual native Explorer " + property + " changed");
+                Check(ExplorerSessionStore.ReadNativeDetail(viewFolder, property) == requested,
+                    "Actual native Explorer " + property + " independent readback");
+                bool conflict = false;
+                try { ExplorerSessionStore.ApplyNativeDetail(viewFolder, property, original, requested); }
+                catch (InvalidOperationException) { conflict = true; }
+                Check(conflict, "Actual native Explorer " + property + " stale edit refused");
+            }
+            finally
+            {
+                string actual = ExplorerSessionStore.ReadNativeDetail(viewFolder, property);
+                if (actual == requested) ExplorerSessionStore.ApplyNativeDetail(viewFolder, property, requested, original);
+                else if (actual != original) throw new InvalidOperationException("Native property rollback refused external change: " + property);
+            }
+            Check(ExplorerSessionStore.ReadNativeDetail(viewFolder, property) == original,
+                "Actual native Explorer " + property + " restored");
+        }
+        // Icon sizing is meaningful in icon mode, not Details/List. Restore the
+        // original mode after the icon test, even when a test fails.
+        try
+        {
+            ExplorerSessionStore.ApplyNativeViewMode(viewFolder, originalView.Value, 1);
+            RoundTripDetail("IconSize", "48", "96");
+        }
+        finally
+        {
+            int actual = ExplorerSessionStore.ReadNativeViewMode(viewFolder);
+            if (actual == 1) ExplorerSessionStore.ApplyNativeViewMode(viewFolder, 1, originalView.Value);
+            else if (actual != originalView.Value) throw new InvalidOperationException("Native icon test mode changed externally.");
+        }
+        // Use Details to expose sort/group columns; restore previous mode.
+        try
+        {
+            ExplorerSessionStore.ApplyNativeViewMode(viewFolder, originalView.Value, 4);
+            RoundTripDetail("SortColumns", "prop:-System.ItemNameDisplay;", "prop:System.ItemNameDisplay;");
+            RoundTripDetail("GroupBy", "System.ItemTypeText", "System.Null");
+        }
+        finally
+        {
+            int actual = ExplorerSessionStore.ReadNativeViewMode(viewFolder);
+            if (actual == 4) ExplorerSessionStore.ApplyNativeViewMode(viewFolder, 4, originalView.Value);
+            else if (actual != originalView.Value) throw new InvalidOperationException("Native detail test mode changed externally.");
+        }
     }
     // Read-only validation / overwrite protection.
     Check(!AppearancePresets.List().Any(), "fresh preset store empty");

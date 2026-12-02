@@ -1952,6 +1952,10 @@ try
         Check(ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:System.ItemNameDisplay;-System.DateModified;") &&
             !ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:--System.Size;") &&
             !ExplorerSessionStore.ValidNativeDetail("SortColumns","prop:System.Size;-System.Size;"), "Native Explorer bounded canonical sort columns");
+        Check(ExplorerSessionStore.NormalizeNativeSort("prop:System.ItemNameDisplay;;") == "prop:System.ItemNameDisplay;" &&
+            ExplorerSessionStore.NormalizeNativeSort("prop:System.ItemNameDisplay;;;") == "prop:System.ItemNameDisplay;;;" &&
+            !ExplorerSessionStore.ValidNativeDetail("SortColumns", ExplorerSessionStore.NormalizeNativeSort("prop:System.Size;;System.ItemNameDisplay;")),
+            "Native Explorer normalizes only the equivalent double terminator");
         string nativeDetailFixture = "System.Null";
         int detailWrites = 0;
         string ReadDetailFixture() => nativeDetailFixture;
