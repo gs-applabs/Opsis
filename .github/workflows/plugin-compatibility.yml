@@ -10,12 +10,12 @@ on:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: 'f35d5c02ff66e625a9071830b960f24f0384ea89'
+        default: 'a3333c2b3b37feeed79e20697cc3ff6c85903332'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: '1a2ef201e7fc2748e56379aa62973f3743c3bf96'
+        default: '76d45f3079c02dbdba07288ccb14a904cf039065'
         type: string
   pull_request:
     paths:
@@ -42,13 +42,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || 'f35d5c02ff66e625a9071830b960f24f0384ea89' }}
+          ref: ${{ inputs.crawler_ref || 'a3333c2b3b37feeed79e20697cc3ff6c85903332' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || '1a2ef201e7fc2748e56379aa62973f3743c3bf96' }}
+          ref: ${{ inputs.chronikologio_ref || '76d45f3079c02dbdba07288ccb14a904cf039065' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -130,6 +130,73 @@ jobs:
           }
           $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
           if ($uiVersion -ne '0.6.0.0') { throw "Expected Opsis.UI 0.6.0.0, found $uiVersion" }
+      - name: Verify real standalone family feed producer and consumer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $probe = Join-Path $env:RUNNER_TEMP ('family-feed-probe-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force $probe | Out-Null
+          $crawler = [Security.SecurityElement]::Escape((Resolve-Path '_compat/crawler/src/OpsisNewsCrawler.Windows/OpsisNewsCrawler.Windows.csproj').Path)
+          $chron = [Security.SecurityElement]::Escape((Resolve-Path '_compat/chronikologio/src/Chronikologio.Core/Chronikologio.Core.csproj').Path)
+          $abi = [Security.SecurityElement]::Escape((Resolve-Path 'lib/OpsisNewsCrawler.Plugin.Abstractions.dll').Path)
+          $project = Join-Path $probe 'Probe.csproj'
+          @"
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+            <ItemGroup><ProjectReference Include="$crawler" /><ProjectReference Include="$chron" /><Reference Include="OpsisNewsCrawler.Plugin.Abstractions"><HintPath>$abi</HintPath></Reference></ItemGroup>
+          </Project>
+          "@ | Set-Content -LiteralPath $project -Encoding utf8
+          @'
+          using System.Globalization;
+          using Chronikologio.Core;
+          using OpsisNewsCrawler.Windows;
+          using OpsisNewsCrawler.Plugin.Abstractions;
+
+          var store = DayStore.Load(args[0]);
+          var day = new DateOnly(2026, 3, 25);
+          var folder = args[1];
+          var prior = CultureInfo.CurrentCulture;
+          void Require(bool ok, string error) { if (!ok) throw new InvalidOperationException(error); }
+          try
+          {
+              foreach (var culture in new[] { "ar-SA", "th-TH", "el-GR" })
+              {
+                  FamilyFeedBridge.Reset();
+                  CultureInfo.CurrentCulture = new CultureInfo(culture);
+                  var separate = Path.Combine(folder, culture);
+                  Require(FeedExchange.TryWrite(store, day, separate), "Actual producer did not write: " + culture);
+                  Require(FamilyFeedBridge.Sync(day, separate), "Crawler did not recognize the produced day: " + culture);
+                  var actual = PluginFeeds.Find(FamilyFeedBridge.FeedKey);
+                  var lines = actual?.GetItems();
+                  Require(lines is { Count: > 0 }, "Empty actual feed: " + culture);
+                  Require(!FamilyFeedBridge.Sync(day, separate), "Unchanged feed registered twice");
+                  Require(!FeedExchange.TryWrite(store, day, separate), "Unchanged source was rewritten");
+                  Require(FamilyFeedBridge.Sync(day.AddDays(20), separate), "Expired feed was not removed");
+                  Require(PluginFeeds.Find(FamilyFeedBridge.FeedKey) is null, "Expired feed persisted");
+                  Require(FamilyFeedBridge.Sync(day, separate), "Fallback could not recover");
+                  var native = new PluginFeed(FamilyFeedBridge.FeedKey, "Native", "Native", () => new[] { new PluginFeedItem("native") });
+                  PluginFeeds.Register(native);
+                  Require(!FamilyFeedBridge.Sync(day, separate) && ReferenceEquals(native, PluginFeeds.Find(FamilyFeedBridge.FeedKey)), "File overrode native feed");
+                  FamilyFeedBridge.Reset();
+                  Require(ReferenceEquals(native, PluginFeeds.Find(FamilyFeedBridge.FeedKey)), "Reset removed native feed");
+                  PluginFeeds.Unregister(FamilyFeedBridge.FeedKey);
+                  Console.WriteLine($"PASS {culture}: actual producer -> Crawler, {lines!.Count} lines, expiry and ownership");
+              }
+          }
+          finally
+          {
+              FamilyFeedBridge.Reset();
+              PluginFeeds.Unregister(FamilyFeedBridge.FeedKey);
+              CultureInfo.CurrentCulture = prior;
+          }
+          '@ | Set-Content -LiteralPath (Join-Path $probe 'Program.cs') -Encoding utf8
+          try {
+            dotnet run --project $project -c Release -- (Resolve-Path '_compat/chronikologio/data').Path (Join-Path $probe 'feeds') 2>&1 | Tee-Object compat-results/family-feed-interop.txt
+            if ($LASTEXITCODE -ne 0) { throw 'Real producer/consumer feed test failed' }
+            foreach ($culture in @('ar-SA','th-TH','el-GR')) {
+              if (!(Select-String -Path compat-results/family-feed-interop.txt -SimpleMatch "PASS ${culture}:" -Quiet)) { throw "Missing feed acceptance result: $culture" }
+            }
+          } finally { Remove-Item -LiteralPath $probe -Recurse -Force -ErrorAction SilentlyContinue }
       - name: Load both plugins inside Opsis and verify calendar + feeds
         shell: pwsh
         run: |
