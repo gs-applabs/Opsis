@@ -216,7 +216,7 @@ public static class OpsisWidgetDesigner
         if (!PackagePaths.IsExistingUnlinkedPath(AppPaths.AppDataFolder, file)) throw new InvalidDataException("Missing or linked widget layout.");
         var layout = ReadPortable(file);
         Validate(layout);
-        if (!string.Equals(layout.Name, name.Trim(), StringComparison.Ordinal))
+        if (!string.Equals(layout.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Widget name mismatch.");
         return layout;
     }
@@ -256,6 +256,9 @@ public static class OpsisWidgetDesigner
             if (!File.Exists(file)) return;
             if (!PackagePaths.IsExistingUnlinkedPath(AppPaths.AppDataFolder, file)) throw new InvalidDataException("Linked widget layout.");
             OpsisRecoveryHub.Snapshot("Before deleting widget " + name);
+            // Disarm before removing the file so recreating a design with the
+            // same name never inherits the deleted design’s startup consent.
+            SetStartupSelected(name, false);
             File.Delete(file);
         }
     }

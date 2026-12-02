@@ -2437,6 +2437,26 @@ try
     OpsisWidgetDesigner.Save(widget);
     Check(OpsisWidgetDesigner.List().Contains("Clock Demo"), "native widget layout appears in Gallery storage");
     Check(OpsisWidgetDesigner.Read("Clock Demo").Binding == "Clock", "native widget layout roundtrip");
+    Check(OpsisWidgetDesigner.Read("clock demo").Name == "Clock Demo", "Saved widget startup lookup accepts Windows case-insensitive identity");
+    var originalStartupWidgets = AppSettings.Load().StartupCustomWidgets.ToList();
+    try
+    {
+        OpsisWidgetDesigner.Save(new OpsisWidgetDesigner.Layout { Name = "Startup Delete Fixture", Binding = "Text", Text = "Fixture" });
+        OpsisWidgetDesigner.SetStartupSelected("Startup Delete Fixture", true);
+        Check(OpsisWidgetDesigner.IsStartupSelected("startup delete fixture"), "Saved startup widget opt-in uses case-insensitive identity");
+        OpsisWidgetDesigner.Delete("Startup Delete Fixture");
+        Check(!OpsisWidgetDesigner.IsStartupSelected("Startup Delete Fixture") && !OpsisWidgetDesigner.List().Contains("Startup Delete Fixture"),
+            "Deleting a saved widget clears its startup opt-in");
+        OpsisWidgetDesigner.Save(new OpsisWidgetDesigner.Layout { Name = "Startup Delete Fixture", Binding = "Text", Text = "Replacement" });
+        Check(!OpsisWidgetDesigner.IsStartupSelected("Startup Delete Fixture"), "Recreated widget never inherits deleted startup opt-in");
+        OpsisWidgetDesigner.Delete("Startup Delete Fixture");
+    }
+    finally
+    {
+        var restoreWidgets = AppSettings.Load();
+        restoreWidgets.StartupCustomWidgets = originalStartupWidgets;
+        restoreWidgets.Save();
+    }
     var edit = OpsisWidgetDesigner.Read("Clock Demo");
     edit.ContentXPercent = 75;
     edit.ContentYPercent = 20;
