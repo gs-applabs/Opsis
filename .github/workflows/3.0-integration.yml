@@ -121,11 +121,23 @@ jobs:
           New-Item -ItemType Directory -Path $env:OPSIS_APPDATA -Force | Out-Null
           $report = Join-Path $env:OPSIS_APPDATA 'native-only-report.txt'
           $exe = (Resolve-Path 'publish/Opsis.exe').Path
-          $p = Start-Process -FilePath $exe -ArgumentList ('--containers-only --containers-only-vm-report "' + $report + '"') -PassThru
-          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native-only startup timeout' }
-          if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
-              !(Select-String -LiteralPath $report -Pattern 'PASS actual native-only tray startup' -SimpleMatch -Quiet)) { throw 'Native-only startup acceptance failed' }
-          Get-Content -LiteralPath $report
+          # Run three times to catch false crash counters and verify the saved
+          # startup choice, not only the command-line override.
+          $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
+          @{ schemaVersion = 2; ContainersOnlyStartup = $true; ReducedStartup = $false; UseNativeContainers = $true; PluginsEnabled = $true; StartWallpaperWithWindows = $true; ThemeMode = 'Dark' } |
+            ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
+          foreach ($pass in 1..3) {
+            Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
+            $flags = if ($pass -eq 1) { '--containers-only ' } else { '' }
+            $p = Start-Process -FilePath $exe -ArgumentList ($flags + '--containers-only-vm-report "' + $report + '"') -PassThru
+            if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native-only startup timeout' }
+            if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
+                !(Select-String -LiteralPath $report -Pattern 'PASS actual native-only tray startup' -SimpleMatch -Quiet)) { throw "Native-only startup acceptance failed: $pass" }
+            $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+            if (!$saved.ContainersOnlyStartup -or !$saved.UseNativeContainers -or !$saved.PluginsEnabled -or !$saved.StartWallpaperWithWindows -or $saved.ThemeMode -ne 'Dark' -or
+                (Get-Content -LiteralPath (Join-Path $env:OPSIS_APPDATA 'startup_counter.txt') -Raw).Trim() -ne '0') { throw 'Native-only exit changed saved preferences or crash counter' }
+            Write-Host "PASS native-only saved startup and clean exit: $pass"
+          }
           Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
       - name: Render WebView2 Weather 2D, 2.5D and 3D scenes in Windows VM
         run: |

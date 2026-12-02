@@ -2226,7 +2226,7 @@ try
             var packKey = packFixtureKey + (isCursor ? @"\cursor" : @"\icon");
             var packJournal = Path.Combine(shellPackFixture, isCursor ? "cursor-journal.json" : "icon-journal.json");
             var packManifest = Path.Combine(shellPackFixture, isCursor ? "cursor.json" : "icon.json");
-            File.WriteAllText(packManifest, JsonSerializer.Serialize(new { schema = 1, roles = packRoles.ToDictionary(x => x, _ => isCursor ? "fixture.cur" : "fixture.ico") }));
+            File.WriteAllText(packManifest, JsonSerializer.Serialize(new { schema = 1, kind = isCursor ? "cursor-pack" : "icon-pack", roles = packRoles.ToDictionary(x => x, _ => isCursor ? "fixture.cur" : "fixture.ico") }));
             var approvedPack = ShellAssetPack.Preview(packManifest, isCursor);
             ShellAssetPack.Slot FixtureSlot(string role) => new(packKey, role, isCursor ? "" : ",0");
             using (var packKeyHandle = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(packKey))
