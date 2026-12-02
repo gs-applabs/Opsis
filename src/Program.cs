@@ -11,6 +11,19 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--verify-legacy-preparation")
+            {
+                if (args.Length != 5) { Environment.ExitCode = 2; return; }
+                AttachConsole(-1);
+                try
+                {
+                    var digest = Services.OpsisRecoveryHub.RecheckOriginalUserLegacyPreparation(args[1], args[2], args[3], args[4]);
+                    Console.WriteLine("Verified unchanged original-user archive: " + digest);
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex) { Console.Error.WriteLine("Recheck refused: " + ex.Message); Environment.ExitCode = 1; }
+                return;
+            }
             if (args.Length > 0 && args[0] == "--prepare-legacy-upgrade")
             {
                 if (args.Length != 3) { Environment.ExitCode = 2; return; }

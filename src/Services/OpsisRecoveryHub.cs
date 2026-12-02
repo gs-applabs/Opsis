@@ -1759,7 +1759,7 @@ public static class OpsisRecoveryHub
         return installed;
     }
 
-    internal static string PrepareOriginalUserLegacyUpgrade(string installDirectory, string previousSetup)
+    private static void RequireOriginalUserPreparationContext()
     {
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
         if (identity.IsSystem || new System.Security.Principal.WindowsPrincipal(identity)
@@ -1768,11 +1768,34 @@ public static class OpsisRecoveryHub
         // Do not infer the original user from an elevated administrator's HKCU.
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
             throw new InvalidOperationException("Preparation requires the normal user profile.");
+    }
+
+    internal static string PrepareOriginalUserLegacyUpgrade(string installDirectory, string previousSetup)
+    {
+        RequireOriginalUserPreparationContext();
         var installed = VerifyEmbeddedLegacyPreparation(installDirectory, previousSetup, excludeSelf: true);
         string archive = CreateUserUpgradeArchive();
         _ = VerifyCurrentUserRetirementArchive(archive);
         _ = VerifyEmbeddedLegacyPreparation(installed.Directory, previousSetup, excludeSelf: true);
         return archive; // no installation, removal, or retirement intent
+    }
+
+    // Read-only second-phase verification in the same original user's context.
+    // The digest is an expected identity, never an elevation authorization.
+    internal static string RecheckOriginalUserLegacyPreparation(string installDirectory, string previousSetup,
+        string archive, string expectedDigest)
+    {
+        RequireOriginalUserPreparationContext();
+        if (!IsLocalPreparationPath(archive) || !ValidUpgradeDigest(expectedDigest))
+            throw new InvalidDataException("Invalid recovery archive identity.");
+        var installed = VerifyEmbeddedLegacyPreparation(installDirectory, previousSetup, excludeSelf: true);
+        string actual = VerifyCurrentUserRetirementArchive(archive);
+        if (!string.Equals(actual, expectedDigest, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Recovery archive manifest does not match the reviewed digest.");
+        _ = VerifyEmbeddedLegacyPreparation(installed.Directory, previousSetup, excludeSelf: true);
+        if (!string.Equals(VerifyCurrentUserRetirementArchive(archive), actual, StringComparison.Ordinal))
+            throw new InvalidDataException("Recovery evidence changed during recheck.");
+        return actual;
     }
 
     // Check an original-user archive against the complete current set of

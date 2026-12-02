@@ -74,7 +74,20 @@ try {
         (Get-FileHash -LiteralPath (Join-Path $archive 'registry.json')).Hash -ne $manifest.RegistrySha256) {
         throw 'Original-user archive identity or bytes mismatch'
     }
-    @{passed=$true; sid=$ExpectedSid; entries=@($manifest.Entries).Count; archiveHash=(Get-FileHash -LiteralPath (Join-Path $archive 'manifest.json')).Hash; sourcePreserved=$true} |
+    $archiveHash=(Get-FileHash -LiteralPath (Join-Path $archive 'manifest.json')).Hash
+    function Invoke-Recheck([string]$digest,[bool]$expected) {
+        $p=Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -ArgumentList ('--verify-legacy-preparation "'+$Legacy+'" "'+$Setup+'" "'+$archive+'" '+$digest) -PassThru
+        if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Preparation recheck timeout' }
+        if (($p.ExitCode -eq 0) -ne $expected) { throw "Unexpected recheck result: $($p.ExitCode)" }
+    }
+    Invoke-Recheck $archiveHash $true
+    Invoke-Recheck ('0' * 64) $false
+    try {
+        [IO.File]::AppendAllText($sentinel,'changed-after-preparation')
+        Invoke-Recheck $archiveHash $false
+    } finally { [IO.File]::WriteAllText($sentinel,'original-user-only') }
+    Invoke-Recheck $archiveHash $true
+    @{passed=$true; sid=$ExpectedSid; entries=@($manifest.Entries).Count; archiveHash=$archiveHash; sourcePreserved=$true; recheck=$true; changedSourceRefused=$true; wrongDigestRefused=$true} |
         ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
     exit 0
 } catch {

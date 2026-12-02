@@ -83,6 +83,11 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _element.MouseUp += (_, _) => { _dragging = false; _element.Capture = false; };
         _element.MouseCaptureChanged += (_, _) => _dragging = false;
         _canvas.Controls.Add(_element);
+        if (_layout.Shapes != null)
+        {
+            _element.Visible = false;
+            _canvas.Paint += (_, e) => OpsisCustomWidgetWindow.PaintShapes(e.Graphics, _canvas.ClientRectangle, _layout.Width, _layout.Height, _layout.Shapes!);
+        }
         Controls.Add(_canvas);
 
         var row = new FlowLayoutPanel
@@ -108,6 +113,12 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             _border, Caption("Accent"), _color, _text, Caption("Format"), _format
         })
             row.Controls.Add(control);
+        if (_layout.Shapes != null)
+        {
+            foreach (Control control in row.Controls) control.Enabled = false;
+            _opacity.Enabled = true;
+            row.Controls.Add(Caption("Imported shapes — preview and opacity only / Εισαγόμενα σχήματα — προβολή και διαφάνεια"));
+        }
         Controls.Add(row);
 
         var actions = new FlowLayoutPanel
@@ -235,6 +246,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
 
     private void RefreshPreview()
     {
+        if (_layout.Shapes != null) { _canvas.Invalidate(); return; }
         _element.Text = _binding.SelectedItem?.ToString() switch
         {
             "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(_binding.SelectedItem!.ToString()!, SelectedFormat, new DateTime(2026, 11, 24, 12, 34, 56)),

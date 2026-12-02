@@ -129,6 +129,8 @@ public static class OpsisWidgetDesigner
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         if (doc.RootElement.TryGetProperty("Rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
             foreach (var row in rows.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(row);
+        if (doc.RootElement.TryGetProperty("Shapes", out var shapes) && shapes.ValueKind == JsonValueKind.Array)
+            foreach (var shape in shapes.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(shape);
         var layout = doc.RootElement.Deserialize<Layout>() ?? throw new InvalidDataException("Invalid widget layout.");
         Validate(layout);
         return layout;
