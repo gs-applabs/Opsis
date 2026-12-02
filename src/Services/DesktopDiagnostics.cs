@@ -303,6 +303,32 @@ namespace MotionDesk.Services
                     w.Model.Title == "Renamed from settings" &&
                     new Opsis.Containers.ContainersStore(file).Load().Containers.Single().Title == w.Model.Title &&
                     settingsForm.Text.EndsWith(w.Model.Title));
+                var labelToggle = Descendants(settingsForm).OfType<MotionDesk.UI.FlatToggle>()
+                    .Single(control => control.Name == "container-show-labels");
+                var opacityInput = Descendants(settingsForm).OfType<NumericUpDown>()
+                    .Single(control => control.Name == "container-background-opacity");
+                var settingsTabs = Descendants(settingsForm).OfType<TabControl>().Single();
+                settingsTabs.SelectedTab = labelToggle.Parent as TabPage ?? labelToggle.Parent?.Parent as TabPage;
+                Pump(100);
+                Live("label toggle is visible in the selected tab", labelToggle.Visible && labelToggle.Enabled);
+                labelToggle.Checked = false;
+                settingsTabs.SelectedTab = opacityInput.Parent?.Parent?.Parent as TabPage;
+                Pump(100);
+                Live("opacity input is visible in the selected tab", opacityInput.Visible && opacityInput.Enabled);
+                opacityInput.Value = 70;
+                Pump(150);
+                var afterSettings = new Opsis.Containers.ContainersStore(file).Load().Containers.Single();
+                Live("new native settings persist and update the same live container",
+                    ReferenceEquals(host.Windows.Single(), w) &&
+                    !MotionDesk.Containers.ContainerWindow.ShowItemLabels(w.Model) &&
+                    MotionDesk.Containers.ContainerWindow.BackgroundOpacityOf(w.Model) == 70 &&
+                    !MotionDesk.Containers.ContainerWindow.ShowItemLabels(afterSettings) &&
+                    MotionDesk.Containers.ContainerWindow.BackgroundOpacityOf(afterSettings) == 70);
+                using (var previewShot = new Bitmap(settingsForm.Width, settingsForm.Height))
+                {
+                    settingsForm.DrawToBitmap(previewShot, new Rectangle(Point.Empty, settingsForm.Size));
+                    previewShot.Save(Path.Combine(folder, "container-settings-opacity.png"));
+                }
                 host.Apply(id, k => { k.TitleBar.Height = 28; k.Locked = false; return true; });
                 var moved = new Rectangle(w.Left + 50, w.Top + 40, w.Width, w.Height);
                 w.AcceptDrop(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe") }, new Point(60, 80));
