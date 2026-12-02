@@ -19,6 +19,21 @@ if (args.Length == 6 && args[0] == "--legacy-vm-stage-residuals")
         ?? throw new InvalidDataException("Missing target inventory.");
     if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3600-clean" || manifest.Files == null)
         throw new InvalidDataException("Wrong target inventory identity.");
+    // A corrupted previous-payload backup must block residual moves even
+    // when the live target and registration are otherwise valid.
+    string priorImage = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[4]))!, "previous-payload", "Opsis.exe");
+    byte[] priorBytes = File.ReadAllBytes(priorImage);
+    bool rejected = false;
+    try
+    {
+        File.AppendAllText(priorImage, "fixture corruption");
+        try { OpsisRecoveryHub.StageLegacyResiduals("2.4.6.1", args[1], args[4], args[2], manifest.Files); }
+        catch (InvalidDataException) { rejected = true; }
+        if (!rejected || Directory.Exists(args[4]))
+            throw new InvalidOperationException("Corrupted rollback backup did not block residual retirement.");
+    }
+    finally { File.WriteAllBytes(priorImage, priorBytes); }
+    Console.WriteLine("PASS corrupted previous payload blocks residual retirement before mutation");
     int first = OpsisRecoveryHub.StageLegacyResiduals("2.4.6.1", args[1], args[4], args[2], manifest.Files);
     int retry = OpsisRecoveryHub.StageLegacyResiduals("2.4.6.1", args[1], args[4], args[2], manifest.Files);
     if (first != retry) throw new InvalidOperationException("Residual staging retry changed the count.");

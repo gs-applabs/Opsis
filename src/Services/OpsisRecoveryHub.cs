@@ -1311,9 +1311,35 @@ public static class OpsisRecoveryHub
         lock (Sync)
         {
             var installed = ReadRegisteredUpgradeIdentity(installDirectory, "3.0.0.3600");
+            string stage = Path.GetFullPath(stagingDirectory);
+            string transaction = Path.GetDirectoryName(stage) ?? throw new InvalidDataException("Missing transaction root.");
+            RejectUpgradeLinks(transaction);
+            if (!Directory.Exists(transaction) || Path.GetFileName(stage) != "residual-retirement" ||
+                UpgradeContains(transaction, installed.Directory) || UpgradeContains(installed.Directory, transaction))
+                throw new InvalidDataException("Invalid residual transaction location.");
+            foreach (var userRoot in UserUpgradeRoots())
+                if (UpgradeContains(transaction, userRoot.Source) || UpgradeContains(userRoot.Source, transaction))
+                    throw new InvalidDataException("Residual transaction overlaps user data.");
+            string lockPath = Path.Combine(transaction, "coordinator.lock");
+            RejectUpgradeLinks(lockPath);
+            using var coordinatorLock = new FileStream(lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var step = ReadUpgradeJournal(Path.Combine(transaction, "journal"));
+            if (step == null || step.UserSid != CurrentUserSid() || step.InstalledVersion != version ||
+                step.TargetVersion != installed.Version || step.Phase != UpgradePhase.ReplacementIntent ||
+                !string.Equals(step.InstallDirectory, installed.Directory, StringComparison.OrdinalIgnoreCase) ||
+                step.PreviousInstallerSha256 != KnownUpgradeSetupDigest(version) || step.RegistrationSha256 == null)
+                throw new InvalidDataException("Residual retirement requires a bound replacement intent.");
+            string registration = Path.Combine(transaction, "previous-registration.json");
+            RejectUpgradeLinks(registration);
+            using (var stream = new FileStream(registration, FileMode.Open, FileAccess.Read, FileShare.Read))
+                if (stream.Length is <= 0 or > 8 * 1024 * 1024 ||
+                    !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), step.RegistrationSha256, StringComparison.Ordinal))
+                    throw new InvalidDataException("Residual retirement registration evidence changed.");
             if (InspectUpgradeProcesses(installed.Directory).Length != 0)
                 throw new IOException("Close OPSIS before residual staging.");
             var old = ReadKnownUpgradePayload(version, previousManifestPath);
+            foreach (var item in old.Files)
+                VerifyUpgradePayloadFile(Path.Combine(transaction, "previous-payload", item.RelativePath), item);
             var targetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (target.Length is < 1 or > 30000)
                 throw new InvalidDataException("Invalid target inventory count.");
@@ -1842,6 +1868,8 @@ public static class OpsisRecoveryHub
             if (step.Phase != UpgradePhase.ReplacementIntent)
                 throw new InvalidDataException("Retirement transaction cannot be advanced from this phase.");
             RequireQuiet();
+            foreach (var item in payload.Files)
+                VerifyUpgradePayloadFile(Path.Combine(transaction, "previous-payload", item.RelativePath), item);
             StageLegacyContainers(version, installed.Directory, stage);
             // The journal deliberately stays at ReplacementIntent. The new
             // application has not been installed or validated at this point.
