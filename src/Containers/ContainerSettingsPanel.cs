@@ -62,11 +62,11 @@ namespace MotionDesk.Containers
                 n.ValueChanged += (_, _) => host.Apply(id, k => { set(k, n.Value); return true; });
                 return n;
             }
-            void Chk(string text, bool v, Action<Container, bool> set)
+            void Chk(string text, bool v, Action<Container, bool> set, string name = "")
             {
                 var toggle = new FlatToggle
                 {
-                    Text = text, Checked = v, RowWidth = compact ? 302 : 382,
+                    Text = text, Name = name, AccessibleName = text, Checked = v, RowWidth = compact ? 302 : 382,
                     BackColor = UiTheme.PageBackground, Margin = new Padding(0, 2, 0, 2)
                 };
                 toggle.CheckedChanged += (_, _) => host.Apply(id, k => { set(k, toggle.Checked); return true; });
@@ -139,14 +139,17 @@ namespace MotionDesk.Containers
             Row(T("DCM.ItemFont"), Fonts(c.Appearance.ItemFontFamily, (k, f) => k.Appearance.ItemFontFamily = f));
             Row(T("DCM.ItemFontSize"), Num((decimal)(c.Appearance.ItemFontSize > 0 ? c.Appearance.ItemFontSize : 9f), 6, 24, (k, v) => k.Appearance.ItemFontSize = (float)v, 1));
             Chk(MotionDesk.UI.MainWindow.StudioText("Show item labels", "Εμφάνιση ονομάτων στοιχείων"), ContainerWindow.ShowItemLabels(c),
-                (k, v) => (k.Extra ??= new())["opsisShowItemLabels"] = System.Text.Json.JsonSerializer.SerializeToElement(v));
+                (k, v) => (k.Extra ??= new())["opsisShowItemLabels"] = System.Text.Json.JsonSerializer.SerializeToElement(v), "container-show-labels");
             Chk(T("DCM.SingleClick"), c.Appearance.OpenOnSingleClick, (k, v) => k.Appearance.OpenOnSingleClick = v);
             Chk(T("DCM.LaunchPulse"), string.Equals(c.Appearance.LaunchEffect, "Pulse", StringComparison.OrdinalIgnoreCase), (k, v) => k.Appearance.LaunchEffect = v ? "Pulse" : null);
 
             Controls.Add(Head(T("DCM.Tint")));
             var tint = new ColorPalette(string.IsNullOrWhiteSpace(c.Appearance.FrameColor) ? "Auto" : c.Appearance.FrameColor!, dark); tint.Chosen += v => host.Apply(id, k => { k.Appearance.FrameColor = v.Equals("Auto", StringComparison.OrdinalIgnoreCase) ? null : v; return true; }); Controls.Add(tint);
-            Row(MainWindow.StudioText("Background opacity (%)", "Αδιαφάνεια φόντου (%)"), Num(ContainerWindow.BackgroundOpacityOf(c), 20, 100,
-                (k, v) => (k.Extra ??= new())[ContainerWindow.BackgroundOpacityKey] = System.Text.Json.JsonSerializer.SerializeToElement((int)v)));
+            var opacity = Num(ContainerWindow.BackgroundOpacityOf(c), 20, 100,
+                (k, v) => (k.Extra ??= new())[ContainerWindow.BackgroundOpacityKey] = System.Text.Json.JsonSerializer.SerializeToElement((int)v));
+            opacity.Name = "container-background-opacity";
+            opacity.AccessibleName = MainWindow.StudioText("Background opacity (%)", "Αδιαφάνεια φόντου (%)");
+            Row(opacity.AccessibleName, opacity);
             Row(T("DCM.TintStrength"), Num(c.Appearance.TintOpacity, 0, 100, (k, v) => k.Appearance.TintOpacity = (int)v));
             Chk(T("DCM.Glossy"), c.Appearance.Glossy, (k, v) => k.Appearance.Glossy = v);
 
