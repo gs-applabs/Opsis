@@ -53,6 +53,7 @@
     <Content Include="src/Widgets/sysmon/**" CopyToOutputDirectory="PreserveNewest" Link="widgets/sysmon/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="src/Widgets/Data/gazetteer-gr.tsv.gz" LogicalName="gazetteer-gr.tsv.gz" />
     <EmbeddedResource Include="tools/intro/icons/spectrum-blue.png" LogicalName="opsis-spectrum-blue.png" />
+    <EmbeddedResource Include="suite/legacy-payload/2.4.6.1.json.gz.b64" LogicalName="opsis-legacy-payload-2.4.6.1" />
     <EmbeddedResource Include="src/Widgets/wallpaper/scenes/capitals.json" LogicalName="opsis-capitals.json" />
     <EmbeddedResource Include="src/Widgets/wallpaper/scenes/islands.json" LogicalName="opsis-islands.json" />
     <EmbeddedResource Include="src/Music/suite-visualizers.js" LogicalName="OpsisMusicOverlay.suite-visualizers.js" />
