@@ -2037,8 +2037,7 @@ try
     var pngPath = Path.Combine(imageSkinRoot,"sample.png");
     using (var png = new System.Drawing.Bitmap(24,16))
     {
-        using var g = System.Drawing.Graphics.FromImage(png);
-        g.Clear(System.Drawing.Color.Red);
+        using (var g = System.Drawing.Graphics.FromImage(png)) g.Clear(System.Drawing.Color.Red);
         png.Save(pngPath,System.Drawing.Imaging.ImageFormat.Png);
     }
     var oldPng = File.ReadAllBytes(pngPath);
