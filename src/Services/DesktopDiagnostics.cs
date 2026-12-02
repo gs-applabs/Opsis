@@ -303,7 +303,7 @@ namespace MotionDesk.Services
                     w.Model.Title == "Renamed from settings" &&
                     new Opsis.Containers.ContainersStore(file).Load().Containers.Single().Title == w.Model.Title &&
                     settingsForm.Text.EndsWith(w.Model.Title));
-                var labelToggle = Descendants(settingsForm).OfType<MotionDesk.UI.FlatToggle>()
+                var labelToggle = Descendants(settingsForm)
                     .Single(control => control.Name == "container-show-labels");
                 var opacityInput = Descendants(settingsForm).OfType<NumericUpDown>()
                     .Single(control => control.Name == "container-background-opacity");
@@ -311,7 +311,8 @@ namespace MotionDesk.Services
                 settingsTabs.SelectedTab = labelToggle.Parent as TabPage ?? labelToggle.Parent?.Parent as TabPage;
                 Pump(100);
                 Live("label toggle is visible in the selected tab", labelToggle.Visible && labelToggle.Enabled);
-                labelToggle.Checked = false;
+                var checkedProperty = labelToggle.GetType().GetProperty("Checked") ?? throw new InvalidOperationException("Label toggle lacks Checked property.");
+                checkedProperty.SetValue(labelToggle, false);
                 settingsTabs.SelectedTab = opacityInput.Parent?.Parent?.Parent as TabPage;
                 Pump(100);
                 Live("opacity input is visible in the selected tab", opacityInput.Visible && opacityInput.Enabled);
