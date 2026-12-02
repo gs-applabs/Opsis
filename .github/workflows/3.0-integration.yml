@@ -148,6 +148,13 @@ jobs:
             @{ Schema=1; Name=$name; Binding= $(if ($name -eq 'Startup Clock') {'Clock'} else {'Text'}); Text='Fixture'; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135 } |
               ConvertTo-Json | Set-Content -LiteralPath (Join-Path $designs ($name+'.json')) -Encoding utf8
           }
+          # Real restored visual layouts, not only the original text/clock pair.
+          @{ Schema=1; Name='Startup Image'; Binding='Text'; Text=''; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135; WebpBase64='UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAdQs840s/+BiOh/AAA=' } |
+            ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Image.json') -Encoding utf8
+          @{ Schema=1; Name='Startup Shape'; Binding='Text'; Text=''; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135; Shapes=@(@{Kind='Rectangle';X=5;Y=5;Width=80;Height=40;Fill='#800A141E';Stroke='#FF000000';StrokeWidth=1}) } |
+            ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Shape.json') -Encoding utf8
+          @{ Schema=1; Name='Startup Histogram'; Binding='RAM'; Text=''; AccentHex='#14283C'; FontSize=24; Width=330; Height=135; BarOrientation='Vertical'; HistogramStart='Left' } |
+            ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Histogram.json') -Encoding utf8
           $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
           $report = Join-Path $env:OPSIS_APPDATA 'widget-startup-report.json'
           $exe = (Resolve-Path 'publish/Opsis.exe').Path
@@ -155,7 +162,7 @@ jobs:
           foreach ($pass in 1..3) {
             $reduced = $pass -eq 3
             if ($pass -eq 1) {
-              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Missing Design'); ThemeMode='Dark' } |
+              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
                 ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
             } elseif ($reduced) {
               $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
@@ -169,11 +176,13 @@ jobs:
             $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
             $names = @($result.names)
             if ($reduced) { if ($names.Count -ne 0) { throw 'Reduced startup restored widgets' } }
-            elseif ($names.Count -ne 2 -or ($names -join '|') -ne 'Startup Clock|Startup Text') { throw "Unexpected restored widgets: $($names -join '|')" }
+            elseif ($names.Count -ne 5 -or ($names -join '|') -ne 'Startup Clock|Startup Text|Startup Image|Startup Shape|Startup Histogram') { throw "Unexpected restored widgets: $($names -join '|')" }
             if ($result.processId -ne $p.Id) { throw 'Wrong process evidence' }
             $pids += $result.processId
             $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-            if (@($saved.StartupCustomWidgets).Count -lt 2 -or !$saved.StartupCustomWidgets.Contains('Startup Clock') -or !$saved.StartupCustomWidgets.Contains('Startup Text')) { throw 'Saved widget preferences lost' }
+            foreach ($expected in @('Startup Clock','Startup Text','Startup Image','Startup Shape','Startup Histogram')) {
+              if (!$saved.StartupCustomWidgets.Contains($expected)) { throw "Saved widget preference lost: $expected" }
+            }
             Write-Host "PASS actual saved widget startup and clean exit: $pass reduced=$reduced names=$($names -join '|')"
           }
           Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue

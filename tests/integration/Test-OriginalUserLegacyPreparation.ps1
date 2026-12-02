@@ -21,15 +21,12 @@ $report = Join-Path $resultDir 'original-user.json'
 $oldHash = (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash
 $user = $null
 $sid = $null
-$taskName = 'OpsisOriginalUser-' + $id
-$taskRegistered = $false
 try {
     $password = ConvertTo-SecureString ('Qz!9' + [Guid]::NewGuid().ToString('N') + 'aA') -AsPlainText -Force
     $user = New-LocalUser -Name $name -Password $password -Description 'Disposable OPSIS original-user CI fixture'
     $sid = $user.SID.Value
-    # Let the Windows Task Scheduler perform a genuine password logon.
-    # CreateProfile failed with RPC_X_BAD_STUB_DATA on both disposable VMs.
-    # The child independently verifies the OS-managed profile and SID hive.
+    # The original-user process must have a genuine OS profile, not a synthetic
+    # AppData override. The child independently verifies SID and loaded hive.
     $users = Get-LocalGroup -SID 'S-1-5-32-545'
     if (!(Get-LocalGroupMember -Group $users.Name | Where-Object { $_.SID.Value -eq $sid })) {
         Add-LocalGroupMember -Group $users.Name -Member $user
@@ -121,54 +118,106 @@ try {
     $args = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $child +
         '" -Exe "' + (Join-Path $bin 'Opsis.exe') + '" -Legacy "' + $LegacyDirectory +
         '" -Setup "' + $setup + '" -Report "' + $report + '" -ExpectedSid "' + $sid + '"'
-    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $args -WorkingDirectory $root
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 9) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    # No trigger, highest privileges, stored script secret, or persistent task.
-    # The disposable password is supplied only to Task Scheduler and not printed.
-    Register-ScheduledTask -TaskName $taskName -Action $action -Settings $settings -User $cred.UserName -Password ($cred.GetNetworkCredential().Password) -RunLevel Limited -ErrorAction Stop | Out-Null
-    $taskRegistered = $true
-    $previousRun = (Get-ScheduledTaskInfo -TaskName $taskName).LastRunTime
-    Start-ScheduledTask -TaskName $taskName
-    $startedAt = [DateTime]::UtcNow
-    $deadline = $startedAt.AddMinutes(8)
-    $nextDiagnostic = $startedAt
-    do {
-        Start-Sleep -Seconds 2
-        $task = Get-ScheduledTask -TaskName $taskName
-        $info = Get-ScheduledTaskInfo -TaskName $taskName
-        $now = [DateTime]::UtcNow
-        $hasStarted = Test-Path -LiteralPath ($report + '.started')
-        $hasReport = Test-Path -LiteralPath $report
-        $terminal = $task.State -notin @('Running','Queued')
-        $finished = $terminal -and ($hasReport -or $info.LastRunTime -gt $previousRun)
-        if ($now -ge $nextDiagnostic) {
-            Write-Host ("Original-user task: state={0} lastResult={1} lastRun={2:o} started={3} report={4}" -f $task.State,$info.LastTaskResult,$info.LastRunTime,$hasStarted,$hasReport)
-            $nextDiagnostic = $now.AddSeconds(15)
-        }
-        if (!$hasStarted -and $now -ge $startedAt.AddSeconds(90)) { break }
-    } until ($finished -or $now -ge $deadline)
-    if (!$finished -or !(Test-Path -LiteralPath $report)) {
-        # Only report events for this unique disposable task, never dump the log or credentials.
-        try {
-            Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskScheduler/Operational';StartTime=$startedAt.ToLocalTime()} -MaxEvents 300 -ErrorAction Stop |
-                Where-Object { $_.Message -and $_.Message.Contains($taskName) } |
-                Select-Object -First 12 | ForEach-Object { Write-Host ("Task event {0}: {1}" -f $_.Id,$_.Message) }
-        } catch { Write-Host ("Task event log unavailable: " + $_.Exception.Message) }
-        throw ("Standard-user task did not produce evidence: state={0}, result={1}, started={2}" -f $task.State,$info.LastTaskResult,$hasStarted)
+    # Explicit Win32 logon/profile lifetime. Unlike the failed scheduler launch,
+    # this returns actual Win32 errors and waits on the real child process handle.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Diagnostics;
+public static class OpsisVmOriginalLogon {
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    struct PROFILEINFO {
+        public int Size, Flags;
+        public string UserName, ProfilePath, DefaultPath, ServerName, PolicyPath;
+        public IntPtr Profile;
     }
-    if (!(Test-Path -LiteralPath $report)) { throw "No standard-user evidence, task result $($info.LastTaskResult)" }
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    struct STARTUPINFO {
+        public int cb;
+        public string reserved, desktop, title;
+        public int x,y,xSize,ySize,xChars,yChars,fill,flags;
+        public short show, reserved2;
+        public IntPtr reservedPtr, stdin, stdout, stderr;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_INFORMATION {
+        public IntPtr process, thread;
+        public int processId, threadId;
+    }
+    [DllImport("advapi32.dll", EntryPoint="LogonUserW", CharSet=CharSet.Unicode, SetLastError=true, ExactSpelling=true)]
+    static extern bool LogonUser(string user,string domain,string password,int type,int provider,out IntPtr token);
+    [DllImport("userenv.dll", EntryPoint="LoadUserProfileW", CharSet=CharSet.Unicode, SetLastError=true, ExactSpelling=true)]
+    static extern bool LoadUserProfile(IntPtr token, ref PROFILEINFO info);
+    [DllImport("userenv.dll", SetLastError=true)]
+    static extern bool UnloadUserProfile(IntPtr token, IntPtr profile);
+    [DllImport("userenv.dll", SetLastError=true)]
+    static extern bool CreateEnvironmentBlock(out IntPtr env, IntPtr token, bool inherit);
+    [DllImport("userenv.dll")]
+    static extern bool DestroyEnvironmentBlock(IntPtr env);
+    [DllImport("advapi32.dll", EntryPoint="CreateProcessWithLogonW", CharSet=CharSet.Unicode, SetLastError=true, ExactSpelling=true)]
+    static extern bool CreateProcessWithLogon(string user,string domain,string password,int logonFlags,
+        string application,StringBuilder command,int flags,IntPtr env,string cwd,ref STARTUPINFO startup,out PROCESS_INFORMATION process);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern uint WaitForSingleObject(IntPtr handle,uint milliseconds);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool GetExitCodeProcess(IntPtr process,out uint code);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+    static Exception Error(string phase) {
+        int code=Marshal.GetLastWin32Error();
+        return new Win32Exception(code,phase+" failed, Win32 "+code);
+    }
+    public static int Run(string user,string domain,string password,string exe,string args,string cwd) {
+        IntPtr token=IntPtr.Zero, env=IntPtr.Zero;
+        var profile=new PROFILEINFO {Size=Marshal.SizeOf(typeof(PROFILEINFO)), Flags=1, UserName=user};
+        var process=new PROCESS_INFORMATION();
+        bool loaded=false;
+        try {
+            if (!LogonUser(user,domain,password,2,0,out token)) throw Error("LogonUserW");
+            if (!LoadUserProfile(token,ref profile)) throw Error("LoadUserProfileW");
+            loaded=true;
+            if (profile.Profile==IntPtr.Zero) throw new InvalidOperationException("No loaded profile handle");
+            if (!CreateEnvironmentBlock(out env,token,false)) throw Error("CreateEnvironmentBlock");
+            var startup=new STARTUPINFO {cb=Marshal.SizeOf(typeof(STARTUPINFO))};
+            var command=new StringBuilder("\""+exe+"\" "+args);
+            // The profile is already held loaded explicitly; use that user's environment.
+            if (!CreateProcessWithLogon(user,domain,password,0,exe,command,0x400,env,cwd,ref startup,out process))
+                throw Error("CreateProcessWithLogonW");
+            Console.WriteLine("Original-user actual child PID "+process.processId);
+            uint wait=WaitForSingleObject(process.process,480000);
+            if (wait!=0) {
+                try { using (var p=Process.GetProcessById(process.processId)) { if (!p.HasExited) { p.Kill(true); p.WaitForExit(10000); } } } catch (Exception ex) { Console.WriteLine("Child cleanup: "+ex.Message); }
+                if (wait==258) throw new TimeoutException("Original-user actual child timed out");
+                throw Error("WaitForSingleObject");
+            }
+            uint code;
+            if (!GetExitCodeProcess(process.process,out code)) throw Error("GetExitCodeProcess");
+            return unchecked((int)code);
+        } finally {
+            if (process.thread!=IntPtr.Zero) CloseHandle(process.thread);
+            if (process.process!=IntPtr.Zero) CloseHandle(process.process);
+            if (env!=IntPtr.Zero) DestroyEnvironmentBlock(env);
+            if (loaded && !UnloadUserProfile(token,profile.Profile)) Console.WriteLine("UnloadUserProfile failed: Win32 "+Marshal.GetLastWin32Error());
+            if (token!=IntPtr.Zero) CloseHandle(token);
+        }
+    }
+}
+'@
+    $exitCode = [OpsisVmOriginalLogon]::Run($name,$env:COMPUTERNAME,$cred.GetNetworkCredential().Password,
+        "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe",$args,$root)
+    if (!(Test-Path -LiteralPath $report)) {
+        throw "No standard-user evidence, child exit $exitCode, started=$(Test-Path -LiteralPath ($report+'.started'))"
+    }
     $result=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-    if ($info.LastTaskResult -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
+    if ($exitCode -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
         (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash -ne $oldHash) {
         throw "Original-user preparation failed at $($result.phase): $($result.error)"
     }
     Copy-Item -LiteralPath $report -Destination (Join-Path $EvidenceDirectory 'original-user-preparation.json')
     Write-Host 'PASS actual non-administrator original-user preparation CLI and preserved installed executable'
 } finally {
-    if ($taskRegistered) {
-        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-    }
     if ($sid) {
         & icacls.exe $LegacyDirectory /remove:g "*$sid" /T /Q | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Disposable legacy ACL cleanup failed' }
