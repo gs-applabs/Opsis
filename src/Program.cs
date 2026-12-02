@@ -329,7 +329,22 @@ namespace MotionDesk
 
             ApplicationConfiguration.Initialize();
             MotionDesk.UI.SecondaryWindowStyler.Install();
-            Application.Run(new TrayApplicationContext(desktopAction, containersOnly));
+            var context = new TrayApplicationContext(desktopAction, containersOnly);
+            if (Array.FindIndex(args, a => a == "--containers-only-vm-report") is var reportArg && reportArg >= 0)
+            {
+                string isolated = Environment.GetEnvironmentVariable("OPSIS_APPDATA") ?? "";
+                if (!containersOnly || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                    Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+                    !string.Equals(System.IO.Path.GetFullPath(isolated), System.IO.Path.GetFullPath(System.IO.Path.Combine(runner, "Opsis-NativeOnly-Vm")), StringComparison.OrdinalIgnoreCase) ||
+                    reportArg + 1 >= args.Length)
+                {
+                    Environment.ExitCode = 2;
+                    TrayApplicationContext.RequestExit();
+                    return;
+                }
+                context.ScheduleContainersOnlyVmReport(args[reportArg + 1]);
+            }
+            Application.Run(context);
         }
 
         private static DateTime _lastErrorDialog = DateTime.MinValue;

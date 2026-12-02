@@ -525,6 +525,31 @@ namespace MotionDesk.Widgets
             }
         }
 
+        // Only used by the gated published-executable VM diagnostic.
+        internal void ScheduleContainersOnlyVmReport(string reportPath)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 750 };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                timer.Dispose();
+                try
+                {
+                    bool passed = _containersOnly && _nativeContainers != null &&
+                        MotionDesk.Containers.ContainerHost.Current == _nativeContainers &&
+                        _containerHotkeys != null && _mainWindow == null &&
+                        _optionalHotkeys == null && _controlPipe == null && _dockRestorer == null &&
+                        _alertTimer == null && _taskbarWatcher == null && _pluginApprovalTimer == null &&
+                        !_experienceTimer.Enabled && RuntimeSessionPolicy.Allowed == SessionBackgroundService.None;
+                    File.WriteAllText(reportPath, passed ? "PASS actual native-only tray startup" : "FAIL native-only startup state");
+                    Environment.ExitCode = passed ? 0 : 1;
+                }
+                catch (Exception ex) { RotatingLogger.Write("Native-only VM diagnostic: " + ex.Message); Environment.ExitCode = 1; }
+                finally { PerformExit(); }
+            };
+            timer.Start();
+        }
+
         // One startup path for full and future reduced runtime modes.
         private void StartNativeContainers()
         {

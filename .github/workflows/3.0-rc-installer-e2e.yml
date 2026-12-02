@@ -112,11 +112,26 @@ jobs:
               Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3600'
             }
           }
+          # Real current-user uninstall selection recovery on the disposable VM.
+          $desktopKey = 'HKCU:\Control Panel\Desktop'
+          $saverBackup = 'HKCU:\Software\Opsis\ScreensaverBackup'
+          if (Test-Path -LiteralPath $saverBackup) { throw 'Unexpected pre-existing saver backup in disposable runner' }
+          $originalSaver = 'C:\Windows\System32\scrnsave.scr'
+          New-Item -Path $saverBackup -Force | Out-Null
+          New-ItemProperty -LiteralPath $saverBackup -Name SelectedPath -Value (Join-Path $target 'Opsis.scr') -PropertyType String -Force | Out-Null
+          New-ItemProperty -LiteralPath $saverBackup -Name OriginalPresent -Value 1 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -LiteralPath $saverBackup -Name OriginalValue -Value $originalSaver -PropertyType String -Force | Out-Null
+          New-ItemProperty -LiteralPath $desktopKey -Name 'SCRNSAVE.EXE' -Value (Join-Path $target 'Opsis.scr') -PropertyType String -Force | Out-Null
           $uninstall = @(Get-ChildItem $target -Filter 'unins*.exe' | Select-Object -First 1)
           if ($uninstall.Count -ne 1) { throw 'Uninstaller missing' }
           $p = Start-Process $uninstall[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
           if (Test-Path (Join-Path $target 'Opsis.exe')) { throw 'Uninstall left executable' }
+          if ((Get-ItemProperty -LiteralPath $desktopKey -Name 'SCRNSAVE.EXE').'SCRNSAVE.EXE' -ne $originalSaver -or
+              (Test-Path -LiteralPath (Join-Path $target 'Opsis.scr')) -or
+              (Get-ItemProperty -LiteralPath $saverBackup -ErrorAction SilentlyContinue).SelectedPath) { throw 'Screensaver uninstall recovery failed' }
+          Write-Host 'PASS actual uninstall restores previous screensaver selection'
+          Remove-Item -LiteralPath $saverBackup -ErrorAction SilentlyContinue
       - name: Actual release upgrade and protected legacy branch acceptance
         if: github.ref_name == 'test/3600-container-recovery-gate' || github.ref_name == 'fix/3600-installer-transaction-policy'
         run: |

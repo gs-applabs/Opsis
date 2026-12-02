@@ -115,6 +115,18 @@ jobs:
           $report = Get-Content $reportPath -Raw | ConvertFrom-Json
           if (!$report.Passed -or $report.Checks.Count -lt 4) { throw 'Opsis executable reported failed/incomplete self-test' }
           Write-Host "PASS actual published Opsis.exe: $($report.Checks.Count) self-test checks"
+      - name: Run actual published native-only startup and graceful exit
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-NativeOnly-Vm'
+          New-Item -ItemType Directory -Path $env:OPSIS_APPDATA -Force | Out-Null
+          $report = Join-Path $env:OPSIS_APPDATA 'native-only-report.txt'
+          $exe = (Resolve-Path 'publish/Opsis.exe').Path
+          $p = Start-Process -FilePath $exe -ArgumentList ('--containers-only --containers-only-vm-report "' + $report + '"') -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native-only startup timeout' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
+              !(Select-String -LiteralPath $report -Pattern 'PASS actual native-only tray startup' -SimpleMatch -Quiet)) { throw 'Native-only startup acceptance failed' }
+          Get-Content -LiteralPath $report
+          Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
       - name: Render WebView2 Weather 2D, 2.5D and 3D scenes in Windows VM
         run: |
           dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- publish/widgets/wallpaper weather-captures

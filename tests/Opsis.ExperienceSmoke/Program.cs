@@ -826,6 +826,22 @@ try
     File.WriteAllBytes(generatedIconPath,folderIco);
     ShellAssetPack.ValidateLocalAsset(generatedIconPath,false);
     Check(true,"Generated folder ICO passes shared icon validation");
+    var folderColorFixture = Path.Combine(folder, "actual-folder-color-fixture");
+    Directory.CreateDirectory(folderColorFixture);
+    var folderColorIni = Path.Combine(folderColorFixture, "desktop.ini");
+    File.WriteAllBytes(folderColorIni, originalFolderIni);
+    var folderColorAttrs = File.GetAttributes(folderColorFixture);
+    var folderIniAttrs = File.GetAttributes(folderColorIni);
+    MotionDesk.Widgets.IconAtlasEngine.SetFolderColor(folderColorFixture, System.Drawing.Color.CornflowerBlue);
+    Check(System.Text.Encoding.Unicode.GetString(File.ReadAllBytes(folderColorIni)).Contains("InfoTip=Keep me") &&
+        (File.GetAttributes(folderColorFixture) & FileAttributes.ReadOnly) != 0,
+        "actual folder color preserves unrelated desktop.ini entries");
+    MotionDesk.Widgets.IconAtlasEngine.SetFolderIcon(folderColorFixture, null);
+    Check(File.ReadAllBytes(folderColorIni).SequenceEqual(originalFolderIni) &&
+        File.GetAttributes(folderColorIni) == folderIniAttrs &&
+        (File.GetAttributes(folderColorFixture) & FileAttributes.ReadOnly) == (folderColorAttrs & FileAttributes.ReadOnly),
+        "actual folder color restoration preserves exact original bytes and attributes");
+
     var trayDigest=ShellAssetPack.StoreTrayIcon(generatedIconPath);
     using(var trayIcon=ShellAssetPack.ReadTrayIcon(trayDigest))
         Check(trayIcon.Width>0 && trayIcon.Height>0,"Tray icon uses shared content-addressed asset store");
@@ -2152,6 +2168,26 @@ try
         cursorDefaults[""].Text == "Windows Default" &&
         cursorDefaults.Where(x => x.Key.Length != 0).All(x => !x.Value.Present),
         "cursor reset transaction includes all 17 roles and scheme label");
+    var cursorRegistryFixture = @"Software\OpsisCursorFixture-" + Guid.NewGuid().ToString("N");
+    try
+    {
+        using (var cursorKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(cursorRegistryFixture))
+            cursorKey.SetValue("Unrelated", "preserve");
+        var fixturePreferences = cursorDefaults.Keys.ToDictionary(role => role, role =>
+            new ShellAssetPack.Value(true, role.Length == 0 ? "Fixture scheme" : cursorFixturePath,
+                (int)Microsoft.Win32.RegistryValueKind.ExpandString));
+        ShellAssetPack.ApplyCursorPreferencesCore(cursorRegistryFixture, fixturePreferences, () => { });
+        using (var cursorKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(cursorRegistryFixture)!)
+            Check(cursorDefaults.Keys.All(role => cursorKey.GetValueKind(role) == Microsoft.Win32.RegistryValueKind.ExpandString),
+                "all cursor roles use the verified native registry write path");
+        ShellAssetPack.ApplyCursorPreferencesCore(cursorRegistryFixture, cursorDefaults, () => { });
+        using (var cursorKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(cursorRegistryFixture)!)
+            Check(cursorDefaults.Keys.Where(role => role.Length != 0).All(role => cursorKey.GetValue(role) == null) &&
+                (string?)cursorKey.GetValue("") == "Windows Default" && (string?)cursorKey.GetValue("Unrelated") == "preserve",
+                "actual registry cursor reset preserves unrelated values");
+    }
+    finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(cursorRegistryFixture, throwOnMissingSubKey: false); }
+
     Check(RuntimeSessionPolicy.UseContainersOnly(true, true, false, false) &&
         !RuntimeSessionPolicy.UseContainersOnly(true, false, false, false) &&
         !RuntimeSessionPolicy.UseContainersOnly(true, true, true, false) &&

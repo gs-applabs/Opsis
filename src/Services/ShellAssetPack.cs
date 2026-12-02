@@ -277,14 +277,24 @@ internal static class ShellAssetPack
             CheckWritable();
             if (File.Exists(Journal(true)))
                 throw new InvalidOperationException("Restore the active cursor pack before editing individual roles or resetting.");
-            var slots = desired.Keys.ToDictionary(role => role, role => role.Length == 0
-                ? new Slot(@"Control Panel\Cursors", "", "") : DeskCursorsEngine.PackSlot(role), StringComparer.Ordinal);
-            if (desired.Count == 0 || desired.Values.Any(v => !ValidValue(v)))
-                throw new InvalidDataException("Invalid cursor preferences.");
-            var before = slots.ToDictionary(x => x.Key, x => Read(x.Value), StringComparer.Ordinal);
-            ShellPreferenceTransaction.Apply(before, desired, role => Read(slots[role]),
-                (role, value) => Write(slots[role], value), CheckWritable);
+            ApplyCursorPreferencesCore(@"Control Panel\Cursors", desired, CheckWritable);
         }
+    }
+
+    // Internal test seam: the same registry transaction can exercise a
+    // disposable HKCU fixture without changing the actual system cursors.
+    internal static void ApplyCursorPreferencesCore(string keyPath, IReadOnlyDictionary<string, Value> desired, Action checkWritable)
+    {
+        if (desired.Count == 0 || desired.Values.Any(v => !ValidValue(v)))
+            throw new InvalidDataException("Invalid cursor preferences.");
+        var slots = desired.Keys.ToDictionary(role => role, role =>
+        {
+            if (role.Length != 0) _ = DeskCursorsEngine.PackSlot(role);
+            return new Slot(keyPath, role, "");
+        }, StringComparer.Ordinal);
+        var before = slots.ToDictionary(x => x.Key, x => Read(x.Value), StringComparer.Ordinal);
+        ShellPreferenceTransaction.Apply(before, desired, role => Read(slots[role]),
+            (role, value) => Write(slots[role], value), checkWritable);
     }
 
     private static string Store(byte[] data, string extension)
