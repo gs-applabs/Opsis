@@ -8,6 +8,14 @@ namespace MotionDesk.Containers;
 
 internal sealed partial class ContainerWindow
 {
+    internal const string BackgroundOpacityKey = "opsisBackgroundOpacityPercent";
+    internal static int BackgroundOpacityOf(Container model) =>
+        model.Extra?.TryGetValue(BackgroundOpacityKey, out var value) == true &&
+        value.ValueKind == System.Text.Json.JsonValueKind.Number && value.TryGetInt32(out int percent)
+            ? Math.Clamp(percent, 20, 100) : 100;
+    internal static int ScaleBackgroundAlpha(int alpha, int percent) =>
+        Math.Clamp((int)Math.Round(alpha * Math.Clamp(percent, 20, 100) / 100d), 0, 255);
+
     internal const string SpacerPrefix = "INTERNAL_BLANK_EMPTY_";
     internal static bool IsSpacer(string? path) => path != null &&
         path.StartsWith(SpacerPrefix, StringComparison.OrdinalIgnoreCase) &&
