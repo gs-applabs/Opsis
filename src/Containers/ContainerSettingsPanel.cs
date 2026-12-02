@@ -145,6 +145,8 @@ namespace MotionDesk.Containers
 
             Controls.Add(Head(T("DCM.Tint")));
             var tint = new ColorPalette(string.IsNullOrWhiteSpace(c.Appearance.FrameColor) ? "Auto" : c.Appearance.FrameColor!, dark); tint.Chosen += v => host.Apply(id, k => { k.Appearance.FrameColor = v.Equals("Auto", StringComparison.OrdinalIgnoreCase) ? null : v; return true; }); Controls.Add(tint);
+            Row(MainWindow.StudioText("Background opacity (%)", "Αδιαφάνεια φόντου (%)"), Num(ContainerWindow.BackgroundOpacityOf(c), 20, 100,
+                (k, v) => (k.Extra ??= new())[ContainerWindow.BackgroundOpacityKey] = System.Text.Json.JsonSerializer.SerializeToElement((int)v)));
             Row(T("DCM.TintStrength"), Num(c.Appearance.TintOpacity, 0, 100, (k, v) => k.Appearance.TintOpacity = (int)v));
             Chk(T("DCM.Glossy"), c.Appearance.Glossy, (k, v) => k.Appearance.Glossy = v);
 
