@@ -1090,7 +1090,7 @@ namespace MotionDesk.Containers
             private ContainerItem? Item => _w.Items.ElementAtOrDefault(_i);
             public override string? Name
             {
-                get => Item is { } item ? (string.IsNullOrEmpty(item.DisplayName) ? Path.GetFileNameWithoutExtension(item.Path) : item.DisplayName) : null;
+                get => Item is { } item ? (IsSpacer(item.Path) ? MotionDesk.UI.MainWindow.StudioText("Blank spacer", "Κενό διαχωριστικό") : string.IsNullOrEmpty(item.DisplayName) ? Path.GetFileNameWithoutExtension(item.Path) : item.DisplayName) : null;
                 set { }
             }
             public override string? Description => Item?.Path;
@@ -1266,10 +1266,8 @@ namespace MotionDesk.Containers
         /// <summary>One-shot organise: sorts the icons of this container (of the current tab) by name, or by type (folders first, then extension, then name). References only; nothing on disk changes.</summary>
         public void SortItems(bool byType)
         {
-            if (!CanEditItems || BaseItems.Any(item => IsSpacer(item.Path))) return;
-            string Name(ContainerItem i) => string.IsNullOrEmpty(i.DisplayName) ? System.IO.Path.GetFileNameWithoutExtension(i.Path) : i.DisplayName;
-            var sorted = (byType ? BaseItems.OrderByDescending(i => i.IsFolder).ThenBy(i => System.IO.Path.GetExtension(i.Path), StringComparer.OrdinalIgnoreCase).ThenBy(Name, StringComparer.CurrentCultureIgnoreCase)
-                                 : BaseItems.OrderBy(Name, StringComparer.CurrentCultureIgnoreCase)).ToList();
+            if (!CanEditItems) return;
+            var sorted = SortWithSpacers(BaseItems, byType ? "type" : "name");
             BaseItems.Clear(); BaseItems.AddRange(sorted); _organizationMerged.Clear(); _sortCache = null; _filteredInput = null; ClearSelection(); Dirty(); Changed?.Invoke(Model);
         }
 
