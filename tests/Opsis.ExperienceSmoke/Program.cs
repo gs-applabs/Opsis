@@ -1927,6 +1927,25 @@ try
     var interruptedReport = ExplorerSessionStore.RunRestoreBatch(new[]{"one","two"},_=>true,_=>{requestedFolders++;return true;},()=>requestedFolders>0);
     Check(interruptedReport.Opened==1 && interruptedReport.Remaining==1 && interruptedReport.Interrupted,
         "Explorer restore interruption prevents subsequent launch requests");
+    {
+        int nativeModeFixture = 4;
+        Check(ExplorerSessionStore.ValidNativeViewMode(1) && ExplorerSessionStore.ValidNativeViewMode(8) &&
+            !ExplorerSessionStore.ValidNativeViewMode(0) && !ExplorerSessionStore.ValidNativeViewMode(9), "Native Explorer view mode whitelist");
+        int nativeModeWrites = 0;
+        int ReadNativeModeFixture() => nativeModeFixture;
+        void WriteNativeModeFixture(int value) { nativeModeFixture = value; nativeModeWrites++; }
+        Check(ExplorerSessionStore.ChangeNativeViewMode(4, 6, ReadNativeModeFixture, WriteNativeModeFixture, () => { }) == 6 &&
+            ExplorerSessionStore.ChangeNativeViewMode(6, 4, ReadNativeModeFixture, WriteNativeModeFixture, () => { }) == 4 &&
+            nativeModeWrites == 2, "Native Explorer mode verified apply and undo");
+        bool nativeModeConflict = false;
+        try { ExplorerSessionStore.ChangeNativeViewMode(6, 1, ReadNativeModeFixture, WriteNativeModeFixture, () => { }); }
+        catch (InvalidOperationException) { nativeModeConflict = true; }
+        Check(nativeModeConflict && nativeModeFixture == 4 && nativeModeWrites == 2, "Native Explorer mode refuses stale observation");
+        bool nativeModeHold = false;
+        try { ExplorerSessionStore.ChangeNativeViewMode(4, 1, ReadNativeModeFixture, WriteNativeModeFixture, () => throw new InvalidOperationException("hold")); }
+        catch (InvalidOperationException) { nativeModeHold = true; }
+        Check(nativeModeHold && nativeModeWrites == 2, "Native Explorer mode respects compatibility hold");
+    }
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");

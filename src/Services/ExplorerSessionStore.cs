@@ -137,7 +137,12 @@ public static class ExplorerSessionStore
     public static string[] Capture() => Capture(CaptureCore, CaptureTimeoutMs);
 
     /// <summary>Runs <paramref name="work"/> on a background STA thread and gives up after <paramref name="timeoutMs"/> (the thread is abandoned, never joined for ever).</summary>
-    public static string[] Capture(Func<string[]> work, int timeoutMs)
+    public static string[] Capture(Func<string[]> work, int timeoutMs) =>
+        RunShellOperation(work, timeoutMs) ?? Array.Empty<string>();
+
+    // Same STA admission gate for capture and live view operations. Keep the
+    // gate held until the actual COM worker exits, even after a UI timeout.
+    private static T RunShellOperation<T>(Func<T> work, int timeoutMs)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Compatibility review required.");
@@ -145,7 +150,7 @@ public static class ExplorerSessionStore
         if (timeoutMs <= 0 || timeoutMs > CaptureTimeoutMs) throw new ArgumentOutOfRangeException(nameof(timeoutMs));
         if (System.Threading.Interlocked.CompareExchange(ref _captureBusy, 1, 0) != 0)
             throw new InvalidOperationException("A previous Explorer capture is still running.");
-        string[]? result = null; Exception? failure = null;
+        T result = default!; Exception? failure = null;
         var thread = new System.Threading.Thread(() =>
         {
             try { result = work(); }
@@ -164,7 +169,108 @@ public static class ExplorerSessionStore
         }
         if (!thread.Join(timeoutMs)) throw new TimeoutException("Explorer did not answer within " + timeoutMs / 1000 + " s.");
         if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-        return result ?? Array.Empty<string>();
+        return result;
+    }
+
+    internal static bool ValidNativeViewMode(int mode) => mode is >= 1 and <= 8;
+
+    // IShellFolderViewDual2.CurrentViewMode is a documented automation property.
+    // The existing Shell.Application owner handles explicit local folder views.
+    public static int ReadNativeViewMode(string folder) =>
+        NativeViewOperation(folder, null, null);
+
+    public static int ApplyNativeViewMode(string folder, int expected, int requested)
+    {
+        if (!ValidNativeViewMode(expected) || !ValidNativeViewMode(requested))
+            throw new ArgumentOutOfRangeException(nameof(requested));
+        return NativeViewOperation(folder, expected, requested);
+    }
+
+    private static void CheckNativeViewWritable()
+    {
+        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+            throw new InvalidOperationException("Windows compatibility review required.");
+        if (OpsisModCompatibility.ScanCached().Any(x => x.Risk == "High" ||
+            (x.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && x.Area == "Explorer")))
+            throw new InvalidOperationException("Competing Explorer customization detected.");
+    }
+
+    internal static int ChangeNativeViewMode(int expected, int requested, Func<int> read, Action<int> write, Action check)
+    {
+        if (!ValidNativeViewMode(expected) || !ValidNativeViewMode(requested))
+            throw new ArgumentOutOfRangeException(nameof(requested));
+        check();
+        if (read() != expected) throw new InvalidOperationException("Explorer view changed; read it again before applying.");
+        ShellPreferenceTransaction.Apply(new Dictionary<string,int> { ["view"] = expected },
+            new Dictionary<string,int> { ["view"] = requested }, _ => read(), (_, value) => write(value), check);
+        return read();
+    }
+
+    private static int NativeViewOperation(string folder, int? expected, int? requested)
+    {
+        if (!IsLocalFolderPath(folder) || !Directory.Exists(folder) ||
+            !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder))
+            throw new ArgumentException("Choose an existing unlinked local Explorer folder.");
+        string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var elapsed = Stopwatch.StartNew();
+        return RunShellOperation(() =>
+        {
+            object? shell = null, windows = null, selected = null, document = null;
+            bool SameFolder(object window)
+            {
+                string executable = (string)((dynamic)window).FullName;
+                if (!string.Equals(Path.GetFileName(executable), "explorer.exe", StringComparison.OrdinalIgnoreCase)) return false;
+                string address = (string)((dynamic)window).LocationURL;
+                return Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile && !uri.IsUnc &&
+                    string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(uri.LocalPath)), target, StringComparison.OrdinalIgnoreCase);
+            }
+            try
+            {
+                var type = Type.GetTypeFromProgID("Shell.Application") ?? throw new PlatformNotSupportedException("Shell automation unavailable.");
+                shell = Activator.CreateInstance(type) ?? throw new InvalidOperationException("Cannot open Shell automation.");
+                windows = ((dynamic)shell).Windows();
+                int count = (int)((dynamic)windows!).Count;
+                if (count < 0 || count > MaximumFolders * 4) throw new InvalidOperationException("Too many Shell windows to identify one view safely.");
+                for (int i = 0; i < count; i++)
+                {
+                    object? window = null;
+                    try
+                    {
+                        window = ((dynamic)windows!).Item(i);
+                        if (window == null || !SameFolder(window)) continue;
+                        if (selected != null) throw new InvalidOperationException("More than one Explorer view matches this folder. Close duplicate views first.");
+                        selected = window; window = null;
+                    }
+                    catch (Exception ex) when (ex is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+                    finally { Release(window); }
+                }
+                if (selected == null) throw new InvalidOperationException("Open the folder in Explorer before reading or editing its native view.");
+                document = ((dynamic)selected).Document;
+                if (document == null) throw new InvalidOperationException("Native folder view unavailable.");
+                void CheckTarget()
+                {
+                    if (!SameFolder(selected)) throw new InvalidOperationException("Explorer navigated away; operation refused.");
+                }
+                int Read()
+                {
+                    CheckTarget();
+                    int value = Convert.ToInt32(((dynamic)document).CurrentViewMode);
+                    if (!ValidNativeViewMode(value)) throw new InvalidOperationException("Unsupported native view mode.");
+                    return value;
+                }
+                if (!requested.HasValue) return Read();
+                void Check()
+                {
+                    CheckNativeViewWritable();
+                    if (elapsed.ElapsedMilliseconds >= CaptureTimeoutMs - 250)
+                        throw new TimeoutException("Explorer operation expired before writing.");
+                    CheckTarget();
+                }
+                return ChangeNativeViewMode(expected!.Value, requested.Value, Read,
+                    value => { CheckTarget(); ((dynamic)document).CurrentViewMode = (uint)value; }, Check);
+            }
+            finally { Release(document); Release(selected); Release(windows); Release(shell); }
+        }, CaptureTimeoutMs);
     }
 
     private static string[] CaptureCore()

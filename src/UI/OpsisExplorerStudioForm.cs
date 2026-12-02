@@ -77,6 +77,9 @@ public sealed class OpsisExplorerStudioForm : Form
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
         };
         options.Controls.Add(nativeEditor);
+        var liveView = new Button { AutoSize = true, Text = "Live native folder view / Εγγενής προβολή φακέλου" };
+        liveView.Click += (_, _) => ShowLiveView();
+        options.Controls.Add(liveView);
         var session = new Button { Text = "Explorer session / Συνεδρία φακέλων", AutoSize = true };
         session.Click += (_, _) =>
         {
@@ -278,6 +281,74 @@ public sealed class OpsisExplorerStudioForm : Form
         };
         LoadValues();
     }
+    private void ShowLiveView()
+    {
+        using var dialog = new Form { Text = "Native Explorer folder view", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(640, 310), MinimumSize = new Size(520, 300),
+            BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
+        dialog.Controls.Add(panel);
+        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(580,0),
+            Text = "Changes the actual open local Explorer folder view using Windows Shell automation. Open one view of the folder. Undo is available in this dialog; it is not a command-bar or tab replacement." });
+        var folders = new ComboBox { Width = 560, DropDownStyle = ComboBoxStyle.DropDownList };
+        var modes = new ComboBox { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
+        modes.Items.AddRange(new object[] { "Icons", "Small icons", "List", "Details", "Thumbnails", "Tiles", "Thumbstrip", "Content" });
+        var refresh = new Button { AutoSize = true, Text = "Refresh open folders" };
+        var read = new Button { AutoSize = true, Text = "Read native view" };
+        var apply = new Button { AutoSize = true, Text = "Apply selected view" };
+        var undo = new Button { AutoSize = true, Text = "Undo original view" };
+        var status = new Label { AutoSize = true, MaximumSize = new Size(570,0), Text = "Select an open folder and read its actual view." };
+        panel.Controls.Add(folders); panel.Controls.Add(modes);
+        var actions = new FlowLayoutPanel { AutoSize = true, Width = 570, WrapContents = true };
+        actions.Controls.AddRange([refresh, read, apply, undo]); panel.Controls.Add(actions); panel.Controls.Add(status);
+        bool busy = false; int? observed = null, original = null; string? observedFolder = null;
+        void Enable()
+        {
+            folders.Enabled = modes.Enabled = refresh.Enabled = !busy;
+            read.Enabled = !busy && folders.SelectedItem is string;
+            apply.Enabled = !busy && observed.HasValue && modes.SelectedIndex >= 0;
+            undo.Enabled = !busy && original.HasValue && observed.HasValue && original != observed;
+        }
+        async Task Run(Func<Task> action)
+        {
+            busy = true; Enable();
+            try { await action(); }
+            catch (Exception ex) { observed = null; status.Text = ex.Message + " Re-read before retrying; an in-flight Shell call may finish later."; }
+            finally { busy = false; Enable(); }
+        }
+        async Task ReadFolders()
+        {
+            var paths = await Task.Run(ExplorerSessionStore.Capture);
+            folders.Items.Clear(); folders.Items.AddRange(paths.Cast<object>().ToArray());
+            if (folders.Items.Count > 0) folders.SelectedIndex = 0;
+            status.Text = paths.Length == 0 ? "No local Explorer folders detected." : "Select a folder and read its native view.";
+        }
+        folders.SelectedIndexChanged += (_, _) => { observed = original = null; observedFolder = null; modes.SelectedIndex = -1; Enable(); };
+        modes.SelectedIndexChanged += (_, _) => Enable();
+        refresh.Click += async (_, _) => await Run(ReadFolders);
+        read.Click += async (_, _) => await Run(async () =>
+        {
+            string folder = (string)folders.SelectedItem!;
+            int current = await Task.Run(() => ExplorerSessionStore.ReadNativeViewMode(folder));
+            if (observedFolder != folder || original == null) original = current;
+            observedFolder = folder; observed = current; modes.SelectedIndex = current - 1;
+            status.Text = "Native mode read back: " + modes.Items[current - 1];
+        });
+        async Task Change(int requested)
+        {
+            string folder = observedFolder!;
+            int expected = observed!.Value;
+            int actual = await Task.Run(() => ExplorerSessionStore.ApplyNativeViewMode(folder, expected, requested));
+            observed = actual; modes.SelectedIndex = actual - 1;
+            status.Text = "Verified native mode: " + modes.Items[actual - 1];
+        }
+        apply.Click += async (_, _) => await Run(() => Change(modes.SelectedIndex + 1));
+        undo.Click += async (_, _) => await Run(() => Change(original!.Value));
+        dialog.FormClosing += (_, e) => { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+        dialog.Shown += async (_, _) => await Run(ReadFolders);
+        Enable(); dialog.ShowDialog(this);
+    }
+
     private void LoadValues()
     {
         try
