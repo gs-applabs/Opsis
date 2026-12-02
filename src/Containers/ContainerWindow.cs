@@ -255,6 +255,7 @@ namespace MotionDesk.Containers
                     using var pp = MotionDesk.UI.UiTheme.RoundedPath(ring, (int)(10 * scale)); using var pen = new Pen(Color.FromArgb((int)(190 * (1 - pulse)), accent), Math.Max(1.5f, 2.5f * scale)); g.DrawPath(pen, pp);
                 }
                 var item = items[i];
+                if (IsSpacer(item.Path)) continue;
                 var iconRect = rows
                     ? new Rectangle(cell.X + (int)(4 * scale), cell.Y + (cell.Height - m.IconSize) / 2, m.IconSize, m.IconSize)
                     : new Rectangle(cell.X + (cell.Width - m.IconSize) / 2, cell.Y + (int)(4 * scale), m.IconSize, m.IconSize);
@@ -276,10 +277,10 @@ namespace MotionDesk.Containers
                     ? new RectangleF(textLeft, cell.Y, Math.Max(1, nameRight - textLeft), cell.Height)
                     : new RectangleF(cell.X + 2, iconRect.Bottom + 3 * scale, cell.Width - 4, m.LabelHeight);
                 var shadowRect = labelRect; shadowRect.Offset(1, 1);
-                g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
+                if (ShowItemLabels(model)) g.DrawString(name, labelFont, shadowBrush, shadowRect, labelFmt);
                 using var selectedBrush = hc && chosen ? new SolidBrush(SystemColors.HighlightText) : null;
                 var foreground = selectedBrush ?? labelBrush;
-                g.DrawString(name, labelFont, foreground, labelRect, labelFmt);
+                if (ShowItemLabels(model)) g.DrawString(name, labelFont, foreground, labelRect, labelFmt);
                 if (details && icons.Details(item.Path, m.IconSize) is { } info)
                 {
                     float dateLeft = cell.X + cell.Width * 0.73f;
@@ -432,7 +433,7 @@ namespace MotionDesk.Containers
             {
                 RefreshPortal();
                 // Probe .lnk files off-thread; renderer only reads the cached answer.
-                var paths = Model.Items.Concat(Model.Tabs.SelectMany(t => t.Items)).Select(i => i.Path).ToArray();
+                var paths = Model.Items.Concat(Model.Tabs.SelectMany(t => t.Items)).Select(i => i.Path).Where(p => !IsSpacer(p)).ToArray();
                 _ = Task.Run(() => BrokenShortcutTools.Find(paths)).ContinueWith(_ =>
                 {
                     if (IsHandleCreated && !IsDisposed)
@@ -776,7 +777,9 @@ namespace MotionDesk.Containers
                 var idx = _dragItem;
                 _dragItem = -1;
                 string[] selected = SelectionPaths().Where(path => BaseItems.Any(item => item.Path == path)).ToArray();
-                if (selected.Length == 0) selected = [Items[idx].Path];
+                selected = selected.Where(path => !IsSpacer(path)).ToArray();
+                if (selected.Length == 0 && !IsSpacer(Items[idx].Path)) selected = [Items[idx].Path];
+                if (selected.Length == 0) return;
                 var data = new DataObject();
                 data.SetData(InternalFormat, idx);
                 data.SetData(DataFormats.FileDrop, selected);
@@ -1051,6 +1054,7 @@ namespace MotionDesk.Containers
         public event Action<string>? ItemLaunched; public static bool SuppressLaunch;
         public void OpenItem(int index)
         {
+            if (index < 0 || index >= Items.Count || IsSpacer(Items[index].Path)) return;
             if (string.Equals(Model.Appearance.LaunchEffect, "Pulse", StringComparison.OrdinalIgnoreCase)) { _pulseIndex = index; _pulseAt = DateTime.UtcNow; Dirty(); }
             try { var it = Items[index]; ItemLaunched?.Invoke(it.Path); if (SuppressLaunch) return;
                 if (Model.Kind == ContainerKind.Portal && it.IsFolder) { OpenPortalFolder(it.Path); return; }
@@ -1122,10 +1126,10 @@ namespace MotionDesk.Containers
             if (idx >= 0)
             {
                 var item = Items[idx];
-                Add(Local("Open", "Άνοιγμα"), () => OpenItem(idx));
-                Add(Local("Copy", "Αντιγραφή"), () => CopySelection(false));
-                Add(Local("Cut", "Αποκοπή"), () => CopySelection(true), CanEditItems || CanWritePortal);
-                Add("Show in folder", () => System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + item.Path + "\""));
+                Add(Local("Open", "Άνοιγμα"), () => OpenItem(idx), !IsSpacer(item.Path));
+                Add(Local("Copy", "Αντιγραφή"), () => CopySelection(false), !IsSpacer(item.Path));
+                Add(Local("Cut", "Αποκοπή"), () => CopySelection(true), !IsSpacer(item.Path) && (CanEditItems || CanWritePortal));
+                Add("Show in folder", () => System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + item.Path + "\""), !IsSpacer(item.Path));
                 Add(Local("Remove selected references", "Αφαίρεση επιλεγμένων αναφορών"), () => RemoveReferences(SelectionPaths()), CanEditItems);
                 menu.Items.Add(new ToolStripSeparator());
             }
@@ -1164,6 +1168,7 @@ namespace MotionDesk.Containers
                     });
                     menu.Items.Add(copyTo);
                 }
+                Add(Local("Insert blank spacer", "Εισαγωγή κενού διαχωριστικού"), () => InsertSpacer(idx < 0 ? BaseItems.Count : Math.Max(0, BaseItems.FindIndex(i => i.Path == Items[idx].Path))), CanEditItems);
                 Add("New tab...", () => { var n = Ask("Tab name", "Tab " + (Model.Tabs.Count + 1)); if (n != null) AddTab(n); });
                 if (TabsOn) { Add("Rename this tab...", () => { var t = Model.Tabs[Math.Clamp(Model.CurrentTab, 0, Model.Tabs.Count - 1)]; var n = Ask("Tab name", t.Name); if (n != null) { t.Name = n; Dirty(); Changed?.Invoke(Model); } }); Add("Remove this tab (icons move to the next one)", () => RemoveTab(Model.CurrentTab)); }
                 int clickedTab = TabAt(at);
