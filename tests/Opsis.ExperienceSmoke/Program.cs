@@ -2164,31 +2164,31 @@ try
     {
         try
         {
-            using var desktop = saverHive.CreateSubKey(saverFixtureKey + @"\desktop");
+            using var saverDesktop = saverHive.CreateSubKey(saverFixtureKey + @"\saverDesktop");
             using var backup = saverHive.CreateSubKey(saverFixtureKey + @"\backup");
             const string selectedSaver = @"C:\Fixture\Opsis.scr";
-            desktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\Original.scr", Microsoft.Win32.RegistryValueKind.String);
-            desktop.SetValue("ScreenSaveTimeOut", "600");
-            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
-            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
-            Check((string?)desktop.GetValue("SCRNSAVE.EXE") == selectedSaver &&
+            saverDesktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\Original.scr", Microsoft.Win32.RegistryValueKind.String);
+            saverDesktop.SetValue("ScreenSaveTimeOut", "600");
+            OpsisScreensaverHost.SelectCore(saverDesktop, backup, selectedSaver, () => { });
+            OpsisScreensaverHost.SelectCore(saverDesktop, backup, selectedSaver, () => { });
+            Check((string?)saverDesktop.GetValue("SCRNSAVE.EXE") == selectedSaver &&
                 (string?)backup.GetValue("OriginalValue") == @"C:\Fixture\Original.scr",
                 "screensaver selection retains original across repeated select");
-            desktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\External.scr");
+            saverDesktop.SetValue("SCRNSAVE.EXE", @"C:\Fixture\External.scr");
             bool saverConflict = false;
-            try { OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver); }
+            try { OpsisScreensaverHost.RestoreCore(saverDesktop, backup, selectedSaver); }
             catch (InvalidOperationException) { saverConflict = true; }
-            Check(saverConflict && (string?)desktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\External.scr",
+            Check(saverConflict && (string?)saverDesktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\External.scr",
                 "screensaver restore refuses external selection");
-            desktop.SetValue("SCRNSAVE.EXE", selectedSaver);
-            OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver);
-            Check((string?)desktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\Original.scr" &&
-                (string?)desktop.GetValue("ScreenSaveTimeOut") == "600" && backup.GetValue("SelectedPath") == null,
+            saverDesktop.SetValue("SCRNSAVE.EXE", selectedSaver);
+            OpsisScreensaverHost.RestoreCore(saverDesktop, backup, selectedSaver);
+            Check((string?)saverDesktop.GetValue("SCRNSAVE.EXE") == @"C:\Fixture\Original.scr" &&
+                (string?)saverDesktop.GetValue("ScreenSaveTimeOut") == "600" && backup.GetValue("SelectedPath") == null,
                 "screensaver restores exact original without changing timeout");
-            desktop.DeleteValue("SCRNSAVE.EXE");
-            OpsisScreensaverHost.SelectCore(desktop, backup, selectedSaver, () => { });
-            OpsisScreensaverHost.RestoreCore(desktop, backup, selectedSaver);
-            Check(desktop.GetValue("SCRNSAVE.EXE") == null, "screensaver restores originally absent selection");
+            saverDesktop.DeleteValue("SCRNSAVE.EXE");
+            OpsisScreensaverHost.SelectCore(saverDesktop, backup, selectedSaver, () => { });
+            OpsisScreensaverHost.RestoreCore(saverDesktop, backup, selectedSaver);
+            Check(saverDesktop.GetValue("SCRNSAVE.EXE") == null, "screensaver restores originally absent selection");
         }
         finally { saverHive.DeleteSubKeyTree(saverFixtureKey, throwOnMissingSubKey: false); }
     }
