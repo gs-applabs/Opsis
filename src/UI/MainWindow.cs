@@ -24,6 +24,26 @@ namespace MotionDesk.UI
         private FlowLayoutPanel _nav = null!;
         private int? _navBaseHeight;
         private PulsingLogoPanel _brandDot = null!;
+
+        private DateTime? _seasonalPreviewDate;
+        private AppWindowIcon.Season _displayedSeason = AppWindowIcon.Season.Original;
+
+        private void RefreshSeasonalBranding()
+        {
+            var next = AppWindowIcon.SelectSeason(_seasonalPreviewDate ?? DateTime.Today,
+                _seasonalPreviewDate.HasValue || AppSettings.Peek().SeasonalBrandingEnabled);
+            if (next == _displayedSeason) return;
+            _displayedSeason = next;
+            if (_brandDot != null && !_brandDot.IsDisposed) _brandDot.Invalidate();
+            if (_studioBrand != null && !_studioBrand.IsDisposed) _studioBrand.Invalidate();
+        }
+
+        private void PreviewSeasonalDate(DateTime? date)
+        {
+            _seasonalPreviewDate = date?.Date;
+            RefreshSeasonalBranding();
+        }
+
         private Label _brandLabel = null!;
         private Label _brandSubLabel = null!;
         private Label _brandVersionLabel = null!;
@@ -212,6 +232,7 @@ namespace MotionDesk.UI
 
             _sidebarCollapsed = appSettings.SidebarCollapsed;
             _windowSkin = SelectedSkin(appSettings);
+            RefreshSeasonalBranding();
             BuildSelectedChrome();
 
             _statusTimer = new System.Windows.Forms.Timer { Interval = 5000 };
@@ -387,8 +408,8 @@ namespace MotionDesk.UI
             _brandDot.Paint += (_, e) =>
             {
                 int size = Math.Max(1, Math.Min(_brandDot.Width, _brandDot.Height) - 4);
-                e.Graphics.DrawIcon(AppWindowIcon.Value, new Rectangle((_brandDot.Width - size) / 2,
-                    (_brandDot.Height - size) / 2, size, size));
+                AppWindowIcon.DrawSeasonal(e.Graphics, new Rectangle((_brandDot.Width - size) / 2,
+                    (_brandDot.Height - size) / 2, size, size), _displayedSeason);
             };
             _brandPanel.Controls.Add(_brandDot);
             const int brandTextX = logoSize + 10;
@@ -492,6 +513,7 @@ namespace MotionDesk.UI
         private void UpdateAnimationTimers()
         {
             bool shown = Visible && WindowState != FormWindowState.Minimized;
+            if (shown) RefreshSeasonalBranding();
             if (_statusTimer != null) _statusTimer.Enabled = shown;
             bool visible = shown && AppSettings.Peek().EnableAnimations;
             if (_brandPulseTimer != null) _brandPulseTimer.Stop(); // static canonical logo
@@ -6336,6 +6358,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         private void UpdateStatus()
         {
+            RefreshSeasonalBranding();
             var m = SystemMonitorService.Instance.GetSnapshot();
             _statusLabel.Text = string.Format(LocalizationManager.T("Status.SystemFormat"), m.CpuPercent.ToString("0.0"), m.AvailableMemoryMb.ToString("0"), RamUsedPercent(m.AvailableMemoryMb, m.TotalMemoryMb));
         }
@@ -6401,6 +6424,30 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 appearance.Controls.Add(Checkbox(LocalizationManager.T("Settings.UiSoundCues"), AppSettings.Load().UiSoundsEnabled,
                     v => { var a = AppSettings.Load(); a.UiSoundsEnabled = v; a.Save(); }));
                 appearance.Controls.Add(BuildOpacityRow());
+                appearance.Controls.Add(Checkbox(StudioText("Automatic seasonal OPSIS logo", "Αυτόματο εποχικό λογότυπο OPSIS"),
+                    AppSettings.Load().SeasonalBrandingEnabled,
+                    v => { var a = AppSettings.Load(); a.SeasonalBrandingEnabled = v; a.Save();
+                        (FindForm() as MainWindow)?.PreviewSeasonalDate(null); }));
+                var seasonalRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 8) };
+                var seasonalDate = new DateTimePicker { Format = DateTimePickerFormat.Short, Width = 135,
+                    MinDate = new DateTime(1900, 1, 1), MaxDate = new DateTime(2099, 12, 31),
+                    Value = DateTime.Today, Name = "seasonal-logo-date", AccessibleName = StudioText("Logo preview date", "Ημερομηνία προεπισκόπησης λογοτύπου") };
+                seasonalRow.Controls.Add(seasonalDate);
+                var previewSeasonal = NewHoverButton(StudioText("Preview date", "Προεπισκόπηση"), () =>
+                    (FindForm() as MainWindow)?.PreviewSeasonalDate(seasonalDate.Value));
+                previewSeasonal.Name = "seasonal-logo-preview";
+                seasonalRow.Controls.Add(previewSeasonal);
+                var resetSeasonal = NewHoverButton(StudioText("Today", "Σήμερα"), () =>
+                {
+                    seasonalDate.Value = DateTime.Today;
+                    (FindForm() as MainWindow)?.PreviewSeasonalDate(null);
+                });
+                resetSeasonal.Name = "seasonal-logo-today";
+                seasonalRow.Controls.Add(resetSeasonal);
+                appearance.Controls.Add(seasonalRow);
+                AddText(appearance, StudioText("Preview is temporary; the app icon and Windows theme stay unchanged.",
+                    "Η προεπισκόπηση είναι προσωρινή· το εικονίδιο της εφαρμογής και το θέμα Windows δεν αλλάζουν."));
+
                 var appearanceAdvanced = new StudioAdvancedSection();
                 {
                     // GPU glass of widgets / DeskStrip / containers: Auto (default) decides from the computer and the current load; the line below says what is used now and why
