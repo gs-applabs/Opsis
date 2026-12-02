@@ -1,0 +1,167 @@
+{
+  "priority": "Cinematic 15 now; remaining Gaming after common engine completion",
+  "total": 15,
+  "prototypeCount": 3,
+  "finalCount": 0,
+  "scenes": [
+    {
+      "id": "cinematic-01",
+      "name": "Iceland — Eternal Waterfall",
+      "motion": "waterfall / foam / mist",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-02",
+      "name": "Sakura — Japanese Garden",
+      "motion": "petals / wind / water",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-03",
+      "name": "Aurora Borealis",
+      "motion": "aurora / reflection",
+      "state": "technical-prototype",
+      "finalApproved": false,
+      "video": "OPSIS-Cinematic-03-aurora-borealis.webm",
+      "validation": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "60/1",
+            "nb_read_frames": "1800"
+          }
+        ],
+        "format": {
+          "duration": "30.000000"
+        },
+        "sha256": "8636bc43448d95a1271c5512b5188e642d7cf195defae2d0d11ccd96f41acd18"
+      }
+    },
+    {
+      "id": "cinematic-04",
+      "name": "Volcano — Earth’s Core",
+      "motion": "lava / heat / smoke",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-05",
+      "name": "Ocean Life",
+      "motion": "rigged fish / rays / caustics",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-06",
+      "name": "Venice — Golden Canals",
+      "motion": "gondola / water / occlusion",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-07",
+      "name": "Ancient Egypt — Life on the Nile",
+      "motion": "sailing boats / Nile / birds",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-08",
+      "name": "Medieval Kingdom",
+      "motion": "fog / flags / fire",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-09",
+      "name": "Tokyo — Neon Rain",
+      "motion": "rain / traffic / neon",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-10",
+      "name": "Alpine Express",
+      "motion": "train / wheels / steam",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-11",
+      "name": "Saturn — Beyond the Rings",
+      "motion": "planet / rings / moon",
+      "state": "technical-prototype",
+      "finalApproved": false,
+      "video": "OPSIS-Cinematic-11-saturn-beyond-the-rings.webm",
+      "validation": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "60/1",
+            "nb_read_frames": "1800"
+          }
+        ],
+        "format": {
+          "duration": "30.000000"
+        },
+        "sha256": "174b3efe75a14f48b46ddd99846b77b0deafd6fcd8de6bdc2f2c3afcecdff92f"
+      }
+    },
+    {
+      "id": "cinematic-12",
+      "name": "Atlantis 2200",
+      "motion": "submersible / fish / caustics",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-13",
+      "name": "Orbital Station",
+      "motion": "Earth / station / sunrise",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    },
+    {
+      "id": "cinematic-14",
+      "name": "Mechanical Time",
+      "motion": "gear ratios / metal / macro",
+      "state": "technical-prototype",
+      "finalApproved": false,
+      "video": "OPSIS-Cinematic-14-mechanical-time.webm",
+      "validation": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "60/1",
+            "nb_read_frames": "1800"
+          }
+        ],
+        "format": {
+          "duration": "30.000000"
+        },
+        "sha256": "62194299ffdf63d63e0fd4deb2fe6bde19336289f4637f6a0ecb8d0d682938fe"
+      }
+    },
+    {
+      "id": "cinematic-15",
+      "name": "Luxury Rain Lounge",
+      "motion": "fireplace / rain / reflections",
+      "state": "awaiting-source-assets",
+      "finalApproved": false
+    }
+  ]
+}
