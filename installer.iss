@@ -29,8 +29,14 @@ VersionInfoDescription=Opsis - Desktop Customization Setup
 VersionInfoProductName={#MyAppName}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
+#ifdef LegacyVmCandidate
+; A deliberately separate disposable-VM test build. Never release or package.
+OutputDir=Output\legacy-vm-only
+OutputBaseFilename=OpsisLegacyVmOnly-{#MyAppVersion}
+#else
 OutputDir=Output
 OutputBaseFilename=OpsisSetup-{#MyAppVersion}
+#endif
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -340,7 +346,31 @@ begin
     end;
   end;
   { No name-only removal, taskkill, elevated execution, or folder deletion. }
+#ifdef LegacyVmCandidate
+  { Only this separately named, non-release build may exercise the actual
+    install phase AFTER the VM harness has independently staged old files.
+    The normal setup has no such path and remains fail-closed. }
+  if (GetEnv('GITHUB_ACTIONS') <> 'true') or
+     (GetEnv('RUNNER_TEMP') = '') or
+     (CompareText(AddBackslash(ExpandFileName(TargetDir)),
+       AddBackslash(ExpandFileName(GetEnv('RUNNER_TEMP') + '\Opsis-protected-2461'))) <> 0) or
+     (not Registered) or (CompareText(PreviousVersion, '2.4.6.1') <> 0) or
+     (not FileExists(AddBackslash(TargetDir) + 'Opsis.exe')) then
+  begin
+    Result := CustomMessage('LegacyEngineConflict');
+    Exit;
+  end;
+  if CompareText(GetSHA256OfFile(AddBackslash(TargetDir) + 'Opsis.exe'),
+     '282a3c7b71af5b73fb1b00611353c2ab09f726c600f3c9c395765adc51508e13') <> 0 then
+  begin
+    Result := CustomMessage('LegacyEngineConflict');
+    Exit;
+  end;
+  Log('VM-ONLY legacy installation phase after verified external retirement.');
+  if
+#else
   if (Registered and (CompareText(PreviousVersion, '2.4.6.1') = 0)) or
+#endif
      FileExists(AddBackslash(TargetDir) + 'containers\OpsisContainers.exe') or
      FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then
   begin
