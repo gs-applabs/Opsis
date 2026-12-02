@@ -1720,6 +1720,37 @@ public static class OpsisRecoveryHub
             VerifyUpgradePayloadFile(Path.Combine(installation.Directory, item.RelativePath), item);
     }
 
+    // Production preparation, deliberately non-destructive. The embedded
+    // release inventory is independently pinned; no external manifest required.
+    internal static RegisteredUpgrade VerifyEmbeddedLegacyPreparation(string installDirectory, string previousSetup)
+    {
+        if (!Path.IsPathFullyQualified(installDirectory) || !Path.IsPathFullyQualified(previousSetup))
+            throw new InvalidDataException("Choose absolute local installation and rollback setup paths.");
+        var installed = VerifyRegisteredUpgrade(installDirectory, "2.4.6.1");
+        using var setup = OpenKnownUpgradeSetup(installed.Version, previousSetup);
+        RequireUpgradeQuiescent(installed);
+        foreach (var item in ReadEmbeddedLegacyPayload().Files)
+            VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
+        RequireUpgradeQuiescent(installed);
+        return installed;
+    }
+
+    internal static string PrepareOriginalUserLegacyUpgrade(string installDirectory, string previousSetup)
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (identity.IsSystem || new System.Security.Principal.WindowsPrincipal(identity)
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+            throw new InvalidOperationException("Run preparation as the original desktop user, without elevation.");
+        // Do not infer the original user from an elevated administrator's HKCU.
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
+            throw new InvalidOperationException("Preparation requires the normal user profile.");
+        var installed = VerifyEmbeddedLegacyPreparation(installDirectory, previousSetup);
+        string archive = CreateUserUpgradeArchive();
+        _ = VerifyCurrentUserRetirementArchive(archive);
+        _ = VerifyEmbeddedLegacyPreparation(installed.Directory, previousSetup);
+        return archive; // no installation, removal, or retirement intent
+    }
+
     // Check an original-user archive against the complete current set of
     // approved roots, not merely the entries already named in its manifest.
     // Called before the first destructive intent; never treats a changed

@@ -11,6 +11,20 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--prepare-legacy-upgrade")
+            {
+                if (args.Length != 3) { Environment.ExitCode = 2; return; }
+                AttachConsole(-1);
+                try
+                {
+                    var archive = Services.OpsisRecoveryHub.PrepareOriginalUserLegacyUpgrade(args[1], args[2]);
+                    Console.WriteLine("Verified original-user recovery archive: " + archive);
+                    Console.WriteLine("Preparation only. No installation or legacy files have been changed.");
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex) { Console.Error.WriteLine("Preparation refused: " + ex.Message); Environment.ExitCode = 1; }
+                return;
+            }
             if (args.Length == 4 && args[0] == "--sdk2-worker")
             {
                 Environment.ExitCode = Services.IsolatedPluginWorker.RunChild(args[1],args[2],args[3]);

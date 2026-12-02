@@ -189,6 +189,14 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
         // is removed while the real transaction coordinator is not wired.
         if (args[2] == "2.4.6.1")
         {
+            var embeddedPrepared = OpsisRecoveryHub.VerifyEmbeddedLegacyPreparation(args[1], args[3]);
+            if (embeddedPrepared != installed)
+                throw new InvalidOperationException("Production embedded preparation identity mismatch.");
+            bool invalidSetupRefused = false;
+            try { OpsisRecoveryHub.VerifyEmbeddedLegacyPreparation(args[1], changed); }
+            catch (InvalidDataException) { invalidSetupRefused = true; }
+            if (!invalidSetupRefused) throw new InvalidOperationException("Production preparation accepted altered rollback setup.");
+            Console.WriteLine("PASS production embedded legacy preparation, pinned installation and rollback setup");
             var inventory = OpsisRecoveryHub.KnownLegacyContainerPayload(args[2]);
             var actual = payload.Files.Where(f => f.RelativePath.StartsWith(@"containers\", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (inventory.Length != 14 || actual.Length != inventory.Length ||
