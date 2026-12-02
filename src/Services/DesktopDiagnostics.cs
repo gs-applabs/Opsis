@@ -260,6 +260,51 @@ namespace MotionDesk.Services
         }
 
         /// <summary>Phase 5/9: the host keeps real container windows in step with the stored data driven only through the named pipe. No screenshots, nothing captured.</summary>
+        // Actual installed executable exercises the same native import and
+        // live host as tray startup, but only on the disposable legacy VM.
+        internal static int TestLegacyVmMigration(string reportPath)
+        {
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+                !string.Equals(Path.GetFullPath(Application.ExecutablePath),
+                    Path.GetFullPath(Path.Combine(runner, "Opsis-protected-2461", "Opsis.exe")),
+                    StringComparison.OrdinalIgnoreCase) ||
+                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
+                return 2;
+            try
+            {
+                string data = AppPaths.AppDataFolder;
+                string legacy = Path.Combine(data, "deskcontainers", "vm_upgrade_config.json");
+                string before = MotionDesk.Containers.NativeMigration.Hash(legacy);
+                var store = new Opsis.Containers.ContainersStore(Path.Combine(data, "containers-native.json"));
+                var monitors = Screen.AllScreens.Select(sc => new Opsis.Containers.MonitorInfo(sc.DeviceName, sc.Bounds, sc.Primary)).ToList();
+                var report = MotionDesk.Containers.NativeMigration.ImportIfNeeded(store, Path.Combine(data, "containers"), monitors);
+                var model = store.Load().Containers.Single(c => c.Title == "VM Legacy Container");
+                if (report == null || model.Appearance.IconSize != 56 ||
+                    MotionDesk.Containers.ContainerWindow.ShowItemLabels(model) ||
+                    MotionDesk.Containers.ContainerWindow.BackgroundOpacityOf(model) != 70 ||
+                    model.Items.Count != 2 || !model.Items.Any(i => MotionDesk.Containers.ContainerWindow.IsSpacer(i.Path)) ||
+                    !model.Items.Any(i => i.Path == Path.Combine(data, "vm-upgrade-reference.txt")) ||
+                    before != MotionDesk.Containers.NativeMigration.Hash(legacy))
+                    throw new InvalidOperationException("Actual installed native migration differs from legacy fixture.");
+                using (var host = new MotionDesk.Containers.ContainerHost(store, null))
+                {
+                    var clock = Stopwatch.StartNew();
+                    while (clock.ElapsedMilliseconds < 800) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+                    if (!host.Windows.Any(w => w.Model.Id == model.Id) ||
+                        !host.Containers().Any(c => c.Id == model.Id))
+                        throw new InvalidOperationException("Migrated layout failed to start in the actual native host.");
+                    host.Flush();
+                }
+                if (before != MotionDesk.Containers.NativeMigration.Hash(legacy))
+                    throw new InvalidOperationException("Original legacy source changed.");
+                File.WriteAllText(reportPath, "PASS actual installed Opsis 3.0 native layout migration and live host; original source unchanged.");
+                return 0;
+            }
+            catch (Exception ex) { File.WriteAllText(reportPath, "FAIL " + ex); return 1; }
+            finally { GlassService.Shutdown(); }
+        }
+
         public static int TestContainerHost(string folder)
         {
             Directory.CreateDirectory(folder);
