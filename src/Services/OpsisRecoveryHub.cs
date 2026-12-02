@@ -1218,6 +1218,92 @@ public static class OpsisRecoveryHub
             throw new InvalidDataException("Installed legacy payload differs from the official release: " + item.RelativePath);
     }
 
+    // Preserve the full pinned old payload before any retirement intent.
+    // Unknown files are never copied or modified. Existing verified copies
+    // are reusable after interruption; conflicting copies fail closed.
+    internal static void CaptureLegacyPayload(string version, string installDirectory,
+        string backupDirectory, string manifestPath)
+    {
+        lock (Sync)
+        {
+            var manifest = ReadKnownUpgradePayload(version, manifestPath);
+            CaptureVerifiedPayload(installDirectory, backupDirectory, manifest.Files);
+        }
+    }
+
+    // Shared bounded copy primitive; caller supplies independently verified
+    // inventory, and must exclude concurrent writers. No registration changes.
+    internal static void CaptureVerifiedPayload(string sourceDirectory, string backupDirectory,
+        UpgradeImageEvidence[] inventory)
+    {
+        lock (Sync)
+        {
+            string root = Path.GetFullPath(sourceDirectory);
+            string backup = Path.GetFullPath(backupDirectory);
+            RejectUpgradeLinks(root);
+            RejectUpgradeLinks(backup);
+            if (!Directory.Exists(root) || UpgradeContains(root, backup) || UpgradeContains(backup, root) ||
+                inventory.Length is < 1 or > 30000)
+                throw new InvalidDataException("Unsafe payload backup scope.");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
+            foreach (var item in inventory)
+            {
+                if (item == null || string.IsNullOrEmpty(item.RelativePath) || !ValidUpgradeRelative(item.RelativePath) ||
+                    !names.Add(item.RelativePath) || !ValidUpgradeDigest(item.Sha256) ||
+                    item.Bytes < 0 || item.Bytes > 8L * 1024 * 1024 * 1024 - total)
+                    throw new InvalidDataException("Invalid payload backup inventory.");
+                total += item.Bytes;
+                VerifyUpgradePayloadFile(Path.Combine(root, item.RelativePath), item);
+                string target = Path.Combine(backup, item.RelativePath);
+                RejectUpgradeLinks(target);
+                if (UpgradeAttributes(target) != null) VerifyUpgradePayloadFile(target, item);
+            }
+            foreach (var item in inventory)
+            {
+                string source = Path.Combine(root, item.RelativePath);
+                string target = Path.Combine(backup, item.RelativePath);
+                RejectUpgradeLinks(target);
+                if (UpgradeAttributes(target) != null)
+                {
+                    VerifyUpgradePayloadFile(target, item);
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                RejectUpgradeLinks(target);
+                string temp = Path.Combine(Path.GetDirectoryName(target)!, ".opsis-payload-" + Guid.NewGuid().ToString("N") + ".part");
+                bool created = false;
+                try
+                {
+                    RejectUpgradeLinks(source);
+                    using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        created = true;
+                        if (input.Length != item.Bytes) throw new InvalidDataException("Payload changed before backup.");
+                        input.CopyTo(output);
+                        output.Flush(flushToDisk: true);
+                    }
+                    VerifyUpgradePayloadFile(temp, item);
+                    RejectUpgradeLinks(target);
+                    File.Move(temp, target, overwrite: false);
+                    created = false;
+                }
+                finally
+                {
+                    if (created)
+                        try { RejectUpgradeLinks(temp); File.Delete(temp); }
+                        catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+            }
+            foreach (var item in inventory)
+            {
+                VerifyUpgradePayloadFile(Path.Combine(root, item.RelativePath), item);
+                VerifyUpgradePayloadFile(Path.Combine(backup, item.RelativePath), item);
+            }
+        }
+    }
+
     // Only the pinned files are inspected. Unlisted files are not assumed to be
     // owned, and are never touched. This preflight does not authorize removal.
     internal static void VerifyRegisteredUpgradePayload(RegisteredUpgrade installation, string manifestPath)
@@ -1347,6 +1433,7 @@ public static class OpsisRecoveryHub
             if (step == null || step.Phase is UpgradePhase.Prepared or UpgradePhase.Quiesced or UpgradePhase.BackupVerified)
             {
                 VerifyRegisteredUpgradePayload(installed, payloadManifest);
+                CaptureLegacyPayload(version, installed.Directory, Path.Combine(transaction, "previous-payload"), payloadManifest);
                 if (step == null)
                     step = AppendUpgradeJournal(journal, new(0, UpgradePhase.Prepared, sid, version,
                         "3.0.0.3600", installed.Directory, null, null, null));

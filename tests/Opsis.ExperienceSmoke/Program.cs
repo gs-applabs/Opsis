@@ -2343,6 +2343,25 @@ try
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(upgradeBytes)));
     OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence);
     Check(true, "installed image preflight verifies expected bytes");
+    var payloadBackup = Path.Combine(upgradeFixture, "payload-backup");
+    var unknownPayload = Path.Combine(journalInstall, "personal.txt");
+    File.WriteAllText(unknownPayload, "personal");
+    OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]);
+    OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]);
+    var backedImage = Path.Combine(payloadBackup, "Opsis.exe");
+    Check(File.ReadAllBytes(backedImage).SequenceEqual(upgradeBytes) &&
+        !File.Exists(Path.Combine(payloadBackup, "personal.txt")) && File.ReadAllText(unknownPayload) == "personal",
+        "payload backup verifies exact bytes, retry and unknown-file preservation");
+    File.WriteAllText(backedImage, "conflict");
+    bool payloadBackupRejected = false;
+    try { OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]); }
+    catch (InvalidDataException) { payloadBackupRejected = true; }
+    Check(payloadBackupRejected && File.ReadAllText(backedImage) == "conflict", "payload backup refuses conflicting existing copy");
+    payloadBackupRejected = false;
+    try { OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, Path.Combine(journalInstall, "backup"), [imageEvidence]); }
+    catch (InvalidDataException) { payloadBackupRejected = true; }
+    Check(payloadBackupRejected, "payload backup refuses overlapping roots");
+
     var imageRejected = false;
     File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });
     try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence); }
