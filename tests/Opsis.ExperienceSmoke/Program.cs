@@ -34,30 +34,60 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
         }
         finally { File.Delete(unknown); }
 
-        // Exercise an actual byte-preserving retirement/restart/rollback of the
-        // old engine in a disposable copy, not the live registered installation.
+        // Exercise the production retirement helper on genuine official
+        // installed bytes copied to an isolated workspace. No active install
+        // is removed while the real transaction coordinator is not wired.
         if (args[2] == "2.4.6.1")
         {
-            var engine = payload.Files.Single(f => f.RelativePath.Equals(@"containers\OpsisContainers.exe", StringComparison.OrdinalIgnoreCase));
-            var source = Path.Combine(installed.Directory, engine.RelativePath);
-            var active = Path.Combine(scratch, "OpsisContainers.exe");
-            var inactive = active + ".retired";
-            File.Copy(source, active);
-            var before = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(active)));
-            if (!before.Equals(engine.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Unexpected legacy engine copy.");
-            File.Move(active, inactive, overwrite: false);
-            if (File.Exists(active) || !File.Exists(inactive))
-                throw new InvalidOperationException("Retirement staging failed.");
-            // Simulate fresh recovery inspection: there is exactly one copy
-            // and its digest is identical before restoring the original name.
-            var staged = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(inactive)));
-            if (staged != before) throw new InvalidOperationException("Retired engine bytes changed.");
-            File.Move(inactive, active, overwrite: false);
-            if (!File.Exists(active) || File.Exists(inactive) ||
-                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(active))) != before)
-                throw new InvalidOperationException("Retirement rollback failed.");
-            Console.WriteLine("PASS disposable genuine legacy engine retirement/rollback copy");
+            var inventory = OpsisRecoveryHub.KnownLegacyContainerPayload(args[2]);
+            var actual = payload.Files.Where(f => f.RelativePath.StartsWith(@"containers\", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (inventory.Length != 14 || actual.Length != inventory.Length ||
+                inventory.Any(f => !actual.Any(x => x == f)))
+                throw new InvalidOperationException("Retirement inventory differs from official complete manifest.");
+            var live = Path.Combine(scratch, "live");
+            var retired = Path.Combine(scratch, "staged");
+            foreach (var item in inventory)
+            {
+                var destination = Path.Combine(live, item.RelativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(Path.Combine(installed.Directory, item.RelativePath), destination);
+            }
+            var personal = Path.Combine(live, "containers", "personal.txt");
+            File.WriteAllText(personal, "preserve");
+            // Tampered last entry must prevent even the first move.
+            var last = inventory[^1];
+            var lastLive = Path.Combine(live, last.RelativePath);
+            File.AppendAllText(lastLive, "changed");
+            bool rejectedFile = false;
+            try { OpsisRecoveryHub.StageLegacyContainers(args[2], live, retired); }
+            catch (InvalidDataException) { rejectedFile = true; }
+            if (!rejectedFile || Directory.Exists(retired) || inventory.Any(f => !File.Exists(Path.Combine(live, f.RelativePath))))
+                throw new InvalidOperationException("Modified file did not block retirement.");
+            File.Copy(Path.Combine(installed.Directory, last.RelativePath), lastLive, overwrite: true);
+            // Simulate interruption after the first atomic move, then resume.
+            var first = inventory[0];
+            var firstStaged = Path.Combine(retired, first.RelativePath + ".retired");
+            Directory.CreateDirectory(Path.GetDirectoryName(firstStaged)!);
+            File.Move(Path.Combine(live, first.RelativePath), firstStaged);
+            OpsisRecoveryHub.StageLegacyContainers(args[2], live, retired);
+            OpsisRecoveryHub.StageLegacyContainers(args[2], live, retired); // idempotence
+            if (inventory.Any(f => File.Exists(Path.Combine(live, f.RelativePath)) ||
+                !File.Exists(Path.Combine(retired, f.RelativePath + ".retired"))) || File.ReadAllText(personal) != "preserve")
+                throw new InvalidOperationException("Retirement failed to isolate only verified old files.");
+            // Simulate interruption during rollback, then complete and repeat.
+            File.Move(firstStaged, Path.Combine(live, first.RelativePath));
+            OpsisRecoveryHub.StageLegacyContainers(args[2], live, retired, restore: true);
+            OpsisRecoveryHub.StageLegacyContainers(args[2], live, retired, restore: true);
+            foreach (var item in inventory)
+            {
+                var restored = Path.Combine(live, item.RelativePath);
+                using var restoredStream = File.OpenRead(restored);
+                if (File.Exists(Path.Combine(retired, item.RelativePath + ".retired")) ||
+                    !Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(restoredStream)).Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Retirement rollback bytes differ.");
+            }
+            if (File.ReadAllText(personal) != "preserve") throw new InvalidOperationException("Personal file changed.");
+            Console.WriteLine("PASS 14 genuine legacy Containers files: modified-file refusal, interrupted retirement and rollback, retries and personal data preservation");
         }
     }
     finally { Directory.Delete(scratch, recursive: true); }
