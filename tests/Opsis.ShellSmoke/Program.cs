@@ -243,6 +243,24 @@ try
             else if (actualPosition != originalPosition) throw new InvalidOperationException("Native wallpaper rollback refused external change.");
         }
         Check(DesktopWallpaperReader.ReadNativePosition() == originalPosition,"Actual native desktop wallpaper original position restored");
+        uint originalColor = DesktopWallpaperReader.ReadNativeColor();
+        uint firstColor = DesktopWallpaperReader.PackNativeColor(23,67,149);
+        uint requestedColor = originalColor == firstColor ? DesktopWallpaperReader.PackNativeColor(171,48,21) : firstColor;
+        try
+        {
+            Check(DesktopWallpaperReader.ApplyNativeColor(originalColor,requestedColor) == requestedColor,"Actual native desktop color changed");
+            Check(DesktopWallpaperReader.ReadNativeColor() == requestedColor,"Actual native desktop color independent readback");
+            bool staleColor = false;
+            try { DesktopWallpaperReader.ApplyNativeColor(originalColor,requestedColor); } catch (InvalidOperationException) { staleColor = true; }
+            Check(staleColor,"Actual native desktop stale color refused");
+        }
+        finally
+        {
+            uint actualColor = DesktopWallpaperReader.ReadNativeColor();
+            if (actualColor == requestedColor) DesktopWallpaperReader.ApplyNativeColor(requestedColor,originalColor);
+            else if (actualColor != originalColor) throw new InvalidOperationException("Native desktop color rollback refused external change.");
+        }
+        Check(DesktopWallpaperReader.ReadNativeColor() == originalColor,"Actual native desktop original color restored");
     }
     // Read-only validation / overwrite protection.
     Check(!AppearancePresets.List().Any(), "fresh preset store empty");

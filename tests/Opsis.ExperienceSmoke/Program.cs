@@ -2001,6 +2001,22 @@ try
         try { DesktopWallpaperReader.ChangePosition(3,0,ReadPositionFixture,WritePositionFixture,()=>{}); } catch (InvalidOperationException) { positionConflict = true; }
         Check(positionConflict && positionWrites == 2,"Native desktop wallpaper stale position refused");
     }
+    {
+        uint nativeColorFixture = DesktopWallpaperReader.PackNativeColor(0x12,0x34,0x56);
+        var unpackedNativeColor = DesktopWallpaperReader.UnpackNativeColor(nativeColorFixture);
+        Check(nativeColorFixture == 0x00563412u && unpackedNativeColor.R == 0x12 && unpackedNativeColor.G == 0x34 && unpackedNativeColor.B == 0x56 &&
+            !DesktopWallpaperReader.ValidNativeColor(0xFF123456u),"Native desktop COLORREF channel order and bounds");
+        int nativeColorWrites = 0;
+        uint originalNativeColor = nativeColorFixture;
+        uint ReadNativeColorFixture() => nativeColorFixture;
+        void WriteNativeColorFixture(uint value) { nativeColorFixture=value; nativeColorWrites++; }
+        Check(DesktopWallpaperReader.ChangeNativeColor(originalNativeColor,0x00010203u,ReadNativeColorFixture,WriteNativeColorFixture,()=>{}) == 0x00010203u &&
+            DesktopWallpaperReader.ChangeNativeColor(0x00010203u,originalNativeColor,ReadNativeColorFixture,WriteNativeColorFixture,()=>{}) == originalNativeColor &&
+            nativeColorWrites==2,"Native desktop color verified apply and undo");
+        bool nativeColorConflict = false;
+        try { DesktopWallpaperReader.ChangeNativeColor(0u,1u,ReadNativeColorFixture,WriteNativeColorFixture,()=>{}); } catch (InvalidOperationException) { nativeColorConflict = true; }
+        Check(nativeColorConflict && nativeColorWrites==2,"Native desktop stale color refuses change");
+    }
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");

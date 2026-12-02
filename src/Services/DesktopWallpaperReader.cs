@@ -82,6 +82,42 @@ namespace MotionDesk.Services
                     () => ReadPosition(wallpaper),wallpaper.SetPosition,CheckPositionWritable));
         }
 
+        // COLORREF is 0x00BBGGRR, unlike the UI's RGB hex representation.
+        public static bool ValidNativeColor(uint color) => color <= 0x00FFFFFFu;
+        public static uint PackNativeColor(byte red, byte green, byte blue) =>
+            (uint)(red | (green << 8) | (blue << 16));
+        public static System.Drawing.Color UnpackNativeColor(uint color)
+        {
+            if (!ValidNativeColor(color)) throw new ArgumentOutOfRangeException(nameof(color));
+            return System.Drawing.Color.FromArgb((int)(color & 255), (int)((color >> 8) & 255), (int)((color >> 16) & 255));
+        }
+        private static uint ReadColor(INativeDesktopWallpaper wallpaper)
+        {
+            wallpaper.GetBackgroundColor(out uint color);
+            if (!ValidNativeColor(color)) throw new InvalidOperationException("Unsupported native desktop color.");
+            return color;
+        }
+        public static uint ReadNativeColor()
+        {
+            lock (PositionGate) return WithNativeWallpaper(ReadColor);
+        }
+        internal static uint ChangeNativeColor(uint expected, uint requested, Func<uint> read, Action<uint> write, Action check)
+        {
+            if (!ValidNativeColor(expected) || !ValidNativeColor(requested)) throw new ArgumentOutOfRangeException(nameof(requested));
+            check();
+            if (read() != expected) throw new InvalidOperationException("Native desktop color changed; refresh first.");
+            ShellPreferenceTransaction.Apply(new Dictionary<string,uint> { ["color"] = expected },
+                new Dictionary<string,uint> { ["color"] = requested }, _ => read(), (_, value) => write(value), check);
+            return read();
+        }
+        public static uint ApplyNativeColor(uint expected, uint requested)
+        {
+            if (!ValidNativeColor(expected) || !ValidNativeColor(requested)) throw new ArgumentOutOfRangeException(nameof(requested));
+            lock (PositionGate)
+                return WithNativeWallpaper(wallpaper => ChangeNativeColor(expected,requested,
+                    () => ReadColor(wallpaper),wallpaper.SetBackgroundColor,CheckPositionWritable));
+        }
+
         public static Info Read()
         {
             string? uri = null; long stamp = 0;

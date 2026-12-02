@@ -1708,7 +1708,8 @@ namespace MotionDesk.UI
                 if (settings.Mode == "Desktop")
                 {
                     AddButtonGrid(preview,
-                        (StudioText("Native background position", "Εγγενής τοποθέτηση φόντου"), (_, _) => ShowNativeWallpaperPosition()));
+                        (StudioText("Native background position", "Εγγενής τοποθέτηση φόντου"), (_, _) => ShowNativeWallpaperPosition()),
+                        (StudioText("Native background color", "Εγγενές χρώμα φόντου"), (_, _) => ShowNativeWallpaperColor()));
                 }
             }
 
@@ -2517,6 +2518,75 @@ namespace MotionDesk.UI
             apply.Click += (_,_) => Run(() => Change(positions.SelectedIndex));
             undo.Click += (_,_) => Run(() => Change(original!.Value));
             dialog.Shown += (_,_) => Run(Read);
+            Enable(); dialog.ShowDialog(this);
+        }
+
+        private void ShowNativeWallpaperColor()
+        {
+            using var dialog = new Form { Text = StudioText("Windows background color", "Χρώμα φόντου Windows"),
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(520, 285),
+                MinimumSize = new Size(460, 270), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+            var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12), AutoScroll = true };
+            dialog.Controls.Add(panel);
+            panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(460,0),
+                Text = StudioText("Changes the Windows desktop color visible without an image or around an image that does not fill the screen. Does not switch wallpaper mode or change the image.",
+                    "Αλλάζει το χρώμα της επιφάνειας εργασίας Windows όταν δεν υπάρχει εικόνα ή στα περιθώρια της εικόνας. Δεν αλλάζει λειτουργία φόντου ούτε εικόνα.") });
+            var swatch = new Panel { Width = 100, Height = 38, BorderStyle = BorderStyle.FixedSingle };
+            var refresh = new Button { AutoSize = true, Text = StudioText("Read current","Ανάγνωση") };
+            var choose = new Button { AutoSize = true, Text = StudioText("Choose color","Επιλογή χρώματος") };
+            var apply = new Button { AutoSize = true, Text = StudioText("Apply","Εφαρμογή") };
+            var undo = new Button { AutoSize = true, Text = StudioText("Undo","Επαναφορά") };
+            var actions = new FlowLayoutPanel { AutoSize = true, Width = 460 };
+            actions.Controls.AddRange([refresh,choose,apply,undo]);
+            var status = new Label { AutoSize = true, MaximumSize = new Size(460,0) };
+            panel.Controls.Add(swatch); panel.Controls.Add(actions); panel.Controls.Add(status);
+            uint? observed = null, original = null, candidate = null;
+            bool busy = false;
+            string Hex(uint value)
+            {
+                var c = DesktopWallpaperReader.UnpackNativeColor(value);
+                return $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+            }
+            void Enable()
+            {
+                refresh.Enabled = !busy;
+                choose.Enabled = !busy && observed.HasValue;
+                apply.Enabled = !busy && observed.HasValue && candidate.HasValue && candidate != observed;
+                undo.Enabled = !busy && original.HasValue && observed.HasValue && original != observed;
+            }
+            async Task Run(Func<Task> operation)
+            {
+                busy = true; Enable();
+                try { await operation(); }
+                catch (Exception ex) { observed = null; candidate = null; status.Text = ex.Message; }
+                finally { busy = false; if (!dialog.IsDisposed) Enable(); }
+            }
+            void Display(uint value)
+            {
+                original ??= value; observed = candidate = value;
+                swatch.BackColor = DesktopWallpaperReader.UnpackNativeColor(value);
+                status.Text = StudioText("Verified Windows color: ","Επιβεβαιωμένο χρώμα Windows: ") + Hex(value);
+            }
+            async Task Read() => Display(await Task.Run(DesktopWallpaperReader.ReadNativeColor));
+            async Task Change(uint requested)
+            {
+                uint expected = observed!.Value;
+                Display(await Task.Run(() => DesktopWallpaperReader.ApplyNativeColor(expected,requested)));
+            }
+            choose.Click += (_,_) =>
+            {
+                using var picker = new ColorDialog { FullOpen = true, Color = DesktopWallpaperReader.UnpackNativeColor(candidate ?? observed!.Value) };
+                if (picker.ShowDialog(dialog) != DialogResult.OK) return;
+                candidate = DesktopWallpaperReader.PackNativeColor(picker.Color.R,picker.Color.G,picker.Color.B);
+                swatch.BackColor = picker.Color;
+                status.Text = StudioText("Preview only: ","Προεπισκόπηση: ") + Hex(candidate.Value);
+                Enable();
+            };
+            refresh.Click += async (_,_) => await Run(Read);
+            apply.Click += async (_,_) => await Run(() => Change(candidate!.Value));
+            undo.Click += async (_,_) => await Run(() => Change(original!.Value));
+            dialog.FormClosing += (_,e) => { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+            dialog.Shown += async (_,_) => await Run(Read);
             Enable(); dialog.ShowDialog(this);
         }
 
