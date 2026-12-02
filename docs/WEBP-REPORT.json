@@ -1,0 +1,88 @@
+{
+  "count": 13,
+  "png_bytes": 1275773,
+  "webp_bytes": 571382,
+  "source_commit": "0655d1b5508fefa9455a3fc6088d09e9b751186a",
+  "pixel_comparison": "exact RGBA equality",
+  "legacy_png_retained": true,
+  "files": [
+    {
+      "source": "docs/product-snapshots/page-About.png",
+      "webp": "docs/product-snapshots/page-About.webp",
+      "png_bytes": 68226,
+      "webp_bytes": 31816
+    },
+    {
+      "source": "docs/product-snapshots/page-Automation.png",
+      "webp": "docs/product-snapshots/page-Automation.webp",
+      "png_bytes": 65864,
+      "webp_bytes": 31316
+    },
+    {
+      "source": "docs/product-snapshots/page-Dashboard.png",
+      "webp": "docs/product-snapshots/page-Dashboard.webp",
+      "png_bytes": 66885,
+      "webp_bytes": 28470
+    },
+    {
+      "source": "docs/product-snapshots/page-DeskContainers.png",
+      "webp": "docs/product-snapshots/page-DeskContainers.webp",
+      "png_bytes": 60224,
+      "webp_bytes": 29744
+    },
+    {
+      "source": "docs/product-snapshots/page-DeskMusicVisualizer.png",
+      "webp": "docs/product-snapshots/page-DeskMusicVisualizer.webp",
+      "png_bytes": 54589,
+      "webp_bytes": 23006
+    },
+    {
+      "source": "docs/product-snapshots/page-DeskStrip.png",
+      "webp": "docs/product-snapshots/page-DeskStrip.webp",
+      "png_bytes": 56867,
+      "webp_bytes": 25300
+    },
+    {
+      "source": "docs/product-snapshots/page-DeskZones.png",
+      "webp": "docs/product-snapshots/page-DeskZones.webp",
+      "png_bytes": 61720,
+      "webp_bytes": 27378
+    },
+    {
+      "source": "docs/product-snapshots/page-Performance.png",
+      "webp": "docs/product-snapshots/page-Performance.webp",
+      "png_bytes": 39428,
+      "webp_bytes": 16168
+    },
+    {
+      "source": "docs/product-snapshots/page-Personalization.png",
+      "webp": "docs/product-snapshots/page-Personalization.webp",
+      "png_bytes": 75692,
+      "webp_bytes": 35250
+    },
+    {
+      "source": "docs/product-snapshots/page-Settings.png",
+      "webp": "docs/product-snapshots/page-Settings.webp",
+      "png_bytes": 56626,
+      "webp_bytes": 26216
+    },
+    {
+      "source": "docs/product-snapshots/page-Theme.png",
+      "webp": "docs/product-snapshots/page-Theme.webp",
+      "png_bytes": 68921,
+      "webp_bytes": 34270
+    },
+    {
+      "source": "docs/product-snapshots/page-Wallpaper.png",
+      "webp": "docs/product-snapshots/page-Wallpaper.webp",
+      "png_bytes": 536161,
+      "webp_bytes": 232876
+    },
+    {
+      "source": "docs/product-snapshots/page-Widgets.png",
+      "webp": "docs/product-snapshots/page-Widgets.webp",
+      "png_bytes": 64570,
+      "webp_bytes": 29572
+    }
+  ]
+}

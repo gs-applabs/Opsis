@@ -20,8 +20,8 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/page-Wallpaper.png" alt="Wallpapers / Φόντα" width="100%"/></a><br/><sub>Wallpapers / Φόντα</sub></td>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/page-Personalization.png" alt="Personalization / Εξατομίκευση" width="100%"/></a><br/><sub>Personalization / Εξατομίκευση</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/page-Wallpaper.webp" alt="Wallpapers / Φόντα" width="100%"/></a><br/><sub>Wallpapers / Φόντα</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/page-Personalization.webp" alt="Personalization / Εξατομίκευση" width="100%"/></a><br/><sub>Personalization / Εξατομίκευση</sub></td>
 </tr>
 </table>
 
