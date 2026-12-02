@@ -2033,28 +2033,45 @@ try
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
     var imageSkinRoot = Path.Combine(folder,"rain-image-fixture");
     Directory.CreateDirectory(imageSkinRoot);
+    // PNG is only a legacy input fixture, never a saved widget asset.
     var pngPath = Path.Combine(imageSkinRoot,"sample.png");
     using (var png = new System.Drawing.Bitmap(24,16))
     {
-        png.SetPixel(0,0,System.Drawing.Color.Red);
+        using var g = System.Drawing.Graphics.FromImage(png);
+        g.Clear(System.Drawing.Color.Red);
         png.Save(pngPath,System.Drawing.Imaging.ImageFormat.Png);
     }
+    var oldPng = File.ReadAllBytes(pngPath);
     var imageIni = Path.Combine(imageSkinRoot,"Image Skin.ini");
     File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=sample.png\nPreserveAspectRatio=1");
     var imagePreview = OpsisRainmeterSkinImporter.PreviewFile(imageIni);
     var embeddedImage = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(imagePreview));
     File.Delete(pngPath);
-    using (var decoded = OpsisWidgetDesigner.DecodeWidgetPng(embeddedImage.PngBase64!))
-        Check(decoded.Width == 24 && decoded.Height == 16 && decoded.GetPixel(0,0).R == 255, "Rainmeter Image embeds reviewed PNG independently of source");
-    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=../sample.png");
+    using (var decoded = OpsisWidgetDesigner.DecodeWidgetWebp(embeddedImage.WebpBase64!))
+        Check(decoded.Width == 24 && decoded.Height == 16 && decoded.GetPixel(0,0).R >= 240, "Rainmeter legacy PNG normalized to reviewed WebP independently of source");
+    var webpBytes = Convert.FromBase64String(embeddedImage.WebpBase64!);
+    Check(webpBytes.AsSpan(0,4).SequenceEqual("RIFF"u8) && webpBytes.AsSpan(8,4).SequenceEqual("WEBP"u8) &&
+        !System.Text.Json.JsonSerializer.Serialize(embeddedImage).Contains("PngBase64"),"Widget persisted format is WebP only");
+    File.WriteAllBytes(Path.Combine(imageSkinRoot,"sample.webp"),webpBytes);
+    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=sample.webp\nPreserveAspectRatio=1");
+    Check(OpsisRainmeterSkinImporter.PreviewFile(imageIni).WebpBase64 == embeddedImage.WebpBase64,"Native WebP imported byte for byte within quota");
+    var legacyJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {Name="Legacy PNG fixture",Binding="Text",PngBase64=Convert.ToBase64String(oldPng)});
+    Check(OpsisWidgetDesigner.ParsePortable(legacyJson).WebpBase64 != null,"Legacy PNG layout normalized on read");
+    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=../sample.webp");
     bool imageTraversalRefused = false;
     try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { imageTraversalRefused = true; }
     Check(imageTraversalRefused,"Rainmeter Image refuses parent path");
-    var imageBytes = Convert.FromBase64String(embeddedImage.PngBase64!);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(imageBytes.AsSpan(16,4), 50000);
-    bool oversizedImageRefused = false;
-    try { using var badImage = OpsisWidgetDesigner.DecodeWidgetPng(Convert.ToBase64String(imageBytes)); } catch (InvalidDataException) { oversizedImageRefused = true; }
-    Check(oversizedImageRefused,"Widget PNG oversized header refused before decode");
+    bool wrongFormatRefused = false;
+    try { using var badImage = OpsisWidgetDesigner.DecodeWidgetWebp(Convert.ToBase64String(oldPng)); } catch (InvalidDataException) { wrongFormatRefused = true; }
+    Check(wrongFormatRefused,"Widget WebP refuses disguised PNG");
+    using (var wide = new SkiaSharp.SKBitmap(1201,1))
+    using (var wideImage = SkiaSharp.SKImage.FromBitmap(wide))
+    using (var wideEncoded = wideImage.Encode(SkiaSharp.SKEncodedImageFormat.Webp,100))
+    {
+        bool oversizedImageRefused = false;
+        try { using var badImage = OpsisWidgetDesigner.DecodeWidgetWebp(Convert.ToBase64String(wideEncoded.ToArray())); } catch (InvalidDataException) { oversizedImageRefused = true; }
+        Check(oversizedImageRefused,"Widget WebP oversized dimensions refused");
+    }
     var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
     var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
     Check(shapeLayout.Shapes is { Length: 2 } && shapeLayout.Shapes[0].Fill == "#800A141E" &&

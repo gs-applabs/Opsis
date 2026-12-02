@@ -30,7 +30,8 @@ public static class OpsisWidgetDesigner
         public bool BarFlip { get; set; }
         public string? HistogramStart { get; set; }
         public ShapeSpec[]? Shapes { get; set; }
-        public string? PngBase64 { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? WebpBase64 { get; set; }
         public string AccentHex { get; set; } = "#00D2FF";
         public int FontSize { get; set; } = 30;
         public int Width { get; set; } = 330;
@@ -133,6 +134,19 @@ public static class OpsisWidgetDesigner
         if (doc.RootElement.TryGetProperty("Shapes", out var shapes) && shapes.ValueKind == JsonValueKind.Array)
             foreach (var shape in shapes.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(shape);
         var layout = doc.RootElement.Deserialize<Layout>() ?? throw new InvalidDataException("Invalid widget layout.");
+        // Read-only compatibility with the earlier development PNG layout; all
+        // subsequent exports/saves serialize only the normalized WebP field.
+        if (doc.RootElement.TryGetProperty("PngBase64", out var legacy) && legacy.ValueKind != JsonValueKind.Null)
+        {
+            if (layout.WebpBase64 != null || legacy.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("Conflicting legacy widget image.");
+            string value = legacy.GetString()!;
+            if (value.Length > 21848) throw new InvalidDataException("Legacy widget image exceeds quota.");
+            byte[] input;
+            try { input = Convert.FromBase64String(value); }
+            catch (FormatException ex) { throw new InvalidDataException("Invalid legacy widget image.",ex); }
+            layout.WebpBase64 = EncodeWidgetWebp(input, ".png");
+        }
         Validate(layout);
         return layout;
     }
@@ -171,39 +185,46 @@ public static class OpsisWidgetDesigner
             s.X <= layout.Width - s.Width && s.Y <= layout.Height - s.Height &&
             ShapeColor(s.Fill) && ShapeColor(s.Stroke) && s.StrokeWidth is >= 0 and <= 20));
 
-    // A small self-contained PNG only. Inspect dimensions before GDI+ decoding;
-    // no file path is accepted from a portable widget layout.
-    internal static System.Drawing.Bitmap DecodeWidgetPng(string encoded)
+    internal const int WidgetImageSourceLimit = 512 * 1024;
+    internal const int WidgetWebpLimit = 16 * 1024;
+
+    internal static string EncodeWidgetWebp(byte[] bytes, string extension)
     {
-        if (encoded.Length is < 32 or > 21848) throw new InvalidDataException("Widget PNG exceeds 16 KiB quota.");
-        byte[] bytes;
-        try { bytes = Convert.FromBase64String(encoded); }
-        catch (FormatException ex) { throw new InvalidDataException("Invalid widget PNG encoding.", ex); }
-        if (bytes.Length is < 33 or > 16384 ||
-            !bytes.AsSpan(0,8).SequenceEqual(new byte[] {137,80,78,71,13,10,26,10}) ||
-            System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(8,4)) != 13 ||
-            !bytes.AsSpan(12,4).SequenceEqual("IHDR"u8))
-            throw new InvalidDataException("Expected bounded PNG header.");
-        uint width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16,4));
-        uint height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20,4));
-        if (width is < 1 or > 1200 || height is < 1 or > 700) throw new InvalidDataException("Widget PNG dimensions exceed quota.");
-        try
+        if (bytes.Length is < 1 or > WidgetImageSourceLimit)
+            throw new InvalidDataException("Widget image source exceeds 512 KiB quota.");
+        // Same Skia decoder as Wallpaper Packs, with tighter widget bounds.
+        using var bitmap = WallpaperPackImage.Decode(bytes, extension, 1200, 700, 840000);
+        if (extension.Equals(".webp",StringComparison.OrdinalIgnoreCase) && bytes.Length <= WidgetWebpLimit)
+            return Convert.ToBase64String(bytes);
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        foreach (int quality in new[] {100,90,75,60,45})
         {
-            using var stream = new MemoryStream(bytes, writable:false);
-            using var image = System.Drawing.Image.FromStream(stream, false, true);
-            if (image.RawFormat.Guid != System.Drawing.Imaging.ImageFormat.Png.Guid || image.Width != width || image.Height != height)
-                throw new InvalidDataException("Widget PNG header mismatch.");
-            return new System.Drawing.Bitmap(image);
+            using var encoded = image.Encode(SkiaSharp.SKEncodedImageFormat.Webp,quality);
+            if (encoded != null && encoded.Size > 0 && encoded.Size <= WidgetWebpLimit)
+                return Convert.ToBase64String(encoded.ToArray());
         }
-        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
-        { throw new InvalidDataException("Invalid widget PNG.", ex); }
+        throw new InvalidDataException("WebP image exceeds 16 KiB widget quota after encoding.");
     }
 
-    private static bool ValidPng(Layout layout)
+    internal static System.Drawing.Bitmap DecodeWidgetWebp(string encoded)
     {
-        if (layout.PngBase64 == null) return true;
+        if (encoded.Length is < 16 or > 21848)
+            throw new InvalidDataException("Widget WebP exceeds quota.");
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(encoded); }
+        catch (FormatException ex) { throw new InvalidDataException("Invalid widget WebP encoding.",ex); }
+        if (bytes.Length is < 12 or > WidgetWebpLimit ||
+            !bytes.AsSpan(0,4).SequenceEqual("RIFF"u8) || !bytes.AsSpan(8,4).SequenceEqual("WEBP"u8))
+            throw new InvalidDataException("Expected a bounded WebP container.");
+        using var bitmap = WallpaperPackImage.Decode(bytes,".webp",1200,700,840000);
+        return WallpaperPackImage.ToDrawingBitmap(bitmap);
+    }
+
+    private static bool ValidWebp(Layout layout)
+    {
+        if (layout.WebpBase64 == null) return true;
         if (layout.Binding != "Text" || layout.Rows != null || layout.Shapes != null || layout.BarOrientation != null) return false;
-        using var bitmap = DecodeWidgetPng(layout.PngBase64);
+        using var bitmap = DecodeWidgetWebp(layout.WebpBase64);
         return true;
     }
 
@@ -226,7 +247,7 @@ public static class OpsisWidgetDesigner
     {
         if (layout == null) throw new InvalidDataException("Null layout.");
         FileFor(layout.Name);
-        if (!ValidShapes(layout) || !ValidPng(layout) || layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
+        if (!ValidShapes(layout) || !ValidWebp(layout) || layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
             !ValidBar(layout.Binding, layout.BarOrientation, layout.BarFlip) || !ValidHistogram(layout.BarOrientation, layout.HistogramStart) || !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
             layout.Text == null || layout.Text.Length > 250 || layout.AccentHex == null ||
             layout.AccentHex.Length != 7 || layout.AccentHex[0] != '#' ||

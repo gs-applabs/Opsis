@@ -18,7 +18,7 @@ public static class OpsisRainmeterSkinImporter
 {
     public sealed record Preview(string Name, string Binding, string Text, string AccentHex,
         int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null,
-        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null, OpsisWidgetDesigner.ShapeSpec[]? Shapes = null, string? PngBase64 = null);
+        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null, OpsisWidgetDesigner.ShapeSpec[]? Shapes = null, string? WebpBase64 = null);
 
     private static readonly HashSet<string> HeaderSections = new(StringComparer.OrdinalIgnoreCase)
     { "Rainmeter", "Variables", "Metadata" };
@@ -149,7 +149,7 @@ public static class OpsisRainmeterSkinImporter
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
         if (meters.Any(x => x.Value["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase)))
         {
-            if (meters.Length != 1 || sourceDirectory == null) throw new InvalidDataException("Image requires a standalone local INI and sibling PNG.");
+            if (meters.Length != 1 || sourceDirectory == null) throw new InvalidDataException("Image requires a standalone local INI and sibling WebP or legacy PNG.");
             return PreviewImage(sections, meters[0], importedName, sourceDirectory);
         }
         if (meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase)))
@@ -204,21 +204,21 @@ public static class OpsisRainmeterSkinImporter
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Meter", "ImageName", "W", "H", "PreserveAspectRatio" };
         if (HeaderSections.Contains(meter.Key) || opts.Keys.Any(k => !allowed.Contains(k)) ||
             !opts.TryGetValue("ImageName",out var imageName) ||
-            !Regex.IsMatch(imageName, @"\A[A-Za-z0-9_ -]{1,80}\.png\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(imageName, @"\A[A-Za-z0-9_ -]{1,80}\.(?:webp|png)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
             (opts.TryGetValue("PreserveAspectRatio",out var aspect) && aspect != "1"))
-            throw new InvalidDataException("Only a local sibling PNG with preserved aspect ratio is supported.");
+            throw new InvalidDataException("Only a local sibling WebP or legacy PNG with preserved aspect ratio is supported.");
         var file = Path.Combine(directory,imageName);
         for (string? p = file; p != null; p = Path.GetDirectoryName(p))
             if (PackagePaths.IsLink(p)) throw new InvalidDataException("Linked skin images are not supported.");
         using var input = new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
-        var bytes = new byte[16385];
+        var bytes = new byte[OpsisWidgetDesigner.WidgetImageSourceLimit + 1];
         int count = input.ReadAtLeast(bytes,bytes.Length,false);
-        if (count > 16384) throw new InvalidDataException("Skin PNG exceeds 16 KiB quota.");
-        string data = Convert.ToBase64String(bytes,0,count);
-        using var bitmap = OpsisWidgetDesigner.DecodeWidgetPng(data);
+        if (count > OpsisWidgetDesigner.WidgetImageSourceLimit) throw new InvalidDataException("Skin image exceeds source quota.");
+        string data = OpsisWidgetDesigner.EncodeWidgetWebp(bytes.AsSpan(0,count).ToArray(),Path.GetExtension(file));
+        using var bitmap = OpsisWidgetDesigner.DecodeWidgetWebp(data);
         int width = opts.TryGetValue("W",out var w) ? Number(w,bitmap.Width,1,1200) : bitmap.Width;
         int height = opts.TryGetValue("H",out var h) ? Number(h,bitmap.Height,1,700) : bitmap.Height;
-        return new Preview(name,"Text","","#00D2FF",30,Math.Max(190,width),Math.Max(80,height),PngBase64:data);
+        return new Preview(name,"Text","","#00D2FF",30,Math.Max(190,width),Math.Max(80,height),WebpBase64:data);
     }
 
     private static string ShapeColor(string raw)
@@ -434,7 +434,7 @@ public static class OpsisRainmeterSkinImporter
             AccentHex = preview.AccentHex, FontSize = preview.FontSize,
             Width = preview.Width, Height = preview.Height, Rows = preview.Rows?.ToArray(),
             DisplayFormat = preview.DisplayFormat, FontFace = preview.FontFace,
-            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip, HistogramStart = preview.HistogramStart, Shapes = preview.Shapes?.ToArray(), PngBase64 = preview.PngBase64
+            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip, HistogramStart = preview.HistogramStart, Shapes = preview.Shapes?.ToArray(), WebpBase64 = preview.WebpBase64
         };
         OpsisWidgetDesigner.Validate(layout);
         return layout;

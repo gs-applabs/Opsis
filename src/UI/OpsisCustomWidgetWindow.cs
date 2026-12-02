@@ -209,7 +209,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         {
             Orientation = layout.BarOrientation, Flip = layout.BarFlip, HistogramStart = layout.HistogramStart,
             Shapes = layout.Shapes, ShapeWidth = layout.Width, ShapeHeight = layout.Height,
-            SkinImage = layout.PngBase64 == null ? null : OpsisWidgetDesigner.DecodeWidgetPng(layout.PngBase64),
+            SkinImage = layout.WebpBase64 == null ? null : OpsisWidgetDesigner.DecodeWidgetWebp(layout.WebpBase64),
             AutoSize = false,
             Size = new Size(Math.Min(330, Math.Max(160, layout.Width - 40)), Math.Min(115, Math.Max(60, layout.Height - 30))),
             TextAlign = WidgetAlignment(layout.StringAlign),
@@ -222,7 +222,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         Controls.Add(_content);
         void PositionContent()
         {
-            if (layout.Shapes != null || layout.PngBase64 != null) { _content.Bounds = ClientRectangle; return; }
+            if (layout.Shapes != null || layout.WebpBase64 != null) { _content.Bounds = ClientRectangle; return; }
             var (x, y) = OpsisWidgetDesigner.Position(ClientSize.Width, ClientSize.Height,
                 _content.Width, _content.Height, layout.ContentXPercent, layout.ContentYPercent);
             _content.Location = new Point(x, y);

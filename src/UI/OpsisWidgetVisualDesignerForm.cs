@@ -83,10 +83,10 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _element.MouseUp += (_, _) => { _dragging = false; _element.Capture = false; };
         _element.MouseCaptureChanged += (_, _) => _dragging = false;
         _canvas.Controls.Add(_element);
-        if (_layout.PngBase64 != null)
+        if (_layout.WebpBase64 != null)
         {
             _element.Visible = false;
-            var image = OpsisWidgetDesigner.DecodeWidgetPng(_layout.PngBase64);
+            var image = OpsisWidgetDesigner.DecodeWidgetWebp(_layout.WebpBase64);
             _canvas.Paint += (_,e) => OpsisCustomWidgetWindow.PaintWidgetImage(e.Graphics,_canvas.ClientRectangle,image);
             Disposed += (_,_) => image.Dispose();
         }
@@ -120,7 +120,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             _border, Caption("Accent"), _color, _text, Caption("Format"), _format
         })
             row.Controls.Add(control);
-        if (_layout.Shapes != null || _layout.PngBase64 != null)
+        if (_layout.Shapes != null || _layout.WebpBase64 != null)
         {
             foreach (Control control in row.Controls) control.Enabled = false;
             _opacity.Enabled = true;
@@ -253,7 +253,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
 
     private void RefreshPreview()
     {
-        if (_layout.Shapes != null || _layout.PngBase64 != null) { _canvas.Invalidate(); return; }
+        if (_layout.Shapes != null || _layout.WebpBase64 != null) { _canvas.Invalidate(); return; }
         _element.Text = _binding.SelectedItem?.ToString() switch
         {
             "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(_binding.SelectedItem!.ToString()!, SelectedFormat, new DateTime(2026, 11, 24, 12, 34, 56)),
@@ -296,7 +296,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _layout.FontSize = (int)_fontSize.Value;
         _layout.OpacityPercent = (int)_opacity.Value;
         _layout.Binding = _binding.SelectedItem?.ToString() ?? "Clock";
-        if (_layout.Binding != "Text") { _layout.Shapes = null; _layout.PngBase64 = null; }
+        if (_layout.Binding != "Text") { _layout.Shapes = null; _layout.WebpBase64 = null; }
         _layout.DisplayFormat = SelectedFormat;
         if (_layout.Binding is not ("CPU" or "RAM")) { _layout.BarOrientation = null; _layout.BarFlip = false; _layout.HistogramStart = null; }
         _layout.AccentHex = _color.Text.Trim();
