@@ -113,6 +113,8 @@ namespace MotionDesk.Services
                 if (s.AccentColorArgb != 0)
                     c.Appearance.FrameColor = $"#{s.AccentColorArgb & 0xFFFFFF:X6}";
                 c.Extra["opsisShowItemLabels"] = JsonSerializer.SerializeToElement(s.ShowLabels);
+                if (double.IsFinite(s.WindowOpacity) && s.WindowOpacity < 1)
+                    c.Extra[MotionDesk.Containers.ContainerWindow.BackgroundOpacityKey] = JsonSerializer.SerializeToElement((int)Math.Round(Math.Clamp(s.WindowOpacity, .2, 1) * 100));
                 // Preserve original data for settings that do not have a safe
                 // exact native equivalent; do not activate automatic moves.
                 c.Extra["opsisLegacySettings"] = JsonSerializer.SerializeToElement(new
