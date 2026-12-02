@@ -26,6 +26,7 @@ try
         string viewFolder = Path.Combine(root, "native-explorer-view");
         Directory.CreateDirectory(viewFolder);
         File.WriteAllText(Path.Combine(viewFolder, "fixture.txt"), "view fixture");
+        File.WriteAllText(Path.Combine(viewFolder, "second.txt"), "second selection fixture");
         var launch = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
         launch.ArgumentList.Add(viewFolder);
         using var launchRequest = System.Diagnostics.Process.Start(launch);
@@ -77,6 +78,31 @@ try
             if (actual != initiallySelected) ExplorerSessionStore.SetNativeSelection(viewFolder,itemName,initiallySelected,actual);
         }
         Check(ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(itemName,StringComparer.OrdinalIgnoreCase) == initiallySelected,"Actual native Explorer selection restored");
+        var beforePair = ExplorerSessionStore.ReadNativeSelection(viewFolder);
+        void SetFixtureSelection(string name, bool requested)
+        {
+            bool current = ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(name,StringComparer.OrdinalIgnoreCase);
+            if (current != requested) ExplorerSessionStore.SetNativeSelection(viewFolder,name,requested,current);
+        }
+        try
+        {
+            SetFixtureSelection("fixture.txt",true);
+            SetFixtureSelection("second.txt",true);
+            var pair = ExplorerSessionStore.ReadNativeSelection(viewFolder);
+            Check(pair.Contains("fixture.txt",StringComparer.OrdinalIgnoreCase) && pair.Contains("second.txt",StringComparer.OrdinalIgnoreCase),
+                "Actual native Explorer additive selection preserves both items");
+            SetFixtureSelection("fixture.txt",false);
+            var remainder = ExplorerSessionStore.ReadNativeSelection(viewFolder);
+            Check(!remainder.Contains("fixture.txt",StringComparer.OrdinalIgnoreCase) && remainder.Contains("second.txt",StringComparer.OrdinalIgnoreCase),
+                "Actual native Explorer deselection preserves other item");
+        }
+        finally
+        {
+            foreach (var name in new[]{"fixture.txt","second.txt"})
+                SetFixtureSelection(name,beforePair.Contains(name,StringComparer.OrdinalIgnoreCase));
+        }
+        Check(ExplorerSessionStore.ReadNativeSelection(viewFolder).SequenceEqual(beforePair,StringComparer.OrdinalIgnoreCase),
+            "Actual native Explorer complete original selection restored");
         // Test actual COM properties on the same unique folder. Keep the original
         // values and fail closed on an unexpected state rather than force a reset.
         void RoundTripDetail(string property, string first, string second)
@@ -130,6 +156,67 @@ try
             if (actual == 4) ExplorerSessionStore.ApplyNativeViewMode(viewFolder, 4, originalView.Value);
             else if (actual != originalView.Value) throw new InvalidOperationException("Native detail test mode changed externally.");
         }
+    }
+    // Independent real HKCU readback, not visual shell certification.
+    if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1" && NativeStartPreferences.IsSupported)
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            throw new InvalidOperationException("Native preference fixture requires disposable CI.");
+        const string advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        const string start = @"Software\Microsoft\Windows\CurrentVersion\Start";
+        const string search = @"Software\Microsoft\Windows\CurrentVersion\Search";
+        int? ReadRaw(string path,string name)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path,false);
+            var raw = key?.GetValue(name,null,Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw == null) return null;
+            if (raw is not int value || key!.GetValueKind(name) != Microsoft.Win32.RegistryValueKind.DWord)
+                throw new InvalidOperationException("Unexpected original preference type: " + name);
+            return value;
+        }
+        var originalStart = NativeStartPreferences.Read();
+        var newStart = new Dictionary<string,int>
+        {
+            ["ShowRecentList"] = originalStart["ShowRecentList"] == 1 ? 0 : 1,
+            ["Start_TrackDocs"] = originalStart["Start_TrackDocs"] == 1 ? 0 : 1
+        };
+        try
+        {
+            NativeStartPreferences.Apply(newStart,originalStart);
+            Check(ReadRaw(start,"ShowRecentList")==newStart["ShowRecentList"] &&
+                ReadRaw(advanced,"Start_TrackDocs")==newStart["Start_TrackDocs"],
+                "Actual native Start recent preferences independent HKCU readback");
+            bool stale = false;
+            try { NativeStartPreferences.Apply(newStart,originalStart); }
+            catch (InvalidOperationException) { stale = true; }
+            Check(stale,"Actual native Start stale snapshot refused");
+        }
+        finally { if (NativeStartPreferences.HasBackup) NativeStartPreferences.Restore(); }
+        Check(ReadRaw(start,"ShowRecentList")==originalStart["ShowRecentList"] &&
+            ReadRaw(advanced,"Start_TrackDocs")==originalStart["Start_TrackDocs"],
+            "Actual native Start exact original values or absence restored");
+        var taskbarKeys = new[] { (advanced,"TaskbarAl"),(advanced,"TaskbarDa"),(advanced,"ShowTaskViewButton"),
+            (search,"SearchboxTaskbarMode"),(advanced,"TaskbarGlomLevel"),(advanced,"MMTaskbarGlomLevel"),
+            (advanced,"TaskbarBadges"),(advanced,"MMTaskbarEnabled"),(advanced,"MMTaskbarMode") };
+        var originalTaskbar = taskbarKeys.ToDictionary(x=>x.Item2,x=>ReadRaw(x.Item1,x.Item2),StringComparer.Ordinal);
+        var taskbarBackup = TaskbarViewProfiles.BackupPath;
+        if (File.Exists(taskbarBackup)) throw new InvalidOperationException("Taskbar CI fixture requires a fresh backup.");
+        var newTaskbar = new Dictionary<string,int>
+        {
+            ["TaskbarBadges"]=originalTaskbar["TaskbarBadges"]==1 ? 0 : 1,
+            ["MMTaskbarEnabled"]=originalTaskbar["MMTaskbarEnabled"]==1 ? 0 : 1,
+            ["MMTaskbarMode"]=originalTaskbar["MMTaskbarMode"]==2 ? 0 : 2
+        };
+        try
+        {
+            TaskbarViewProfiles.ApplyOptions(newTaskbar);
+            Check(newTaskbar.All(p=>ReadRaw(advanced,p.Key)==p.Value),
+                "Actual native Taskbar badge and multi-monitor preferences independent HKCU readback");
+        }
+        finally { if (TaskbarViewProfiles.HasBackup) TaskbarViewProfiles.Restore(); }
+        Check(taskbarKeys.All(p=>ReadRaw(p.Item1,p.Item2)==originalTaskbar[p.Item2]),
+            "Actual native Taskbar exact original values or absence restored");
+        File.Delete(taskbarBackup);
     }
     // Read-only validation / overwrite protection.
     Check(!AppearancePresets.List().Any(), "fresh preset store empty");

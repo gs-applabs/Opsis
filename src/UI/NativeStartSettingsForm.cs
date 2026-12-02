@@ -81,6 +81,7 @@ internal sealed class NativeStartSettingsForm : Form
         if (!NativeStartPreferences.IsSupported) return;
         _apply.Enabled = false;
         _observed = null;
+        _restore.Enabled = false;
         var values = NativeStartPreferences.Read();
         _observed = values;
         foreach (var pair in _options) pair.Value.SelectedIndex = values[pair.Key] is int value ? value + 1 : 0;

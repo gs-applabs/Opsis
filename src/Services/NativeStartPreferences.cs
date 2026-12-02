@@ -79,11 +79,7 @@ public static class NativeStartPreferences
 
     private static void ApplyChanges(Dictionary<string, int?> before, Dictionary<string, int?> changes)
     {
-        ApplyVerifiedChanges(before, changes, ReadValue, Write, () =>
-        {
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-                throw new InvalidOperationException("Windows compatibility review required.");
-        });
+        ApplyVerifiedChanges(before, changes, ReadValue, Write, CheckWritable);
     }
 
     // Shared verified transaction for apply and restore. Injectable I/O permits
