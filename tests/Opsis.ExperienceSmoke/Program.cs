@@ -2048,10 +2048,10 @@ try
     File.Delete(pngPath);
     using (var decoded = OpsisWidgetDesigner.DecodeWidgetWebp(embeddedImage.WebpBase64!))
         Check(decoded.Width == 24 && decoded.Height == 16 && decoded.GetPixel(0,0).R >= 240, "Rainmeter legacy PNG normalized to reviewed WebP independently of source");
-    var webpBytes = Convert.FromBase64String(embeddedImage.WebpBase64!);
-    Check(webpBytes.AsSpan(0,4).SequenceEqual("RIFF"u8) && webpBytes.AsSpan(8,4).SequenceEqual("WEBP"u8) &&
+    var widgetImageWebpBytes = Convert.FromBase64String(embeddedImage.WebpBase64!);
+    Check(widgetImageWebpBytes.AsSpan(0,4).SequenceEqual("RIFF"u8) && widgetImageWebpBytes.AsSpan(8,4).SequenceEqual("WEBP"u8) &&
         !System.Text.Json.JsonSerializer.Serialize(embeddedImage).Contains("PngBase64"),"Widget persisted format is WebP only");
-    File.WriteAllBytes(Path.Combine(imageSkinRoot,"sample.webp"),webpBytes);
+    File.WriteAllBytes(Path.Combine(imageSkinRoot,"sample.webp"),widgetImageWebpBytes);
     File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=sample.webp\nPreserveAspectRatio=1");
     Check(OpsisRainmeterSkinImporter.PreviewFile(imageIni).WebpBase64 == embeddedImage.WebpBase64,"Native WebP imported byte for byte within quota");
     var legacyJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {Name="Legacy PNG fixture",Binding="Text",PngBase64=Convert.ToBase64String(oldPng)});
@@ -2070,6 +2070,24 @@ try
         bool oversizedImageRefused = false;
         try { using var badImage = OpsisWidgetDesigner.DecodeWidgetWebp(Convert.ToBase64String(wideEncoded.ToArray())); } catch (InvalidDataException) { oversizedImageRefused = true; }
         Check(oversizedImageRefused,"Widget WebP oversized dimensions refused");
+    }
+    {
+        // Test the shared direct BGRA copy with translucent and fully transparent pixels.
+        using var widgetAlphaSource = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(2, 1, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul));
+        widgetAlphaSource.SetPixel(0, 0, new SkiaSharp.SKColor(200, 80, 40, 128));
+        widgetAlphaSource.SetPixel(1, 0, SkiaSharp.SKColors.Transparent);
+        using var widgetAlphaBitmap = WallpaperPackImage.ToDrawingBitmap(widgetAlphaSource);
+        var widgetAlphaPixel = widgetAlphaBitmap.GetPixel(0, 0);
+        Check(widgetAlphaPixel.A == 128 && Math.Abs(widgetAlphaPixel.R - 200) <= 2 &&
+            Math.Abs(widgetAlphaPixel.G - 80) <= 2 && Math.Abs(widgetAlphaPixel.B - 40) <= 2 &&
+            widgetAlphaBitmap.GetPixel(1, 0).A == 0, "Direct BGRA transfer preserves premultiplied transparency and color");
+        var widgetConflictJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
+            Name = "Conflicting image fixture", Binding = "Text", WebpBase64 = embeddedImage.WebpBase64,
+            PngBase64 = Convert.ToBase64String(oldPng)
+        });
+        bool widgetConflictRefused = false;
+        try { OpsisWidgetDesigner.ParsePortable(widgetConflictJson); } catch (InvalidDataException) { widgetConflictRefused = true; }
+        Check(widgetConflictRefused, "Widget rejects simultaneous legacy PNG and WebP payloads");
     }
     var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
     var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
