@@ -162,6 +162,51 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
     return;
 }
 
+// Separate VM-only actual installation phase fixture. Never invoked by the
+// release installer. A real user-data archive and journal precede staging.
+if (args.Length == 5 && args[0] == "--legacy-vm-stage")
+{
+    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+        Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+        !string.Equals(Path.GetFullPath(args[1]), Path.GetFullPath(Path.Combine(runner, "Opsis-protected-2461")),
+            StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Disposable registered VM fixture only.");
+    string transaction = Path.GetFullPath(args[4]);
+    if (!string.Equals(Path.GetDirectoryName(transaction), Path.GetFullPath(runner), StringComparison.OrdinalIgnoreCase) ||
+        Directory.Exists(transaction))
+        throw new InvalidOperationException("VM transaction must be a fresh runner directory.");
+    var registered = OpsisRecoveryHub.VerifyRegisteredUpgrade(args[1], "2.4.6.1");
+    var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Opsis");
+    var legacy = Path.Combine(data, "deskcontainers");
+    Directory.CreateDirectory(legacy);
+    var source = Path.Combine(legacy, "vm_upgrade_config.json");
+    if (File.Exists(source) || File.Exists(Path.Combine(data, "containers-native.json")))
+        throw new InvalidOperationException("VM user fixture must not have a prior native layout.");
+    var reference = Path.Combine(data, "vm-upgrade-reference.txt");
+    File.WriteAllText(reference, "legacy user reference");
+    File.WriteAllText(source, JsonSerializer.Serialize(new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "VM Legacy Container", X = 100, Y = 100, Width = 400, Height = 300,
+        IconPx = 56, ShowLabels = false, WindowOpacity = .7, Paths = [reference, "::spacer::vm"]
+    }));
+    var personal = Path.Combine(registered.Directory, "containers", "vm-personal.txt");
+    File.WriteAllText(personal, "preserve unowned installed file");
+    var archive = OpsisRecoveryHub.CreateUserUpgradeArchive();
+    var digest = OpsisRecoveryHub.VerifyCurrentUserRetirementArchive(archive);
+    OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(registered.Directory, registered.Version,
+        args[2], args[3], archive, transaction);
+    var state = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"));
+    if (state?.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.ArchiveManifestSha256 != digest)
+        throw new InvalidOperationException("No durable retirement intent.");
+    File.WriteAllText(Path.Combine(transaction, "vm-fixture.json"), JsonSerializer.Serialize(new
+    {
+        archive, source, reference, personal,
+        sourceSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source)))
+    }));
+    Console.WriteLine("PASS VM-only actual install phase staged; original user data and old files retained for recovery");
+    return;
+}
+
 var folder = Path.Combine(Path.GetTempPath(), "opsis-experience-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(folder);
 Environment.SetEnvironmentVariable("OPSIS_APPDATA", folder);
