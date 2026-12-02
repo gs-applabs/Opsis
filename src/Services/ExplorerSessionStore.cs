@@ -290,6 +290,88 @@ public static class ExplorerSessionStore
             }, check));
     }
 
+    // Only direct, existing, local file/folder children; no verbs, rename,
+    // execute, deletion, or modification of other items in the selection.
+    internal static bool ValidNativeChildName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 255 && name != "." && name != ".." &&
+        name == name.Trim() && !name.EndsWith('.') && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        !name.Any(char.IsControl);
+
+    private static string[] ReadNativeSelectionCore(object document, string folder, Action checkTarget)
+    {
+        checkTarget();
+        object? items = null;
+        var result = new List<string>();
+        try
+        {
+            items = ((dynamic)document).SelectedItems();
+            if (items == null) throw new InvalidOperationException("Native selection unavailable.");
+            int count = (int)((dynamic)items).Count;
+            if (count < 0 || count > 256) throw new InvalidOperationException("Selection exceeds 256-item review limit.");
+            string parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            for (int i = 0; i < count; i++)
+            {
+                object? item = null;
+                try
+                {
+                    item = ((dynamic)items).Item(i);
+                    if (item == null) throw new InvalidOperationException("Native selection changed during read.");
+                    string path = (string)((dynamic)item).Path;
+                    if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), parent, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Selection contains a non-local or virtual item.");
+                    string name = Path.GetFileName(path);
+                    if (!ValidNativeChildName(name)) throw new InvalidOperationException("Unsupported selected item name.");
+                    result.Add(name);
+                }
+                finally { Release(item); }
+            }
+            checkTarget();
+            return result.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x,StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        finally { Release(items); }
+    }
+
+    public static string[] ReadNativeSelection(string folder) =>
+        NativeViewOperation(folder, (document, checkTarget, check) => ReadNativeSelectionCore(document, folder, checkTarget));
+
+    public static string[] SetNativeSelection(string folder, string childName, bool selected, bool expectedSelected)
+    {
+        if (!ValidNativeChildName(childName)) throw new ArgumentException("Choose a direct local child name.", nameof(childName));
+        if (!IsLocalFolderPath(folder)) throw new ArgumentException("Choose a local folder.", nameof(folder));
+        string path = Path.Combine(Path.GetFullPath(folder), childName);
+        if (!PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(path)!, path))
+            throw new InvalidOperationException("Child is missing or linked.");
+        return NativeViewOperation(folder, (document, checkTarget, check) =>
+        {
+            object? shellFolder = null, item = null;
+            try
+            {
+                var before = ReadNativeSelectionCore(document, folder, checkTarget);
+                if (before.Contains(childName,StringComparer.OrdinalIgnoreCase) != expectedSelected)
+                    throw new InvalidOperationException("Native selection changed; read it again before applying.");
+                if (selected == expectedSelected) return before;
+                shellFolder = ((dynamic)document).Folder;
+                if (shellFolder == null) throw new InvalidOperationException("Native folder unavailable.");
+                item = ((dynamic)shellFolder).ParseName(childName);
+                if (item == null || !string.Equals(Path.GetFullPath((string)((dynamic)item).Path),path,StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Native item did not match the requested local child.");
+                check();
+                if (!PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(path)!, path) ||
+                    !before.SequenceEqual(ReadNativeSelectionCore(document,folder,checkTarget),StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Selection or child changed before applying.");
+                // SVSI_SELECT + ENSUREVISIBLE, or SVSI_DESELECT; never deselect others.
+                ((dynamic)document).SelectItem((dynamic)item, selected ? 9 : 0);
+                var actual = ReadNativeSelectionCore(document,folder,checkTarget);
+                var expected = (selected ? before.Append(childName) : before.Where(n => !string.Equals(n,childName,StringComparison.OrdinalIgnoreCase)))
+                    .OrderBy(n => n,StringComparer.OrdinalIgnoreCase);
+                if (!actual.SequenceEqual(expected,StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Native selection readback differs; refresh before retrying.");
+                return actual;
+            }
+            finally { Release(item); Release(shellFolder); }
+        });
+    }
+
     private static T NativeViewOperation<T>(string folder, Func<object,Action,Action,T> operation)
     {
         if (!IsLocalFolderPath(folder) || !Directory.Exists(folder) ||

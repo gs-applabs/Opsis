@@ -80,6 +80,9 @@ public sealed class OpsisExplorerStudioForm : Form
         var liveView = new Button { AutoSize = true, Text = "Live native folder view / Εγγενής προβολή φακέλου" };
         liveView.Click += (_, _) => ShowLiveView();
         options.Controls.Add(liveView);
+        var nativeSelection = new Button { AutoSize = true, Text = "Native Explorer selection / Επιλογή αρχείων" };
+        nativeSelection.Click += (_, _) => ShowNativeSelection();
+        options.Controls.Add(nativeSelection);
         var session = new Button { Text = "Explorer session / Συνεδρία φακέλων", AutoSize = true };
         session.Click += (_, _) =>
         {
@@ -281,6 +284,71 @@ public sealed class OpsisExplorerStudioForm : Form
         };
         LoadValues();
     }
+    private void ShowNativeSelection()
+    {
+        using var dialog = new Form { Text = "Native Explorer selection / Επιλογή αρχείων", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(640, 430), MinimumSize = new Size(520, 360), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
+        dialog.Controls.Add(panel);
+        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(570,0), Text = "Read and change selection in one actual open local Explorer folder. Enter a direct filename or folder name. No files are opened, renamed or deleted." });
+        var folders = new ComboBox { Width = 560, DropDownStyle = ComboBoxStyle.DropDownList };
+        var name = new TextBox { Width = 420, MaxLength = 255 };
+        var list = new ListBox { Width = 560, Height = 145, HorizontalScrollbar = true };
+        var refresh = new Button { Text = "Refresh folders", AutoSize = true };
+        var read = new Button { Text = "Read selection", AutoSize = true };
+        var select = new Button { Text = "Select item", AutoSize = true };
+        var deselect = new Button { Text = "Deselect item", AutoSize = true };
+        var status = new Label { AutoSize = true, MaximumSize = new Size(570,0) };
+        panel.Controls.Add(folders); panel.Controls.Add(name); panel.Controls.Add(list);
+        var actions = new FlowLayoutPanel { AutoSize = true, Width = 570, WrapContents = true };
+        actions.Controls.AddRange([refresh, read, select, deselect]); panel.Controls.Add(actions); panel.Controls.Add(status);
+        bool busy = false; string[]? observed = null;
+        void Enable()
+        {
+            folders.Enabled = name.Enabled = list.Enabled = refresh.Enabled = !busy;
+            read.Enabled = !busy && folders.SelectedItem is string;
+            bool valid = !busy && observed != null && ExplorerSessionStore.ValidNativeChildName(name.Text);
+            bool already = observed?.Contains(name.Text,StringComparer.OrdinalIgnoreCase) == true;
+            select.Enabled = valid && !already;
+            deselect.Enabled = valid && already;
+        }
+        void ShowItems(string[] items)
+        {
+            observed = items; list.Items.Clear(); list.Items.AddRange(items.Cast<object>().ToArray());
+            status.Text = "Verified selected items: " + items.Length;
+        }
+        async Task Run(Func<Task> action)
+        {
+            busy = true; Enable();
+            try { await action(); }
+            catch (Exception ex) { observed = null; status.Text = ex.Message + " Refresh before retrying."; }
+            finally { busy = false; Enable(); }
+        }
+        async Task RefreshFolders()
+        {
+            var paths = await Task.Run(ExplorerSessionStore.Capture);
+            observed = null; list.Items.Clear(); folders.Items.Clear(); folders.Items.AddRange(paths.Cast<object>().ToArray());
+            if (paths.Length > 0) folders.SelectedIndex = 0;
+            status.Text = paths.Length == 0 ? "No local Explorer folders detected." : "Choose a folder and read selection.";
+        }
+        async Task Change(bool selected)
+        {
+            string folder = (string)folders.SelectedItem!, child = name.Text;
+            bool expected = observed!.Contains(child,StringComparer.OrdinalIgnoreCase);
+            ShowItems(await Task.Run(() => ExplorerSessionStore.SetNativeSelection(folder,child,selected,expected)));
+        }
+        folders.SelectedIndexChanged += (_,_) => { observed = null; list.Items.Clear(); Enable(); };
+        name.TextChanged += (_,_) => Enable();
+        list.SelectedIndexChanged += (_,_) => { if (list.SelectedItem is string item) name.Text = item; };
+        refresh.Click += async (_,_) => await Run(RefreshFolders);
+        read.Click += async (_,_) => await Run(async () => { string folder = (string)folders.SelectedItem!; ShowItems(await Task.Run(() => ExplorerSessionStore.ReadNativeSelection(folder))); });
+        select.Click += async (_,_) => await Run(() => Change(true));
+        deselect.Click += async (_,_) => await Run(() => Change(false));
+        dialog.FormClosing += (_,e) => { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+        dialog.Shown += async (_,_) => await Run(RefreshFolders);
+        Enable(); dialog.ShowDialog(this);
+    }
+
     private void ShowLiveView()
     {
         using var dialog = new Form { Text = "Native Explorer folder view", StartPosition = FormStartPosition.CenterParent,

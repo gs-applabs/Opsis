@@ -58,6 +58,25 @@ try
         }
         Check(changed && ExplorerSessionStore.ReadNativeViewMode(viewFolder) == originalView.Value, "Actual native Explorer original mode restored");
 
+        // Native selection is independent of the advanced view properties below.
+        string itemName = "fixture.txt";
+        bool initiallySelected = ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(itemName,StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var afterSelection = ExplorerSessionStore.SetNativeSelection(viewFolder,itemName,!initiallySelected,initiallySelected);
+            Check(afterSelection.Contains(itemName,StringComparer.OrdinalIgnoreCase) != initiallySelected,"Actual native Explorer selection changed");
+            Check(ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(itemName,StringComparer.OrdinalIgnoreCase) != initiallySelected,"Actual native Explorer selection independent readback");
+            bool selectionConflict = false;
+            try { ExplorerSessionStore.SetNativeSelection(viewFolder,itemName,!initiallySelected,initiallySelected); }
+            catch (InvalidOperationException) { selectionConflict = true; }
+            Check(selectionConflict,"Actual native Explorer stale selection refused");
+        }
+        finally
+        {
+            bool actual = ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(itemName,StringComparer.OrdinalIgnoreCase);
+            if (actual != initiallySelected) ExplorerSessionStore.SetNativeSelection(viewFolder,itemName,initiallySelected,actual);
+        }
+        Check(ExplorerSessionStore.ReadNativeSelection(viewFolder).Contains(itemName,StringComparer.OrdinalIgnoreCase) == initiallySelected,"Actual native Explorer selection restored");
         // Test actual COM properties on the same unique folder. Keep the original
         // values and fail closed on an unexpected state rather than force a reset.
         void RoundTripDetail(string property, string first, string second)

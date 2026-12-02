@@ -1967,6 +1967,10 @@ try
         try { ExplorerSessionStore.ChangeNativeDetail("GroupBy","System.Size","System.DateModified",ReadDetailFixture,WriteDetailFixture,()=>{}); } catch (InvalidOperationException) { nativeDetailConflict=true; }
         Check(nativeDetailConflict && detailWrites==2,"Native Explorer detail stale edit refused");
     }
+    Check(ExplorerSessionStore.ValidNativeChildName("fixture.txt") && ExplorerSessionStore.ValidNativeChildName("My Folder") &&
+        !ExplorerSessionStore.ValidNativeChildName("..") && !ExplorerSessionStore.ValidNativeChildName(@"folder\file.txt") &&
+        !ExplorerSessionStore.ValidNativeChildName("file.txt:stream") && !ExplorerSessionStore.ValidNativeChildName("file."),
+        "Native Explorer selection accepts only direct child names");
     ExplorerSessionStore.Save(new[] { localFolder });
     Check(ExplorerSessionStore.Read().SequenceEqual(new[] { localFolder }, StringComparer.OrdinalIgnoreCase),
         "Explorer folder session roundtrip without launching Explorer");
