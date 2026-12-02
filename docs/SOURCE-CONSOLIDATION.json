@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03: verify seasonal renderer/preview and exhaustive UI matrix; inspect festive screenshots and reconcile exact original assets/visual design; tray seasonal style only if separately approved, preserve original/custom tray. Installer: complete full payload ownership evidence, original-user transaction coordinator and quiescence, actual replacement and rollback interruption tests. Keep legacy refusal until E2E proof, reconcile cumulative branch. Retain U03–U06.",
+    "required_next": "U03: verify revised Christmas Spectrum rendering and UI matrix; inspect festive screenshots; continue installer full payload ownership, original-user coordinator, quiescence, actual replacement and rollback interruption tests. Keep legacy refusal until E2E proof, reconcile cumulative branch. Retain U03–U06.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -158,7 +158,7 @@
         "existing": "Existing Opsis.UI/Glass/appearance",
         "remaining": "Recover RC3 16 findings; audit theme switch beside search, button captions centered, workspace width, sidebar rendering, gallery/receipt, dropdown, splash/notes, installer artwork; no claims of missing exact control until current UI inspected.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Seasonal logo regression confirmed on candidate; new common renderer and controls restored, 205 baseline + 23 additive settings = 228 current. Real UI preview checks and screenshots in existing exhaustive audit 46821461176, experience 46821270640; pending. Original graphics not recovered; vector candidate, no tray/EXE changes."
+        "latest_source_changes": "Prior full Windows UI and installer matrices PASS. Christmas revision per user: actual recovered blue glass Spectrum image with red Santa hat, no canonical ICO underneath, December 1 through January 6, embedded once; calendar and actual UI preview test revised. Latest CI 46822115905/46822115876 pending; visual approval remains."
       },
       {
         "id": "G14",
@@ -210,7 +210,7 @@
         "existing": "R4 intro 9 rendered variants, R5 scripts in PR22",
         "remaining": "Recover exact R5/R6, correct logo on Christmas Spectrum, seasonal loops, approved Water Ripples/Steel Oval Rails; installer playback and audio; no unapproved replacements.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Seasonal logo regression confirmed on candidate; new common renderer and controls restored, 205 baseline + 23 additive settings = 228 current. Real UI preview checks and screenshots in existing exhaustive audit 46821461176, experience 46821270640; pending. Original graphics not recovered; vector candidate, no tray/EXE changes."
+        "latest_source_changes": "Prior full Windows UI and installer matrices PASS. Christmas revision per user: actual recovered blue glass Spectrum image with red Santa hat, no canonical ICO underneath, December 1 through January 6, embedded once; calendar and actual UI preview test revised. Latest CI 46822115905/46822115876 pending; visual approval remains."
       },
       {
         "id": "G22",
@@ -227,24 +227,24 @@
       }
     ],
     "latest_pass": {
-      "id": "U03 seasonal branding regression restoration and cumulative Windows audit",
-      "base": "d663b12e1530112eedd54726ff60680e01dfa156",
-      "code": "3506c04b6e6330252c182ee80d41c06e924c7b6c",
-      "test_source": "4e6c34748a22821b8dc2f89396131f6fdede12c9",
+      "id": "U03 Christmas Spectrum user-directed revision",
+      "base": "1444a459aa2b0a2afd9b6b5002f4febd308de376",
+      "code": "10f38abb91f2a0fac869754852efba1e58d8b62c",
+      "test_source": "595f45e376da122a32130d1d2f4508243004cbd9",
       "changes": [
-        "Actual registered preflight CI 46592130337 both Windows VMs PASS.",
-        "Recovered missing seasonal functionality in Classic and Studio/Inspector headers: calendar, opt-out, date preview/reset, canonical logo vector overlays, no added timer.",
-        "Preserve all original settings, add one documented bool (228 total).",
-        "Calendar/render/persistence smoke and actual UI button previews/screenshots; enable existing exhaustive two-VM audit."
+        "Prior full UI and installer matrices both PASS on Windows 2022 and 2025.",
+        "Christmas start moved to December 1, end remains January 6.",
+        "Existing real blue glass Spectrum artwork embedded once; circular clipped sphere and vector red Santa cap instead of canonical ICO. Other seasons unchanged.",
+        "Updated calendar boundary, asset dimension and actual UI preview tests; new two Windows matrices triggered."
       ],
       "remaining": [
-        "Exact historic artwork not located; vector overlays are candidate graphics, visual approval pending. No tray or EXE icon changes.",
-        "First installer matrix baseline/publish PASS; smoke and full UI matrix still pending.",
-        "Full installer replacement, ownership, rollback and cumulative integration remain open."
+        "Latest Christmas revision not yet certified or visually approved.",
+        "Scope in-app header only; tray, EXE, wallpapers unchanged.",
+        "Full installer replacement, rollback and cumulative integration remain open."
       ],
-      "score_previous_points": 35.31,
-      "score_current_points": 35.4,
-      "score_reason": "G23 +0.03 fraction for previous registered preflight certification only; seasonal work receives no points until test evidence."
+      "score_previous_points": 35.4,
+      "score_current_points": 35.46,
+      "score_reason": "G13 +0.03 fraction for previous completed UI matrix; current revision receives no credit pending certification."
     }
   },
   "feature_audit": {
@@ -2138,7 +2138,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 35.4,
+        "weighted_points": 35.46,
         "maximum": 52,
         "estimated_percent": 68,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2243,8 +2243,8 @@
             "id": "G13",
             "aliases": "B10; X12; S3; C3/C4/C7/C8/C9/C11",
             "weight": 2,
-            "estimated_fraction": 0.75,
-            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade. Seasonal branding regression confirmed on d663b12: Classic and Studio header used static canonical ICO, no seasonal resolver/settings or seasonal logo assets in tree. Restored shared canonical-ICO vector decorations, Orthodox Easter/Carnival date rules, Christmas Dec15-Jan6, national days, persisted opt-out, session-only preview/reset and existing 5s status refresh; Studio/Classic/Inspector use same renderer. No EXE/taskbar/tray/plugin icon change; exact previously approved seasonal artworks not recovered; vector treatment requires visual approval. CI 46821270640 and exhaustive UI audit 46821461176 pending.",
+            "estimated_fraction": 0.78,
+            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade. Seasonal branding regression confirmed on d663b12: Classic and Studio header used static canonical ICO, no seasonal resolver/settings or seasonal logo assets in tree. Restored shared canonical-ICO vector decorations, Orthodox Easter/Carnival date rules, Christmas Dec1-Jan6, national days, persisted opt-out, session-only preview/reset and existing 5s status refresh; Studio/Classic/Inspector use same renderer. No EXE/taskbar/tray/plugin icon change; exact previously approved seasonal artworks not recovered; vector treatment requires visual approval. Prior exhaustive UI audit 46821461176 and installer 46821461169 both PASS on both VMs. User revised Christmas visual: existing actual blue glass Spectrum artwork tools/intro/icons/spectrum-blue.png embedded as a single resource, circular crop and curved Santa cap, completely replaces canonical ICO in app header Dec1-Jan6. Other seasons unchanged. New tests 595f45e, CI 46822115905/46822115876 pending.",
             "ownership_boundary": "G13 shared visual framework; G02 per-control semantics; G19 weather visuals."
           },
           {
@@ -2308,7 +2308,7 @@
             "aliases": "B13; B09",
             "weight": 3,
             "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Three exact R5 scripts recovered; foreground splash now concise, shown during real startup including reduced mode, not background/explicit-page/safe mode; no artificial delay. Approved R5/R6 WebM, Christmas, logo, installer art and visual QA remain. Seasonal app-logo mechanism restored separately from wallpaper assets; exact original festive graphics not found in repository or searched library. Vector candidate overlays on official ICO, pending visual sign-off and full UI acceptance; no change to wallpaper pack.",
+            "remaining_gap_and_evidence": "Three exact R5 scripts recovered; foreground splash now concise, shown during real startup including reduced mode, not background/explicit-page/safe mode; no artificial delay. Approved R5/R6 WebM, Christmas, logo, installer art and visual QA remain. Seasonal app-logo mechanism restored separately from wallpaper assets; exact original festive graphics not found in repository or searched library. Vector candidate overlays on official ICO, pending visual sign-off and full UI acceptance; no change to wallpaper pack. Christmas correction uses recovered existing blue glass Spectrum PNG (454x454) rather than canonical logo overlay; no duplicate asset and no change to wallpaper, intro, tray or EXE. Current visual sign-off and Windows rendering certification pending.",
             "ownership_boundary": "G21 exact asset identity/production; G23 installer integration. Distinguish Spectrum wallpaper series from intro."
           },
           {
@@ -2535,8 +2535,19 @@
           "ui": "4e6c34748a22821b8dc2f89396131f6fdede12c9",
           "ui_run": 46821461176,
           "installer_run": 46821461169,
-          "status": "baseline/publish PASS on both first installer VMs; smoke and full UI matrix in progress",
-          "scope": "in-app header; four vector decorations on canonical icon, no change to Windows shell icon"
+          "status": "prior UI audit 46821461176 and installer 46821461169 both Windows VMs PASS; superseded Christmas appearance",
+          "scope": "in-app header; four vector decorations on canonical icon, no change to Windows shell icon",
+          "christmas_revision": {
+            "source_asset": "tools/intro/icons/spectrum-blue.png",
+            "resource": "opsis-spectrum-blue.png",
+            "start": "12-01",
+            "end": "01-06",
+            "renderer": "10f38abb91f2a0fac869754852efba1e58d8b62c",
+            "test_sha": "595f45e376da122a32130d1d2f4508243004cbd9",
+            "ui_run": 46822115905,
+            "installer_run": 46822115876,
+            "status": "pending; new actual image and Dec1 boundary"
+          }
         }
       },
       "execution_order": [
