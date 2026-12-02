@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03 installer: verify actual registered preflight CI, gather full owned payload manifests including app DLLs, establish original-user transaction coordinator and quiescence through verified supported shutdown or fail-closed manual closure; bind archive and old verified package to durable transaction; actual clean replacement and rollback interruption tests. Keep legacy refusal until E2E proof. Reconcile latest cumulative branch, retain U03–U06.",
+    "required_next": "U03: verify seasonal renderer/preview and exhaustive UI matrix; inspect festive screenshots and reconcile exact original assets/visual design; tray seasonal style only if separately approved, preserve original/custom tray. Installer: complete full payload ownership evidence, original-user transaction coordinator and quiescence, actual replacement and rollback interruption tests. Keep legacy refusal until E2E proof, reconcile cumulative branch. Retain U03–U06.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -157,7 +157,8 @@
         "id": "G13",
         "existing": "Existing Opsis.UI/Glass/appearance",
         "remaining": "Recover RC3 16 findings; audit theme switch beside search, button captions centered, workspace width, sidebar rendering, gallery/receipt, dropdown, splash/notes, installer artwork; no claims of missing exact control until current UI inspected.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Seasonal logo regression confirmed on candidate; new common renderer and controls restored, 205 baseline + 23 additive settings = 228 current. Real UI preview checks and screenshots in existing exhaustive audit 46821461176, experience 46821270640; pending. Original graphics not recovered; vector candidate, no tray/EXE changes."
       },
       {
         "id": "G14",
@@ -208,7 +209,8 @@
         "id": "G21",
         "existing": "R4 intro 9 rendered variants, R5 scripts in PR22",
         "remaining": "Recover exact R5/R6, correct logo on Christmas Spectrum, seasonal loops, approved Water Ripples/Steel Oval Rails; installer playback and audio; no unapproved replacements.",
-        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit."
+        "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
+        "latest_source_changes": "Seasonal logo regression confirmed on candidate; new common renderer and controls restored, 205 baseline + 23 additive settings = 228 current. Real UI preview checks and screenshots in existing exhaustive audit 46821461176, experience 46821270640; pending. Original graphics not recovered; vector candidate, no tray/EXE changes."
       },
       {
         "id": "G22",
@@ -221,27 +223,28 @@
         "existing": "Existing Inno installer and previous upgrade tests",
         "remaining": "Transactional legacy-to-3600 replacement: identify actual releases 2.4.6/2.4.6.1/2.4.6.2/2.6/2.8 and incompatible prereleases, enumerate owned old files and backup/verify settings, durable journal, quiesce shell and workers, rollback after interruption, no second installation, preserve unknown personal files, migrate and verify runtime before retirement; current 2.4.6.1 block stays until proven. Complete installer intro, addon, Help/History/MIT and real Windows validation.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Journal and image verification matrix PASS 46582996315 and 46583327538; both pristine release inventories agree. Pinned exact executable evidence, machine registration identity and no-running-instance preflight; actual-release harness on both VM versions queued 46592130337. No actual stop or removal; full payload ownership unresolved."
+        "latest_source_changes": "Registered-release preflight matrix PASS 46592130337; scoped preflight only. No actual clean legacy replacement or rollback execution."
       }
     ],
     "latest_pass": {
-      "id": "U03 installer registered-release preflight",
-      "base": "f3e26866a115608d16045e0c405dd6ea126d0158",
-      "code": "976a1a5d50fd4289229ed7037ed99399c28b4321",
-      "test_source": "ec55f4a87f07464235c24a9b6251d943465340c0",
+      "id": "U03 seasonal branding regression restoration and cumulative Windows audit",
+      "base": "d663b12e1530112eedd54726ff60680e01dfa156",
+      "code": "3506c04b6e6330252c182ee80d41c06e924c7b6c",
+      "test_source": "4e6c34748a22821b8dc2f89396131f6fdede12c9",
       "changes": [
-        "Both prior two-VM matrices PASS; three real executable hashes across two releases match exactly.",
-        "Pin release executable SHA256 and sizes; verify exact HKLM64 version/location, refuse ambiguous HKCU/HKLM32 registrations and any running OPSIS candidate.",
-        "Extend existing real-release workflow with read-only preflight against both actual official installations and locked rollback setup; CI 46592130337 queued."
+        "Actual registered preflight CI 46592130337 both Windows VMs PASS.",
+        "Recovered missing seasonal functionality in Classic and Studio/Inspector headers: calendar, opt-out, date preview/reset, canonical logo vector overlays, no added timer.",
+        "Preserve all original settings, add one documented bool (228 total).",
+        "Calendar/render/persistence smoke and actual UI button previews/screenshots; enable existing exhaustive two-VM audit."
       ],
       "remaining": [
-        "Preflight does not terminate any process, prove loaded DLL ownership or lock out restarts; original-user coordinator and complete payload manifests remain.",
-        "No actual legacy removal, full rollback, ACL/ADS/external assets or integrated migration.",
-        "Visible cumulative branch is ancestor (136 ahead, 0 behind before ledger); later U03-M ref not confirmed, no merge performed."
+        "Exact historic artwork not located; vector overlays are candidate graphics, visual approval pending. No tray or EXE icon changes.",
+        "First installer matrix baseline/publish PASS; smoke and full UI matrix still pending.",
+        "Full installer replacement, ownership, rollback and cumulative integration remain open."
       ],
-      "score_previous_points": 35.13,
-      "score_current_points": 35.31,
-      "score_reason": "G23 +0.06 fraction for two completed two-VM prior gates; pending registered preflight receives no credit."
+      "score_previous_points": 35.31,
+      "score_current_points": 35.4,
+      "score_reason": "G23 +0.03 fraction for previous registered preflight certification only; seasonal work receives no points until test evidence."
     }
   },
   "feature_audit": {
@@ -2135,7 +2138,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 35.31,
+        "weighted_points": 35.4,
         "maximum": 52,
         "estimated_percent": 68,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2241,7 +2244,7 @@
             "aliases": "B10; X12; S3; C3/C4/C7/C8/C9/C11",
             "weight": 2,
             "estimated_fraction": 0.75,
-            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade.",
+            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade. Seasonal branding regression confirmed on d663b12: Classic and Studio header used static canonical ICO, no seasonal resolver/settings or seasonal logo assets in tree. Restored shared canonical-ICO vector decorations, Orthodox Easter/Carnival date rules, Christmas Dec15-Jan6, national days, persisted opt-out, session-only preview/reset and existing 5s status refresh; Studio/Classic/Inspector use same renderer. No EXE/taskbar/tray/plugin icon change; exact previously approved seasonal artworks not recovered; vector treatment requires visual approval. CI 46821270640 and exhaustive UI audit 46821461176 pending.",
             "ownership_boundary": "G13 shared visual framework; G02 per-control semantics; G19 weather visuals."
           },
           {
@@ -2305,7 +2308,7 @@
             "aliases": "B13; B09",
             "weight": 3,
             "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Three exact R5 scripts recovered; foreground splash now concise, shown during real startup including reduced mode, not background/explicit-page/safe mode; no artificial delay. Approved R5/R6 WebM, Christmas, logo, installer art and visual QA remain.",
+            "remaining_gap_and_evidence": "Three exact R5 scripts recovered; foreground splash now concise, shown during real startup including reduced mode, not background/explicit-page/safe mode; no artificial delay. Approved R5/R6 WebM, Christmas, logo, installer art and visual QA remain. Seasonal app-logo mechanism restored separately from wallpaper assets; exact original festive graphics not found in repository or searched library. Vector candidate overlays on official ICO, pending visual sign-off and full UI acceptance; no change to wallpaper pack.",
             "ownership_boundary": "G21 exact asset identity/production; G23 installer integration. Distinguish Spectrum wallpaper series from intro."
           },
           {
@@ -2320,8 +2323,8 @@
             "id": "G23",
             "aliases": "B14; Q3; C2/C8/C10",
             "weight": 3,
-            "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted. Actual Windows 2022 and 2025 installer CI run 46580484296 on c4d27fb passed both jobs: fresh/reinstall/uninstall, numeric version rejection fixtures and hash-pinned real 2.8 upgrade and 2.4.6.1 preservation. Not a clean legacy replacement. Actual v2.4.6.1 uninstaller asks whether to delete all Opsis and MotionDeskStudio roaming data; never invoke unattended until safe original-user backup, explicit retention and tested recovery. RecoveryHub now has bounded two-pass byte archive (source f8ecd8f), tests aeb02e3, run 46581055129 both Windows VM jobs passed. No installer invocation, registry export, ACL/ADS, external assets or rollback yet. Verified missing-data restore added (8da154d/a18ebdb), six smoke scenarios (4e43368), run 46581522844 both Windows VMs PASS. Validates caller-selected roots, manifest/path structure, all payload hashes and conflicts before publication; only fills missing files, matching bytes are a no-op, conflicting live bytes are preserved. No automated install integration, full transaction journal, registry/ACL/ADS, rollback binary or legacy removal. Archive is not a trusted signature or OS snapshot; no elevated restore. Current-user typed Registry archive and conflict-safe missing-value replay (555e39c, 2d37952) captures 12 explicit values in 64-bit HKCU, binds SHA256 sidecar to archive manifest, checks current SID on production read and requires independently approved exact values for replay. Seven fixture assertions including sidecar corruption rejection in aabe946; CI 46582582400 both Windows VMs PASS. No installer invocation, registry tree/ACL/HKLM capture, executable authority or full journal yet. Old 2.4.6.1 uninstaller uses taskkill by image name; do not invoke unattended. Immutable phase journal and read-only process inventory added ebba566; seven smoke assertions f4ee9bb; CI 46582996315 queued. Journal requires sequential milestones, exact identity and unchanged evidence digests, rejects unpublished pending records and detects prior-step corruption; process inventory classifies exact registered image paths and captures start times. Not an authenticated journal, no protection against removal of tail or whole chain, no package ownership/signature verification, no actual process stopping or installer integration. Added read-only independent expected image digest verification and exact version-pinned rollback setup verification (2ffb635), five regression assertions (ea51f71), real official 2.4.6.1 and 2.8.0.2510 pristine VM executable SHA256 inventory emission (07f189f). Previous journal CI 46582996315 still in progress at last inspection (Windows 2025 experience smoke PASS); new CI not yet visible. No ownership claim or process termination; independent image manifests must be reconciled between both VMs and pinned in source before any destructive use. No full installed payload ownership, original-user orchestration or rollback execution. Journal CI 46582996315 and rollback/image evidence CI 46583327538 both passed Windows 2022 and 2025. Actual pristine official 2.4.6.1 and 2.8.0.2510 image hashes match across VMs; pinned in RecoveryHub 976a1a5. Added exact HKLM64 registered location/version plus duplicate identity refusal (HKLM32/HKCU), required absence of all Opsis/legacy named process candidates, and real-release preflight harness 108bb02/ec55f4a. CI 46592130337 queued. This is a gate, not a shutdown or uninstall. Apphost hashes alone do not authenticate the complete payload or loaded DLLs. Compare with visible integration/opsis-3600-unified-candidate at 875ebf2: branch ahead 136, behind 0 before ledger commit; newer cumulative U03-M still not confirmed.",
+            "estimated_fraction": 0.68,
+            "remaining_gap_and_evidence": "Family direct installation candidate added using verified shared transfer; normal wizard and exit code, no forced restart. Actual installer upgrade/uninstall, approved asset availability, old installed binary cleanup and sibling E2E remain. U03-J installer guard refuses mismatched registration, unregistered executable, protected 2.4.6.1 and legacy engine presence. Existing two-VM installer workflow extended to actual hash-pinned 2.8.0.2510 upgrade and 2.4.6.1 preservation, including legacy engine hash inventory. Old and new installers share the exact same AppId; real simultaneous installation requires a distinct identity and shared-settings/mutex isolation plan. No legacy binary deletion or execution and no claim of actual upgrade PASS before CI. U03-J installer E2E stopped at strict settings inventory; U03-K reconciles 205 baseline keys and 22 additive settings (227 total), 0 removed/retyped, using the existing parser rules. Real install/upgrade/uninstall still unexecuted. Actual Windows 2022 and 2025 installer CI run 46580484296 on c4d27fb passed both jobs: fresh/reinstall/uninstall, numeric version rejection fixtures and hash-pinned real 2.8 upgrade and 2.4.6.1 preservation. Not a clean legacy replacement. Actual v2.4.6.1 uninstaller asks whether to delete all Opsis and MotionDeskStudio roaming data; never invoke unattended until safe original-user backup, explicit retention and tested recovery. RecoveryHub now has bounded two-pass byte archive (source f8ecd8f), tests aeb02e3, run 46581055129 both Windows VM jobs passed. No installer invocation, registry export, ACL/ADS, external assets or rollback yet. Verified missing-data restore added (8da154d/a18ebdb), six smoke scenarios (4e43368), run 46581522844 both Windows VMs PASS. Validates caller-selected roots, manifest/path structure, all payload hashes and conflicts before publication; only fills missing files, matching bytes are a no-op, conflicting live bytes are preserved. No automated install integration, full transaction journal, registry/ACL/ADS, rollback binary or legacy removal. Archive is not a trusted signature or OS snapshot; no elevated restore. Current-user typed Registry archive and conflict-safe missing-value replay (555e39c, 2d37952) captures 12 explicit values in 64-bit HKCU, binds SHA256 sidecar to archive manifest, checks current SID on production read and requires independently approved exact values for replay. Seven fixture assertions including sidecar corruption rejection in aabe946; CI 46582582400 both Windows VMs PASS. No installer invocation, registry tree/ACL/HKLM capture, executable authority or full journal yet. Old 2.4.6.1 uninstaller uses taskkill by image name; do not invoke unattended. Immutable phase journal and read-only process inventory added ebba566; seven smoke assertions f4ee9bb; CI 46582996315 queued. Journal requires sequential milestones, exact identity and unchanged evidence digests, rejects unpublished pending records and detects prior-step corruption; process inventory classifies exact registered image paths and captures start times. Not an authenticated journal, no protection against removal of tail or whole chain, no package ownership/signature verification, no actual process stopping or installer integration. Added read-only independent expected image digest verification and exact version-pinned rollback setup verification (2ffb635), five regression assertions (ea51f71), real official 2.4.6.1 and 2.8.0.2510 pristine VM executable SHA256 inventory emission (07f189f). Previous journal CI 46582996315 still in progress at last inspection (Windows 2025 experience smoke PASS); new CI not yet visible. No ownership claim or process termination; independent image manifests must be reconciled between both VMs and pinned in source before any destructive use. No full installed payload ownership, original-user orchestration or rollback execution. Journal CI 46582996315 and rollback/image evidence CI 46583327538 both passed Windows 2022 and 2025. Actual pristine official 2.4.6.1 and 2.8.0.2510 image hashes match across VMs; pinned in RecoveryHub 976a1a5. Added exact HKLM64 registered location/version plus duplicate identity refusal (HKLM32/HKCU), required absence of all Opsis/legacy named process candidates, and real-release preflight harness 108bb02/ec55f4a. CI 46592130337 queued. This is a gate, not a shutdown or uninstall. Apphost hashes alone do not authenticate the complete payload or loaded DLLs. Compare with visible integration/opsis-3600-unified-candidate at 875ebf2: branch ahead 136, behind 0 before ledger commit; newer cumulative U03-M still not confirmed. Actual registered preflight run 46592130337 passed both Windows VMs for genuine 2.4.6.1 and 2.8.0.2510; still no complete legacy clean replacement, transaction coordinator, full payload ownership or automatic rollback.",
             "ownership_boundary": "Single candidate, single installer owner, no release until mandatory gates pass."
           }
         ]
@@ -2517,8 +2520,23 @@
           "registered_preflight": {
             "sha": "ec55f4a87f07464235c24a9b6251d943465340c0",
             "run": 46592130337,
-            "status": "queued; not certified"
+            "status": "both Windows VMs PASS",
+            "jobs": [
+              142452306144,
+              142452306449
+            ]
           }
+        },
+        "seasonal_branding": {
+          "base": "d663b12e1530112eedd54726ff60680e01dfa156",
+          "renderer": "9165291da4dbf48e332ddc699e6d7349dc4e804e",
+          "experience": "45517db738d75dc7d2510ad6ed1ce797af50daac",
+          "experience_run": 46821270640,
+          "ui": "4e6c34748a22821b8dc2f89396131f6fdede12c9",
+          "ui_run": 46821461176,
+          "installer_run": 46821461169,
+          "status": "baseline/publish PASS on both first installer VMs; smoke and full UI matrix in progress",
+          "scope": "in-app header; four vector decorations on canonical icon, no change to Windows shell icon"
         }
       },
       "execution_order": [
