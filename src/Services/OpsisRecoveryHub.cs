@@ -207,17 +207,23 @@ public static class OpsisRecoveryHub
 
     internal static string CreateUserUpgradeArchive()
     {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return CreateUpgradeArchiveCore(Path.Combine(local, "OpsisUpgradeRecovery"), CaptureUserUpgradeRegistry, UserUpgradeRoots());
+    }
+
+    private static UpgradeRoot[] UserUpgradeRoots()
+    {
         var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(roaming) || string.IsNullOrWhiteSpace(local))
             throw new IOException("User profile paths unavailable.");
-        // Do not access AppPaths.AppDataFolder here: its lazy migration can move
-        // an old directory before the backup is made.
-        return CreateUpgradeArchiveCore(Path.Combine(local, "OpsisUpgradeRecovery"), CaptureUserUpgradeRegistry,
-            new UpgradeRoot("roaming-opsis", Path.Combine(roaming, "Opsis")),
-            new UpgradeRoot("roaming-motiondesk", Path.Combine(roaming, "MotionDeskStudio")),
-            new UpgradeRoot("roaming-studio", Path.Combine(roaming, "Opsis Studio")),
-            new UpgradeRoot("local-opsis", Path.Combine(local, "Opsis")));
+        // Do not access AppPaths: lazy migration may move old directories.
+        return [
+            new("roaming-opsis", Path.Combine(roaming, "Opsis")),
+            new("roaming-motiondesk", Path.Combine(roaming, "MotionDeskStudio")),
+            new("roaming-studio", Path.Combine(roaming, "Opsis Studio")),
+            new("local-opsis", Path.Combine(local, "Opsis"))
+        ];
     }
 
     internal sealed record UpgradeRegistryAddress(string Key, string Name);
@@ -956,6 +962,13 @@ public static class OpsisRecoveryHub
     // machine-wide directory and known release evidence can pass this preflight.
     internal static RegisteredUpgrade VerifyRegisteredUpgrade(string requestedDirectory, string requestedVersion)
     {
+        var registration = ReadRegisteredUpgradeIdentity(requestedDirectory, requestedVersion);
+        VerifyUpgradeImages(registration.Directory, KnownUpgradeImages(registration.Version));
+        return registration;
+    }
+
+    private static RegisteredUpgrade ReadRegisteredUpgradeIdentity(string requestedDirectory, string requestedVersion)
+    {
         string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(requestedDirectory));
         RejectUpgradeLinks(directory);
         using var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -975,7 +988,6 @@ public static class OpsisRecoveryHub
             !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)), directory,
                 StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Registered installation does not match upgrade request.");
-        VerifyUpgradeImages(directory, KnownUpgradeImages(requestedVersion));
         return new(requestedVersion, directory);
     }
 
@@ -1172,6 +1184,140 @@ public static class OpsisRecoveryHub
         var manifest = ReadKnownUpgradePayload(installation.Version, manifestPath);
         foreach (var item in manifest.Files)
             VerifyUpgradePayloadFile(Path.Combine(installation.Directory, item.RelativePath), item);
+    }
+
+    // Check an original-user archive against the complete current set of
+    // approved roots, not merely the entries already named in its manifest.
+    // Called before the first destructive intent; never treats a changed
+    // current profile as permission to overwrite it.
+    internal static string VerifyCurrentUserRetirementArchive(string archive)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string recovery = Path.GetFullPath(Path.Combine(local, "OpsisUpgradeRecovery"));
+        archive = Path.GetFullPath(archive);
+        if (!string.Equals(Path.GetDirectoryName(archive), recovery, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Archive outside the original user's recovery root.");
+        var manifest = Path.Combine(archive, "manifest.json");
+        RejectUpgradeLinks(manifest);
+        string before = Sha(manifest);
+        var roots = UserUpgradeRoots();
+        var items = PrepareUpgradeRestore(archive, roots);
+        var expected = new HashSet<string>(items.Select(item => item.Destination), StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Walk(string path, int depth)
+        {
+            if (depth > 64 || seen.Count >= UpgradeEntryLimit || !expected.Contains(path) || !seen.Add(path))
+                throw new InvalidDataException("Current user data differs from verified archive.");
+            RejectUpgradeLinks(path);
+            if ((File.GetAttributes(path) & FileAttributes.Directory) != 0)
+                foreach (string child in Directory.EnumerateFileSystemEntries(path)) Walk(child, depth + 1);
+        }
+        foreach (var root in roots)
+            if (UpgradeAttributes(root.Source) != null) Walk(Path.GetFullPath(root.Source), 0);
+        if (seen.Count != expected.Count)
+            throw new InvalidDataException("Current user data missing from verified archive.");
+        var saved = ReadUserUpgradeRegistry(archive);
+        var current = CaptureUserUpgradeRegistry();
+        if (saved.UserSid != current.UserSid || !saved.Values.SequenceEqual(current.Values) ||
+            !string.Equals(before, Sha(manifest), StringComparison.Ordinal))
+            throw new InvalidDataException("User registry or recovery manifest changed.");
+        return before;
+    }
+
+    // Scoped coordinator for reversible retirement of the old Containers
+    // payload BEFORE the new installer writes anything. Does not install,
+    // execute an old setup, authorize elevation, or finalize overall upgrade.
+    // Caller must hold a maintenance window, run in the original user's
+    // context and independently exclude concurrent writers/restarts.
+    // Currently invoked by the actual registered-installation VM harness only.
+    internal static void AdvanceRegisteredLegacyRetirement(string installDirectory, string version,
+        string previousSetup, string payloadManifest, string archive, string transactionRoot, bool rollback = false)
+    {
+        lock (Sync)
+        {
+            if (version != "2.4.6.1")
+                throw new InvalidDataException("Retirement coordinator supports only the certified legacy version.");
+            var installed = ReadRegisteredUpgradeIdentity(installDirectory, version);
+            string transaction = Path.GetFullPath(transactionRoot);
+            RejectUpgradeLinks(transaction);
+            if (UpgradeContains(installed.Directory, transaction) || UpgradeContains(transaction, installed.Directory) ||
+                UpgradeContains(archive, transaction) || UpgradeContains(transaction, archive) ||
+                !string.Equals(Path.GetPathRoot(installed.Directory), Path.GetPathRoot(transaction), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unsafe retirement transaction location.");
+            foreach (var root in UserUpgradeRoots())
+                if (UpgradeContains(root.Source, transaction) || UpgradeContains(transaction, root.Source))
+                    throw new InvalidDataException("Retirement transaction overlaps user data.");
+            Directory.CreateDirectory(transaction);
+            RejectUpgradeLinks(transaction);
+            string journal = Path.Combine(transaction, "journal");
+            string stage = Path.Combine(transaction, "retired");
+            string lockFile = Path.Combine(transaction, "coordinator.lock");
+            RejectUpgradeLinks(lockFile);
+            using var coordinatorLock = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            using var verifiedSetup = OpenKnownUpgradeSetup(version, previousSetup);
+            var payload = ReadKnownUpgradePayload(version, payloadManifest);
+            var oldFiles = KnownLegacyContainerPayload(version);
+            var selected = new HashSet<string>(oldFiles.Select(item => item.RelativePath), StringComparer.OrdinalIgnoreCase);
+            if (!oldFiles.All(item => payload.Files.Contains(item)))
+                throw new InvalidDataException("Retirement inventory does not match certified payload.");
+            string sid = CurrentUserSid();
+            string archiveHash = VerifyCurrentUserRetirementArchive(archive);
+            string setupHash = KnownUpgradeSetupDigest(version)!;
+            var step = ReadUpgradeJournal(journal);
+            if (step != null && (step.UserSid != sid || step.InstalledVersion != version ||
+                step.TargetVersion != "3.0.0.3600" || step.InstallDirectory != installed.Directory ||
+                (step.ArchiveManifestSha256 != null && step.ArchiveManifestSha256 != archiveHash) ||
+                (step.PreviousInstallerSha256 != null && step.PreviousInstallerSha256 != setupHash)))
+                throw new InvalidDataException("Retirement transaction identity or evidence changed.");
+
+            void RequireQuiet()
+            {
+                _ = ReadRegisteredUpgradeIdentity(installed.Directory, version);
+                if (InspectUpgradeProcesses(installed.Directory).Length != 0)
+                    throw new IOException("Close all OPSIS and old Containers instances before retirement.");
+            }
+            UpgradeJournalStep Next(UpgradeJournalStep current, UpgradePhase phase, bool bind = false) =>
+                AppendUpgradeJournal(journal, current with
+                {
+                    Sequence = current.Sequence + 1, Phase = phase,
+                    ArchiveManifestSha256 = bind ? archiveHash : current.ArchiveManifestSha256,
+                    PreviousInstallerSha256 = bind ? setupHash : current.PreviousInstallerSha256
+                });
+
+            RequireQuiet();
+            foreach (var item in payload.Files.Where(item => !selected.Contains(item.RelativePath)))
+                VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
+            if (rollback)
+            {
+                if (step == null || step.Phase is not (UpgradePhase.ReplacementIntent or UpgradePhase.RollbackIntent or UpgradePhase.RolledBack))
+                    throw new InvalidDataException("No reversible Containers retirement intent.");
+                if (step.Phase == UpgradePhase.ReplacementIntent) step = Next(step, UpgradePhase.RollbackIntent);
+                StageLegacyContainers(version, installed.Directory, stage, restore: true);
+                VerifyRegisteredUpgradePayload(installed, payloadManifest);
+                if (step.Phase != UpgradePhase.RolledBack) _ = Next(step, UpgradePhase.RolledBack);
+                return;
+            }
+
+            if (step == null || step.Phase is UpgradePhase.Prepared or UpgradePhase.Quiesced or UpgradePhase.BackupVerified)
+            {
+                VerifyRegisteredUpgradePayload(installed, payloadManifest);
+                if (step == null)
+                    step = AppendUpgradeJournal(journal, new(0, UpgradePhase.Prepared, sid, version,
+                        "3.0.0.3600", installed.Directory, null, null, null));
+                if (step.Phase == UpgradePhase.Prepared) step = Next(step, UpgradePhase.Quiesced);
+                if (step.Phase == UpgradePhase.Quiesced) step = Next(step, UpgradePhase.BackupVerified, bind: true);
+                RequireQuiet();
+                if (VerifyCurrentUserRetirementArchive(archive) != archiveHash)
+                    throw new InvalidDataException("Recovery evidence changed before retirement intent.");
+                step = Next(step, UpgradePhase.ReplacementIntent);
+            }
+            if (step.Phase != UpgradePhase.ReplacementIntent)
+                throw new InvalidDataException("Retirement transaction cannot be advanced from this phase.");
+            RequireQuiet();
+            StageLegacyContainers(version, installed.Directory, stage);
+            // The journal deliberately stays at ReplacementIntent. The new
+            // application has not been installed or validated at this point.
+        }
     }
 
     private static readonly string[] MonitoredNames =
