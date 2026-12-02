@@ -88,9 +88,72 @@ if (args.Length == 5 && args[0] == "--registered-upgrade-preflight")
             }
             if (File.ReadAllText(personal) != "preserve") throw new InvalidOperationException("Personal file changed.");
             Console.WriteLine("PASS 14 genuine legacy Containers files: modified-file refusal, interrupted retirement and rollback, retries and personal data preservation");
+
+            // Only the disposable official-installation Actions VM may exercise
+            // the registered installation itself. Outside CI the harness remains
+            // read-only with respect to the actual installed legacy engine.
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+                Environment.GetEnvironmentVariable("RUNNER_TEMP") is { Length: > 0 } runnerTemp &&
+                string.Equals(installed.Directory, Path.GetFullPath(Path.Combine(runnerTemp, "Opsis-protected-2461")),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                var transaction = Path.Combine(scratch, "registered-retirement");
+                var roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Opsis");
+                Directory.CreateDirectory(roaming);
+                var userSentinel = Path.Combine(roaming, "retirement-user-" + Guid.NewGuid().ToString("N") + ".txt");
+                var installedSentinel = Path.Combine(installed.Directory, "containers", "retirement-personal-" + Guid.NewGuid().ToString("N") + ".txt");
+                File.WriteAllText(userSentinel, "original user profile sentinel");
+                File.WriteAllText(installedSentinel, "unowned installed file");
+                string? archive = null;
+                try
+                {
+                    archive = OpsisRecoveryHub.CreateUserUpgradeArchive();
+                    var archiveHash = OpsisRecoveryHub.VerifyCurrentUserRetirementArchive(archive);
+                    File.AppendAllText(userSentinel, " changed after archive");
+                    bool changedRejected = false;
+                    try { OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(installed.Directory, args[2], args[3], args[4], archive, transaction); }
+                    catch (InvalidDataException) { changedRejected = true; }
+                    if (!changedRejected || inventory.Any(f => !File.Exists(Path.Combine(installed.Directory, f.RelativePath))))
+                        throw new InvalidOperationException("Changed profile failed to block actual retirement.");
+                    File.WriteAllText(userSentinel, "original user profile sentinel");
+                    OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(installed.Directory, args[2], args[3], args[4], archive, transaction);
+                    OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(installed.Directory, args[2], args[3], args[4], archive, transaction);
+                    var current = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"));
+                    if (current?.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent ||
+                        current.ArchiveManifestSha256 != archiveHash ||
+                        inventory.Any(f => File.Exists(Path.Combine(installed.Directory, f.RelativePath))) ||
+                        File.ReadAllText(userSentinel) != "original user profile sentinel" ||
+                        File.ReadAllText(installedSentinel) != "unowned installed file")
+                        throw new InvalidOperationException("Registered retirement or journal binding failed.");
+                    Console.WriteLine("PASS actual registered 2.4.6.1 engine staged after original-user backup and durable intent");
+                }
+                finally
+                {
+                    var current = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"));
+                    if (archive != null && current?.Phase is OpsisRecoveryHub.UpgradePhase.ReplacementIntent or OpsisRecoveryHub.UpgradePhase.RollbackIntent)
+                    {
+                        OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(installed.Directory, args[2], args[3], args[4], archive, transaction, rollback: true);
+                        OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(installed.Directory, args[2], args[3], args[4], archive, transaction, rollback: true);
+                        if (OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"))?.Phase != OpsisRecoveryHub.UpgradePhase.RolledBack)
+                            throw new InvalidOperationException("Registered rollback journal not finalized.");
+                        OpsisRecoveryHub.VerifyRegisteredUpgradePayload(installed, args[4]);
+                        Console.WriteLine("PASS actual registered old engine restored byte-for-byte; rollback retry is safe");
+                    }
+                    File.Delete(userSentinel);
+                    File.Delete(installedSentinel);
+                }
+            }
+
         }
     }
-    finally { Directory.Delete(scratch, recursive: true); }
+    finally
+    {
+        // Never erase staged recovery bytes on a failed registered rollback.
+        var retained = Path.Combine(scratch, "registered-retirement", "retired");
+        if (!Directory.Exists(retained) || !Directory.EnumerateFiles(retained, "*", SearchOption.AllDirectories).Any())
+            Directory.Delete(scratch, recursive: true);
+        else Console.WriteLine("Retained retirement recovery evidence: " + scratch);
+    }
     Console.WriteLine("PASS independently pinned complete payload: " + payload.Files.Length + " files");
 
     bool wrongDirectoryRejected = false;
