@@ -8,6 +8,28 @@ namespace MotionDesk.Containers;
 
 internal sealed partial class ContainerWindow
 {
+    internal const string SpacerPrefix = "INTERNAL_BLANK_EMPTY_";
+    internal static bool IsSpacer(string? path) => path != null &&
+        path.StartsWith(SpacerPrefix, StringComparison.OrdinalIgnoreCase) &&
+        Guid.TryParse(path[SpacerPrefix.Length..], out _);
+    internal static ContainerItem NewSpacer()
+    {
+        string id = Guid.NewGuid().ToString();
+        return new ContainerItem { Id = id, Path = SpacerPrefix + id, DisplayName = "" };
+    }
+    internal static bool ShowItemLabels(Container item) =>
+        item.Extra?.TryGetValue("opsisShowItemLabels", out var value) != true ||
+        value.ValueKind != System.Text.Json.JsonValueKind.False;
+
+    private void InsertSpacer(int at)
+    {
+        if (!CanEditItems || IsSmartFolder || Model.Kind != ContainerKind.Data || BaseItems.Count >= 10000) return;
+        BaseItems.Insert(Math.Clamp(at, 0, BaseItems.Count), NewSpacer());
+        ChooseSort("manual");
+        _organizationMerged.Clear(); _sortCache = null; _filteredInput = null;
+        ClearSelection(); Dirty(); Changed?.Invoke(Model);
+    }
+
     internal const string AutoHeightKey = "opsisAutoHeight";
     internal static bool AutoHeightOf(Container item) => item.Extra?.TryGetValue(AutoHeightKey, out var value) == true &&
         value.ValueKind == System.Text.Json.JsonValueKind.True;
@@ -73,7 +95,7 @@ internal sealed partial class ContainerWindow
         _organizationMerged.Clear();
         _sortCache = null; _filteredInput = null;
         ClearSelection();
-        if (restoreOriginal) foreach (var path in removed) ItemRemoved?.Invoke(path);
+        if (restoreOriginal) foreach (var path in removed.Where(p => !IsSpacer(p))) ItemRemoved?.Invoke(path);
         _scroll = ItemLayout.ClampScroll(_scroll, Items.Count);
         Dirty();
         Changed?.Invoke(Model);
@@ -87,7 +109,7 @@ internal sealed partial class ContainerWindow
     private void CopySelection(bool cut)
     {
         var entries = new StringCollection();
-        entries.AddRange(SelectionPaths());
+        entries.AddRange(SelectionPaths().Where(path => !IsSpacer(path)).ToArray());
         if (entries.Count == 0) return;
         try
         {
@@ -268,7 +290,7 @@ internal sealed partial class ContainerWindow
     private List<ContainerItem> Sorted(List<ContainerItem> items)
     {
         var order = ItemSort;
-        if (order == "manual") return items;
+        if (order == "manual" || items.Any(item => IsSpacer(item.Path))) return items;
         // Mutations invalidate the sorted view; static lists reuse it while painting.
         if (!ReferenceEquals(_sortInput, items) || _sortMode != order || _sortCache == null)
         {
