@@ -60,7 +60,8 @@ internal static class LayoutImport
                     container.Tabs == null || container.Items == null ||
                     container.Tabs.Any(tab => tab?.Items == null) ||
                     container.Items.Concat(container.Tabs.SelectMany(tab => tab.Items))
-                        .Any(item => item == null || !DesktopFiles.IsLocalPath(item.Path)) ||
+                        .Any(item => item == null || (!DesktopFiles.IsLocalPath(item.Path) &&
+                            !(container.Kind == ContainerKind.Data && ContainerWindow.IsSpacer(item.Path))))) ||
                     (container.Kind == ContainerKind.Portal && !DesktopFiles.IsLocalPath(container.Source)) ||
                     (HasSmart(container) && (SmartSpec(container) is not { Folders: not null, Conditions: not null } spec ||
                         spec.Folders.Any(folder => !DesktopFiles.IsLocalPath(folder)))))
