@@ -44,7 +44,7 @@ namespace MotionDesk.Containers
 
         private void Refill()
         {
-            _hits = ContainerSearch.Find(_doc(), _box.Text);
+            _hits = ContainerSearch.Find(_doc(), _box.Text).Where(hit => !ContainerWindow.IsSpacer(hit.Item.Path)).ToList();
             _list.BeginUpdate(); _list.Items.Clear();
             foreach (var h in _hits) _list.Items.Add((string.IsNullOrEmpty(h.Item.DisplayName) ? System.IO.Path.GetFileNameWithoutExtension(h.Item.Path) : h.Item.DisplayName) + "   -   " + h.ContainerTitle);
             _list.EndUpdate(); if (_list.Items.Count > 0) _list.SelectedIndex = 0;
