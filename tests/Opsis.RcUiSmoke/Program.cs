@@ -196,7 +196,7 @@ internal static class Program
                             ?? throw new InvalidOperationException("Seasonal preview state missing");
                         var brand = typeof(MainWindow).GetField("_studioBrand", binding)?.GetValue(shell) as Control
                             ?? throw new InvalidOperationException("Studio seasonal brand missing");
-                        foreach (var sample in new[] { (new DateTime(2026,12,25),"Christmas"),
+                        foreach (var sample in new[] { (new DateTime(2026,12,1),"Christmas"),
                             (new DateTime(2026,2,15),"Carnival"), (new DateTime(2026,4,12),"Easter"),
                             (new DateTime(2026,3,25),"National"), (new DateTime(2026,7,1),"Original") })
                         {
