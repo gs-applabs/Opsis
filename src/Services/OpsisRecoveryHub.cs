@@ -837,7 +837,8 @@ public static class OpsisRecoveryHub
     }
     internal sealed record UpgradeJournalStep(int Sequence, UpgradePhase Phase, string UserSid,
         string InstalledVersion, string TargetVersion, string InstallDirectory,
-        string? ArchiveManifestSha256, string? PreviousInstallerSha256, string? PreviousStepSha256);
+        string? ArchiveManifestSha256, string? PreviousInstallerSha256, string? PreviousStepSha256,
+        string? RegistrationSha256 = null);
 
     private static bool ValidUpgradeDigest(string? hash) =>
         hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
@@ -869,7 +870,7 @@ public static class OpsisRecoveryHub
         {
             if (step.Sequence != 0 || step.Phase != UpgradePhase.Prepared ||
                 step.PreviousStepSha256 != null || step.ArchiveManifestSha256 != null ||
-                step.PreviousInstallerSha256 != null)
+                step.PreviousInstallerSha256 != null || step.RegistrationSha256 != null)
                 throw new InvalidDataException("Invalid initial upgrade journal step.");
             return;
         }
@@ -880,13 +881,18 @@ public static class OpsisRecoveryHub
             throw new InvalidDataException("Invalid upgrade journal transition or chain.");
         if (step.Phase == UpgradePhase.Quiesced)
         {
-            if (step.ArchiveManifestSha256 != null || step.PreviousInstallerSha256 != null)
+            if (step.ArchiveManifestSha256 != null || step.PreviousInstallerSha256 != null || step.RegistrationSha256 != null)
                 throw new InvalidDataException("Unexpected premature upgrade evidence.");
         }
         else if (!ValidUpgradeDigest(step.ArchiveManifestSha256) || !ValidUpgradeDigest(step.PreviousInstallerSha256) ||
                  (previous.ArchiveManifestSha256 != null && previous.ArchiveManifestSha256 != step.ArchiveManifestSha256) ||
                  (previous.PreviousInstallerSha256 != null && previous.PreviousInstallerSha256 != step.PreviousInstallerSha256))
             throw new InvalidDataException("Upgrade evidence missing or changed.");
+        // Older read-only journals remain readable, but new bound evidence
+        // cannot be introduced after backup verification or subsequently changed.
+        if ((step.RegistrationSha256 != null && !ValidUpgradeDigest(step.RegistrationSha256)) ||
+            (step.Phase != UpgradePhase.BackupVerified && step.RegistrationSha256 != previous.RegistrationSha256))
+            throw new InvalidDataException("Registration evidence missing or changed.");
     }
 
     private static (UpgradeJournalStep? Step, string? Digest) ReadUpgradeJournalCore(string directory)
@@ -1086,6 +1092,57 @@ public static class OpsisRecoveryHub
                 StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Registered installation does not match upgrade request.");
         return new(requestedVersion, directory);
+    }
+
+    // Capture only the exact machine-wide Inno registration, not its parent
+    // uninstall tree. This read-only sidecar does not authorize elevated replay.
+    // The full typed snapshot is bound to the existing journal before staging.
+    private static string CaptureRegisteredUpgradeEvidence(RegisteredUpgrade installation, string evidencePath, bool allowCreate)
+    {
+        _ = ReadRegisteredUpgradeIdentity(installation.Directory, installation.Version);
+        using var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        UpgradeRegistrySnapshot Read()
+        {
+            using var key = hive.OpenSubKey(UpgradeUninstallKey)
+                ?? throw new InvalidDataException("Missing upgrade registration.");
+            if (key.SubKeyCount != 0 || key.ValueCount is < 1 or > 64)
+                throw new InvalidDataException("Unexpected registration scope.");
+            var names = key.GetValueNames().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (names.Length is < 1 or > 64)
+                throw new InvalidDataException("Unexpected registration value count.");
+            var snapshot = CaptureUpgradeRegistry(hive, CurrentUserSid(),
+                names.Select(name => new UpgradeRegistryAddress(UpgradeUninstallKey, name)).ToArray());
+            if (snapshot.Values.Any(v => v.Kind == null))
+                throw new InvalidDataException("Registration changed during capture.");
+            return snapshot;
+        }
+        var first = Read();
+        var second = Read();
+        _ = ReadRegisteredUpgradeIdentity(installation.Directory, installation.Version);
+        if (first.UserSid != second.UserSid || !first.Values.SequenceEqual(second.Values))
+            throw new InvalidDataException("Registration changed during capture.");
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(first);
+        if (data.Length > 8 * 1024 * 1024)
+            throw new InvalidDataException("Registration evidence exceeds limit.");
+        RejectUpgradeLinks(evidencePath);
+        if (UpgradeAttributes(evidencePath) == null)
+        {
+            if (!allowCreate) throw new InvalidDataException("Registration backup missing.");
+            string temporary = evidencePath + "." + Guid.NewGuid().ToString("N") + ".pending";
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(data);
+                stream.Flush(flushToDisk: true);
+            }
+            RejectUpgradeLinks(evidencePath);
+            File.Move(temporary, evidencePath, overwrite: false);
+        }
+        RejectUpgradeLinks(evidencePath);
+        using var existing = new FileStream(evidencePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (existing.Length != data.Length ||
+            !SHA256.HashData(existing).SequenceEqual(SHA256.HashData(data)))
+            throw new InvalidDataException("Registration differs from saved evidence.");
+        return Convert.ToHexString(SHA256.HashData(data));
     }
 
     // Gate for an original-user coordinator. Do not send a shutdown message
@@ -1628,6 +1685,8 @@ public static class OpsisRecoveryHub
                 (step.PreviousInstallerSha256 != null && step.PreviousInstallerSha256 != setupHash)))
                 throw new InvalidDataException("Retirement transaction identity or evidence changed.");
 
+            string registrationPath = Path.Combine(transaction, "previous-registration.json");
+            string? registrationHash = null;
             void RequireQuiet()
             {
                 _ = ReadRegisteredUpgradeIdentity(installed.Directory, version);
@@ -1639,10 +1698,21 @@ public static class OpsisRecoveryHub
                 {
                     Sequence = current.Sequence + 1, Phase = phase,
                     ArchiveManifestSha256 = bind ? archiveHash : current.ArchiveManifestSha256,
-                    PreviousInstallerSha256 = bind ? setupHash : current.PreviousInstallerSha256
+                    PreviousInstallerSha256 = bind ? setupHash : current.PreviousInstallerSha256,
+                    RegistrationSha256 = bind ? registrationHash : current.RegistrationSha256
                 });
 
             RequireQuiet();
+            if (step == null || step.Phase is UpgradePhase.Prepared or UpgradePhase.Quiesced)
+                registrationHash = CaptureRegisteredUpgradeEvidence(installed, registrationPath, allowCreate: true);
+            else if (step.RegistrationSha256 != null)
+            {
+                registrationHash = CaptureRegisteredUpgradeEvidence(installed, registrationPath, allowCreate: false);
+                if (registrationHash != step.RegistrationSha256)
+                    throw new InvalidDataException("Registration backup digest changed.");
+            }
+            else if (!rollback)
+                throw new InvalidDataException("Unbound older transaction; new retirement refused.");
             foreach (var item in payload.Files.Where(item => !selected.Contains(item.RelativePath)))
                 VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
             if (rollback)
@@ -1668,6 +1738,8 @@ public static class OpsisRecoveryHub
                 RequireQuiet();
                 if (VerifyCurrentUserRetirementArchive(archive) != archiveHash)
                     throw new InvalidDataException("Recovery evidence changed before retirement intent.");
+                if (registrationHash == null || CaptureRegisteredUpgradeEvidence(installed, registrationPath, allowCreate: false) != registrationHash)
+                    throw new InvalidDataException("Registration evidence changed before retirement intent.");
                 step = Next(step, UpgradePhase.ReplacementIntent);
             }
             if (step.Phase != UpgradePhase.ReplacementIntent)

@@ -196,8 +196,11 @@ if (args.Length == 5 && args[0] == "--legacy-vm-stage")
     OpsisRecoveryHub.AdvanceRegisteredLegacyRetirement(registered.Directory, registered.Version,
         args[2], args[3], archive, transaction);
     var state = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"));
-    if (state?.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.ArchiveManifestSha256 != digest)
-        throw new InvalidOperationException("No durable retirement intent.");
+    var registrationFile = Path.Combine(transaction, "previous-registration.json");
+    if (state?.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.ArchiveManifestSha256 != digest ||
+        !File.Exists(registrationFile) || state.RegistrationSha256 != Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(registrationFile))))
+        throw new InvalidOperationException("No durable retirement intent or registration binding.");
     File.WriteAllText(Path.Combine(transaction, "vm-fixture.json"), JsonSerializer.Serialize(new
     {
         archive, source, reference, personal,
@@ -2323,13 +2326,20 @@ try
         "journal cannot skip backup verification");
     var phase2 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
         phase1 with { Sequence = 2, Phase = OpsisRecoveryHub.UpgradePhase.BackupVerified,
-            ArchiveManifestSha256 = new string('A', 64), PreviousInstallerSha256 = new string('B', 64) });
+            ArchiveManifestSha256 = new string('A', 64), PreviousInstallerSha256 = new string('B', 64),
+            RegistrationSha256 = new string('D', 64) });
     journalRejected = false;
     try { OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
         phase2 with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent,
             PreviousInstallerSha256 = new string('C', 64) }); }
     catch (InvalidDataException) { journalRejected = true; }
     Check(journalRejected, "journal rejects changed rollback evidence");
+    journalRejected = false;
+    try { OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
+        phase2 with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent,
+            RegistrationSha256 = null }); }
+    catch (InvalidDataException) { journalRejected = true; }
+    Check(journalRejected, "journal rejects removed registration evidence");
     var phase3 = OpsisRecoveryHub.AppendUpgradeJournal(journalDir,
         phase2 with { Sequence = 3, Phase = OpsisRecoveryHub.UpgradePhase.ReplacementIntent });
     Check(OpsisRecoveryHub.ReadUpgradeJournal(journalDir) == phase3, "journal retains replacement intent after reopen");
