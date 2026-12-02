@@ -1030,6 +1030,71 @@ public static class OpsisRecoveryHub
         }
     }
 
+    // Complete pristine payload manifests produced independently by both VMs
+    // in run 46826295034. Exact manifest bytes are pinned; local inventory
+    // cannot grant permission to retire arbitrary user files.
+    internal static string? KnownUpgradePayloadDigest(string version) => version switch
+    {
+        "2.4.6.1" => "4B214EB7B48F4B8E8F20B61D4296A20A301CCB1391D228ACAD25D1248711DF3D",
+        "2.8.0.2510" => "613BC19D1DFA1C068D7A5EAC8D6E6B55E35087108C753FE57E7C901C9E721BC0",
+        _ => null
+    };
+
+    internal sealed record UpgradePayloadManifest(int Schema, string Release,
+        string InstallerSha256, long TotalBytes, UpgradeImageEvidence[] Files);
+
+    internal static UpgradePayloadManifest ReadKnownUpgradePayload(string version, string manifestPath)
+    {
+        var pinned = KnownUpgradePayloadDigest(version)
+            ?? throw new InvalidDataException("No independently certified complete payload for this release.");
+        RejectUpgradeLinks(manifestPath);
+        using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 or > 8 * 1024 * 1024 ||
+            !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), pinned, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Legacy payload manifest digest mismatch.");
+        stream.Position = 0;
+        var manifest = JsonSerializer.Deserialize<UpgradePayloadManifest>(stream,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Missing legacy payload manifest.");
+        if (manifest.Schema != 1 || manifest.Release != "v" + version ||
+            !string.Equals(manifest.InstallerSha256, KnownUpgradeSetupDigest(version), StringComparison.OrdinalIgnoreCase) ||
+            manifest.Files == null || manifest.Files.Length is < 1 or > 30000 ||
+            manifest.TotalBytes is < 0 or > 8L * 1024 * 1024 * 1024)
+            throw new InvalidDataException("Invalid legacy payload manifest identity.");
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        foreach (var item in manifest.Files)
+        {
+            if (item == null || string.IsNullOrEmpty(item.RelativePath) || !ValidUpgradeRelative(item.RelativePath) ||
+                !ValidUpgradeDigest(item.Sha256) || item.Bytes < 0 || item.Bytes > manifest.TotalBytes - total ||
+                !paths.Add(item.RelativePath))
+                throw new InvalidDataException("Invalid legacy payload entry.");
+            total += item.Bytes;
+        }
+        if (total != manifest.TotalBytes || !paths.Contains("Opsis.exe"))
+            throw new InvalidDataException("Incomplete legacy payload inventory.");
+        return manifest;
+    }
+
+    private static void VerifyUpgradePayloadFile(string path, UpgradeImageEvidence item)
+    {
+        RejectUpgradeLinks(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length != item.Bytes ||
+            !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), item.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Installed legacy payload differs from the official release: " + item.RelativePath);
+    }
+
+    // Only the pinned files are inspected. Unlisted files are not assumed to be
+    // owned, and are never touched. This preflight does not authorize removal.
+    internal static void VerifyRegisteredUpgradePayload(RegisteredUpgrade installation, string manifestPath)
+    {
+        RequireUpgradeQuiescent(installation);
+        var manifest = ReadKnownUpgradePayload(installation.Version, manifestPath);
+        foreach (var item in manifest.Files)
+            VerifyUpgradePayloadFile(Path.Combine(installation.Directory, item.RelativePath), item);
+    }
+
     private static readonly string[] MonitoredNames =
     {
         "explorer.exe", "shell32.dll", "twinui.pcshell.dll",
