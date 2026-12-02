@@ -2054,6 +2054,28 @@ try
     File.WriteAllBytes(Path.Combine(imageSkinRoot,"sample.webp"),widgetImageWebpBytes);
     File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=sample.webp\nPreserveAspectRatio=1");
     Check(OpsisRainmeterSkinImporter.PreviewFile(imageIni).WebpBase64 == embeddedImage.WebpBase64,"Native WebP imported byte for byte within quota");
+    {
+        using (var widgetJpegFixture = new System.Drawing.Bitmap(24,16))
+        {
+            using (var widgetJpegGraphics = System.Drawing.Graphics.FromImage(widgetJpegFixture)) widgetJpegGraphics.Clear(System.Drawing.Color.Red);
+            widgetJpegFixture.Save(Path.Combine(imageSkinRoot,"legacy.jpg"), System.Drawing.Imaging.ImageFormat.Jpeg);
+        }
+        File.WriteAllText(imageIni,"[Variables]\nPicture=legacy.jpg\nWidth=240\nHeight=100\n[Meter]\nMeter=Image\nImageName=#Picture#\nW=#Width#\nH=#Height#\nPreserveAspectRatio=1");
+        var widgetJpegPreview = OpsisRainmeterSkinImporter.PreviewFile(imageIni);
+        var widgetJpegLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(widgetJpegPreview));
+        File.Delete(Path.Combine(imageSkinRoot,"legacy.jpg"));
+        using (var widgetJpegDecoded = OpsisWidgetDesigner.DecodeWidgetWebp(widgetJpegLayout.WebpBase64!))
+            Check(widgetJpegDecoded.Width == 24 && widgetJpegDecoded.Height == 16 && widgetJpegDecoded.GetPixel(0,0).R >= 240 &&
+                widgetJpegLayout.Width == 240 && widgetJpegLayout.Height == 100, "Rainmeter JPEG and literal visual dimensions normalized to independent WebP");
+        File.WriteAllText(imageIni,"[Variables]\nPicture=../sample.webp\n[Meter]\nMeter=Image\nImageName=#Picture#");
+        bool widgetVariableTraversalRefused = false;
+        try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { widgetVariableTraversalRefused = true; }
+        Check(widgetVariableTraversalRefused,"Rainmeter Image variable cannot bypass sibling path validation");
+        File.WriteAllText(imageIni,"[Variables]\nType=Image\n[Meter]\nMeter=#Type#\nImageName=sample.webp");
+        bool widgetActiveVariableRefused = false;
+        try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { widgetActiveVariableRefused = true; }
+        Check(widgetActiveVariableRefused,"Rainmeter variable cannot select active meter type");
+    }
     var legacyJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {Name="Legacy PNG fixture",Binding="Text",PngBase64=Convert.ToBase64String(oldPng)});
     Check(OpsisWidgetDesigner.ParsePortable(legacyJson).WebpBase64 != null,"Legacy PNG layout normalized on read");
     File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=../sample.webp");

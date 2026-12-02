@@ -49,13 +49,17 @@ try {
     @'
 param([string]$Exe,[string]$Legacy,[string]$Setup,[string]$Report,[string]$ExpectedSid)
 $ErrorActionPreference='Stop'
+$phase = 'launch'
 try {
+    [IO.File]::WriteAllText(($Report + '.started'),[DateTime]::UtcNow.ToString('O'))
+    $phase = 'identity'
     $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
     if ($identity.User.Value -ne $ExpectedSid -or
         ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Wrong or elevated fixture identity'
     }
     Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
+    $phase = 'profile'
     $roaming=[Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData,[Environment+SpecialFolderOption]::Create)
     $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData,[Environment+SpecialFolderOption]::Create)
     $profile=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
@@ -70,6 +74,7 @@ try {
         !(Test-Path -LiteralPath ('Registry::HKEY_USERS\' + $ExpectedSid))) {
         throw 'Original user does not have a matching registered and loaded Windows profile'
     }
+    $phase = 'archive'
     $fixture=Join-Path $roaming 'Opsis'
     New-Item -ItemType Directory -Path $fixture -Force | Out-Null
     $sentinel=Join-Path $fixture 'original-user-fixture.txt'
@@ -96,6 +101,7 @@ try {
         if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Preparation recheck timeout' }
         if (($p.ExitCode -eq 0) -ne $expected) { throw "Unexpected recheck result: $($p.ExitCode)" }
     }
+    $phase = 'recheck'
     Invoke-Recheck $archiveHash $true
     Invoke-Recheck ('0' * 64) $false
     try {
@@ -107,7 +113,7 @@ try {
         ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
     exit 0
 } catch {
-    @{passed=$false;error=$_.Exception.Message} | ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
+    @{passed=$false;phase=$phase;error=$_.Exception.Message} | ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
     exit 1
 }
 '@ | Set-Content -LiteralPath $child -Encoding UTF8
@@ -123,19 +129,38 @@ try {
     $taskRegistered = $true
     $previousRun = (Get-ScheduledTaskInfo -TaskName $taskName).LastRunTime
     Start-ScheduledTask -TaskName $taskName
-    $deadline = [DateTime]::UtcNow.AddMinutes(8)
+    $startedAt = [DateTime]::UtcNow
+    $deadline = $startedAt.AddMinutes(8)
+    $nextDiagnostic = $startedAt
     do {
         Start-Sleep -Seconds 2
         $task = Get-ScheduledTask -TaskName $taskName
         $info = Get-ScheduledTaskInfo -TaskName $taskName
-        $finished = $info.LastRunTime -gt $previousRun -and $task.State -notin @('Running','Queued')
-    } until ($finished -or [DateTime]::UtcNow -ge $deadline)
-    if (!$finished) { throw 'Standard-user scheduled fixture timeout' }
+        $now = [DateTime]::UtcNow
+        $hasStarted = Test-Path -LiteralPath ($report + '.started')
+        $hasReport = Test-Path -LiteralPath $report
+        $terminal = $task.State -notin @('Running','Queued')
+        $finished = $terminal -and ($hasReport -or $info.LastRunTime -gt $previousRun)
+        if ($now -ge $nextDiagnostic) {
+            Write-Host ("Original-user task: state={0} lastResult={1} lastRun={2:o} started={3} report={4}" -f $task.State,$info.LastTaskResult,$info.LastRunTime,$hasStarted,$hasReport)
+            $nextDiagnostic = $now.AddSeconds(15)
+        }
+        if (!$hasStarted -and $now -ge $startedAt.AddSeconds(90)) { break }
+    } until ($finished -or $now -ge $deadline)
+    if (!$finished -or !(Test-Path -LiteralPath $report)) {
+        # Only report events for this unique disposable task, never dump the log or credentials.
+        try {
+            Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskScheduler/Operational';StartTime=$startedAt.ToLocalTime()} -MaxEvents 300 -ErrorAction Stop |
+                Where-Object { $_.Message -and $_.Message.Contains($taskName) } |
+                Select-Object -First 12 | ForEach-Object { Write-Host ("Task event {0}: {1}" -f $_.Id,$_.Message) }
+        } catch { Write-Host ("Task event log unavailable: " + $_.Exception.Message) }
+        throw ("Standard-user task did not produce evidence: state={0}, result={1}, started={2}" -f $task.State,$info.LastTaskResult,$hasStarted)
+    }
     if (!(Test-Path -LiteralPath $report)) { throw "No standard-user evidence, task result $($info.LastTaskResult)" }
     $result=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     if ($info.LastTaskResult -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
         (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash -ne $oldHash) {
-        throw "Original-user preparation failed: $($result.error)"
+        throw "Original-user preparation failed at $($result.phase): $($result.error)"
     }
     Copy-Item -LiteralPath $report -Destination (Join-Path $EvidenceDirectory 'original-user-preparation.json')
     Write-Host 'PASS actual non-administrator original-user preparation CLI and preserved installed executable'

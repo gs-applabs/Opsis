@@ -90,7 +90,7 @@ public static class OpsisRainmeterSkinImporter
         return $"#{rgb[0]:X2}{rgb[1]:X2}{rgb[2]:X2}";
     }
 
-    // Only literal user-defined variables in visual String meter fields.
+    // Only literal user-defined variables in whitelisted visual meter fields.
     // No nesting, system variables, includes, measures, expressions or actions.
     private static readonly HashSet<string> LiteralFields = new(StringComparer.OrdinalIgnoreCase)
     { "Text", "FontColor", "FontSize", "FontFace", "StringStyle", "StringAlign", "W", "H" };
@@ -113,13 +113,16 @@ public static class OpsisRainmeterSkinImporter
             if (section.Equals("Variables", StringComparison.OrdinalIgnoreCase)) continue;
             expanded.Append('[').Append(section).AppendLine("]");
             bool stringMeter = options.TryGetValue("Meter", out var kind) && kind.Equals("String", StringComparison.OrdinalIgnoreCase);
+            bool imageMeter = kind != null && kind.Equals("Image", StringComparison.OrdinalIgnoreCase);
             foreach (var (key, raw) in options)
             {
                 string value = raw;
                 if (VariableToken.IsMatch(raw))
                 {
-                    if (!stringMeter || !LiteralFields.Contains(key))
-                        throw new InvalidDataException("Variables are only supported in visual String meter fields.");
+                    bool imageField = imageMeter && (key.Equals("ImageName", StringComparison.OrdinalIgnoreCase) ||
+                        key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
+                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField)
+                        throw new InvalidDataException("Variables are only supported in whitelisted visual meter fields.");
                     value = VariableToken.Replace(raw, match =>
                     {
                         if (!variables.TryGetValue(match.Value[1..^1], out var literal))
@@ -149,7 +152,7 @@ public static class OpsisRainmeterSkinImporter
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
         if (meters.Any(x => x.Value["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase)))
         {
-            if (meters.Length != 1 || sourceDirectory == null) throw new InvalidDataException("Image requires a standalone local INI and sibling WebP or legacy PNG.");
+            if (meters.Length != 1 || sourceDirectory == null) throw new InvalidDataException("Image requires a standalone local INI and sibling WebP or legacy PNG/JPEG.");
             return PreviewImage(sections, meters[0], importedName, sourceDirectory);
         }
         if (meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase)))
@@ -204,9 +207,9 @@ public static class OpsisRainmeterSkinImporter
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Meter", "ImageName", "W", "H", "PreserveAspectRatio" };
         if (HeaderSections.Contains(meter.Key) || opts.Keys.Any(k => !allowed.Contains(k)) ||
             !opts.TryGetValue("ImageName",out var imageName) ||
-            !Regex.IsMatch(imageName, @"\A[A-Za-z0-9_ -]{1,80}\.(?:webp|png)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(imageName, @"\A[A-Za-z0-9_ -]{1,80}\.(?:webp|png|jpe?g)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
             (opts.TryGetValue("PreserveAspectRatio",out var aspect) && aspect != "1"))
-            throw new InvalidDataException("Only a local sibling WebP or legacy PNG with preserved aspect ratio is supported.");
+            throw new InvalidDataException("Only a local sibling WebP or legacy PNG/JPEG with preserved aspect ratio is supported.");
         var file = Path.Combine(directory,imageName);
         for (string? p = file; p != null; p = Path.GetDirectoryName(p))
             if (PackagePaths.IsLink(p)) throw new InvalidDataException("Linked skin images are not supported.");
