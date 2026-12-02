@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "U03: verify revised Christmas Spectrum rendering and UI matrix; inspect festive screenshots; continue installer full payload ownership, original-user coordinator, quiescence, actual replacement and rollback interruption tests. Keep legacy refusal until E2E proof, reconcile cumulative branch. Retain U03–U06.",
+    "required_next": "U03 G08: verify newest exact-SHA native Containers gate, UI and installer; correct failures; check fork spacer migration, safe active mapping of old automation/opacity, dialog parity and stress. Do not mark complete without proof; G23 installed legacy cleanup and G22 physical final acceptance remain tracked separately. Then continue all remaining groups. Hide completed groups from active progress display but retain canonical history.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -126,7 +126,7 @@
         "existing": "Native Host, tabs/notes/portals, auto-hide, roll-up, drag/drop, profiles, snapshots, dual migration passed prior CI",
         "remaining": "Finish installed old executable cleanup, settings conversion, spacers, persistent write recovery, stress and parity; audit context menus, title frame, search, backup/restore and toggle availability; do not duplicate already existing buttons.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain."
+        "latest_source_changes": "Custom direct native conversion, spacer controls, rendering and safety gates, label preference, sorting and workspace roundtrip tests; first compile failure corrected, latest dedicated native recovery plus exhaustive UI and installer matrices pending. Unsupported old opacity/automatic placement/collection preserved as inert metadata; legacy fork spacers not yet mapped independently; physical and long-run remain."
       },
       {
         "id": "G09",
@@ -227,25 +227,25 @@
       }
     ],
     "latest_pass": {
-      "id": "U03 Christmas Spectrum user-directed revision",
-      "base": "1444a459aa2b0a2afd9b6b5002f4febd308de376",
-      "code": "10f38abb91f2a0fac869754852efba1e58d8b62c",
-      "test_source": "595f45e376da122a32130d1d2f4508243004cbd9",
+      "id": "U03 Native Containers finalization pass",
+      "base": "50f78a9752825b3d6c8c833f2e96bf96c0a0db3b",
+      "test_source": "663b32e1f9a65f91fe2a52bf8a63d091a8d1d839",
       "changes": [
-        "Prior full UI and installer matrices both PASS on Windows 2022 and 2025.",
-        "Christmas start moved to December 1, end remains January 6.",
-        "Existing real blue glass Spectrum artwork embedded once; circular clipped sphere and vector red Santa cap instead of canonical ICO. Other seasons unchanged.",
-        "Updated calendar boundary, asset dimension and actual UI preview tests; new two Windows matrices triggered."
+        "Direct custom migration retaining native fields and inert unsupported metadata, no old runtime.",
+        "Native spacer insertion, drawing, labels, sorting, export/import, file/clipboard/search exclusions.",
+        "Six new focused migration/spacer checks; existing real native gate enabled for this branch.",
+        "Prior Christmas revised UI and installer matrices both PASS."
       ],
       "remaining": [
-        "Latest Christmas revision not yet certified or visually approved.",
-        "Scope in-app header only; tray, EXE, wallpapers unchanged.",
-        "Full installer replacement, rollback and cumulative integration remain open."
+        "Latest Containers CI pending; initial compile failure corrected.",
+        "Old fork importer still needs explicit spacer/setting parity; unsupported legacy automation/opacity not active; UI and stress evidence pending.",
+        "Installed cleanup belongs G23, final physical QA G22."
       ],
-      "score_previous_points": 35.4,
-      "score_current_points": 35.46,
-      "score_reason": "G13 +0.03 fraction for previous completed UI matrix; current revision receives no credit pending certification."
-    }
+      "score_previous_points": 35.46,
+      "score_current_points": 35.52,
+      "score_reason": "G13 +0.03 fraction for previous revised Christmas UI certification; G08 unchanged pending exact-SHA tests."
+    },
+    "progress_reporting": "User directive: show bars only for unfinished groups; hide completed groups from active progress-bar list after evidence-based closure, retain historical evidence and denominator for total progress."
   },
   "feature_audit": {
     "version": "R79",
@@ -2138,7 +2138,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 35.46,
+        "weighted_points": 35.52,
         "maximum": 52,
         "estimated_percent": 68,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2204,7 +2204,7 @@
             "aliases": "B02; X13; 100:16,20,17,54; C1",
             "weight": 2,
             "estimated_fraction": 0.97,
-            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain.",
+            "remaining_gap_and_evidence": "Exact U03-A and U03-B Windows 2022/2025 recovery workflows passed including locked-file export and selective conflict-safe reapply. Dialog usability, full migration settings mapping, spacers, parity, physical/long-run and installed legacy cleanup remain. Custom legacy direct native conversion replaces lossy fork-format intermediate: preserves labels, title font, frame tint, icon sizes, lock/rollup/quick-hide, tabs/top-level references, spacers, supported sort; retains original opacity and automatic collection/default-target values as inert metadata. Native spacer identity/render/context insertion/labels/sorting/export/import/clipboard/open/search/desktop visibility guards and tests added. Original fork importer unchanged; full parity, active conversion of unsupported metadata, real UI interactions and physical/long-run remain. Initial CI 46823377714 failed renderer helper scope (corrected 96cf80a); additional predicate syntax corrected c081ae8; latest SHA 663b32e CI 46823787454/46823787544/46823787406 pending.",
             "ownership_boundary": "Native Host sole owner; preserve read-only importer, never reactivate Custom/Fork. G23 installer implementation; G22 cross-system tests."
           },
           {
@@ -2243,8 +2243,8 @@
             "id": "G13",
             "aliases": "B10; X12; S3; C3/C4/C7/C8/C9/C11",
             "weight": 2,
-            "estimated_fraction": 0.78,
-            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade. Seasonal branding regression confirmed on d663b12: Classic and Studio header used static canonical ICO, no seasonal resolver/settings or seasonal logo assets in tree. Restored shared canonical-ICO vector decorations, Orthodox Easter/Carnival date rules, Christmas Dec1-Jan6, national days, persisted opt-out, session-only preview/reset and existing 5s status refresh; Studio/Classic/Inspector use same renderer. No EXE/taskbar/tray/plugin icon change; exact previously approved seasonal artworks not recovered; vector treatment requires visual approval. Prior exhaustive UI audit 46821461176 and installer 46821461169 both PASS on both VMs. User revised Christmas visual: existing actual blue glass Spectrum artwork tools/intro/icons/spectrum-blue.png embedded as a single resource, circular crop and curved Santa cap, completely replaces canonical ICO in app header Dec1-Jan6. Other seasons unchanged. New tests 595f45e, CI 46822115905/46822115876 pending.",
+            "estimated_fraction": 0.81,
+            "remaining_gap_and_evidence": "RC3 header Light/Dark, Containers workspace actions, Gallery and DeskFlip FlatComboBox, safe refresh and explicit sidebar timer cancellation/redraw recovered. Actual multi-skin/header/rapid toggle validation, remaining dropdowns, branding and secondary windows remain. Existing 1540x940 capped window and responsive 1080 cards already exceed historical RC3 dimensions; no downgrade. Seasonal branding regression confirmed on d663b12: Classic and Studio header used static canonical ICO, no seasonal resolver/settings or seasonal logo assets in tree. Restored shared canonical-ICO vector decorations, Orthodox Easter/Carnival date rules, Christmas Dec1-Jan6, national days, persisted opt-out, session-only preview/reset and existing 5s status refresh; Studio/Classic/Inspector use same renderer. No EXE/taskbar/tray/plugin icon change; exact previously approved seasonal artworks not recovered; vector treatment requires visual approval. Prior exhaustive UI audit 46821461176 and installer 46821461169 both PASS on both VMs. User revised Christmas visual: existing actual blue glass Spectrum artwork tools/intro/icons/spectrum-blue.png embedded as a single resource, circular crop and curved Santa cap, completely replaces canonical ICO in app header Dec1-Jan6. Other seasons unchanged. New tests 595f45e, CI 46822115905/46822115876 pending. User-requested Christmas actual Spectrum revision CI 46822115905 and installer 46822115876 both PASS on both Windows VMs; final visual sign-off remains.",
             "ownership_boundary": "G13 shared visual framework; G02 per-control semantics; G19 weather visuals."
           },
           {
@@ -2546,8 +2546,16 @@
             "test_sha": "595f45e376da122a32130d1d2f4508243004cbd9",
             "ui_run": 46822115905,
             "installer_run": 46822115876,
-            "status": "pending; new actual image and Dec1 boundary"
+            "status": "both Windows VMs PASS for revised UI and installer matrices; aesthetic sign-off remains"
           }
+        },
+        "containers_completion": {
+          "sha": "663b32e1f9a65f91fe2a52bf8a63d091a8d1d839",
+          "recovery_run": 46823787454,
+          "ui_run": 46823787544,
+          "installer_run": 46823787406,
+          "status": "pending; first build failure corrected; no completion claim",
+          "previous_failed_run": 46823377714
         }
       },
       "execution_order": [
