@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         _studioBrand = new Panel { Dock = top ? DockStyle.Left : DockStyle.Fill, Width = 122, Margin = Padding.Empty };
         _studioBrand.Paint += (_, e) =>
         {
-            if (Icon != null) e.Graphics.DrawIcon(Icon, new Rectangle(rail ? 18 : 16, 15, 28, 28));
+            AppWindowIcon.DrawSeasonal(e.Graphics, new Rectangle(rail ? 18 : 16, 15, 28, 28), _displayedSeason);
             if (!rail) TextRenderer.DrawText(e.Graphics, "Opsis", UiTheme.FontSubheading, new Rectangle(54, 0, 68, 58),
                 CurrentSkinColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         };
