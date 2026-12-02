@@ -2927,6 +2927,15 @@ try
             MotionDesk.UI.OpsisThemeCatalog.Toggle(family.DarkMode,true) == family.LightMode &&
             MotionDesk.UI.OpsisThemeCatalog.Toggle(family.LightMode,false) == family.DarkMode,
             "theme family toggle and saved identifier: " + family.Name);
+        foreach (var palette in new[] { family.Dark(), family.Light() })
+        {
+            Check(new[] { palette.Surface, palette.SurfaceHover, palette.AccentCyan }.All(background =>
+                TextContrast.Ratio(TextContrast.Readable(palette.TextPrimary, background), background) >= 4.5),
+                "theme text contrast normal/hover/pressed: " + family.Name + (palette.IsDark ? " dark" : " light"));
+            Check(new[] { palette.Surface, palette.SurfaceHover }.All(background =>
+                TextContrast.Ratio(TextContrast.Readable(palette.AccentCyan, background, 3.0), background) >= 3.0),
+                "theme focus/selection outline contrast: " + family.Name + (palette.IsDark ? " dark" : " light"));
+        }
     }
     Check(OpsisScreensaverHost.HasScreenSaverCommand(new[] { "/p:0" }) &&
         !OpsisScreensaverHost.HasScreenSaverCommand(new[] { "--containers-only" }),

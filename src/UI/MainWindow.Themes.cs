@@ -17,6 +17,7 @@ namespace MotionDesk.UI
         {
             private readonly OpsisThemeCatalog.Theme _theme;
             private readonly bool _selected;
+            private Color _lastText, _lastBackground, _readableText;
             public ThemeChoice(OpsisThemeCatalog.Theme theme, bool selected, Action onClick)
             {
                 _theme = theme; _selected = selected;
@@ -37,9 +38,18 @@ namespace MotionDesk.UI
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 var r = new Rectangle(1,1,Width-3,Height-3);
                 using var path = UiTheme.RoundedPath(r,7);
-                using var bg = new SolidBrush(ClientRectangle.Contains(PointToClient(MousePosition)) ? UiTheme.SurfaceHover : UiTheme.Surface);
+                Color background = ClientRectangle.Contains(PointToClient(MousePosition)) ? UiTheme.SurfaceHover : UiTheme.Surface;
+                using var bg = new SolidBrush(background);
                 g.FillPath(bg,path);
-                using var outline = new Pen(_selected || Focused ? UiTheme.AccentCyan : UiTheme.Border, _selected || Focused ? 2 : 1);
+                Color preferred = UiTheme.TextPrimary;
+                if (_lastText != preferred || _lastBackground != background)
+                {
+                    _lastText = preferred; _lastBackground = background;
+                    _readableText = TextContrast.Readable(preferred, background);
+                }
+                bool emphasized = _selected || Focused;
+                Color outlineColor = emphasized ? TextContrast.Readable(UiTheme.AccentCyan, background, 3.0) : UiTheme.Border;
+                using var outline = new Pen(outlineColor, emphasized ? 2 : 1);
                 g.DrawPath(outline,path);
                 var swatch = new Rectangle(12,(Height-18)/2,32,18);
                 using var swatchPath = UiTheme.RoundedPath(swatch,4);
@@ -52,7 +62,7 @@ namespace MotionDesk.UI
                 using var dot = new SolidBrush(_theme.Dark().AccentCyan);
                 g.FillEllipse(dot,swatch.X+12,swatch.Y+5,8,8);
                 TextRenderer.DrawText(g,_theme.Name,UiTheme.FontBody,new Rectangle(54,0,Math.Max(1,Width-65),Height),
-                    UiTheme.TextPrimary,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+                    _readableText,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
             }
         }
 
@@ -137,10 +147,11 @@ namespace MotionDesk.UI
             var backs = new[] { UiTheme.Surface, UiTheme.SurfaceHover, UiTheme.AccentCyan, UiTheme.Surface, UiTheme.Surface };
             for (int i = 0; i < names.Length; i++)
             {
+                Color initialBackground = backs[i];
                 var sample = new Button
                 {
                     Text = names[i], Width = 140, Height = 36, Margin = new Padding(4, 3, 9, 0),
-                    BackColor = backs[i], ForeColor = i == 2 ? Color.Black : UiTheme.TextPrimary,
+                    BackColor = initialBackground, ForeColor = TextContrast.Readable(UiTheme.TextPrimary, initialBackground),
                     FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
                     AccessibleName = names[i], Enabled = i != 4
                 };
@@ -154,10 +165,16 @@ namespace MotionDesk.UI
                 sample.TabStop = i != 4;
                 sample.GotFocus += (_, _) => { sample.FlatAppearance.BorderColor = UiTheme.AccentCyan; sample.FlatAppearance.BorderSize = 2; };
                 sample.LostFocus += (_, _) => { sample.FlatAppearance.BorderColor = UiTheme.Border; sample.FlatAppearance.BorderSize = 1; };
-                sample.MouseEnter += (_, _) => { if (sample.Enabled) sample.BackColor = UiTheme.SurfaceHover; };
-                sample.MouseLeave += (_, _) => { if (sample.Enabled) sample.BackColor = backs[Array.IndexOf(names, sample.Text)]; };
-                sample.MouseDown += (_, _) => { if (sample.Enabled) sample.BackColor = UiTheme.AccentCyan; };
-                sample.MouseUp += (_, _) => { if (sample.Enabled) sample.BackColor = UiTheme.SurfaceHover; };
+                void SetSampleBackground(Color color)
+                {
+                    if (!sample.Enabled) return;
+                    sample.BackColor = color;
+                    sample.ForeColor = TextContrast.Readable(UiTheme.TextPrimary, color);
+                }
+                sample.MouseEnter += (_, _) => SetSampleBackground(UiTheme.SurfaceHover);
+                sample.MouseLeave += (_, _) => SetSampleBackground(initialBackground);
+                sample.MouseDown += (_, _) => SetSampleBackground(UiTheme.AccentCyan);
+                sample.MouseUp += (_, _) => SetSampleBackground(UiTheme.SurfaceHover);
                 sample.AccessibleDescription = StudioText("Use Tab to focus and mouse to hover/press this sample.",
                     "Εστιάστε με Tab και δοκιμάστε hover/πάτημα με ποντίκι.");
                 states.Controls.Add(sample);
