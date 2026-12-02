@@ -198,7 +198,7 @@ jobs:
           Write-ReleaseImageEvidence $base $old 'v2.8.0.2510'
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') { Write-ReleasePayloadEvidence $base $old 'v2.8.0.2510' }
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old (Join-Path $evidence 'v2.8.0.2510-payload-evidence.json')
             if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.8.0.2510' }
           }
           if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '2.8.0.2510') { throw 'Unexpected baseline executable version' }
@@ -226,7 +226,7 @@ jobs:
           Write-ReleaseImageEvidence $legacy $oldLegacy 'v2.4.6.1'
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') { Write-ReleasePayloadEvidence $legacy $oldLegacy 'v2.4.6.1' }
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json')
             if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
           }
           $oldExe = Join-Path $legacy 'Opsis.exe'
