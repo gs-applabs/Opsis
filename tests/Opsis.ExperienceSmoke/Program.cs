@@ -756,6 +756,35 @@ try
         !MotionDesk.Containers.ContainerWindow.IsSpacer("INTERNAL_BLANK_EMPTY_not-a-guid") &&
         MotionDesk.Containers.ContainerWindow.NewSpacer().Path != MotionDesk.Containers.ContainerWindow.NewSpacer().Path,
         "spacer marker is unique and never matches an ordinary absolute file path");
+    Check(MotionDesk.Containers.ContainerWindow.BackgroundOpacityOf(rich) == 70 &&
+        MotionDesk.Containers.ContainerWindow.ScaleBackgroundAlpha(150, 70) == 105 &&
+        MotionDesk.Containers.ContainerWindow.ScaleBackgroundAlpha(255, 0) == 51,
+        "legacy opacity applies to native background with readable minimum");
+    var migratedRules = MotionDesk.Containers.LayoutImport.Saved(richStore.Load());
+    Check(migratedRules != null && !migratedRules.RulesEnabled &&
+        migratedRules.DefaultTarget == rich.Id && migratedRules.Rules.Length == 1 &&
+        migratedRules.Rules[0].Target == rich.Id &&
+        migratedRules.Rules[0].Conditions.All(MotionDesk.Containers.DesktopFiles.Supports),
+        "legacy auto-collection and default destination map to reviewable native rules");
+    var forkSpacerRoot = Path.Combine(migrationDir, "fork-spacer");
+    var forkSpacerProfiles = Path.Combine(forkSpacerRoot, "containers", "Profiles", "Default");
+    Directory.CreateDirectory(forkSpacerProfiles);
+    var forkSpacerFile = Path.Combine(forkSpacerProfiles, "containers.json");
+    File.WriteAllText(forkSpacerFile, MotionDesk.Services.ContainersMigration.Convert([
+        new MotionDesk.Widgets.DeskContainerState {
+            Title = "Fork spacers", X = 100, Y = 100, Width = 400, Height = 300,
+            Paths = [Path.Combine(folder,"left.txt"), "::spacer::middle", Path.Combine(folder,"right.txt")]
+        }], 1));
+    var forkSpacerHash = MotionDesk.Containers.NativeMigration.Hash(forkSpacerFile);
+    var forkSpacerStore = new Opsis.Containers.ContainersStore(Path.Combine(forkSpacerRoot, "containers-native.json"));
+    MotionDesk.Containers.NativeMigration.ImportIfNeeded(forkSpacerStore, Path.Combine(forkSpacerRoot,"containers"), migrationMonitors);
+    var forkSpacerItems = forkSpacerStore.Load().Containers.Single().Items;
+    Check(forkSpacerItems.Count == 3 && forkSpacerItems[0].Path.EndsWith("left.txt") &&
+        MotionDesk.Containers.ContainerWindow.IsSpacer(forkSpacerItems[1].Path) &&
+        forkSpacerItems[2].Path.EndsWith("right.txt") &&
+        MotionDesk.Containers.NativeMigration.Hash(forkSpacerFile) == forkSpacerHash,
+        "actual fork-format import retains spacer order and source bytes");
+
     var sortSpacer = MotionDesk.Containers.ContainerWindow.NewSpacer();
     var sortInput = new List<Opsis.Containers.ContainerItem>
     {
