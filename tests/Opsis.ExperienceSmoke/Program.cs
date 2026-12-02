@@ -2078,6 +2078,63 @@ try
         "rollback rejects substituted installer and unknown release");
     File.Delete(Path.Combine(journalInstall, "OpsisContainers.exe"));
 
+    // Verify real calendar boundaries and draw every seasonal composition
+    // using the same renderer as both application chrome variants.
+    var originalSeason = MotionDesk.UI.AppWindowIcon.Season.Original;
+    var seasonalCases = new (DateTime Date, MotionDesk.UI.AppWindowIcon.Season Expected)[]
+    {
+        (new(2026,12,2), originalSeason),
+        (new(2026,12,14), originalSeason),
+        (new(2026,12,15), MotionDesk.UI.AppWindowIcon.Season.Christmas),
+        (new(2027,1,6), MotionDesk.UI.AppWindowIcon.Season.Christmas),
+        (new(2027,1,7), originalSeason),
+        (new(2026,1,31), originalSeason),
+        (new(2026,2,1), MotionDesk.UI.AppWindowIcon.Season.Carnival),
+        (new(2026,2,22), MotionDesk.UI.AppWindowIcon.Season.Carnival),
+        (new(2026,2,23), originalSeason),
+        (new(2026,4,5), MotionDesk.UI.AppWindowIcon.Season.Easter),
+        (new(2026,4,18), MotionDesk.UI.AppWindowIcon.Season.Easter),
+        (new(2026,4,19), originalSeason),
+        (new(2026,3,25), MotionDesk.UI.AppWindowIcon.Season.National),
+        (new(2026,10,28), MotionDesk.UI.AppWindowIcon.Season.National),
+        (new(2026,10,29), originalSeason),
+        (new(2027,5,2), MotionDesk.UI.AppWindowIcon.Season.Easter)
+    };
+    foreach (var sample in seasonalCases)
+    {
+        Check(MotionDesk.UI.AppWindowIcon.SelectSeason(sample.Date, true) == sample.Expected,
+            "seasonal calendar " + sample.Date.ToString("yyyy-MM-dd"));
+        Check(MotionDesk.UI.AppWindowIcon.SelectSeason(sample.Date, false) == originalSeason,
+            "seasonal branding disabled " + sample.Date.ToString("yyyy-MM-dd"));
+    }
+    Check(MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2026) == new DateTime(2026,4,12) &&
+        MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2027) == new DateTime(2027,5,2),
+        "Orthodox movable Easter dates");
+    foreach (int side in new[] { 28, 48, 96 })
+    {
+        var fingerprints = new HashSet<string>();
+        foreach (var season in Enum.GetValues<MotionDesk.UI.AppWindowIcon.Season>())
+        {
+            using var bitmap = new System.Drawing.Bitmap(side, side);
+            using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                MotionDesk.UI.AppWindowIcon.DrawSeasonal(graphics, new System.Drawing.Rectangle(0,0,side,side), season);
+            using var imageBytes = new MemoryStream();
+            bitmap.Save(imageBytes, System.Drawing.Imaging.ImageFormat.Png);
+            fingerprints.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(imageBytes.ToArray())));
+        }
+        Check(fingerprints.Count == 5, "distinct rendered seasonal logos at " + side + " pixels");
+    }
+    var seasonSettings = AppSettings.Load();
+    bool previousSeasonEnabled = seasonSettings.SeasonalBrandingEnabled;
+    seasonSettings.SeasonalBrandingEnabled = false;
+    seasonSettings.Save();
+    Check(!AppSettings.Load().SeasonalBrandingEnabled &&
+        JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(folder, "settings.json")))?.SeasonalBrandingEnabled == false,
+        "seasonal preference persists in existing settings");
+    seasonSettings = AppSettings.Load();
+    seasonSettings.SeasonalBrandingEnabled = previousSeasonEnabled;
+    seasonSettings.Save();
+
     // High repetition of the pure rules planner does not spawn work or touch
     // disk. Clock-bound and startup actions must remain mutually exclusive.
     var planned = OpsisAutomationStudio.Read();
