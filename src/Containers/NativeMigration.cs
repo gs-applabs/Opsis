@@ -76,8 +76,6 @@ namespace MotionDesk.Containers
                 if (Directory.Exists(customRoot))
                 {
                     RejectReparsePath(customRoot);
-                    string scratchRoot = Path.Combine(stage, "custom-import");
-                    string scratchProfile = Path.Combine(scratchRoot, "Profiles", "Default");
                     var customFiles = Directory.EnumerateFiles(customRoot, "*_config.json").OrderBy(x => x, StringComparer.OrdinalIgnoreCase).Take(1001).ToArray();
                     if (customFiles.Length > 1000) throw new IOException("Too many legacy custom container files.");
                     var states = new List<MotionDesk.Widgets.DeskContainerState>();
@@ -91,13 +89,9 @@ namespace MotionDesk.Containers
                     }
                     if (states.Count > 0)
                     {
-                        Directory.CreateDirectory(scratchProfile);
-                        WriteDurable(Path.Combine(scratchProfile, "containers.json"), System.Text.Encoding.UTF8.GetBytes(
-                            MotionDesk.Services.ContainersMigration.Convert(states, Math.Max(1.0, GetDpiForSystem() / 96.0))));
-                        var (customDocs, customReport) = LegacyImporter.Import(scratchRoot, monitors);
-                        if (customDocs.Count == 0) throw new IOException("Legacy custom containers could not be imported; source retained.");
-                        customCount = customReport.Containers;
-                        docs.AddRange(customDocs);
+                        var custom = MotionDesk.Services.ContainersMigration.ConvertNative(states, monitors);
+                        customCount = custom.Containers.Count;
+                        docs.Add(custom);
                     }
                 }
                 if (docs.Count == 0)
