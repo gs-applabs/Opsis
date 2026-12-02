@@ -2083,8 +2083,10 @@ try
     var originalSeason = MotionDesk.UI.AppWindowIcon.Season.Original;
     var seasonalCases = new (DateTime Date, MotionDesk.UI.AppWindowIcon.Season Expected)[]
     {
-        (new(2026,12,2), originalSeason),
-        (new(2026,12,14), originalSeason),
+        (new(2026,11,30), originalSeason),
+        (new(2026,12,1), MotionDesk.UI.AppWindowIcon.Season.Christmas),
+        (new(2026,12,2), MotionDesk.UI.AppWindowIcon.Season.Christmas),
+        (new(2026,12,14), MotionDesk.UI.AppWindowIcon.Season.Christmas),
         (new(2026,12,15), MotionDesk.UI.AppWindowIcon.Season.Christmas),
         (new(2027,1,6), MotionDesk.UI.AppWindowIcon.Season.Christmas),
         (new(2027,1,7), originalSeason),
@@ -2110,6 +2112,8 @@ try
     Check(MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2026) == new DateTime(2026,4,12) &&
         MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2027) == new DateTime(2027,5,2),
         "Orthodox movable Easter dates");
+    Check(MotionDesk.UI.AppWindowIcon.ChristmasSpectrumSourceSize == new System.Drawing.Size(454,454),
+        "Christmas uses original embedded blue glass Spectrum artwork");
     foreach (int side in new[] { 28, 48, 96 })
     {
         var fingerprints = new HashSet<string>();
