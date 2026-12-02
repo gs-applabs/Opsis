@@ -192,6 +192,17 @@ jobs:
           $foreign = Join-Path $env:RUNNER_TEMP 'Opsis-foreign-folder'
           $legacy = Join-Path $env:RUNNER_TEMP 'Opsis-protected-2461'
           $alternate = Join-Path $env:RUNNER_TEMP 'Opsis-alternate-destination'
+          # Independent target inventory: install the normal candidate in a fresh
+          # location BEFORE any legacy installation. The VM-only variant uses
+          # the same [Files] payload but a different guarded setup executable.
+          if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
+            $cleanTarget = Join-Path $env:RUNNER_TEMP 'Opsis-clean-target-inventory'
+            if (Test-Path -LiteralPath $cleanTarget) { throw 'Target inventory root must be fresh' }
+            Invoke-Setup $env:OPSIS_RC_INSTALLER $cleanTarget '00-clean-target-inventory' $true
+            Assert-Registration $cleanTarget
+            Write-ReleasePayloadEvidence $cleanTarget $env:OPSIS_RC_INSTALLER 'v3.0.0.3600-clean'
+            Remove-TestInstall $cleanTarget
+          }
           $old = Get-VerifiedSetup 'v2.8.0.2510' 'e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9'
           Invoke-Setup $old $base '01-real-2.8-install' $true
           Assert-Registration $base
@@ -273,6 +284,34 @@ jobs:
             if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
                 !(Select-String -LiteralPath $report -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Actual installed native migration failed' }
             if ((Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Original legacy layout changed' }
+            # Compare actual upgraded files against the separately clean-installed
+            # target inventory, not against a scan used to authorize itself.
+            $cleanManifest = Get-Content -LiteralPath (Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json') -Raw | ConvertFrom-Json
+            $oldManifest = Get-Content -LiteralPath (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') -Raw | ConvertFrom-Json
+            $targetNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            foreach ($item in $cleanManifest.files) {
+              if (!$targetNames.Add($item.relativePath)) { throw 'Duplicate target payload path' }
+              $path = Join-Path $legacy $item.relativePath
+              $actual = Get-Item -LiteralPath $path -ErrorAction Stop
+              if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                  $actual.Length -ne $item.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $item.sha256) {
+                throw "Upgraded target payload differs from clean installation: $($item.relativePath)"
+              }
+            }
+            $residual = @(foreach ($item in $oldManifest.files) {
+              if ($targetNames.Contains($item.relativePath)) { continue }
+              $path = Join-Path $legacy $item.relativePath
+              if (Test-Path -LiteralPath $path) {
+                $actual = Get-Item -LiteralPath $path
+                if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                  throw 'Unexpected legacy residual type'
+                }
+                [pscustomobject]@{ relativePath = $item.relativePath; unchangedOldBytes = ($actual.Length -eq $item.bytes -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $item.sha256) }
+              }
+            })
+            [pscustomobject]@{ source = (git rev-parse HEAD).Trim(); targetFilesVerified = $targetNames.Count; normalInstallerSha256 = $cleanManifest.installerSha256; vmInstallerSha256 = (Get-FileHash -LiteralPath $vmSetup -Algorithm SHA256).Hash.ToLowerInvariant(); legacyOnlyResidual = $residual; scope = 'independent same-run clean installation comparison; not production deletion authority' } |
+              ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-target-payload-comparison.json') -Encoding utf8
+            Write-Host "PASS independent clean target payload comparison: $($targetNames.Count) files; legacy-only residual: $($residual.Count)"
             # Retain recovery bytes and intent; not a production commit or a
             # demonstration of full installer rollback after replacement.
             Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
