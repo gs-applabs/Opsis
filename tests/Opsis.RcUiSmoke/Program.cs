@@ -232,6 +232,66 @@ internal static class Program
                 }
                 File.WriteAllText(Path.Combine(output, "sidebar-pages.json"), JsonSerializer.Serialize(new { requiredPages, actualPages = pageKeys, measurements = pageTimings, failures = pageFailures }, new JsonSerializerOptions { WriteIndented = true }));
                 Verify(pageFailures.Count == 0, "all sidebar pages load without failures: " + string.Join("; ", pageFailures));
+                // Exercise the real unified Theme page and header toggle.
+                // Keep fixture preferences isolated and restore them before the
+                // rest of the shell audit.
+                var themeSettingsBefore = AppSettings.Load();
+                var themeOriginalMode = themeSettingsBefore.ThemeMode;
+                var themeOriginalAccent = themeSettingsBefore.FollowWindowsAccent;
+                var themeOriginalWallpaperAccent = themeSettingsBefore.WallpaperAccentEnabled;
+                try
+                {
+                    themeSettingsBefore.FollowWindowsAccent = false;
+                    themeSettingsBefore.WallpaperAccentEnabled = false;
+                    themeSettingsBefore.Save();
+                    ThemeManager.SetMode("Dark");
+                    shell.NavigateTo("Theme");
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    var themeChoices = AllControls(content).Where(c => c.Name == "theme-family-choice").ToArray();
+                    Verify(themeChoices.Length == 27 && themeChoices.Select(c => c.AccessibleName).Distinct().Count() == 27,
+                        "single unified theme page exposes 27 named theme families");
+                    Verify(!AllControls(content).Any(c => c.Text.Contains("GearWin palettes", StringComparison.OrdinalIgnoreCase) ||
+                        c.Text.Contains("Παλέτες GearWin", StringComparison.Ordinal)), "separate GearWin palette section removed");
+                    var vista = themeChoices.Single(c => c.AccessibleName == "Windows Vista");
+                    typeof(Control).GetMethod("OnClick", binding)!.Invoke(vista, new object[] { EventArgs.Empty });
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    Verify(AppSettings.Load().ThemeMode == "gear:Windows Vista:dark" &&
+                        ThemeManager.Current.Background.ToArgb() == Color.FromArgb(10,14,20).ToArgb(),
+                        "selecting Windows Vista applies exact dark GearWin theme");
+                    var headerPicker = AllControls(shell).OfType<Button>().Single(c => c.Name == "header-theme-picker");
+                    var headerToggle = AllControls(shell).OfType<Button>().Single(c => c.Name == "header-theme-toggle");
+                    Verify(headerPicker.Visible && headerToggle.Visible && headerPicker.Right <= headerToggle.Left &&
+                        headerPicker.Top == headerToggle.Top, "header theme selector and dark-light switch are aligned");
+                    headerToggle.PerformClick();
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    Verify(AppSettings.Load().ThemeMode == "gear:Windows Vista:light" &&
+                        ThemeManager.Current.Background.ToArgb() == Color.FromArgb(190,220,240).ToArgb() &&
+                        shell.BackColor.ToArgb() == ThemeManager.Current.Background.ToArgb(),
+                        "header toggle preserves theme family and applies exact light theme to shell");
+                    using (var themeShot = new Bitmap(shell.Width, shell.Height))
+                    {
+                        shell.DrawToBitmap(themeShot, new Rectangle(Point.Empty, shell.Size));
+                        themeShot.Save(Path.Combine(output, "unified-themes-vista-light.png"));
+                    }
+                    headerToggle.PerformClick();
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    Verify(AppSettings.Load().ThemeMode == "gear:Windows Vista:dark" && ThemeManager.Current.IsDark,
+                        "header toggle returns to the same dark family");
+                    using (var themeShot = new Bitmap(shell.Width, shell.Height))
+                    {
+                        shell.DrawToBitmap(themeShot, new Rectangle(Point.Empty, shell.Size));
+                        themeShot.Save(Path.Combine(output, "unified-themes-vista-dark.png"));
+                    }
+                }
+                finally
+                {
+                    var restoredTheme = AppSettings.Load();
+                    restoredTheme.FollowWindowsAccent = themeOriginalAccent;
+                    restoredTheme.WallpaperAccentEnabled = themeOriginalWallpaperAccent;
+                    restoredTheme.Save();
+                    ThemeManager.SetMode(themeOriginalMode);
+                    Application.DoEvents();
+                }
                 // Classic owns the animated collapsing sidebar. Switch the real shell explicitly.
                 var setSkin = typeof(MainWindow).GetMethod("SetWindowSkin", binding)
                     ?? throw new InvalidOperationException("Skin switch method missing");

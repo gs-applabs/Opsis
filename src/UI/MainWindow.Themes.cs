@@ -9,7 +9,7 @@ using MotionDesk.Services;
 
 namespace MotionDesk.UI
 {
-    // Theme page: the palettes imported from GearWin (colours only), each as a dark and a light preview that applies live when clicked.
+    // Unified theme page and header picker. Each family has a dark/light preview.
     public sealed partial class MainWindow
     {
         // Same split dark/light thumbnail and accent dot as GearWin's picker.
@@ -23,7 +23,9 @@ namespace MotionDesk.UI
                 Size = new Size(280, 38); Cursor = Cursors.Hand; Margin = new Padding(3);
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+                Name = "theme-family-choice";
                 TabStop = true; AccessibleName = theme.Name; AccessibleRole = AccessibleRole.PushButton;
+                AccessibleDescription = selected ? StudioText("Selected theme", "Επιλεγμένο θέμα") : StudioText("Select theme", "Επιλογή θέματος");
                 Click += (_, _) => onClick();
                 KeyDown += (_, e) => { if (e.KeyCode is Keys.Enter or Keys.Space) { e.SuppressKeyPress = true; onClick(); } };
                 GotFocus += (_, _) => Invalidate(); LostFocus += (_, _) => Invalidate();

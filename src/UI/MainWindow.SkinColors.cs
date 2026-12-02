@@ -20,11 +20,7 @@ public sealed partial class MainWindow
         _windowBaseColors = theme;
         // Skins own layout, not a second independent color palette.
         _windowPalette = SystemInformation.HighContrast || OpsisThemeCatalog.IsContrast(settings.ThemeMode) ? null : ColorsFromTheme(theme);
-        if (_windowPalette is { } colors)
-        {
-            // ThemeManager already resolved intensity and accent; do not apply them twice.
-            _windowPalette = colors;
-        }
+        // ThemeManager already resolved intensity and accent; do not apply them twice.
         OpsisUiTokens.Skin = _windowPalette;
         Opsis.UI.OpsisTheme.NotifyChanged();
         if (_windowPalette != previous)
