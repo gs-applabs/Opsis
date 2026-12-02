@@ -720,6 +720,43 @@ try
         MotionDesk.Containers.NativeMigration.Hash(forkFile) == forkHash &&
         MotionDesk.Containers.NativeMigration.Hash(Path.Combine(dualCustom,"fixture_config.json")) == customHash,
         "Coexisting custom and fork data keep the fork active and custom layout as a separate snapshot");
+    var richCustom = new MotionDesk.Widgets.DeskContainerState
+    {
+        Title = "Rich legacy", X = 100, Y = 100, Width = 400, Height = 300,
+        IsLocked = true, ExcludeFromQuickHide = true, IsRolledUp = true,
+        AccentColorArgb = unchecked((int)0xFF1973AB), IconPx = 56, TitleFontSize = 17,
+        TitleFontFamily = "Arial", ShowLabels = false, SortMode = "Name", WindowOpacity = .7,
+        PlaceNewIconsHereByDefault = true, AutoCollectExtensions = ".pdf",
+        Paths = [Path.Combine(folder, "top-level.txt")],
+        Tabs = [
+            new() { Name = "First", Items = [new() { Path = "::spacer::first" }, new() { Path = Path.Combine(folder,"first.txt") }] },
+            new() { Name = "Second", Items = [new() { Path = "::spacer::second" }] }
+        ], ActiveTab = 1
+    };
+    var richDoc = MotionDesk.Services.ContainersMigration.ConvertNative([richCustom], migrationMonitors);
+    var richPath = Path.Combine(migrationDir, "rich-native.json");
+    var richStore = new Opsis.Containers.ContainersStore(richPath);
+    richStore.Save(richDoc);
+    var rich = richStore.Load().Containers.Single();
+    Check(rich.Locked && rich.RolledUp && rich.ExcludeFromQuickHide && rich.Appearance.IconSize == 56 &&
+        rich.TitleBar.FontSize == 17 && rich.TitleBar.FontFamily == "Arial" &&
+        rich.Appearance.FrameColor == "#1973AB" && !MotionDesk.Containers.ContainerWindow.ShowItemLabels(rich),
+        "native custom migration retains appearance, geometry flags and label preference");
+    Check(rich.Tabs.Count == 2 && rich.CurrentTab == 1 &&
+        rich.Tabs[0].Items.Count == 2 && rich.Tabs[1].Items.Count == 2 &&
+        MotionDesk.Containers.ContainerWindow.IsSpacer(rich.Tabs[0].Items[0].Path) &&
+        MotionDesk.Containers.ContainerWindow.IsSpacer(rich.Tabs[1].Items[0].Path) &&
+        rich.Tabs[1].Items.Any(item => item.Path == richCustom.Paths![0]),
+        "native persistence preserves both spacers, active tab and top-level references");
+    Check(rich.Extra!["opsisLegacySettings"].GetProperty("AutoCollectExtensions").GetString() == ".pdf" &&
+        rich.Extra["opsisLegacySettings"].GetProperty("PlaceNewIconsHereByDefault").GetBoolean() &&
+        rich.Extra["opsisLegacySettings"].GetProperty("WindowOpacity").GetDouble() == .7,
+        "unmapped automation and opacity values retained without activating file moves");
+    Check(!MotionDesk.Containers.ContainerWindow.IsSpacer(@"C:\INTERNAL_BLANK_EMPTY_file.txt") &&
+        !MotionDesk.Containers.ContainerWindow.IsSpacer("INTERNAL_BLANK_EMPTY_not-a-guid") &&
+        MotionDesk.Containers.ContainerWindow.NewSpacer().Path != MotionDesk.Containers.ContainerWindow.NewSpacer().Path,
+        "spacer marker is unique and never matches an ordinary absolute file path");
+
     var iconEntries = new[] { Path.Combine(folder,"user","Shared.txt"), Path.Combine(folder,"public","Shared.lnk"),
         Path.Combine(folder,"user","Unique.txt") };
     var uniqueIcons = MotionDesk.Widgets.DesktopIconVisibilityEngine.UniqueIconNames(new[] { iconEntries[0], iconEntries[2] }, iconEntries);
