@@ -2031,6 +2031,13 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
+    var barRain = OpsisRainmeterSkinImporter.PreviewIni("[CPU]\nMeasure=CPU\n[Meter]\nMeter=Bar\nMeasureName=CPU\nBarOrientation=Horizontal\nBarColor=10,20,30\nFlip=1", "CPU Bar");
+    Check(barRain.Binding == "CPU" && barRain.BarOrientation == "Horizontal" && barRain.BarFlip && barRain.AccentHex == "#0A141E", "Rainmeter CPU Bar mapping");
+    Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(barRain)).BarFlip, "Bar settings survive native JSON");
+    var barBounds = new System.Drawing.Rectangle(0,0,100,80);
+    Check(MotionDesk.UI.OpsisCustomWidgetWindow.BarFill(barBounds,25,"Horizontal",true) == new System.Drawing.Rectangle(75,0,25,80) &&
+        MotionDesk.UI.OpsisCustomWidgetWindow.BarFill(barBounds,25,"Vertical",false) == new System.Drawing.Rectangle(0,60,100,20), "Native Bar fill orientation and reversal");
+    Check(!OpsisWidgetDesigner.ValidBar("Clock","Vertical",false), "Bar rejects unrelated measure");
     var dateRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", "%d/%m/%Y"), "Date Format");
     var styledRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter + "\nFontFace=Segoe UI\nStringStyle=BoldItalic\nStringAlign=Right", "Styled Clock");
     var styledLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(styledRain));

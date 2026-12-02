@@ -92,6 +92,36 @@ public sealed class OpsisCustomWidgetWindow : Form
     internal static ContentAlignment WidgetAlignment(string? align) => align switch
     { "Left" => ContentAlignment.MiddleLeft, "Right" => ContentAlignment.MiddleRight, _ => ContentAlignment.MiddleCenter };
 
+    internal static Rectangle BarFill(Rectangle bounds, double percent, string orientation, bool flip)
+    {
+        if (!double.IsFinite(percent)) percent = 0;
+        percent = Math.Clamp(percent, 0, 100) / 100;
+        if (orientation == "Vertical")
+        {
+            int height = (int)Math.Round(bounds.Height * percent);
+            return new Rectangle(bounds.X, flip ? bounds.Y : bounds.Bottom - height, bounds.Width, height);
+        }
+        int width = (int)Math.Round(bounds.Width * percent);
+        return new Rectangle(flip ? bounds.Right - width : bounds.X, bounds.Y, width, bounds.Height);
+    }
+
+    private sealed class MeterLabel : Label
+    {
+        internal string? Orientation;
+        internal bool Flip;
+        internal double Percent;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Orientation == null) { base.OnPaint(e); return; }
+            var area = Rectangle.Inflate(ClientRectangle, -4, -4);
+            if (area.Width <= 0 || area.Height <= 0) return;
+            using var track = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Window : UiTheme.SurfaceHover);
+            using var fill = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Highlight : ForeColor);
+            e.Graphics.FillRectangle(track, area);
+            e.Graphics.FillRectangle(fill, BarFill(area, Percent, Orientation, Flip));
+        }
+    }
+
     public OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout)
     {
         if (!Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");
@@ -107,8 +137,9 @@ public sealed class OpsisCustomWidgetWindow : Form
         FormBorderStyle = FormBorderStyle.SizableToolWindow;
         BackColor = UiTheme.Surface;
         var accent = ColorTranslator.FromHtml(layout.AccentHex);
-        _content = new Label
+        _content = new MeterLabel
         {
+            Orientation = layout.BarOrientation, Flip = layout.BarFlip,
             AutoSize = false,
             Size = new Size(Math.Min(330, Math.Max(160, layout.Width - 40)), Math.Min(115, Math.Max(60, layout.Height - 30))),
             TextAlign = WidgetAlignment(layout.StringAlign),
@@ -135,7 +166,7 @@ public sealed class OpsisCustomWidgetWindow : Form
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                var label = new Label { Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
+                var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
                     ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = WidgetFont(row.FontFace, row.FontSize, row.StringStyle),
                     BackColor = UiTheme.Surface };
                 table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows.Length));
@@ -199,9 +230,20 @@ public sealed class OpsisCustomWidgetWindow : Form
                     : "Battery —",
                 _ => text
             };
+            void Update(Label label, string binding, string text, string? format)
+            {
+                label.Text = Value(binding, text, format);
+                if (label is MeterLabel { Orientation: not null } meter)
+                {
+                    meter.Percent = binding == "CPU" ? system.CpuPercent :
+                        system.TotalMemoryMb > 0 ? (system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100 : 0;
+                    meter.AccessibleName = label.Text;
+                    meter.Invalidate();
+                }
+            }
             if (_rows.Count > 0)
-                foreach (var entry in _rows) entry.Label.Text = Value(entry.Row.Binding, entry.Row.Text, entry.Row.DisplayFormat);
-            else _content.Text = Value(_layout.Binding, _layout.Text, _layout.DisplayFormat);
+                foreach (var entry in _rows) Update(entry.Label, entry.Row.Binding, entry.Row.Text, entry.Row.DisplayFormat);
+            else Update(_content, _layout.Binding, _layout.Text, _layout.DisplayFormat);
         }
         catch (Exception)
         {

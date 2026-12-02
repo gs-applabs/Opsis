@@ -171,7 +171,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.Columns.Add("Text", "Text"); grid.Columns.Add("Accent", "Accent #RRGGBB"); grid.Columns.Add("Size", "Font");
         grid.Columns.Add("DisplayFormat", "Time/date format (blank = default)");
         grid.Columns.Add("FontFace", "Font family"); grid.Columns.Add("StringStyle", "Style"); grid.Columns.Add("StringAlign", "Alignment");
-        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign);
+        grid.Columns.Add("BarOrientation", "Bar orientation"); grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "BarFlip", HeaderText = "Flip bar" });
+        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 108, WrapContents = true, Padding = new Padding(6), AutoScroll = true };
         _compositeWidth = new NumericUpDown { Minimum = 190, Maximum = 1200, Value = _layout.Width, Width = 75 };
         _compositeHeight = new NumericUpDown { Minimum = 80, Maximum = 700, Value = _layout.Height, Width = 75 };
@@ -263,7 +264,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
                 if (!int.TryParse(Convert.ToString(r.Cells[3].Value), out int size)) throw new InvalidDataException("Invalid row font size.");
                 return new OpsisWidgetDesigner.Row(Convert.ToString(r.Cells[0].Value) ?? "", Convert.ToString(r.Cells[1].Value) ?? "",
                     Convert.ToString(r.Cells[2].Value) ?? "", size,
-                    OptionalCell(4), OptionalCell(5), OptionalCell(6), OptionalCell(7));
+                    OptionalCell(4), OptionalCell(5), OptionalCell(6), OptionalCell(7), OptionalCell(8), r.Cells[9].Value is true);
                 string? OptionalCell(int index) => string.IsNullOrWhiteSpace(Convert.ToString(r.Cells[index].Value)) ? null : Convert.ToString(r.Cells[index].Value)!.Trim();
             }).ToArray();
             _layout.Width = (int)_compositeWidth!.Value; _layout.Height = (int)_compositeHeight!.Value;
@@ -276,6 +277,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _layout.OpacityPercent = (int)_opacity.Value;
         _layout.Binding = _binding.SelectedItem?.ToString() ?? "Clock";
         _layout.DisplayFormat = SelectedFormat;
+        if (_layout.Binding is not ("CPU" or "RAM")) { _layout.BarOrientation = null; _layout.BarFlip = false; }
         _layout.AccentHex = _color.Text.Trim();
         _layout.Text = _text.Text;
         _layout.ShowWidgetBorder = _border.Checked;
