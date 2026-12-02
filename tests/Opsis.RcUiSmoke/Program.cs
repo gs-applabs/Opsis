@@ -185,6 +185,33 @@ internal static class Program
                             shot.Save(Path.Combine(output, "personalization-" + id + ".png"));
                         }
                     }
+                    if (key == "Settings")
+                    {
+                        var datePicker = AllControls(content).OfType<DateTimePicker>().Single(c => c.Name == "seasonal-logo-date");
+                        var preview = AllControls(content).OfType<Button>().Single(c => c.Name == "seasonal-logo-preview");
+                        var today = AllControls(content).OfType<Button>().Single(c => c.Name == "seasonal-logo-today");
+                        var seasonField = typeof(MainWindow).GetField("_displayedSeason", binding)
+                            ?? throw new InvalidOperationException("Seasonal logo state missing");
+                        var previewField = typeof(MainWindow).GetField("_seasonalPreviewDate", binding)
+                            ?? throw new InvalidOperationException("Seasonal preview state missing");
+                        var brand = typeof(MainWindow).GetField("_studioBrand", binding)?.GetValue(shell) as Control
+                            ?? throw new InvalidOperationException("Studio seasonal brand missing");
+                        foreach (var sample in new[] { (new DateTime(2026,12,25),"Christmas"),
+                            (new DateTime(2026,2,15),"Carnival"), (new DateTime(2026,4,12),"Easter"),
+                            (new DateTime(2026,3,25),"National"), (new DateTime(2026,7,1),"Original") })
+                        {
+                            datePicker.Value = sample.Item1;
+                            preview.PerformClick();
+                            Application.DoEvents();
+                            Verify(seasonField.GetValue(shell)?.ToString() == sample.Item2, "seasonal preview button selects " + sample.Item2);
+                            using var brandShot = new Bitmap(brand.Width, brand.Height);
+                            brand.DrawToBitmap(brandShot, new Rectangle(Point.Empty, brand.Size));
+                            brandShot.Save(Path.Combine(output, "seasonal-studio-" + sample.Item2 + ".png"));
+                        }
+                        today.PerformClick();
+                        Application.DoEvents();
+                        Verify(previewField.GetValue(shell) == null, "seasonal today button clears temporary preview");
+                    }
                     var controls = AllControls(content).ToArray();
                     Verify(controls.Length > 0 && controls.Any(c => c.Visible && c.Width > 0 && c.Height > 0),
                         "sidebar page " + key + " has visible usable content");
