@@ -24,6 +24,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
     private readonly TextBox _text = new() { Width = 175 };
     private readonly ComboBox _binding = new() { Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox _color = new() { Width = 85 };
+    private readonly ComboBox _format = new() { Width = 165, DropDownStyle = ComboBoxStyle.DropDownList };
     private bool _dragging, _updating;
     private Point _startMouse;
     private Point _startElement;
@@ -86,12 +87,13 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
 
         var row = new FlowLayoutPanel
         {
-            Location = new Point(18, 365), Width = 745, Height = 82,
+            Location = new Point(18, 365), Width = 745, Height = 90, AutoScroll = true,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             WrapContents = true, FlowDirection = FlowDirection.LeftToRight
         };
         _binding.Items.AddRange(new object[] { "Clock", "Date", "Text", "CPU", "RAM", "Battery" });
         _binding.SelectedItem = layout.Binding;
+        RefreshFormats(layout.DisplayFormat);
         _x.Value = layout.ContentXPercent;
         _y.Value = layout.ContentYPercent;
         _fontSize.Value = layout.FontSize;
@@ -103,7 +105,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         {
             Caption("Binding"), _binding, Caption("X %"), _x, Caption("Y %"), _y,
             Caption("Font"), _fontSize, Caption("Opacity"), _opacity,
-            _border, Caption("Accent"), _color, _text
+            _border, Caption("Accent"), _color, _text, Caption("Format"), _format
         })
             row.Controls.Add(control);
         Controls.Add(row);
@@ -136,7 +138,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             }
         };
 
-        foreach (var control in new Control[] { _binding, _color, _text, _border, _fontSize, _opacity })
+        _binding.SelectedIndexChanged += (_, _) => RefreshFormats(_format.SelectedItem?.ToString());
+        foreach (var control in new Control[] { _binding, _format, _color, _text, _border, _fontSize, _opacity })
         {
             switch (control)
             {
@@ -166,7 +169,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.DefaultCellStyle.ForeColor = UiTheme.TextPrimary;
         grid.Columns.Add(new DataGridViewComboBoxColumn { HeaderText = "Binding", DataSource = new[] { "Clock", "Date", "Text", "CPU", "RAM", "Battery" } });
         grid.Columns.Add("Text", "Text"); grid.Columns.Add("Accent", "Accent #RRGGBB"); grid.Columns.Add("Size", "Font");
-        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize);
+        grid.Columns.Add("DisplayFormat", "Time/date format (blank = default)");
+        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 108, WrapContents = true, Padding = new Padding(6), AutoScroll = true };
         _compositeWidth = new NumericUpDown { Minimum = 190, Maximum = 1200, Value = _layout.Width, Width = 75 };
         _compositeHeight = new NumericUpDown { Minimum = 80, Maximum = 700, Value = _layout.Height, Width = 75 };
@@ -214,11 +218,23 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _element.Location = new Point(x, y);
     }
 
+    private void RefreshFormats(string? previous)
+    {
+        var binding = _binding.SelectedItem?.ToString() ?? "Text";
+        _format.Items.Clear(); _format.Items.Add("Default");
+        if (binding == "Clock") _format.Items.AddRange(new object[] { "HH:mm", "HH:mm:ss" });
+        if (binding == "Date") _format.Items.AddRange(new object[] { "dd/MM/yyyy", "dddd, dd MMMM yyyy" });
+        _format.SelectedItem = previous != null && _format.Items.Contains(previous) ? previous : "Default";
+        _format.Enabled = binding is "Clock" or "Date";
+    }
+
+    private string? SelectedFormat => _format.SelectedItem is string value && value != "Default" ? value : null;
+
     private void RefreshPreview()
     {
         _element.Text = _binding.SelectedItem?.ToString() switch
         {
-            "Clock" => "12:34:56", "Date" => "24 NOV 2026",
+            "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(_binding.SelectedItem!.ToString()!, SelectedFormat, new DateTime(2026, 11, 24, 12, 34, 56)),
             "CPU" => "CPU 37%", "RAM" => "RAM 62%",
             "Battery" => "Battery 85%", _ => _text.Text
         };
@@ -245,7 +261,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             {
                 if (!int.TryParse(Convert.ToString(r.Cells[3].Value), out int size)) throw new InvalidDataException("Invalid row font size.");
                 return new OpsisWidgetDesigner.Row(Convert.ToString(r.Cells[0].Value) ?? "", Convert.ToString(r.Cells[1].Value) ?? "",
-                    Convert.ToString(r.Cells[2].Value) ?? "", size);
+                    Convert.ToString(r.Cells[2].Value) ?? "", size,
+                    string.IsNullOrWhiteSpace(Convert.ToString(r.Cells[4].Value)) ? null : Convert.ToString(r.Cells[4].Value)!.Trim());
             }).ToArray();
             _layout.Width = (int)_compositeWidth!.Value; _layout.Height = (int)_compositeHeight!.Value;
             _layout.OpacityPercent = (int)_opacity.Value;
@@ -256,6 +273,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _layout.FontSize = (int)_fontSize.Value;
         _layout.OpacityPercent = (int)_opacity.Value;
         _layout.Binding = _binding.SelectedItem?.ToString() ?? "Clock";
+        _layout.DisplayFormat = SelectedFormat;
         _layout.AccentHex = _color.Text.Trim();
         _layout.Text = _text.Text;
         _layout.ShowWidgetBorder = _border.Checked;

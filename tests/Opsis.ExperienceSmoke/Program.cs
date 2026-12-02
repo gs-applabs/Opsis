@@ -2023,6 +2023,27 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
+    var dateRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", "%d/%m/%Y"), "Date Format");
+    var fixedTime = new DateTime(2026, 11, 24, 12, 34, 56);
+    Check(rainPreview.DisplayFormat == "HH:mm" && OpsisWidgetDesigner.FormatTemporal("Clock", rainPreview.DisplayFormat, fixedTime) == "12:34",
+        "Rainmeter clock minutes preserved by native renderer");
+    Check(dateRain.Binding == "Date" && dateRain.DisplayFormat == "dd/MM/yyyy" &&
+        OpsisWidgetDesigner.FormatTemporal("Date", dateRain.DisplayFormat, fixedTime) == "24/11/2026",
+        "Rainmeter numeric date preserves literal separators");
+    var formattedWidget = OpsisRainmeterSkinImporter.ToLayout(rainPreview, "Format Copy");
+    Check(OpsisWidgetDesigner.Copy(formattedWidget).DisplayFormat == "HH:mm", "Widget temporal format survives JSON roundtrip");
+    Check(!OpsisWidgetDesigner.ValidDisplayFormat("CPU", "HH:mm") && !OpsisWidgetDesigner.ValidDisplayFormat("Clock", "arbitrary"),
+        "Widget format allowlist rejects unrelated binding and arbitrary pattern");
+    var formattedRows = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter + "\n[MeterSecond]\nMeter=String\nMeasureName=MeasureClock", "Formatted Rows");
+    Check(formattedRows.Rows is { Length: 2 } && formattedRows.Rows.All(row => row.DisplayFormat == "HH:mm"),
+        "Rainmeter composite rows retain individual temporal format");
+    var approvedRainFile = Path.Combine(folder, "Approved Skin.ini");
+    File.WriteAllText(approvedRainFile, supportedRainmeter);
+    var approvedRain = OpsisRainmeterSkinImporter.PreviewFile(approvedRainFile);
+    File.WriteAllText(approvedRainFile, "invalid replacement");
+    Check(OpsisRainmeterSkinImporter.ImportPreview(approvedRain) == "Approved Skin" &&
+        OpsisWidgetDesigner.Read("Approved Skin").DisplayFormat == "HH:mm",
+        "Rainmeter import uses reviewed preview instead of changed source file");
     Check(rainPreview.Binding == "Clock" && rainPreview.AccentHex == "#40A0E0",
         "Rainmeter built-in Time/clock INI mapped to native Opsis widget");
     var rainFile = Path.Combine(folder, "Converted Clock.ini");

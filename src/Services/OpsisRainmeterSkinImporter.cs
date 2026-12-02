@@ -17,7 +17,7 @@ namespace MotionDesk.Services;
 public static class OpsisRainmeterSkinImporter
 {
     public sealed record Preview(string Name, string Binding, string Text, string AccentHex,
-        int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null);
+        int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null);
 
     private static readonly HashSet<string> HeaderSections = new(StringComparer.OrdinalIgnoreCase)
     { "Rainmeter", "Variables", "Metadata" };
@@ -173,7 +173,7 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
         var first = previews[0];
         return first with { Width = previews.Max(x => x.Width), Height = Math.Clamp(previews.Sum(x => x.Height), 80, 700),
-            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize)).ToArray() };
+            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat)).ToArray() };
     }
 
     private static Preview PreviewSingle(string text, string importedName)
@@ -199,6 +199,7 @@ public static class OpsisRainmeterSkinImporter
         string Read(string key, string fallback = "") =>
             meterOptions.TryGetValue(key, out var value) ? value : fallback;
         var binding = "Text";
+        string? displayFormat = null;
         var display = Read("Text");
         if (Read("MeasureName") is { Length: > 0 } measure)
         {
@@ -207,9 +208,16 @@ public static class OpsisRainmeterSkinImporter
                 throw new InvalidDataException("Missing or unsupported built-in measure.");
             var format = options.TryGetValue("Format", out var f) ? f : "";
             if (type.Equals("Time", StringComparison.OrdinalIgnoreCase))
-                binding = format is "" or "%H:%M" or "%H:%M:%S" ? "Clock"
-                    : format is "%d/%m/%Y" or "%A, %d %B %Y" ? "Date"
-                    : throw new InvalidDataException("Unsupported Rainmeter Time format.");
+            {
+                (binding, displayFormat) = format switch
+                {
+                    "" or "%H:%M:%S" => ("Clock", "HH:mm:ss"),
+                    "%H:%M" => ("Clock", "HH:mm"),
+                    "%d/%m/%Y" => ("Date", "dd/MM/yyyy"),
+                    "%A, %d %B %Y" => ("Date", "dddd, dd MMMM yyyy"),
+                    _ => throw new InvalidDataException("Unsupported Rainmeter Time format.")
+                };
+            }
             else if (type.Equals("CPU", StringComparison.OrdinalIgnoreCase) && format == "" &&
                 (!options.TryGetValue("Processor", out var processor) || processor == "0"))
                 binding = "CPU";
@@ -260,7 +268,7 @@ public static class OpsisRainmeterSkinImporter
         var w = Number(Read("W"), 330, 190, 1200);
         var h = Number(Read("H"), 135, 80, 700);
         var accent = Color(Read("FontColor"));
-        return new Preview(importedName, binding, display, accent, font, w, h);
+        return new Preview(importedName, binding, display, accent, font, w, h, DisplayFormat: displayFormat);
     }
 
     public static Preview PreviewFile(string filename)
@@ -284,14 +292,26 @@ public static class OpsisRainmeterSkinImporter
 
     public static string Import(string filename, string? nameOverride = null)
     {
-        var preview = PreviewFile(filename);
-        var name = nameOverride ?? preview.Name;
+        return ImportPreview(PreviewFile(filename), nameOverride);
+    }
+
+    // Consume the exact data the user reviewed, without rereading a mutable INI.
+    internal static OpsisWidgetDesigner.Layout ToLayout(Preview preview, string? nameOverride = null)
+    {
         var layout = new OpsisWidgetDesigner.Layout
         {
-            Name = name, Binding = preview.Binding, Text = preview.Text,
+            Name = nameOverride ?? preview.Name, Binding = preview.Binding, Text = preview.Text,
             AccentHex = preview.AccentHex, FontSize = preview.FontSize,
-            Width = preview.Width, Height = preview.Height, Rows = preview.Rows
+            Width = preview.Width, Height = preview.Height, Rows = preview.Rows?.ToArray(),
+            DisplayFormat = preview.DisplayFormat
         };
+        OpsisWidgetDesigner.Validate(layout);
+        return layout;
+    }
+
+    internal static string ImportPreview(Preview preview, string? nameOverride = null)
+    {
+        var layout = ToLayout(preview, nameOverride);
         OpsisWidgetDesigner.Save(layout);
         return layout.Name;
     }

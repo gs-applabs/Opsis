@@ -324,8 +324,7 @@ public sealed partial class MainWindow
                     if (widgetPicker.SelectedItem is not string selected) return;
                     try
                     {
-                        var window = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Read(selected));
-                        window.Show(this);
+                        OpsisCustomWidgetWindow.OpenSaved(selected);
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Widget Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }),
@@ -375,7 +374,7 @@ public sealed partial class MainWindow
                                 "Να εισαχθεί ως ασφαλές widget δεδομένων;");
                         if (MessageBox.Show(this, message, "Opsis / Rainmeter", MessageBoxButtons.YesNo,
                             MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        var name = OpsisRainmeterSkinImporter.Import(chooser.FileName);
+                        var name = OpsisRainmeterSkinImporter.ImportPreview(info);
                         RefreshWidgets();
                         widgetPicker.SelectedItem = name;
                     }

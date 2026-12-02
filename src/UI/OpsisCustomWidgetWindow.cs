@@ -172,10 +172,10 @@ public sealed class OpsisCustomWidgetWindow : Form
         {
             var needsSystem = _rows.Count > 0 ? _rows.Any(x => x.Row.Binding is "CPU" or "RAM") : _layout.Binding is "CPU" or "RAM";
             var system = needsSystem ? SystemMonitorService.Instance.GetSnapshot() : default;
-            string Value(string binding, string text) => binding switch
+            var now = DateTime.Now;
+            string Value(string binding, string text, string? format) => binding switch
             {
-                "Clock" => DateTime.Now.ToString("HH:mm:ss"),
-                "Date" => DateTime.Now.ToString("dddd, dd MMMM yyyy"),
+                "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, format, now),
                 "CPU" => $"CPU {system.CpuPercent:0.0}%",
                 "RAM" => system.TotalMemoryMb > 0
                     ? $"RAM {(system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100:0.0}%"
@@ -186,8 +186,8 @@ public sealed class OpsisCustomWidgetWindow : Form
                 _ => text
             };
             if (_rows.Count > 0)
-                foreach (var entry in _rows) entry.Label.Text = Value(entry.Row.Binding, entry.Row.Text);
-            else _content.Text = Value(_layout.Binding, _layout.Text);
+                foreach (var entry in _rows) entry.Label.Text = Value(entry.Row.Binding, entry.Row.Text, entry.Row.DisplayFormat);
+            else _content.Text = Value(_layout.Binding, _layout.Text, _layout.DisplayFormat);
         }
         catch (Exception)
         {
