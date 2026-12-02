@@ -1136,10 +1136,35 @@ public static class OpsisRecoveryHub
 
     internal static UpgradePayloadManifest ReadKnownUpgradePayload(string version, string manifestPath)
     {
-        var pinned = KnownUpgradePayloadDigest(version)
-            ?? throw new InvalidDataException("No independently certified complete payload for this release.");
         RejectUpgradeLinks(manifestPath);
         using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ReadKnownUpgradePayloadStream(version, stream);
+    }
+
+    internal static UpgradePayloadManifest ReadEmbeddedLegacyPayload()
+    {
+        using var resource = typeof(OpsisRecoveryHub).Assembly.GetManifestResourceStream("opsis-legacy-payload-2.4.6.1")
+            ?? throw new InvalidDataException("Certified embedded legacy payload missing.");
+        if (resource.Length is <= 0 or > 8192) throw new InvalidDataException("Invalid embedded resource size.");
+        using var reader = new StreamReader(resource);
+        using var compressed = new MemoryStream(Convert.FromBase64String(reader.ReadToEnd()), writable: false);
+        using var gzip = new System.IO.Compression.GZipStream(compressed, System.IO.Compression.CompressionMode.Decompress);
+        using var decoded = new MemoryStream();
+        var buffer = new byte[4096];
+        int n;
+        while ((n = gzip.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            if (decoded.Length + n > 64 * 1024) throw new InvalidDataException("Embedded manifest exceeds limit.");
+            decoded.Write(buffer, 0, n);
+        }
+        decoded.Position = 0;
+        return ReadKnownUpgradePayloadStream("2.4.6.1", decoded);
+    }
+
+    private static UpgradePayloadManifest ReadKnownUpgradePayloadStream(string version, Stream stream)
+    {
+        var pinned = KnownUpgradePayloadDigest(version)
+            ?? throw new InvalidDataException("No independently certified complete payload for this release.");
         if (stream.Length is <= 0 or > 8 * 1024 * 1024 ||
             !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), pinned, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Legacy payload manifest digest mismatch.");
@@ -1256,6 +1281,10 @@ public static class OpsisRecoveryHub
             using var coordinatorLock = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             using var verifiedSetup = OpenKnownUpgradeSetup(version, previousSetup);
             var payload = ReadKnownUpgradePayload(version, payloadManifest);
+            var embedded = ReadEmbeddedLegacyPayload();
+            if (embedded.Release != payload.Release || embedded.TotalBytes != payload.TotalBytes ||
+                !embedded.Files.SequenceEqual(payload.Files))
+                throw new InvalidDataException("Embedded and independently pinned payload inventories differ.");
             var oldFiles = KnownLegacyContainerPayload(version);
             var selected = new HashSet<string>(oldFiles.Select(item => item.RelativePath), StringComparer.OrdinalIgnoreCase);
             if (!oldFiles.All(item => payload.Files.Contains(item)))
