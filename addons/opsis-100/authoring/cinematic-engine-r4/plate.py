@@ -1,0 +1,141 @@
+"""Reusable photographic-plate renderer. Explicit, author-supplied masks; no blind image edits."""
+from pathlib import Path
+import json, hashlib, math
+import cv2 as cv
+import numpy as np
+from engine import TAU,phase,sprite,perspective,masked_flow,ease
+
+class PlateScene:
+    def __init__(self,recipe,w=1920,h=1080,d=30):
+        path=Path(recipe);self.root=path.parent;self.spec=json.loads(path.read_text());self.w,self.h,self.d=w,h,d
+        self.base=self.read(self.spec['plate'],False);self.layers=[]
+        for layer in self.spec.get('layers',[]):
+            mode=layer['mode'];obj=dict(layer)
+            if mode in ('water','heat','cloud','smoke','fire','water_surface'):
+                m=self.read(layer['mask'],False);m=cv.cvtColor(m,cv.COLOR_BGR2GRAY).astype(np.float32)/255
+                x,y,bw,bh=cv.boundingRect(np.uint8(m>.001));assert bw>0 and bh>0
+                obj['roi']=(x,y,bw,bh);obj['m']=m[y:y+bh,x:x+bw];obj['yy'],obj['xx']=np.mgrid[:bh,:bw].astype(np.float32)
+                if mode in ('smoke','fire','water_surface'):
+                    from atmosphere import Atmosphere
+                    obj['effect']=Atmosphere(bw,bh,mode,layer.get('seed',1),layer.get('cycles',2),layer.get('opacity',.65))
+            elif mode=='static_mesh':
+                from engine import load_mesh
+                obj['geometry']=load_mesh(self.checked(layer['asset']))
+                if layer.get('pbr'):
+                    import trimesh
+                    from pbr_scene import Material
+                    sc=trimesh.load(self.checked(layer['asset']),force='scene')
+                    mesh=sc.to_geometry() if hasattr(sc,'to_geometry') else sc.dump(concatenate=True)
+                    obj['geometry']=(np.asarray(mesh.vertices),np.asarray(mesh.faces))
+                    obj['uv']=getattr(mesh.visual,'uv',None);obj['normals']=np.asarray(mesh.vertex_normals)
+                    mat=dict(layer['pbr'])
+                    for key in ('base_texture','mr_texture'):
+                        if key in mat:
+                            tex=cv.imread(str(self.checked(mat[key])),cv.IMREAD_COLOR)
+                            if tex is None:raise ValueError('cannot decode PBR texture')
+                            mat[key]=tex[:,:,::-1].astype(float)/255
+                    obj['material']=Material(**mat)
+                    if not layer.get('shared_depth'):raise ValueError('PBR requires shared_depth')
+                obj['position']=np.asarray(layer.get('position',[0,0,4]),float)
+                obj['scale']=float(layer.get('scale',1))
+                if 'occlusion' in layer:obj['occlusion']=cv.cvtColor(self.read(layer['occlusion'],False),cv.COLOR_BGR2GRAY).astype(np.float32)/255
+            elif mode=='animated_glb':
+                if layer.get('pbr'):raise ValueError('animated PBR not supported in R4')
+                from gltf_motion import GLBMotion
+                obj['model']=GLBMotion(self.checked(layer['asset']))
+                obj['node']=int(layer['node']);obj['clip_seconds']=float(layer['clip_seconds'])
+                if obj['clip_seconds']<=0:raise ValueError('positive clip_seconds required')
+                obj['position']=np.asarray(layer.get('position',[0,0,4]),float)
+                obj['scale']=float(layer.get('scale',1))
+                obj['animation']=int(layer.get('animation',0))
+                obj['cycles']=int(layer.get('cycles',1))
+                if 'occlusion' in layer:obj['occlusion']=cv.cvtColor(self.read(layer['occlusion'],False),cv.COLOR_BGR2GRAY).astype(np.float32)/255
+            elif mode=='sprite':
+                file=self.checked(layer['asset']);a=cv.imread(str(file),cv.IMREAD_UNCHANGED)
+                if a is None or a.ndim!=3 or a.shape[2]!=4:raise ValueError('sprite requires BGRA')
+                obj['image']=a
+                if 'occlusion' in layer:obj['occlusion']=cv.cvtColor(self.read(layer['occlusion'],False),cv.COLOR_BGR2GRAY).astype(np.float32)/255
+            elif mode in ('rain','snow','sparks','petals'):
+                rng=np.random.default_rng(layer.get('seed',20));n=int(layer.get('count',400));obj['xy']=rng.uniform(0,1,(n,2));obj['speed']=rng.integers(1,4,n);obj['phase']=rng.uniform(0,TAU,n)
+            else:raise ValueError(f'Unsupported layer: {mode}')
+            self.layers.append(obj)
+    def checked(self,item):
+        if not isinstance(item,dict) or not item.get('sha256') or not item.get('path'):raise ValueError('asset path and SHA256 required')
+        path=(self.root/item['path']).resolve()
+        if not path.is_relative_to(self.root.resolve()):raise ValueError('asset path escapes recipe directory')
+        if hashlib.sha256(path.read_bytes()).hexdigest()!=item['sha256']:raise ValueError(f'Asset hash mismatch: {path.name}')
+        if not item.get('provenance') or not item.get('license'):raise ValueError('asset provenance and license required')
+        return path
+    def read(self,item,alpha):
+        a=cv.imread(str(self.checked(item)),cv.IMREAD_UNCHANGED if alpha else cv.IMREAD_COLOR)
+        if a is None:raise ValueError('cannot decode image')
+        return cv.resize(a,(self.w,self.h),interpolation=cv.INTER_LINEAR)
+    def frame(self,t):
+        p=phase(t,self.d);f=self.base.copy();w,h=self.w,self.h
+        # Consecutive opted-in opaque meshes share depth. Legacy layers retain ordering.
+        group=None;group_pbr=False
+        for l in self.layers:
+            mode=l['mode']
+            shared=mode in ('animated_glb','static_mesh') and l.get('shared_depth',False)
+            is_pbr=bool(l.get('pbr'))
+            if group is not None and (not shared or is_pbr!=group_pbr):
+                if shared:raise ValueError('cannot mix PBR and legacy shared depth in one group')
+                f=group.render(f)[0] if group_pbr else group.composite(f);group=None
+            if shared:
+                from depth_scene import DepthScene
+                focal=float(l.get('focal',w*.45));near=float(l.get('near',.05))
+                if group is None:
+                    group_pbr=is_pbr
+                    if is_pbr:
+                        from pbr_scene import PBRScene
+                        group=PBRScene(w,h,focal,near)
+                    else:group=DepthScene(w,h,focal,near)
+                elif group.focal!=focal or group.near!=near:raise ValueError('shared depth requires identical camera settings')
+                if mode=='animated_glb':
+                    clip=(p/TAU*l['cycles']%1)*l['clip_seconds'];v,faces=l['model'].primitive(l['node'],clip,animation=l['animation'])
+                else:v,faces=l['geometry']
+                normals=l.get('normals')
+                if group_pbr and 'rigid_motion' in l:
+                    from pbr_scene import rigid_transform
+                    v,normals,offset=rigid_transform(v,normals,l['rigid_motion'],p)
+                else:offset=0
+                v=v*l['scale']+l['position']+offset
+                if group_pbr:
+                    if l['scale']<=0:raise ValueError('PBR scale must be positive')
+                    group.add(v,faces,l['material'],l.get('uv'),normals,l.get('occlusion'))
+                else:group.add(v,faces,tuple(l.get('color',[115,160,200])),l.get('occlusion'))
+                continue
+            if mode=='static_mesh':raise ValueError('static_mesh requires shared_depth=true')
+            if mode in ('smoke','fire','water_surface'):
+                x,y,bw,bh=l['roi'];roi=f[y:y+bh,x:x+bw];roi[:]=l['effect'].apply(roi,l['m'],t,self.d)
+            elif mode in ('water','heat','cloud'):
+                x,y,bw,bh=l['roi'];roi=f[y:y+bh,x:x+bw];xx,yy=l['xx'],l['yy'];amp=float(l.get('amplitude',4));freq=int(l.get('cycles',3));a=amp*np.sin(yy*.08+xx*.009+freq*p);b=amp*.40*np.sin(xx*.023-yy*.035+freq*p)
+                if mode=='heat':a*=.6;b*=.35
+                if mode=='cloud':a=amp*np.sin(freq*p+yy*.008);b=amp*.3*np.cos(freq*p+xx*.005)
+                roi[:]=masked_flow(roi,l['m'],(xx+a).astype(np.float32),(yy+b).astype(np.float32))
+            elif mode=='animated_glb':
+                from engine import render_mesh,alpha_over
+                clip=(p/TAU*l['cycles']%1)*l['clip_seconds'];v,faces=l['model'].primitive(l['node'],clip,animation=l['animation']);v=v*l['scale']+l['position'];rgba,z=render_mesh(v,faces,w,h,float(l.get('focal',w*.45)),tuple(l.get('color',[115,160,200])))
+                a=rgba[:,:,3].astype(np.float32)/255
+                if 'occlusion' in l:a*=1-l['occlusion']
+                f=alpha_over(f,rgba[:,:,:3],a)
+            elif mode=='sprite':
+                # Explicit periodic x,y,z path. Cycles must be integers for exact loop.
+                a=np.asarray(l.get('center_xyz',[0,0,4]),float);b=np.asarray(l.get('motion_xyz',[1,.3,.5]),float);k=int(l.get('cycles',1));a=a+b*np.array([math.sin(k*p),math.sin(k*p+.8),math.cos(k*p)])
+                center,scale=perspective(a,float(l.get('focal',w*.45)),(w*.5,h*.5));scale*=float(l.get('asset_scale',.01));opacity=float(l.get('opacity',1));before=f.copy() if 'occlusion' in l else None
+                sprite(f,l['image'],center,scale,float(l.get('angle_amplitude',0))*math.sin(k*p),opacity,bool(l.get('emissive',False)))
+                if before is not None:
+                    from engine import alpha_over
+                    f=alpha_over(f,before,l['occlusion'])
+            else:
+                xy=l['xy'];speed=l['speed'];phi=l['phase'];drift=float(l.get('drift',.2));k=p/TAU
+                px=((xy[:,0]+drift*np.sin(p+phi))%1*w).astype(int); direction=-1 if mode=='sparks' else 1
+                py=((xy[:,1]+direction*speed*k)%1*h).astype(int);overlay=np.zeros_like(f);intensity=int(l.get('intensity',45))
+                for x,y,z,a in zip(px,py,speed,phi):
+                    if mode=='rain':cv.line(overlay,(x,y),(x-2*z,y+7*z),(intensity,intensity,intensity),1,cv.LINE_AA)
+                    elif mode=='snow':cv.circle(overlay,(x,y),int(z),(intensity,intensity,intensity),-1,cv.LINE_AA)
+                    elif mode=='sparks':cv.circle(overlay,(x,y),int(z),(10,intensity//2,intensity),-1,cv.LINE_AA)
+                    else:cv.ellipse(overlay,(x,y),(int(z+1),int(z)),float((p+a)*180/math.pi),0,360,(intensity//2,intensity//3,intensity),-1,cv.LINE_AA)
+                cv.add(f,overlay,dst=f)
+        if group is not None:f=group.render(f)[0] if group_pbr else group.composite(f)
+        return f
