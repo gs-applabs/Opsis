@@ -1304,6 +1304,52 @@ public static class OpsisRecoveryHub
         }
     }
 
+    // Restore only missing independently pinned files. Existing different
+    // bytes are conflicts, not permission to overwrite the new installation.
+    // The entire backup and all destinations are checked before publication.
+    internal static void RestoreMissingLegacyPayload(string version, string installDirectory,
+        string backupDirectory, string manifestPath)
+    {
+        lock (Sync)
+        {
+            var manifest = ReadKnownUpgradePayload(version, manifestPath);
+            RestoreMissingVerifiedPayload(installDirectory, backupDirectory, manifest.Files);
+        }
+    }
+
+    internal static void RestoreMissingVerifiedPayload(string installDirectory, string backupDirectory,
+        UpgradeImageEvidence[] inventory)
+    {
+        lock (Sync)
+        {
+            string root = Path.GetFullPath(installDirectory);
+            string backup = Path.GetFullPath(backupDirectory);
+            RejectUpgradeLinks(root);
+            RejectUpgradeLinks(backup);
+            if (!Directory.Exists(root) || !Directory.Exists(backup) ||
+                UpgradeContains(root, backup) || UpgradeContains(backup, root) ||
+                inventory.Length is < 1 or > 30000)
+                throw new InvalidDataException("Unsafe payload restore scope.");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
+            foreach (var item in inventory)
+            {
+                if (item == null || string.IsNullOrEmpty(item.RelativePath) || !ValidUpgradeRelative(item.RelativePath) ||
+                    !names.Add(item.RelativePath) || !ValidUpgradeDigest(item.Sha256) ||
+                    item.Bytes < 0 || item.Bytes > 8L * 1024 * 1024 * 1024 - total)
+                    throw new InvalidDataException("Invalid payload restore inventory.");
+                total += item.Bytes;
+                VerifyUpgradePayloadFile(Path.Combine(backup, item.RelativePath), item);
+                string target = Path.Combine(root, item.RelativePath);
+                RejectUpgradeLinks(target);
+                if (UpgradeAttributes(target) != null) VerifyUpgradePayloadFile(target, item);
+            }
+            // The same verified, non-overwriting publication primitive can
+            // copy in either direction once the complete preflight succeeds.
+            CaptureVerifiedPayload(backup, root, inventory);
+        }
+    }
+
     // Only the pinned files are inspected. Unlisted files are not assumed to be
     // owned, and are never touched. This preflight does not authorize removal.
     internal static void VerifyRegisteredUpgradePayload(RegisteredUpgrade installation, string manifestPath)

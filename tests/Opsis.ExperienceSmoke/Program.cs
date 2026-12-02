@@ -2361,6 +2361,21 @@ try
     try { OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, Path.Combine(journalInstall, "backup"), [imageEvidence]); }
     catch (InvalidDataException) { payloadBackupRejected = true; }
     Check(payloadBackupRejected, "payload backup refuses overlapping roots");
+    File.Delete(backedImage);
+    OpsisRecoveryHub.CaptureVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]);
+    File.Delete(testImagePath);
+    OpsisRecoveryHub.RestoreMissingVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]);
+    OpsisRecoveryHub.RestoreMissingVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]);
+    Check(File.ReadAllBytes(testImagePath).SequenceEqual(upgradeBytes) && File.ReadAllText(unknownPayload) == "personal",
+        "payload restore fills missing file, preserves unknown file and supports retry");
+    File.WriteAllText(testImagePath, "new installation");
+    payloadBackupRejected = false;
+    try { OpsisRecoveryHub.RestoreMissingVerifiedPayload(journalInstall, payloadBackup, [imageEvidence]); }
+    catch (InvalidDataException) { payloadBackupRejected = true; }
+    Check(payloadBackupRejected && File.ReadAllText(testImagePath) == "new installation",
+        "payload restore refuses to overwrite different live bytes");
+    File.WriteAllBytes(testImagePath, upgradeBytes);
+
 
     var imageRejected = false;
     File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });
