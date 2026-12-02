@@ -68,6 +68,7 @@ namespace MotionDesk.Containers
                 else RejectReparsePath(legacyRoot);
                 var (forkDocs, report) = LegacyImporter.Import(importRoot, monitors);
                 var docs = forkDocs.ToList();
+                RestoreForkSpacers(importRoot, docs);
                 // The original custom runtime is not started. Read its files into
                 // the owned migration staging directory using the existing converter.
                 // If a fork layout also exists, keep the custom layout as a separate
@@ -153,6 +154,88 @@ namespace MotionDesk.Containers
             try { DeleteOwnedStage(stage); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Migration cleanup: " + ex.Message); }
             return plan.Summary;
+        }
+
+        // The compiled compatibility importer may discard blank entries.
+        // Reconcile only the known fork schema against its imported profile;
+        // fail closed on ambiguous matches rather than attach a spacer to the
+        // wrong user's layout. No legacy file is written.
+        internal static void RestoreForkSpacers(string root, IReadOnlyList<ContainersDocument> documents)
+        {
+            var profiles = Path.Combine(root, "Profiles");
+            RejectReparsePath(profiles);
+            if (!Directory.Exists(profiles)) return;
+            var dirs = Directory.EnumerateDirectories(profiles).Take(1001).ToArray();
+            if (dirs.Length > 1000) throw new IOException("Too many legacy profiles.");
+            foreach (var dir in dirs)
+            {
+                string source = Path.Combine(dir, "containers.json");
+                RejectReparsePath(source);
+                if (!File.Exists(source)) continue;
+                using var input = File.OpenRead(source);
+                if (input.Length > 20 * 1024 * 1024) throw new IOException("Legacy profile exceeds size limit.");
+                using var json = JsonDocument.Parse(input);
+                if (json.RootElement.ValueKind != JsonValueKind.Array) continue;
+                foreach (var raw in json.RootElement.EnumerateArray())
+                {
+                    if (raw.ValueKind != JsonValueKind.Object) continue;
+                    static string? Field(JsonElement element, string key) =>
+                        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out var value) &&
+                        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                    static JsonElement[] ArrayField(JsonElement element, string key) =>
+                        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out var value) &&
+                        value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
+                    static bool Blank(JsonElement item) => ContainerWindow.IsSpacer(Field(item, "Filename"));
+                    var main = ArrayField(raw, "Items");
+                    var tabs = ArrayField(raw, "Tabs");
+                    if (!main.Any(Blank) && !tabs.Any(t => ArrayField(t, "Items").Any(Blank))) continue;
+                    var title = Field(raw, "Title");
+                    var id = Field(raw, "Id");
+                    var matchingProfile = documents.Where(doc => string.Equals(doc.Profile, Path.GetFileName(dir),
+                        StringComparison.OrdinalIgnoreCase)).ToArray();
+                    var scope = matchingProfile.Length == 1 ? matchingProfile : documents.ToArray();
+                    var candidates = scope.SelectMany(doc => doc.Containers).Where(c =>
+                        c.Kind == ContainerKind.Data && (id != null && string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase) ||
+                        title != null && string.Equals(c.Title, title, StringComparison.Ordinal))).ToArray();
+                    if (candidates.Length != 1) throw new IOException("Ambiguous legacy spacer container; original layout retained.");
+                    var target = candidates[0];
+                    Reconcile(main, target.Items);
+                    if (tabs.Any(t => ArrayField(t, "Items").Any(Blank)))
+                    {
+                        if (tabs.Length != target.Tabs.Count)
+                            throw new IOException("Legacy spacer tab mismatch; original layout retained.");
+                        for (int i = 0; i < tabs.Length; i++)
+                        {
+                            var entries = ArrayField(tabs[i], "Items");
+                            if (!entries.Any(Blank)) continue;
+                            if (!string.Equals(Field(tabs[i], "TabName"), target.Tabs[i].Name, StringComparison.Ordinal))
+                                throw new IOException("Legacy spacer tab name mismatch.");
+                            Reconcile(entries, target.Tabs[i].Items);
+                        }
+                    }
+
+                    static void Reconcile(JsonElement[] entries, List<ContainerItem> native)
+                    {
+                        if (!entries.Any(Blank)) return;
+                        var sourcePaths = entries.Where(item => !Blank(item)).Select(item => Field(item, "Filename"))
+                            .Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                        var actual = native.Where(item => !ContainerWindow.IsSpacer(item.Path)).ToList();
+                        if (!sourcePaths.SequenceEqual(actual.Select(item => item.Path), StringComparer.OrdinalIgnoreCase))
+                            throw new IOException("Legacy spacer order cannot be verified; original layout retained.");
+                        var result = new List<ContainerItem>();
+                        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        int next = 0;
+                        foreach (var entry in entries)
+                        {
+                            var path = Field(entry, "Filename");
+                            if (string.IsNullOrWhiteSpace(path) || !seen.Add(path)) continue;
+                            result.Add(Blank(entry) ? ContainerWindow.NewSpacer() : actual[next++]);
+                        }
+                        native.Clear();
+                        native.AddRange(result);
+                    }
+                }
+            }
         }
 
         private static string Payload(string stage, int index) => Path.Combine(stage, $"snapshot-{index:D6}.json");
