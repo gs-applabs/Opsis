@@ -2024,6 +2024,17 @@ try
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
     var dateRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", "%d/%m/%Y"), "Date Format");
+    var styledRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter + "\nFontFace=Segoe UI\nStringStyle=BoldItalic\nStringAlign=Right", "Styled Clock");
+    var styledLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(styledRain));
+    Check(styledLayout.FontFace == "Segoe UI" && styledLayout.StringStyle == "BoldItalic" && styledLayout.StringAlign == "Right",
+        "Rainmeter installed font family, style and alignment survive native conversion");
+    Check(MotionDesk.UI.OpsisCustomWidgetWindow.WidgetAlignment(styledLayout.StringAlign) == System.Drawing.ContentAlignment.MiddleRight &&
+        !OpsisWidgetDesigner.ValidTypography("../font.ttf", "Bold", "Right"), "Rainmeter alignment mapped and external font path refused");
+    using (var styledFont = MotionDesk.UI.OpsisCustomWidgetWindow.WidgetFont(styledLayout.FontFace, 24, styledLayout.StringStyle))
+        Check(styledFont.Bold && styledFont.Italic, "native widget font applies imported style");
+    var styledRows = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter + "\nFontFace=Segoe UI\nStringStyle=Bold\n[Second]\nMeter=String\nText=Second\nStringAlign=Left", "Styled Rows");
+    Check(styledRows.Rows is { Length: 2 } && styledRows.Rows[0].StringStyle == "Bold" && styledRows.Rows[1].StringAlign == "Left",
+        "Rainmeter composite row typography preserved");
     var fixedTime = new DateTime(2026, 11, 24, 12, 34, 56);
     Check(rainPreview.DisplayFormat == "HH:mm" && OpsisWidgetDesigner.FormatTemporal("Clock", rainPreview.DisplayFormat, fixedTime) == "12:34",
         "Rainmeter clock minutes preserved by native renderer");

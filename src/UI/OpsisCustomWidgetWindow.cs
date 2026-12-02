@@ -81,6 +81,17 @@ public sealed class OpsisCustomWidgetWindow : Form
         }
     }
 
+    internal static Font WidgetFont(string? face, int size, string? style)
+    {
+        var fontStyle = style switch { "Bold" => FontStyle.Bold, "Italic" => FontStyle.Italic,
+            "BoldItalic" => FontStyle.Bold | FontStyle.Italic, _ => FontStyle.Regular };
+        try { return new Font(face ?? "Segoe UI Variable Display", size, fontStyle); }
+        catch (ArgumentException) { return new Font(SystemFonts.MessageBoxFont!.FontFamily, size, FontStyle.Regular); }
+    }
+
+    internal static ContentAlignment WidgetAlignment(string? align) => align switch
+    { "Left" => ContentAlignment.MiddleLeft, "Right" => ContentAlignment.MiddleRight, _ => ContentAlignment.MiddleCenter };
+
     public OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout)
     {
         if (!Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");
@@ -100,10 +111,10 @@ public sealed class OpsisCustomWidgetWindow : Form
         {
             AutoSize = false,
             Size = new Size(Math.Min(330, Math.Max(160, layout.Width - 40)), Math.Min(115, Math.Max(60, layout.Height - 30))),
-            TextAlign = ContentAlignment.MiddleCenter,
+            TextAlign = WidgetAlignment(layout.StringAlign),
             ForeColor = accent,
             BackColor = UiTheme.Surface,
-            Font = new Font("Segoe UI Variable Display", layout.FontSize, FontStyle.Regular),
+            Font = WidgetFont(layout.FontFace, layout.FontSize, layout.StringStyle),
             AutoEllipsis = true,
             BorderStyle = layout.ShowWidgetBorder ? BorderStyle.FixedSingle : BorderStyle.None
         };
@@ -124,8 +135,8 @@ public sealed class OpsisCustomWidgetWindow : Form
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                var label = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true,
-                    ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = new Font("Segoe UI Variable Display", row.FontSize),
+                var label = new Label { Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
+                    ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = WidgetFont(row.FontFace, row.FontSize, row.StringStyle),
                     BackColor = UiTheme.Surface };
                 table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows.Length));
                 table.Controls.Add(label, 0, i);

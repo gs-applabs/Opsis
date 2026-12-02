@@ -12,7 +12,7 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class OpsisWidgetDesigner
 {
-    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null);
+    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null);
 
     public sealed class Layout
     {
@@ -21,6 +21,9 @@ public static class OpsisWidgetDesigner
         public string Binding { get; set; } = "Clock"; // Clock | Date | Text | CPU | RAM | Battery
         public string Text { get; set; } = "";
         public string? DisplayFormat { get; set; }
+        public string? FontFace { get; set; }
+        public string? StringStyle { get; set; }
+        public string? StringAlign { get; set; }
         public string AccentHex { get; set; } = "#00D2FF";
         public int FontSize { get; set; } = 30;
         public int Width { get; set; } = 330;
@@ -138,6 +141,11 @@ public static class OpsisWidgetDesigner
     }
 
     // Only the four explicitly supported formats, never arbitrary expressions.
+    internal static bool ValidTypography(string? face, string? style, string? align) =>
+        (face == null || (face.Length is > 0 and <= 80 && face.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_'))) &&
+        (style is null or "Normal" or "Bold" or "Italic" or "BoldItalic") &&
+        (align is null or "Left" or "Center" or "Right");
+
     public static bool ValidDisplayFormat(string binding, string? format) => format == null ||
         (binding == "Clock" && format is ("HH:mm" or "HH:mm:ss")) ||
         (binding == "Date" && format is ("dd/MM/yyyy" or "dddd, dd MMMM yyyy"));
@@ -158,7 +166,7 @@ public static class OpsisWidgetDesigner
         if (layout == null) throw new InvalidDataException("Null layout.");
         FileFor(layout.Name);
         if (layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
-            !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) ||
+            !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
             layout.Text == null || layout.Text.Length > 250 || layout.AccentHex == null ||
             layout.AccentHex.Length != 7 || layout.AccentHex[0] != '#' ||
             !int.TryParse(layout.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,
@@ -169,7 +177,7 @@ public static class OpsisWidgetDesigner
             throw new InvalidDataException("Unsupported widget layout field.");
         if (layout.Rows != null && (layout.Rows.Length is < 2 or > 8 || layout.Rows.Any(row => row == null ||
             row.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
-            !ValidDisplayFormat(row.Binding, row.DisplayFormat) ||
+            !ValidDisplayFormat(row.Binding, row.DisplayFormat) || !ValidTypography(row.FontFace, row.StringStyle, row.StringAlign) ||
             row.Text == null || row.Text.Length > 250 || row.FontSize is < 12 or > 80 ||
             row.AccentHex == null || row.AccentHex.Length != 7 || row.AccentHex[0] != '#' ||
             !int.TryParse(row.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,

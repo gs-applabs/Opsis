@@ -52,7 +52,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _canvas.BackColor = UiTheme.Surface;
         _canvas.BorderStyle = BorderStyle.FixedSingle;
 
-        _element.TextAlign = ContentAlignment.MiddleCenter;
+        _element.TextAlign = OpsisCustomWidgetWindow.WidgetAlignment(_layout.StringAlign);
         _element.BackColor = UiTheme.SurfaceHover;
         _element.ForeColor = ColorTranslator.FromHtml(layout.AccentHex);
         _element.Cursor = Cursors.SizeAll;
@@ -170,7 +170,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.Columns.Add(new DataGridViewComboBoxColumn { HeaderText = "Binding", DataSource = new[] { "Clock", "Date", "Text", "CPU", "RAM", "Battery" } });
         grid.Columns.Add("Text", "Text"); grid.Columns.Add("Accent", "Accent #RRGGBB"); grid.Columns.Add("Size", "Font");
         grid.Columns.Add("DisplayFormat", "Time/date format (blank = default)");
-        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat);
+        grid.Columns.Add("FontFace", "Font family"); grid.Columns.Add("StringStyle", "Style"); grid.Columns.Add("StringAlign", "Alignment");
+        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 108, WrapContents = true, Padding = new Padding(6), AutoScroll = true };
         _compositeWidth = new NumericUpDown { Minimum = 190, Maximum = 1200, Value = _layout.Width, Width = 75 };
         _compositeHeight = new NumericUpDown { Minimum = 80, Maximum = 700, Value = _layout.Height, Width = 75 };
@@ -243,7 +244,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         if (_previewFont == null || Math.Abs(_previewFont.Size - (float)_fontSize.Value) > 0.05f)
         {
             var oldFont = _previewFont;
-            _previewFont = new Font("Segoe UI Variable Display", (float)_fontSize.Value, FontStyle.Regular);
+            _previewFont = OpsisCustomWidgetWindow.WidgetFont(_layout.FontFace, (int)_fontSize.Value, _layout.StringStyle);
             _element.Font = _previewFont;
             oldFont?.Dispose();
         }
@@ -262,7 +263,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
                 if (!int.TryParse(Convert.ToString(r.Cells[3].Value), out int size)) throw new InvalidDataException("Invalid row font size.");
                 return new OpsisWidgetDesigner.Row(Convert.ToString(r.Cells[0].Value) ?? "", Convert.ToString(r.Cells[1].Value) ?? "",
                     Convert.ToString(r.Cells[2].Value) ?? "", size,
-                    string.IsNullOrWhiteSpace(Convert.ToString(r.Cells[4].Value)) ? null : Convert.ToString(r.Cells[4].Value)!.Trim());
+                    OptionalCell(4), OptionalCell(5), OptionalCell(6), OptionalCell(7));
+                string? OptionalCell(int index) => string.IsNullOrWhiteSpace(Convert.ToString(r.Cells[index].Value)) ? null : Convert.ToString(r.Cells[index].Value)!.Trim();
             }).ToArray();
             _layout.Width = (int)_compositeWidth!.Value; _layout.Height = (int)_compositeHeight!.Value;
             _layout.OpacityPercent = (int)_opacity.Value;

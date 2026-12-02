@@ -17,7 +17,8 @@ namespace MotionDesk.Services;
 public static class OpsisRainmeterSkinImporter
 {
     public sealed record Preview(string Name, string Binding, string Text, string AccentHex,
-        int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null);
+        int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null,
+        string? FontFace = null, string? StringStyle = null, string? StringAlign = null);
 
     private static readonly HashSet<string> HeaderSections = new(StringComparer.OrdinalIgnoreCase)
     { "Rainmeter", "Variables", "Metadata" };
@@ -92,7 +93,7 @@ public static class OpsisRainmeterSkinImporter
     // Only literal user-defined variables in visual String meter fields.
     // No nesting, system variables, includes, measures, expressions or actions.
     private static readonly HashSet<string> LiteralFields = new(StringComparer.OrdinalIgnoreCase)
-    { "Text", "FontColor", "FontSize", "W", "H" };
+    { "Text", "FontColor", "FontSize", "FontFace", "StringStyle", "StringAlign", "W", "H" };
     private static readonly Regex VariableToken = new(@"#[A-Za-z][A-Za-z0-9_]{0,39}#", RegexOptions.CultureInvariant);
 
     private static string ExpandLiteralVariables(string text)
@@ -173,7 +174,7 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
         var first = previews[0];
         return first with { Width = previews.Max(x => x.Width), Height = Math.Clamp(previews.Sum(x => x.Height), 80, 700),
-            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat)).ToArray() };
+            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign)).ToArray() };
     }
 
     private static Preview PreviewSingle(string text, string importedName)
@@ -234,7 +235,7 @@ public static class OpsisRainmeterSkinImporter
             {
                 var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    "Meter","MeasureName","Text","FontColor","FontSize","AntiAlias",
+                    "Meter","MeasureName","Text","FontColor","FontSize","FontFace","AntiAlias",
                     "StringAlign","StringStyle","X","Y","W","H","SolidColor","Hidden"
                 };
                 if (opts.Keys.Any(k => !allowed.Contains(k)))
@@ -268,7 +269,16 @@ public static class OpsisRainmeterSkinImporter
         var w = Number(Read("W"), 330, 190, 1200);
         var h = Number(Read("H"), 135, 80, 700);
         var accent = Color(Read("FontColor"));
-        return new Preview(importedName, binding, display, accent, font, w, h, DisplayFormat: displayFormat);
+        string? face = Read("FontFace") is { Length: > 0 } faceValue ? faceValue : null;
+        string? style = Read("StringStyle").ToLowerInvariant() switch
+        { "" => null, "normal" => "Normal", "bold" => "Bold", "italic" => "Italic", "bolditalic" => "BoldItalic",
+            _ => throw new InvalidDataException("Unsupported StringStyle.") };
+        string? align = Read("StringAlign").ToLowerInvariant() switch
+        { "" => null, "left" => "Left", "center" => "Center", "right" => "Right",
+            _ => throw new InvalidDataException("Unsupported StringAlign.") };
+        if (!OpsisWidgetDesigner.ValidTypography(face, style, align)) throw new InvalidDataException("Unsupported Rainmeter typography.");
+        return new Preview(importedName, binding, display, accent, font, w, h, DisplayFormat: displayFormat,
+            FontFace: face, StringStyle: style, StringAlign: align);
     }
 
     public static Preview PreviewFile(string filename)
@@ -303,7 +313,8 @@ public static class OpsisRainmeterSkinImporter
             Name = nameOverride ?? preview.Name, Binding = preview.Binding, Text = preview.Text,
             AccentHex = preview.AccentHex, FontSize = preview.FontSize,
             Width = preview.Width, Height = preview.Height, Rows = preview.Rows?.ToArray(),
-            DisplayFormat = preview.DisplayFormat
+            DisplayFormat = preview.DisplayFormat, FontFace = preview.FontFace,
+            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign
         };
         OpsisWidgetDesigner.Validate(layout);
         return layout;
