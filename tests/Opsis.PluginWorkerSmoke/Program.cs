@@ -191,6 +191,44 @@ try
         if(!denied || !child.WaitForExit(10000)) throw new Exception("Host did not revoke feed access at stop.");
         results.Add(new {mode="host-roundtrip",pid,hostPid=Environment.ProcessId,passed=true});
     }
+    // A real private managed dependency must execute in the child, not merely
+    // appear in manifest metadata. Tampering after approval must fail before launch.
+    string dependencyFolder=Path.Combine(root,"verified-dependency"); Directory.CreateDirectory(dependencyFolder);
+    const string dependencyName="Opsis.WorkerFixture.Dependency.dll";
+    const string dependencyEntry="Opsis.WorkerFixturePlugin.dll";
+    File.Copy(fixture,Path.Combine(dependencyFolder,dependencyEntry));
+    string dependencyPath=Path.Combine(dependencyFolder,dependencyName);
+    File.Copy(Path.Combine(Path.GetDirectoryName(fixture)!,dependencyName),dependencyPath);
+    string dependencyVersion=System.Reflection.AssemblyName.GetAssemblyName(dependencyPath).Version!.ToString();
+    string dependencyHash;
+    using(var input=File.OpenRead(dependencyPath))
+        dependencyHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
+    File.WriteAllText(Path.Combine(dependencyFolder,"mode.txt"),"dependency");
+    File.WriteAllText(Path.Combine(dependencyFolder,"opsis-sdk.json"),JsonSerializer.Serialize(new {
+        schemaVersion=2,minApi=2,maxApi=2,execution="isolated-worker",surface="headless",
+        id="fixture.sdk2",name="SDK2 dependency VM fixture",version="1.0.0",entrypoint=dependencyEntry,
+        dependencies=new[]{new {file=dependencyName,minAssemblyVersion=dependencyVersion,
+            maxAssemblyVersion=dependencyVersion,sha256=dependencyHash,requires=Array.Empty<string>()}}
+    }));
+    var dependencyManifest=PluginCapabilityManifest.ReadWorker(dependencyFolder)!;
+    string approvedHash=PluginTrust.HashFolder(dependencyFolder);
+    using(var dependencyWorker=new IsolatedPluginWorker(dependencyFolder,dependencyManifest,approvedHash,exe))
+    {
+        File.AppendAllText(dependencyPath,"tamper");
+        bool denied=false;
+        try { dependencyWorker.Start(); } catch(InvalidDataException) { denied=true; }
+        if(!denied || dependencyWorker.WorkerPid!=0 || File.Exists(Path.Combine(dependencyFolder,"started.txt")))
+            throw new Exception("Changed dependency was not rejected before worker activation.");
+        File.Copy(Path.Combine(Path.GetDirectoryName(fixture)!,dependencyName),dependencyPath,true);
+        dependencyWorker.Start();
+        int pid=dependencyWorker.WorkerPid;
+        string expected=pid.ToString()+"|"+Path.GetFullPath(dependencyPath);
+        if(pid==0 || !string.Equals(File.ReadAllText(Path.Combine(dependencyFolder,"dependency-proof.txt")),expected,StringComparison.OrdinalIgnoreCase) ||
+            AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Opsis.WorkerFixture.Dependency"))
+            throw new Exception("Declared managed dependency did not execute from the worker package.");
+        dependencyWorker.Stop();
+        results.Add(new {mode="verified-dependency",pid,hostPid=Environment.ProcessId,tamperRejected=true,passed=true});
+    }
     File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }

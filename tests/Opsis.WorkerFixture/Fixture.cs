@@ -10,6 +10,7 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
     public void Start()
     {
         if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="slow-start") Thread.Sleep(1500);
+        if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="dependency") WriteDependencyProof();
         File.WriteAllText(Path.Combine(Folder,"started.txt"),Environment.ProcessId.ToString());
         if(File.ReadAllText(Path.Combine(Folder,"mode.txt"))=="roundtrip")
             PluginFeeds.Register(new PluginFeed("fixture.news","Δοκιμή","Fixture",()=>new PluginFeedItem[]
@@ -25,6 +26,9 @@ public sealed class Fixture : IOpsisNewsCrawlerPlugin, IPluginProfileAware
                 new(new string('x',513))
             }));
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void WriteDependencyProof() => File.WriteAllText(Path.Combine(Folder,"dependency-proof.txt"),
+        Opsis.WorkerFixtureDependency.Proof.Read());
     public void Stop()=>File.WriteAllText(Path.Combine(Folder,"stopped.txt"),"stop");
     public void Pause(){}
     public void Resume(){}

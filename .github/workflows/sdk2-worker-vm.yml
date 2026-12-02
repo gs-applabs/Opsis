@@ -1,7 +1,7 @@
 name: SDK2 worker and Windows VM certification candidate
 on:
   push:
-    branches: [test/3600-sdk2-worker-vm, test/3600-container-recovery-gate]
+    branches: [test/3600-sdk2-worker-vm, test/3600-container-recovery-gate, integration/opsis-3600-unified-candidate]
   pull_request:
     branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events, feat/3600-sdk2-return-events]
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
           dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll sdk2-worker-report.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $r=Get-Content sdk2-worker-report.json -Raw | ConvertFrom-Json
-          if (!$r.passed -or $r.results.Count -ne 9 -or @($r.results | Where-Object { !$_.passed }).Count -ne 0) { throw 'Worker evidence incomplete' }
+          if (!$r.passed -or $r.results.Count -ne 10 -or @($r.results | Where-Object { !$_.passed }).Count -ne 0) { throw 'Worker evidence incomplete' }
           $r.results | Format-Table mode,pid,passed -AutoSize
       - uses: actions/upload-artifact@v4
         if: always()

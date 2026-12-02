@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net11.0-windows10.0.19041.0</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>Opsis.WorkerFixturePlugin</AssemblyName></PropertyGroup>
   <ItemGroup><Reference Include="OpsisNewsCrawler.Plugin.Abstractions"><HintPath>../../lib/OpsisNewsCrawler.Plugin.Abstractions.dll</HintPath><Private>false</Private></Reference></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Opsis.WorkerFixture.Dependency/Opsis.WorkerFixture.Dependency.csproj" /></ItemGroup>
 </Project>
