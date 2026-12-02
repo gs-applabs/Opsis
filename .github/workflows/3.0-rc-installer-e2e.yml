@@ -297,8 +297,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Actual-install phase retirement staging failed' }
             $fixture = Get-Content -LiteralPath (Join-Path $transaction 'vm-fixture.json') -Raw | ConvertFrom-Json
             Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'previous-inno-metadata') 'previous'
+            $previousMetadataPath = Join-Path $evidence 'previous-inno-metadata.json'
+            $previousMetadataHash = (Get-FileHash -LiteralPath $previousMetadataPath -Algorithm SHA256).Hash
             Invoke-Setup $vmSetup $legacy '07-vm-only-native-upgrade' $true
             Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'replacement-inno-metadata') 'replacement'
+            $replacementMetadataPath = Join-Path $evidence 'replacement-inno-metadata.json'
+            $replacementMetadataHash = (Get-FileHash -LiteralPath $replacementMetadataPath -Algorithm SHA256).Hash
             Assert-Registration $legacy
             if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3600' -or
                 (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Actual native upgrade version mismatch' }
@@ -374,10 +378,19 @@ jobs:
                 !(Select-String -LiteralPath $reportAfter -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Native host failed after residual retirement' }
             [pscustomobject]@{ retired = $residual; targetFilesVerified = $targetNames.Count; originalSource = 'preserved'; nativeHost = 'pass'; quarantine = 'retained, not permanent deletion' } |
               ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-residual-retirement.json') -Encoding utf8
-            # Retain recovery bytes and intent; not a production commit or a
-            # demonstration of full installer rollback after replacement.
+            # Deliberately roll back the completed VM upgrade; verify the exact
+            # old payload, actual generated Inno metadata and scoped registry.
+            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-rollback-resources $legacy $transaction (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $cleanHash $previousMetadataPath $previousMetadataHash $replacementMetadataPath $replacementMetadataHash
+            if ($LASTEXITCODE -ne 0) { throw 'Actual post-install resource rollback failed' }
+            Assert-Registration $legacy
+            if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '2.4.6.1' -or
+                (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
+                (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
+                (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'Rollback registration or user sentinel differs' }
+            # Retain recovery bytes and unfinished intent. Original-user data,
+            # extra registration values, shortcuts and production elevation are not certified.
             Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
-            [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'not exercised after installation'; candidate = 'VM only, never distributed' } |
+            [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'actual resource rollback verified; full user-data and installer state not finalized'; candidate = 'VM only, never distributed' } |
               ConvertTo-Json | Set-Content (Join-Path $evidence 'actual-install-phase.json')
             Remove-Item -LiteralPath $vmSetup -Force
           }

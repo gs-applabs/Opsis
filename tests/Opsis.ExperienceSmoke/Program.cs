@@ -1,6 +1,116 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Real post-install file/registration rollback, restricted to the disposable
+// runner. Same-run target evidence and generated Inno metadata are diagnostic,
+// not a production trust or elevation boundary.
+if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
+{
+    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+        Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+        !string.Equals(Path.GetFullPath(args[1]), Path.GetFullPath(Path.Combine(runner, "Opsis-protected-2461")), StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(Path.GetFullPath(args[2]), Path.GetFullPath(Path.Combine(runner, "Opsis-actual-install-phase")), StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Disposable installed rollback fixture only.");
+    string root = Path.GetFullPath(args[1]), transaction = Path.GetFullPath(args[2]);
+    string Digest(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+    byte[] ReadBound(string path, string digest)
+    {
+        if (new FileInfo(path).Length is <= 0 or > 8 * 1024 * 1024)
+            throw new InvalidDataException("Invalid fixture evidence size.");
+        byte[] bytes = File.ReadAllBytes(path);
+        if (!string.Equals(Digest(bytes), digest, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Fixture evidence digest mismatch.");
+        return bytes;
+    }
+    var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+    var old = OpsisRecoveryHub.ReadKnownUpgradePayload("2.4.6.1", args[3]);
+    var target = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(ReadBound(args[4], args[5]), jsonOptions)
+        ?? throw new InvalidDataException("Missing target inventory.");
+    if (target.Schema != 1 || target.Release != "v3.0.0.3600-clean" || target.Files == null ||
+        target.Files.Length is < 1 or > 30000 || target.Files.Sum(x => x.Bytes) != target.TotalBytes)
+        throw new InvalidDataException("Invalid target inventory identity.");
+    OpsisRecoveryHub.UpgradeImageEvidence[] ReadMetadata(string path, string hash, string version, string directory)
+    {
+        using var doc = JsonDocument.Parse(ReadBound(path, hash));
+        var element = doc.RootElement;
+        if (element.GetProperty("schema").GetInt32() != 1 || element.GetProperty("version").GetString() != version)
+            throw new InvalidDataException("Inno metadata version mismatch.");
+        var files = element.GetProperty("files").Deserialize<OpsisRecoveryHub.UpgradeImageEvidence[]>(jsonOptions)
+            ?? throw new InvalidDataException("Missing Inno metadata inventory.");
+        if (files.Length is < 2 or > 3 ||
+            files.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x.RelativePath, @"^unins[0-9]+\.(exe|dat|msg)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
+                x.Bytes is <= 0 or > 128L * 1024 * 1024) ||
+            files.Select(x => x.RelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Length ||
+            files.Count(x => Path.GetExtension(x.RelativePath).Equals(".exe", StringComparison.OrdinalIgnoreCase)) != 1 ||
+            files.Count(x => Path.GetExtension(x.RelativePath).Equals(".dat", StringComparison.OrdinalIgnoreCase)) != 1 ||
+            files.Select(x => Path.GetFileNameWithoutExtension(x.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+            throw new InvalidDataException("Invalid Inno metadata set.");
+        foreach (var item in files)
+        {
+            string file = Path.Combine(directory, item.RelativePath);
+            using var stream = File.OpenRead(file);
+            if (stream.Length != item.Bytes || !string.Equals(Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(stream)), item.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Inno metadata backup differs.");
+        }
+        return files;
+    }
+    var oldMetadataDir = Path.Combine(transaction, "previous-inno-metadata");
+    var newMetadataDir = Path.Combine(transaction, "replacement-inno-metadata");
+    var oldMetadata = ReadMetadata(args[6], args[7], "2.4.6.1", oldMetadataDir);
+    var newMetadata = ReadMetadata(args[8], args[9], "3.0.0.3600", newMetadataDir);
+    var state = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"))
+        ?? throw new InvalidDataException("Missing rollback journal.");
+    using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+    string sid = identity.User?.Value ?? throw new InvalidDataException("Missing original identity.");
+    if (state.UserSid != sid || state.InstalledVersion != "2.4.6.1" || state.TargetVersion != "3.0.0.3600" ||
+        state.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.RegistrationSha256 == null ||
+        !string.Equals(state.InstallDirectory, root, StringComparison.OrdinalIgnoreCase) ||
+        OpsisRecoveryHub.InspectUpgradeProcesses(root).Length != 0)
+        throw new InvalidDataException("Wrong installed rollback transaction.");
+    var previousRegistry = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradeRegistrySnapshot>(
+        ReadBound(Path.Combine(transaction, "previous-registration.json"), state.RegistrationSha256))
+        ?? throw new InvalidDataException("Missing previous registration.");
+    const string registrationKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1";
+    if (previousRegistry.UserSid != sid || previousRegistry.Values == null ||
+        previousRegistry.Values.Any(v => v.Address.Key != registrationKey))
+        throw new InvalidDataException("Wrong registration scope.");
+    using var hive = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+    var scope = previousRegistry.Values.Select(v => v.Address).ToArray();
+    var replacementRegistry = OpsisRecoveryHub.CaptureUpgradeRegistry(hive, sid, scope);
+    using (var registration = hive.OpenSubKey(registrationKey) ?? throw new InvalidDataException("Missing replacement registration."))
+    {
+        if ((string?)registration.GetValue("DisplayVersion") != "3.0.0.3600")
+            throw new InvalidDataException("Wrong replacement registration version.");
+        var extra = registration.GetValueNames().Except(scope.Select(v => v.Name), StringComparer.OrdinalIgnoreCase).ToArray();
+        Console.WriteLine("Replacement-only registration values (not removed in this scoped test): " + extra.Length);
+    }
+    OpsisRecoveryHub.CaptureVerifiedPayload(oldMetadataDir, Path.Combine(transaction, "previous-payload"), oldMetadata);
+    var before = old.Files.Concat(oldMetadata).ToArray();
+    var after = target.Files.Concat(newMetadata).ToArray();
+    // Independently captured target payload + both actual generated metadata
+    // sets are preflighted by the existing combined recovery owner.
+    void Recover() => OpsisRecoveryHub.RollbackReplacementResources(transaction, root, sid, hive,
+        previousRegistry, replacementRegistry, scope, before, after);
+    Recover();
+    Recover();
+    var restored = OpsisRecoveryHub.VerifyRegisteredUpgrade(root, "2.4.6.1");
+    OpsisRecoveryHub.VerifyRegisteredUpgradePayload(restored, args[3]);
+    if (!OpsisRecoveryHub.CaptureUpgradeRegistry(hive, sid, scope).Values.SequenceEqual(previousRegistry.Values))
+        throw new InvalidOperationException("Restored registration differs.");
+    foreach (var item in oldMetadata)
+    {
+        using var stream = File.OpenRead(Path.Combine(root, item.RelativePath));
+        if (stream.Length != item.Bytes || !string.Equals(Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(stream)), item.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Restored Inno metadata differs.");
+    }
+    if (OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"))?.Phase != OpsisRecoveryHub.UpgradePhase.RollbackIntent)
+        throw new InvalidOperationException("Rollback intent must remain open until user data is verified.");
+    Console.WriteLine($"PASS actual post-install rollback: {old.Files.Length} old payload files, {oldMetadata.Length} Inno metadata files, scoped registration and retry");
+    return;
+}
+
 // Actual residual retirement is restricted to the existing disposable VM
 // installation path. The clean inventory comes from the earlier separate install.
 if (args.Length == 6 && args[0] == "--legacy-vm-stage-residuals")
