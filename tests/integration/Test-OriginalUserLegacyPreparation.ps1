@@ -25,6 +25,23 @@ try {
     $password = ConvertTo-SecureString ('Qz!9' + [Guid]::NewGuid().ToString('N') + 'aA') -AsPlainText -Force
     $user = New-LocalUser -Name $name -Password $password -Description 'Disposable OPSIS original-user CI fixture'
     $sid = $user.SID.Value
+    # Create an actual Windows user profile before the first noninteractive logon.
+    # Start-Process -LoadUserProfile alone did not initialize shell folders on either VM.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class OpsisVmProfile {
+    [DllImport("userenv.dll", CharSet=CharSet.Unicode)]
+    public static extern int CreateProfile(string sid, string name, StringBuilder path, uint size);
+}
+'@
+    $profileBuffer = [System.Text.StringBuilder]::new(1024)
+    $hr = [OpsisVmProfile]::CreateProfile($sid,$name,$profileBuffer,1024)
+    if ($hr -ne 0 -or ![IO.Directory]::Exists($profileBuffer.ToString())) {
+        throw ('CreateProfile failed: HRESULT '+$hr)
+    }
+    $profilePath = $profileBuffer.ToString()
     $users = Get-LocalGroup -SID 'S-1-5-32-545'
     if (!(Get-LocalGroupMember -Group $users.Name | Where-Object { $_.SID.Value -eq $sid })) {
         Add-LocalGroupMember -Group $users.Name -Member $user
@@ -51,9 +68,14 @@ try {
         throw 'Wrong or elevated fixture identity'
     }
     Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
-    $roaming=[Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
-    $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-    if (!$roaming -or !$local) { throw 'Original profile was not loaded' }
+    $roaming=[Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData,[Environment+SpecialFolderOption]::Create)
+    $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData,[Environment+SpecialFolderOption]::Create)
+    $profile=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+    if (!$roaming -or !$local -or !$profile -or
+        !$roaming.StartsWith($profile.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or
+        !$local.StartsWith($profile.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Original profile and shell folders were not initialized'
+    }
     $fixture=Join-Path $roaming 'Opsis'
     New-Item -ItemType Directory -Path $fixture -Force | Out-Null
     $sentinel=Join-Path $fixture 'original-user-fixture.txt'
@@ -113,6 +135,10 @@ try {
     if ($sid) {
         & icacls.exe $LegacyDirectory /remove:g "*$sid" /T /Q | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Disposable legacy ACL cleanup failed' }
+    }
+    if ($sid) {
+        Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" -ErrorAction SilentlyContinue |
+            Where-Object { !$_.Loaded -and !$_.Special } | Remove-CimInstance -ErrorAction SilentlyContinue
     }
     if ($user) { Remove-LocalUser -SID $user.SID -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
