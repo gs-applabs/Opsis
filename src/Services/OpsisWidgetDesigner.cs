@@ -30,6 +30,7 @@ public static class OpsisWidgetDesigner
         public bool BarFlip { get; set; }
         public string? HistogramStart { get; set; }
         public ShapeSpec[]? Shapes { get; set; }
+        public string? PngBase64 { get; set; }
         public string AccentHex { get; set; } = "#00D2FF";
         public int FontSize { get; set; } = 30;
         public int Width { get; set; } = 330;
@@ -170,6 +171,42 @@ public static class OpsisWidgetDesigner
             s.X <= layout.Width - s.Width && s.Y <= layout.Height - s.Height &&
             ShapeColor(s.Fill) && ShapeColor(s.Stroke) && s.StrokeWidth is >= 0 and <= 20));
 
+    // A small self-contained PNG only. Inspect dimensions before GDI+ decoding;
+    // no file path is accepted from a portable widget layout.
+    internal static System.Drawing.Bitmap DecodeWidgetPng(string encoded)
+    {
+        if (encoded.Length is < 32 or > 21848) throw new InvalidDataException("Widget PNG exceeds 16 KiB quota.");
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(encoded); }
+        catch (FormatException ex) { throw new InvalidDataException("Invalid widget PNG encoding.", ex); }
+        if (bytes.Length is < 33 or > 16384 ||
+            !bytes.AsSpan(0,8).SequenceEqual(new byte[] {137,80,78,71,13,10,26,10}) ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(8,4)) != 13 ||
+            !bytes.AsSpan(12,4).SequenceEqual("IHDR"u8))
+            throw new InvalidDataException("Expected bounded PNG header.");
+        uint width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16,4));
+        uint height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20,4));
+        if (width is < 1 or > 1200 || height is < 1 or > 700) throw new InvalidDataException("Widget PNG dimensions exceed quota.");
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable:false);
+            using var image = System.Drawing.Image.FromStream(stream, false, true);
+            if (image.RawFormat.Guid != System.Drawing.Imaging.ImageFormat.Png.Guid || image.Width != width || image.Height != height)
+                throw new InvalidDataException("Widget PNG header mismatch.");
+            return new System.Drawing.Bitmap(image);
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
+        { throw new InvalidDataException("Invalid widget PNG.", ex); }
+    }
+
+    private static bool ValidPng(Layout layout)
+    {
+        if (layout.PngBase64 == null) return true;
+        if (layout.Binding != "Text" || layout.Rows != null || layout.Shapes != null || layout.BarOrientation != null) return false;
+        using var bitmap = DecodeWidgetPng(layout.PngBase64);
+        return true;
+    }
+
     public static bool ValidDisplayFormat(string binding, string? format) => format == null ||
         (binding == "Clock" && format is ("HH:mm" or "HH:mm:ss")) ||
         (binding == "Date" && format is ("dd/MM/yyyy" or "dddd, dd MMMM yyyy"));
@@ -189,7 +226,7 @@ public static class OpsisWidgetDesigner
     {
         if (layout == null) throw new InvalidDataException("Null layout.");
         FileFor(layout.Name);
-        if (!ValidShapes(layout) || layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
+        if (!ValidShapes(layout) || !ValidPng(layout) || layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
             !ValidBar(layout.Binding, layout.BarOrientation, layout.BarFlip) || !ValidHistogram(layout.BarOrientation, layout.HistogramStart) || !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
             layout.Text == null || layout.Text.Length > 250 || layout.AccentHex == null ||
             layout.AccentHex.Length != 7 || layout.AccentHex[0] != '#' ||

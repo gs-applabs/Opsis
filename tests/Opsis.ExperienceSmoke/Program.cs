@@ -2031,6 +2031,30 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
+    var imageSkinRoot = Path.Combine(folder,"rain-image-fixture");
+    Directory.CreateDirectory(imageSkinRoot);
+    var pngPath = Path.Combine(imageSkinRoot,"sample.png");
+    using (var png = new System.Drawing.Bitmap(24,16))
+    {
+        png.SetPixel(0,0,System.Drawing.Color.Red);
+        png.Save(pngPath,System.Drawing.Imaging.ImageFormat.Png);
+    }
+    var imageIni = Path.Combine(imageSkinRoot,"Image Skin.ini");
+    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=sample.png\nPreserveAspectRatio=1");
+    var imagePreview = OpsisRainmeterSkinImporter.PreviewFile(imageIni);
+    var embeddedImage = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(imagePreview));
+    File.Delete(pngPath);
+    using (var decoded = OpsisWidgetDesigner.DecodeWidgetPng(embeddedImage.PngBase64!))
+        Check(decoded.Width == 24 && decoded.Height == 16 && decoded.GetPixel(0,0).R == 255, "Rainmeter Image embeds reviewed PNG independently of source");
+    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=../sample.png");
+    bool imageTraversalRefused = false;
+    try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { imageTraversalRefused = true; }
+    Check(imageTraversalRefused,"Rainmeter Image refuses parent path");
+    var imageBytes = Convert.FromBase64String(embeddedImage.PngBase64!);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(imageBytes.AsSpan(16,4), 50000);
+    bool oversizedImageRefused = false;
+    try { using var badImage = OpsisWidgetDesigner.DecodeWidgetPng(Convert.ToBase64String(imageBytes)); } catch (InvalidDataException) { oversizedImageRefused = true; }
+    Check(oversizedImageRefused,"Widget PNG oversized header refused before decode");
     var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
     var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
     Check(shapeLayout.Shapes is { Length: 2 } && shapeLayout.Shapes[0].Fill == "#800A141E" &&

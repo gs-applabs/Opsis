@@ -140,6 +140,14 @@ public sealed class OpsisCustomWidgetWindow : Form
         finally { graphics.Restore(state); }
     }
 
+    internal static void PaintWidgetImage(Graphics graphics, Rectangle area, Image image)
+    {
+        if (area.Width <= 0 || area.Height <= 0) return;
+        float scale = Math.Min((float)area.Width / image.Width,(float)area.Height / image.Height);
+        float w = image.Width * scale, h = image.Height * scale;
+        graphics.DrawImage(image,new RectangleF(area.X+(area.Width-w)/2,area.Y+(area.Height-h)/2,w,h));
+    }
+
     private sealed class MeterLabel : Label
     {
         internal string? Orientation;
@@ -148,6 +156,8 @@ public sealed class OpsisCustomWidgetWindow : Form
         internal string? HistogramStart;
         internal OpsisWidgetDesigner.ShapeSpec[]? Shapes;
         internal int ShapeWidth, ShapeHeight;
+        internal Bitmap? SkinImage;
+        protected override void Dispose(bool disposing) { if (disposing) { SkinImage?.Dispose(); SkinImage = null; } base.Dispose(disposing); }
         private readonly Queue<double> _history = new();
         private const int HistoryCapacity = 120;
         internal void Sample(double percent)
@@ -161,6 +171,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         }
         protected override void OnPaint(PaintEventArgs e)
         {
+            if (SkinImage != null) { PaintWidgetImage(e.Graphics, ClientRectangle, SkinImage); return; }
             if (Shapes != null) { PaintShapes(e.Graphics, ClientRectangle, ShapeWidth, ShapeHeight, Shapes); return; }
             if (Orientation == null) { base.OnPaint(e); return; }
             var area = Rectangle.Inflate(ClientRectangle, -4, -4);
@@ -198,6 +209,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         {
             Orientation = layout.BarOrientation, Flip = layout.BarFlip, HistogramStart = layout.HistogramStart,
             Shapes = layout.Shapes, ShapeWidth = layout.Width, ShapeHeight = layout.Height,
+            SkinImage = layout.PngBase64 == null ? null : OpsisWidgetDesigner.DecodeWidgetPng(layout.PngBase64),
             AutoSize = false,
             Size = new Size(Math.Min(330, Math.Max(160, layout.Width - 40)), Math.Min(115, Math.Max(60, layout.Height - 30))),
             TextAlign = WidgetAlignment(layout.StringAlign),
@@ -210,7 +222,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         Controls.Add(_content);
         void PositionContent()
         {
-            if (layout.Shapes != null) { _content.Bounds = ClientRectangle; return; }
+            if (layout.Shapes != null || layout.PngBase64 != null) { _content.Bounds = ClientRectangle; return; }
             var (x, y) = OpsisWidgetDesigner.Position(ClientSize.Width, ClientSize.Height,
                 _content.Width, _content.Height, layout.ContentXPercent, layout.ContentYPercent);
             _content.Location = new Point(x, y);
