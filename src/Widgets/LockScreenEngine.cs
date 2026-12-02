@@ -48,9 +48,9 @@ namespace MotionDesk.Widgets
         private sealed record Journal(Dictionary<string, PolicyValue> Original, Dictionary<string, PolicyValue> Before, Dictionary<string, PolicyValue> Applied);
         private static PolicyValue Missing => new(false, 0, "", 0);
 
-        private static PolicyValue ReadPolicy(string name)
+        private static PolicyValue ReadPolicy(RegistryKey hive, string policyKey, string name)
         {
-            using var key = Registry.LocalMachine.OpenSubKey(PersonalizationCspKey);
+            using var key = hive.OpenSubKey(policyKey);
             var raw = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (raw == null) return Missing;
             var kind = key!.GetValueKind(name);
@@ -60,14 +60,14 @@ namespace MotionDesk.Widgets
             throw new InvalidDataException("Unsupported lock-screen policy value: " + name);
         }
 
-        private static void WritePolicy(string name, PolicyValue value)
+        private static void WritePolicy(RegistryKey hive, string policyKey, string name, PolicyValue value)
         {
             if (!value.Present)
             {
-                using var existing = Registry.LocalMachine.OpenSubKey(PersonalizationCspKey, true);
+                using var existing = hive.OpenSubKey(policyKey, true);
                 existing?.DeleteValue(name, false); existing?.Flush(); return;
             }
-            using var key = Registry.LocalMachine.CreateSubKey(PersonalizationCspKey);
+            using var key = hive.CreateSubKey(policyKey);
             key.SetValue(name, value.Kind == (int)RegistryValueKind.DWord ? (object)value.Number : value.Text, (RegistryValueKind)value.Kind);
             key.Flush();
         }
@@ -77,9 +77,9 @@ namespace MotionDesk.Widgets
                 (!value.Present ? value == Missing : value.Kind == (int)RegistryValueKind.DWord && value.Text.Length == 0 ||
                     (value.Kind == (int)RegistryValueKind.String || value.Kind == (int)RegistryValueKind.ExpandString) && value.Number == 0));
 
-        private static Journal? ReadJournal()
+        private static Journal? ReadJournal(RegistryKey hive, string journalKey)
         {
-            using var key = Registry.LocalMachine.OpenSubKey(JournalKey);
+            using var key = hive.OpenSubKey(journalKey);
             var raw = key?.GetValue("State", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (raw == null) return null;
             if (raw is not string json || json.Length > 131072) throw new InvalidDataException("Invalid lock-screen backup.");
@@ -89,11 +89,11 @@ namespace MotionDesk.Widgets
             return journal;
         }
 
-        private static void SaveJournal(Journal journal)
+        private static void SaveJournal(RegistryKey hive, string journalKey, Journal journal)
         {
             var json = System.Text.Json.JsonSerializer.Serialize(journal);
             if (json.Length > 131072) throw new InvalidDataException("Lock-screen backup exceeds quota.");
-            using var key = Registry.LocalMachine.CreateSubKey(JournalKey);
+            using var key = hive.CreateSubKey(journalKey);
             key.SetValue("State", json, RegistryValueKind.String); key.Flush();
         }
 
@@ -118,10 +118,16 @@ namespace MotionDesk.Widgets
             Services.OpsisScreensaverStudio.RequireLocalImage(imagePath);
             if (Path.GetExtension(imagePath).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".bmp"))
                 throw new InvalidDataException("Unsupported lock-screen image format.");
-            RunExclusive(() =>
-            {
-                var before = Names.ToDictionary(name => name, ReadPolicy);
-                var journal = ReadJournal();
+            RunExclusive(() => ApplyPolicyCore(Registry.LocalMachine, PersonalizationCspKey, JournalKey, imagePath));
+        }
+
+        // Internal seam, no arbitrary registry paths exposed by the elevated CLI.
+        internal static void ApplyPolicyCore(RegistryKey hive, string policyKey, string journalKey, string imagePath)
+        {
+                PolicyValue Read(string name) => ReadPolicy(hive, policyKey, name);
+                void Write(string name, PolicyValue value) => WritePolicy(hive, policyKey, name, value);
+                var before = Names.ToDictionary(name => name, Read);
+                var journal = ReadJournal(hive, journalKey);
                 // Unowned existing values may belong to MDM or an older Opsis version.
                 if (journal == null && before.Values.Any(v => v.Present))
                     throw new InvalidOperationException("Existing lock-screen policy has no Opsis ownership backup. Use Windows or your administrator.");
@@ -134,25 +140,28 @@ namespace MotionDesk.Widgets
                     [Names[2]] = new(true, (int)RegistryValueKind.DWord, "", 1)
                 };
                 var original = journal?.Original ?? before;
-                SaveJournal(new(original, before, next));
-                Services.ShellPreferenceTransaction.Apply(before, next, ReadPolicy, WritePolicy, () => { });
-                SaveJournal(new(original, next, next));
-            });
+                SaveJournal(hive, journalKey, new(original, before, next));
+                Services.ShellPreferenceTransaction.Apply(before, next, Read, Write, () => { });
+                SaveJournal(hive, journalKey, new(original, next, next));
         }
 
         public static void ClearLockScreenRegistry()
         {
-            RunExclusive(() =>
-            {
-                var journal = ReadJournal();
+            RunExclusive(() => RestorePolicyCore(Registry.LocalMachine, PersonalizationCspKey, JournalKey));
+        }
+
+        internal static void RestorePolicyCore(RegistryKey hive, string policyKey, string journalKey)
+        {
+                PolicyValue Read(string name) => ReadPolicy(hive, policyKey, name);
+                void Write(string name, PolicyValue value) => WritePolicy(hive, policyKey, name, value);
+                var journal = ReadJournal(hive, journalKey);
                 if (journal == null) throw new InvalidOperationException("No owned lock-screen backup. Existing policy was not modified.");
-                var before = Names.ToDictionary(name => name, ReadPolicy);
+                var before = Names.ToDictionary(name => name, Read);
                 if (Names.Any(name => !OwnedPolicy(before[name], journal.Original[name], journal.Before[name], journal.Applied[name])))
                     throw new InvalidOperationException("Lock-screen policy changed outside Opsis.");
-                Services.ShellPreferenceTransaction.Apply(before, journal.Original, ReadPolicy, WritePolicy, () => { });
-                using var key = Registry.LocalMachine.OpenSubKey(JournalKey, true);
+                Services.ShellPreferenceTransaction.Apply(before, journal.Original, Read, Write, () => { });
+                using var key = hive.OpenSubKey(journalKey, true);
                 key?.DeleteValue("State", false); key?.Flush();
-            });
         }
 
         // "Auto-detect failure": όχι με Scheduled Task (μοιάζει με persistence mechanism που

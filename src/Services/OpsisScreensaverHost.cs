@@ -105,10 +105,8 @@ internal static class OpsisScreensaverHost
     internal static void SelectCore(RegistryKey desktop, RegistryKey backup, string selectedPath, Action checkWritable)
     {
         checkWritable();
-        object? previous = desktop.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (Same(previous as string, selectedPath)) return;
-        if (previous != null && (previous is not string || desktop.GetValueKind(ValueName) != RegistryValueKind.String))
-            throw new InvalidDataException("Unsupported existing screensaver registry value; use Windows settings.");
+        string? previous = ReadSelection(desktop);
+        if (Same(previous, selectedPath)) return;
         // Preserve the first original until the selection is explicitly restored.
         var marker = backup.GetValue("SelectedPath") as string;
         if (marker != null)

@@ -2163,6 +2163,48 @@ try
         OpsisScreensaverHost.Parse(new[] { "/p", "-1" }).Mode == OpsisScreensaverHost.Command.Invalid &&
         OpsisScreensaverHost.Parse(new[] { "--background" }).Mode == OpsisScreensaverHost.Command.Invalid,
         "R120 SCR preview handle and fail-closed unknown commands");
+    var lockFixtureRoot = @"Software\OpsisLockFixture-" + Guid.NewGuid().ToString("N");
+    var lockFixturePolicy = lockFixtureRoot + @"\policy";
+    var lockFixtureJournal = lockFixtureRoot + @"\journal";
+    using (var lockFixtureHive = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
+    {
+        try
+        {
+            using (var lockKey = lockFixtureHive.CreateSubKey(lockFixturePolicy))
+                lockKey.SetValue("Unrelated", "preserve");
+            MotionDesk.Widgets.LockScreenEngine.ApplyPolicyCore(lockFixtureHive, lockFixturePolicy, lockFixtureJournal, @"C:\Fixture\first.png");
+            MotionDesk.Widgets.LockScreenEngine.ApplyPolicyCore(lockFixtureHive, lockFixturePolicy, lockFixtureJournal, @"C:\Fixture\second.png");
+            using (var lockKey = lockFixtureHive.OpenSubKey(lockFixturePolicy, true)!)
+            {
+                Check((string?)lockKey.GetValue("LockScreenImagePath") == @"C:\Fixture\second.png" &&
+                    lockKey.GetValueKind("LockScreenImageStatus") == Microsoft.Win32.RegistryValueKind.DWord,
+                    "lock screen policy applies typed values and preserves first backup");
+                lockKey.SetValue("LockScreenImagePath", @"C:\Fixture\external.png");
+            }
+            bool lockConflict = false;
+            try { MotionDesk.Widgets.LockScreenEngine.RestorePolicyCore(lockFixtureHive, lockFixturePolicy, lockFixtureJournal); }
+            catch (InvalidOperationException) { lockConflict = true; }
+            using (var lockKey = lockFixtureHive.OpenSubKey(lockFixturePolicy, true)!)
+            {
+                Check(lockConflict && (string?)lockKey.GetValue("LockScreenImagePath") == @"C:\Fixture\external.png",
+                    "lock screen recovery refuses external policy");
+                lockKey.SetValue("LockScreenImagePath", @"C:\Fixture\second.png");
+            }
+            MotionDesk.Widgets.LockScreenEngine.RestorePolicyCore(lockFixtureHive, lockFixturePolicy, lockFixtureJournal);
+            using (var lockKey = lockFixtureHive.OpenSubKey(lockFixturePolicy)!)
+                Check(lockKey.GetValueNames().SequenceEqual(new[] { "Unrelated" }) &&
+                    (string?)lockKey.GetValue("Unrelated") == "preserve",
+                    "lock screen restores original absent values without modifying unrelated policy");
+            using (var lockKey = lockFixtureHive.OpenSubKey(lockFixturePolicy, true)!)
+                lockKey.SetValue("LockScreenImagePath", "managed.png");
+            lockConflict = false;
+            try { MotionDesk.Widgets.LockScreenEngine.ApplyPolicyCore(lockFixtureHive, lockFixturePolicy, lockFixtureJournal, "new.png"); }
+            catch (InvalidOperationException) { lockConflict = true; }
+            Check(lockConflict, "lock screen refuses unowned existing administrator policy");
+        }
+        finally { lockFixtureHive.DeleteSubKeyTree(lockFixtureRoot, throwOnMissingSubKey: false); }
+    }
+
     var cursorDefaults = MotionDesk.Widgets.DeskCursorsEngine.DefaultPreferences();
     Check(cursorDefaults.Count == 18 && cursorDefaults[""].Present &&
         cursorDefaults[""].Text == "Windows Default" &&
@@ -2843,6 +2885,16 @@ try
             using var explorerDesigner = new MotionDesk.UI.OpsisExplorerStudioForm();
             using var startStudio = new MotionDesk.UI.StartStudioForm();
             using var screensaver = new MotionDesk.UI.OpsisScreensaverPreviewForm(OpsisScreensaverStudio.Read());
+            using var saverConfig = new MotionDesk.UI.OpsisScreensaverSettingsForm();
+            using var saverParent = new System.Windows.Forms.Form { ClientSize = new System.Drawing.Size(320, 180) };
+            var saverParentHandle = saverParent.Handle;
+            using var saverEmbedded = new MotionDesk.UI.OpsisScreensaverPreviewForm(new OpsisScreensaverStudio.Profile(), saverParentHandle);
+            using var saverFullscreen = new MotionDesk.UI.OpsisScreensaverPreviewForm(new OpsisScreensaverStudio.Profile(), IntPtr.Zero, true);
+            if (saverConfig.Handle == IntPtr.Zero || saverEmbedded.Handle == IntPtr.Zero || saverFullscreen.Handle == IntPtr.Zero ||
+                !OpsisScreensaverHost.TryPreviewSize(saverParentHandle, out var saverPreviewSize) ||
+                saverEmbedded.ClientSize != saverPreviewSize || saverFullscreen.Bounds != System.Windows.Forms.SystemInformation.VirtualScreen)
+                throw new InvalidOperationException("Screensaver configure, embedded or fullscreen window acceptance failed.");
+
             using var window = new MotionDesk.UI.OpsisCustomWidgetWindow(widgetLayout);
             var editorHandle = editor.Handle;
             var widgetHandle = window.Handle;
