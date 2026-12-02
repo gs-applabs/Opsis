@@ -138,6 +138,8 @@ namespace MotionDesk.Containers
             Row(T("DCM.IconSize"), Num(c.Appearance.IconSize > 0 ? c.Appearance.IconSize : 48, 16, 128, (k, v) => k.Appearance.IconSize = (int)v));
             Row(T("DCM.ItemFont"), Fonts(c.Appearance.ItemFontFamily, (k, f) => k.Appearance.ItemFontFamily = f));
             Row(T("DCM.ItemFontSize"), Num((decimal)(c.Appearance.ItemFontSize > 0 ? c.Appearance.ItemFontSize : 9f), 6, 24, (k, v) => k.Appearance.ItemFontSize = (float)v, 1));
+            Chk(MotionDesk.UI.MainWindow.StudioText("Show item labels", "Εμφάνιση ονομάτων στοιχείων"), ContainerWindow.ShowItemLabels(c),
+                (k, v) => (k.Extra ??= new())["opsisShowItemLabels"] = System.Text.Json.JsonSerializer.SerializeToElement(v));
             Chk(T("DCM.SingleClick"), c.Appearance.OpenOnSingleClick, (k, v) => k.Appearance.OpenOnSingleClick = v);
             Chk(T("DCM.LaunchPulse"), string.Equals(c.Appearance.LaunchEffect, "Pulse", StringComparison.OrdinalIgnoreCase), (k, v) => k.Appearance.LaunchEffect = v ? "Pulse" : null);
 
