@@ -786,6 +786,22 @@ try
         "SDK2 refuses duplicate dependency edge irrespective of case");
     WriteSdk2();
     Check(PluginCapabilityManifest.ReadWorker(sdk2Fixture) != null, "SDK2 empty dependency list remains compatible");
+    // Audit uses the same validated SDK2 entrypoint, not every DLL matching
+    // a legacy filename wildcard, and never grants runtime approval.
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(sdk2Fixture, "ExtraPlugin.dll"));
+    WriteSdk2(sdk2Root, sdk2Leaf);
+    var sdk2Audit = OpsisPluginPackageAudit.InspectFolder(sdk2Fixture);
+    Check(sdk2Audit.Count == 1 && sdk2Audit[0].Dll == sdk2Entry &&
+        sdk2Audit[0].Status == "RequiresTrustReview" && sdk2Audit[0].Explanation.Contains("SDK2"),
+        "SDK2 audit reports only declared entrypoint and still requires trust");
+    WriteSdk2(sdk2Root);
+    Check(OpsisPluginPackageAudit.InspectFolder(sdk2Fixture).Single().Status == "InvalidMetadata",
+        "SDK2 audit rejects missing dependency edge without assembly activation");
+    WriteSdk2();
+    File.WriteAllText(Path.Combine(sdk2Fixture, "opsis-permissions.json"), "{\"unknown\":true}");
+    Check(OpsisPluginPackageAudit.InspectFolder(sdk2Fixture).Single().Status == "InvalidMetadata",
+        "SDK2 audit rejects malformed permissions before approval");
+    File.Delete(Path.Combine(sdk2Fixture, "opsis-permissions.json"));
     var grantFolder = Path.Combine(folder, "plugin-consent"); Directory.CreateDirectory(grantFolder);
     var permissionFile = Path.Combine(grantFolder, "opsis-permissions.json");
     File.WriteAllText(permissionFile, "{\"Network\":true,\"Audio\":false,\"LocalFiles\":true}");

@@ -888,11 +888,11 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || _attemptedFolders.Contains(PackageIdentity(folder))) return false;
             if (PackageExcluded(folder)) { Log("Plugin package excluded by user: " + folder); return false; }
-            PluginCapabilityManifest.RequireCompatibleApi(folder);
+            var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
             // A package explicitly requesting capabilities requires consent even there.
-            if (!trustedRoot || requested.Length > 0 || PluginCapabilityManifest.ReadWorker(folder) != null)
+            if (!trustedRoot || requested.Length > 0 || worker != null)
             {
                 string name = Path.GetFileName(folder), hash;
                 try { hash = PluginTrust.HashFolder(folder); }
@@ -1090,10 +1090,9 @@ namespace MotionDesk.Services
         private void LoadFolderCore(string folder)
         {
             if (_shutdownRequested || PackageExcluded(folder)) return;
-            PluginCapabilityManifest.RequireCompatibleApi(folder);
+            var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             _ = PluginCapabilityManifest.Read(folder);
             if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
-            var worker = PluginCapabilityManifest.ReadWorker(folder);
             if (worker != null)
             {
                 var hash = PluginTrust.HashFolder(folder);

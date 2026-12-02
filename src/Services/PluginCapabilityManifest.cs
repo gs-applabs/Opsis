@@ -11,7 +11,7 @@ namespace MotionDesk.Services;
 internal static class PluginCapabilityManifest
 {
     // API negotiation is independent of the existing assembly ABI 1.0.0.0.
-    // Only the legacy API is implemented today. Never advertise SDK2 support prematurely.
+    // SDK1 legacy contract negotiation is separate from the SDK2 worker protocol.
     internal const int SupportedApi = 1;
     internal static bool SupportsApi(int minimum, int maximum) => minimum >= 1 && minimum <= SupportedApi && maximum >= SupportedApi;
 
@@ -127,24 +127,28 @@ internal static class PluginCapabilityManifest
     internal static bool ValidFeedKey(string? value) => value is { Length: >0 and <=80 } &&
         value.All(c=>char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
 
-    internal static void RequireCompatibleApi(string folder)
+    internal static void RequireCompatibleApi(string folder) => _ = ReadCompatibleWorker(folder);
+
+    // Reuse a validated declaration within one admission/audit operation.
+    // The host and worker still independently revalidate at their boundaries.
+    internal static WorkerDeclaration? ReadCompatibleWorker(string folder)
     {
-        if (ReadWorker(folder) != null) return;
+        if (ReadWorker(folder) is { } worker) return worker;
         var path = Path.Combine(folder, "opsis-sdk.json");
-        if (!File.Exists(path)) return; // legacy contract adapter
+        if (!File.Exists(path)) return null; // legacy contract adapter
         using var doc = ReadBoundedDeclaration(folder, path);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var schema) || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out int version) || version != 1 ||
             !root.TryGetProperty("minApi", out var min) || min.ValueKind != JsonValueKind.Number || !min.TryGetInt32(out int minimum) ||
             !root.TryGetProperty("maxApi", out var max) || max.ValueKind != JsonValueKind.Number || !max.TryGetInt32(out int maximum) || !SupportsApi(minimum, maximum) ||
             !root.TryGetProperty("execution", out var execution) || execution.ValueKind != JsonValueKind.String || execution.GetString() != "trusted-in-process")
-            throw new InvalidDataException("Unsupported plugin API or execution model; isolated worker is not implemented.");
+            throw new InvalidDataException("Unsupported plugin API or execution model.");
         RequireUniqueFields(root);
         Version? minimumHost = ReadOptionalVersion(root, "minHostVersion");
         Version? maximumHost = ReadOptionalVersion(root, "maxHostVersion");
         if (!HostVersionAllowed(AppVersion.Number, minimumHost, maximumHost))
             throw new InvalidDataException("Plugin does not support this Opsis host version.");
-        if (!root.TryGetProperty("dependencies", out var dependencies)) return;
+        if (!root.TryGetProperty("dependencies", out var dependencies)) return null;
         if (dependencies.ValueKind != JsonValueKind.Array || dependencies.GetArrayLength() > 32)
             throw new InvalidDataException("Invalid SDK dependency list.");
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -177,6 +181,7 @@ internal static class PluginCapabilityManifest
                 identity.Version != required)
                 throw new InvalidDataException("Dependency identity/version mismatch: " + file);
         }
+        return null;
     }
 
     internal static bool ValidDigest(string? hash) => hash is { Length: 64 } && hash.All(char.IsAsciiHexDigit);

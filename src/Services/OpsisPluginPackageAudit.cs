@@ -28,43 +28,58 @@ public static class OpsisPluginPackageAudit
         return version == new Version(1, 0, 0, 0) ? "CompatibleABI" : "IncompatibleABI";
     }
 
-    public static IReadOnlyList<Package> Scan()
+    private static bool IsAuditFailure(Exception ex) => ex is IOException or BadImageFormatException or
+        UnauthorizedAccessException or InvalidDataException or ArgumentException or System.Text.Json.JsonException or InvalidOperationException;
+
+    // Same manifest and permission validator as the host. A valid declaration
+    // is not approval; the audit does not load assemblies or start workers.
+    public static IReadOnlyList<Package> InspectFolder(string folder)
     {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
         var results = new List<Package>();
-        foreach (var (folder, _) in PluginHost.EnumerateCandidateFolders().Take(250))
+        PluginCapabilityManifest.WorkerDeclaration? worker;
+        string[] files;
+        try
         {
-            IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(folder, "*Plugin.dll").Take(80).ToArray(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { continue; }
-            foreach (var file in files)
-            {
-                string status;
-                Version? version = null;
-                try
-                {
-                    if (!PackagePaths.IsExistingUnlinkedPath(folder, file) ||
-                        new FileInfo(file).Length > 100 * 1024 * 1024)
-                        throw new InvalidDataException("Unsafe plugin DLL file path/size");
-                    version = AssemblyName.GetAssemblyName(file).Version;
-                    PluginCapabilityManifest.RequireCompatibleApi(folder);
-                    status = Classify(Path.GetFileName(file), version);
-                }
-                catch (Exception ex) when (ex is IOException or BadImageFormatException or
-                    UnauthorizedAccessException or InvalidDataException or ArgumentException or System.Text.Json.JsonException)
-                { status = "InvalidMetadata"; }
-                results.Add(new Package(Path.GetFileName(folder), Path.GetFileName(file),
-                    version?.ToString() ?? "unknown", status,
-                    status switch
-                    {
-                        "CompatibleABI" => "Version 1.0.0.0 matches Opsis's pinned host ABI; separate SHA trust approval still required.",
-                        "IncompatibleABI" => "This known plugin will be skipped by PluginHost. Update its plugin assembly to 1.0.0.0.",
-                        "RequiresTrustReview" => "Third-party plugin ABI cannot be certified from filename alone; PluginHost trust/contract checks apply.",
-                        _ => "Unreadable or unsafe plugin assembly; do not load."
-                    }));
-            }
+            worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
+            _ = PluginCapabilityManifest.Read(folder);
+            files = worker != null ? new[] { Path.Combine(folder, worker.EntryPoint) } :
+                Directory.EnumerateFiles(folder, "*Plugin.dll").Take(81).ToArray();
+            if (files.Length > 80) throw new InvalidDataException("Plugin entrypoint quota exceeded.");
         }
-        return results.OrderBy(x => x.FolderName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.Dll, StringComparer.OrdinalIgnoreCase).ToArray();
+        catch (Exception ex) when (IsAuditFailure(ex))
+        {
+            return new[] { new Package(name, "opsis-sdk.json / package", "unknown", "InvalidMetadata",
+                "Package declaration, permissions or entrypoint inventory rejected: " + ex.GetType().Name) };
+        }
+        foreach (var file in files)
+        {
+            string status;
+            Version? version = null;
+            try
+            {
+                if (!PackagePaths.IsExistingUnlinkedPath(folder, file) ||
+                    new FileInfo(file).Length is <=0 or >100L*1024*1024)
+                    throw new InvalidDataException("Unsafe plugin DLL file path/size");
+                version = AssemblyName.GetAssemblyName(file).Version;
+                status = worker != null && version != null ? "RequiresTrustReview" : Classify(Path.GetFileName(file), version);
+            }
+            catch (Exception ex) when (IsAuditFailure(ex)) { status = "InvalidMetadata"; }
+            results.Add(new Package(name, Path.GetFileName(file), version?.ToString() ?? "unknown", status,
+                status switch
+                {
+                    "CompatibleABI" => "Version 1.0.0.0 matches Opsis's pinned host ABI; separate SHA trust approval still required.",
+                    "IncompatibleABI" => "This known plugin will be skipped by PluginHost. Update its plugin assembly to 1.0.0.0.",
+                    "RequiresTrustReview" when worker != null => "SDK2 headless declaration and declared dependencies validated; SHA-bound approval and actual worker activation still required.",
+                    "RequiresTrustReview" => "Third-party plugin ABI cannot be certified from filename alone; PluginHost trust/contract checks apply.",
+                    _ => "Unreadable or unsafe plugin assembly; do not load."
+                }));
+        }
+        return results.OrderBy(x => x.Dll, StringComparer.OrdinalIgnoreCase).ToArray();
     }
+
+    public static IReadOnlyList<Package> Scan() => PluginHost.EnumerateCandidateFolders().Take(250)
+        .SelectMany(candidate => InspectFolder(candidate.Item1))
+        .OrderBy(x => x.FolderName, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(x => x.Dll, StringComparer.OrdinalIgnoreCase).ToArray();
 }
