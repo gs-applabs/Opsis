@@ -2376,6 +2376,44 @@ try
         "payload restore refuses to overwrite different live bytes");
     File.WriteAllBytes(testImagePath, upgradeBytes);
 
+    // Exercise replacement rollback in isolated directories with synthetic
+    // independently supplied evidence, never against a registered installation.
+    var rollbackRoot = Path.Combine(upgradeFixture, "rollback-live");
+    var rollbackBackup = Path.Combine(upgradeFixture, "rollback-old");
+    var rollbackHold = Path.Combine(upgradeFixture, "rollback-held");
+    Directory.CreateDirectory(rollbackRoot);
+    byte[] oldPayload = [1, 2, 3], newPayload = [4, 5, 6], extraPayload = [7, 8];
+    OpsisRecoveryHub.UpgradeImageEvidence Evidence(string name, byte[] bytes) =>
+        new(name, bytes.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)));
+    var beforePayload = new[] { Evidence("shared.dll", oldPayload), Evidence("old.dll", oldPayload) };
+    var afterPayload = new[] { Evidence("shared.dll", newPayload), Evidence("new.dll", extraPayload) };
+    File.WriteAllBytes(Path.Combine(rollbackRoot, "shared.dll"), oldPayload);
+    File.WriteAllBytes(Path.Combine(rollbackRoot, "old.dll"), oldPayload);
+    OpsisRecoveryHub.CaptureVerifiedPayload(rollbackRoot, rollbackBackup, beforePayload);
+    File.WriteAllBytes(Path.Combine(rollbackRoot, "shared.dll"), newPayload);
+    File.Delete(Path.Combine(rollbackRoot, "old.dll"));
+    File.WriteAllBytes(Path.Combine(rollbackRoot, "new.dll"), extraPayload);
+    File.WriteAllText(Path.Combine(rollbackRoot, "personal.txt"), "keep");
+    File.WriteAllText(Path.Combine(rollbackRoot, "shared.dll"), "unknown modification");
+    bool replacementRejected = false;
+    try { OpsisRecoveryHub.RollbackVerifiedReplacement(rollbackRoot, rollbackBackup, rollbackHold, beforePayload, afterPayload); }
+    catch (InvalidDataException) { replacementRejected = true; }
+    Check(replacementRejected && !Directory.Exists(rollbackHold) && File.Exists(Path.Combine(rollbackRoot, "new.dll")),
+        "replacement rollback refuses unknown bytes before moving any file");
+    File.WriteAllBytes(Path.Combine(rollbackRoot, "shared.dll"), newPayload);
+    // Simulate interruption after one successful quarantine move.
+    Directory.CreateDirectory(rollbackHold);
+    File.Move(Path.Combine(rollbackRoot, "shared.dll"), Path.Combine(rollbackHold, "shared.dll"));
+    OpsisRecoveryHub.RollbackVerifiedReplacement(rollbackRoot, rollbackBackup, rollbackHold, beforePayload, afterPayload);
+    OpsisRecoveryHub.RollbackVerifiedReplacement(rollbackRoot, rollbackBackup, rollbackHold, beforePayload, afterPayload);
+    Check(File.ReadAllBytes(Path.Combine(rollbackRoot, "shared.dll")).SequenceEqual(oldPayload) &&
+        File.ReadAllBytes(Path.Combine(rollbackRoot, "old.dll")).SequenceEqual(oldPayload),
+        "replacement rollback restores overwritten and missing old files after interruption and retry");
+    Check(!File.Exists(Path.Combine(rollbackRoot, "new.dll")) &&
+        File.ReadAllBytes(Path.Combine(rollbackHold, "new.dll")).SequenceEqual(extraPayload) &&
+        File.ReadAllBytes(Path.Combine(rollbackHold, "shared.dll")).SequenceEqual(newPayload) &&
+        File.ReadAllText(Path.Combine(rollbackRoot, "personal.txt")) == "keep",
+        "replacement rollback retains replacement bytes and preserves personal files");
 
     var imageRejected = false;
     File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });

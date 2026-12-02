@@ -1350,6 +1350,106 @@ public static class OpsisRecoveryHub
         }
     }
 
+    // Offline rollback primitive for an interrupted or completed replacement.
+    // Both inventories must come from independently trusted package evidence.
+    // Never derive ownership from a scan of the live directory. The caller
+    // must independently hold exclusive maintenance and authorize this action.
+    // This does not restore Inno registration, user data or OS metadata.
+    internal static void RollbackVerifiedReplacement(string installDirectory, string previousBackup,
+        string replacementQuarantine, UpgradeImageEvidence[] previous, UpgradeImageEvidence[] replacement)
+    {
+        lock (Sync)
+        {
+            string root = Path.GetFullPath(installDirectory);
+            string backup = Path.GetFullPath(previousBackup);
+            string quarantine = Path.GetFullPath(replacementQuarantine);
+            var locations = new[] { root, backup, quarantine };
+            foreach (var location in locations) RejectUpgradeLinks(location);
+            if (!Directory.Exists(root) || !Directory.Exists(backup) ||
+                !string.Equals(Path.GetPathRoot(root), Path.GetPathRoot(quarantine), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Replacement rollback needs existing roots and same-volume quarantine.");
+            for (int i = 0; i < locations.Length; i++)
+                for (int j = i + 1; j < locations.Length; j++)
+                    if (UpgradeContains(locations[i], locations[j]) || UpgradeContains(locations[j], locations[i]))
+                        throw new InvalidDataException("Replacement rollback roots overlap.");
+
+            Dictionary<string, UpgradeImageEvidence> Index(UpgradeImageEvidence[] inventory)
+            {
+                if (inventory.Length is < 1 or > 30000)
+                    throw new InvalidDataException("Invalid rollback inventory count.");
+                var result = new Dictionary<string, UpgradeImageEvidence>(StringComparer.OrdinalIgnoreCase);
+                long total = 0;
+                foreach (var item in inventory)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.RelativePath) || !ValidUpgradeRelative(item.RelativePath) ||
+                        !ValidUpgradeDigest(item.Sha256) || item.Bytes < 0 ||
+                        item.Bytes > 8L * 1024 * 1024 * 1024 - total || !result.TryAdd(item.RelativePath, item))
+                        throw new InvalidDataException("Invalid rollback inventory entry.");
+                    total += item.Bytes;
+                }
+                return result;
+            }
+
+            var old = Index(previous);
+            var next = Index(replacement);
+            var names = new HashSet<string>(old.Keys.Concat(next.Keys), StringComparer.OrdinalIgnoreCase);
+            foreach (var name in names)
+            {
+                // Refuse file/directory transitions, including across inventories.
+                for (string? ancestor = Path.GetDirectoryName(name); !string.IsNullOrEmpty(ancestor); ancestor = Path.GetDirectoryName(ancestor))
+                    if (names.Contains(ancestor)) throw new InvalidDataException("Conflicting rollback file and directory paths.");
+            }
+            foreach (var item in previous) VerifyUpgradePayloadFile(Path.Combine(backup, item.RelativePath), item);
+
+            bool Matches(string path, UpgradeImageEvidence item)
+            {
+                RejectUpgradeLinks(path);
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return stream.Length == item.Bytes &&
+                    string.Equals(Convert.ToHexString(SHA256.HashData(stream)), item.Sha256, StringComparison.OrdinalIgnoreCase);
+            }
+
+            var moves = new List<(string Source, string Target, UpgradeImageEvidence Evidence)>();
+            foreach (string name in names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+            {
+                old.TryGetValue(name, out var before);
+                next.TryGetValue(name, out var after);
+                string live = Path.Combine(root, name);
+                string held = Path.Combine(quarantine, name);
+                RejectUpgradeLinks(live);
+                RejectUpgradeLinks(held);
+                bool hasLive = UpgradeAttributes(live) != null;
+                bool hasHeld = UpgradeAttributes(held) != null;
+                if (hasHeld)
+                {
+                    if (after == null) throw new InvalidDataException("Unexpected quarantined rollback file.");
+                    VerifyUpgradePayloadFile(held, after);
+                }
+                if (!hasLive) continue; // Missing files are restored below; partial installs are supported.
+                if (before != null && Matches(live, before)) continue;
+                if (after == null || hasHeld || !Matches(live, after))
+                    throw new InvalidDataException("Unknown or conflicting replacement bytes: " + name);
+                moves.Add((live, held, after));
+            }
+
+            // Preflight everything before the first move. Retain replacement
+            // bytes for inspection/retry; never delete or overwrite them.
+            foreach (var move in moves)
+            {
+                VerifyUpgradePayloadFile(move.Source, move.Evidence);
+                RejectUpgradeLinks(move.Target);
+                Directory.CreateDirectory(Path.GetDirectoryName(move.Target)!);
+                RejectUpgradeLinks(move.Target);
+                File.Move(move.Source, move.Target, overwrite: false);
+                VerifyUpgradePayloadFile(move.Target, move.Evidence);
+            }
+            RestoreMissingVerifiedPayload(root, backup, previous);
+            foreach (var item in replacement)
+                if (!old.ContainsKey(item.RelativePath) && UpgradeAttributes(Path.Combine(root, item.RelativePath)) != null)
+                    throw new InvalidDataException("Replacement-only file remains after rollback.");
+        }
+    }
+
     // Only the pinned files are inspected. Unlisted files are not assumed to be
     // owned, and are never touched. This preflight does not authorize removal.
     internal static void VerifyRegisteredUpgradePayload(RegisteredUpgrade installation, string manifestPath)
