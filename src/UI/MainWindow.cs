@@ -3214,6 +3214,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarGlomLevel"),
                         value => TaskbarViewProfiles.ApplyOption("MMTaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
 
+                    AddShellOption(StudioText("Taskbar: App badges", "Taskbar: Σήματα εφαρμογών"),
+                        new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarBadges"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarBadges", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: All displays", "Taskbar: Όλες οι οθόνες"),
+                        new[] { StudioText("Primary only", "Μόνο κύρια"), StudioText("All displays", "Όλες οι οθόνες") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarEnabled"),
+                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarEnabled", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: Multi-monitor apps", "Taskbar: Εφαρμογές πολλαπλών οθονών"),
+                        new[] { StudioText("All taskbars", "Όλες οι γραμμές"), StudioText("Primary and active window monitor", "Κύρια και οθόνη παραθύρου"), StudioText("Window monitor only", "Μόνο οθόνη παραθύρου") },
+                        new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarMode"),
+                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
                         new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);

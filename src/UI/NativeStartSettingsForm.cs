@@ -9,6 +9,7 @@ namespace MotionDesk.UI;
 internal sealed class NativeStartSettingsForm : Form
 {
     private readonly Dictionary<string, ComboBox> _options = new();
+    private Dictionary<string,int?>? _observed;
     private readonly Button _apply = new() { AutoSize = true, Text = "Apply / Εφαρμογή" };
     private readonly Button _restore = new() { AutoSize = true, Text = "Restore original / Επαναφορά" };
 
@@ -26,11 +27,15 @@ internal sealed class NativeStartSettingsForm : Form
         Add(panel, "Start_Layout", "Layout / Διάταξη", "Default", "More pins", "More recommendations");
         Add(panel, "ShowAllPinsList", "Show all pins / Όλα τα καρφιτσωμένα", "Off", "On");
         Add(panel, "Start_IrisRecommendations", "Tips and app recommendations / Προτάσεις", "Off", "On");
+        Add(panel, "ShowRecentList", "Recently installed apps / Πρόσφατες εφαρμογές", "Off", "On");
+        Add(panel, "Start_TrackDocs", "Recent files in Start, Explorer and Jump Lists / Πρόσφατα αρχεία", "Off", "On");
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 470 };
         actions.Controls.Add(_apply); actions.Controls.Add(_restore);
         var settings = new Button { AutoSize = true, Text = "Windows Start settings" };
         var folders = new Button { AutoSize = true, Text = "Start folders / Φάκελοι" };
-        actions.Controls.Add(settings); actions.Controls.Add(folders); panel.Controls.Add(actions);
+        var refresh = new Button { AutoSize = true, Text = "Refresh / Ανανέωση" };
+        refresh.Click += (_, _) => Run(Reload);
+        actions.Controls.Add(settings); actions.Controls.Add(folders); actions.Controls.Add(refresh); panel.Controls.Add(actions);
         settings.Click += (_, _) => Run(() => NativeStartPreferences.OpenWindowsSettings());
         folders.Click += (_, _) => Run(() => NativeStartPreferences.OpenWindowsSettings(true));
         _apply.Click += (_, _) =>
@@ -40,9 +45,11 @@ internal sealed class NativeStartSettingsForm : Form
             Run(() =>
             {
                 var changes = new Dictionary<string, int>();
+                if (_observed == null) throw new InvalidOperationException("Read current settings first.");
                 foreach (var pair in _options)
-                    if (pair.Value.SelectedIndex > 0) changes[pair.Key] = pair.Value.SelectedIndex - 1;
-                NativeStartPreferences.Apply(changes);
+                    if (pair.Value.SelectedIndex > 0 && _observed[pair.Key] != pair.Value.SelectedIndex - 1)
+                        changes[pair.Key] = pair.Value.SelectedIndex - 1;
+                NativeStartPreferences.Apply(changes,_observed);
                 Reload();
                 MessageBox.Show(this, "Settings written. Reopen Windows Start to verify.", Text);
             });
@@ -54,7 +61,7 @@ internal sealed class NativeStartSettingsForm : Form
             Run(() => { NativeStartPreferences.Restore(); Reload(); });
         };
         Shown += (_, _) => Run(Reload);
-        _apply.Enabled = NativeStartPreferences.IsSupported;
+        _apply.Enabled = false;
         _restore.Enabled = false;
     }
 
@@ -72,9 +79,13 @@ internal sealed class NativeStartSettingsForm : Form
     private void Reload()
     {
         if (!NativeStartPreferences.IsSupported) return;
+        _apply.Enabled = false;
+        _observed = null;
         var values = NativeStartPreferences.Read();
+        _observed = values;
         foreach (var pair in _options) pair.Value.SelectedIndex = values[pair.Key] is int value ? value + 1 : 0;
         _restore.Enabled = NativeStartPreferences.HasBackup;
+        _apply.Enabled = true;
     }
 
     private void Run(Action action)

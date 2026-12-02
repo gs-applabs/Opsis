@@ -19,7 +19,9 @@ public static class NativeStartPreferences
     {
         ("Start_Layout", Advanced, 2),
         ("ShowAllPinsList", Start, 1),
-        ("Start_IrisRecommendations", Advanced, 1)
+        ("Start_IrisRecommendations", Advanced, 1),
+        ("ShowRecentList", Start, 1),
+        ("Start_TrackDocs", Advanced, 1)
     };
     private static readonly object Gate = new();
     private static string BackupPath => Path.Combine(AppPaths.AppDataFolder, "native-start-original.json");
@@ -91,17 +93,46 @@ public static class NativeStartPreferences
         Func<string, int?> read, Action<string, int?> write, Action checkWritable) =>
         ShellPreferenceTransaction.Apply(before, changes, read, write, checkWritable);
 
-    public static void Apply(Dictionary<string, int> changes)
+    internal static Dictionary<string,int?> ExtendBackup(Dictionary<string,int?> saved, IReadOnlyDictionary<string,int?> before, IEnumerable<string> requested)
+    {
+        if (saved.Count < 3 || saved.Count > Options.Length || Options.Take(3).Any(x => !saved.ContainsKey(x.Id)) ||
+            saved.Any(p => !Options.Any(x => x.Id == p.Key) || p.Value.HasValue && !IsValid(p.Key,p.Value.Value)))
+            throw new InvalidDataException("Invalid Start backup values.");
+        var result = new Dictionary<string,int?>(saved,StringComparer.Ordinal);
+        foreach (var id in requested)
+        {
+            if (!Options.Any(x=>x.Id==id) || !before.TryGetValue(id,out var value) || value.HasValue && !IsValid(id,value.Value))
+                throw new InvalidDataException("Invalid Start backup extension.");
+            result.TryAdd(id,value);
+        }
+        return result;
+    }
+
+    private static Dictionary<string,int?> LoadBackup()
+    {
+        if (!HasBackup || new FileInfo(BackupPath).Length > 4096)
+            throw new InvalidDataException("Start backup unavailable or invalid.");
+        var saved = JsonSerializer.Deserialize<Dictionary<string,int?>>(File.ReadAllText(BackupPath))
+            ?? throw new InvalidDataException("Invalid Start backup.");
+        return ExtendBackup(saved,saved,Array.Empty<string>());
+    }
+
+    public static void Apply(Dictionary<string, int> changes, IReadOnlyDictionary<string,int?>? expected = null)
     {
         if (changes.Any(p => !IsValid(p.Key, p.Value))) throw new InvalidDataException("Invalid Start preference.");
         lock (Gate)
         {
             CheckWritable();
             var before = Read();
-            if (changes.All(p => before[p.Key] == p.Value)) return;
-            if (!HasBackup)
-                AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(before));
-            ApplyChanges(before, changes.ToDictionary(p => p.Key, p => (int?)p.Value, StringComparer.Ordinal));
+            if (expected != null && changes.Keys.Any(id => !expected.TryGetValue(id,out var value) || before[id] != value))
+                throw new InvalidOperationException("Start preferences changed outside Opsis. Refresh first.");
+            var changed = changes.Where(p=>before[p.Key]!=p.Value).ToDictionary(p=>p.Key,p=>(int?)p.Value,StringComparer.Ordinal);
+            if (changed.Count == 0) return;
+            var saved = HasBackup ? LoadBackup() : Options.Take(3).ToDictionary(x=>x.Id,x=>before[x.Id],StringComparer.Ordinal);
+            var extended = ExtendBackup(saved,before,changed.Keys);
+            if (!HasBackup || extended.Count != saved.Count)
+                AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended));
+            ApplyChanges(before, changed);
         }
     }
 
@@ -110,13 +141,7 @@ public static class NativeStartPreferences
         lock (Gate)
         {
             CheckWritable();
-            if (!HasBackup || new FileInfo(BackupPath).Length > 4096)
-                throw new InvalidDataException("Start backup unavailable or invalid.");
-            var saved = JsonSerializer.Deserialize<Dictionary<string, int?>>(File.ReadAllText(BackupPath))
-                ?? throw new InvalidDataException("Invalid Start backup.");
-            if (saved.Count != Options.Length || Options.Any(x => !saved.ContainsKey(x.Id)) ||
-                saved.Any(p => p.Value.HasValue && !IsValid(p.Key, p.Value.Value)))
-                throw new InvalidDataException("Invalid Start backup values.");
+            var saved = LoadBackup();
             ApplyChanges(Read(), saved);
         }
     }

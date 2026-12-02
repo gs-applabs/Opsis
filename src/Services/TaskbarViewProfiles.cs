@@ -22,7 +22,10 @@ namespace MotionDesk.Services
             (Advanced, "ShowTaskViewButton"), // Task View visibility
             (Search, "SearchboxTaskbarMode"),   // Search display (build dependent)
             (Advanced, "TaskbarGlomLevel"),
-            (Advanced, "MMTaskbarGlomLevel")
+            (Advanced, "MMTaskbarGlomLevel"),
+            (Advanced, "TaskbarBadges"),
+            (Advanced, "MMTaskbarEnabled"),
+            (Advanced, "MMTaskbarMode")
         };
 
         public sealed class SavedValue
@@ -119,7 +122,8 @@ namespace MotionDesk.Services
                 "TaskbarDa" => 1,
                 "ShowTaskViewButton" => 1,
                 "SearchboxTaskbarMode" => 1,
-                "TaskbarGlomLevel" or "MMTaskbarGlomLevel" => 0,
+                "TaskbarGlomLevel" or "MMTaskbarGlomLevel" or "MMTaskbarMode" => 0,
+                "TaskbarBadges" or "MMTaskbarEnabled" => 1,
                 _ => 0
             });
         }
@@ -138,7 +142,7 @@ namespace MotionDesk.Services
         public static bool IsValid(string name, int value) =>
             Array.FindIndex(Keys, x => x.Name == name) >= 0 &&
             (name == "SearchboxTaskbarMode" ? value is >= 0 and <= 3 :
-            name is "TaskbarGlomLevel" or "MMTaskbarGlomLevel" ? value is >= 0 and <= 2 : value is 0 or 1);
+            name is "TaskbarGlomLevel" or "MMTaskbarGlomLevel" or "MMTaskbarMode" ? value is >= 0 and <= 2 : value is 0 or 1);
 
         private static void CheckWritable()
         {

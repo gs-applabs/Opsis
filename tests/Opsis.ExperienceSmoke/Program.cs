@@ -1561,6 +1561,22 @@ try
     Check(NativeStartPreferences.IsValid("Start_Layout", 2) && !NativeStartPreferences.IsValid("Start_Layout", 3) &&
         NativeStartPreferences.IsValid("ShowAllPinsList", 1) && !NativeStartPreferences.IsValid("unregistered", 1),
         "native Start preference allowlist validates values without modifying runner registry");
+    {
+        Check(NativeStartPreferences.IsValid("ShowRecentList",1) && NativeStartPreferences.IsValid("Start_TrackDocs",0) &&
+            !NativeStartPreferences.IsValid("Start_TrackDocs",2), "Native Start recent content preference bounds");
+        var oldStartBackupFixture = new Dictionary<string,int?> { ["Start_Layout"]=null,["ShowAllPinsList"]=1,["Start_IrisRecommendations"]=0 };
+        var newStartSnapshotFixture = new Dictionary<string,int?>(oldStartBackupFixture) { ["ShowRecentList"]=null,["Start_TrackDocs"]=1 };
+        var extendedStartBackupFixture = NativeStartPreferences.ExtendBackup(oldStartBackupFixture,newStartSnapshotFixture,new[]{"ShowRecentList"});
+        Check(extendedStartBackupFixture.Count==4 && extendedStartBackupFixture["ShowRecentList"]==null &&
+            !extendedStartBackupFixture.ContainsKey("Start_TrackDocs") && oldStartBackupFixture.Count==3,
+            "Old Start backup gains only the newly changed preference with exact absence");
+        newStartSnapshotFixture["ShowRecentList"]=1;
+        Check(NativeStartPreferences.ExtendBackup(extendedStartBackupFixture,newStartSnapshotFixture,new[]{"ShowRecentList"})["ShowRecentList"]==null,
+            "Start backup extension preserves original on repeated edit");
+        Check(TaskbarViewProfiles.IsValid("TaskbarBadges",1) && TaskbarViewProfiles.IsValid("MMTaskbarEnabled",0) &&
+            TaskbarViewProfiles.IsValid("MMTaskbarMode",2) && !TaskbarViewProfiles.IsValid("MMTaskbarMode",3),
+            "Native taskbar multi-monitor and badge preference bounds");
+    }
     Check(OpsisModCore.Catalog.Count >= 10, "unified module catalog available");
     Check(OpsisModCore.Read().Enabled.Count == 0, "module flags disabled by default");
     OpsisModCore.SetModule("windows.hot-corners", true, 22631, false);
