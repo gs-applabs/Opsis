@@ -297,6 +297,22 @@ internal static class ShellAssetPack
             (role, value) => Write(slots[role], value), checkWritable);
     }
 
+    internal static void ApplyDesktopIconPreference(Slot slot, Value desired)
+    {
+        lock (Gate)
+        {
+            CheckWritable();
+            if (File.Exists(Journal(false)))
+                throw new InvalidOperationException("Restore the active desktop icon pack before editing individual roles.");
+            if (!ValidValue(desired))
+                throw new InvalidDataException("Invalid desktop icon preference.");
+            var prior = Read(slot);
+            ShellPreferenceTransaction.Apply(new Dictionary<string, Value> { ["icon"] = prior },
+                new Dictionary<string, Value> { ["icon"] = desired },
+                _ => Read(slot), (_, value) => Write(slot, value), CheckWritable);
+        }
+    }
+
     private static string Store(byte[] data, string extension)
     {
         string path = Path.Combine(Root, Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant() + extension);

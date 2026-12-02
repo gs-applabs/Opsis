@@ -72,11 +72,9 @@ namespace MotionDesk.Widgets
             ShellAssetPack.CheckWritable();
             if (!string.IsNullOrEmpty(icoPath)) ShellAssetPack.ValidateLocalAsset(icoPath, false);
             var slot = IconSlot(clsid, namedValue ?? "");
-            using var key = Registry.CurrentUser.CreateSubKey(slot.Key);
-            if (key == null) return;
-            string valueName = namedValue ?? string.Empty;
-            if (string.IsNullOrEmpty(icoPath)) key.DeleteValue(valueName, false);
-            else key.SetValue(valueName, $"{icoPath},0", RegistryValueKind.ExpandString);
+            ShellAssetPack.ApplyDesktopIconPreference(slot, string.IsNullOrEmpty(icoPath)
+                ? new ShellAssetPack.Value(false, "", 0)
+                : new ShellAssetPack.Value(true, icoPath + slot.Suffix, (int)RegistryValueKind.ExpandString));
             RefreshShellIcons();
         }
 
