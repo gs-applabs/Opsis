@@ -329,21 +329,25 @@ namespace MotionDesk
 
             ApplicationConfiguration.Initialize();
             MotionDesk.UI.SecondaryWindowStyler.Install();
-            var context = new TrayApplicationContext(desktopAction, containersOnly);
-            if (Array.FindIndex(args, a => a == "--containers-only-vm-report") is var reportArg && reportArg >= 0)
+            int reportArg = Array.FindIndex(args, a => a == "--containers-only-vm-report");
+            string? nativeOnlyReport = null;
+            if (reportArg >= 0)
             {
                 string isolated = Environment.GetEnvironmentVariable("OPSIS_APPDATA") ?? "";
                 if (!containersOnly || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
                     Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } runner ||
+                    !System.IO.Path.IsPathFullyQualified(isolated) ||
                     !string.Equals(System.IO.Path.GetFullPath(isolated), System.IO.Path.GetFullPath(System.IO.Path.Combine(runner, "Opsis-NativeOnly-Vm")), StringComparison.OrdinalIgnoreCase) ||
-                    reportArg + 1 >= args.Length)
+                    reportArg + 1 >= args.Length || !System.IO.Path.IsPathFullyQualified(args[reportArg + 1]) ||
+                    !string.Equals(System.IO.Path.GetFullPath(args[reportArg + 1]), System.IO.Path.Combine(System.IO.Path.GetFullPath(isolated), "native-only-report.txt"), StringComparison.OrdinalIgnoreCase))
                 {
                     Environment.ExitCode = 2;
-                    TrayApplicationContext.RequestExit();
                     return;
                 }
-                context.ScheduleContainersOnlyVmReport(args[reportArg + 1]);
+                nativeOnlyReport = args[reportArg + 1];
             }
+            var context = new TrayApplicationContext(desktopAction, containersOnly);
+            if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
             Application.Run(context);
         }
 
