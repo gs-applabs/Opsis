@@ -21,27 +21,15 @@ $report = Join-Path $resultDir 'original-user.json'
 $oldHash = (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash
 $user = $null
 $sid = $null
+$taskName = 'OpsisOriginalUser-' + $id
+$taskRegistered = $false
 try {
     $password = ConvertTo-SecureString ('Qz!9' + [Guid]::NewGuid().ToString('N') + 'aA') -AsPlainText -Force
     $user = New-LocalUser -Name $name -Password $password -Description 'Disposable OPSIS original-user CI fixture'
     $sid = $user.SID.Value
-    # Create an actual Windows user profile before the first noninteractive logon.
-    # Start-Process -LoadUserProfile alone did not initialize shell folders on either VM.
-    Add-Type -TypeDefinition @'
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public static class OpsisVmProfile {
-    [DllImport("userenv.dll", CharSet=CharSet.Unicode)]
-    public static extern int CreateProfile(string sid, string name, StringBuilder path, uint size);
-}
-'@
-    $profileBuffer = [System.Text.StringBuilder]::new(1024)
-    $hr = [OpsisVmProfile]::CreateProfile($sid,$name,$profileBuffer,1024)
-    if ($hr -ne 0 -or ![IO.Directory]::Exists($profileBuffer.ToString())) {
-        throw ('CreateProfile failed: HRESULT '+$hr)
-    }
-    $profilePath = $profileBuffer.ToString()
+    # Let the Windows Task Scheduler perform a genuine password logon.
+    # CreateProfile failed with RPC_X_BAD_STUB_DATA on both disposable VMs.
+    # The child independently verifies the OS-managed profile and SID hive.
     $users = Get-LocalGroup -SID 'S-1-5-32-545'
     if (!(Get-LocalGroupMember -Group $users.Name | Where-Object { $_.SID.Value -eq $sid })) {
         Add-LocalGroupMember -Group $users.Name -Member $user
@@ -75,6 +63,12 @@ try {
         !$roaming.StartsWith($profile.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or
         !$local.StartsWith($profile.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) {
         throw 'Original profile and shell folders were not initialized'
+    }
+    $profileKey = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\' + $ExpectedSid
+    $registeredProfile = [Environment]::ExpandEnvironmentVariables((Get-ItemProperty -LiteralPath $profileKey -Name ProfileImagePath).ProfileImagePath)
+    if (![string]::Equals([IO.Path]::GetFullPath($registeredProfile).TrimEnd('\'),[IO.Path]::GetFullPath($profile).TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase) -or
+        !(Test-Path -LiteralPath ('Registry::HKEY_USERS\' + $ExpectedSid))) {
+        throw 'Original user does not have a matching registered and loaded Windows profile'
     }
     $fixture=Join-Path $roaming 'Opsis'
     New-Item -ItemType Directory -Path $fixture -Force | Out-Null
@@ -121,17 +115,35 @@ try {
     $args = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $child +
         '" -Exe "' + (Join-Path $bin 'Opsis.exe') + '" -Legacy "' + $LegacyDirectory +
         '" -Setup "' + $setup + '" -Report "' + $report + '" -ExpectedSid "' + $sid + '"'
-    $p = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Credential $cred -LoadUserProfile -WorkingDirectory $root -ArgumentList $args -PassThru
-    if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Standard-user fixture timeout' }
-    if (!(Test-Path -LiteralPath $report)) { throw "No standard-user evidence, exit $($p.ExitCode)" }
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $args -WorkingDirectory $root
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 9) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    # No trigger, highest privileges, stored script secret, or persistent task.
+    # The disposable password is supplied only to Task Scheduler and not printed.
+    Register-ScheduledTask -TaskName $taskName -Action $action -Settings $settings -User $cred.UserName -Password ($cred.GetNetworkCredential().Password) -RunLevel Limited -ErrorAction Stop | Out-Null
+    $taskRegistered = $true
+    $previousRun = (Get-ScheduledTaskInfo -TaskName $taskName).LastRunTime
+    Start-ScheduledTask -TaskName $taskName
+    $deadline = [DateTime]::UtcNow.AddMinutes(8)
+    do {
+        Start-Sleep -Seconds 2
+        $task = Get-ScheduledTask -TaskName $taskName
+        $info = Get-ScheduledTaskInfo -TaskName $taskName
+        $finished = $info.LastRunTime -gt $previousRun -and $task.State -notin @('Running','Queued')
+    } until ($finished -or [DateTime]::UtcNow -ge $deadline)
+    if (!$finished) { throw 'Standard-user scheduled fixture timeout' }
+    if (!(Test-Path -LiteralPath $report)) { throw "No standard-user evidence, task result $($info.LastTaskResult)" }
     $result=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-    if ($p.ExitCode -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
+    if ($info.LastTaskResult -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
         (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash -ne $oldHash) {
         throw "Original-user preparation failed: $($result.error)"
     }
     Copy-Item -LiteralPath $report -Destination (Join-Path $EvidenceDirectory 'original-user-preparation.json')
     Write-Host 'PASS actual non-administrator original-user preparation CLI and preserved installed executable'
 } finally {
+    if ($taskRegistered) {
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    }
     if ($sid) {
         & icacls.exe $LegacyDirectory /remove:g "*$sid" /T /Q | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Disposable legacy ACL cleanup failed' }
