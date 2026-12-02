@@ -1722,16 +1722,36 @@ public static class OpsisRecoveryHub
 
     // Production preparation, deliberately non-destructive. The embedded
     // release inventory is independently pinned; no external manifest required.
-    internal static RegisteredUpgrade VerifyEmbeddedLegacyPreparation(string installDirectory, string previousSetup)
+    // Only the current preparation executable, running outside the old
+    // installation tree, may be excluded. No other PID is ignored.
+    internal static bool IsPreparationProcess(UpgradeProcess process, string installedDirectory, int selfPid, string? selfImage)
+    {
+        if (process.Id != selfPid || process.Owned || process.StartedUtcTicks == null ||
+            string.IsNullOrWhiteSpace(selfImage) || string.IsNullOrWhiteSpace(process.Image) ||
+            !Path.IsPathFullyQualified(selfImage) || !Path.IsPathFullyQualified(process.Image)) return false;
+        string image = Path.GetFullPath(selfImage);
+        return !UpgradeContains(Path.GetFullPath(installedDirectory), image) &&
+            string.Equals(image, Path.GetFullPath(process.Image), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void RequirePreparationQuiet(RegisteredUpgrade installation, bool excludeSelf)
+    {
+        _ = VerifyRegisteredUpgrade(installation.Directory, installation.Version);
+        if (InspectUpgradeProcesses(installation.Directory).Any(p => !excludeSelf ||
+            !IsPreparationProcess(p, installation.Directory, Environment.ProcessId, Environment.ProcessPath)))
+            throw new IOException("Close all other OPSIS and legacy Containers instances before preparation.");
+    }
+
+    internal static RegisteredUpgrade VerifyEmbeddedLegacyPreparation(string installDirectory, string previousSetup, bool excludeSelf = false)
     {
         if (!Path.IsPathFullyQualified(installDirectory) || !Path.IsPathFullyQualified(previousSetup))
             throw new InvalidDataException("Choose absolute local installation and rollback setup paths.");
         var installed = VerifyRegisteredUpgrade(installDirectory, "2.4.6.1");
         using var setup = OpenKnownUpgradeSetup(installed.Version, previousSetup);
-        RequireUpgradeQuiescent(installed);
+        RequirePreparationQuiet(installed, excludeSelf);
         foreach (var item in ReadEmbeddedLegacyPayload().Files)
             VerifyUpgradePayloadFile(Path.Combine(installed.Directory, item.RelativePath), item);
-        RequireUpgradeQuiescent(installed);
+        RequirePreparationQuiet(installed, excludeSelf);
         return installed;
     }
 
@@ -1744,10 +1764,10 @@ public static class OpsisRecoveryHub
         // Do not infer the original user from an elevated administrator's HKCU.
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
             throw new InvalidOperationException("Preparation requires the normal user profile.");
-        var installed = VerifyEmbeddedLegacyPreparation(installDirectory, previousSetup);
+        var installed = VerifyEmbeddedLegacyPreparation(installDirectory, previousSetup, excludeSelf: true);
         string archive = CreateUserUpgradeArchive();
         _ = VerifyCurrentUserRetirementArchive(archive);
-        _ = VerifyEmbeddedLegacyPreparation(installed.Directory, previousSetup);
+        _ = VerifyEmbeddedLegacyPreparation(installed.Directory, previousSetup, excludeSelf: true);
         return archive; // no installation, removal, or retirement intent
     }
 

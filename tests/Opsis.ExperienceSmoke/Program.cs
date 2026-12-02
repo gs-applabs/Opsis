@@ -2959,6 +2959,18 @@ try
         finally { combinedHive.DeleteSubKeyTree(combinedKey, throwOnMissingSubKey: false); }
     }
 
+    var preparationRoot = Path.Combine(folder, "old-install");
+    var preparationImage = Path.Combine(folder, "new-candidate", "Opsis.exe");
+    var preparing = new OpsisRecoveryHub.UpgradeProcess(123, "Opsis", preparationImage, 1, false);
+    Check(OpsisRecoveryHub.IsPreparationProcess(preparing, preparationRoot, 123, preparationImage),
+        "Legacy preparation permits only verified current candidate outside old install");
+    Check(!OpsisRecoveryHub.IsPreparationProcess(preparing with { Id = 124 }, preparationRoot, 123, preparationImage) &&
+        !OpsisRecoveryHub.IsPreparationProcess(preparing with { Image = null }, preparationRoot, 123, preparationImage) &&
+        !OpsisRecoveryHub.IsPreparationProcess(preparing with { Owned = true }, preparationRoot, 123, preparationImage),
+        "Legacy preparation blocks other, unreadable and owned processes");
+    string oldPreparationImage = Path.Combine(preparationRoot, "Opsis.exe");
+    Check(!OpsisRecoveryHub.IsPreparationProcess(preparing with { Image = oldPreparationImage }, preparationRoot, 123, oldPreparationImage),
+        "Legacy preparation cannot exempt an executable inside old installation");
     var imageRejected = false;
     File.WriteAllBytes(testImagePath, new byte[] { 1, 2, 3 });
     try { OpsisRecoveryHub.VerifyUpgradeImages(journalInstall, imageEvidence); }
