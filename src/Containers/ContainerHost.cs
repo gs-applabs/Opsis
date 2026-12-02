@@ -18,7 +18,7 @@ namespace MotionDesk.Containers
         private HashSet<string>? _persistedReferences;
 
         private static IEnumerable<string> References(Container c) =>
-            c.Items.Concat(c.Tabs.SelectMany(tab => tab.Items)).Select(item => item.Path);
+            c.Items.Concat(c.Tabs.SelectMany(tab => tab.Items)).Select(item => item.Path).Where(path => !ContainerWindow.IsSpacer(path));
 
         // A stored snapshot can change by IPC or rules without an ItemRemoved
         // event. Release originals only after the durable layout changes.
@@ -358,7 +358,7 @@ namespace MotionDesk.Containers
         {
             var c = Containers().FirstOrDefault(x => x.Id == id);
             if (c == null) return;
-            var paths = c.Items.Concat(c.Tabs.SelectMany(tab => tab.Items)).Select(i => i.Path).ToArray();
+            var paths = References(c).ToArray();
             await BrokenShortcutTools.InspectAndRepairAsync(owner, paths);
             if (_windows.TryGetValue(id, out var window) && !window.IsDisposed) window.Restyle();
         }
