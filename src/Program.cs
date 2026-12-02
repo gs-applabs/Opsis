@@ -16,7 +16,7 @@ namespace MotionDesk
                 Environment.ExitCode = Services.IsolatedPluginWorker.RunChild(args[1],args[2],args[3]);
                 return;
             }
-            if (Services.OpsisScreensaverHost.IsScreenSaverProcess)
+            if (Services.OpsisScreensaverHost.HasScreenSaverCommand(args) || Services.OpsisScreensaverHost.IsScreenSaverProcess)
             {
                 Services.OpsisScreensaverHost.Run(args);
                 return;

@@ -79,7 +79,13 @@ jobs:
                 (Get-FileHash -LiteralPath $scr -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash) {
               throw 'Installed screensaver does not match apphost'
             }
-            $saver = Start-Process -FilePath $scr -ArgumentList '/p:0' -PassThru
+            $saverStart = [System.Diagnostics.ProcessStartInfo]::new()
+            $saverStart.FileName = $scr
+            $saverStart.UseShellExecute = $false
+            $saverStart.WorkingDirectory = $target
+            $saverStart.ArgumentList.Add('/p:0')
+            $saver = [System.Diagnostics.Process]::Start($saverStart)
+            if ($null -eq $saver) { throw 'Screensaver process could not start' }
             if (!$saver.WaitForExit(30000)) { Stop-Process -Id $saver.Id -Force -ErrorAction SilentlyContinue; throw 'Invalid screensaver preview did not exit' }
             if ($saver.ExitCode -ne 0) { throw 'Invalid screensaver preview exit code' }
             Write-Host "PASS installed screensaver binary and invalid preview rejection: $pass"

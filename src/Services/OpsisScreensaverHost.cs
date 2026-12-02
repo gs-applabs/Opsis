@@ -14,7 +14,18 @@ internal static class OpsisScreensaverHost
     private const string BackupKey = @"Software\Opsis\ScreensaverBackup";
     private const string ValueName = "SCRNSAVE.EXE";
     private static string SaverPath => Path.Combine(AppContext.BaseDirectory, "Opsis.scr");
-    internal static bool IsScreenSaverProcess => string.Equals(Path.GetExtension(Environment.ProcessPath), ".scr", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsScreenSaverProcess => string.Equals(Path.GetExtension(Environment.ProcessPath), ".scr", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Path.GetExtension(System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName), ".scr", StringComparison.OrdinalIgnoreCase);
+
+    // Standard SCR commands are reserved by the same apphost even if the
+    // runtime reports the underlying .exe rather than the renamed image.
+    internal static bool HasScreenSaverCommand(string[] args) =>
+        args.Length > 0 && (args[0].StartsWith("/", StringComparison.Ordinal) ||
+            args[0].Equals("-s", StringComparison.OrdinalIgnoreCase) ||
+            args[0].Equals("-c", StringComparison.OrdinalIgnoreCase) ||
+            args[0].Equals("-p", StringComparison.OrdinalIgnoreCase) ||
+            args[0].StartsWith("-c:", StringComparison.OrdinalIgnoreCase) ||
+            args[0].StartsWith("-p:", StringComparison.OrdinalIgnoreCase));
     internal static (Command Mode, IntPtr Parent) Parse(string[] args)
     {
         if (args.Length == 0) return (Command.Configure, IntPtr.Zero);
