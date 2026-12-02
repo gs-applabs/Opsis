@@ -346,8 +346,23 @@ namespace MotionDesk
                 }
                 nativeOnlyReport = args[reportArg + 1];
             }
+            int widgetReportArg = Array.FindIndex(args, a => a == "--widgets-startup-vm-report");
+            string? widgetReport = null;
+            if (widgetReportArg >= 0)
+            {
+                string isolated = Environment.GetEnvironmentVariable("OPSIS_APPDATA") ?? "";
+                if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                    Environment.GetEnvironmentVariable("RUNNER_TEMP") is not { Length: > 0 } widgetRunner ||
+                    !System.IO.Path.IsPathFullyQualified(isolated) ||
+                    !string.Equals(System.IO.Path.GetFullPath(isolated), System.IO.Path.GetFullPath(System.IO.Path.Combine(widgetRunner, "Opsis-WidgetStartup-Vm")), StringComparison.OrdinalIgnoreCase) ||
+                    widgetReportArg + 1 >= args.Length || !System.IO.Path.IsPathFullyQualified(args[widgetReportArg + 1]) ||
+                    !string.Equals(System.IO.Path.GetFullPath(args[widgetReportArg + 1]), System.IO.Path.Combine(System.IO.Path.GetFullPath(isolated), "widget-startup-report.json"), StringComparison.OrdinalIgnoreCase))
+                { Environment.ExitCode = 2; return; }
+                widgetReport = args[widgetReportArg + 1];
+            }
             var context = new TrayApplicationContext(desktopAction, containersOnly);
             if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
+            if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
             Application.Run(context);
         }
 

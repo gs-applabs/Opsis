@@ -67,6 +67,9 @@ public sealed class OpsisCustomWidgetWindow : Form
         catch { window.Dispose(); throw; }
     }
 
+    internal static string[] VisibleSavedWidgetNames() => OpenWindows.Where(w => !w.IsDisposed && w.Visible && w.IsHandleCreated && w._savedDesignName != null)
+        .Select(w => w._savedDesignName!).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+
     internal static void RestoreStartupWidgets()
     {
         if (_startupRestored || !Permitted) return;

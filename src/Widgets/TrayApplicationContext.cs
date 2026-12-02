@@ -550,6 +550,25 @@ namespace MotionDesk.Widgets
             timer.Start();
         }
 
+        // Disposable VM observation only; never initiates widget restoration.
+        internal void ScheduleWidgetStartupVmReport(string reportPath)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 1200 };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop(); timer.Dispose();
+                try
+                {
+                    var names = MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames();
+                    File.WriteAllText(reportPath, System.Text.Json.JsonSerializer.Serialize(new { names, processId = Environment.ProcessId }));
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex) { RotatingLogger.Write("Widget startup VM diagnostic: " + ex.Message); Environment.ExitCode = 1; }
+                finally { PerformExit(); }
+            };
+            timer.Start();
+        }
+
         // One startup path for full and future reduced runtime modes.
         private void StartNativeContainers()
         {

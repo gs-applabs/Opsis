@@ -139,6 +139,44 @@ jobs:
             Write-Host "PASS native-only saved startup and clean exit: $pass"
           }
           Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
+      - name: Verify actual saved widget restart and reduced startup
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-WidgetStartup-Vm'
+          $designs = Join-Path $env:OPSIS_APPDATA 'widget-designs'
+          New-Item -ItemType Directory -Force $designs | Out-Null
+          foreach ($name in @('Startup Clock','Startup Text','Unselected')) {
+            @{ Schema=1; Name=$name; Binding= $(if ($name -eq 'Startup Clock') {'Clock'} else {'Text'}); Text='Fixture'; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135 } |
+              ConvertTo-Json | Set-Content -LiteralPath (Join-Path $designs ($name+'.json')) -Encoding utf8
+          }
+          $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
+          $report = Join-Path $env:OPSIS_APPDATA 'widget-startup-report.json'
+          $exe = (Resolve-Path 'publish/Opsis.exe').Path
+          $pids = @()
+          foreach ($pass in 1..3) {
+            $reduced = $pass -eq 3
+            if ($pass -eq 1) {
+              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Missing Design'); ThemeMode='Dark' } |
+                ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
+            } elseif ($reduced) {
+              $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+              $saved.ReducedStartup = $true
+              $saved | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $settings -Encoding utf8
+            }
+            Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
+            $p = Start-Process -FilePath $exe -ArgumentList ('--background --widgets-startup-vm-report "' + $report + '"') -PassThru
+            if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Widget startup timeout' }
+            if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "Widget startup diagnostic failed: $pass" }
+            $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+            $names = @($result.names)
+            if ($reduced) { if ($names.Count -ne 0) { throw 'Reduced startup restored widgets' } }
+            elseif ($names.Count -ne 2 -or ($names -join '|') -ne 'Startup Clock|Startup Text') { throw "Unexpected restored widgets: $($names -join '|')" }
+            if ($result.processId -ne $p.Id) { throw 'Wrong process evidence' }
+            $pids += $result.processId
+            $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+            if (@($saved.StartupCustomWidgets).Count -lt 2 -or !$saved.StartupCustomWidgets.Contains('Startup Clock') -or !$saved.StartupCustomWidgets.Contains('Startup Text')) { throw 'Saved widget preferences lost' }
+            Write-Host "PASS actual saved widget startup and clean exit: $pass reduced=$reduced names=$($names -join '|')"
+          }
+          Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
       - name: Render WebView2 Weather 2D, 2.5D and 3D scenes in Windows VM
         run: |
           dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- publish/widgets/wallpaper weather-captures
