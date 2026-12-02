@@ -2031,6 +2031,13 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
+    var histogramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=Histogram\nMeasureName=RAM\nGraphStart=Left\nPrimaryColor=20,40,60\nFlip=1", "RAM History");
+    Check(histogramRain.Binding == "RAM" && histogramRain.HistogramStart == "Left" && histogramRain.BarOrientation == "Vertical" && histogramRain.BarFlip && histogramRain.AccentHex == "#14283C", "Rainmeter fixed-scale RAM histogram mapping");
+    Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(histogramRain)).HistogramStart == "Left", "Histogram survives native JSON");
+    var historyBounds = new System.Drawing.Rectangle(0,0,120,80);
+    Check(MotionDesk.UI.OpsisCustomWidgetWindow.HistogramColumn(historyBounds,0,120,25,true,false) == new System.Drawing.Rectangle(119,60,1,20) &&
+        MotionDesk.UI.OpsisCustomWidgetWindow.HistogramColumn(historyBounds,1,120,50,false,true) == new System.Drawing.Rectangle(1,0,1,40), "Histogram history direction and vertical flip");
+    Check(!OpsisWidgetDesigner.ValidHistogram("Horizontal","Right") && !OpsisWidgetDesigner.ValidHistogram(null,"Left"), "Histogram rejects unsupported orientation");
     var barRain = OpsisRainmeterSkinImporter.PreviewIni("[CPU]\nMeasure=CPU\n[Meter]\nMeter=Bar\nMeasureName=CPU\nBarOrientation=Horizontal\nBarColor=10,20,30\nFlip=1", "CPU Bar");
     Check(barRain.Binding == "CPU" && barRain.BarOrientation == "Horizontal" && barRain.BarFlip && barRain.AccentHex == "#0A141E", "Rainmeter CPU Bar mapping");
     Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(barRain)).BarFlip, "Bar settings survive native JSON");

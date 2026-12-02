@@ -105,11 +105,32 @@ public sealed class OpsisCustomWidgetWindow : Form
         return new Rectangle(flip ? bounds.Right - width : bounds.X, bounds.Y, width, bounds.Height);
     }
 
+    internal static Rectangle HistogramColumn(Rectangle area, int age, int capacity, double percent, bool right, bool flip)
+    {
+        if (capacity < 1 || age < 0 || age >= capacity || area.Width < 1 || area.Height < 1) return Rectangle.Empty;
+        int slot = right ? capacity - 1 - age : age;
+        int x = area.X + slot * area.Width / capacity;
+        int end = area.X + (slot + 1) * area.Width / capacity;
+        return BarFill(new Rectangle(x, area.Y, end - x, area.Height), percent, "Vertical", flip);
+    }
+
     private sealed class MeterLabel : Label
     {
         internal string? Orientation;
         internal bool Flip;
         internal double Percent;
+        internal string? HistogramStart;
+        private readonly Queue<double> _history = new();
+        private const int HistoryCapacity = 120;
+        internal void Sample(double percent)
+        {
+            Percent = percent;
+            if (HistogramStart != null)
+            {
+                if (_history.Count >= HistoryCapacity) _history.Dequeue();
+                _history.Enqueue(percent);
+            }
+        }
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Orientation == null) { base.OnPaint(e); return; }
@@ -118,7 +139,14 @@ public sealed class OpsisCustomWidgetWindow : Form
             using var track = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Window : UiTheme.SurfaceHover);
             using var fill = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Highlight : ForeColor);
             e.Graphics.FillRectangle(track, area);
-            e.Graphics.FillRectangle(fill, BarFill(area, Percent, Orientation, Flip));
+            if (HistogramStart == null) e.Graphics.FillRectangle(fill, BarFill(area, Percent, Orientation, Flip));
+            else
+            {
+                int capacity = Math.Min(HistoryCapacity, area.Width);
+                int age = 0;
+                foreach (double value in _history.Reverse().Take(capacity))
+                    e.Graphics.FillRectangle(fill, HistogramColumn(area, age++, capacity, value, HistogramStart == "Right", Flip));
+            }
         }
     }
 
@@ -139,7 +167,7 @@ public sealed class OpsisCustomWidgetWindow : Form
         var accent = ColorTranslator.FromHtml(layout.AccentHex);
         _content = new MeterLabel
         {
-            Orientation = layout.BarOrientation, Flip = layout.BarFlip,
+            Orientation = layout.BarOrientation, Flip = layout.BarFlip, HistogramStart = layout.HistogramStart,
             AutoSize = false,
             Size = new Size(Math.Min(330, Math.Max(160, layout.Width - 40)), Math.Min(115, Math.Max(60, layout.Height - 30))),
             TextAlign = WidgetAlignment(layout.StringAlign),
@@ -166,7 +194,7 @@ public sealed class OpsisCustomWidgetWindow : Form
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
+                var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, HistogramStart = row.HistogramStart, Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
                     ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = WidgetFont(row.FontFace, row.FontSize, row.StringStyle),
                     BackColor = UiTheme.Surface };
                 table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows.Length));
@@ -235,8 +263,8 @@ public sealed class OpsisCustomWidgetWindow : Form
                 label.Text = Value(binding, text, format);
                 if (label is MeterLabel { Orientation: not null } meter)
                 {
-                    meter.Percent = binding == "CPU" ? system.CpuPercent :
-                        system.TotalMemoryMb > 0 ? (system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100 : 0;
+                    meter.Sample(binding == "CPU" ? system.CpuPercent :
+                        system.TotalMemoryMb > 0 ? (system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100 : 0);
                     meter.AccessibleName = label.Text;
                     meter.Invalidate();
                 }

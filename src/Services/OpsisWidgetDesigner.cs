@@ -12,7 +12,7 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class OpsisWidgetDesigner
 {
-    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false);
+    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null);
 
     public sealed class Layout
     {
@@ -26,6 +26,7 @@ public static class OpsisWidgetDesigner
         public string? StringAlign { get; set; }
         public string? BarOrientation { get; set; }
         public bool BarFlip { get; set; }
+        public string? HistogramStart { get; set; }
         public string AccentHex { get; set; } = "#00D2FF";
         public int FontSize { get; set; } = 30;
         public int Width { get; set; } = 330;
@@ -151,6 +152,9 @@ public static class OpsisWidgetDesigner
     internal static bool ValidBar(string binding, string? orientation, bool flip) => orientation == null ? !flip :
         (binding is "CPU" or "RAM") && (orientation is "Horizontal" or "Vertical");
 
+    internal static bool ValidHistogram(string? orientation, string? start) => start == null ||
+        (orientation == "Vertical" && start is ("Left" or "Right"));
+
     public static bool ValidDisplayFormat(string binding, string? format) => format == null ||
         (binding == "Clock" && format is ("HH:mm" or "HH:mm:ss")) ||
         (binding == "Date" && format is ("dd/MM/yyyy" or "dddd, dd MMMM yyyy"));
@@ -171,7 +175,7 @@ public static class OpsisWidgetDesigner
         if (layout == null) throw new InvalidDataException("Null layout.");
         FileFor(layout.Name);
         if (layout.Schema != 1 || layout.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
-            !ValidBar(layout.Binding, layout.BarOrientation, layout.BarFlip) || !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
+            !ValidBar(layout.Binding, layout.BarOrientation, layout.BarFlip) || !ValidHistogram(layout.BarOrientation, layout.HistogramStart) || !ValidDisplayFormat(layout.Binding, layout.DisplayFormat) || !ValidTypography(layout.FontFace, layout.StringStyle, layout.StringAlign) ||
             layout.Text == null || layout.Text.Length > 250 || layout.AccentHex == null ||
             layout.AccentHex.Length != 7 || layout.AccentHex[0] != '#' ||
             !int.TryParse(layout.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,
@@ -182,7 +186,7 @@ public static class OpsisWidgetDesigner
             throw new InvalidDataException("Unsupported widget layout field.");
         if (layout.Rows != null && (layout.Rows.Length is < 2 or > 8 || layout.Rows.Any(row => row == null ||
             row.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
-            !ValidBar(row.Binding, row.BarOrientation, row.BarFlip) || !ValidDisplayFormat(row.Binding, row.DisplayFormat) || !ValidTypography(row.FontFace, row.StringStyle, row.StringAlign) ||
+            !ValidBar(row.Binding, row.BarOrientation, row.BarFlip) || !ValidHistogram(row.BarOrientation, row.HistogramStart) || !ValidDisplayFormat(row.Binding, row.DisplayFormat) || !ValidTypography(row.FontFace, row.StringStyle, row.StringAlign) ||
             row.Text == null || row.Text.Length > 250 || row.FontSize is < 12 or > 80 ||
             row.AccentHex == null || row.AccentHex.Length != 7 || row.AccentHex[0] != '#' ||
             !int.TryParse(row.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,

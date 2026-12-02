@@ -18,7 +18,7 @@ public static class OpsisRainmeterSkinImporter
 {
     public sealed record Preview(string Name, string Binding, string Text, string AccentHex,
         int FontSize, int Width, int Height, OpsisWidgetDesigner.Row[]? Rows = null, string? DisplayFormat = null,
-        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false);
+        string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null);
 
     private static readonly HashSet<string> HeaderSections = new(StringComparer.OrdinalIgnoreCase)
     { "Rainmeter", "Variables", "Metadata" };
@@ -136,7 +136,7 @@ public static class OpsisRainmeterSkinImporter
         return expanded.ToString();
     }
 
-    private static bool SupportedMeter(string kind) => kind.Equals("String", StringComparison.OrdinalIgnoreCase) || kind.Equals("Bar", StringComparison.OrdinalIgnoreCase);
+    private static bool SupportedMeter(string kind) => kind.Equals("String", StringComparison.OrdinalIgnoreCase) || kind.Equals("Bar", StringComparison.OrdinalIgnoreCase) || kind.Equals("Histogram", StringComparison.OrdinalIgnoreCase);
 
     public static Preview PreviewIni(string text, string importedName)
     {
@@ -147,7 +147,7 @@ public static class OpsisRainmeterSkinImporter
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
         if (meters.Length <= 1) return PreviewSingle(text, importedName);
         if (meters.Length > 8 || meters.Any(x => !SupportedMeter(x.Value["Meter"])))
-            throw new InvalidDataException("Only 1–8 built-in String or Bar meters are supported.");
+            throw new InvalidDataException("Only 1–8 built-in String, Bar or Histogram meters are supported.");
         if (sections.Keys.Any(x => x.Contains("Plugin", StringComparison.OrdinalIgnoreCase) || x.Contains("Script", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Executable/plugin components are unsupported.");
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -176,7 +176,7 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
         var first = previews[0];
         return first with { Width = previews.Max(x => x.Width), Height = Math.Clamp(previews.Sum(x => x.Height), 80, 700),
-            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign, x.BarOrientation, x.BarFlip)).ToArray() };
+            Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign, x.BarOrientation, x.BarFlip, x.HistogramStart)).ToArray() };
     }
 
     private static Preview PreviewSingle(string text, string importedName)
@@ -199,7 +199,8 @@ public static class OpsisRainmeterSkinImporter
             !SupportedMeter(meter)))
             throw new InvalidDataException("Other meter types must be converted manually.");
         var meterOptions = meters[0].Value;
-        bool bar = meterOptions["Meter"].Equals("Bar", StringComparison.OrdinalIgnoreCase);
+        bool histogram = meterOptions["Meter"].Equals("Histogram", StringComparison.OrdinalIgnoreCase);
+        bool bar = histogram || meterOptions["Meter"].Equals("Bar", StringComparison.OrdinalIgnoreCase);
         string Read(string key, string fallback = "") =>
             meterOptions.TryGetValue(key, out var value) ? value : fallback;
         var binding = "Text";
@@ -242,6 +243,7 @@ public static class OpsisRainmeterSkinImporter
                     "StringAlign","StringStyle","X","Y","W","H","SolidColor","Hidden"
                 };
                 if (bar) allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Meter", "MeasureName", "BarColor", "BarOrientation", "Flip", "X", "Y", "W", "H", "Hidden" };
+                if (histogram) allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Meter", "MeasureName", "PrimaryColor", "GraphStart", "GraphOrientation", "Flip", "AutoScale", "X", "Y", "W", "H", "Hidden" };
                 if (opts.Keys.Any(k => !allowed.Contains(k)))
                     throw new InvalidDataException("Unsupported meter property.");
             }
@@ -272,7 +274,10 @@ public static class OpsisRainmeterSkinImporter
         var font = Number(Read("FontSize"), 30, 12, 80);
         var w = Number(Read("W"), 330, 190, 1200);
         var h = Number(Read("H"), 135, 80, 700);
-        var accent = Color(bar ? Read("BarColor", "0,128,0") : Read("FontColor"));
+        var accent = Color(histogram ? Read("PrimaryColor", "0,128,0") : bar ? Read("BarColor", "0,128,0") : Read("FontColor"));
+        string? histogramStart = histogram ? Read("GraphStart", "Right").ToLowerInvariant() switch { "left" => "Left", "right" => "Right", _ => throw new InvalidDataException("Unsupported GraphStart.") } : null;
+        if (histogram && (!Read("GraphOrientation", "Vertical").Equals("Vertical", StringComparison.OrdinalIgnoreCase) || Read("AutoScale", "0") != "0"))
+            throw new InvalidDataException("Only fixed-scale vertical Histogram is supported.");
         string? orientation = bar ? Read("BarOrientation", "Vertical").ToLowerInvariant() switch { "horizontal" => "Horizontal", "vertical" => "Vertical", _ => throw new InvalidDataException("Unsupported BarOrientation.") } : null;
         bool flip = bar && (Read("Flip", "0") switch { "0" => false, "1" => true, _ => throw new InvalidDataException("Unsupported Bar Flip.") });
         if (!OpsisWidgetDesigner.ValidBar(binding, orientation, flip)) throw new InvalidDataException("Bar requires total CPU or used RAM.");
@@ -285,7 +290,7 @@ public static class OpsisRainmeterSkinImporter
             _ => throw new InvalidDataException("Unsupported StringAlign.") };
         if (!OpsisWidgetDesigner.ValidTypography(face, style, align)) throw new InvalidDataException("Unsupported Rainmeter typography.");
         return new Preview(importedName, binding, display, accent, font, w, h, DisplayFormat: displayFormat,
-            FontFace: face, StringStyle: style, StringAlign: align, BarOrientation: orientation, BarFlip: flip);
+            FontFace: face, StringStyle: style, StringAlign: align, BarOrientation: orientation, BarFlip: flip, HistogramStart: histogramStart);
     }
 
     public static Preview PreviewFile(string filename)
@@ -321,7 +326,7 @@ public static class OpsisRainmeterSkinImporter
             AccentHex = preview.AccentHex, FontSize = preview.FontSize,
             Width = preview.Width, Height = preview.Height, Rows = preview.Rows?.ToArray(),
             DisplayFormat = preview.DisplayFormat, FontFace = preview.FontFace,
-            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip
+            StringStyle = preview.StringStyle, StringAlign = preview.StringAlign, BarOrientation = preview.BarOrientation, BarFlip = preview.BarFlip, HistogramStart = preview.HistogramStart
         };
         OpsisWidgetDesigner.Validate(layout);
         return layout;
