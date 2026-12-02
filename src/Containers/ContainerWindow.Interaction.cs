@@ -285,23 +285,32 @@ internal sealed partial class ContainerWindow
         Changed?.Invoke(Model);
     }
 
+    // Sort only real references; blank slots remain at their original indices.
+    internal static List<ContainerItem> SortWithSpacers(List<ContainerItem> items, string order)
+    {
+        if (order == "manual") return items.ToList();
+        string Name(ContainerItem item) => string.IsNullOrEmpty(item.DisplayName) ? Path.GetFileName(item.Path) : item.DisplayName;
+        var real = items.Where(item => !IsSpacer(item.Path));
+        var ordered = order.StartsWith("type", StringComparison.Ordinal)
+            ? real.OrderByDescending(item => item.IsFolder).ThenBy(item => Path.GetExtension(item.Path), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(Name, StringComparer.CurrentCultureIgnoreCase)
+            : real.OrderBy(Name, StringComparer.CurrentCultureIgnoreCase);
+        var sorted = new Queue<ContainerItem>(order.EndsWith("-desc", StringComparison.Ordinal) ? ordered.Reverse() : ordered);
+        return items.Select(item => IsSpacer(item.Path) ? item : sorted.Dequeue()).ToList();
+    }
+
     private List<ContainerItem>? _sortInput, _sortCache;
     private string? _sortMode;
     private List<ContainerItem> Sorted(List<ContainerItem> items)
     {
         var order = ItemSort;
-        if (order == "manual" || items.Any(item => IsSpacer(item.Path))) return items;
+        if (order == "manual") return items;
         // Mutations invalidate the sorted view; static lists reuse it while painting.
         if (!ReferenceEquals(_sortInput, items) || _sortMode != order || _sortCache == null)
         {
             _sortInput = items;
             _sortMode = order;
-            string Name(ContainerItem item) => string.IsNullOrEmpty(item.DisplayName) ? Path.GetFileName(item.Path) : item.DisplayName;
-            var ordered = order.StartsWith("type", StringComparison.Ordinal)
-                ? items.OrderByDescending(item => item.IsFolder).ThenBy(item => Path.GetExtension(item.Path), StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(Name, StringComparer.CurrentCultureIgnoreCase)
-                : items.OrderBy(Name, StringComparer.CurrentCultureIgnoreCase);
-            _sortCache = (order.EndsWith("-desc", StringComparison.Ordinal) ? ordered.Reverse() : ordered).ToList();
+            _sortCache = SortWithSpacers(items, order);
         }
         return _sortCache;
     }
