@@ -1,0 +1,106 @@
+# Disposable Windows runner only. Exercise the published CLI with a distinct
+# non-administrator account. Does not authorize replacement of installed files.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$PublishDirectory,
+    [Parameter(Mandatory)][string]$LegacyDirectory,
+    [Parameter(Mandatory)][string]$PreviousSetup,
+    [Parameter(Mandatory)][string]$EvidenceDirectory
+)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP -or
+    [IO.Path]::GetFullPath($LegacyDirectory) -ne [IO.Path]::GetFullPath((Join-Path $env:RUNNER_TEMP 'Opsis-protected-2461'))) {
+    throw 'Original-user fixture is restricted to the disposable legacy VM'
+}
+$id = [Guid]::NewGuid().ToString('N')
+$name = 'OpsisVm' + $id.Substring(0,10)
+$root = Join-Path $env:ProgramData ('Opsis-OriginalUser-' + $id)
+$bin = Join-Path $root 'candidate'
+$resultDir = Join-Path $root 'result'
+$report = Join-Path $resultDir 'original-user.json'
+$oldHash = (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash
+$user = $null
+$sid = $null
+try {
+    $password = ConvertTo-SecureString ('Qz!9' + [Guid]::NewGuid().ToString('N') + 'aA') -AsPlainText -Force
+    $user = New-LocalUser -Name $name -Password $password -Description 'Disposable OPSIS original-user CI fixture'
+    $sid = $user.SID.Value
+    $users = Get-LocalGroup -SID 'S-1-5-32-545'
+    if (!(Get-LocalGroupMember -Group $users.Name | Where-Object { $_.SID.Value -eq $sid })) {
+        Add-LocalGroupMember -Group $users.Name -Member $user
+    }
+    New-Item -ItemType Directory -Path $bin,$resultDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $PublishDirectory '*') -Destination $bin -Recurse -Force
+    $setup = Join-Path $root 'previous-setup.exe'
+    Copy-Item -LiteralPath $PreviousSetup -Destination $setup
+    & icacls.exe $root /grant "*$($sid):(OI)(CI)(RX)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Candidate read ACL failed' }
+    & icacls.exe $resultDir /grant "*$($sid):(OI)(CI)(M)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Fixture report ACL failed' }
+    # The disposable old installation may be in a runner-private directory.
+    & icacls.exe $LegacyDirectory /grant "*$($sid):(OI)(CI)(RX)" /T /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Legacy read ACL failed' }
+    $child = Join-Path $root 'child.ps1'
+    @'
+param([string]$Exe,[string]$Legacy,[string]$Setup,[string]$Report,[string]$ExpectedSid)
+$ErrorActionPreference='Stop'
+try {
+    $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($identity.User.Value -ne $ExpectedSid -or
+        ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Wrong or elevated fixture identity'
+    }
+    Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
+    $roaming=[Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
+    $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    if (!$roaming -or !$local) { throw 'Original profile was not loaded' }
+    $fixture=Join-Path $roaming 'Opsis'
+    New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+    $sentinel=Join-Path $fixture 'original-user-fixture.txt'
+    [IO.File]::WriteAllText($sentinel,'original-user-only')
+    $before=(Get-FileHash -LiteralPath $sentinel).Hash
+    $p=Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -ArgumentList ('--prepare-legacy-upgrade "'+$Legacy+'" "'+$Setup+'"') -PassThru
+    if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Preparation CLI timeout' }
+    if ($p.ExitCode -ne 0) { throw "Preparation CLI exit: $($p.ExitCode)" }
+    $recovery=Join-Path $local 'OpsisUpgradeRecovery'
+    $archives=@(Get-ChildItem -LiteralPath $recovery -Directory | Where-Object { $_.Name -notlike '*.pending' })
+    if ($archives.Count -ne 1) { throw 'Expected one published archive in original-user profile' }
+    $archive=$archives[0].FullName
+    $manifest=Get-Content -LiteralPath (Join-Path $archive 'manifest.json') -Raw | ConvertFrom-Json
+    $registry=Get-Content -LiteralPath (Join-Path $archive 'registry.json') -Raw | ConvertFrom-Json
+    $copy=Join-Path $archive 'files\roaming-opsis\original-user-fixture.txt'
+    if ($registry.UserSid -ne $ExpectedSid -or (Get-FileHash -LiteralPath $copy).Hash -ne $before -or
+        (Get-FileHash -LiteralPath $sentinel).Hash -ne $before -or
+        (Get-FileHash -LiteralPath (Join-Path $archive 'registry.json')).Hash -ne $manifest.RegistrySha256) {
+        throw 'Original-user archive identity or bytes mismatch'
+    }
+    @{passed=$true; sid=$ExpectedSid; entries=@($manifest.Entries).Count; archiveHash=(Get-FileHash -LiteralPath (Join-Path $archive 'manifest.json')).Hash; sourcePreserved=$true} |
+        ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
+    exit 0
+} catch {
+    @{passed=$false;error=$_.Exception.Message} | ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
+    exit 1
+}
+'@ | Set-Content -LiteralPath $child -Encoding UTF8
+    $cred = [pscredential]::new("$env:COMPUTERNAME\$name",$password)
+    $args = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $child +
+        '" -Exe "' + (Join-Path $bin 'Opsis.exe') + '" -Legacy "' + $LegacyDirectory +
+        '" -Setup "' + $setup + '" -Report "' + $report + '" -ExpectedSid "' + $sid + '"'
+    $p = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Credential $cred -LoadUserProfile -WorkingDirectory $root -ArgumentList $args -PassThru
+    if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Standard-user fixture timeout' }
+    if (!(Test-Path -LiteralPath $report)) { throw "No standard-user evidence, exit $($p.ExitCode)" }
+    $result=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+    if ($p.ExitCode -ne 0 -or !$result.passed -or $result.sid -ne $sid -or
+        (Get-FileHash -LiteralPath (Join-Path $LegacyDirectory 'Opsis.exe')).Hash -ne $oldHash) {
+        throw "Original-user preparation failed: $($result.error)"
+    }
+    Copy-Item -LiteralPath $report -Destination (Join-Path $EvidenceDirectory 'original-user-preparation.json')
+    Write-Host 'PASS actual non-administrator original-user preparation CLI and preserved installed executable'
+} finally {
+    if ($sid) {
+        & icacls.exe $LegacyDirectory /remove:g "*$sid" /T /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Disposable legacy ACL cleanup failed' }
+    }
+    if ($user) { Remove-LocalUser -SID $user.SID -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+}

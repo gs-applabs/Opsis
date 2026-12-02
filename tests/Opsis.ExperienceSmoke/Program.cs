@@ -2966,6 +2966,10 @@ try
         finally { combinedHive.DeleteSubKeyTree(combinedKey, throwOnMissingSubKey: false); }
     }
 
+    Check(OpsisRecoveryHub.IsLocalPreparationPath(@"C:\Program Files\Opsis") &&
+        !OpsisRecoveryHub.IsLocalPreparationPath(@"\\server\share\Opsis") &&
+        !OpsisRecoveryHub.IsLocalPreparationPath(@"C:\Opsis\setup.exe:stream") &&
+        !OpsisRecoveryHub.IsLocalPreparationPath(@"C:relative"), "Legacy preparation rejects network, alternate stream and relative paths");
     var preparationRoot = Path.Combine(folder, "old-install");
     var preparationImage = Path.Combine(folder, "new-candidate", "Opsis.exe");
     var preparing = new OpsisRecoveryHub.UpgradeProcess(123, "Opsis", preparationImage, 1, false);

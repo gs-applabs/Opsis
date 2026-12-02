@@ -1742,9 +1742,13 @@ public static class OpsisRecoveryHub
             throw new IOException("Close all other OPSIS and legacy Containers instances before preparation.");
     }
 
+    internal static bool IsLocalPreparationPath(string path) => Path.IsPathFullyQualified(path) &&
+        path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/') &&
+        !path.AsSpan(2).Contains(':');
+
     internal static RegisteredUpgrade VerifyEmbeddedLegacyPreparation(string installDirectory, string previousSetup, bool excludeSelf = false)
     {
-        if (!Path.IsPathFullyQualified(installDirectory) || !Path.IsPathFullyQualified(previousSetup))
+        if (!IsLocalPreparationPath(installDirectory) || !IsLocalPreparationPath(previousSetup))
             throw new InvalidDataException("Choose absolute local installation and rollback setup paths.");
         var installed = VerifyRegisteredUpgrade(installDirectory, "2.4.6.1");
         using var setup = OpenKnownUpgradeSetup(installed.Version, previousSetup);

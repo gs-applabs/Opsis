@@ -299,6 +299,7 @@ jobs:
           if ($env:GITHUB_REF_NAME -eq 'fix/3600-installer-transaction-policy') {
             dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json')
             if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
+            & (Join-Path $PWD 'tests/integration/Test-OriginalUserLegacyPreparation.ps1') -PublishDirectory (Resolve-Path 'publish').Path -LegacyDirectory $legacy -PreviousSetup $oldLegacy -EvidenceDirectory $evidence
           }
           $oldExe = Join-Path $legacy 'Opsis.exe'
           $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
