@@ -1040,6 +1040,85 @@ public static class OpsisRecoveryHub
         _ => null
     };
 
+    // Narrow retirement inventory: only files shipped in the old Containers
+    // subdirectory. This immutable inventory was extracted from the matching
+    // two-VM manifest for 2.4.6.1. Never remove the directory recursively.
+    internal static UpgradeImageEvidence[] KnownLegacyContainerPayload(string version) => version switch
+    {
+        "2.4.6.1" =>
+        [
+            new(@"containers\Microsoft.Windows.SDK.NET.dll", 24877600, "0ec371d93798852e36461c8adddbeadce0f963a04752f0b64e54fe19c1c834a7"),
+            new(@"containers\NAudio.Asio.dll", 34304, "ca03780217139b37f7f5b6921d59defb8d24988315b16b167a77fa88caa7d00f"),
+            new(@"containers\NAudio.Core.dll", 187904, "fcf493fc47a2f478a65303886b975fbdbf714cbb1f2d79f7fce97e4bb16b01a8"),
+            new(@"containers\NAudio.dll", 7680, "c001e49d31497f608b14066b0f10304c0ccb7e3b9df9d5fec5cf3196f92961b8"),
+            new(@"containers\NAudio.Midi.dll", 46592, "f246e29921797b173b54229685e997a11f9cc388fa1e589c212328abd7a94ebe"),
+            new(@"containers\NAudio.Wasapi.dll", 179200, "618ef0e49d64e7a66dfe64bbf6ae81705b9d9683d8a9f321e5c3024d666bdf82"),
+            new(@"containers\NAudio.WinForms.dll", 34304, "b313f530227fd31fc2b6fa74547f4c8a964cde7696c07624dfc19b693fe9c468"),
+            new(@"containers\NAudio.WinMM.dll", 57344, "749a01ebbb5edd8b1a03c5263b04de6acadecf52e4cc84d7412bc6e93f180958"),
+            new(@"containers\Newtonsoft.Json.dll", 695336, "72cf291d4bab0edd08a9b07c6173e1e7ad1abb7ab727fd7044bf6305d7515661"),
+            new(@"containers\OpsisContainers.deps.json", 5932, "066590b7bef06f3a8d3b481bcf80f70537143434758a8b3ac5c7d04bb7e7be1e"),
+            new(@"containers\OpsisContainers.dll", 4160512, "d34de1ad4951bc41d4bf2f6f5bd2a889f2e229b72c5e86d4fbe3e737c84d01a0"),
+            new(@"containers\OpsisContainers.exe", 189952, "2fc8a672df4bfeffce3a1fe32602c0becfa46974569547f401dd45a20a20fb78"),
+            new(@"containers\OpsisContainers.runtimeconfig.json", 519, "96bc2946dff8790400d652ec7f8de7bb043e954980d59470c112788b68a1fbd3"),
+            new(@"containers\WinRT.Runtime.dll", 528944, "bcf3a14e8712a90837fc5c0d8c8a24696af2bd7f74e9767597ec81ededfb23db")
+        ],
+        "2.8.0.2510" => [],
+        _ => throw new InvalidDataException("Unknown legacy Containers payload; automatic retirement refused.")
+    };
+
+    // Reversible staging of the independently pinned Containers payload.
+    // Called only by a coordinator that has established registration, archive
+    // integrity, exclusive maintenance, verified rollback package and durable
+    // intent. Until integrated, exercise solely in isolated VM fixtures.
+    // Every file exists in exactly one location, so interrupted moves can be
+    // resumed or reversed. Never overwrite, execute or recursively delete.
+    internal static void StageLegacyContainers(string version, string installDirectory,
+        string stagingDirectory, bool restore = false)
+    {
+        lock (Sync)
+        {
+            var inventory = KnownLegacyContainerPayload(version);
+            string root = Path.GetFullPath(installDirectory);
+            string stage = Path.GetFullPath(stagingDirectory);
+            RejectUpgradeLinks(root);
+            RejectUpgradeLinks(stage);
+            if (!Directory.Exists(root) || UpgradeContains(root, stage) || UpgradeContains(stage, root) ||
+                string.Equals(root, stage, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetPathRoot(root), Path.GetPathRoot(stage), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Legacy retirement requires disjoint same-volume roots.");
+            if (inventory.Length == 0) return;
+
+            var moves = new List<(string Source, string Target, UpgradeImageEvidence Evidence)>();
+            foreach (var item in inventory)
+            {
+                string live = Path.Combine(root, item.RelativePath);
+                string retired = Path.Combine(stage, item.RelativePath + ".retired");
+                RejectUpgradeLinks(live);
+                RejectUpgradeLinks(retired);
+                bool hasLive = UpgradeAttributes(live) != null;
+                bool hasRetired = UpgradeAttributes(retired) != null;
+                if (hasLive == hasRetired)
+                    throw new InvalidDataException("Ambiguous legacy retirement state: " + item.RelativePath);
+                VerifyUpgradePayloadFile(hasLive ? live : retired, item);
+                if (restore ? hasRetired : hasLive)
+                    moves.Add((restore ? retired : live, restore ? live : retired, item));
+            }
+
+            // The complete manifest is checked before any move. Recheck each
+            // source and target immediately before use; no unknown-file action.
+            // A caller must still exclude concurrent hostile filesystem changes.
+            foreach (var move in moves)
+            {
+                VerifyUpgradePayloadFile(move.Source, move.Evidence);
+                RejectUpgradeLinks(move.Target);
+                Directory.CreateDirectory(Path.GetDirectoryName(move.Target)!);
+                RejectUpgradeLinks(move.Target);
+                File.Move(move.Source, move.Target, overwrite: false);
+                VerifyUpgradePayloadFile(move.Target, move.Evidence);
+            }
+        }
+    }
+
     internal sealed record UpgradePayloadManifest(int Schema, string Release,
         string InstallerSha256, long TotalBytes, UpgradeImageEvidence[] Files);
 
