@@ -49,7 +49,7 @@
       }
     ],
     "percentage_rule": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-    "required_next": "User priority G01/G15/G07: certify exact cee53d5 integration and actual installer matrix, inspect real folder/registry/saver/native-only logs; finish outstanding scoped acceptance and do not mark 100% without evidence. G08/G23 production retirement/handoff/finalization remain; then G11/G18 Plugins. No duplicate engines; all active groups retained until closure.",
+    "required_next": "User priority G01/G15/G07: inspect exact 6d6cd92 four CI results; complete scoped full pack/refresh, repeated persisted native-only and full/custom transition, installed SCR/uninstall and lock-screen acceptance. Do not mark 100% without evidence. G08/G23 production retirement/handoff/finalization remain; then G11/G18 Plugins.",
     "archive_source_count": 12,
     "retirement_plan": {
       "delete_after_verified_archive": [
@@ -82,7 +82,7 @@
         "existing": "Existing folder color, IconAtlas, CUR/ANI, 17 cursor roles",
         "remaining": "Native refresh/decode/rollback and pack application QA; retain existing selectors, preview, reset; do not make a new pack engine.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "U14 bb53a36 routes manual cursor writes, scheme and 17-role reset through shared verified ShellPreferenceTransaction, refuses manual edits while active cursor pack journal; 073e902 adds real disposable HKCU role apply/reset and actual folder color/desktop.ini roundtrip; cee53d5 routes manual six IconAtlas roles through shared verified transaction, refuses active pack conflicts. Native live visual refresh and pack/full runtime acceptance still need exact evidence. No score increase pending CI."
+        "latest_source_changes": "U15 exact 1088543 integration PASS both Windows VMs: actual folder color and exact desktop.ini/attribute restoration, 17 cursor roles typed registry write/reset and unrelated-value preservation. U15 c5d1738/6d6cd92 adds full six-icon/17-cursor pack apply/restore journal tests with external-conflict refusal using same production owner; pending exact CI. Remaining full pack certification and live shell refresh/visual verification."
       },
       {
         "id": "G02",
@@ -120,7 +120,7 @@
         "existing": "Existing 21 session admission flags, reduced startup",
         "remaining": "Full/Custom/Containers-only actual minimal startup; reuse reversible session controls; expose only actual supported behavior; no redundant toggle or duplicate background service.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "U14 bb53a36 gates reduced startup ZoneSnap, wallpaper schedule, startup intro and registry/start-early side effects. 7d51e3f adds opt-in ContainersOnlyStartup, separate minimal path within same single-instance TrayApplicationContext/Native ContainerHost, native tray actions, normal-startup exit, safe-mode/disabled-native/explicit-page fallback and dedicated shutdown; retains existing reduced/custom mask and saved preferences. 073e902 adds published executable VM diagnostic, 4e24e7b restricts report to exact disposable runner path. Full actual mode transition/exit and ungated/native dependencies audit still need evidence. No score increase pending CI."
+        "latest_source_changes": "U15 exact 1088543 integration PASS both Windows VMs: actual published native-only tray startup and graceful exit, optional owner fields absent and zero session mask, opt-in and recovery fallback policy assertions. U15 c5d1738 fixes false failed-start counter on successful deliberate early exit; 6d6cd92 adds repeated real persisted startup and preference preservation gate. Remaining exact repeated-start evidence, full/custom transition and ungated dependency acceptance."
       },
       {
         "id": "G08",
@@ -173,7 +173,7 @@
         "existing": "Existing screensaver .scr /s /c /p",
         "remaining": "Validate preview, select/apply, restore and installer behavior; preserve existing controls; only fix real defects.",
         "ui_status": "Source/roadmap-derived; named future controls are acceptance targets, not verified missing buttons unless explicitly confirmed by current-source audit.",
-        "latest_source_changes": "U14 bb53a36 extracts exact production SelectCore/RestoreCore for disposable registry acceptance: original value, absence, external change, repeated selection and timeout preservation. 7d51e3f adds installed SCR/EXE SHA equality and invalid preview rejection; 073e902 adds actual uninstall restoration test. Full-screen/configure/valid embedded preview and lock-screen acceptance remain. Initial smoke failed local variable collision, fixed 73aa128. No score increase pending CI."
+        "latest_source_changes": "U15 exact 1088543 integration PASS both Windows VMs: real isolated HKCU select/restore, repeated select, original absence and external conflict; same production lock policy core with typed values/ownership and original absence; actual configure, embedded preview and fullscreen window handles/bounds. U14 installer and audit blocked by missing additive settings inventory, corrected 5b8dfa1. Exact installed SCR/reinstall/uninstall gate pending; actual Windows lock-screen rendering and UAC behavior not certified."
       },
       {
         "id": "G16",
@@ -229,24 +229,23 @@
       }
     ],
     "latest_pass": {
-      "id": "U14 parallel G01 G15 G07",
-      "base": "646bafafe022c72e76be337d8e4543986452e76b",
-      "test_source": "cee53d5ebd194e61fba6032613878f9091fdf3e5",
+      "id": "U15 parallel functional certification G01 G15 G07",
+      "base": "327eee0da7a8bc7e0f6366618e23282578ea26dc",
+      "test_source": "6d6cd925f7489bf3cb83738b6f71306a0a33c9d3",
       "changes": [
-        "Shared verified shell asset registry writes/reset and new actual disposable folder/cursor tests.",
-        "Screensaver select/restore core and installer acceptance tests.",
-        "Opt-in native-only startup and graceful minimal exit, actual published executable diagnostic.",
-        "Fixed test local variable collision at 73aa128; exact new matrices started.",
-        "U13 actual post-install resource rollback verified both Windows VMs."
+        "U14 three baseline-gated failures diagnosed; native recovery PASS. 5b8dfa1 updates additive settings delta (205 retained, 24 additive, zero removed/retyped).",
+        "1088543 actual lock policy ownership and screensaver window modes; exact integration 46861560909 PASS both Windows VMs, 508 Experience assertions each including actual folder, cursor and native-only launch.",
+        "c5d1738 shared full icon/cursor pack roundtrip and conflict gate, early native-only exit counter fix; 6d6cd92 manifest correction and repeated actual persisted startup test.",
+        "Installer validation branch advanced to exact 6d6cd92."
       ],
       "remaining": [
-        "Exact U14 CI pending, no G01/G15/G07 closure until acceptance.",
-        "G07 actual mode/exit and remaining optional services; G15 full preview/fullscreen/configuration and lock screen; G01 native live visual and pack acceptance.",
-        "G08/G23 production handoff/retirement and broader legacy coverage."
+        "Exact latest four matrices pending; no credit for pending pack/repeated launch and installer tests.",
+        "Native live shell visuals, complete full/custom mode acceptance and actual Windows lock-screen appearance/UAC remain.",
+        "No production release or legacy refusal bypass."
       ],
-      "score_previous_points": 36.28,
-      "score_current_points": 36.34,
-      "score_reason": "G23 +0.02 engineering judgment for U13 actual installed rollback. G01/G15/G07 retain certified estimates until U14 evidence."
+      "score_previous_points": 36.34,
+      "score_current_points": 37.18,
+      "score_reason": "Engineering estimates based on exact 1088543 PASS: G01 75->90, G07 82->94, G15 75->90; no new credit for pending source. Other groups unchanged."
     },
     "progress_reporting": "User directive: show bars only for unfinished groups; hide completed groups from active progress-bar list after evidence-based closure, retain historical evidence and denominator for total progress.",
     "priority_order": [
@@ -2147,17 +2146,17 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 36.34,
+        "weighted_points": 37.18,
         "maximum": 52,
-        "estimated_percent": 70,
+        "estimated_percent": 72,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
         "groups": [
           {
             "id": "G01",
             "aliases": "B04/X5",
             "weight": 1,
-            "estimated_fraction": 0.75,
-            "remaining_gap_and_evidence": "Existing IconAtlas, CUR/ANI and 17-role catalogue; actual cursor/registry restore acceptance, no new pack engine. U14 bb53a36 routes manual cursor writes, scheme and 17-role reset through shared verified ShellPreferenceTransaction, refuses manual edits while active cursor pack journal; 073e902 adds real disposable HKCU role apply/reset and actual folder color/desktop.ini roundtrip; cee53d5 routes manual six IconAtlas roles through shared verified transaction, refuses active pack conflicts. Native live visual refresh and pack/full runtime acceptance still need exact evidence. No score increase pending CI.",
+            "estimated_fraction": 0.9,
+            "remaining_gap_and_evidence": "Existing IconAtlas, CUR/ANI and 17-role catalogue; actual cursor/registry restore acceptance, no new pack engine. U14 bb53a36 routes manual cursor writes, scheme and 17-role reset through shared verified ShellPreferenceTransaction, refuses manual edits while active cursor pack journal; 073e902 adds real disposable HKCU role apply/reset and actual folder color/desktop.ini roundtrip; cee53d5 routes manual six IconAtlas roles through shared verified transaction, refuses active pack conflicts. Native live visual refresh and pack/full runtime acceptance still need exact evidence. No score increase pending CI. U15 exact 1088543 integration PASS both Windows VMs: actual folder color and exact desktop.ini/attribute restoration, 17 cursor roles typed registry write/reset and unrelated-value preservation. U15 c5d1738/6d6cd92 adds full six-icon/17-cursor pack apply/restore journal tests with external-conflict refusal using same production owner; pending exact CI. Remaining full pack certification and live shell refresh/visual verification.",
             "ownership_boundary": "G01 owns local icon/cursor execution; G17 owns distribution only."
           },
           {
@@ -2204,8 +2203,8 @@
             "id": "G07",
             "aliases": "B03/MP2F",
             "weight": 2,
-            "estimated_fraction": 0.82,
-            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status. U03-K checks desktop control pipe action admission both before dispatch and on the UI thread; preserves native container commands and blocks suspended wallpaper mutations without new pipe or settings. Exact retest pending. U14 bb53a36 gates reduced startup ZoneSnap, wallpaper schedule, startup intro and registry/start-early side effects. 7d51e3f adds opt-in ContainersOnlyStartup, separate minimal path within same single-instance TrayApplicationContext/Native ContainerHost, native tray actions, normal-startup exit, safe-mode/disabled-native/explicit-page fallback and dedicated shutdown; retains existing reduced/custom mask and saved preferences. 073e902 adds published executable VM diagnostic, 4e24e7b restricts report to exact disposable runner path. Full actual mode transition/exit and ungated/native dependencies audit still need evidence. No score increase pending CI.",
+            "estimated_fraction": 0.94,
+            "remaining_gap_and_evidence": "Reduced startup defers automation/music and virtual workspace loading; skips full Last Session restore/save; manual workspace actions load existing assignments before editing and explicit re-admission uses existing owner. True minimal Containers-only and other ungated service/exit paths remain. U03-G candidate adds existing Quick Hide mouse hook to the reversible session mask, preserves startup journal recovery and invalidates queued callbacks on stop/restart; scoped Windows retest pending. Other ungated services and full Containers-only remain open. U03-G scoped Windows gates PASS. U03-H candidate defers existing Explorer appearance watcher, avoids rewriting DeskStrip startup selection, reevaluates wallpaper schedule before resume and retains Quick Hide native hook ownership on failed removal; exact new SHA retest pending. Quick Hide settings UI now catches live hook reconciliation failures and explicitly distinguishes saved preference from runtime status. U03-K checks desktop control pipe action admission both before dispatch and on the UI thread; preserves native container commands and blocks suspended wallpaper mutations without new pipe or settings. Exact retest pending. U14 bb53a36 gates reduced startup ZoneSnap, wallpaper schedule, startup intro and registry/start-early side effects. 7d51e3f adds opt-in ContainersOnlyStartup, separate minimal path within same single-instance TrayApplicationContext/Native ContainerHost, native tray actions, normal-startup exit, safe-mode/disabled-native/explicit-page fallback and dedicated shutdown; retains existing reduced/custom mask and saved preferences. 073e902 adds published executable VM diagnostic, 4e24e7b restricts report to exact disposable runner path. Full actual mode transition/exit and ungated/native dependencies audit still need evidence. No score increase pending CI. U15 exact 1088543 integration PASS both Windows VMs: actual published native-only tray startup and graceful exit, optional owner fields absent and zero session mask, opt-in and recovery fallback policy assertions. U15 c5d1738 fixes false failed-start counter on successful deliberate early exit; 6d6cd92 adds repeated real persisted startup and preference preservation gate. Remaining exact repeated-start evidence, full/custom transition and ungated dependency acceptance.",
             "ownership_boundary": "G07 lifecycle policy; G08 container features; G05 measurements."
           },
           {
@@ -2268,8 +2267,8 @@
             "id": "G15",
             "aliases": "X1; screensaver.creator; B04",
             "weight": 3,
-            "estimated_fraction": 0.75,
-            "remaining_gap_and_evidence": "Existing .scr host /s,/c,/p, install and registry selection; only runtime acceptance and regressions. U14 bb53a36 extracts exact production SelectCore/RestoreCore for disposable registry acceptance: original value, absence, external change, repeated selection and timeout preservation. 7d51e3f adds installed SCR/EXE SHA equality and invalid preview rejection; 073e902 adds actual uninstall restoration test. Full-screen/configure/valid embedded preview and lock-screen acceptance remain. Initial smoke failed local variable collision, fixed 73aa128. No score increase pending CI.",
+            "estimated_fraction": 0.9,
+            "remaining_gap_and_evidence": "Existing .scr host /s,/c,/p, install and registry selection; only runtime acceptance and regressions. U14 bb53a36 extracts exact production SelectCore/RestoreCore for disposable registry acceptance: original value, absence, external change, repeated selection and timeout preservation. 7d51e3f adds installed SCR/EXE SHA equality and invalid preview rejection; 073e902 adds actual uninstall restoration test. Full-screen/configure/valid embedded preview and lock-screen acceptance remain. Initial smoke failed local variable collision, fixed 73aa128. No score increase pending CI. U15 exact 1088543 integration PASS both Windows VMs: real isolated HKCU select/restore, repeated select, original absence and external conflict; same production lock policy core with typed values/ownership and original absence; actual configure, embedded preview and fullscreen window handles/bounds. U14 installer and audit blocked by missing additive settings inventory, corrected 5b8dfa1. Exact installed SCR/reinstall/uninstall gate pending; actual Windows lock-screen rendering and UAC behavior not certified.",
             "ownership_boundary": "No new screensaver engine."
           },
           {
@@ -2713,6 +2712,23 @@
             "initial_failure": 46859008266,
             "initial_failure_reason": "CS0136 desktop fixture local name conflict, corrected 73aa128",
             "status": "new G01/G15/G07 code pending exact validation"
+          },
+          "u15": {
+            "certified_sha": "108854372339e95a578642a8ce1891d5b9c7a27a",
+            "certified_run": 46861560909,
+            "experience_jobs": [
+              143391973223,
+              143391973841
+            ],
+            "assertions_per_vm": 508,
+            "source_sha": "6d6cd925f7489bf3cb83738b6f71306a0a33c9d3",
+            "runs": [
+              46864596421,
+              46864645213,
+              46864645244,
+              46864645250
+            ],
+            "status": "latest four matrices in progress; G01/G07/G15 not closed"
           }
         },
         "seasonal_branding": {
