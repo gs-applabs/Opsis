@@ -18,13 +18,11 @@ public sealed partial class MainWindow
         var theme = ThemeManager.Current;
         var settings = AppSettings.Peek();
         _windowBaseColors = theme;
-        _windowPalette = SystemInformation.HighContrast || settings.ThemeMode == "Contrast" ? null :
-            settings.ThemeMode == "SignatureGlass" ? ColorsFromTheme(theme) : WindowSkinColors.Default(_windowSkin, theme.IsDark);
+        // Skins own layout, not a second independent color palette.
+        _windowPalette = SystemInformation.HighContrast || OpsisThemeCatalog.IsContrast(settings.ThemeMode) ? null : ColorsFromTheme(theme);
         if (_windowPalette is { } colors)
         {
-            if (theme.IsDark && settings.ThemeMode is "Dark" or "Follow")
-                colors = colors.ShiftSurfaces(Math.Clamp((theme.Background.R - 18) / 2, -8, 16));
-            if (settings.FollowWindowsAccent) colors = colors with { Accent = theme.AccentCyan };
+            // ThemeManager already resolved intensity and accent; do not apply them twice.
             _windowPalette = colors;
         }
         OpsisUiTokens.Skin = _windowPalette;

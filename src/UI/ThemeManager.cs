@@ -174,7 +174,7 @@ namespace MotionDesk.UI
         private static UiPalette Resolve(string mode)
         {
             var settings = AppSettings.Load();
-            var p = UiPalette.Named(mode) ?? GearWinThemes.Resolve(mode) ?? mode switch
+            var p = UiPalette.Named(mode) ?? OpsisThemeCatalog.Resolve(mode) ?? GearWinThemes.Resolve(mode) ?? mode switch
             {
                 "Light" => UiPalette.Light(),
                 "Dark" => UiPalette.Dark(settings.DarkIntensity),
@@ -243,6 +243,8 @@ namespace MotionDesk.UI
 
         public static void SetMode(string mode)
         {
+            if (mode != "Follow" && OpsisThemeCatalog.Find(mode) == null)
+                throw new ArgumentException("Unknown application theme.", nameof(mode));
             var settings = AppSettings.Load();
             settings.ThemeMode = mode;
             settings.Save();

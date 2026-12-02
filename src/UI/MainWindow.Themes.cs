@@ -12,38 +12,90 @@ namespace MotionDesk.UI
     // Theme page: the palettes imported from GearWin (colours only), each as a dark and a light preview that applies live when clicked.
     public sealed partial class MainWindow
     {
-        private sealed class PaletteStrip : Control
+        // Same split dark/light thumbnail and accent dot as GearWin's picker.
+        private sealed class ThemeChoice : Control
         {
-            private readonly UiPalette _p; private readonly bool _selected;
-            public PaletteStrip(UiPalette p, bool selected, string tip, Action onClick)
+            private readonly OpsisThemeCatalog.Theme _theme;
+            private readonly bool _selected;
+            public ThemeChoice(OpsisThemeCatalog.Theme theme, bool selected, Action onClick)
             {
-                _p = p; _selected = selected; Size = new Size(190, 34); Cursor = Cursors.Hand; Margin = new Padding(0, 2, 12, 2);
-                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-                var tooltip = new ToolTip();
-                tooltip.SetToolTip(this, tip);
-                Disposed += (_, _) => tooltip.Dispose();
-                SetStyle(ControlStyles.Selectable, true);
-                TabStop = true;
+                _theme = theme; _selected = selected;
+                Size = new Size(280, 38); Cursor = Cursors.Hand; Margin = new Padding(3);
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                    ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+                TabStop = true; AccessibleName = theme.Name; AccessibleRole = AccessibleRole.PushButton;
                 Click += (_, _) => onClick();
-                KeyDown += (_, e) =>
-                {
-                    if (e.KeyCode is not (Keys.Enter or Keys.Space)) return;
-                    e.SuppressKeyPress = true;
-                    onClick();
-                };
-                GotFocus += (_, _) => Invalidate();
-                LostFocus += (_, _) => Invalidate();
-                AccessibleName = tip; AccessibleRole = AccessibleRole.PushButton;
+                KeyDown += (_, e) => { if (e.KeyCode is Keys.Enter or Keys.Space) { e.SuppressKeyPress = true; onClick(); } };
+                GotFocus += (_, _) => Invalidate(); LostFocus += (_, _) => Invalidate();
+                MouseEnter += (_, _) => Invalidate(); MouseLeave += (_, _) => Invalidate();
             }
             protected override void OnPaint(PaintEventArgs e)
             {
-                var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                var r = new Rectangle(1, 1, Width - 3, Height - 3);
-                using (var path = UiTheme.RoundedPath(r, 8)) { using var bg = new SolidBrush(_p.Background); g.FillPath(bg, path); using var pen = new Pen(_selected || Focused ? _p.AccentCyan : _p.Border, _selected || Focused ? 2.5f : 1f); g.DrawPath(pen, path); }
-                var chips = new[] { _p.Sidebar, _p.Surface, _p.SurfaceHover, _p.AccentCyan, _p.TextPrimary };
-                int x = 10, w = (Width - 20 - 4 * 6) / 5;
-                foreach (var c in chips) { using var b = new SolidBrush(c); g.FillRectangle(b, x, 9, w, Height - 20); using var bp = new Pen(Color.FromArgb(90, _p.TextSecondary)); g.DrawRectangle(bp, x, 9, w, Height - 20); x += w + 6; }
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var r = new Rectangle(1,1,Width-3,Height-3);
+                using var path = UiTheme.RoundedPath(r,7);
+                using var bg = new SolidBrush(ClientRectangle.Contains(PointToClient(MousePosition)) ? UiTheme.SurfaceHover : UiTheme.Surface);
+                g.FillPath(bg,path);
+                using var outline = new Pen(_selected || Focused ? UiTheme.AccentCyan : UiTheme.Border, _selected || Focused ? 2 : 1);
+                g.DrawPath(outline,path);
+                var swatch = new Rectangle(12,(Height-18)/2,32,18);
+                using var swatchPath = UiTheme.RoundedPath(swatch,4);
+                var state = g.Save(); g.SetClip(swatchPath);
+                using var dark = new SolidBrush(_theme.Dark().Background);
+                using var light = new SolidBrush(_theme.Light().Background);
+                g.FillRectangle(dark,swatch.X,swatch.Y,16,18);
+                g.FillRectangle(light,swatch.X+16,swatch.Y,16,18);
+                g.Restore(state); g.DrawPath(outline,swatchPath);
+                using var dot = new SolidBrush(_theme.Dark().AccentCyan);
+                g.FillEllipse(dot,swatch.X+12,swatch.Y+5,8,8);
+                TextRenderer.DrawText(g,_theme.Name,UiTheme.FontBody,new Rectangle(54,0,Math.Max(1,Width-65),Height),
+                    UiTheme.TextPrimary,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
             }
+        }
+
+        private void BuildUnifiedThemeChoices(Control card)
+        {
+            var current = AppSettings.Peek().ThemeMode;
+            AddText(card, StudioText("Choose a theme; the dark/light switch keeps the selected theme family.",
+                "Επίλεξε θέμα. Η εναλλαγή σκοτεινού/φωτεινού διατηρεί το ίδιο θέμα."));
+            var grid = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 590, Margin = new Padding(0,4,0,10) };
+            foreach (var t in OpsisThemeCatalog.All)
+            {
+                var choice = t;
+                grid.Controls.Add(new ThemeChoice(choice, choice.Matches(current),
+                    () => ThemeManager.SetMode(choice.Mode(ThemeManager.Current.IsDark))));
+            }
+            card.Controls.Add(grid);
+        }
+
+        private void ShowHeaderThemePicker(Control anchor)
+        {
+            var menu = new ContextMenuStrip { ShowImageMargin = true, Font = UiTheme.FontBody,
+                BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
+            var current = AppSettings.Peek().ThemeMode;
+            var follow = new ToolStripMenuItem(LocalizationManager.T("Settings.ThemeFollow")) { Checked = current == "Follow" };
+            follow.Click += (_,_) => ThemeManager.SetMode("Follow");
+            menu.Items.Add(follow); menu.Items.Add(new ToolStripSeparator());
+            foreach (var t in OpsisThemeCatalog.All)
+            {
+                var choice = t;
+                var icon = new Bitmap(28,16);
+                using (var graphics = Graphics.FromImage(icon))
+                {
+                    using var dark = new SolidBrush(choice.Dark().Background);
+                    using var light = new SolidBrush(choice.Light().Background);
+                    using var accent = new SolidBrush(choice.Dark().AccentCyan);
+                    graphics.FillRectangle(dark,0,0,14,16); graphics.FillRectangle(light,14,0,14,16);
+                    graphics.FillEllipse(accent,10,4,8,8);
+                }
+                var item = new ToolStripMenuItem(choice.Name, icon) { Checked = choice.Matches(current) };
+                item.Click += (_,_) => ThemeManager.SetMode(choice.Mode(ThemeManager.Current.IsDark));
+                menu.Items.Add(item);
+                menu.Disposed += (_,_) => icon.Dispose();
+            }
+            menu.Closed += (_,_) => menu.Dispose();
+            menu.Show(anchor,new Point(0,anchor.Height));
         }
 
         // Roadmap #81/#82: visual inspection without changing the real palette.
@@ -177,11 +229,9 @@ namespace MotionDesk.UI
             dialog.ShowDialog(this);
         }
 
-        private void BuildGearThemeCards(Control panel)
+        private void BuildThemeDiagnostics(Control panel)
         {
-            var current = AppSettings.Load().ThemeMode;
-            var card = AddCardSection(panel, Lx("Παλέτες GearWin (σκούρο και φωτεινό)", "GearWin palettes (dark and light)"));
-            AddText(card, Lx("Μόνο χρώματα: χωρίς κινούμενο φόντο. Κάνε κλικ σε σκούρο ή φωτεινό δείγμα για άμεση εφαρμογή.", "Colours only: no animated background. Click a dark or light sample to apply it at once."));
+            var card = AddCardSection(panel, StudioText("Theme tools and previews", "Εργαλεία και προεπισκοπήσεις θεμάτων"));
             var rtlPreview = new Button
             {
                 Text = Lx("Preview Arabic right-to-left layout…", "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…"),
@@ -270,17 +320,7 @@ namespace MotionDesk.UI
             };
             card.Controls.Add(materialEditor);
 #endif
-            foreach (var t in GearWinThemes.All)
-            {
-                var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 2) };
-                row.Controls.Add(new Label { Text = t.Name, AutoSize = false, Width = 230, Height = 34, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody });
-                foreach (var dark in new[] { true, false })
-                {
-                    var mode = GearWinThemes.Mode(t.Name, dark); var name = t.Name + " - " + (dark ? Lx("σκούρο", "dark") : Lx("φωτεινό", "light"));
-                    row.Controls.Add(new PaletteStrip(dark ? t.Dark() : t.Light(), current == mode, name, () => ThemeManager.SetMode(mode)));
-                }
-                card.Controls.Add(row);
-            }
+
         }
     }
 }

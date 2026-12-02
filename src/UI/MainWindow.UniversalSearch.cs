@@ -6,6 +6,7 @@ namespace MotionDesk.UI;
 public sealed partial class MainWindow
 {
     private HoverButton? _headerThemeToggle;
+    private HoverButton? _headerThemePicker;
     private TextBox? _universalSearch;
     private UniversalSearchField? _universalSearchField;
     private ListBox? _universalSearchResults;
@@ -38,7 +39,16 @@ public sealed partial class MainWindow
             ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
             HoverBackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand
         };
-        themeToggle.Click += (_, _) => ThemeManager.SetMode(ThemeManager.Current.IsDark ? "Light" : "Dark");
+        themeToggle.Click += (_, _) => ThemeManager.SetMode(OpsisThemeCatalog.Toggle(AppSettings.Peek().ThemeMode, ThemeManager.Current.IsDark));
+        var themePicker = _headerThemePicker = new HoverButton(keyboard: true)
+        {
+            Name = "header-theme-picker", Width = 40, Height = 34, Text = "◐",
+            AccessibleName = StudioText("Choose application theme", "Επιλογή θέματος εφαρμογής"),
+            ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
+            HoverBackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand
+        };
+        themePicker.Click += (_, _) => ShowHeaderThemePicker(themePicker);
+        wrap.Controls.Add(themePicker);
         wrap.Controls.Add(field);
         wrap.Controls.Add(themeToggle);
         _header.Controls.Add(wrap);
@@ -52,8 +62,10 @@ public sealed partial class MainWindow
             int toggleWidth = Math.Max(40, (int)Math.Round(40d * field.DeviceDpi / 96));
             themeToggle.SetBounds(Math.Max(inset, wrap.ClientSize.Width - inset - toggleWidth),
                 Math.Max(0, (wrap.ClientSize.Height - height) / 2), toggleWidth, height);
+            themePicker.SetBounds(Math.Max(inset, themeToggle.Left - inset - toggleWidth),
+                themeToggle.Top, toggleWidth, height);
             field.SetBounds(inset, Math.Max(0, (wrap.ClientSize.Height - height) / 2),
-                Math.Max(1, themeToggle.Left - 2 * inset), height);
+                Math.Max(1, themePicker.Left - 2 * inset), height);
             if (_universalSearchResults is { Visible: true } list) PositionSearchResults(list);
         }
         ArrangeField();
@@ -106,6 +118,12 @@ public sealed partial class MainWindow
             toggle.ForeColor = palette.Text;
             toggle.HoverBackColor = UiTheme.SurfaceHover;
             toggle.Invalidate();
+        }
+        if (_headerThemePicker is { IsDisposed: false } picker)
+        {
+            picker.AccessibleName = StudioText("Choose application theme", "Επιλογή θέματος εφαρμογής");
+            picker.BackColor = palette.Surface; picker.ForeColor = palette.Text;
+            picker.HoverBackColor = UiTheme.SurfaceHover; picker.Invalidate();
         }
         if (_universalSearchResults is { } results)
         {

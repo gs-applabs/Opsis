@@ -2917,6 +2917,21 @@ try
     Check(dueCount > 0 && dueCount < 10_000, "ten thousand in-memory automation evaluations stable");
 
 
+    var themeFamilies = MotionDesk.UI.OpsisThemeCatalog.All;
+    Check(themeFamilies.Count == 27 && themeFamilies.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() == themeFamilies.Count,
+        "unified theme catalog includes seven OPSIS and twenty existing theme families");
+    foreach (var family in themeFamilies)
+    {
+        Check(family.Dark().IsDark && !family.Light().IsDark &&
+            MotionDesk.UI.OpsisThemeCatalog.Find(family.DarkMode) == family &&
+            MotionDesk.UI.OpsisThemeCatalog.Toggle(family.DarkMode,true) == family.LightMode &&
+            MotionDesk.UI.OpsisThemeCatalog.Toggle(family.LightMode,false) == family.DarkMode,
+            "theme family toggle and saved identifier: " + family.Name);
+    }
+    Check(OpsisScreensaverHost.HasScreenSaverCommand(new[] { "/p:0" }) &&
+        !OpsisScreensaverHost.HasScreenSaverCommand(new[] { "--containers-only" }),
+        "reserved SCR commands cannot enter desktop startup");
+
     // Create real Win32 form handles from an STA Windows thread. This confirms
     // the native visual editor and runtime widget are constructible without
     // opening modal dialogs or relying on a developer desktop session.

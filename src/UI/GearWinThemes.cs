@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 
 namespace MotionDesk.UI
 {
@@ -49,4 +50,73 @@ namespace MotionDesk.UI
             return null;
         }
     }
+
+    // One UI catalog; existing saved mode strings are deliberately retained.
+    // The historical GearWinThemes table is data only, not a second selector.
+    internal static class OpsisThemeCatalog
+    {
+        internal sealed record Theme(string Name, string DarkMode, string LightMode, Func<UiPalette> Dark, Func<UiPalette> Light)
+        {
+            internal string Mode(bool dark) => dark ? DarkMode : LightMode;
+            internal bool Matches(string mode) => mode == DarkMode || mode == LightMode;
+        }
+
+        private static Color Mix(Color a, Color b, double amount) => Color.FromArgb(
+            (int)Math.Round(a.R + (b.R - a.R) * amount),
+            (int)Math.Round(a.G + (b.G - a.G) * amount),
+            (int)Math.Round(a.B + (b.B - a.B) * amount));
+
+        // Native named themes previously had only one variant. Keep their
+        // original palette unchanged and derive a coordinated opposite mode.
+        private static UiPalette Opposite(string name)
+        {
+            var original = UiPalette.Named(name)!;
+            var target = original.IsDark ? UiPalette.Light() : UiPalette.Dark();
+            if (name == "Contrast")
+            {
+                target.Background = target.Sidebar = Color.White;
+                target.Surface = Color.FromArgb(245,245,245);
+                target.SurfaceHover = Color.FromArgb(220,220,220);
+                target.TextPrimary = target.TextSecondary = target.TextMuted = Color.Black;
+                target.Border = Color.Black;
+                target.AccentCyan = Color.FromArgb(0,75,155);
+                target.AccentBlue = Color.FromArgb(0,55,120);
+                return target;
+            }
+            target.Background = Mix(target.Background, original.AccentCyan, .07);
+            target.Sidebar = Mix(target.Sidebar, original.AccentCyan, .05);
+            target.Surface = Mix(target.Surface, original.AccentCyan, .10);
+            target.SurfaceHover = Mix(target.SurfaceHover, original.AccentCyan, .15);
+            target.Border = Mix(target.Border, original.AccentCyan, .25);
+            target.AccentCyan = Mix(original.AccentCyan, target.IsDark ? Color.White : Color.Black, .26);
+            target.AccentBlue = Mix(original.AccentBlue, target.IsDark ? Color.White : Color.Black, .20);
+            return target;
+        }
+
+        private static Theme Native(string id, string label)
+        {
+            bool dark = UiPalette.Named(id)!.IsDark;
+            string opposite = "opsis-theme:" + id + ":" + (dark ? "light" : "dark");
+            return dark
+                ? new(label, id, opposite, () => UiPalette.Named(id)!, () => Opposite(id))
+                : new(label, opposite, id, () => Opposite(id), () => UiPalette.Named(id)!);
+        }
+
+        internal static readonly IReadOnlyList<Theme> All = new Theme[]
+        {
+            new("OPSIS", "Dark", "Light", () => UiPalette.Dark(), UiPalette.Light),
+            Native("Teal", "Opsis Teal"), Native("Midnight", "Midnight"), Native("Forest", "Forest"),
+            Native("Dawn", "Dawn"), Native("Contrast", "High contrast"), Native("SignatureGlass", "Signature Glass")
+        }.Concat(GearWinThemes.All.Select(t => new Theme(t.Name, GearWinThemes.Mode(t.Name,true),
+            GearWinThemes.Mode(t.Name,false), t.Dark, t.Light))).ToArray();
+
+        internal static Theme? Find(string mode) => All.FirstOrDefault(t => t.Matches(mode));
+        internal static UiPalette? Resolve(string mode) => mode.StartsWith("opsis-theme:", StringComparison.Ordinal)
+            ? Find(mode) is { } theme ? (mode == theme.DarkMode ? theme.Dark() : theme.Light()) : null
+            : null;
+        internal static string Toggle(string mode, bool currentDark) =>
+            Find(mode)?.Mode(!currentDark) ?? (currentDark ? "Light" : "Dark");
+        internal static bool IsContrast(string mode) => Find(mode)?.DarkMode == "Contrast";
+    }
+
 }

@@ -4154,10 +4154,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             _currentPageKey = "Theme";
             var panel = CreatePagePanel();
             var card = AddCardSection(panel, OpsisStrings.T("ui.theme.title"));
-            string[] modes = { "Follow", "Light", "Dark", "Teal", "Midnight", "Forest", "Dawn", "Contrast", "SignatureGlass" };
-            string[] labels = { LocalizationManager.T("Settings.ThemeFollow"), LocalizationManager.T("Settings.ThemeLight"), LocalizationManager.T("Settings.ThemeDark"), "Opsis teal", "Midnight", "Forest", "Dawn", "High contrast", "Signature Glass" };
-            int idx = Array.IndexOf(modes, AppSettings.Load().ThemeMode); if (idx < 0) idx = 0;
-            FxCombo(card, LocalizationManager.T("Settings.Theme"), labels, labels[idx], v => ThemeManager.SetMode(modes[Math.Max(0, Array.IndexOf(labels, v))]));
+            var selected = AppSettings.Peek().ThemeMode;
+            AddText(card, StudioText("Current theme: ", "Τρέχον θέμα: ") +
+                (OpsisThemeCatalog.Find(selected)?.Name ?? LocalizationManager.T("Settings.ThemeFollow")));
+            AddButton(card, LocalizationManager.T("Settings.ThemeFollow"), (_, _) => ThemeManager.SetMode("Follow"));
+            BuildUnifiedThemeChoices(card);
             AddText(card, StudioText("Apply a coordinated glass appearance to desktop widgets, DeskStrip and containers. Individual material settings remain available in their respective pages.",
                 "Εφάρμοσε ενιαία εμφάνιση glass σε widgets, DeskStrip και containers. Οι επιμέρους ρυθμίσεις υλικών παραμένουν στις αντίστοιχες καρτέλες."));
             var signature = AddButton(card, StudioText("Apply Signature Glass to desktop", "Signature Glass στην επιφάνεια"), (_, _) =>
@@ -4170,7 +4171,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             signature.AccessibleDescription = StudioText("Changes the shared desktop material settings after confirmation.",
                 "Αλλάζει τις κοινές ρυθμίσεις υλικών της επιφάνειας εργασίας μετά από επιβεβαίωση.");
             AddSkinSelector(card, this);
-            BuildGearThemeCards(panel);
+            BuildThemeDiagnostics(panel);
             _pageTitle.Text = OpsisStrings.T("ui.theme.title");
             Flicker.BatchRedraw(_content, () => SetPageCore(panel));
         }
