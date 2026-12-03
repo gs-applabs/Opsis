@@ -438,6 +438,19 @@ namespace MotionDesk.Services
                     host.RestorePendingRecovery(preview) == 1 &&
                     host.Containers().Single().Appearance.IconSize == 72 &&
                     host.Containers().Single().Items.Count == 1 && File.Exists(recovery));
+                // G22: exercise the existing live owner and durable document.
+                for (int cycle = 1; cycle <= 100; cycle++)
+                {
+                    int size = cycle % 2 == 0 ? 48 : 64;
+                    host.Apply(id, k => { k.Appearance.IconSize = size; return true; });
+                    host.Flush();
+                    Pump(20);
+                    var saved = new Opsis.Containers.ContainersStore(file).Load().Containers.Single();
+                    if (host.Windows.Count != 1 || host.Windows.Single().Model.Appearance.IconSize != size ||
+                        saved.Appearance.IconSize != size || saved.Id != id || saved.Items.Count != 1)
+                        throw new InvalidOperationException("G22 container edit/readback failed at cycle " + cycle);
+                }
+                Live("G22 100 native container edit and durable readback cycles", true);
                 bool deleted = host.Delete(id);
                 Live("deleting the container closes its window and settings", deleted && host.Windows.Count == 0 &&
                     settingsForm.IsDisposed && new Opsis.Containers.ContainersStore(file).Load().Containers.Count == 0);
