@@ -136,6 +136,7 @@ namespace MotionDesk.Services
             System.Threading.Interlocked.CompareExchange(ref _admissionBusy, 1, 0) == 0;
         private void LeaveAdmission() => System.Threading.Volatile.Write(ref _admissionBusy, 0);
         internal bool IsShutdown => _shutdownRequested;
+        internal bool DiscoveryStarted => _started;
 
         // A noncollectible load can have executed constructors before failing.
         // Never repeat an attempted package within the same process.
@@ -1091,12 +1092,12 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || PackageExcluded(folder)) return;
             var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
-            _ = PluginCapabilityManifest.Read(folder);
+            var capabilities = PluginCapabilityManifest.Read(folder);
             if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
             if (worker != null)
             {
                 var hash = PluginTrust.HashFolder(folder);
-                if (!TrustStore.IsApproved(Path.GetFileName(folder),hash,PluginCapabilityManifest.Read(folder)))
+                if (!TrustStore.IsApproved(Path.GetFileName(folder),hash,capabilities))
                     throw new InvalidOperationException("SDK2 worker requires explicit hash-bound approval.");
                 if (Snap().Any(p=>SamePluginId(p.Plugin.Id,worker.Id)))
                     throw new InvalidOperationException("SDK2 worker identity is already owned.");

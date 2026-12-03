@@ -592,6 +592,9 @@ namespace MotionDesk.Widgets
                         containersOnly = _containersOnly,
                         nativeHost = _nativeContainers != null && MotionDesk.Containers.ContainerHost.Current == _nativeContainers,
                         allowedMask = (int)RuntimeSessionPolicy.Allowed,
+                        pluginsDeferred = _pluginsDeferredAtStartup,
+                        pluginDiscoveryStarted = !_containersOnly && PluginHost.Instance.DiscoveryStarted,
+                        pluginApprovalActive = _pluginApprovalTimer?.Enabled == true,
                         minimalOwnersAbsent = _mainWindow == null && _optionalHotkeys == null &&
                             _controlPipe == null && _dockRestorer == null && _alertTimer == null &&
                             _taskbarWatcher == null && _pluginApprovalTimer == null && !_experienceTimer.Enabled

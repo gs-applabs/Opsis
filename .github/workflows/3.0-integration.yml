@@ -165,11 +165,12 @@ jobs:
             $reduced = $pass -eq 3
             $nativeOnly = $pass -eq 4
             if ($pass -eq 1) {
-              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; UsageAlertsEnabled=$true; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
+              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$true; DeferPluginsUntilRequested=$true; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; UsageAlertsEnabled=$true; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
                 ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
             } elseif ($pass -ge 3) {
               $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
               $saved.ReducedStartup = $reduced
+              $saved.DeferPluginsUntilRequested = !$reduced
               $saved.ContainersOnlyStartup = $nativeOnly
               $saved.UseNativeContainers = $nativeOnly
               $saved | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $settings -Encoding utf8
@@ -181,6 +182,7 @@ jobs:
             $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
             $names = @($result.names)
             if ($result.containersOnly -ne $nativeOnly) { throw "Wrong native-only startup state: $pass" }
+            if ($result.pluginDiscoveryStarted -or $result.pluginApprovalActive -or ($result.pluginsDeferred -ne !$nativeOnly)) { throw "Plugin discovery/approval was not deferred: $pass" }
             if ($reduced -or $nativeOnly) {
               if ($names.Count -ne 0 -or $result.allowedMask -ne 0) { throw "Restricted startup admitted optional widgets/services: $pass" }
               if ($nativeOnly -and (!$result.nativeHost -or !$result.minimalOwnersAbsent)) { throw 'Native-only mode lacks its host or admitted optional owners' }
@@ -194,7 +196,7 @@ jobs:
             foreach ($expected in @('Startup Clock','Startup Text','Startup Image','Startup Shape','Startup Histogram')) {
               if (!$saved.StartupCustomWidgets.Contains($expected)) { throw "Saved widget preference lost: $expected" }
             }
-            if ($saved.ReducedStartup -ne $reduced -or $saved.ContainersOnlyStartup -ne $nativeOnly -or $saved.UseNativeContainers -ne $nativeOnly -or $saved.ThemeMode -ne 'Dark' -or !$saved.UsageAlertsEnabled) { throw 'Startup transition changed saved mode, theme or alerts' }
+            if ($saved.ReducedStartup -ne $reduced -or $saved.ContainersOnlyStartup -ne $nativeOnly -or $saved.UseNativeContainers -ne $nativeOnly -or $saved.ThemeMode -ne 'Dark' -or !$saved.UsageAlertsEnabled -or !$saved.PluginsEnabled -or ($saved.DeferPluginsUntilRequested -ne !$reduced)) { throw 'Startup transition changed saved mode, theme, alerts or plugin preferences' }
             if ((Get-Content -LiteralPath (Join-Path $env:OPSIS_APPDATA 'startup_counter.txt') -Raw).Trim() -ne '0') { throw "Startup transition did not exit cleanly: $pass" }
             Write-Host "PASS actual saved widget startup and clean exit: $pass reduced=$reduced nativeOnly=$nativeOnly mask=$($result.allowedMask) names=$($names -join '|')"
           }
