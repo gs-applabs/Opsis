@@ -690,6 +690,16 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, false),
+        "G03 DeskFlip permits explicitly unrestricted snapshots");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 1, false) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x11, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x80, false),
+        "G03 DeskFlip refuses protected or unknown nonzero affinity");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, false),
+        "G03 DeskFlip uses title-only fallback for unknown layered affinity");
     Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
         !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
         WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
