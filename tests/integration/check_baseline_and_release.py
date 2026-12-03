@@ -5,6 +5,7 @@ Compares all 205 source-verified public auto-property keys of release 2.8.0.2510
 with the current source. Does not modify files, registry, Windows or SSD config.
 """
 from __future__ import annotations
+import hashlib
 import json
 import os
 import pathlib
@@ -47,7 +48,28 @@ def current_keys(baseline: dict) -> dict[str, dict]:
                 }
     return all_keys
 
+def check_intro_master() -> None:
+    """Verify approved source bytes even when a previous build output exists."""
+    intro = ROOT / "tools/intro"
+    expected = "398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6"
+    manifest = load(intro / "variants.json")
+    if manifest.get("approved_master_sha256") != expected:
+        raise ValueError("Approved intro manifest SHA-256 mismatch")
+    digest = hashlib.sha256()
+    for i in range(10):
+        path = intro / "master" / f"intro.{i:03}.part"
+        size = 316840 if i == 9 else 375000
+        with path.open("rb") as stream:
+            data = stream.read(size + 1)
+        if len(data) != size:
+            raise ValueError(f"Incorrect approved intro part size: {path.name}")
+        digest.update(data)
+    if digest.hexdigest() != expected:
+        raise ValueError("Approved intro source SHA-256 mismatch")
+    print("PASS G21 U78 approved intro ten source parts match immutable WebM SHA-256")
+
 def check() -> None:
+    check_intro_master()
     baseline, delta, readiness = load(BASE), load(DELTA), load(GATES)
     if baseline["baseline"] != "2.8.0.2510" or readiness["targetVersion"] != "3.0.0.3600":
         raise ValueError("Baseline or target version identity mismatch")
