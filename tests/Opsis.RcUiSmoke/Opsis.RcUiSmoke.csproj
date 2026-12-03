@@ -7,5 +7,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../Opsis.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Opsis.csproj" />
+    <Reference Include="Opsis.UI">
+      <HintPath>../../lib/Opsis.UI.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
 </Project>

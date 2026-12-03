@@ -52,6 +52,24 @@ try
             throw new Exception("Worker did not terminate in bounded time.");
         results.Add(new {mode,pid,hostPid=Environment.ProcessId,elapsedMs=clock.ElapsedMilliseconds,passed=true});
     }
+    // Read back kernel limits on a live independent worker, without stress allocation.
+    string limitsFolder=Path.Combine(root,"resource-limits"); Directory.CreateDirectory(limitsFolder);
+    File.Copy(fixture,Path.Combine(limitsFolder,"Opsis.WorkerFixturePlugin.dll"));
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(limitsFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(limitsFolder,"mode.txt"),"normal");
+    var limitsManifest=PluginCapabilityManifest.ReadWorker(limitsFolder)!;
+    using(var limitedWorker=new IsolatedPluginWorker(limitsFolder,limitsManifest,PluginTrust.HashFolder(limitsFolder),exe))
+    {
+        limitedWorker.Start();
+        int pid=limitedWorker.WorkerPid;
+        var limits=limitedWorker.ReadJobLimits();
+        if(pid==0 || (limits.Flags & 0x2108)!=0x2108 || limits.ProcessCount!=1 ||
+            limits.CommitBytes!=IsolatedPluginWorker.MaximumCommittedBytes)
+            throw new Exception("Worker Job Object resource limits not enforced in configuration.");
+        await limitedWorker.CommandAsync(5);
+        limitedWorker.Stop();
+        results.Add(new {mode="resource-limits",pid,commitBytes=limits.CommitBytes,activeProcessLimit=limits.ProcessCount,passed=true});
+    }
     // Parent process exits abruptly. Windows must close the worker Job Object.
     string abandon=Path.Combine(root,"abandon"); Directory.CreateDirectory(abandon);
     File.Copy(fixture,Path.Combine(abandon,"Opsis.WorkerFixturePlugin.dll"));

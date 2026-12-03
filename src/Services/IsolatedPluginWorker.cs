@@ -17,6 +17,24 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
     private readonly object _queueGate = new();
     private Task _commandTail = Task.CompletedTask;
     internal const int MaximumPendingCommands = 8;
+    // Headless candidate ceiling: committed virtual memory, not RAM or sandbox.
+    internal const ulong MaximumCommittedBytes = 1024UL * 1024 * 1024;
+    private const uint RequiredJobFlags = 0x2000 | 0x8 | 0x100;
+
+    internal (uint Flags, uint ProcessCount, ulong CommitBytes) ReadJobLimits()
+    {
+        _gate.Wait();
+        try { return ReadJobLimitsCore(); }
+        finally { _gate.Release(); }
+    }
+
+    private (uint Flags, uint ProcessCount, ulong CommitBytes) ReadJobLimitsCore()
+    {
+        if (_job == null || _job.IsInvalid ||
+            !QueryInformationJobObject(_job, 9, out var actual, (uint)Marshal.SizeOf<ExtendedLimits>(), out _))
+            throw new System.ComponentModel.Win32Exception();
+        return (actual.Basic.LimitFlags, actual.Basic.ActiveProcessLimit, actual.ProcessMemoryLimit.ToUInt64());
+    }
     private const int MaximumEventBytes = 4096;
     private const int MaximumFeedBytes = 64 * 1024;
     internal const int MaximumFeedItems = 32;
@@ -85,10 +103,15 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                 _job=CreateJobObject(IntPtr.Zero,null);
                 if (_job.IsInvalid) throw new System.ComponentModel.Win32Exception();
                 var limits=new ExtendedLimits();
-                limits.Basic.LimitFlags=0x2000 | 0x8; // kill on job close, one active process
+                limits.Basic.LimitFlags=RequiredJobFlags;
                 limits.Basic.ActiveProcessLimit=1;
+                limits.ProcessMemoryLimit=new UIntPtr(MaximumCommittedBytes);
                 if (!SetInformationJobObject(_job,9,ref limits,(uint)Marshal.SizeOf<ExtendedLimits>()))
                     throw new System.ComponentModel.Win32Exception();
+                var actual=ReadJobLimitsCore();
+                if ((actual.Flags & RequiredJobFlags)!=RequiredJobFlags || actual.ProcessCount!=1 ||
+                    actual.CommitBytes!=MaximumCommittedBytes)
+                    throw new IOException("SDK2 job resource limit readback failed.");
                 var start=new ProcessStartInfo(_exe) { UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=AppContext.BaseDirectory };
                 foreach(var arg in new[]{"--sdk2-worker",pipeName,_folder,_hash}) start.ArgumentList.Add(arg);
                 _process=Process.Start(start) ?? throw new IOException("Worker did not start.");
@@ -298,6 +321,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
             }
             // No plugin code runs before the parent confirms job attachment.
             var declaration=PluginCapabilityManifest.ReadWorker(folder) ?? throw new InvalidDataException("Missing SDK2 declaration.");
+            _ = PluginCapabilityManifest.Read(folder); // independently validate consent metadata
             if(!string.Equals(PluginTrust.HashFolder(folder),hash,StringComparison.OrdinalIgnoreCase)) return 3;
             var plugin=PluginHost.CreateWorkerEntrypoint(folder,declaration);
             plugin.Start();
@@ -369,6 +393,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
     [DllImport("kernel32.dll",SetLastError=true)]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetInformationJobObject(SafeFileHandle job,int info,ref ExtendedLimits limits,uint size);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(SafeFileHandle job,int info,out ExtendedLimits limits,uint size,out uint returned);
     [DllImport("kernel32.dll",SetLastError=true)]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool AssignProcessToJobObject(SafeFileHandle job,SafeProcessHandle process);
