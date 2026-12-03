@@ -91,7 +91,7 @@ public static class NativeStartPreferences
 
     internal static Dictionary<string,int?> ExtendBackup(Dictionary<string,int?> saved, IReadOnlyDictionary<string,int?> before, IEnumerable<string> requested)
     {
-        if (saved.Count < 3 || saved.Count > Options.Length || Options.Take(3).Any(x => !saved.ContainsKey(x.Id)) ||
+        if (saved.Count > Options.Length ||
             saved.Any(p => !Options.Any(x => x.Id == p.Key) || p.Value.HasValue && !IsValid(p.Key,p.Value.Value)))
             throw new InvalidDataException("Invalid Start backup values.");
         var result = new Dictionary<string,int?>(saved,StringComparer.Ordinal);
@@ -110,6 +110,7 @@ public static class NativeStartPreferences
             throw new InvalidDataException("Start backup unavailable or invalid.");
         var saved = JsonSerializer.Deserialize<Dictionary<string,int?>>(File.ReadAllText(BackupPath))
             ?? throw new InvalidDataException("Invalid Start backup.");
+        if (saved.Count == 0) throw new InvalidDataException("Empty Start backup.");
         return ExtendBackup(saved,saved,Array.Empty<string>());
     }
 
@@ -124,7 +125,8 @@ public static class NativeStartPreferences
                 throw new InvalidOperationException("Start preferences changed outside Opsis. Refresh first.");
             var changed = changes.Where(p=>before[p.Key]!=p.Value).ToDictionary(p=>p.Key,p=>(int?)p.Value,StringComparer.Ordinal);
             if (changed.Count == 0) return;
-            var saved = HasBackup ? LoadBackup() : Options.Take(3).ToDictionary(x=>x.Id,x=>before[x.Id],StringComparer.Ordinal);
+            // New backups own only explicitly modified preferences. Existing dictionary backups remain readable.
+            var saved = HasBackup ? LoadBackup() : new Dictionary<string,int?>(StringComparer.Ordinal);
             var extended = ExtendBackup(saved,before,changed.Keys);
             if (!HasBackup || extended.Count != saved.Count)
                 AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended));

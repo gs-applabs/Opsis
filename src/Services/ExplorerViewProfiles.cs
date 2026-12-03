@@ -34,6 +34,7 @@ namespace MotionDesk.Services
             public string Name { get; set; } = "";
             public bool Exists { get; set; }
             public int Value { get; set; }
+            public bool RestoreOnReset { get; set; } = true;
         }
 
         public static bool HasBackup => File.Exists(BackupPath);
@@ -70,31 +71,46 @@ namespace MotionDesk.Services
 
         private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes)
         {
-            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckRuntimeHold); }
+            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckWritable); }
             finally { NotifyExplorer(); }
         }
 
 
         public static void BackupIfMissing()
         {
-            lock (Gate) BackupCore();
+            lock (Gate) BackupCore(Entries.Select(x => x.Name), new Dictionary<string,int?>());
         }
 
-        private static void BackupCore()
+        internal static List<ValueSnapshot> ExtendBackup(IEnumerable<ValueSnapshot> saved, IEnumerable<string> changed, Func<string,int?> read)
         {
-            var values = HasBackup ? ReadBackup() : new List<ValueSnapshot>();
-            int originalCount = values.Count;
+            var result = saved.ToList();
+            var names = changed.ToHashSet(StringComparer.Ordinal);
+            if (names.Any(n => !Entries.Any(x => x.Name == n))) throw new ArgumentException("Unsupported Explorer preference.");
             foreach (var (path, name) in Entries)
             {
-                if (values.Exists(x => x.Path == path && x.Name == name)) continue;
-                var raw = ReadRaw(name);
-                values.Add(new ValueSnapshot { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
+                bool touched = names.Contains(name);
+                if (!touched && !Entries.Take(4).Any(x => x.Name == name)) continue;
+                int index = result.FindIndex(x => x.Path == path && x.Name == name);
+                if (index >= 0 && (result[index].RestoreOnReset || !touched)) continue;
+                var raw = read(name);
+                var value = new ValueSnapshot { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault(), RestoreOnReset = touched };
+                if (index < 0) result.Add(value);
+                else result[index] = value;
             }
-            if (values.Count == originalCount) return;
-            var folder = Path.GetDirectoryName(BackupPath)!;
-            Directory.CreateDirectory(folder);
-            AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
+            return result;
         }
+
+        private static void BackupCore(IEnumerable<string> changed, IReadOnlyDictionary<string,int?> before)
+        {
+            var values = HasBackup ? ReadBackup() : new List<ValueSnapshot>();
+            var extended = ExtendBackup(values, changed, name => before.TryGetValue(name,out var original) ? original : ReadRaw(name));
+            if (extended.SequenceEqual(values)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(BackupPath)!);
+            AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended, new JsonSerializerOptions { WriteIndented = true }));
+        }
+
+        public static Dictionary<string,int> ReadOptions() =>
+            Entries.ToDictionary(x => x.Name, x => ReadOption(x.Name), StringComparer.Ordinal);
 
         public static void ApplyProductivity()
         {
@@ -149,7 +165,7 @@ namespace MotionDesk.Services
 
         // Validate the entire selection before any write. Preserve exact prior
         // value presence, not the display default; one Shell notification per batch.
-        public static void ApplyOptions(IReadOnlyDictionary<string, int> options)
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string,int>? expected = null)
         {
             ArgumentNullException.ThrowIfNull(options);
             var requested = options.ToArray();
@@ -159,10 +175,12 @@ namespace MotionDesk.Services
             {
                 CheckWritable();
                 var before = requested.ToDictionary(x => x.Key, x => ReadRaw(x.Key), StringComparer.Ordinal);
+                if (expected != null && requested.Any(x => !expected.TryGetValue(x.Key,out var value) || (before[x.Key] ?? DefaultValue(x.Key)) != value))
+                    throw new InvalidOperationException("Explorer preferences changed outside Opsis. Refresh first.");
                 var changes = requested.Where(x => (before[x.Key] ?? DefaultValue(x.Key)) != x.Value)
                     .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
                 if (changes.Count == 0) return;
-                BackupCore();
+                BackupCore(changes.Keys, before);
                 ApplyVerified(before, changes);
             }
         }
@@ -179,6 +197,8 @@ namespace MotionDesk.Services
                     throw new InvalidDataException("Invalid Explorer backup item.");
             foreach (var (_, name) in Entries[..4])
                 if (!values.Exists(x => x.Name == name)) throw new InvalidDataException("Missing original Explorer backup item.");
+            if (!values.Any(x => x.RestoreOnReset) || values.Any(x => !x.RestoreOnReset && !Entries.Take(4).Any(k => k.Name == x.Name)))
+                throw new InvalidDataException("Invalid Explorer backup ownership.");
             return values;
         }
 
@@ -188,7 +208,7 @@ namespace MotionDesk.Services
             {
                 CheckWritable();
                 if (!HasBackup) throw new FileNotFoundException("No Explorer settings backup found.", BackupPath);
-                var changes = ReadBackup().ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
+                var changes = ReadBackup().Where(x => x.RestoreOnReset).ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
                 var before = changes.Keys.ToDictionary(name => name, ReadRaw, StringComparer.Ordinal);
                 ApplyVerified(before, changes);
             }

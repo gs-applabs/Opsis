@@ -190,6 +190,21 @@ try
             try { NativeStartPreferences.Apply(newStart,originalStart); }
             catch (InvalidOperationException) { stale = true; }
             Check(stale,"Actual native Start stale snapshot refused");
+            int externalLayout = originalStart["Start_Layout"]==1 ? 2 : 1;
+            using (var independentStart = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(advanced))
+            {
+                independentStart.SetValue("Start_Layout",externalLayout,Microsoft.Win32.RegistryValueKind.DWord);
+                try
+                {
+                    NativeStartPreferences.Restore();
+                    Check(ReadRaw(advanced,"Start_Layout")==externalLayout,"Actual native Start restore preserves unrelated layout edit");
+                }
+                finally
+                {
+                    if (originalStart["Start_Layout"] is int previousLayout) independentStart.SetValue("Start_Layout",previousLayout,Microsoft.Win32.RegistryValueKind.DWord);
+                    else independentStart.DeleteValue("Start_Layout",false);
+                }
+            }
         }
         finally { if (NativeStartPreferences.HasBackup) NativeStartPreferences.Restore(); }
         Check(ReadRaw(start,"ShowRecentList")==originalStart["ShowRecentList"] &&
@@ -320,8 +335,30 @@ try
     AppearancePresets.Delete("CI Smoke");
     Check(!AppearancePresets.List().Any(), "preset delete");
 
-    ExplorerViewProfiles.ApplyOption("HideFileExt", originalExtensions == 0 ? 1 : 0);
+    var observedExplorer = ExplorerViewProfiles.ReadOptions();
+    ExplorerViewProfiles.ApplyOptions(new Dictionary<string,int>{{"HideFileExt",originalExtensions == 0 ? 1 : 0}},observedExplorer);
     Check(ExplorerViewProfiles.ReadOption("HideFileExt") != originalExtensions, "Explorer individual option");
+    bool staleExplorer = false;
+    try { ExplorerViewProfiles.ApplyOptions(new Dictionary<string,int>{{"HideFileExt",originalExtensions}},observedExplorer); }
+    catch (InvalidOperationException) { staleExplorer = true; }
+    Check(staleExplorer,"Actual Explorer stale preference snapshot refused");
+    using (var independentExplorer = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"))
+    {
+        var oldStatus = independentExplorer.GetValue("ShowStatusBar");
+        var oldStatusKind = oldStatus==null ? Microsoft.Win32.RegistryValueKind.Unknown : independentExplorer.GetValueKind("ShowStatusBar");
+        int externalStatus = ExplorerViewProfiles.ReadOption("ShowStatusBar")==1 ? 0 : 1;
+        independentExplorer.SetValue("ShowStatusBar",externalStatus,Microsoft.Win32.RegistryValueKind.DWord);
+        try
+        {
+            ExplorerViewProfiles.Restore();
+            Check(ExplorerViewProfiles.ReadOption("ShowStatusBar")==externalStatus,"Actual Explorer restore preserves unrelated status bar edit");
+        }
+        finally
+        {
+            if (oldStatus==null) independentExplorer.DeleteValue("ShowStatusBar",false);
+            else independentExplorer.SetValue("ShowStatusBar",oldStatus,oldStatusKind);
+        }
+    }
     ExplorerViewProfiles.Restore();
     Check(ExplorerViewProfiles.ReadOption("HideFileExt") == originalExtensions, "Explorer restore");
     if (TaskbarViewProfiles.IsWindows11)

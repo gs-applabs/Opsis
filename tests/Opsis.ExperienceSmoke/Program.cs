@@ -1570,6 +1570,16 @@ try
         Check(extendedStartBackupFixture.Count==4 && extendedStartBackupFixture["ShowRecentList"]==null &&
             !extendedStartBackupFixture.ContainsKey("Start_TrackDocs") && oldStartBackupFixture.Count==3,
             "Old Start backup gains only the newly changed preference with exact absence");
+        var selectiveStart = NativeStartPreferences.ExtendBackup(new Dictionary<string,int?>(),newStartSnapshotFixture,new[]{"ShowRecentList"});
+        Check(selectiveStart.Count==1 && selectiveStart["ShowRecentList"]==null,"New Start backup excludes unrelated baseline preferences");
+        var selectiveExplorer = ExplorerViewProfiles.ExtendBackup(Array.Empty<ExplorerViewProfiles.ValueSnapshot>(),new[]{"ShowStatusBar"},_=>null);
+        Check(selectiveExplorer.Count==5 && selectiveExplorer.Single(x=>x.RestoreOnReset).Name=="ShowStatusBar","Explorer automatic backup owns only edited preference");
+        var promotedExplorer = ExplorerViewProfiles.ExtendBackup(selectiveExplorer,new[]{"HideFileExt"},_=>1);
+        Check(promotedExplorer.Count==5 && promotedExplorer.Single(x=>x.Name=="HideFileExt").RestoreOnReset &&
+            promotedExplorer.Single(x=>x.Name=="HideFileExt").Value==1 && !selectiveExplorer.Single(x=>x.Name=="HideFileExt").RestoreOnReset,
+            "Explorer first baseline edit captures current value");
+        Check(System.Text.Json.JsonSerializer.Deserialize<ExplorerViewProfiles.ValueSnapshot>("{\"Name\":\"HideFileExt\"}")?.RestoreOnReset==true,
+            "Legacy Explorer backup retains original restore semantics");
         newStartSnapshotFixture["ShowRecentList"]=1;
         Check(NativeStartPreferences.ExtendBackup(extendedStartBackupFixture,newStartSnapshotFixture,new[]{"ShowRecentList"})["ShowRecentList"]==null,
             "Start backup extension preserves original on repeated edit");

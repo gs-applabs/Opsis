@@ -18,6 +18,7 @@ public sealed class OpsisExplorerStudioForm : Form
     private readonly CheckBox _sync = new() { Text = "Sync provider notifications / Ειδοποιήσεις συγχρονισμού", AutoSize = true };
     private readonly CheckBox _handlers = new() { Text = "Preview handlers / Χειριστές προεπισκόπησης", AutoSize = true };
     private readonly ComboBox _home = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
+    private Dictionary<string,int>? _observed;
     private readonly Label _preview = new() { AutoSize = false, Height = 122, Dock = DockStyle.Bottom };
 
     public OpsisExplorerStudioForm()
@@ -250,12 +251,12 @@ public sealed class OpsisExplorerStudioForm : Form
                 return;
             }
             if (MessageBox.Show(this,
-                "Apply these seven HKCU Explorer preferences? A complete Opsis backup is saved first.",
+                "Apply edited Explorer preferences only? Original values of edited preferences are backed up first.",
                 "Opsis Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
-                OpsisRecoveryHub.Snapshot("Before Explorer Studio preference changes");
-                ExplorerViewProfiles.ApplyOptions(new Dictionary<string, int>
+                if (_observed == null) throw new InvalidOperationException("Refresh Explorer settings first.");
+                var requested = new Dictionary<string, int>
                 {
                     ["HideFileExt"] = _extensions.Checked ? 0 : 1,
                     ["Hidden"] = _hidden.Checked ? 1 : 2,
@@ -264,7 +265,12 @@ public sealed class OpsisExplorerStudioForm : Form
                     ["ShowStatusBar"] = _statusBar.Checked ? 1 : 0,
                     ["ShowSyncProviderNotifications"] = _sync.Checked ? 1 : 0,
                     ["ShowPreviewHandlers"] = _handlers.Checked ? 1 : 0
-                });
+                };
+                var changes = requested.Where(p => p.Value != _observed[p.Key]).ToDictionary(p => p.Key,p => p.Value,StringComparer.Ordinal);
+                if (changes.Count == 0) return;
+                OpsisRecoveryHub.Snapshot("Before Explorer Studio preference changes");
+                ExplorerViewProfiles.ApplyOptions(changes,_observed);
+                LoadValues();
                 MessageBox.Show(this, "Explorer settings applied. Some changes may appear in the next Explorer window.",
                     "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -453,13 +459,18 @@ public sealed class OpsisExplorerStudioForm : Form
     {
         try
         {
-            _extensions.Checked = ExplorerViewProfiles.ReadOption("HideFileExt") == 0;
-            _hidden.Checked = ExplorerViewProfiles.ReadOption("Hidden") == 1;
-            _compact.Checked = ExplorerViewProfiles.ReadOption("UseCompactMode") == 1;
-            _statusBar.Checked = ExplorerViewProfiles.ReadOption("ShowStatusBar") == 1;
-            _sync.Checked = ExplorerViewProfiles.ReadOption("ShowSyncProviderNotifications") == 1;
-            _handlers.Checked = ExplorerViewProfiles.ReadOption("ShowPreviewHandlers") == 1;
-            _home.SelectedIndex = ExplorerViewProfiles.ReadOption("LaunchTo") == 1 ? 0 : 1;
+            _observed = null;
+            var values = ExplorerViewProfiles.ReadOptions();
+            if (values.Any(p => !ExplorerViewProfiles.IsValid(p.Key,p.Value)))
+                throw new InvalidOperationException("Unsupported current Explorer setting. Review in Windows Folder Options.");
+            _extensions.Checked = values["HideFileExt"] == 0;
+            _hidden.Checked = values["Hidden"] == 1;
+            _compact.Checked = values["UseCompactMode"] == 1;
+            _statusBar.Checked = values["ShowStatusBar"] == 1;
+            _sync.Checked = values["ShowSyncProviderNotifications"] == 1;
+            _handlers.Checked = values["ShowPreviewHandlers"] == 1;
+            _home.SelectedIndex = values["LaunchTo"] == 1 ? 0 : 1;
+            _observed = values;
         }
         catch (Exception ex)
         {
