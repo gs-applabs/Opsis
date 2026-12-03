@@ -653,6 +653,17 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
         FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
         "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
+    string validFamilyMetadata = FamilyReleaseJson(familyUrl, "sha256:" + familyDigest);
+    Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
+        "Family rejects duplicate and case-variant release fields");
+    Check(FamilyInstallerService.Parse(installFamilyFixture,
+        validFamilyMetadata.Replace("\"name\":", "\"digest\":\"sha256:" + familyDigest + "\",\"name\":")) == null,
+        "Family rejects ambiguous nested asset digest metadata");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, "{invalid") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
+        "Family refuses malformed, nonobject and oversized release metadata");
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
