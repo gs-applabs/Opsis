@@ -50,7 +50,10 @@ public static class OpsisAutomationStudio
             if (!File.Exists(ConfigPath)) return new Configuration();
             if (new FileInfo(ConfigPath).Length > MaxConfigBytes)
                 throw new InvalidDataException("Automation file exceeds quota.");
-            using var document = JsonDocument.Parse(AtomicFile.ReadAllText(ConfigPath));
+            string json = AtomicFile.ReadAllText(ConfigPath);
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
+                throw new InvalidDataException("Automation file exceeds quota.");
+            using var document = JsonDocument.Parse(json);
             PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
             foreach (var field in document.RootElement.EnumerateObject())
                 if (field.Name.Equals("Rules", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
@@ -145,19 +148,19 @@ public static class OpsisAutomationStudio
                     FiredDates.Remove(key);
                 foreach (var rule in Plan(conf, now, startup))
                 {
-                if (rule.Trigger == "Startup" ? FiredStartup.Contains(rule.Id)
-                    : FiredDates.TryGetValue(rule.Id, out var date) && date == DateOnly.FromDateTime(now)) continue;
-                try
-                {
-                    ExecuteAction(rule);
-                    if (rule.Trigger == "Startup") FiredStartup.Add(rule.Id);
-                    else FiredDates[rule.Id] = DateOnly.FromDateTime(now);
-                    count++;
-                }
-                catch (Exception e)
-                {
-                    RotatingLogger.Write("Opsis automation " + rule.Id + ": " + e.Message);
-                }
+                    if (rule.Trigger == "Startup" ? FiredStartup.Contains(rule.Id)
+                        : FiredDates.TryGetValue(rule.Id, out var date) && date == DateOnly.FromDateTime(now)) continue;
+                    try
+                    {
+                        ExecuteAction(rule);
+                        if (rule.Trigger == "Startup") FiredStartup.Add(rule.Id);
+                        else FiredDates[rule.Id] = DateOnly.FromDateTime(now);
+                        count++;
+                    }
+                    catch (Exception e)
+                    {
+                        RotatingLogger.Write("Opsis automation " + rule.Id + ": " + e.Message);
+                    }
                 }
             }
             finally { _executing = false; }
