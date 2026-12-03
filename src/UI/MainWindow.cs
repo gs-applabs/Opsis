@@ -5193,6 +5193,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (info.Length > 256 * 1024) { _statusLabel.Text = Ld("Το αρχείο είναι πολύ μεγάλο για preset EQ.", "The file is too large to be an EQ preset."); return; }
                     var imported = AudioEqProfile.Import(File.ReadAllText(dlg.FileName), Path.GetFileNameWithoutExtension(dlg.FileName));
                     if (imported == null) { _statusLabel.Text = Ld("Δεν βρέθηκαν φίλτρα EQ σε αυτό το αρχείο.", "No EQ filters found in this file."); return; }
+                    if (imported.MediaSuiteImportIsPartial && MessageBox.Show(this,
+                        Ld("Το OPSIS εισάγει μόνο το EQ 10 ζωνών και τα μπάσα του πρώτου preset. Τα πρόσθετα εφέ του Media Suite 3.0.0 παραμένουν εκεί. Η εφαρμογή μέσω Equalizer APO επηρεάζει τον ήχο των Windows. Συνέχεια;",
+                           "OPSIS imports only the first preset's 10-band EQ and bass. Additional Media Suite 3.0.0 effects remain there. Applying through Equalizer APO affects Windows audio. Continue?"),
+                        "OPSIS Media Suite", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     current = imported; eq.Bands = current.Bands;
                     _statusLabel.Text = Ld($"Εισήχθη: {current.Name}" + (current.ExtraLines.Count > 0 ? $" (+{current.ExtraLines.Count} επιπλέον φίλτρα)" : ""), $"Imported: {current.Name}" + (current.ExtraLines.Count > 0 ? $" (+{current.ExtraLines.Count} extra filters)" : ""));
                     ApplyNow();
