@@ -14,6 +14,42 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
     private const int WM_PAINT = 0x000F, WM_NCPAINT = 0x0085;
     private static SecondaryWindowStyler? _instance;
     private static readonly ConditionalWeakTable<Control, object> Done = new();
+    private sealed class OwnedColors
+    {
+        public bool Back, Fore;
+        public Color? LastBack, LastFore;
+    }
+    private static readonly ConditionalWeakTable<Control, OwnedColors> Colors = new();
+    private static bool _restyleQueued;
+
+    private static bool DefaultBack(Color c) => c == SystemColors.Control || c == SystemColors.Window ||
+        c == SystemColors.ControlLight || c == SystemColors.ButtonFace || c == Color.Empty;
+    private static bool DefaultFore(Color c) => c == SystemColors.ControlText || c == SystemColors.WindowText;
+
+    private static void CaptureColors(Control c)
+    {
+        if (c.GetType().Namespace == "Opsis.UI") return;
+        Colors.GetValue(c, x => new OwnedColors { Back = DefaultBack(x.BackColor), Fore = DefaultFore(x.ForeColor) });
+        foreach (Control child in c.Controls) CaptureColors(child);
+    }
+
+    private static void ApplyBack(Control c, OwnedColors state, Color next)
+    {
+        if (!state.Back) return;
+        if (state.LastBack is Color last && c.BackColor.ToArgb() != last.ToArgb())
+        { state.Back = false; return; }
+        c.BackColor = next;
+        state.LastBack = c.BackColor;
+    }
+
+    private static void ApplyFore(Control c, OwnedColors state, Color next)
+    {
+        if (!state.Fore) return;
+        if (state.LastFore is Color last && c.ForeColor.ToArgb() != last.ToArgb())
+        { state.Fore = false; return; }
+        c.ForeColor = next;
+        state.LastFore = c.ForeColor;
+    }
 
     /// <summary>Installs the filter once for the UI thread.</summary>
     public static void Install()
@@ -22,7 +58,8 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         _instance = new SecondaryWindowStyler();
         Application.AddMessageFilter(_instance);
         // the skin / theme changed: windows that are open now follow it too
-        ThemeManager.Changed += () => { foreach (Form open in Application.OpenForms.Cast<Form>().ToList()) if (open.IsHandleCreated) open.BeginInvoke(new Action(RestyleOpen)); };
+        ThemeManager.Changed += QueueRestyle;
+        // Full changes only: continuous intensity previews retain their lightweight path.
     }
 
     public bool PreFilterMessage(ref Message m)
@@ -32,10 +69,34 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         return false;
     }
 
+    private static void QueueRestyle()
+    {
+        if (_restyleQueued) return;
+        var anchor = Application.OpenForms.Cast<Form>().FirstOrDefault(f => ShouldStyle(f) && f.IsHandleCreated);
+        if (anchor == null) return;
+        _restyleQueued = true;
+        void Cancel(object? sender, EventArgs e)
+        {
+            anchor.HandleDestroyed -= Cancel;
+            _restyleQueued = false;
+        }
+        anchor.HandleDestroyed += Cancel;
+        try
+        {
+            anchor.BeginInvoke(new Action(() =>
+            {
+                anchor.HandleDestroyed -= Cancel;
+                _restyleQueued = false;
+                RestyleOpen();
+            }));
+        }
+        catch (InvalidOperationException) { Cancel(anchor, EventArgs.Empty); }
+    }
+
     private static void RestyleOpen()
     {
         foreach (Form f in Application.OpenForms.Cast<Form>().ToList())
-            if (ShouldStyle(f)) { Done.Remove(f); Style(f); }
+            if (ShouldStyle(f)) Style(f);
     }
 
     /// <summary>Pure rule (tested): which windows are secondary windows of the application.</summary>
@@ -48,35 +109,32 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         var t = new OpsisUiTokens();
         try
         {
-            if (f.BackColor == SystemColors.Control || f.BackColor == SystemColors.Window || f.BackColor == Color.Empty || IsOurColour(f.BackColor)) f.BackColor = t.Background;
-            if (f.ForeColor == SystemColors.ControlText || f.ForeColor == SystemColors.WindowText) f.ForeColor = t.Text;
+            CaptureColors(f);
             if (ReferenceEquals(f.Icon, SystemIcons.Application) || f.ShowIcon) { try { f.Icon = AppWindowIcon.Value; } catch (Exception) { } }
             Recolor(f, t);
-            f.ControlAdded += (_, e) => { if (e.Control != null) Recolor(e.Control, new OpsisUiTokens()); };
+            // Recolor installs the single named ControlAdded handler for each node.
             TitleBar(f, t);
             f.Invalidate(true);
         }
         catch (Exception ex) { Services.RotatingLogger.Write("Secondary window style failed: " + ex.GetType().Name + ": " + ex.Message); }
     }
 
-    // a colour that already belongs to the Opsis palettes (a dialog that colours itself): kept as it is
-    private static bool IsOurColour(Color c) => false;
-
+    // Preserve authored colours and explicit later changes. Only colours owned
+    // by this adapter follow the next palette; shared Opsis.UI controls are untouched.
     private static void Recolor(Control c, OpsisUiTokens t)
     {
         if (c.GetType().Namespace == "Opsis.UI") return;                 // the shared controls draw from the tokens themselves
-        bool defaultBack = c.BackColor == SystemColors.Control || c.BackColor == SystemColors.Window || c.BackColor == SystemColors.ControlLight || c.BackColor == SystemColors.ButtonFace;
-        bool defaultFore = c.ForeColor == SystemColors.ControlText || c.ForeColor == SystemColors.WindowText;
+        var state = Colors.GetValue(c, x => new OwnedColors { Back = DefaultBack(x.BackColor), Fore = DefaultFore(x.ForeColor) });
         switch (c)
         {
             case Button b:
                 b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
                 b.FlatAppearance.BorderColor = t.Border; b.FlatAppearance.MouseOverBackColor = t.SurfaceHover; b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
-                if (defaultBack) b.BackColor = t.Surface;
-                if (defaultFore) b.ForeColor = t.Text;
+                ApplyBack(b, state, t.Surface);
+                ApplyFore(b, state, Services.TextContrast.Readable(t.Text, b.BackColor));
                 break;
             case ComboBox cb:
-                cb.FlatStyle = FlatStyle.Flat; if (defaultBack) cb.BackColor = t.Surface; if (defaultFore) cb.ForeColor = t.Text;
+                cb.FlatStyle = FlatStyle.Flat; ApplyBack(cb, state, t.Surface); ApplyFore(cb, state, Services.TextContrast.Readable(t.Text, cb.BackColor));
                 if (cb.DropDownStyle != ComboBoxStyle.Simple && cb.DrawMode == DrawMode.Normal)
                 {
                     // the native selection box and list ignore BackColor: owner-draw them in the token colours
@@ -85,21 +143,33 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                     {
                         var box = (ComboBox)s!; var tk = new OpsisUiTokens();
                         bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
-                        using (var bg = new SolidBrush(sel ? tk.SurfaceHover : tk.Surface)) e.Graphics.FillRectangle(bg, e.Bounds);
-                        if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, new Rectangle(e.Bounds.X + 2, e.Bounds.Y, e.Bounds.Width - 2, e.Bounds.Height), tk.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                        bool disabled = !box.Enabled || (e.State & DrawItemState.Disabled) != 0;
+                        Color background = sel ? tk.SurfaceHover : tk.Surface;
+                        Color foreground = Services.TextContrast.Readable(disabled ? tk.TextMuted : tk.Text, background);
+                        if (SystemInformation.HighContrast)
+                        {
+                            background = sel ? SystemColors.Highlight : SystemColors.Window;
+                            foreground = disabled ? SystemColors.GrayText : sel ? SystemColors.HighlightText : SystemColors.WindowText;
+                        }
+                        using (var bg = new SolidBrush(background)) e.Graphics.FillRectangle(bg, e.Bounds);
+                        if (e.Index >= 0 && e.Index < box.Items.Count)
+                            TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, new Rectangle(e.Bounds.X + 2, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 2), e.Bounds.Height), foreground, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                        if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
+                            ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, foreground, background);
                     };
                 }
                 break;
             case TextBoxBase or ListBox or ListView or TreeView or NumericUpDown or DataGridView:
-                if (defaultBack) c.BackColor = t.Surface; if (defaultFore) c.ForeColor = t.Text;
+                ApplyBack(c, state, t.Surface); ApplyFore(c, state, Services.TextContrast.Readable(t.Text, c.BackColor));
                 if (c is TextBoxBase or ListBox) { try { ((dynamic)c).BorderStyle = BorderStyle.FixedSingle; } catch (Exception) { } }
                 GlassBlur.ApplyScrollbarTheme(c, t.IsDark);
                 break;
             case CheckBox or RadioButton:
-                if (defaultFore) c.ForeColor = t.Text; if (c.BackColor == SystemColors.Control) c.BackColor = Color.Transparent; break;
+                ApplyBack(c, state, Color.Transparent);
+                ApplyFore(c, state, Services.TextContrast.Readable(t.Text, c.Parent?.BackColor ?? t.Background)); break;
             default:
-                if (defaultBack && c is not PictureBox) c.BackColor = t.Background;
-                if (defaultFore) c.ForeColor = t.Text;
+                if (c is not PictureBox) ApplyBack(c, state, t.Background);
+                ApplyFore(c, state, Services.TextContrast.Readable(t.Text, c.BackColor.A == 0 ? c.Parent?.BackColor ?? t.Background : c.BackColor));
                 if (c is ScrollableControl { AutoScroll: true }) GlassBlur.ApplyScrollbarTheme(c, t.IsDark);
                 break;
         }
@@ -107,7 +177,12 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         c.ControlAdded -= OnChildAdded; c.ControlAdded += OnChildAdded;
     }
 
-    private static void OnChildAdded(object? sender, ControlEventArgs e) { if (e.Control != null) Recolor(e.Control, new OpsisUiTokens()); }
+    private static void OnChildAdded(object? sender, ControlEventArgs e)
+    {
+        if (e.Control == null) return;
+        CaptureColors(e.Control);
+        Recolor(e.Control, new OpsisUiTokens());
+    }
 
     // ---- title bar: dark (immersive dark mode) and in the colours of the skin (Windows 11) ----
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_BORDER_COLOR = 34, DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36;
@@ -127,7 +202,14 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
             }
             catch (Exception) { }
         }
-        if (f.IsHandleCreated) Apply(); else f.HandleCreated += (_, _) => Apply();
+        f.HandleCreated -= OnHandleCreated;
+        f.HandleCreated += OnHandleCreated;
+        if (f.IsHandleCreated) Apply();
+    }
+
+    private static void OnHandleCreated(object? sender, EventArgs e)
+    {
+        if (sender is Form f && ShouldStyle(f)) TitleBar(f, new OpsisUiTokens());
     }
 
     private static int Bgr(Color c) => c.R | (c.G << 8) | (c.B << 16);

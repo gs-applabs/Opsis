@@ -34,6 +34,38 @@ internal static class Program
         try
         {
             var sizes = new[] { new Size(800, 600), new Size(1280, 720), new Size(1600, 900) };
+            // Real WinForms controls in the common secondary-window adapter.
+            var dialogThemeBefore = AppSettings.Load().ThemeMode;
+            try
+            {
+                using var dialog = new Form { Text = "Secondary theme fixture" };
+                using var button = new Button { Text = "Confirm", BackColor = SystemColors.Control, ForeColor = SystemColors.ControlText };
+                using var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText };
+                using var authored = new Label { BackColor = Color.Navy, ForeColor = Color.Gold, Text = "Authored colour" };
+                combo.Items.AddRange(new object[] { "One", "Two" }); combo.SelectedIndex = 0;
+                dialog.Controls.Add(button); dialog.Controls.Add(combo); dialog.Controls.Add(authored);
+                foreach (string mode in new[] { "Dark", "Light", "Dark", "Light" })
+                {
+                    ThemeManager.SetMode(mode);
+                    SecondaryWindowStyler.Style(dialog);
+                    var tokens = new OpsisUiTokens();
+                    Verify(dialog.BackColor.ToArgb() == tokens.Background.ToArgb() &&
+                        button.BackColor.ToArgb() == tokens.Surface.ToArgb() &&
+                        combo.BackColor.ToArgb() == tokens.Surface.ToArgb(),
+                        "Secondary form/button/combo follow repeated theme change: " + mode);
+                    Verify(TextContrast.Ratio(button.ForeColor, button.BackColor) >= 4.5 &&
+                        TextContrast.Ratio(combo.ForeColor, combo.BackColor) >= 4.5 &&
+                        combo.DrawMode == DrawMode.OwnerDrawFixed && combo.SelectedIndex == 0,
+                        "Secondary dropdown selection and text contrast: " + mode);
+                    Verify(authored.BackColor == Color.Navy && authored.ForeColor == Color.Gold,
+                        "Secondary adapter preserves authored colours: " + mode);
+                }
+                button.BackColor = Color.Purple;
+                ThemeManager.SetMode("Dark");
+                SecondaryWindowStyler.Style(dialog);
+                Verify(button.BackColor == Color.Purple, "Secondary adapter preserves later explicit colour edit");
+            }
+            finally { ThemeManager.SetMode(dialogThemeBefore); }
             using (var iconSheet = new Bitmap(11 * 80, 80))
             using (var g = Graphics.FromImage(iconSheet))
             {
