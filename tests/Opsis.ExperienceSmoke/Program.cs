@@ -2379,6 +2379,22 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | Rotate 45", "Refused Shape"); }
     catch (InvalidDataException) { shapeRefused = true; }
     Check(shapeRefused, "Rainmeter unsupported shape transform refused");
+    var variableShape = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nWidth=240\nHeight=100\nInk=10,20,30,128\nGeometry=Rectangle 5,5,80,40\n[Meter]\nMeter=Shape\nW=#Width#\nH=#Height#\nShape=#Geometry# | Fill Color #Ink# | StrokeWidth 0",
+        "Literal Shape");
+    var variableShapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(variableShape));
+    Check(variableShapeLayout.Width == 240 && variableShapeLayout.Height == 100 &&
+        variableShapeLayout.Shapes is { Length: 1 } && variableShapeLayout.Shapes[0].Width == 80 &&
+        variableShapeLayout.Shapes[0].Fill == "#800A141E",
+        "G10 literal shape geometry and color survive native layout serialization");
+    bool variableShapeTransformDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nModifier=Rotate 45\n[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | #Modifier#", "Unsafe Shape"); }
+    catch (InvalidDataException) { variableShapeTransformDenied = true; }
+    Check(variableShapeTransformDenied, "G10 literal shape variable cannot bypass modifier validation");
+    bool variableShapeClippingDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nWidth=20\n[Meter]\nMeter=Shape\nW=#Width#\nShape=Rectangle 0,0,40,40", "Clipped Shape"); }
+    catch (InvalidDataException) { variableShapeClippingDenied = true; }
+    Check(variableShapeClippingDenied, "G10 literal shape dimensions cannot bypass canvas validation");
     var histogramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=Histogram\nMeasureName=RAM\nGraphStart=Left\nPrimaryColor=20,40,60\nFlip=1", "RAM History");
     Check(histogramRain.Binding == "RAM" && histogramRain.HistogramStart == "Left" && histogramRain.BarOrientation == "Vertical" && histogramRain.BarFlip && histogramRain.AccentHex == "#14283C", "Rainmeter fixed-scale RAM histogram mapping");
     Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(histogramRain)).HistogramStart == "Left", "Histogram survives native JSON");
