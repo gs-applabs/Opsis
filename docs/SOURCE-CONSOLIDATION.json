@@ -235,14 +235,14 @@
       }
     ],
     "latest_pass": {
-      "id": "U62 — certified Rainmeter Shape scope and verified installer ancestor validation",
-      "base": "f280287a344008c7930dceb9029cc15d2ec04183",
+      "id": "U63 — live automation theme and certified installer path scope",
+      "base": "64cf64c04c8af062a560b62b8cdc6da15e752325",
       "changes": [
-        "U62: U61 exact f280287 Integration 47149251257 both jobs 144405798478/144405798860 PASS all three Shape literal serialization, unsupported modifier and clipping checks. UI 47149251477, SDK2 47149251473 and plugin compatibility 47149251482 successful; Native Recovery 47149251243 running. Scoped G10 engineering estimate 77->79, no arbitrary Rainmeter execution or full compatibility claim.",
-        "U62: shared UpdateInstallerService.OpenVerified now refuses relative and UNC paths, checks entire reparse ancestor chain before opening and after acquiring read-only handle; update storage and lock path preflight reuse NativeMigration.RejectReparsePath. Three tests use existing disposable real junction and matching SHA-256, direct positive control and relative path rejection; no installer executed. This is path preflight, not race-proof identity or publisher authentication. G14 stays 69% pending exact CI."
+        "U63: U62 exact 64cf64c Integration 47151509967 jobs 144413925915/144413926644 PASS verified direct payload, actual linked ancestor refusal despite matching hash and relative path refusal. Scoped G14 69->71%; UI 47151509743, SDK2 47151509863, plugin 47151509957 success; recovery 47151509960 pending. No publisher authentication or race-proof guarantee.",
+        "U63: existing OpsisAutomationStudio scheduled ThemeMode action now routes through live ThemeManager.SetMode instead of only saving preferences, no redundant rebuild when unchanged. Existing configuration reader rejects duplicate case-insensitive fields at root and rule level via shared validator. New tests verify actual persisted/live mode, one change event, no repeated event, invalid action leaves mode unchanged and two duplicate metadata fixtures refused with restored settings. No new scheduler or automatic OS changes; G12 stays 60% pending exact CI. General undo, command registry, DSP, shared broker remain."
       ],
       "remaining": [
-        "Exact U62 CI and cumulative native recovery gates before integration; all original >90% milestone and final acceptance gaps remain."
+        "Exact U63 Windows certification; cumulative recovery gates and integration; all original >90% milestone and final acceptance gaps remain."
       ]
     },
     "progress_reporting": "User directive: show bars only for unfinished groups; hide completed groups from active progress-bar list after evidence-based closure, retain historical evidence and denominator for total progress. U60: every canonical group strictly above 90% (minimum 91% at integer resolution); preserve all original final acceptance gates.",
@@ -2194,7 +2194,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 41.09,
+        "weighted_points": 41.15,
         "maximum": 52,
         "estimated_percent": 79,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2292,7 +2292,7 @@
             "aliases": "B09; X7/X8/X10; 100:1; C12",
             "weight": 2,
             "estimated_fraction": 0.6,
-            "remaining_gap_and_evidence": "Reuse GSMTC, shared capture, AutomationStudio and command palette; finish common broker, DSP contract, codec benchmark, general undo, command registry.",
+            "remaining_gap_and_evidence": "Reuse GSMTC, shared capture, AutomationStudio and command palette; finish common broker, DSP contract, codec benchmark, general undo, command registry. U63: existing OpsisAutomationStudio scheduled ThemeMode action now routes through live ThemeManager.SetMode instead of only saving preferences, no redundant rebuild when unchanged. Existing configuration reader rejects duplicate case-insensitive fields at root and rule level via shared validator. New tests verify actual persisted/live mode, one change event, no repeated event, invalid action leaves mode unchanged and two duplicate metadata fixtures refused with restored settings. No new scheduler or automatic OS changes; G12 stays 60% pending exact CI. General undo, command registry, DSP, shared broker remain.",
             "ownership_boundary": "Do not implement independent playback/FFT/pollers or duplicate automation."
           },
           {
@@ -2307,8 +2307,8 @@
             "id": "G14",
             "aliases": "B07; X13; 100:15/16/20/92/93/99; C2",
             "weight": 3,
-            "estimated_fraction": 0.69,
-            "remaining_gap_and_evidence": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain. U58: existing FamilyInstallerService and shared unique-field helper refuse malformed/nonobject/oversized JSON, duplicate case-insensitive release fields and duplicate nested asset fields. U60 exact U58 Integration 47142478052 jobs 144381435651/144381436134 PASS three new regression cases; scoped credit +0.02. No Authenticode or publisher identity claim. U62: shared UpdateInstallerService.OpenVerified now refuses relative and UNC paths, checks entire reparse ancestor chain before opening and after acquiring read-only handle; update storage and lock path preflight reuse NativeMigration.RejectReparsePath. Three tests use existing disposable real junction and matching SHA-256, direct positive control and relative path rejection; no installer executed. This is path preflight, not race-proof identity or publisher authentication. G14 stays 69% pending exact CI.",
+            "estimated_fraction": 0.71,
+            "remaining_gap_and_evidence": "Shared verified payload transfer for self-update and family installs; family refuses ambiguous/unhashed/prerelease/cross-repository assets, size bounded and locked SHA verification before interactive launch. Two parser assertions pending; transitive trust, OS capability isolation, signing remain. U58: existing FamilyInstallerService and shared unique-field helper refuse malformed/nonobject/oversized JSON, duplicate case-insensitive release fields and duplicate nested asset fields. U60 exact U58 Integration 47142478052 jobs 144381435651/144381436134 PASS three new regression cases; scoped credit +0.02. No Authenticode or publisher identity claim. U62: shared UpdateInstallerService.OpenVerified now refuses relative and UNC paths, checks entire reparse ancestor chain before opening and after acquiring read-only handle; update storage and lock path preflight reuse NativeMigration.RejectReparsePath. Three tests use existing disposable real junction and matching SHA-256, direct positive control and relative path rejection; no installer executed. This is path preflight, not race-proof identity or publisher authentication. G14 stays 69% pending exact CI. U63: U62 exact 64cf64c Integration 47151509967 jobs 144413925915/144413926644 PASS verified direct payload, actual linked ancestor refusal despite matching hash and relative path refusal. Scoped G14 69->71%; UI 47151509743, SDK2 47151509863, plugin 47151509957 success; recovery 47151509960 pending. No publisher authentication or race-proof guarantee.",
             "ownership_boundary": "G14 safety transactions; G04 display; G23 delivery."
           },
           {
