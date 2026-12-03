@@ -102,7 +102,7 @@ namespace MotionDesk.Services
 
         public static void ApplyOptions(IReadOnlyDictionary<string, int> options) => ApplyOptions(options, null);
 
-        internal static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string, int>? expected)
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string, int>? expected)
         {
             ArgumentNullException.ThrowIfNull(options);
             var requested = options.ToArray();

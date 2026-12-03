@@ -2416,6 +2416,32 @@ try
         "WebP original preserved without transcoding");
     using (var thumbnail = WallpaperPackImage.ReadThumbnail(webpItem.AssetPath, 4))
         Check(thumbnail.Width == 4 && thumbnail.Height == 4, "WebP thumbnail decoded without Windows codec extension");
+    var u74PosterDir = Path.Combine(folder, "u74-static-posters");
+    Directory.CreateDirectory(u74PosterDir);
+    string u74Png = Path.Combine(u74PosterDir, "poster.png");
+    string u74Jpeg = Path.Combine(u74PosterDir, "poster.jpg");
+    using (var posterFixture = new System.Drawing.Bitmap(16, 8))
+    {
+        posterFixture.Save(u74Png, System.Drawing.Imaging.ImageFormat.Png);
+        posterFixture.Save(u74Jpeg, System.Drawing.Imaging.ImageFormat.Jpeg);
+    }
+    using (var pngThumb = WallpaperPackImage.ReadThumbnail(u74Png, 8))
+    using (var jpegThumb = WallpaperPackImage.ReadThumbnail(u74Jpeg, 8))
+        Check(pngThumb.Width == 8 && pngThumb.Height == 4 &&
+            jpegThumb.Width == 8 && jpegThumb.Height == 4,
+            "G20 U74 shared bounded decoder preserves legacy PNG and JPEG poster aspect ratio");
+    string u74Mismatch = Path.Combine(u74PosterDir, "mismatch.webp");
+    File.Copy(u74Png, u74Mismatch);
+    bool u74MismatchRefused = false;
+    try { using var ignored = WallpaperPackImage.ReadThumbnail(u74Mismatch, 8); }
+    catch (InvalidDataException) { u74MismatchRefused = true; }
+    Check(u74MismatchRefused, "G20 U74 mismatched static poster extension refused");
+    string u74Oversized = Path.Combine(u74PosterDir, "oversized.webp");
+    using (var oversizedPoster = File.Create(u74Oversized)) oversizedPoster.SetLength(32L * 1024 * 1024 + 1);
+    bool u74OversizeRefused = false;
+    try { using var ignored = WallpaperPackImage.ReadThumbnail(u74Oversized, 8); }
+    catch (InvalidDataException) { u74OversizeRefused = true; }
+    Check(u74OversizeRefused, "G20 U74 oversized poster refused before allocation and decode");
     var largePack = Path.Combine(folder, "addon-200.zip");
     using (var zip = System.IO.Compression.ZipFile.Open(largePack, System.IO.Compression.ZipArchiveMode.Create))
     {
