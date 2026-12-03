@@ -235,16 +235,16 @@
       }
     ],
     "latest_pass": {
-      "id": "U50 GIGA — native-only clean installation and safe original-user data recovery",
-      "base": "95e695e576cc7c35c429f49b0287f7b4aa67689d",
-      "certified_source": "95e695e576cc7c35c429f49b0287f7b4aa67689d",
+      "id": "U51 — U50 exact certification review and evidence-gated 90%+ closure",
+      "base": "b63405686fbebc17c574acf7bd5c87a38b335c78",
       "changes": [
-        "U50: exact U49 95e695e all five workflows passed: Integration 47085066795, SDK2 47085066832, RC UI 47085066788, Native Recovery 47085066809, Installer E2E 47085066778. Native runtime retirement in shipped source/package is distinct from old installed files: no old executable in new publish, data-only migration retained. U50a 47a5c67 explicitly excludes OpsisContainers.exe/dll/deps/runtimeconfig at all installer source depths, build rejects OpsisContainers.*; normal setup blocks old EXE/DLL in target and explains verified clean installation instead of unsafe in-place replacement for 2.4.6.1. New original-user --restore-legacy-data CLI reuses missing-only archive restoration, binds reviewed SHA256 and original SID, keeps manifest read-only handle, uses local single-instance mutex, refuses running Opsis/old Containers, no registry replay, no forced termination or automatic uninstall. Actual original-user VM fixture adds wrong digest/conflict refusal, missing file restoration, idempotent retry; not yet certified. Local BAT and runbook support explicit backup/restore only; user must manually uninstall with data retained after verified backup; no claim that any actual user PC was changed. U50b d42fa0c expands existing data-only Rainmeter visual literal variables to Bar/Histogram color/size, adds two bounded numeric date formats through native model/editor/runtime, four regression checks. CI also checks all legacy runtime filenames. No G16 progress claimed; supported native advanced shell changes still open. G08/G23 not 100%: final user acceptance, exact U50 CI and legacy physical cleanup remain; no production elevated in-place transaction. U49 evidence reconfirmed existing scores, no new numerical credit pending U50."
+        "Verified all five exact U50 GitHub Actions workflow runs completed success: integration 47088699698, SDK2 47088699707, RC UI 47088699685, native recovery 47088699746, installer 47088699724 (both Windows VM matrices for installer and recovery).",
+        "Identified eight groups at or over 90% engineering estimate (G01 98, G07 99, G08 99, G11 93, G13 95, G15 97, G18 92, G23 97). No fabricated 100%: still-open physical/functional/security/release gates documented in docs/U51-90PLUS-EVIDENCE-GATES.md.",
+        "Production 2.4.6.1 automatic replacement remains deliberately refused. Existing original-user clean-install runbook and safe archive/restore retained; no elevation, deletion, registry changes or unsupported production deployment."
       ],
       "remaining": [
-        "Exact U50 five workflow matrices; manual clean install/old uninstall retaining user data; physical acceptance.",
-        "G16 native Start/Explorer/flyouts target 70%; G10/G17 additional importer/layout parity and distribution.",
-        "All original roadmap requirements retained; no unsafe production in-place replacement."
+        "Close each exact evidence gate (physical G01/G13/G15, runtime G07/G08, SDK2 G11/G18, G22 and installer/legacy original-user G23) before marking 100%.",
+        "No final release, no native Windows system-wide visual parity claim; hold percentages pending positive acceptance evidence."
       ]
     },
     "progress_reporting": "User directive: show bars only for unfinished groups; hide completed groups from active progress-bar list after evidence-based closure, retain historical evidence and denominator for total progress.",
