@@ -25,7 +25,9 @@ namespace MotionDesk.Services
             (Advanced, "MMTaskbarGlomLevel"),
             (Advanced, "TaskbarBadges"),
             (Advanced, "MMTaskbarEnabled"),
-            (Advanced, "MMTaskbarMode")
+            (Advanced, "MMTaskbarMode"),
+            (Advanced, "TaskbarFlashing"),
+            (Advanced, "ShowSecondsInSystemClock")
         };
 
         public sealed class SavedValue
@@ -88,7 +90,7 @@ namespace MotionDesk.Services
 
         private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes)
         {
-            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckRuntimeHold); }
+            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckWritable); }
             finally { NotifyShell(); }
         }
 
@@ -106,7 +108,7 @@ namespace MotionDesk.Services
                 var changes = requested.Where(x => before[x.Key] != x.Value)
                     .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
                 if (changes.Count == 0) return;
-                BackupIfMissing();
+                BackupIfMissing(changes.Keys, before);
                 ApplyVerified(before, changes);
             }
         }
@@ -123,7 +125,8 @@ namespace MotionDesk.Services
                 "ShowTaskViewButton" => 1,
                 "SearchboxTaskbarMode" => 1,
                 "TaskbarGlomLevel" or "MMTaskbarGlomLevel" or "MMTaskbarMode" => 0,
-                "TaskbarBadges" or "MMTaskbarEnabled" => 1,
+                "TaskbarBadges" or "MMTaskbarEnabled" or "TaskbarFlashing" => 1,
+                "ShowSecondsInSystemClock" => 0,
                 _ => 0
             });
         }
@@ -180,19 +183,32 @@ namespace MotionDesk.Services
             }
         }
 
-        private static void BackupIfMissing()
+        // Preserve the original four-key backup format; append newer preferences
+        // only on first actual change, using the same snapshot as the transaction.
+        internal static List<SavedValue> ExtendBackup(IEnumerable<SavedValue> saved, IEnumerable<string> changed,
+            Func<string,int?> read)
         {
-            var values = HasBackup ? ReadBackup() : new List<SavedValue>();
-            int originalCount = values.Count;
+            var result = saved.ToList();
+            var names = changed.ToHashSet(StringComparer.Ordinal);
+            if (names.Any(n => !Keys.Any(k => k.Name == n)))
+                throw new ArgumentException("Unsupported Taskbar backup preference.");
             foreach (var (path, name) in Keys)
             {
-                if (values.Exists(x => x.Path == path && x.Name == name)) continue;
-                var raw = ReadRaw(name);
-                values.Add(new SavedValue { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
+                if (!names.Contains(name) && !Keys.Take(4).Any(k => k.Name == name)) continue;
+                if (result.Exists(x => x.Path == path && x.Name == name)) continue;
+                var raw = read(name);
+                result.Add(new SavedValue { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
             }
-            if (originalCount == values.Count) return;
+            return result;
+        }
+
+        private static void BackupIfMissing(IEnumerable<string> changed, IReadOnlyDictionary<string,int?> before)
+        {
+            var values = HasBackup ? ReadBackup() : new List<SavedValue>();
+            var extended = ExtendBackup(values, changed, name => before.TryGetValue(name,out var original) ? original : ReadRaw(name));
+            if (extended.Count == values.Count) return;
             Directory.CreateDirectory(Path.GetDirectoryName(BackupPath)!);
-            AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended, new JsonSerializerOptions { WriteIndented = true }));
         }
 
         private static string AutoHideBackup => Path.Combine(AppPaths.AppDataFolder, "native-taskbar-autohide.json");

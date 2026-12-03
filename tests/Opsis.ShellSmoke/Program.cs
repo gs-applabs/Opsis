@@ -197,7 +197,8 @@ try
             "Actual native Start exact original values or absence restored");
         var taskbarKeys = new[] { (advanced,"TaskbarAl"),(advanced,"TaskbarDa"),(advanced,"ShowTaskViewButton"),
             (search,"SearchboxTaskbarMode"),(advanced,"TaskbarGlomLevel"),(advanced,"MMTaskbarGlomLevel"),
-            (advanced,"TaskbarBadges"),(advanced,"MMTaskbarEnabled"),(advanced,"MMTaskbarMode") };
+            (advanced,"TaskbarBadges"),(advanced,"MMTaskbarEnabled"),(advanced,"MMTaskbarMode"),
+            (advanced,"TaskbarFlashing"),(advanced,"ShowSecondsInSystemClock") };
         var originalTaskbar = taskbarKeys.ToDictionary(x=>x.Item2,x=>ReadRaw(x.Item1,x.Item2),StringComparer.Ordinal);
         var taskbarBackup = TaskbarViewProfiles.BackupPath;
         if (File.Exists(taskbarBackup)) throw new InvalidOperationException("Taskbar CI fixture requires a fresh backup.");
@@ -205,13 +206,22 @@ try
         {
             ["TaskbarBadges"]=originalTaskbar["TaskbarBadges"]==1 ? 0 : 1,
             ["MMTaskbarEnabled"]=originalTaskbar["MMTaskbarEnabled"]==1 ? 0 : 1,
-            ["MMTaskbarMode"]=originalTaskbar["MMTaskbarMode"]==2 ? 0 : 2
+            ["MMTaskbarMode"]=originalTaskbar["MMTaskbarMode"]==2 ? 0 : 2,
+            ["TaskbarFlashing"]=originalTaskbar["TaskbarFlashing"]==1 ? 0 : 1,
+            ["ShowSecondsInSystemClock"]=originalTaskbar["ShowSecondsInSystemClock"]==1 ? 0 : 1
         };
         try
         {
             TaskbarViewProfiles.ApplyOptions(newTaskbar);
             Check(newTaskbar.All(p=>ReadRaw(advanced,p.Key)==p.Value),
-                "Actual native Taskbar badge and multi-monitor preferences independent HKCU readback");
+                "Actual native Taskbar badge, multi-monitor, flashing and clock preferences independent HKCU readback");
+            Check(ReadRaw(advanced,"TaskbarFlashing")==newTaskbar["TaskbarFlashing"] &&
+                ReadRaw(advanced,"ShowSecondsInSystemClock")==newTaskbar["ShowSecondsInSystemClock"],
+                "Actual native Taskbar flashing and clock preferences changed");
+            var backup = System.Text.Json.JsonSerializer.Deserialize<List<TaskbarViewProfiles.SavedValue>>(File.ReadAllText(taskbarBackup))!;
+            Check(backup.Any(x=>x.Name=="TaskbarFlashing") && backup.Any(x=>x.Name=="ShowSecondsInSystemClock") &&
+                !backup.Any(x=>x.Name=="TaskbarGlomLevel" || x.Name=="MMTaskbarGlomLevel"),
+                "Actual native Taskbar backup excludes untouched newer preferences");
         }
         finally { if (TaskbarViewProfiles.HasBackup) TaskbarViewProfiles.Restore(); }
         Check(taskbarKeys.All(p=>ReadRaw(p.Item1,p.Item2)==originalTaskbar[p.Item2]),

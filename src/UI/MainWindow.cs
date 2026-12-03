@@ -3268,13 +3268,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextPrimary });
                     var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Enabled = enabled };
                     picker.Items.AddRange(choices);
+                    int? observed = null;
                     try
                     {
-                        var value = read();
-                        var found = Array.IndexOf(values, value);
-                        picker.SelectedIndex = found >= 0 ? found : 0;
+                        if (enabled)
+                        {
+                            var value = read();
+                            var found = Array.IndexOf(values, value);
+                            if (found >= 0) { picker.SelectedIndex = found; observed = value; }
+                            else { picker.SelectedIndex = -1; picker.Enabled = false; }
+                        }
                     }
-                    catch { picker.SelectedIndex = 0; picker.Enabled = false; }
+                    catch { picker.SelectedIndex = -1; picker.Enabled = false; }
                     // No registry writes on selection: only the explicit Apply button commits a change.
                     line.Controls.Add(picker);
                     var button = new Button { Text = LocalizationManager.CurrentLanguage == "el" ? "Εφαρμογή" : "Apply",
@@ -3285,7 +3290,24 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         var chosen = values[picker.SelectedIndex];
                         if (MessageBox.Show(this, label + ": " + choices[picker.SelectedIndex] + "?",
                             "Opsis — P1", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try { apply(chosen); _statusLabel.Text = "Opsis — " + label + " updated."; }
+                        try
+                        {
+                            int actual = read();
+                            if (actual != observed)
+                            {
+                                observed = actual;
+                                picker.SelectedIndex = Array.IndexOf(values,actual);
+                                if (picker.SelectedIndex < 0) picker.Enabled = button.Enabled = false;
+                                throw new InvalidOperationException(StudioText("Windows setting changed; review refreshed value before applying.", "Η ρύθμιση Windows άλλαξε. Ελέγξτε τη νέα τιμή πριν την εφαρμογή."));
+                            }
+                            if (actual != chosen) apply(chosen);
+                            actual = read();
+                            observed = actual;
+                            picker.SelectedIndex = Array.IndexOf(values,actual);
+                            if (picker.SelectedIndex < 0) picker.Enabled = button.Enabled = false;
+                            if (actual != chosen) throw new InvalidOperationException(StudioText("Windows did not retain the requested preference.", "Τα Windows δεν διατήρησαν τη ζητούμενη ρύθμιση."));
+                            _statusLabel.Text = "Opsis — " + label + StudioText(" preference verified; verify visible Windows behavior.", " επιβεβαιώθηκε η τιμή. Ελέγξτε την εμφάνιση στα Windows.");
+                        }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P1", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     };
                     line.Controls.Add(button);
@@ -3353,6 +3375,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         new[] { StudioText("All taskbars", "Όλες οι γραμμές"), StudioText("Primary and active window monitor", "Κύρια και οθόνη παραθύρου"), StudioText("Window monitor only", "Μόνο οθόνη παραθύρου") },
                         new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarMode"),
                         value => TaskbarViewProfiles.ApplyOption("MMTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: App flashing", "Taskbar: Αναλαμπή εφαρμογών"),
+                        new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarFlashing"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarFlashing", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: Clock seconds", "Taskbar: Δευτερόλεπτα ρολογιού"),
+                        new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowSecondsInSystemClock"),
+                        value => TaskbarViewProfiles.ApplyOption("ShowSecondsInSystemClock", value), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
                         new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);

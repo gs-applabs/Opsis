@@ -1576,6 +1576,16 @@ try
         Check(TaskbarViewProfiles.IsValid("TaskbarBadges",1) && TaskbarViewProfiles.IsValid("MMTaskbarEnabled",0) &&
             TaskbarViewProfiles.IsValid("MMTaskbarMode",2) && !TaskbarViewProfiles.IsValid("MMTaskbarMode",3),
             "Native taskbar multi-monitor and badge preference bounds");
+        Check(TaskbarViewProfiles.IsValid("TaskbarFlashing",1) && TaskbarViewProfiles.IsValid("ShowSecondsInSystemClock",0) &&
+            !TaskbarViewProfiles.IsValid("TaskbarFlashing",2) && !TaskbarViewProfiles.IsValid("ShowSecondsInSystemClock",-1),
+            "Native taskbar flashing and seconds preference bounds");
+        var firstBackup = TaskbarViewProfiles.ExtendBackup(Array.Empty<TaskbarViewProfiles.SavedValue>(),new[]{"TaskbarFlashing"},_=>null);
+        Check(firstBackup.Count==5 && firstBackup.Any(x=>x.Name=="TaskbarFlashing" && !x.Exists) &&
+            !firstBackup.Any(x=>x.Name=="ShowSecondsInSystemClock"),"Taskbar backup captures only changed new preferences and legacy baseline");
+        var nextBackup = TaskbarViewProfiles.ExtendBackup(firstBackup,new[]{"TaskbarFlashing","ShowSecondsInSystemClock"},_=>1);
+        Check(nextBackup.Count==6 && nextBackup.Any(x=>x.Name=="TaskbarFlashing" && !x.Exists) &&
+            nextBackup.Any(x=>x.Name=="ShowSecondsInSystemClock" && x.Exists && x.Value==1),
+            "Taskbar backup extension preserves original absence across repeated edit");
     }
     Check(OpsisModCore.Catalog.Count >= 10, "unified module catalog available");
     Check(OpsisModCore.Read().Enabled.Count == 0, "module flags disabled by default");
