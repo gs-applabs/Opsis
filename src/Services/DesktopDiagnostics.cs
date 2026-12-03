@@ -733,6 +733,45 @@ namespace MotionDesk.Services
                 var idle = Snap(c1, t1);
                 report.Add($"{count} glass containers, background STATIC 8 s: cpu={idle.cpu:0.0}% of all cores, priv={idle.priv / 1048576} MB, handles={idle.handles}, GDI={idle.gdi}, USER={idle.user}");
                 report.Add($"growth over the run: priv +{(idle.priv - baseline.priv) / 1048576} MB, GDI +{(int)idle.gdi - (int)baseline.gdi}, USER +{(int)idle.user - (int)baseline.user}, handles +{idle.handles - baseline.handles}");
+                // Long-running resource fixture is opt-in and limited to disposable CI.
+                if (Environment.GetEnvironmentVariable("OPSIS_G22_SOAK") == "1")
+                {
+                    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                        Environment.GetEnvironmentVariable("OPSIS_E2E") != "1" ||
+                        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
+                        throw new InvalidOperationException("G22 soak requires an isolated CI fixture.");
+                    var soakClock = Stopwatch.StartNew();
+                    var samples = new System.Collections.Generic.List<string>();
+                    for (int minute = 1; minute <= 60; minute++)
+                    {
+                        // Alternate moving/static desktop load; keep the UI dispatcher active.
+                        moving = minute % 2 != 0;
+                        if (moving) anim.Start(); else anim.Stop();
+                        var intervalClock = Stopwatch.StartNew();
+                        var beforeCpu = proc.TotalProcessorTime;
+                        var beforeTime = DateTime.UtcNow;
+                        while (intervalClock.Elapsed < TimeSpan.FromMinutes(1))
+                            Pump(100);
+                        var sample = Snap(beforeCpu, beforeTime);
+                        if (windows.Any(window => window.IsDisposed || !window.IsHandleCreated))
+                            throw new InvalidOperationException("Container window lost during soak at minute " + minute);
+                        if (GlassPaneBinder.ReseatTimerCount != (GlassPaneBinder.ReseatOwnerCount > 0 ? 1 : 0))
+                            throw new InvalidOperationException("Unexpected scheduler count during soak at minute " + minute);
+                        samples.Add(FormattableString.Invariant($"{minute},{sample.cpu:F3},{sample.priv},{sample.handles},{sample.gdi},{sample.user}"));
+                        File.WriteAllLines(Path.Combine(folder, "container-soak.csv"),
+                            new[] { "minute,cpuPercentAllCores,privateBytes,handles,gdi,user" }.Concat(samples));
+                    }
+                    moving = false;
+                    anim.Stop();
+                    Pump(1000);
+                    var final = Snap(proc.TotalProcessorTime, DateTime.UtcNow);
+                    // Broad diagnostic regression limits, not product resource targets.
+                    bool bounded = final.priv - idle.priv <= 256L * 1024 * 1024 &&
+                        final.handles - idle.handles <= 256 &&
+                        (long)final.gdi - idle.gdi <= 128 && (long)final.user - idle.user <= 128;
+                    report.Add((bounded && soakClock.Elapsed >= TimeSpan.FromHours(1) && samples.Count == 60 ? "PASS " : "FAIL ") +
+                        "G22 one-hour native container resource soak, 60 recorded samples");
+                }
             }
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
             finally
