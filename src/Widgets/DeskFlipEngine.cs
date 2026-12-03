@@ -379,7 +379,7 @@ public sealed class DeskFlipOverlay : Form
     internal static bool AllowsCaptureAffinity(bool querySucceeded, uint affinity, bool layered) =>
         querySucceeded ? affinity == 0 : !layered;
 
-    private static bool AllowsWindowSnapshot(IntPtr handle)
+    internal static bool AllowsWindowSnapshot(IntPtr handle)
     {
         if (!IsWindow(handle) || !IsWindowVisible(handle)) return false;
         bool layered = (GetWindowLong(handle, -20) & 0x80000) != 0;

@@ -622,6 +622,13 @@ try
     Check(MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,34) &&
         !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,35) &&
         !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(0,0,0,0),"Preview rejects changed or missing HWND identity");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, false, true),
+        "G03 U76 live taskbar preview permits admitted source");
+    Check(!MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(false, true, false, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, false, false, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, true, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, false, false),
+        "G03 U76 live taskbar preview refuses stale identity, restricted capture, presentation or runtime hold");
     Check(!OpsisTaskbarDesigner.Default.HoverPreview,"Hover previews remain opt-in for existing profiles");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
