@@ -26,7 +26,8 @@ public static class WallpaperGalleryCatalog
         try
         {
             if (directory ? !Directory.Exists(path) : !File.Exists(path)) return false;
-            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { return false; }
@@ -88,7 +89,7 @@ public static class WallpaperGalleryCatalog
                         if (normalized is "ancientathens" or "athens" or "ancientathenscore") continue;
                         string category = Categories.FirstOrDefault(c =>
                             string.Equals(c, manifest.Category, StringComparison.OrdinalIgnoreCase)) ?? "Abstract";
-                        string? poster = new[] { "poster.png", "poster.jpg", "poster.webp" }
+                        string? poster = new[] { "poster.webp", "poster.png", "poster.jpg" }
                             .Select(file => Path.Combine(directory, file))
                             .FirstOrDefault(file => SafeExisting(file, false) && new FileInfo(file).Length is > 0 and <= 16 * 1024 * 1024);
                         if (poster is null) continue;

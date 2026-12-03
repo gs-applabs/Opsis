@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MotionDesk.Services;
 
 namespace MotionDesk.Widgets
 {
@@ -51,9 +52,31 @@ namespace MotionDesk.Widgets
             try
             {
                 if (string.IsNullOrEmpty(indexHtml)) return null;
-                string path = Path.Combine(Path.GetDirectoryName(indexHtml) ?? "", FileName);
-                if (!File.Exists(path) || new FileInfo(path).Length > 256 * 1024) return null;
-                var m = JsonSerializer.Deserialize<WallpaperManifest>(File.ReadAllText(path), Options);
+                string path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(indexHtml))!, FileName);
+                const int maxBytes = 256 * 1024;
+                if (!File.Exists(path) || new FileInfo(path).Length > maxBytes) return null;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                if (stream.Length > maxBytes) return null;
+                var bytes = new byte[maxBytes + 1];
+                int count = stream.ReadAtLeast(bytes, bytes.Length, throwIfEndOfStream: false);
+                if (count > maxBytes) return null;
+                // Keep the existing BOM/comment/trailing-comma compatibility.
+                using var buffer = new MemoryStream(bytes, 0, count, writable: false);
+                using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                using var document = JsonDocument.Parse(reader.ReadToEnd(), new JsonDocumentOptions
+                {
+                    CommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true
+                });
+                PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+                foreach (var field in document.RootElement.EnumerateObject())
+                    if (field.Name.Equals("Properties", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
+                        foreach (var property in field.Value.EnumerateArray())
+                            if (property.ValueKind == JsonValueKind.Object)
+                                PluginCapabilityManifest.RequireUniqueFields(property);
+                var m = document.RootElement.Deserialize<WallpaperManifest>(Options);
                 if (m == null) return null;
                 m.Properties = (m.Properties ?? new()).Where(p => p != null && !string.IsNullOrWhiteSpace(p.Key) && p.Key.Length <= 64)
                     .Where(p => p.Type != "slider" || (double.IsFinite(p.Min) && double.IsFinite(p.Max) && p.Max >= p.Min && double.IsFinite(p.Step) && p.Step > 0))

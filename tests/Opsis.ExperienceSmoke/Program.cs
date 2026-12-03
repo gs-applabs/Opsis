@@ -1695,6 +1695,37 @@ try
     Check(gallery.Single(x => x.Id == "opsis-glass-signature").IndexPath ==
         Path.Combine(catalogRoot, "wallpapers/samples/opsis-glass-signature/index.html".Replace('/', Path.DirectorySeparatorChar)),
         "built-in Signature has priority over legacy addon copy");
+    // Wallpaper metadata is data-only; exercise real temporary files and retain legacy JSON support.
+    var manifestFixture = Path.Combine(catalogRoot, "wallpapers", "packs", "opsis-100", "animated-one");
+    string manifestFixturePath = Path.Combine(manifestFixture, "opsis-wallpaper.json");
+    string manifestFixtureIndex = Path.Combine(manifestFixture, "index.html");
+    string manifestOriginal = File.ReadAllText(manifestFixturePath);
+    try
+    {
+        File.WriteAllText(manifestFixturePath, manifestOriginal.Insert(1, "\"WALLPAPERID\":\"other-id\","));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null &&
+            WallpaperGalleryCatalog.Discover(catalogRoot).All(x => x.Id != "animated-one" && x.Id != "other-id"),
+            "G20 U72 duplicate case-variant wallpaper identity refused in manifest and catalog");
+        File.WriteAllText(manifestFixturePath, manifestOriginal.Insert(1, "\"Properties\":[{\"Key\":\"safe\",\"KEY\":\"other\"}],"));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null,
+            "G20 U72 ambiguous nested wallpaper property refused");
+        File.WriteAllText(manifestFixturePath, new string(' ', 256 * 1024 + 1));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null,
+            "G20 U72 oversized wallpaper manifest refused");
+        File.WriteAllText(manifestFixturePath, "/* legacy comment */" + manifestOriginal.Insert(manifestOriginal.Length - 1, ","), System.Text.Encoding.Unicode);
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex)?.WallpaperId == "animated-one",
+            "G20 U72 legacy BOM, comments and trailing comma preserved");
+    }
+    finally { File.WriteAllText(manifestFixturePath, manifestOriginal); }
+    string webpPoster = Path.Combine(manifestFixture, "poster.webp");
+    using (var pixels = new SkiaSharp.SKBitmap(8, 8))
+    using (var encoded = pixels.Encode(SkiaSharp.SKEncodedImageFormat.Webp, 90))
+        File.WriteAllBytes(webpPoster, encoded.ToArray());
+    Check(WallpaperGalleryCatalog.Discover(catalogRoot).Single(x => x.Id == "animated-one").PosterPath == webpPoster,
+        "G20 U72 WebP poster preferred over legacy PNG");
+    File.Delete(webpPoster);
+    Check(WallpaperGalleryCatalog.Discover(catalogRoot).Single(x => x.Id == "animated-one").PosterPath == Path.Combine(manifestFixture, "poster.png"),
+        "G20 U72 legacy PNG poster retained as fallback");
     Check(OpsisPluginPackageAudit.Classify("OpsisNewsCrawler.OpsisPlugin.dll",
               new Version(1, 0, 0, 0)) == "CompatibleABI",
         "known plugin identity matches Opsis pinned 1.0.0.0 ABI");
