@@ -23,7 +23,9 @@ namespace MotionDesk.Containers
             string stage = Path.Combine(parent, "container-migration-v1");
             string manifestPath = Path.Combine(stage, ManifestFile);
             string snapDir = Path.Combine(parent, "container-snapshots");
-            if (File.Exists(live)) return null; // native layout always wins
+            RejectReparsePath(live);
+            if (Directory.Exists(live)) throw new IOException("Native layout path is a directory.");
+            if (File.Exists(live)) return null; // ordinary native layout always wins
             RejectReparsePath(parent);
             RejectReparsePath(stage);
             RejectReparsePath(snapDir);
@@ -38,12 +40,17 @@ namespace MotionDesk.Containers
             RejectReparsePath(lockPath);
             using var migrationLock = new FileStream(lockPath,
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            RejectReparsePath(live);
+            if (Directory.Exists(live)) throw new IOException("Native layout path is a directory.");
             if (File.Exists(live)) return null;
             Manifest plan;
             if (File.Exists(manifestPath))
             {
                 RequireOwnedStage(stage);
-                plan = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(manifestPath))
+                using var input = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (input.Length is <= 0 or > 8 * 1024 * 1024)
+                    throw new IOException("Invalid native migration manifest size.");
+                plan = JsonSerializer.Deserialize<Manifest>(input)
                     ?? throw new IOException("Missing native migration manifest.");
             }
             else
@@ -63,7 +70,11 @@ namespace MotionDesk.Containers
                     importRoot = Path.Combine(stage, "empty-legacy");
                     Directory.CreateDirectory(Path.Combine(importRoot, "Profiles"));
                 }
-                else RejectReparsePath(legacyRoot);
+                else
+                {
+                    RejectReparsePath(legacyRoot);
+                    VerifyLegacyProfiles(Path.Combine(legacyRoot, "Profiles"));
+                }
                 var (forkDocs, report) = LegacyImporter.Import(importRoot, monitors);
                 var docs = forkDocs.ToList();
                 RestoreForkSpacers(importRoot, docs);
@@ -152,6 +163,30 @@ namespace MotionDesk.Containers
             try { DeleteOwnedStage(stage); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Migration cleanup: " + ex.Message); }
             return plan.Summary;
+        }
+
+        // Preflight before invoking the compiled importer, not after it has
+        // read profiles. Bound traversal and reject all links in the profile tree.
+        internal static void VerifyLegacyProfiles(string profiles)
+        {
+            RejectReparsePath(profiles);
+            int entries = 0;
+            void Walk(string directory, int depth)
+            {
+                if (depth > 32) throw new IOException("Legacy profile tree too deep.");
+                foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    if (++entries > 100000) throw new IOException("Legacy profile inventory too large.");
+                    var attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("Legacy profile contains a reparse point; original data retained.");
+                    if ((attributes & FileAttributes.Directory) != 0) Walk(entry, depth + 1);
+                    else if (Path.GetExtension(entry).Equals(".json", StringComparison.OrdinalIgnoreCase) &&
+                        new FileInfo(entry).Length > 20L * 1024 * 1024)
+                        throw new IOException("Legacy profile JSON exceeds size limit.");
+                }
+            }
+            Walk(profiles, 0);
         }
 
         // The compiled compatibility importer may discard blank entries.

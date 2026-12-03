@@ -1110,6 +1110,61 @@ try
     Check(MotionDesk.Containers.NativeMigration.ImportIfNeeded(recoveryStore, legacyMissing, noMonitors) == null &&
         MotionDesk.Containers.NativeMigration.Hash(recoveryLive) == liveHash,
         "R89 existing native layout wins and repeated import is a no-op");
+    // Oversized durable plan and invalid live destination must fail before publication.
+    var oversizedRoot = Path.Combine(migrationDir, "oversized-plan");
+    var oversizedStage = Path.Combine(oversizedRoot, "container-migration-v1");
+    Directory.CreateDirectory(oversizedStage);
+    File.WriteAllText(Path.Combine(oversizedStage, "owner.txt"), "OPSIS-NATIVE-MIGRATION-V1");
+    using (var oversized = File.Create(Path.Combine(oversizedStage, "manifest.json")))
+        oversized.SetLength(8L * 1024 * 1024 + 1);
+    var oversizedStore = new Opsis.Containers.ContainersStore(Path.Combine(oversizedRoot, "containers-native.json"));
+    bool oversizedRefused = false;
+    try { MotionDesk.Containers.NativeMigration.ImportIfNeeded(oversizedStore, legacyMissing, noMonitors); }
+    catch (IOException) { oversizedRefused = true; }
+    Check(oversizedRefused && !File.Exists(oversizedStore.Path) && Directory.Exists(oversizedStage),
+        "Native migration refuses oversized durable plan without deleting evidence");
+    var blockedRoot = Path.Combine(migrationDir, "blocked-layout");
+    var blockedStore = new Opsis.Containers.ContainersStore(Path.Combine(blockedRoot, "containers-native.json"));
+    Directory.CreateDirectory(blockedStore.Path);
+    bool directoryRefused = false;
+    try { MotionDesk.Containers.NativeMigration.ImportIfNeeded(blockedStore, legacyMissing, noMonitors); }
+    catch (IOException) { directoryRefused = true; }
+    Check(directoryRefused && Directory.Exists(blockedStore.Path), "Native migration refuses directory at live layout path");
+    var profileGateRoot = Path.Combine(migrationDir, "profile-preflight");
+    var profileGateLegacy = Path.Combine(profileGateRoot, "containers");
+    var profileGateProfiles = Path.Combine(profileGateLegacy, "Profiles");
+    Directory.CreateDirectory(profileGateProfiles);
+    var profileGateFile = Path.Combine(profileGateProfiles, "oversized.json");
+    using (var oversized = File.Create(profileGateFile)) oversized.SetLength(20L * 1024 * 1024 + 1);
+    var profileGateStore = new Opsis.Containers.ContainersStore(Path.Combine(profileGateRoot, "containers-native.json"));
+    bool profileRefused = false;
+    try { MotionDesk.Containers.NativeMigration.ImportIfNeeded(profileGateStore, profileGateLegacy, noMonitors); }
+    catch (IOException) { profileRefused = true; }
+    Check(profileRefused && !File.Exists(profileGateStore.Path) && File.Exists(profileGateFile),
+        "Legacy profile size gate runs before compiled importer and preserves source");
+    File.Delete(profileGateFile);
+    // Windows directory junctions do not require developer-mode symlink permission.
+    var externalProfile = Path.Combine(migrationDir, "external-profile");
+    Directory.CreateDirectory(externalProfile);
+    var externalSentinel = Path.Combine(externalProfile, "sentinel.txt");
+    File.WriteAllText(externalSentinel, "untouched");
+    var profileLink = Path.Combine(profileGateProfiles, "linked-profile");
+    var junction = new System.Diagnostics.ProcessStartInfo("cmd.exe",
+        "/d /c mklink /J \"" + profileLink + "\" \"" + externalProfile + "\"")
+        { UseShellExecute = false, CreateNoWindow = true };
+    using (var process = System.Diagnostics.Process.Start(junction) ?? throw new IOException("Junction fixture launch failed"))
+    {
+        if (!process.WaitForExit(5000) || process.ExitCode != 0) throw new IOException("Junction fixture creation failed");
+    }
+    try
+    {
+        bool linkRefused = false;
+        try { MotionDesk.Containers.NativeMigration.ImportIfNeeded(profileGateStore, profileGateLegacy, noMonitors); }
+        catch (IOException) { linkRefused = true; }
+        Check(linkRefused && !File.Exists(profileGateStore.Path) && File.ReadAllText(externalSentinel) == "untouched",
+            "Actual linked legacy profile refused before importer; external data preserved");
+    }
+    finally { Directory.Delete(profileLink); }
     // Direct upgrade from the original custom engine, without starting or
     // writing into either legacy runtime. Both legacy formats may coexist.
     var customRoot = Path.Combine(migrationDir, "custom-only");
