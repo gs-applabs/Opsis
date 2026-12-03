@@ -100,7 +100,9 @@ namespace MotionDesk.Services
             finally { NotifyShell(); }
         }
 
-        public static void ApplyOptions(IReadOnlyDictionary<string, int> options)
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options) => ApplyOptions(options, null);
+
+        internal static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string, int>? expected)
         {
             ArgumentNullException.ThrowIfNull(options);
             var requested = options.ToArray();
@@ -111,6 +113,9 @@ namespace MotionDesk.Services
             {
                 CheckWritable();
                 var before = requested.ToDictionary(x => x.Key, x => ReadRaw(x.Key), StringComparer.Ordinal);
+                if (expected != null && requested.Any(x => !expected.TryGetValue(x.Key, out var value) ||
+                    (before[x.Key] ?? DefaultValue(x.Key)) != value))
+                    throw new InvalidOperationException("Taskbar preferences changed outside Opsis. Refresh first.");
                 var changes = requested.Where(x => before[x.Key] != x.Value)
                     .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
                 if (changes.Count == 0) return;
@@ -124,7 +129,10 @@ namespace MotionDesk.Services
         {
             var index = Array.FindIndex(Keys, entry => entry.Name == name);
             if (index < 0) throw new ArgumentOutOfRangeException(nameof(name));
-            return ReadRaw(name) ?? (name switch
+            return ReadRaw(name) ?? DefaultValue(name);
+        }
+
+        private static int DefaultValue(string name) => name switch
             {
                 "TaskbarAl" => 1,
                 "TaskbarDa" => 1,
@@ -134,8 +142,11 @@ namespace MotionDesk.Services
                 "TaskbarBadges" or "MMTaskbarEnabled" or "TaskbarFlashing" or "TaskbarSd" or "TaskbarSn" or "OpenOnHover" => 1,
                 "ShowSecondsInSystemClock" => 0,
                 _ => 0
-            });
-        }
+            };
+
+        internal static void ApplyObservedOption(string name, int value, int expected) =>
+            ApplyOptions(new Dictionary<string, int> { [name] = value },
+                new Dictionary<string, int> { [name] = expected });
 
         /// <summary>Change one supported Taskbar option and retain the original P0 backup.</summary>
         public static void ApplyOption(string name, int value)

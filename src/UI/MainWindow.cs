@@ -3259,7 +3259,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     ? "Αλλάζεις κάθε επιλογή ξεχωριστά. Οι αρχικές τιμές αποθηκεύονται στο ίδιο αντίγραφο ασφαλείας με τα προφίλ P0. Καμία τροποποίηση αρχείων συστήματος."
                     : "Configure each setting independently. Original settings use the same backup as P0 presets. System files remain untouched.");
 
-                void AddShellOption(string label, string[] choices, int[] values, Func<int> read, Action<int> apply, bool enabled = true)
+                void AddShellOption(string label, string[] choices, int[] values, Func<int> read, Action<int, int> apply, bool enabled = true)
                 {
                     var line = new FlowLayoutPanel { Width = 720, Height = 42, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
                     line.Controls.Add(new Label { Text = label, Width = 275, Height = 30,
@@ -3298,7 +3298,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 if (picker.SelectedIndex < 0) picker.Enabled = button.Enabled = false;
                                 throw new InvalidOperationException(StudioText("Windows setting changed; review refreshed value before applying.", "Η ρύθμιση Windows άλλαξε. Ελέγξτε τη νέα τιμή πριν την εφαρμογή."));
                             }
-                            if (actual != chosen) apply(chosen);
+                            if (actual != chosen) apply(chosen, actual);
                             actual = read();
                             observed = actual;
                             picker.SelectedIndex = Array.IndexOf(values,actual);
@@ -3318,84 +3318,84 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     AddShellOption(isEl ? "Explorer: επεκτάσεις αρχείων" : "Explorer: file extensions",
                         isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
                         new[] { 0, 1 }, () => ExplorerViewProfiles.ReadOption("HideFileExt"),
-                        value => ExplorerViewProfiles.ApplyOption("HideFileExt", value));
+                        (value, expected) => ExplorerViewProfiles.ApplyObservedOption("HideFileExt", value, expected));
                     AddShellOption(isEl ? "Explorer: κρυφά αρχεία" : "Explorer: hidden files",
                         isEl ? new[] { "Εμφάνιση", "Απόκρυψη" } : new[] { "Show", "Hide" },
                         new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("Hidden"),
-                        value => ExplorerViewProfiles.ApplyOption("Hidden", value));
+                        (value, expected) => ExplorerViewProfiles.ApplyObservedOption("Hidden", value, expected));
                     AddShellOption(isEl ? "Explorer: συμπαγής προβολή" : "Explorer: compact view",
                         isEl ? new[] { "Ενεργή", "Ανενεργή" } : new[] { "On", "Off" },
                         new[] { 1, 0 }, () => ExplorerViewProfiles.ReadOption("UseCompactMode"),
-                        value => ExplorerViewProfiles.ApplyOption("UseCompactMode", value));
+                        (value, expected) => ExplorerViewProfiles.ApplyObservedOption("UseCompactMode", value, expected));
                     AddShellOption(isEl ? "Explorer: αρχικός φάκελος" : "Explorer: launch location",
                         isEl ? new[] { "Αυτός ο υπολογιστής", "Αρχική" } : new[] { "This PC", "Home" },
                         new[] { 1, 2 }, () => ExplorerViewProfiles.ReadOption("LaunchTo"),
-                        value => ExplorerViewProfiles.ApplyOption("LaunchTo", value));
+                        (value, expected) => ExplorerViewProfiles.ApplyObservedOption("LaunchTo", value, expected));
                 }
                 else
                 {
                     AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
                         isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarAl", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarAl", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(isEl ? "Taskbar: Widgets" : "Taskbar: Widgets",
                         isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarDa"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarDa", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarDa", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(isEl ? "Taskbar: Προβολή εργασιών" : "Taskbar: Task View",
                         isEl ? new[] { "Απόκρυψη", "Εμφάνιση" } : new[] { "Hide", "Show" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowTaskViewButton"),
-                        value => TaskbarViewProfiles.ApplyOption("ShowTaskViewButton", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("ShowTaskViewButton", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(isEl ? "Taskbar: Αναζήτηση" : "Taskbar: Search",
                         isEl ? new[] { "Κρυφή", "Εικονίδιο", "Εικονίδιο και ετικέτα", "Πλαίσιο" }
                              : new[] { "Hidden", "Icon", "Icon and label", "Box" },
                         new[] { 0, 1, 3, 2 }, () => TaskbarViewProfiles.ReadOption("SearchboxTaskbarMode"),
-                        value => TaskbarViewProfiles.ApplyOption("SearchboxTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("SearchboxTaskbarMode", value, expected), TaskbarViewProfiles.IsWindows11);
 
                     AddShellOption(StudioText("Taskbar: Combine buttons", "Taskbar: Ομαδοποίηση κουμπιών"),
                         new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
                         new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("TaskbarGlomLevel"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarGlomLevel", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Secondary taskbars: Combine buttons", "Δευτερεύουσες Taskbar: Ομαδοποίηση"),
                         new[] { StudioText("Always", "Πάντα"), StudioText("When full", "Όταν γεμίσει"), StudioText("Never", "Ποτέ") },
                         new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarGlomLevel"),
-                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarGlomLevel", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("MMTaskbarGlomLevel", value, expected), TaskbarViewProfiles.IsWindows11);
 
                     AddShellOption(StudioText("Taskbar: App badges", "Taskbar: Σήματα εφαρμογών"),
                         new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarBadges"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarBadges", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarBadges", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: All displays", "Taskbar: Όλες οι οθόνες"),
                         new[] { StudioText("Primary only", "Μόνο κύρια"), StudioText("All displays", "Όλες οι οθόνες") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarEnabled"),
-                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarEnabled", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("MMTaskbarEnabled", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: Multi-monitor apps", "Taskbar: Εφαρμογές πολλαπλών οθονών"),
                         new[] { StudioText("All taskbars", "Όλες οι γραμμές"), StudioText("Primary and active window monitor", "Κύρια και οθόνη παραθύρου"), StudioText("Window monitor only", "Μόνο οθόνη παραθύρου") },
                         new[] { 0, 1, 2 }, () => TaskbarViewProfiles.ReadOption("MMTaskbarMode"),
-                        value => TaskbarViewProfiles.ApplyOption("MMTaskbarMode", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("MMTaskbarMode", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: App flashing", "Taskbar: Αναλαμπή εφαρμογών"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarFlashing"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarFlashing", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarFlashing", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: Clock seconds", "Taskbar: Δευτερόλεπτα ρολογιού"),
                         new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowSecondsInSystemClock"),
-                        value => TaskbarViewProfiles.ApplyOption("ShowSecondsInSystemClock", value), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("ShowSecondsInSystemClock", value, expected), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
                     AddShellOption(StudioText("Taskbar: Show desktop corner", "Taskbar: Γωνία εμφάνισης επιφάνειας εργασίας"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarSd"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarSd", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarSd", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: Allow window sharing", "Taskbar: Δυνατότητα κοινής χρήσης παραθύρου"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarSn"),
-                        value => TaskbarViewProfiles.ApplyOption("TaskbarSn", value), TaskbarViewProfiles.IsWindows11);
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("TaskbarSn", value, expected), TaskbarViewProfiles.IsWindows11);
                     AddShellOption(StudioText("Taskbar: Search on hover (if supported)", "Taskbar: Αναζήτηση με αιώρηση (αν υποστηρίζεται)"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("OpenOnHover"),
-                        value => TaskbarViewProfiles.ApplyOption("OpenOnHover", value), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("OpenOnHover", value, expected), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
-                        new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);
+                        new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, (value, _) => TaskbarViewProfiles.ApplyAutoHide(value), TaskbarViewProfiles.IsWindows11);
                 }
             }
 

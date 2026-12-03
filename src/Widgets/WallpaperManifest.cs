@@ -60,7 +60,7 @@ namespace MotionDesk.Widgets
                 MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
                 if (stream.Length > maxBytes) return null;
                 var bytes = new byte[maxBytes + 1];
-                int count = stream.ReadAtLeast(bytes, bytes.Length, throwIfEndOfStream: false);
+                int count = stream.ReadAtLeast(bytes, bytes.Length, false);
                 if (count > maxBytes) return null;
                 // Keep the existing BOM/comment/trailing-comma compatibility.
                 using var buffer = new MemoryStream(bytes, 0, count, writable: false);

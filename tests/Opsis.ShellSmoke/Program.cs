@@ -231,7 +231,18 @@ try
         };
         try
         {
-            TaskbarViewProfiles.ApplyOptions(newTaskbar);
+            // A stale observed value must refuse the entire batch before creating a backup.
+            int observedBadge = TaskbarViewProfiles.ReadOption("TaskbarBadges");
+            var staleExpected = newTaskbar.Keys.ToDictionary(n => n, TaskbarViewProfiles.ReadOption, StringComparer.Ordinal);
+            staleExpected["TaskbarBadges"] = observedBadge == 0 ? 1 : 0;
+            bool staleTaskbarRefused = false;
+            try { TaskbarViewProfiles.ApplyOptions(newTaskbar, staleExpected); }
+            catch (InvalidOperationException) { staleTaskbarRefused = true; }
+            Check(staleTaskbarRefused && !File.Exists(taskbarBackup) &&
+                taskbarKeys.All(p => ReadRaw(p.Item1, p.Item2) == originalTaskbar[p.Item2]),
+                "G16 U73 stale observed Taskbar batch preserves all raw values and creates no backup");
+            var expectedTaskbar = newTaskbar.Keys.ToDictionary(n => n, TaskbarViewProfiles.ReadOption, StringComparer.Ordinal);
+            TaskbarViewProfiles.ApplyOptions(newTaskbar, expectedTaskbar);
             Check(newTaskbar.All(p=>ReadRaw(taskbarKeys.Single(k=>k.Item2==p.Key).Item1,p.Key)==p.Value),
                 "Actual native Taskbar badge, multi-monitor, flashing and clock preferences independent HKCU readback");
             Check(ReadRaw(advanced,"TaskbarFlashing")==newTaskbar["TaskbarFlashing"] &&
