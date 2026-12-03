@@ -560,7 +560,16 @@ namespace MotionDesk.Widgets
                 try
                 {
                     var names = MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames();
-                    File.WriteAllText(reportPath, System.Text.Json.JsonSerializer.Serialize(new { names, processId = Environment.ProcessId }));
+                    File.WriteAllText(reportPath, System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        names, processId = Environment.ProcessId,
+                        containersOnly = _containersOnly,
+                        nativeHost = _nativeContainers != null && MotionDesk.Containers.ContainerHost.Current == _nativeContainers,
+                        allowedMask = (int)RuntimeSessionPolicy.Allowed,
+                        minimalOwnersAbsent = _mainWindow == null && _optionalHotkeys == null &&
+                            _controlPipe == null && _dockRestorer == null && _alertTimer == null &&
+                            _taskbarWatcher == null && _pluginApprovalTimer == null && !_experienceTimer.Enabled
+                    }));
                     Environment.ExitCode = 0;
                 }
                 catch (Exception ex) { RotatingLogger.Write("Widget startup VM diagnostic: " + ex.Message); Environment.ExitCode = 1; }
