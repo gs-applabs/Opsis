@@ -653,6 +653,17 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
         FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
         "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
+    string validFamilyMetadata = FamilyReleaseJson(familyUrl, "sha256:" + familyDigest);
+    Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
+        "Family rejects duplicate and case-variant release fields");
+    Check(FamilyInstallerService.Parse(installFamilyFixture,
+        validFamilyMetadata.Replace("\"name\":", "\"digest\":\"sha256:" + familyDigest + "\",\"name\":")) == null,
+        "Family rejects ambiguous nested asset digest metadata");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, "{invalid") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
+        "Family refuses malformed, nonobject and oversized release metadata");
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
@@ -2195,6 +2206,25 @@ try
     try { OpsisEcosystemGallery.ImportWallpaperPack(addonZip); }
     catch (InvalidDataException) { duplicatePackRejected = true; }
     Check(duplicatePackRejected, "duplicate gallery pack identity rejected");
+    // Windows aliases and invalid path components must never enter Gallery staging.
+    foreach (string badAsset in new[] { "images/CON.webp", "images/NUL.webp", "images/COM1.webp",
+        "images/LPT².webp", "images./cover.webp", "images /cover.webp", "images/cover.webp.", "images/a?.webp" })
+    {
+        string rejectedZip = Path.Combine(folder, "gallery-path-" + Guid.NewGuid().ToString("N") + ".zip");
+        using (var badArchive = System.IO.Compression.ZipFile.Open(rejectedZip, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var manifestWriter = new StreamWriter(badArchive.CreateEntry("opsis-contributions.json").Open()))
+                manifestWriter.Write(JsonSerializer.Serialize(new { Schema = 1, PluginId = "fixture.path", Version = "1.0",
+                    Contributions = new[] { new { Id = "item", Type = "wallpaper", Category = "Test", Title = "Test", Asset = badAsset } } }));
+            using (var payloadWriter = badArchive.CreateEntry(badAsset).Open())
+                payloadWriter.WriteByte(1);
+        }
+        bool unsafePathRejected = false;
+        try { OpsisEcosystemGallery.ImportGalleryPack(rejectedZip); }
+        catch (InvalidDataException ex) { unsafePathRejected = ex.Message == "Unsafe or duplicate gallery ZIP entry."; }
+        Check(unsafePathRejected && !OpsisEcosystemGallery.Discover().Any(x => x.PluginId == "fixture.path"),
+            "Gallery refuses unsafe Windows asset path before staging: " + badAsset);
+    }
     var overlapFolder = Path.Combine(folder, "gallery-packs", "example-override");
     Directory.CreateDirectory(overlapFolder);
     File.WriteAllText(Path.Combine(overlapFolder, "cover.webp"), "updated fixture");

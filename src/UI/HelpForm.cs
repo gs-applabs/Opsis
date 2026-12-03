@@ -67,10 +67,32 @@ internal sealed class HelpForm : OpsisWindow
             name = CleanContext(control.Text, 100);
             if (name.Length != 0) return name;
         }
-        return CleanContext(control.Name, 100);
+        name = CleanContext(control.Name, 100);
+        if (name.Length != 0) return name;
+        // A composite editor may focus an unnamed internal text box. Use only
+        // explicitly authored accessibility metadata on its nearest ancestor,
+        // never the ancestor's Text, selected value, Tag or arbitrary data.
+        for (var parent = control.Parent; parent != null && parent is not Form; parent = parent.Parent)
+        {
+            name = CleanContext(parent.AccessibleName, 100);
+            if (name.Length != 0) return name;
+        }
+        return "";
     }
 
-    internal static string ControlDescription(Control? control) => CleanContext(control?.AccessibleDescription, 240);
+    internal static string ControlDescription(Control? control)
+    {
+        for (var current = control; current != null && current is not Form; current = current.Parent)
+        {
+            var description = CleanContext(current.AccessibleDescription, 240);
+            if (description.Length != 0) return description;
+            // Named controls are independent topics; only unnamed internals
+            // inherit a composite owner's authored accessibility description.
+            if (!string.IsNullOrWhiteSpace(current.AccessibleName) ||
+                !string.IsNullOrWhiteSpace(current.Name)) break;
+        }
+        return "";
+    }
 
     private void ShowContextualHelp(string? page, string? topic, string? description)
     {
