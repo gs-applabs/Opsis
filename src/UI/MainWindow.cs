@@ -3383,6 +3383,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowSecondsInSystemClock"),
                         value => TaskbarViewProfiles.ApplyOption("ShowSecondsInSystemClock", value), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
+                    AddShellOption(StudioText("Taskbar: Show desktop corner", "Taskbar: Γωνία εμφάνισης επιφάνειας εργασίας"),
+                        new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarSd"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarSd", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: Allow window sharing", "Taskbar: Δυνατότητα κοινής χρήσης παραθύρου"),
+                        new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarSn"),
+                        value => TaskbarViewProfiles.ApplyOption("TaskbarSn", value), TaskbarViewProfiles.IsWindows11);
+                    AddShellOption(StudioText("Taskbar: Search on hover (if supported)", "Taskbar: Αναζήτηση με αιώρηση (αν υποστηρίζεται)"),
+                        new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
+                        new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("OpenOnHover"),
+                        value => TaskbarViewProfiles.ApplyOption("OpenOnHover", value), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
                         new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, TaskbarViewProfiles.ApplyAutoHide, TaskbarViewProfiles.IsWindows11);

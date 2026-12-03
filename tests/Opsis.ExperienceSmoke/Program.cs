@@ -1589,6 +1589,12 @@ try
         Check(TaskbarViewProfiles.IsValid("TaskbarFlashing",1) && TaskbarViewProfiles.IsValid("ShowSecondsInSystemClock",0) &&
             !TaskbarViewProfiles.IsValid("TaskbarFlashing",2) && !TaskbarViewProfiles.IsValid("ShowSecondsInSystemClock",-1),
             "Native taskbar flashing and seconds preference bounds");
+        Check(new[]{"TaskbarSd","TaskbarSn","OpenOnHover"}.All(n=>TaskbarViewProfiles.IsValid(n,0) && TaskbarViewProfiles.IsValid(n,1) && !TaskbarViewProfiles.IsValid(n,2) && !TaskbarViewProfiles.IsValid(n,-1)),
+            "Native Taskbar desktop corner, sharing and search-hover preference bounds");
+        var hoverBackup = TaskbarViewProfiles.ExtendBackup(Array.Empty<TaskbarViewProfiles.SavedValue>(),new[]{"OpenOnHover"},_=>null);
+        Check(hoverBackup.Single(x=>x.RestoreOnReset).Path.EndsWith(@"Feeds\DSB",StringComparison.Ordinal) &&
+            !hoverBackup.Single(x=>x.RestoreOnReset).Exists && hoverBackup.Count==5,
+            "Native search-hover backup retains exact separate key and absence");
         var firstBackup = TaskbarViewProfiles.ExtendBackup(Array.Empty<TaskbarViewProfiles.SavedValue>(),new[]{"TaskbarFlashing"},_=>null);
         Check(firstBackup.Count==5 && firstBackup.Any(x=>x.Name=="TaskbarFlashing" && !x.Exists) &&
             !firstBackup.Any(x=>x.Name=="ShowSecondsInSystemClock"),"Taskbar backup captures only changed new preferences and legacy baseline");

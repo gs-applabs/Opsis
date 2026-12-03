@@ -15,6 +15,7 @@ namespace MotionDesk.Services
     {
         private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         private const string Search = @"Software\Microsoft\Windows\CurrentVersion\Search";
+        private const string SearchHover = @"Software\Microsoft\Windows\CurrentVersion\Feeds\DSB";
         private static readonly (string Path, string Name)[] Keys =
         {
             (Advanced, "TaskbarAl"),           // 0 left, 1 center (Windows 11)
@@ -27,7 +28,10 @@ namespace MotionDesk.Services
             (Advanced, "MMTaskbarEnabled"),
             (Advanced, "MMTaskbarMode"),
             (Advanced, "TaskbarFlashing"),
-            (Advanced, "ShowSecondsInSystemClock")
+            (Advanced, "ShowSecondsInSystemClock"),
+            (Advanced, "TaskbarSd"), // Show desktop at the far corner
+            (Advanced, "TaskbarSn"), // Allow sharing a window; never initiates sharing
+            (SearchHover, "OpenOnHover") // Search flyout preference; build dependent
         };
 
         public sealed class SavedValue
@@ -127,7 +131,7 @@ namespace MotionDesk.Services
                 "ShowTaskViewButton" => 1,
                 "SearchboxTaskbarMode" => 1,
                 "TaskbarGlomLevel" or "MMTaskbarGlomLevel" or "MMTaskbarMode" => 0,
-                "TaskbarBadges" or "MMTaskbarEnabled" or "TaskbarFlashing" => 1,
+                "TaskbarBadges" or "MMTaskbarEnabled" or "TaskbarFlashing" or "TaskbarSd" or "TaskbarSn" or "OpenOnHover" => 1,
                 "ShowSecondsInSystemClock" => 0,
                 _ => 0
             });

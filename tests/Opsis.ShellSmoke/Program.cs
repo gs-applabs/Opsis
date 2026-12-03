@@ -213,7 +213,8 @@ try
         var taskbarKeys = new[] { (advanced,"TaskbarAl"),(advanced,"TaskbarDa"),(advanced,"ShowTaskViewButton"),
             (search,"SearchboxTaskbarMode"),(advanced,"TaskbarGlomLevel"),(advanced,"MMTaskbarGlomLevel"),
             (advanced,"TaskbarBadges"),(advanced,"MMTaskbarEnabled"),(advanced,"MMTaskbarMode"),
-            (advanced,"TaskbarFlashing"),(advanced,"ShowSecondsInSystemClock") };
+            (advanced,"TaskbarFlashing"),(advanced,"ShowSecondsInSystemClock"),(advanced,"TaskbarSd"),(advanced,"TaskbarSn"),
+            (@"Software\Microsoft\Windows\CurrentVersion\Feeds\DSB","OpenOnHover") };
         var originalTaskbar = taskbarKeys.ToDictionary(x=>x.Item2,x=>ReadRaw(x.Item1,x.Item2),StringComparer.Ordinal);
         var taskbarBackup = TaskbarViewProfiles.BackupPath;
         if (File.Exists(taskbarBackup)) throw new InvalidOperationException("Taskbar CI fixture requires a fresh backup.");
@@ -223,16 +224,23 @@ try
             ["MMTaskbarEnabled"]=originalTaskbar["MMTaskbarEnabled"]==1 ? 0 : 1,
             ["MMTaskbarMode"]=originalTaskbar["MMTaskbarMode"]==2 ? 0 : 2,
             ["TaskbarFlashing"]=originalTaskbar["TaskbarFlashing"]==1 ? 0 : 1,
-            ["ShowSecondsInSystemClock"]=originalTaskbar["ShowSecondsInSystemClock"]==1 ? 0 : 1
+            ["ShowSecondsInSystemClock"]=originalTaskbar["ShowSecondsInSystemClock"]==1 ? 0 : 1,
+            ["TaskbarSd"]=originalTaskbar["TaskbarSd"]==1 ? 0 : 1,
+            ["TaskbarSn"]=originalTaskbar["TaskbarSn"]==1 ? 0 : 1,
+            ["OpenOnHover"]=originalTaskbar["OpenOnHover"]==1 ? 0 : 1
         };
         try
         {
             TaskbarViewProfiles.ApplyOptions(newTaskbar);
-            Check(newTaskbar.All(p=>ReadRaw(advanced,p.Key)==p.Value),
+            Check(newTaskbar.All(p=>ReadRaw(taskbarKeys.Single(k=>k.Item2==p.Key).Item1,p.Key)==p.Value),
                 "Actual native Taskbar badge, multi-monitor, flashing and clock preferences independent HKCU readback");
             Check(ReadRaw(advanced,"TaskbarFlashing")==newTaskbar["TaskbarFlashing"] &&
                 ReadRaw(advanced,"ShowSecondsInSystemClock")==newTaskbar["ShowSecondsInSystemClock"],
                 "Actual native Taskbar flashing and clock preferences changed");
+            Check(ReadRaw(advanced,"TaskbarSd")==newTaskbar["TaskbarSd"] && ReadRaw(advanced,"TaskbarSn")==newTaskbar["TaskbarSn"],
+                "Actual native Taskbar desktop corner and share capability preferences changed");
+            Check(ReadRaw(@"Software\Microsoft\Windows\CurrentVersion\Feeds\DSB","OpenOnHover")==newTaskbar["OpenOnHover"],
+                "Actual native search-hover preference changed in its separate registry key");
             var backup = System.Text.Json.JsonSerializer.Deserialize<List<TaskbarViewProfiles.SavedValue>>(File.ReadAllText(taskbarBackup))!;
             Check(backup.Any(x=>x.Name=="TaskbarFlashing") && backup.Any(x=>x.Name=="ShowSecondsInSystemClock") &&
                 !backup.Any(x=>x.Name=="TaskbarGlomLevel" || x.Name=="MMTaskbarGlomLevel"),
