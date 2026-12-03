@@ -337,6 +337,19 @@ internal static class Program
                         shell.DrawToBitmap(themeShot, new Rectangle(Point.Empty, shell.Size));
                         themeShot.Save(Path.Combine(output, "unified-themes-vista-dark.png"));
                     }
+                    // G22: reacquire the header after each theme refresh.
+                    for (int cycle = 1; cycle <= 50; cycle++)
+                    {
+                        var toggleNow = AllControls(shell).OfType<Button>().Single(c => c.Name == "header-theme-toggle");
+                        toggleNow.PerformClick();
+                        bool expectedDark = cycle % 2 == 0;
+                        string expectedMode = expectedDark ? "gear:Windows Vista:dark" : "gear:Windows Vista:light";
+                        for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                        Verify(AppSettings.Load().ThemeMode == expectedMode &&
+                            ThemeManager.Current.IsDark == expectedDark &&
+                            shell.BackColor.ToArgb() == ThemeManager.Current.Background.ToArgb(),
+                            "G22 theme toggle " + cycle + "/50 persisted and applied");
+                    }
                 }
                 finally
                 {
