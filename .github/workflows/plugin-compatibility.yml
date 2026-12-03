@@ -4,7 +4,7 @@
 name: Opsis RC plugin compatibility
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/crawler-pass56-current-host, test/crawler-pass57-combined-host]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/crawler-pass56-current-host, test/crawler-pass57-combined-host, test/crawler-pass58-ui061-diagnostic]
   workflow_dispatch:
     inputs:
       crawler_ref:
@@ -74,6 +74,32 @@ jobs:
         run: |
           node --test
           if ($LASTEXITCODE -ne 0) { throw 'Node integration checks failed' }
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/Opsis.UI
+          ref: '115ea3bf9afed260831f751311b6dc3362486c7a'
+          path: _compat/ui
+          persist-credentials: false
+      - name: Validate exact shared UI source and stage only into isolated runner
+        shell: pwsh
+        working-directory: _compat/ui
+        run: |
+          $expected = '115ea3bf9afed260831f751311b6dc3362486c7a'
+          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Incorrect UI source' }
+          python tools/export-ui6-tokens.py --check
+          if ($LASTEXITCODE -ne 0) { throw 'UI design exports changed' }
+          $out = Join-Path (Resolve-Path ../..) 'compat-results/ui'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          dotnet --info | Out-File (Join-Path $out 'dotnet-info.txt')
+          dotnet test tests/Opsis.UI.Tests/Opsis.UI.Tests.csproj -c Release --nologo -m:1 --logger "trx;LogFileName=ui.trx" --results-directory $out 2>&1 | Tee-Object (Join-Path $out 'ui-test.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Canonical shared UI tests failed' }
+          $dll = (Resolve-Path src/Opsis.UI/bin/Release/net11.0-windows/Opsis.UI.dll).Path
+          if ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne '0.1.0.0' -or
+              [Diagnostics.FileVersionInfo]::GetVersionInfo($dll).FileVersion -ne '0.6.1.0') { throw 'Incorrect UI assembly identity' }
+          $hash = (Get-FileHash $dll -Algorithm SHA256).Hash
+          "UI source $expected; SHA256 $hash" | Tee-Object (Join-Path $out 'source-sha256.txt')
+          Copy-Item $dll (Join-Path $out 'Opsis.UI.dll')
+          Copy-Item $dll ../../lib/Opsis.UI.dll -Force
       - name: Stage host UI for both plugin builds and check canonical contract
         shell: pwsh
         run: |
@@ -117,7 +143,7 @@ jobs:
         shell: pwsh
         run: |
           $groups = @(
-            @{ host='publish/Opsis.UI.dll'; copies=@('_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll') },
+            @{ host='publish/Opsis.UI.dll'; copies=@('lib/Opsis.UI.dll','compat-results/ui/Opsis.UI.dll','_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll') },
             @{ host='publish/OpsisNewsCrawler.Plugin.Abstractions.dll'; copies=@('_compat/crawler/libs/OpsisNewsCrawler.Plugin.Abstractions.dll','_compat/chronikologio/libs/OpsisNewsCrawler.Plugin.Abstractions.dll','plugin-crawler/OpsisNewsCrawler.Plugin.Abstractions.dll') }
           )
           foreach ($group in $groups) {
@@ -129,7 +155,7 @@ jobs:
             }
           }
           $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
-          if ($uiVersion -ne '0.6.0.0') { throw "Expected Opsis.UI 0.6.0.0, found $uiVersion" }
+          if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
       - name: Load both plugins inside Opsis and verify calendar + feeds
         shell: pwsh
         run: |
