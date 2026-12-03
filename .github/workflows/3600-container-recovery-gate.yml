@@ -3,7 +3,7 @@ on:
   push:
     branches: [test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate]
   pull_request:
-    branches: [fix/3600-p0-container-recovery]
+    branches: [fix/3600-p0-container-recovery, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
 permissions:
   contents: read
