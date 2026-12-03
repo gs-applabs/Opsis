@@ -1200,6 +1200,20 @@ try
         catch (IOException) { linkRefused = true; }
         Check(linkRefused && !File.Exists(profileGateStore.Path) && File.ReadAllText(externalSentinel) == "untouched",
             "Actual linked legacy profile refused before importer; external data preserved");
+        // Reuse the disposable real junction; no executable is launched.
+        string digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(externalSentinel)));
+        using (var verified = UpdateInstallerService.OpenVerified(externalSentinel, digest))
+            Check(verified.Position == 0 && verified.Length == File.ReadAllBytes(externalSentinel).Length,
+                "G14 direct unlinked verified payload opens at start");
+        bool linkedPayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified(Path.Combine(profileLink, "sentinel.txt"), digest); }
+        catch (IOException) { linkedPayloadDenied = true; }
+        Check(linkedPayloadDenied && File.ReadAllText(externalSentinel) == "untouched",
+            "G14 verified payload refuses linked ancestor even with matching hash");
+        bool relativePayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified("sentinel.txt", digest); }
+        catch (IOException ex) { relativePayloadDenied = ex.Message == "non-local-setup-path"; }
+        Check(relativePayloadDenied, "G14 verified payload refuses relative paths before file access");
     }
     finally { Directory.Delete(profileLink); }
     // Direct upgrade from the original custom engine, without starting or
