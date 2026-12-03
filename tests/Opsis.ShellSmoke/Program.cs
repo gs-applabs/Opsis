@@ -222,6 +222,25 @@ try
             Check(backup.Any(x=>x.Name=="TaskbarFlashing") && backup.Any(x=>x.Name=="ShowSecondsInSystemClock") &&
                 !backup.Any(x=>x.Name=="TaskbarGlomLevel" || x.Name=="MMTaskbarGlomLevel"),
                 "Actual native Taskbar backup excludes untouched newer preferences");
+            Check(backup.Where(x=>x.RestoreOnReset).Select(x=>x.Name).ToHashSet().SetEquals(newTaskbar.Keys),
+                "Actual native Taskbar backup marks only edited keys for restoration");
+            // Simulate an independent Windows Settings change to an untouched baseline key.
+            int independentAlignment = originalTaskbar["TaskbarAl"]==1 ? 0 : 1;
+            using (var independentKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(advanced))
+            {
+                independentKey.SetValue("TaskbarAl",independentAlignment,Microsoft.Win32.RegistryValueKind.DWord);
+                try
+                {
+                    TaskbarViewProfiles.Restore();
+                    Check(ReadRaw(advanced,"TaskbarAl")==independentAlignment,
+                        "Actual native Taskbar reset preserves unrelated external alignment edit");
+                }
+                finally
+                {
+                    if (originalTaskbar["TaskbarAl"] is int original) independentKey.SetValue("TaskbarAl",original,Microsoft.Win32.RegistryValueKind.DWord);
+                    else independentKey.DeleteValue("TaskbarAl",false);
+                }
+            }
         }
         finally { if (TaskbarViewProfiles.HasBackup) TaskbarViewProfiles.Restore(); }
         Check(taskbarKeys.All(p=>ReadRaw(p.Item1,p.Item2)==originalTaskbar[p.Item2]),

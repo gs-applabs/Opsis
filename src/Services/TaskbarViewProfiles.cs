@@ -36,6 +36,8 @@ namespace MotionDesk.Services
             public string Name { get; set; } = "";
             public bool Exists { get; set; }
             public int Value { get; set; }
+            // Old backups did not distinguish untouched baseline entries. Preserve their historical semantics.
+            public bool RestoreOnReset { get; set; } = true;
         }
 
         public static string BackupPath => Path.Combine(
@@ -168,6 +170,8 @@ namespace MotionDesk.Services
                     throw new InvalidDataException("Invalid Taskbar backup item.");
             foreach (var (_, name) in Keys[..4])
                 if (!values.Exists(x => x.Name == name)) throw new InvalidDataException("Missing original Taskbar backup item.");
+            if (!values.Any(x => x.RestoreOnReset) || values.Any(x => !x.RestoreOnReset && !Keys.Take(4).Any(k => k.Name == x.Name)))
+                throw new InvalidDataException("Invalid Taskbar backup ownership.");
             return values;
         }
 
@@ -177,7 +181,7 @@ namespace MotionDesk.Services
             {
                 CheckWritable();
                 if (!HasBackup) throw new FileNotFoundException("Taskbar backup missing.", BackupPath);
-                var changes = ReadBackup().ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
+                var changes = ReadBackup().Where(x => x.RestoreOnReset).ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
                 var before = changes.Keys.ToDictionary(name => name, ReadRaw, StringComparer.Ordinal);
                 ApplyVerified(before, changes);
             }
@@ -195,9 +199,14 @@ namespace MotionDesk.Services
             foreach (var (path, name) in Keys)
             {
                 if (!names.Contains(name) && !Keys.Take(4).Any(k => k.Name == name)) continue;
-                if (result.Exists(x => x.Path == path && x.Name == name)) continue;
+                int index = result.FindIndex(x => x.Path == path && x.Name == name);
+                bool touched = names.Contains(name);
+                if (index >= 0 && (result[index].RestoreOnReset || !touched)) continue;
                 var raw = read(name);
-                result.Add(new SavedValue { Path = path, Name = name, Exists = raw.HasValue, Value = raw.GetValueOrDefault() });
+                var entry = new SavedValue { Path = path, Name = name, Exists = raw.HasValue,
+                    Value = raw.GetValueOrDefault(), RestoreOnReset = touched };
+                if (index < 0) result.Add(entry);
+                else result[index] = entry; // First real edit: capture the current value, not the earlier baseline.
             }
             return result;
         }
@@ -206,7 +215,7 @@ namespace MotionDesk.Services
         {
             var values = HasBackup ? ReadBackup() : new List<SavedValue>();
             var extended = ExtendBackup(values, changed, name => before.TryGetValue(name,out var original) ? original : ReadRaw(name));
-            if (extended.Count == values.Count) return;
+            if (extended.SequenceEqual(values)) return;
             Directory.CreateDirectory(Path.GetDirectoryName(BackupPath)!);
             AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended, new JsonSerializerOptions { WriteIndented = true }));
         }

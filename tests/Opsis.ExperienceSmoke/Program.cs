@@ -1586,6 +1586,14 @@ try
         Check(nextBackup.Count==6 && nextBackup.Any(x=>x.Name=="TaskbarFlashing" && !x.Exists) &&
             nextBackup.Any(x=>x.Name=="ShowSecondsInSystemClock" && x.Exists && x.Value==1),
             "Taskbar backup extension preserves original absence across repeated edit");
+        Check(firstBackup.Count(x=>x.RestoreOnReset)==1 && firstBackup.Single(x=>x.RestoreOnReset).Name=="TaskbarFlashing",
+            "New Taskbar backup marks only actually changed preferences for restoration");
+        var promotedBaseline = TaskbarViewProfiles.ExtendBackup(firstBackup,new[]{"TaskbarAl"},_=>1);
+        Check(promotedBaseline.Count==firstBackup.Count && promotedBaseline.Single(x=>x.Name=="TaskbarAl").RestoreOnReset &&
+            promotedBaseline.Single(x=>x.Name=="TaskbarAl").Value==1 && !firstBackup.Single(x=>x.Name=="TaskbarAl").RestoreOnReset,
+            "Taskbar first edit of baseline key captures fresh value without mutating old snapshot");
+        var historicalBackup = System.Text.Json.JsonSerializer.Deserialize<TaskbarViewProfiles.SavedValue>("{\"Name\":\"TaskbarAl\",\"Exists\":true,\"Value\":0}");
+        Check(historicalBackup?.RestoreOnReset==true, "Legacy Taskbar backups retain historical reset semantics");
     }
     Check(OpsisModCore.Catalog.Count >= 10, "unified module catalog available");
     Check(OpsisModCore.Read().Enabled.Count == 0, "module flags disabled by default");
