@@ -34,7 +34,7 @@ jobs:
           $actual | Set-Content recovery-results/source-sha.txt
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
           if ($LASTEXITCODE -ne 0) { throw 'Host publish failed' }
-          if (Get-ChildItem publish -Recurse -File -Filter OpsisContainers.exe) { throw 'Legacy Containers executable present in publish output' }
+          if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.*') { throw 'Legacy Containers runtime artifact present in publish output' }
           'Legacy executable absent from publish output' | Set-Content recovery-results/legacy-engine.txt
           # Legacy import remains supported, but no production fork writer or
           # second engine launch is allowed to return to the shipped source.
