@@ -5016,6 +5016,17 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         // εγκατεστημένο, τα presets ΕΔΩ αλλάζουν πραγματικά τον ήχο ΟΛΩΝ των εφαρμογών· χωρίς αυτό,
         // εξακολουθούν έστω να ενισχύουν πραγματικά τον live visualizer (WASAPI loopback).
         private AudioSpectrumService? _enhancementSpectrum;
+        // Media Suite owns player-local DSP. A Windows-wide APO write requires a fresh,
+        // explicit opt-in; this is not evidence that the player is in bypass mode.
+        private bool ConfirmSystemWideEq()
+        {
+            bool el = LocalizationManager.CurrentLanguage == "el";
+            return MessageBox.Show(this, el
+                ? "Η εφαρμογή EQ επηρεάζει την έξοδο ήχου των Windows. Αν είναι ενεργά τα εφέ του Media Suite, μπορεί να εφαρμοστούν δύο φορές. Απενεργοποίησε πρώτα τα εφέ του player εφόσον χρειάζεται. Θέλεις να συνεχίσεις;"
+                : "This EQ affects Windows audio output. Active Media Suite player effects may stack with it. Bypass player effects first if needed. Apply system-wide EQ?",
+                "Equalizer APO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
         private void ShowAudioEnhancement()
         {
             _currentPageKey = "AudioEnhancement";
@@ -5062,9 +5073,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     var a = AppSettings.Load(); a.AudioEnhancementPreset = p.Name; a.Save();
                     _enhancementSpectrum?.ApplyPreset(p.Name);
                     MarkActive(presetButtons!, p.Name);
-                    if (apoInstalled)
+                    if (apoInstalled && ConfirmSystemWideEq())
                     {
-                        var (ok, msg) = EqualizerApoService.ApplyPreset(p.Name);
+                        var (ok, msg) = EqualizerApoService.ApplyPreset(p.Name, confirmed: true);
                         _statusLabel.Text = ok ? string.Format(LocalizationManager.T("Status.AudioPresetSystemWideFormat"), p.Name) : $"Equalizer APO: {msg}";
                     }
                 }))).ToArray();
@@ -5114,8 +5125,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             string Ld(string el, string en) => LocalizationManager.CurrentLanguage == "el" ? el : en;
             AddSection(panel, Ld("Ισοσταθμιστής 10 ζωνών (σε όλο το σύστημα)", "10-band equalizer (system-wide)"));
             AddText(panel, Ld(
-                "Σύρε τις ζώνες (διπλό κλικ = μηδέν). Εφαρμόζεται σε ΟΛΟΝ τον ήχο των Windows μέσω Equalizer APO. Μπορείς να εισάγεις presets από το Opsis Media Suite (αρχείο .txt ή .json) και να εξάγεις τα δικά σου.",
-                "Drag the bands (double-click = zero). Applied to ALL Windows audio through Equalizer APO. You can import presets from Opsis Media Suite (.txt or .json) and export your own."));
+                "Επεξεργασία και εισαγωγή μόνο σε προεπισκόπηση. Μόνο η ρητή επιλογή εφαρμογής αλλάζει τον ήχο των Windows μέσω Equalizer APO. Τα εφέ αναπαραγωγής ανήκουν στο Media Suite.",
+                "Editing and importing only stage a preview. Only explicit Apply changes Windows audio through Equalizer APO. Playback effects belong to Media Suite."));
 
             var settings = AppSettings.Load();
             var eq = new EqBandsControl { Width = 700, Height = 220, Margin = new Padding(0, 0, 0, 8) };
@@ -5125,18 +5136,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             eq.Bands = current.Bands;
             panel.Controls.Add(eq);
 
-            var applyTimer = new System.Windows.Forms.Timer { Interval = 400 };
+            void PreviewChanged()
+            {
+                current.Bands = eq.Bands;
+                _statusLabel.Text = Ld("Προεπισκόπηση — δεν άλλαξε το EQ των Windows.", "Preview — Windows EQ unchanged.");
+            }
             void ApplyNow()
             {
-                applyTimer.Stop();
                 current.Bands = eq.Bands;
-                if (!apoInstalled) { _statusLabel.Text = LocalizationManager.T("AudioEnhancement.ApoMissing"); return; }
-                var (ok, msg) = EqualizerApoService.ApplyProfile(current);
-                _statusLabel.Text = ok ? Ld($"Ισοσταθμιστής εφαρμόστηκε σε όλο το σύστημα: {current.Name}", $"Equalizer applied system-wide: {current.Name}") : $"Equalizer APO: {msg}";
+                if (!EqualizerApoService.IsInstalled) { _statusLabel.Text = LocalizationManager.T("AudioEnhancement.ApoMissing"); return; }
+                if (!ConfirmSystemWideEq()) return;
+                var (ok, msg) = EqualizerApoService.ApplyProfile(current, confirmed: true);
+                _statusLabel.Text = ok ? Ld($"Οι ρυθμίσεις EQ γράφτηκαν στο Equalizer APO: {current.Name}", $"EQ settings written to Equalizer APO: {current.Name}") : $"Equalizer APO: {msg}";
             }
-            applyTimer.Tick += (_, _) => ApplyNow();
-            eq.BandsChanged += (_, _) => { applyTimer.Stop(); applyTimer.Start(); };   // debounce: ένα αρχείο ανά "σταμάτημα" του σύρματος
-            panel.Disposed += (_, _) => { applyTimer.Stop(); applyTimer.Dispose(); };
+            eq.BandsChanged += (_, _) => PreviewChanged();
 
             HoverButton Btn(string text, int width, EventHandler click)
             {
@@ -5160,12 +5173,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 current = entries[combo.SelectedIndex].Profile.Clone();
                 eq.Bands = current.Bands;
                 var a2 = AppSettings.Load(); a2.ActiveEqProfile = current.Name; a2.Save();
-                ApplyNow();
+                PreviewChanged();
             };
 
             var row1 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
             row1.Controls.Add(combo);
-            row1.Controls.Add(Btn(Ld("Μηδενισμός", "Reset to flat"), 120, (_, _) => { current = new AudioEqProfile { Name = Ld("Επίπεδο", "Flat") }; eq.Bands = current.Bands; ApplyNow(); }));
+            row1.Controls.Add(Btn(Ld("Μηδενισμός", "Reset to flat"), 120, (_, _) => { current = new AudioEqProfile { Name = Ld("Επίπεδο", "Flat") }; eq.Bands = current.Bands; PreviewChanged(); }));
             row1.Controls.Add(Btn(Ld("Αποθήκευση ως…", "Save as…"), 130, (_, _) =>
             {
                 string? name = PromptForText(Ld("Όνομα preset", "Preset name"), current.Name.Length > 0 ? current.Name : Ld("Το preset μου", "My preset"));
@@ -5193,13 +5206,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (info.Length > 256 * 1024) { _statusLabel.Text = Ld("Το αρχείο είναι πολύ μεγάλο για preset EQ.", "The file is too large to be an EQ preset."); return; }
                     var imported = AudioEqProfile.Import(File.ReadAllText(dlg.FileName), Path.GetFileNameWithoutExtension(dlg.FileName));
                     if (imported == null) { _statusLabel.Text = Ld("Δεν βρέθηκαν φίλτρα EQ σε αυτό το αρχείο.", "No EQ filters found in this file."); return; }
-                    if (imported.MediaSuiteImportIsPartial && MessageBox.Show(this,
-                        Ld("Το OPSIS εισάγει μόνο το EQ 10 ζωνών και τα μπάσα του πρώτου preset. Τα πρόσθετα εφέ του Media Suite 3.0.0 παραμένουν εκεί. Η εφαρμογή μέσω Equalizer APO επηρεάζει τον ήχο των Windows. Συνέχεια;",
-                           "OPSIS imports only the first preset's 10-band EQ and bass. Additional Media Suite 3.0.0 effects remain there. Applying through Equalizer APO affects Windows audio. Continue?"),
-                        "OPSIS Media Suite", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     current = imported; eq.Bands = current.Bands;
-                    _statusLabel.Text = Ld($"Εισήχθη: {current.Name}" + (current.ExtraLines.Count > 0 ? $" (+{current.ExtraLines.Count} επιπλέον φίλτρα)" : ""), $"Imported: {current.Name}" + (current.ExtraLines.Count > 0 ? $" (+{current.ExtraLines.Count} extra filters)" : ""));
-                    ApplyNow();
+                    _statusLabel.Text = imported.MediaSuiteImportIsPartial
+                        ? Ld("Προεπισκόπηση: μόνο EQ/μπάσα του πρώτου preset. Τα πρόσθετα εφέ παραμένουν στο Media Suite.", "Preview: first preset EQ/bass only. Additional effects remain in Media Suite.")
+                        : Ld($"Προεπισκόπηση: {current.Name} — δεν άλλαξε το EQ των Windows.", $"Preview: {current.Name} — Windows EQ unchanged.");
                 }
                 catch (Exception ex) { _statusLabel.Text = ex.Message; }
             }));
@@ -5211,6 +5221,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 catch (Exception ex) { _statusLabel.Text = ex.Message; }
             }));
             panel.Controls.Add(row2);
+            var apply = Btn(Ld("Εφαρμογή EQ στα Windows…", "Apply Windows EQ…"), 260, (_, _) => ApplyNow());
+            panel.Controls.Add(apply);
         }
 
         private string? PromptForText(string prompt, string initial)

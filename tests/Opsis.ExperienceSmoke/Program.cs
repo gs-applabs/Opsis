@@ -643,6 +643,32 @@ try
         AudioEqProfile.FromWaveframeJson("""{"bands":[1,2]}""") == null &&
         AudioEqProfile.FromWaveframeJson("""{"bands":[0,0,0,0,0,0,0,0,0,"invalid"]}""") == null,
         "G12 malformed, ambiguous or nonfinite Media Suite EQ is refused before application");
+    // Real file-write admission, using only an isolated temporary APO fixture.
+    string apoFixture = Path.Combine(folder, "u69-apo-confirmation");
+    Directory.CreateDirectory(apoFixture);
+    string apoConfig = Path.Combine(apoFixture, "config.txt");
+    string apoOwned = Path.Combine(apoFixture, "Opsis.txt");
+    const string userApo = "# User-owned config\r\nPreamp: -1 dB\r\n";
+    File.WriteAllText(apoConfig, userApo);
+    var oldApoOverride = EqualizerApoService.ConfigDirOverride;
+    try
+    {
+        EqualizerApoService.ConfigDirOverride = apoFixture;
+        Check(!EqualizerApoService.ApplyProfile(mediaEq!).Success &&
+            !EqualizerApoService.ApplyPreset("Bass Boost").Success &&
+            File.ReadAllText(apoConfig) == userApo && !File.Exists(apoOwned),
+            "G12 U69 unconfirmed EQ paths refuse all APO writes");
+        Check(EqualizerApoService.ApplyProfile(mediaEq!, confirmed: true).Success &&
+            File.Exists(apoOwned) && File.ReadAllText(apoConfig).StartsWith(userApo, StringComparison.Ordinal) &&
+            File.ReadAllText(apoConfig).Contains("Include: Opsis.txt", StringComparison.Ordinal),
+            "G12 U69 confirmed profile uses existing APO include and preserves user config");
+        string ownedBefore = File.ReadAllText(apoOwned);
+        string configBefore = File.ReadAllText(apoConfig);
+        Check(!EqualizerApoService.ApplyPreset("Flat", confirmed: false).Success &&
+            File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == configBefore,
+            "G12 U69 refusal preserves already applied EQ and existing configuration");
+    }
+    finally { EqualizerApoService.ConfigDirOverride = oldApoOverride; }
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
