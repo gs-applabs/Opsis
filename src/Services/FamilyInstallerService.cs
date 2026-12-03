@@ -71,7 +71,31 @@ internal static class FamilyInstallerService
         return Parse(app, json);
     }
 
-    internal static async Task<int> InstallAsync(Release release, IProgress<double>? progress, CancellationToken ct)
+    internal sealed record InstallerReview(string PublisherMetadata, string SignatureStatus);
+
+    // Keep the verified file locked through both approval and process creation.
+    // SHA-256 proves the expected bytes; certificate metadata alone does not prove trust.
+    internal static T? ReviewVerified<T>(string path, string digest,
+        Func<InstallerReview, bool> approve, Func<T> launch, CancellationToken ct) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        using var locked = UpdateInstallerService.OpenVerified(path, digest);
+        string publisher = "Unknown / Άγνωστος";
+        try
+        {
+            using var cert = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(path);
+            publisher = cert.Subject;
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        var review = new InstallerReview(publisher, AuthenticodeVerifier.VerifyOffline(path));
+        ct.ThrowIfCancellationRequested();
+        if (!approve(review)) return null;
+        ct.ThrowIfCancellationRequested();
+        return launch();
+    }
+
+    internal static async Task<int?> InstallAsync(Release release, IProgress<double>? progress,
+        Func<InstallerReview, bool> approve, CancellationToken ct)
     {
         string root = Path.Combine(UpdateInstallerService.UpdateDir, "family");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(root);
@@ -87,10 +111,10 @@ internal static class FamilyInstallerService
             await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.Url, stage, release.Sha256, release.Size, progress, timeout.Token);
             if (new FileInfo(stage).Length != release.Size) throw new InvalidDataException("Installer size mismatch.");
             ct.ThrowIfCancellationRequested();
-            Process process;
-            using (UpdateInstallerService.OpenVerified(stage, release.Sha256))
-                process = Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = root })
-                    ?? throw new InvalidOperationException("Installer did not start.");
+            var process = ReviewVerified(stage, release.Sha256, approve,
+                () => Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = root })
+                    ?? throw new InvalidOperationException("Installer did not start."), ct);
+            if (process == null) return null;
             using (process)
             {
                 // User sees the regular sibling installer; never silently elevate

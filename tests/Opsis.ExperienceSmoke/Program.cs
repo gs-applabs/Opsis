@@ -704,6 +704,50 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
         FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
         "Family refuses malformed, nonobject and oversized release metadata");
+    // Real locked-file verification; launch delegates are inert test sentinels.
+    string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
+    File.WriteAllText(reviewFile, "Unsigned review fixture");
+    string reviewHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(reviewFile))).ToLowerInvariant();
+    int reviewCalls = 0, launchCalls = 0;
+    var refusedReview = FamilyInstallerService.ReviewVerified(reviewFile, reviewHash, review =>
+    {
+        reviewCalls++;
+        return false;
+    }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    Check(refusedReview == null && reviewCalls == 1 && launchCalls == 0,
+        "G04 U70 declined installer review prevents launch");
+    bool mismatchRefused = false;
+    try
+    {
+        FamilyInstallerService.ReviewVerified(reviewFile, new string('0', 64),
+            _ => { reviewCalls++; return true; }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    }
+    catch (InvalidDataException) { mismatchRefused = true; }
+    Check(mismatchRefused && reviewCalls == 1 && launchCalls == 0,
+        "G04 U70 hash mismatch is refused before signature review or launch");
+    bool writeBlocked = false;
+    var approvedReview = FamilyInstallerService.ReviewVerified(reviewFile, reviewHash, review =>
+    {
+        reviewCalls++;
+        Check(!review.SignatureStatus.StartsWith("Verified Authenticode signature", StringComparison.Ordinal),
+            "G04 U70 unsigned fixture is not shown as verified");
+        try { using var attempt = File.Open(reviewFile, FileMode.Open, FileAccess.Write, FileShare.ReadWrite); }
+        catch (IOException) { writeBlocked = true; }
+        return true;
+    }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    Check(approvedReview != null && writeBlocked && reviewCalls == 2 && launchCalls == 1,
+        "G04 U70 approved installer stays write-locked during review and invokes only the explicit launch delegate");
+    using (var reviewCancel = new CancellationTokenSource())
+    {
+        bool cancelledReview = false;
+        try
+        {
+            FamilyInstallerService.ReviewVerified(reviewFile, reviewHash,
+                _ => { reviewCancel.Cancel(); return true; }, () => { launchCalls++; return new object(); }, reviewCancel.Token);
+        }
+        catch (OperationCanceledException) { cancelledReview = true; }
+        Check(cancelledReview && launchCalls == 1, "G04 U70 cancellation after approval prevents launch");
+    }
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");

@@ -2227,7 +2227,7 @@
             "aliases": "100:14; B08; SDK1/SDK4",
             "weight": 1,
             "estimated_fraction": 0.65,
-            "remaining_gap_and_evidence": "Add publisher/signature presentation only where installer still lacks it; retain current approval inspector.",
+            "remaining_gap_and_evidence": "Add publisher/signature presentation only where installer still lacks it; retain current approval inspector. U70: existing FamilyInstallerService and FamilyWindow now separate download permission from explicit default-No execution approval after SHA-256/size verification. Reuse AuthenticodeVerifier.VerifyOffline and embedded certificate metadata, clearly distinguish digest match, certificate metadata, offline verification and omitted revocation. Keep existing verified file handle locked across review and launch, check cancellation before and after approval, no process on refusal or mismatch, cleanup retained. Five regression assertions prepared with a real unsigned temporary file and inert launch delegate, not actual installed app or certificate-chain certification. Unsigned releases remain eligible only after explicit user approval; no new signing requirement, no changes to self-updater, no parallel audio feature. Exact U70 Windows CI pending; no G04 score increase yet.",
             "ownership_boundary": "G04 trust presentation; G14 provenance; G18 isolation."
           },
           {
