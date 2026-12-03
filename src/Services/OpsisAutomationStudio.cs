@@ -34,6 +34,9 @@ public static class OpsisAutomationStudio
     }
 
     private static readonly object Gate = new();
+    private const int MaxConfigBytes = 128 * 1024;
+    private static bool _executing;
+    private static string? _lastReadFailure;
     private static readonly Dictionary<string, DateOnly> FiredDates = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> FiredStartup = new(StringComparer.OrdinalIgnoreCase);
     private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "automations.json");
@@ -45,9 +48,18 @@ public static class OpsisAutomationStudio
         lock (Gate)
         {
             if (!File.Exists(ConfigPath)) return new Configuration();
-            if (new FileInfo(ConfigPath).Length > 128 * 1024)
+            if (new FileInfo(ConfigPath).Length > MaxConfigBytes)
                 throw new InvalidDataException("Automation file exceeds quota.");
-            var conf = JsonSerializer.Deserialize<Configuration>(AtomicFile.ReadAllText(ConfigPath))
+            string json = AtomicFile.ReadAllText(ConfigPath);
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
+                throw new InvalidDataException("Automation file exceeds quota.");
+            using var document = JsonDocument.Parse(json);
+            PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+            foreach (var field in document.RootElement.EnumerateObject())
+                if (field.Name.Equals("Rules", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
+                    foreach (var rule in field.Value.EnumerateArray())
+                        PluginCapabilityManifest.RequireUniqueFields(rule);
+            var conf = document.RootElement.Deserialize<Configuration>()
                 ?? throw new InvalidDataException("Invalid automation settings.");
             Validate(conf);
             return conf;
@@ -83,8 +95,11 @@ public static class OpsisAutomationStudio
         lock (Gate)
         {
             Validate(conf);
+            var json = JsonSerializer.Serialize(conf, new JsonSerializerOptions { WriteIndented = true });
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
+                throw new InvalidDataException("Automation file exceeds quota.");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(conf, new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WriteAllText(ConfigPath, json);
         }
     }
 
@@ -110,24 +125,57 @@ public static class OpsisAutomationStudio
         int count = 0;
         lock (Gate)
         {
-            foreach (var rule in Plan(Read(), now, startup))
+            // Theme change notifications can reenter this scheduler on the UI
+            // thread. Monitor locks alone do not prevent same-thread reentry.
+            if (_executing) return 0;
+            _executing = true;
+            try
             {
-                if (rule.Trigger == "Startup" ? FiredStartup.Contains(rule.Id)
-                    : FiredDates.TryGetValue(rule.Id, out var date) && date == DateOnly.FromDateTime(now)) continue;
-                try
+                Configuration conf;
+                try { conf = Read(); _lastReadFailure = null; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
                 {
-                    ExecuteAction(rule);
-                    if (rule.Trigger == "Startup") FiredStartup.Add(rule.Id);
-                    else FiredDates[rule.Id] = DateOnly.FromDateTime(now);
-                    count++;
+                    string failure = ex.GetType().Name;
+                    if (_lastReadFailure != failure)
+                        RotatingLogger.Write("Opsis automation configuration refused: " + failure);
+                    _lastReadFailure = failure;
+                    return 0;
                 }
-                catch (Exception e)
+                var today = DateOnly.FromDateTime(now);
+                // Old date entries cannot influence a new day's admission.
+                // Keep startup IDs for the session, even if a rule is removed.
+                foreach (var key in FiredDates.Where(x => x.Value != today).Select(x => x.Key).ToArray())
+                    FiredDates.Remove(key);
+                foreach (var rule in Plan(conf, now, startup))
                 {
-                    RotatingLogger.Write("Opsis automation " + rule.Id + ": " + e.Message);
+                    if (rule.Trigger == "Startup" ? FiredStartup.Contains(rule.Id)
+                        : FiredDates.TryGetValue(rule.Id, out var date) && date == DateOnly.FromDateTime(now)) continue;
+                    try
+                    {
+                        ExecuteAction(rule);
+                        if (rule.Trigger == "Startup") FiredStartup.Add(rule.Id);
+                        else FiredDates[rule.Id] = DateOnly.FromDateTime(now);
+                        count++;
+                    }
+                    catch (Exception e)
+                    {
+                        RotatingLogger.Write("Opsis automation " + rule.Id + ": " + e.Message);
+                    }
                 }
             }
+            finally { _executing = false; }
         }
         return count;
+    }
+
+    // Reuse the live theme owner so scheduled changes update existing windows,
+    // not just the saved preference. Do not rebuild an unchanged theme.
+    internal static void ApplyThemeAction(string target)
+    {
+        if (target is not ("Light" or "Dark" or "Follow"))
+            throw new InvalidDataException("Invalid theme action.");
+        if (AppSettings.Load().ThemeMode == target) return;
+        MotionDesk.UI.ThemeManager.SetMode(target);
     }
 
     private static void ExecuteAction(Rule r)
@@ -136,13 +184,7 @@ public static class OpsisAutomationStudio
         {
             case "Scene": WeatherSceneComposer.Apply(r.Target); return;
             case "AppearancePreset": AppearancePresets.Apply(r.Target); return;
-            case "ThemeMode":
-                {
-                    var settings = AppSettings.Load();
-                    settings.ThemeMode = r.Target;
-                    settings.Save();
-                    return;
-                }
+            case "ThemeMode": ApplyThemeAction(r.Target); return;
             case "HotCorners":
                 {
                     var settings = AppSettings.Load();
