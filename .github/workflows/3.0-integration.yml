@@ -165,7 +165,7 @@ jobs:
             $reduced = $pass -eq 3
             $nativeOnly = $pass -eq 4
             if ($pass -eq 1) {
-              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
+              @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$false; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; UsageAlertsEnabled=$true; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
                 ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
             } elseif ($pass -ge 3) {
               $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
@@ -186,13 +186,15 @@ jobs:
               if ($nativeOnly -and (!$result.nativeHost -or !$result.minimalOwnersAbsent)) { throw 'Native-only mode lacks its host or admitted optional owners' }
             } elseif ($result.allowedMask -ne 4194303) { throw "Full startup did not restore all 22 admission flags: $pass" }
             if (!$reduced -and !$nativeOnly -and ($names.Count -ne 5 -or ($names -join '|') -ne 'Startup Clock|Startup Histogram|Startup Image|Startup Shape|Startup Text')) { throw "Unexpected restored widgets: $($names -join '|')" }
+            if (!$reduced -and !$nativeOnly -and !$result.liveTransitions) { throw 'Actual live session transitions not certified' }
+            if (($reduced -or $nativeOnly) -and $result.liveTransitions) { throw 'Restricted startup ran full session transitions' }
             if ($result.processId -ne $p.Id) { throw 'Wrong process evidence' }
             $pids += $result.processId
             $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
             foreach ($expected in @('Startup Clock','Startup Text','Startup Image','Startup Shape','Startup Histogram')) {
               if (!$saved.StartupCustomWidgets.Contains($expected)) { throw "Saved widget preference lost: $expected" }
             }
-            if ($saved.ReducedStartup -ne $reduced -or $saved.ContainersOnlyStartup -ne $nativeOnly -or $saved.UseNativeContainers -ne $nativeOnly -or $saved.ThemeMode -ne 'Dark') { throw 'Startup transition changed saved mode or theme' }
+            if ($saved.ReducedStartup -ne $reduced -or $saved.ContainersOnlyStartup -ne $nativeOnly -or $saved.UseNativeContainers -ne $nativeOnly -or $saved.ThemeMode -ne 'Dark' -or !$saved.UsageAlertsEnabled) { throw 'Startup transition changed saved mode, theme or alerts' }
             if ((Get-Content -LiteralPath (Join-Path $env:OPSIS_APPDATA 'startup_counter.txt') -Raw).Trim() -ne '0') { throw "Startup transition did not exit cleanly: $pass" }
             Write-Host "PASS actual saved widget startup and clean exit: $pass reduced=$reduced nativeOnly=$nativeOnly mask=$($result.allowedMask) names=$($names -join '|')"
           }

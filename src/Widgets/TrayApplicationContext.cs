@@ -24,6 +24,7 @@ namespace MotionDesk.Widgets
         private HotkeyManager? _optionalHotkeys;
         private bool _desktopServicesReady;
         private readonly bool _containersOnly;
+        private bool _startupCompleted;
         private bool _pluginsDeferredAtStartup;
         private HotkeyManager? _containerHotkeys;
         private System.Windows.Forms.Timer? _startupHealthyTimer, _pluginApprovalTimer;
@@ -124,6 +125,7 @@ namespace MotionDesk.Widgets
                     else ShowPrivateBalloon(8000, "OPSIS", MainWindow.StudioText("Native Containers unavailable. Use normal startup for recovery.", "Τα Native Containers δεν είναι διαθέσιμα. Χρησιμοποιήστε την κανονική εκκίνηση για ανάκτηση."), ToolTipIcon.Warning);
                 }
                 catch (Exception ex) { RotatingLogger.Write("Containers-only startup: " + ex.Message); }
+                _startupCompleted = _nativeContainers != null;
                 return;
             }
             OpenPage = p => { try { ShowMainWindow(p); } catch (Exception) { } };
@@ -523,6 +525,7 @@ namespace MotionDesk.Widgets
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
                 intro?.Close();
             }
+            _startupCompleted = true;
         }
 
         // Only used by the gated published-executable VM diagnostic.
@@ -560,9 +563,32 @@ namespace MotionDesk.Widgets
                 try
                 {
                     var names = MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames();
+                    bool liveTransitions = false;
+                    if (!_containersOnly && RuntimeSessionPolicy.Allowed == SessionBackgroundService.All && names.Length > 0)
+                    {
+                        var custom = SessionBackgroundService.All & ~(SessionBackgroundService.Widgets | SessionBackgroundService.UsageAlerts);
+                        void VerifyRestricted(SessionBackgroundService expected)
+                        {
+                            if (RuntimeSessionPolicy.Allowed != expected || _alertTimer != null ||
+                                MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames().Length != 0)
+                                throw new InvalidOperationException("Live restricted session did not suspend expected owners.");
+                        }
+                        ApplySessionMask(custom, failOnError: true);
+                        VerifyRestricted(custom);
+                        ApplySessionMask(SessionBackgroundService.None, failOnError: true);
+                        VerifyRestricted(SessionBackgroundService.None);
+                        ApplySessionMask(custom, failOnError: true);
+                        VerifyRestricted(custom);
+                        ApplySessionMask(SessionBackgroundService.All, failOnError: true);
+                        if (RuntimeSessionPolicy.Allowed != SessionBackgroundService.All ||
+                            !names.SequenceEqual(MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames()) ||
+                            (AppSettings.Peek().UsageAlertsEnabled && _alertTimer?.Enabled != true))
+                            throw new InvalidOperationException("Live full session did not restore expected owners.");
+                        liveTransitions = true;
+                    }
                     File.WriteAllText(reportPath, System.Text.Json.JsonSerializer.Serialize(new
                     {
-                        names, processId = Environment.ProcessId,
+                        names, processId = Environment.ProcessId, liveTransitions,
                         containersOnly = _containersOnly,
                         nativeHost = _nativeContainers != null && MotionDesk.Containers.ContainerHost.Current == _nativeContainers,
                         allowedMask = (int)RuntimeSessionPolicy.Allowed,
@@ -1001,7 +1027,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         // Never overwrite persistent feature choices or container layout.
         private SessionBackgroundService? _beforeReducedSession;
 
-        private void ApplySessionMask(SessionBackgroundService desired)
+        private void ApplySessionMask(SessionBackgroundService desired, bool failOnError = false)
         {
             if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
             var changed = RuntimeSessionPolicy.Allowed ^ desired;
@@ -1046,6 +1072,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Apply(SessionBackgroundService.Background, RefreshSessionBackgroundServices);
             RefreshExperienceCadence();
             AppActivity.RequestRefresh();
+            if (failures.Count > 0 && failOnError)
+                throw new InvalidOperationException("Session reconciliation failed: " + string.Join(", ", failures));
             if (failures.Count > 0)
                 MessageBox.Show(MainWindow.StudioText("Some services could not reconcile; restart may be required: ",
                     "Ορισμένες υπηρεσίες δεν μπόρεσαν να αλλάξουν κατάσταση· ίσως απαιτείται επανεκκίνηση: ")
@@ -1465,21 +1493,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             ExitRequested -= PerformExit;
             OpenPage = null;
             // Keep UI-affine cleanup on its owning thread; do not move WinForms plugin Stop to Task.Run.
+            bool earlyCleanCandidate = _startupCompleted && _startupHealthyTimer != null;
+            bool shutdownFailed = false;
             void Step(string name, Action action)
             {
                 HangTrace.Mark("shutdown begin: " + name);
                 System.Diagnostics.Trace.WriteLine("Opsis shutdown begin: " + name);
                 try { RotatingLogger.Write("Shutdown begin: " + name); } catch { }
                 try { action(); }
-                catch (Exception ex) { try { RotatingLogger.Write("Shutdown error: " + name + ": " + ex.Message); } catch { } }
+                catch (Exception ex) { shutdownFailed = true; try { RotatingLogger.Write("Shutdown error: " + name + ": " + ex.Message); } catch { } }
                 finally { HangTrace.Mark("shutdown end: " + name); try { RotatingLogger.Write("Shutdown end: " + name); } catch { } }
             }
             Step("startup timer", () => { _startupHealthyTimer?.Stop(); _startupHealthyTimer?.Dispose(); _startupHealthyTimer = null; });
             if (_containersOnly)
             {
-                // A deliberate early exit of a successfully started host is
-                // not a crash, even before the 30-second healthy timer.
-                if (_nativeContainers != null) SafeModeService.MarkStartupHealthy();
                 Step("containers and hotkeys", StopNativeContainers);
                 Step("activity monitor", AppActivity.Stop);
                 Step("mandatory hotkeys", () => _hotkeys.Dispose());
@@ -1488,6 +1515,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
                 Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
                 Step("application exit", Application.Exit);
+                if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
                 ExitThread();
                 return;
             }
@@ -1523,6 +1551,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("plugins", () => PluginHost.Instance.StopAll());
             Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
             Step("application exit", Application.Exit);
+            if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
             ExitThread();
         }
 

@@ -1318,6 +1318,8 @@ try
     Check(RuntimeSessionPolicy.StartupMask(true) == SessionBackgroundService.None &&
         RuntimeSessionPolicy.StartupMask(false) == SessionBackgroundService.All,
         "R109 reduced startup changes admission only");
+    Check(SafeModeService.CounterAfterCleanEarlyExit(0)==0 && SafeModeService.CounterAfterCleanEarlyExit(1)==1 &&
+        SafeModeService.CounterAfterCleanEarlyExit(2)==2, "Clean early exit preserves prior real startup failure count");
     Check(MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, false) &&
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(RuntimeSessionPolicy.StartupMask(true), true, false, false) &&
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, false, false, false) &&

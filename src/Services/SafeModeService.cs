@@ -31,6 +31,11 @@ namespace MotionDesk.Services
 
         public static void MarkStartupHealthy() => WriteCounter(0);
 
+        // A clean deliberate exit before the 30-second healthy milestone is not
+        // a new startup failure, but must not erase earlier real failures either.
+        internal static int CounterAfterCleanEarlyExit(int previousFailures) => Math.Max(0, previousFailures);
+        internal static void MarkCleanEarlyExit() => WriteCounter(CounterAfterCleanEarlyExit(ConsecutiveFailedStartups));
+
         private static bool IsShiftHeld() => (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
         private static int ReadCounter()
