@@ -71,13 +71,22 @@ public static class OpsisEcosystemGallery
         return bytes.AsSpan(offset,count-offset).ToArray();
     }
 
-    private static bool SafeRelative(string value)
+    private static bool SafeRelative(string? value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 220 || Path.IsPathRooted(value) ||
             value.Contains(':') || value.Contains('\\')) return false;
-        var parts = value.Split('/');
-        return parts.All(x => x.Length > 0 && x != "." && x != "..") &&
-            value.All(x => x >= 32);
+        foreach (var part in value.Split('/'))
+        {
+            if (part.Length == 0 || part is "." or ".." || part.EndsWith('.') || part.EndsWith(' ') ||
+                part.Any(c => char.IsControl(c) || "<>\"|?*".Contains(c))) return false;
+            // Windows resolves device aliases even with an extension.
+            string stem = part.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+            if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+                (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
+                 stem.StartsWith("LPT", StringComparison.Ordinal)) &&
+                 "123456789¹²³".Contains(stem[3]))) return false;
+        }
+        return true;
     }
 
     // The plugin host is the authoritative directory discovery mechanism,

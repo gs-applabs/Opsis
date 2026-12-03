@@ -66,6 +66,24 @@ internal static class Program
                 Verify(button.BackColor == Color.Purple, "Secondary adapter preserves later explicit colour edit");
             }
             finally { ThemeManager.SetMode(dialogThemeBefore); }
+            using (var composite = new Panel { AccessibleName = "Native settings", AccessibleDescription = "Requires explicit approval" })
+            using (var inner = new TextBox { Text = "private composite value" })
+            using (var independent = new TextBox { Name = "independent-input", Text = "private independent value" })
+            {
+                composite.Controls.Add(inner);
+                composite.Controls.Add(independent);
+                Verify(HelpForm.ControlTopic(inner) == "Native settings" &&
+                    HelpForm.ControlDescription(inner) == "Requires explicit approval",
+                    "G02 unnamed composite editor uses authored owner context, never edit value");
+                Verify(HelpForm.ControlTopic(independent) == "independent-input" &&
+                    HelpForm.ControlDescription(independent) == "",
+                    "G02 named editor retains independent topic and does not inherit unrelated reason");
+                composite.AccessibleName = null;
+                composite.AccessibleDescription = null;
+                composite.Text = "private composite caption";
+                Verify(HelpForm.ControlTopic(inner) == "" && HelpForm.ControlDescription(inner) == "",
+                    "G02 unnamed editor without authored metadata does not expose ancestor text");
+            }
             using (var secret = new TextBox { Name = "fixture-input", Text = "private-user-value" })
             using (var choice = new ComboBox { Name = "fixture-combo", Text = "private-selected-value" })
             using (var action = new Button { Text = "Restore", AccessibleDescription = "Requires backup" })

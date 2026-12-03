@@ -21,8 +21,14 @@ internal static class FamilyInstallerService
     internal static Release? Parse(FamilyApp app, string json)
     {
         if (!Supports(app)) return null;
-        using var doc = JsonDocument.Parse(json);
+        if (json.Length > 2 * 1024 * 1024) return null;
+        JsonDocument parsed;
+        try { parsed = JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+        using var doc = parsed;
         var root = doc.RootElement;
+        try { PluginCapabilityManifest.RequireUniqueFields(root); }
+        catch (InvalidDataException) { return null; }
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False ||
             !root.TryGetProperty("prerelease", out var pre) || pre.ValueKind != JsonValueKind.False ||
@@ -35,6 +41,8 @@ internal static class FamilyInstallerService
         var candidates = new List<Release>();
         foreach (var asset in assets.EnumerateArray())
         {
+            try { PluginCapabilityManifest.RequireUniqueFields(asset); }
+            catch (InvalidDataException) { return null; }
             if (asset.ValueKind != JsonValueKind.Object || !asset.TryGetProperty("name", out var n) ||
                 n.ValueKind != JsonValueKind.String) continue;
             string name = n.GetString() ?? "";
