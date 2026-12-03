@@ -94,7 +94,9 @@ public sealed class DeskFlipOverlay : Form
             for (int i = 0; i < _entries.Count && !_closing && !IsDisposed && Opsis.UI.OpsisMotion.Enabled; i++)
             {
                 var entry = _entries[i];
-                var image = await System.Threading.Tasks.Task.Run(() => MatchesWindow(entry) ? CaptureWindow(entry.Handle) : null);
+                if (!DeskFlipEngine.CanOpen()) { Close(); return; }
+                var image = await System.Threading.Tasks.Task.Run(() =>
+                    MatchesWindow(entry) && AllowsWindowSnapshot(entry.Handle) ? CaptureWindow(entry.Handle) : null);
                 if (_closing || IsDisposed || i >= _entries.Count || !DeskFlipEngine.CanOpen())
                 {
                     image?.Dispose();
@@ -103,7 +105,8 @@ public sealed class DeskFlipOverlay : Form
                 }
                 if (image != null)
                 {
-                    if (!MatchesWindow(entry)) { image.Dispose(); continue; }
+                    if (!MatchesWindow(entry) || !AllowsWindowSnapshot(entry.Handle))
+                    { image.Dispose(); continue; }
                     _entries[i] = _entries[i] with { Snapshot = image };
                     Invalidate();
                 }
@@ -364,9 +367,23 @@ public sealed class DeskFlipOverlay : Form
         catch (Exception ex) when (ex is ExternalException or ArgumentException) { return null; }
     }
 
+    // Respect explicit OS capture restrictions. The documented query can
+    // fail for non-layered windows; use title-only fallback for unknown
+    // layered windows rather than trying another capture API.
+    internal static bool AllowsCaptureAffinity(bool querySucceeded, uint affinity, bool layered) =>
+        querySucceeded ? affinity == 0 : !layered;
+
+    private static bool AllowsWindowSnapshot(IntPtr handle)
+    {
+        if (!IsWindow(handle) || !IsWindowVisible(handle)) return false;
+        bool layered = (GetWindowLong(handle, -20) & 0x80000) != 0;
+        bool known = GetWindowDisplayAffinity(handle, out uint affinity);
+        return AllowsCaptureAffinity(known, affinity, layered);
+    }
+
     private static Bitmap? CaptureWindow(IntPtr handle)
     {
-        if (IsIconic(handle) || SendMessageTimeout(handle, WmNull, UIntPtr.Zero, IntPtr.Zero,
+        if (!AllowsWindowSnapshot(handle) || IsIconic(handle) || SendMessageTimeout(handle, WmNull, UIntPtr.Zero, IntPtr.Zero,
                 SmtoAbortIfHung, 70, out _) == IntPtr.Zero || !GetWindowRect(handle, out var area)) return null;
         int width = area.Right - area.Left, height = area.Bottom - area.Top;
         if (!WithinCaptureBudget(width, height)) return null;
@@ -380,7 +397,7 @@ public sealed class DeskFlipOverlay : Form
                 try { captured = PrintWindow(handle, dc, PwRenderFullContent); }
                 finally { graphics.ReleaseHdc(dc); }
             }
-            if (!captured) return null;
+            if (!captured || !AllowsWindowSnapshot(handle)) return null;
             float scale = Math.Min(1, 1024f / Math.Max(width, height));
             return new Bitmap(source, Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale)));
         }
@@ -444,6 +461,8 @@ public sealed class DeskFlipOverlay : Form
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr handle);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr handle, int command);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr handle, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowDisplayAffinity(IntPtr handle, out uint affinity);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(
         IntPtr handle, uint message, UIntPtr wParam, IntPtr lParam, uint flags, uint timeout, out UIntPtr result);
 }
