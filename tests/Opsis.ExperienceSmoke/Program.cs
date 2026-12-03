@@ -1906,6 +1906,42 @@ try
         "G12 oversized serialized automation configuration refused without replacing valid file");
     Check(OpsisAutomationStudio.Read().Rules.Count == 2,
         "G12 prior automation remains readable after oversized write refusal");
+    // Exercise the production scheduler core with isolated in-memory actions.
+    var schedulerFixture = new OpsisAutomationStudio.Configuration();
+    schedulerFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+        Id = "u65-reentry", Name = "Reentry", Enabled = true, Trigger = "DailyAt",
+        Hour = 9, Minute = 15, Action = "ThemeMode", Target = "Dark" });
+    DateTime schedulerDate = new DateTime(2030, 1, 7, 9, 15, 0);
+    int schedulerCalls = 0, recursiveCount = -1;
+    int firstSchedulerCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ =>
+    {
+        schedulerCalls++;
+        recursiveCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture,
+            _ => schedulerCalls++, () => true);
+    }, () => true);
+    Check(firstSchedulerCount == 1 && recursiveCount == 0 && schedulerCalls == 1,
+        "G12 scheduler refuses same-thread reentry");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 1, "G12 scheduler executes once per day");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate.AddDays(1), false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 1 &&
+        schedulerCalls == 2, "G12 scheduler admits next-day execution");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false,
+        () => throw new InvalidDataException("fixture"), _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 2, "G12 scheduler isolates configuration failure");
+    var admissionFixture = new OpsisAutomationStudio.Configuration();
+    foreach (string id in new[] { "u65-first", "u65-second" })
+        admissionFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = id, Name = id, Enabled = true, Trigger = "Startup", Action = "ThemeMode", Target = "Dark" });
+    bool admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => admissionOpen = false, () => admissionOpen) == 1,
+        "G12 scheduler rechecks runtime admission between actions");
+    admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 1 &&
+        OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 0,
+        "G12 skipped startup action remains eligible and completed actions do not repeat");
 
     Check(!WindowsUpdateGuard.EvaluateStartup(), "fresh Windows baseline requires no review");
     Check(!WindowsUpdateGuard.RequiresReview, "baseline approved");
