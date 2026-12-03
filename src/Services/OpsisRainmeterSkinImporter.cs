@@ -121,7 +121,11 @@ public static class OpsisRainmeterSkinImporter
                 {
                     bool imageField = imageMeter && (key.Equals("ImageName", StringComparison.OrdinalIgnoreCase) ||
                         key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
-                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField)
+                    bool barField = kind != null && kind.Equals("Bar", StringComparison.OrdinalIgnoreCase) &&
+                        (key.Equals("BarColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
+                    bool histogramField = kind != null && kind.Equals("Histogram", StringComparison.OrdinalIgnoreCase) &&
+                        (key.Equals("PrimaryColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
+                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField)
                         throw new InvalidDataException("Variables are only supported in whitelisted visual meter fields.");
                     value = VariableToken.Replace(raw, match =>
                     {
@@ -326,6 +330,8 @@ public static class OpsisRainmeterSkinImporter
                     "" or "%H:%M:%S" => ("Clock", "HH:mm:ss"),
                     "%H:%M" => ("Clock", "HH:mm"),
                     "%d/%m/%Y" => ("Date", "dd/MM/yyyy"),
+                    "%Y-%m-%d" => ("Date", "yyyy-MM-dd"),
+                    "%m/%d/%Y" => ("Date", "MM/dd/yyyy"),
                     "%A, %d %B %Y" => ("Date", "dddd, dd MMMM yyyy"),
                     _ => throw new InvalidDataException("Unsupported Rainmeter Time format.")
                 };

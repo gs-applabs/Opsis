@@ -2355,6 +2355,22 @@ try
     Check(dateRain.Binding == "Date" && dateRain.DisplayFormat == "dd/MM/yyyy" &&
         OpsisWidgetDesigner.FormatTemporal("Date", dateRain.DisplayFormat, fixedTime) == "24/11/2026",
         "Rainmeter numeric date preserves literal separators");
+    foreach (var dateCase in new[] { (Rain: "%Y-%m-%d", Native: "yyyy-MM-dd", Expected: "2026-11-24"),
+        (Rain: "%m/%d/%Y", Native: "MM/dd/yyyy", Expected: "11/24/2026") })
+    {
+        var preview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", dateCase.Rain), "Numeric Date");
+        var layout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(preview));
+        Check(layout.DisplayFormat == dateCase.Native && OpsisWidgetDesigner.FormatTemporal("Date", layout.DisplayFormat, fixedTime) == dateCase.Expected,
+            "Rainmeter numeric date imports, persists and renders " + dateCase.Native);
+    }
+    foreach (var meterCase in new[] { (Meter: "Bar", Field: "BarColor"), (Meter: "Histogram", Field: "PrimaryColor") })
+    {
+        var preview = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=10,20,30\nSize=330\n[CPU]\nMeasure=CPU\n[Meter]\nMeter=" + meterCase.Meter +
+            "\nMeasureName=CPU\n" + meterCase.Field + "=#Ink#\nW=#Size#", "Variable Meter");
+        var layout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(preview));
+        Check(layout.Binding == "CPU" && layout.AccentHex == "#0A141E" && layout.Width == 330,
+            "Rainmeter literal visual variables survive native JSON for " + meterCase.Meter);
+    }
     var formattedWidget = OpsisRainmeterSkinImporter.ToLayout(rainPreview, "Format Copy");
     Check(OpsisWidgetDesigner.Copy(formattedWidget).DisplayFormat == "HH:mm", "Widget temporal format survives JSON roundtrip");
     Check(!OpsisWidgetDesigner.ValidDisplayFormat("CPU", "HH:mm") && !OpsisWidgetDesigner.ValidDisplayFormat("Clock", "arbitrary"),
