@@ -235,14 +235,13 @@
       }
     ],
     "latest_pass": {
-      "id": "U63 — live automation theme and certified installer path scope",
-      "base": "64cf64c04c8af062a560b62b8cdc6da15e752325",
+      "id": "U64 — bounded automation scheduler and certified live theme",
+      "base": "fdc84f80ddf8bed578cdb5cade3c46ca3ed76b90",
       "changes": [
-        "U63: U62 exact 64cf64c Integration 47151509967 jobs 144413925915/144413926644 PASS verified direct payload, actual linked ancestor refusal despite matching hash and relative path refusal. Scoped G14 69->71%; UI 47151509743, SDK2 47151509863, plugin 47151509957 success; recovery 47151509960 pending. No publisher authentication or race-proof guarantee.",
-        "U63: existing OpsisAutomationStudio scheduled ThemeMode action now routes through live ThemeManager.SetMode instead of only saving preferences, no redundant rebuild when unchanged. Existing configuration reader rejects duplicate case-insensitive fields at root and rule level via shared validator. New tests verify actual persisted/live mode, one change event, no repeated event, invalid action leaves mode unchanged and two duplicate metadata fixtures refused with restored settings. No new scheduler or automatic OS changes; G12 stays 60% pending exact CI. General undo, command registry, DSP, shared broker remain."
+        "U64: U63 exact fdc84f8 Integration 47154799545 jobs 144425760057 and 144425760876 PASS all seven G12 assertions each: actual live theme, persisted setting, single notification, no redundant rebuild, invalid action refusal and duplicate metadata refusal. UI 47154799271, SDK2 47154799396, plugin 47154799493 success; native recovery 47154799275 still running. Scoped engineering credit G12 60->64%. U64 extends same scheduler with reentry guard, isolated expected config read failures, prior-day execution record pruning, read/write serialized quota symmetry and two new actual configuration tests (oversized write cannot replace prior valid file; previous file readable). Reentry and failure-isolation behavior not yet separately tested. G12 new work no additional score until exact CI. Common broker/DSP/undo/command registry remain. All groups >90% milestone retained."
       ],
       "remaining": [
-        "Exact U63 Windows certification; cumulative recovery gates and integration; all original >90% milestone and final acceptance gaps remain."
+        "Exact U64 integration, scheduler reentry/failure tests, prior native recovery, combined merge and original acceptance gates."
       ]
     },
     "progress_reporting": "User directive: show bars only for unfinished groups; hide completed groups from active progress-bar list after evidence-based closure, retain historical evidence and denominator for total progress. U60: every canonical group strictly above 90% (minimum 91% at integer resolution); preserve all original final acceptance gates.",
@@ -2194,7 +2193,7 @@
       },
       "estimation": {
         "method": "One score for each canonical G01-G23 deliverable; 100 requirements, B/DEV/ASSET/QA/old-wave identifiers are aliases, not an extra denominator. Effort weights S=1 M=2 L/X=3. Fractions are explicit engineering judgment: 0 missing, around .25 early, .5 partial, .75 substantial implementation or scoped evidence, .9 nearly accepted, 1 fully integrated and final verified. Branch-specific evidence receives partial credit, not final closure. G22/G23 cover cross-system acceptance/delivery only. No claim of measured remaining hours.",
-        "weighted_points": 41.15,
+        "weighted_points": 41.23,
         "maximum": 52,
         "estimated_percent": 79,
         "supersedes_previous_66": "previous estimate used stale historical count and no per-group grading; not a measured regression",
@@ -2291,8 +2290,8 @@
             "id": "G12",
             "aliases": "B09; X7/X8/X10; 100:1; C12",
             "weight": 2,
-            "estimated_fraction": 0.6,
-            "remaining_gap_and_evidence": "Reuse GSMTC, shared capture, AutomationStudio and command palette; finish common broker, DSP contract, codec benchmark, general undo, command registry. U63: existing OpsisAutomationStudio scheduled ThemeMode action now routes through live ThemeManager.SetMode instead of only saving preferences, no redundant rebuild when unchanged. Existing configuration reader rejects duplicate case-insensitive fields at root and rule level via shared validator. New tests verify actual persisted/live mode, one change event, no repeated event, invalid action leaves mode unchanged and two duplicate metadata fixtures refused with restored settings. No new scheduler or automatic OS changes; G12 stays 60% pending exact CI. General undo, command registry, DSP, shared broker remain.",
+            "estimated_fraction": 0.64,
+            "remaining_gap_and_evidence": "Reuse GSMTC, shared capture, AutomationStudio and command palette; finish common broker, DSP contract, codec benchmark, general undo, command registry. U63: existing OpsisAutomationStudio scheduled ThemeMode action now routes through live ThemeManager.SetMode instead of only saving preferences, no redundant rebuild when unchanged. Existing configuration reader rejects duplicate case-insensitive fields at root and rule level via shared validator. New tests verify actual persisted/live mode, one change event, no repeated event, invalid action leaves mode unchanged and two duplicate metadata fixtures refused with restored settings. No new scheduler or automatic OS changes; G12 stays 60% pending exact CI. General undo, command registry, DSP, shared broker remain. U64: U63 exact fdc84f8 Integration 47154799545 jobs 144425760057 and 144425760876 PASS all seven G12 assertions each: actual live theme, persisted setting, single notification, no redundant rebuild, invalid action refusal and duplicate metadata refusal. UI 47154799271, SDK2 47154799396, plugin 47154799493 success; native recovery 47154799275 still running. Scoped engineering credit G12 60->64%. U64 extends same scheduler with reentry guard, isolated expected config read failures, prior-day execution record pruning, read/write serialized quota symmetry and two new actual configuration tests (oversized write cannot replace prior valid file; previous file readable). Reentry and failure-isolation behavior not yet separately tested. G12 new work no additional score until exact CI. Common broker/DSP/undo/command registry remain. All groups >90% milestone retained.",
             "ownership_boundary": "Do not implement independent playback/FFT/pollers or duplicate automation."
           },
           {
