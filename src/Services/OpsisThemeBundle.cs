@@ -105,15 +105,13 @@ public static class OpsisThemeBundle
             ?? throw new InvalidDataException("Invalid theme manifest.");
         var appearance = JsonSerializer.Deserialize<AppearancePresets.Preset>(appearanceText)
             ?? throw new InvalidDataException("Missing appearance settings.");
-        var scene = JsonSerializer.Deserialize<WeatherSceneComposer.Scene>(sceneText)
-            ?? throw new InvalidDataException("Missing scene settings.");
+        var scene = WeatherSceneComposer.Parse(sceneText);
         if (header.Schema != 1 || appearance.Schema != 1 ||
             !string.Equals(header.Name, appearance.Name, StringComparison.Ordinal) ||
             !string.Equals(header.Name, scene.Name, StringComparison.Ordinal) ||
             !Hash(appearanceText).Equals(header.AppearanceSha256, StringComparison.OrdinalIgnoreCase) ||
             !Hash(sceneText).Equals(header.SceneSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Theme integrity or schema validation failed.");
-        WeatherSceneComposer.Validate(scene);
         AppearancePresets.Validate(appearance);
         return (header, appearance, scene);
     }

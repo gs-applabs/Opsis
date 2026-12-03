@@ -71,7 +71,7 @@ public static class OpsisEcosystemGallery
         return bytes.AsSpan(offset,count-offset).ToArray();
     }
 
-    private static bool SafeRelative(string? value)
+    internal static bool SafeRelative(string? value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 220 || Path.IsPathRooted(value) ||
             value.Contains(':') || value.Contains('\\')) return false;

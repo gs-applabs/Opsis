@@ -1917,6 +1917,35 @@ try
     WeatherSceneComposer.Save(scene);
     Check(WeatherSceneComposer.List().Contains("Athens Dawn"), "scene saved");
     Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "scene round trip");
+    string u75ScenePath = Path.Combine(AppPaths.AppDataFolder, "weather-scenes", "Athens Dawn.json");
+    string u75Original = File.ReadAllText(u75ScenePath);
+    try
+    {
+        File.WriteAllText(u75ScenePath, u75Original.Insert(1, "\"WEATHER\":\"Clear\","));
+        bool duplicateSceneRefused = false;
+        try { WeatherSceneComposer.Read("Athens Dawn"); }
+        catch (InvalidDataException) { duplicateSceneRefused = true; }
+        Check(duplicateSceneRefused, "G19 U75 ambiguous local weather scene refused");
+        File.WriteAllText(u75ScenePath, new string(' ', 32 * 1024 + 1));
+        bool oversizedSceneRefused = false;
+        try { WeatherSceneComposer.Read("Athens Dawn"); }
+        catch (InvalidDataException) { oversizedSceneRefused = true; }
+        Check(oversizedSceneRefused, "G19 U75 oversized local weather scene refused");
+        File.WriteAllText(u75ScenePath, u75Original, System.Text.Encoding.Unicode);
+        Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "G19 U75 legacy BOM scene read preserved");
+    }
+    finally { File.WriteAllText(u75ScenePath, u75Original); }
+    bool reservedSceneRefused = true;
+    foreach (string reserved in new[] { "CON", "NUL", "COM1", "LPT¹" })
+    {
+        try { WeatherSceneComposer.Validate(new WeatherSceneComposer.Scene { Name = reserved }); reservedSceneRefused = false; }
+        catch (ArgumentException) { }
+    }
+    Check(reservedSceneRefused, "G19 U75 reserved Windows weather scene names refused");
+    bool duplicatePortableRefused = false;
+    try { WeatherSceneComposer.Parse(u75Original.Insert(1, "\"Name\":\"Other\",")); }
+    catch (InvalidDataException) { duplicatePortableRefused = true; }
+    Check(duplicatePortableRefused, "G19 U75 shared portable scene parser refuses duplicate identity");
     rejected = false;
     try { WeatherSceneComposer.Validate(new WeatherSceneComposer.Scene { Name = "../escape" }); }
     catch (ArgumentException) { rejected = true; }
