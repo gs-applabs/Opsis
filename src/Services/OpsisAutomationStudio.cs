@@ -121,7 +121,18 @@ public static class OpsisAutomationStudio
         if (!RuntimeSessionPolicy.Allows(SessionBackgroundService.ScheduledAutomations,
             AppSettings.Peek().OpsisAutomationsEnabled, SafeModeService.IsSafeMode) ||
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return 0;
-        var now = DateTime.Now;
+        return ExecuteDueCore(DateTime.Now, startup, Read, ExecuteAction,
+            () => RuntimeSessionPolicy.Allows(SessionBackgroundService.ScheduledAutomations,
+                AppSettings.Peek().OpsisAutomationsEnabled, SafeModeService.IsSafeMode) &&
+                !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold);
+    }
+
+    // Same scheduler for production and deterministic fixtures; callers cannot
+    // invoke this internal path through external automation definitions.
+    internal static int ExecuteDueCore(DateTime now, bool startup, Func<Configuration> read,
+        Action<Rule> execute, Func<bool> admitted)
+    {
+        if (!admitted()) return 0;
         int count = 0;
         lock (Gate)
         {
@@ -132,7 +143,7 @@ public static class OpsisAutomationStudio
             try
             {
                 Configuration conf;
-                try { conf = Read(); _lastReadFailure = null; }
+                try { conf = read(); Validate(conf); _lastReadFailure = null; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
                 {
                     string failure = ex.GetType().Name;
@@ -150,9 +161,11 @@ public static class OpsisAutomationStudio
                 {
                     if (rule.Trigger == "Startup" ? FiredStartup.Contains(rule.Id)
                         : FiredDates.TryGetValue(rule.Id, out var date) && date == DateOnly.FromDateTime(now)) continue;
+                    // A previous action may have changed runtime admission.
+                    if (!admitted()) break;
                     try
                     {
-                        ExecuteAction(rule);
+                        execute(rule);
                         if (rule.Trigger == "Startup") FiredStartup.Add(rule.Id);
                         else FiredDates[rule.Id] = DateOnly.FromDateTime(now);
                         count++;
