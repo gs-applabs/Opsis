@@ -86,8 +86,10 @@ internal sealed class HelpForm : OpsisWindow
         {
             var description = CleanContext(current.AccessibleDescription, 240);
             if (description.Length != 0) return description;
-            // Do not borrow the reason from an unrelated named control.
-            if (current != control && !string.IsNullOrWhiteSpace(current.AccessibleName)) break;
+            // Named controls are independent topics; only unnamed internals
+            // inherit a composite owner's authored accessibility description.
+            if (!string.IsNullOrWhiteSpace(current.AccessibleName) ||
+                !string.IsNullOrWhiteSpace(current.Name)) break;
         }
         return "";
     }
