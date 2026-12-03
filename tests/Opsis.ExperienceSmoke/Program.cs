@@ -1851,6 +1851,47 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "automation rejects unsupported actions");
     conf.Rules[0].Target = "Light";
+    string originalAutomationTheme = AppSettings.Load().ThemeMode;
+    int automationThemeEvents = 0;
+    void OnAutomationThemeChanged() => automationThemeEvents++;
+    MotionDesk.UI.ThemeManager.Changed += OnAutomationThemeChanged;
+    try
+    {
+        string targetTheme = originalAutomationTheme == "Dark" ? "Light" : "Dark";
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(AppSettings.Load().ThemeMode == targetTheme &&
+            MotionDesk.UI.ThemeManager.Current.IsDark == (targetTheme == "Dark") && automationThemeEvents == 1,
+            "G12 automation applies actual live theme and persists it once");
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(automationThemeEvents == 1, "G12 repeated automation theme does not trigger redundant UI rebuild");
+        bool invalidAutomationThemeDenied = false;
+        try { OpsisAutomationStudio.ApplyThemeAction("invalid"); }
+        catch (InvalidDataException) { invalidAutomationThemeDenied = true; }
+        Check(invalidAutomationThemeDenied && AppSettings.Load().ThemeMode == targetTheme && automationThemeEvents == 1,
+            "G12 invalid automation theme leaves current theme unchanged");
+    }
+    finally
+    {
+        MotionDesk.UI.ThemeManager.Changed -= OnAutomationThemeChanged;
+        MotionDesk.UI.ThemeManager.SetMode(originalAutomationTheme);
+    }
+    string studioFile = Path.Combine(AppPaths.AppDataFolder, "automations.json");
+    string validStudioJson = File.ReadAllText(studioFile);
+    try
+    {
+        foreach (string invalidStudioJson in new[] {
+            validStudioJson.Replace("\"Schema\": 1", "\"Schema\": 1, \"schema\": 2"),
+            validStudioJson.Replace("\"Name\": \"Morning theme\"", "\"Name\": \"Morning theme\", \"name\": \"duplicate\"") })
+        {
+            Check(invalidStudioJson != validStudioJson, "G12 automation duplicate-field fixture constructed");
+            File.WriteAllText(studioFile, invalidStudioJson);
+            bool ambiguousStudioDenied = false;
+            try { OpsisAutomationStudio.Read(); }
+            catch (InvalidDataException) { ambiguousStudioDenied = true; }
+            Check(ambiguousStudioDenied, "G12 ambiguous automation configuration refused");
+        }
+    }
+    finally { File.WriteAllText(studioFile, validStudioJson); }
 
     Check(!WindowsUpdateGuard.EvaluateStartup(), "fresh Windows baseline requires no review");
     Check(!WindowsUpdateGuard.RequiresReview, "baseline approved");
