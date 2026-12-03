@@ -47,7 +47,13 @@ public static class OpsisAutomationStudio
             if (!File.Exists(ConfigPath)) return new Configuration();
             if (new FileInfo(ConfigPath).Length > 128 * 1024)
                 throw new InvalidDataException("Automation file exceeds quota.");
-            var conf = JsonSerializer.Deserialize<Configuration>(AtomicFile.ReadAllText(ConfigPath))
+            using var document = JsonDocument.Parse(AtomicFile.ReadAllText(ConfigPath));
+            PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+            foreach (var field in document.RootElement.EnumerateObject())
+                if (field.Name.Equals("Rules", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
+                    foreach (var rule in field.Value.EnumerateArray())
+                        PluginCapabilityManifest.RequireUniqueFields(rule);
+            var conf = document.RootElement.Deserialize<Configuration>()
                 ?? throw new InvalidDataException("Invalid automation settings.");
             Validate(conf);
             return conf;
@@ -130,19 +136,23 @@ public static class OpsisAutomationStudio
         return count;
     }
 
+    // Reuse the live theme owner so scheduled changes update existing windows,
+    // not just the saved preference. Do not rebuild an unchanged theme.
+    internal static void ApplyThemeAction(string target)
+    {
+        if (target is not ("Light" or "Dark" or "Follow"))
+            throw new InvalidDataException("Invalid theme action.");
+        if (AppSettings.Load().ThemeMode == target) return;
+        MotionDesk.UI.ThemeManager.SetMode(target);
+    }
+
     private static void ExecuteAction(Rule r)
     {
         switch (r.Action)
         {
             case "Scene": WeatherSceneComposer.Apply(r.Target); return;
             case "AppearancePreset": AppearancePresets.Apply(r.Target); return;
-            case "ThemeMode":
-                {
-                    var settings = AppSettings.Load();
-                    settings.ThemeMode = r.Target;
-                    settings.Save();
-                    return;
-                }
+            case "ThemeMode": ApplyThemeAction(r.Target); return;
             case "HotCorners":
                 {
                     var settings = AppSettings.Load();
