@@ -21,6 +21,9 @@ internal sealed class HelpForm : OpsisWindow
     private readonly RichTextBox _notes;
     private readonly TextBox _search = new() { Name = "HelpSearch", Width = 320, MaxLength = 100 };
     private readonly Label _searchHint = new() { AutoSize = true, Padding = new Padding(8, 6, 0, 0) };
+    private readonly Label _contextHint = new() { Name = "HelpContext", Dock = DockStyle.Fill,
+        AutoEllipsis = true, Padding = new Padding(12, 3, 12, 3), Visible = false };
+    private bool _instructionsOnly;
     private bool _licenseLoaded;
     private bool _settingContext;
     private string _lastQuery = "";
@@ -28,47 +31,73 @@ internal sealed class HelpForm : OpsisWindow
     private sealed record HelpMatch(int Tab, int Version, int Offset, int Length);
 
     internal static void ShowSingle(IWin32Window? owner, IReadOnlyList<(string Version, string Date)> history,
-        HelpSection section = HelpSection.Instructions, string? query = null, string? controlTopic = null)
+        HelpSection section = HelpSection.Instructions, string? query = null, string? controlTopic = null, string? description = null)
     {
         if (_open is { IsDisposed: false } existing)
         {
             existing._tabs.SelectedIndex = (int)section;
-            existing.ShowContextualHelp(query, controlTopic);
+            existing.ShowContextualHelp(query, controlTopic, description);
             if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
             existing.Activate();
             return;
         }
         var form = new HelpForm(history, section);
         _open = form;
-        form.ShowContextualHelp(query, controlTopic);
+        form.ShowContextualHelp(query, controlTopic, description);
         form.FormClosed += (_, _) => _open = null;
         if (owner == null) form.Show();
         else form.Show(owner);
     }
 
-    private void ShowContextualHelp(string? page, string? topic)
+    private static string CleanContext(string? value, int limit)
     {
-        // This is a read-only, local contextual strip: never treat user-facing
-        // control captions as HTML, a URL or an executable command.
-        if (string.IsNullOrWhiteSpace(page) && string.IsNullOrWhiteSpace(topic)) return;
-        page = (page ?? string.Empty).Trim();
-        topic = (topic ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
-        if (topic.Length > 120) topic = topic[..120];
-        if (page.Length > 80) page = page[..80];
+        if (string.IsNullOrWhiteSpace(value)) return "";
+        var clean = new string(value.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return clean.Length > limit ? clean[..limit] : clean;
+    }
 
-        // Search for the more specific control first; if the manual has not yet
-        // documented it, the page topic is always the safe navigation fallback.
-        if (!string.IsNullOrWhiteSpace(topic) && SearchLanguage.Matches(_instructions.Text, topic))
-            Search(topic);
-        else if (!string.IsNullOrWhiteSpace(page)) Search(page);
-        // Keep the exact focused control visible in the input even on fallback.
+    // Never use edit-box text, selected values, paths or typed queries as help topics.
+    internal static string ControlTopic(Control? control)
+    {
+        if (control == null) return "";
+        var name = CleanContext(control.AccessibleName, 100);
+        if (name.Length != 0) return name;
+        if (control is ButtonBase)
+        {
+            name = CleanContext(control.Text, 100);
+            if (name.Length != 0) return name;
+        }
+        return CleanContext(control.Name, 100);
+    }
+
+    internal static string ControlDescription(Control? control) => CleanContext(control?.AccessibleDescription, 240);
+
+    private void ShowContextualHelp(string? page, string? topic, string? description)
+    {
+        page = CleanContext(page, 80);
+        topic = CleanContext(topic, 100);
+        description = CleanContext(description, 240);
+        _instructionsOnly = page.Length != 0 || topic.Length != 0;
+        _contextHint.Visible = _instructionsOnly;
+        _contextHint.Text = _instructionsOnly ? MainWindow.StudioText(
+            $"Page: {page} · Control: {topic}", $"Σελίδα: {page} · Στοιχείο: {topic}") +
+            (description.Length == 0 ? "" : Environment.NewLine + description) : "";
+        _contextHint.AccessibleName = _contextHint.Text;
+        // The F1 route searches instructions only; never jumps to a licence or old release note.
+        string chosen = topic;
+        if (chosen.Length == 0 || !SearchLanguage.Matches(_instructions.Text, chosen)) chosen = page;
         _settingContext = true;
-        try { _search.Text = !string.IsNullOrWhiteSpace(topic) ? topic : page; }
+        try { _search.Text = chosen; }
         finally { _settingContext = false; }
-        _searchHint.Text = MainWindow.StudioText(
-            $"Page: {page} · Focused control: {topic}",
-            $"Σελίδα: {page} · Στοιχείο: {topic}");
-        _searchHint.AutoEllipsis = true;
+        _lastQuery = "";
+        _matchIndex = -1;
+        if (_instructionsOnly)
+        {
+            _tabs.SelectedIndex = (int)HelpSection.Instructions;
+            _instructions.Select(0, 0);
+            Search(chosen);
+        }
+        else _searchHint.Text = MainWindow.StudioText("Enter a topic or word; F3 finds again", "Γράψε θέμα ή λέξη· F3 για νέα αναζήτηση");
     }
 
     internal static void SavePreview(string png, IReadOnlyList<(string Version, string Date)> history, int tab)
@@ -120,7 +149,16 @@ internal sealed class HelpForm : OpsisWindow
             "Profiles · Προφίλ: save and restore personal desktop profiles · αποθήκευση και ανάκτηση.",
             "DeskStrip · Dock / Γραμμή: pin commands and organise the strip · οργάνωση γραμμής εφαρμογών.",
             "DeskMusicVisualizer · Audio / Ήχος: configure audio visualisations · ρύθμιση οπτικοποίησης μουσικής.",
-            "Personalization · Εξατομίκευση: lock screen and cursor effects · κλείδωμα και δείκτες.",
+            "Personalization · Εξατομίκευση: choose a category · επίλεξε κατηγορία.",
+            MainWindow.StudioText("Personalization / appearance: choose a theme, accent and visual materials; preview before applying.", "Personalization / appearance: επίλεξε θέμα, χρώμα έμφασης και υλικά· προεπισκόπηση πριν την εφαρμογή."),
+            MainWindow.StudioText("Personalization / start-taskbar: choose Start and taskbar preferences; native and Opsis replacement options are distinct.", "Personalization / start-taskbar: ρυθμίσεις Έναρξης και taskbar· οι εγγενείς επιλογές διαφέρουν από την taskbar του Opsis."),
+            MainWindow.StudioText("Personalization / explorer: change supported Explorer preferences and use restore to recover original values.", "Personalization / explorer: αλλαγή υποστηριζόμενων επιλογών Explorer και επαναφορά αρχικών τιμών."),
+            MainWindow.StudioText("Personalization / desktop: desktop effects and window switching; optional services can be suspended in the tray.", "Personalization / desktop: εφέ και εναλλαγή παραθύρων· αναστολή προαιρετικών υπηρεσιών από το tray."),
+            MainWindow.StudioText("Personalization / shell: review shell and menu changes; Windows compatibility holds may block writes.", "Personalization / shell: έλεγχος αλλαγών shell και μενού· η συμβατότητα Windows μπορεί να εμποδίσει εγγραφές."),
+            MainWindow.StudioText("Personalization / wallpaper-widgets: configure desktop scenes and widgets; reduced startup defers optional owners.", "Personalization / wallpaper-widgets: φόντα και widgets· η μειωμένη εκκίνηση αναβάλλει προαιρετικές υπηρεσίες."),
+            MainWindow.StudioText("Personalization / automation: review profile and automation triggers before enabling them.", "Personalization / automation: έλεγξε προφίλ και κανόνες αυτοματισμού πριν την ενεργοποίηση."),
+            MainWindow.StudioText("Personalization / ecosystem: review package source, availability and permissions before importing or approving.", "Personalization / ecosystem: έλεγξε προέλευση, διαθεσιμότητα και άδειες πριν την εισαγωγή ή έγκριση."),
+            MainWindow.StudioText("Personalization / recovery: create a backup before major changes; restore only the intended settings.", "Personalization / recovery: δημιουργία αντιγράφου πριν σημαντικές αλλαγές· επαναφορά μόνο επιλεγμένων ρυθμίσεων."),
             "Choose folder colour / Επιλογή χρώματος φακέλου: select a local folder and colour. IconAtlas stores the original icon configuration before applying the generated icon. Use Restore original folder icon / Επαναφορά αρχικού εικονιδίου φακέλου to restore; unsupported or externally changed folders may be refused.",
             "DeskFlip / Flip 3D / Thumbnail grid / Compact list: Ctrl+Alt+F opens the selected view when registered. Tab and Enter choose a window; Esc cancels.",
             "Custom colour / Custom color / Προσαρμοσμένο χρώμα / Accent / From wallpaper: the accent chooser checks 4.5:1 text contrast against the current Opsis page background and offers an adjusted colour before saving. It does not certify every Windows surface.",
@@ -164,20 +202,23 @@ internal sealed class HelpForm : OpsisWindow
         _tabs.DrawItem += (_, e) => DrawTab(e);
         _tabs.TabPages.AddRange([instructionsPage, _licensePage, _historyPage]);
         _tabs.SelectedIndexChanged += (_, _) => LoadActivePage();
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _contextHint.Font = UiTheme.FontBody;
         var findRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(12, 7, 6, 2) };
         _search.PlaceholderText = MainWindow.StudioText("Search help (Greeklish supported)", "Αναζήτηση βοήθειας (και Greeklish)");
         _search.AccessibleName = _search.PlaceholderText;
         _search.Font = UiTheme.FontBody;
-        _search.TextChanged += (_, _) => { if (!_settingContext) Search(_search.Text); };
+        _search.TextChanged += (_, _) => { if (!_settingContext) { _instructionsOnly = false; Search(_search.Text); } };
         _searchHint.Text = MainWindow.StudioText("Enter a topic or word; F3 finds again", "Γράψε θέμα ή λέξη· F3 για νέα αναζήτηση");
         _searchHint.Font = UiTheme.FontBody;
         findRow.Controls.Add(_search);
         findRow.Controls.Add(_searchHint);
         root.Controls.Add(findRow, 0, 0);
-        root.Controls.Add(_tabs, 0, 1);
+        root.Controls.Add(_contextHint, 0, 1);
+        root.Controls.Add(_tabs, 0, 2);
         Controls.Add(root);
         _tabs.SelectedIndex = (int)section;
         LoadActivePage();
@@ -207,15 +248,18 @@ internal sealed class HelpForm : OpsisWindow
             }
         }
         Collect(_instructions.Text, 0);
-        // Index every historical version without constructing a separate page.
-        for (int i = 0; i < _history.Count; i++)
-            Collect(FormatHistoryNotes(i), 2, i);
-        if (!_licenseLoaded)
+        // Contextual F1 remains within instructions. Manual searches retain all tabs.
+        if (!_instructionsOnly)
         {
-            _license.Text = ReadLegalText();
-            _licenseLoaded = true;
+            for (int i = 0; i < _history.Count; i++)
+                Collect(FormatHistoryNotes(i), 2, i);
+            if (!_licenseLoaded)
+            {
+                _license.Text = ReadLegalText();
+                _licenseLoaded = true;
+            }
+            Collect(_license.Text, 1);
         }
-        Collect(_license.Text, 1);
         if (matches.Count == 0)
         {
             _lastQuery = query;

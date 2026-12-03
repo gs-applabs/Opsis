@@ -66,6 +66,29 @@ internal static class Program
                 Verify(button.BackColor == Color.Purple, "Secondary adapter preserves later explicit colour edit");
             }
             finally { ThemeManager.SetMode(dialogThemeBefore); }
+            using (var secret = new TextBox { Name = "fixture-input", Text = "private-user-value" })
+            using (var choice = new ComboBox { Name = "fixture-combo", Text = "private-selected-value" })
+            using (var action = new Button { Text = "Restore", AccessibleDescription = "Requires backup" })
+            {
+                Verify(HelpForm.ControlTopic(secret) == "fixture-input" &&
+                    HelpForm.ControlTopic(choice) == "fixture-combo", "F1 never copies edit values into help");
+                Verify(HelpForm.ControlTopic(action) == "Restore" &&
+                    HelpForm.ControlDescription(action) == "Requires backup", "F1 separates action caption and reason");
+                HelpForm.ShowSingle(null, Array.Empty<(string Version, string Date)>(), HelpSection.Instructions,
+                    "Personalization / explorer", "unknown-control-fixture", "Requires backup");
+                Application.DoEvents();
+                var help = Application.OpenForms.Cast<Form>().Single(f => f.Name == "OpsisHelp");
+                var search = AllControls(help).OfType<TextBox>().Single(x => x.Name == "HelpSearch");
+                var hint = AllControls(help).Single(x => x.Name == "HelpContext");
+                var tabs = AllControls(help).OfType<TabControl>().Single(x => x.Name == "HelpTabs");
+                Verify(search.Text == "Personalization / explorer" && tabs.SelectedIndex == 0 &&
+                    hint.Text.Contains("Requires backup"), "F1 category fallback and reason visible in actual help window");
+                HelpForm.ShowSingle(null, Array.Empty<(string Version, string Date)>(), HelpSection.History);
+                Application.DoEvents();
+                Verify(!hint.Visible && hint.Text.Length == 0 && tabs.SelectedIndex == 2,
+                    "Reused help window clears old context when opening history");
+                help.Close();
+            }
             using (var iconSheet = new Bitmap(11 * 80, 80))
             using (var g = Graphics.FromImage(iconSheet))
             {

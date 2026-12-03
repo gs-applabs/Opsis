@@ -1291,13 +1291,11 @@ namespace MotionDesk.UI
                 case Keys.F1:
                     // Drill down to the actual focused button/edit/checkbox. The page
                     // remains the fallback; controls can attach their own description.
-                    var focused = FindFocusedHelpControl(_content) ?? ActiveControl;
-                    string? topic = focused?.AccessibleDescription;
-                    if (string.IsNullOrWhiteSpace(topic)) topic = focused?.AccessibleName;
-                    if (string.IsNullOrWhiteSpace(topic)) topic = focused?.Text;
-                    if (string.IsNullOrWhiteSpace(topic)) topic = focused?.Name;
+                    var focused = FindFocusedHelpControl(this);
+                    var pageTopic = _currentPageKey == "Personalization"
+                        ? "Personalization / " + _personalizationSection : _currentPageKey;
                     HelpForm.ShowSingle(this, VersionHistory, HelpSection.Instructions,
-                        _currentPageKey, string.IsNullOrWhiteSpace(topic) ? null : topic.Trim());
+                        pageTopic, HelpForm.ControlTopic(focused), HelpForm.ControlDescription(focused));
                     return true;
                 case Keys.F5:
                     if (_pageBuilders.TryGetValue(_currentPageKey, out var builder)) builder();
