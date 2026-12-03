@@ -14,7 +14,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,6 +78,32 @@ jobs:
             if (Select-String -LiteralPath $result -Pattern '^SKIPPED|^FAIL|^EXCEPTION' -Quiet) { $failed.Add("$case report not passed") }
           }
           if ($failed.Count -gt 0) { throw ($failed -join '; ') }
+      - name: G22 one-hour native Containers resource soak
+        if: ${{ matrix.os == 'windows-2025' }}
+        timeout-minutes: 70
+        shell: pwsh
+        run: |
+          $env:OPSIS_E2E = '1'
+          $env:OPSIS_G22_SOAK = '1'
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP ('opsis-g22-soak-' + [guid]::NewGuid().ToString('N'))
+          $report = Join-Path (Resolve-Path recovery-results).Path 'soak'
+          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA,$report | Out-Null
+          $exe = (Resolve-Path publish/Opsis.exe).Path
+          $p = Start-Process $exe -ArgumentList @('--test-container-budget',('"' + $report + '"'),'12') -PassThru
+          try {
+            if (!$p.WaitForExit(3960000)) { throw 'G22 soak timeout' }
+            if ($p.ExitCode -ne 0) { throw "G22 soak exit $($p.ExitCode)" }
+            $log = Join-Path $report 'container-budget.txt'
+            $csv = Join-Path $report 'container-soak.csv'
+            if (!(Test-Path -LiteralPath $log) -or !(Test-Path -LiteralPath $csv)) { throw 'G22 soak evidence missing' }
+            if (!(Select-String -LiteralPath $log -Pattern '^PASS G22 one-hour native container resource soak' -Quiet) -or
+                (Select-String -LiteralPath $log -Pattern '^FAIL|^EXCEPTION|^SKIPPED' -Quiet)) { throw 'G22 soak did not pass' }
+            $samples = @(Import-Csv -LiteralPath $csv)
+            if ($samples.Count -ne 60 -or ($samples.minute -join ',') -ne ((1..60) -join ',')) { throw 'G22 soak evidence incomplete' }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Remove-Item Env:OPSIS_G22_SOAK -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
