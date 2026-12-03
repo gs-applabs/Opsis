@@ -4,13 +4,13 @@
 name: Opsis RC plugin compatibility
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/crawler-pass56-current-host, test/crawler-pass57-combined-host, test/crawler-pass58-network-host]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/crawler-pass56-current-host, test/crawler-pass57-combined-host, test/crawler-pass58-network-host, test/crawler-pass59-host]
   workflow_dispatch:
     inputs:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: '75a427ffea14a9dc15b7a9ebb1f27ad25c176aa6'
+        default: '0b41f4f38ad7a68bec5f5e69cc27a38137af9a98'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || '75a427ffea14a9dc15b7a9ebb1f27ad25c176aa6' }}
+          ref: ${{ inputs.crawler_ref || '0b41f4f38ad7a68bec5f5e69cc27a38137af9a98' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4
