@@ -653,6 +653,17 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
         FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
         "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
+    string validFamilyMetadata = FamilyReleaseJson(familyUrl, "sha256:" + familyDigest);
+    Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
+        "Family rejects duplicate and case-variant release fields");
+    Check(FamilyInstallerService.Parse(installFamilyFixture,
+        validFamilyMetadata.Replace("\"name\":", "\"digest\":\"sha256:" + familyDigest + "\",\"name\":")) == null,
+        "Family rejects ambiguous nested asset digest metadata");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, "{invalid") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
+        "Family refuses malformed, nonobject and oversized release metadata");
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
@@ -679,6 +690,16 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, false),
+        "G03 DeskFlip permits explicitly unrestricted snapshots");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 1, false) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x11, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x80, false),
+        "G03 DeskFlip refuses protected or unknown nonzero affinity");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, false),
+        "G03 DeskFlip uses title-only fallback for unknown layered affinity");
     Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
         !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
         WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
@@ -1189,6 +1210,20 @@ try
         catch (IOException) { linkRefused = true; }
         Check(linkRefused && !File.Exists(profileGateStore.Path) && File.ReadAllText(externalSentinel) == "untouched",
             "Actual linked legacy profile refused before importer; external data preserved");
+        // Reuse the disposable real junction; no executable is launched.
+        string digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(externalSentinel)));
+        using (var verified = UpdateInstallerService.OpenVerified(externalSentinel, digest))
+            Check(verified.Position == 0 && verified.Length == File.ReadAllBytes(externalSentinel).Length,
+                "G14 direct unlinked verified payload opens at start");
+        bool linkedPayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified(Path.Combine(profileLink, "sentinel.txt"), digest); }
+        catch (IOException) { linkedPayloadDenied = true; }
+        Check(linkedPayloadDenied && File.ReadAllText(externalSentinel) == "untouched",
+            "G14 verified payload refuses linked ancestor even with matching hash");
+        bool relativePayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified("sentinel.txt", digest); }
+        catch (IOException ex) { relativePayloadDenied = ex.Message == "non-local-setup-path"; }
+        Check(relativePayloadDenied, "G14 verified payload refuses relative paths before file access");
     }
     finally { Directory.Delete(profileLink); }
     // Direct upgrade from the original custom engine, without starting or
@@ -1826,6 +1861,97 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "automation rejects unsupported actions");
     conf.Rules[0].Target = "Light";
+    string originalAutomationTheme = AppSettings.Load().ThemeMode;
+    int automationThemeEvents = 0;
+    void OnAutomationThemeChanged() => automationThemeEvents++;
+    MotionDesk.UI.ThemeManager.Changed += OnAutomationThemeChanged;
+    try
+    {
+        string targetTheme = originalAutomationTheme == "Dark" ? "Light" : "Dark";
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(AppSettings.Load().ThemeMode == targetTheme &&
+            MotionDesk.UI.ThemeManager.Current.IsDark == (targetTheme == "Dark") && automationThemeEvents == 1,
+            "G12 automation applies actual live theme and persists it once");
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(automationThemeEvents == 1, "G12 repeated automation theme does not trigger redundant UI rebuild");
+        bool invalidAutomationThemeDenied = false;
+        try { OpsisAutomationStudio.ApplyThemeAction("invalid"); }
+        catch (InvalidDataException) { invalidAutomationThemeDenied = true; }
+        Check(invalidAutomationThemeDenied && AppSettings.Load().ThemeMode == targetTheme && automationThemeEvents == 1,
+            "G12 invalid automation theme leaves current theme unchanged");
+    }
+    finally
+    {
+        MotionDesk.UI.ThemeManager.Changed -= OnAutomationThemeChanged;
+        MotionDesk.UI.ThemeManager.SetMode(originalAutomationTheme);
+    }
+    string studioFile = Path.Combine(AppPaths.AppDataFolder, "automations.json");
+    string validStudioJson = File.ReadAllText(studioFile);
+    try
+    {
+        foreach (string invalidStudioJson in new[] {
+            validStudioJson.Replace("\"Schema\": 1", "\"Schema\": 1, \"schema\": 2"),
+            validStudioJson.Replace("\"Name\": \"Morning theme\"", "\"Name\": \"Morning theme\", \"name\": \"duplicate\"") })
+        {
+            Check(invalidStudioJson != validStudioJson, "G12 automation duplicate-field fixture constructed");
+            File.WriteAllText(studioFile, invalidStudioJson);
+            bool ambiguousStudioDenied = false;
+            try { OpsisAutomationStudio.Read(); }
+            catch (InvalidDataException) { ambiguousStudioDenied = true; }
+            Check(ambiguousStudioDenied, "G12 ambiguous automation configuration refused");
+        }
+    }
+    finally { File.WriteAllText(studioFile, validStudioJson); }
+    var oversizedStudio = new OpsisAutomationStudio.Configuration();
+    for (int i = 0; i < 100; i++)
+        oversizedStudio.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = "quota-" + i, Name = new string('\u4e00', 100),
+            Action = "Scene", Target = new string('\u4e00', 120), Enabled = false
+        });
+    OpsisAutomationStudio.Validate(oversizedStudio);
+    bool oversizedStudioDenied = false;
+    try { OpsisAutomationStudio.Save(oversizedStudio); }
+    catch (InvalidDataException ex) { oversizedStudioDenied = ex.Message == "Automation file exceeds quota."; }
+    Check(oversizedStudioDenied && File.ReadAllText(studioFile) == validStudioJson,
+        "G12 oversized serialized automation configuration refused without replacing valid file");
+    Check(OpsisAutomationStudio.Read().Rules.Count == 2,
+        "G12 prior automation remains readable after oversized write refusal");
+    // Exercise the production scheduler core with isolated in-memory actions.
+    var schedulerFixture = new OpsisAutomationStudio.Configuration();
+    schedulerFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+        Id = "u65-reentry", Name = "Reentry", Enabled = true, Trigger = "DailyAt",
+        Hour = 9, Minute = 15, Action = "ThemeMode", Target = "Dark" });
+    DateTime schedulerDate = new DateTime(2030, 1, 7, 9, 15, 0);
+    int schedulerCalls = 0, recursiveCount = -1;
+    int firstSchedulerCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ =>
+    {
+        schedulerCalls++;
+        recursiveCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture,
+            _ => schedulerCalls++, () => true);
+    }, () => true);
+    Check(firstSchedulerCount == 1 && recursiveCount == 0 && schedulerCalls == 1,
+        "G12 scheduler refuses same-thread reentry");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 1, "G12 scheduler executes once per day");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate.AddDays(1), false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 1 &&
+        schedulerCalls == 2, "G12 scheduler admits next-day execution");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false,
+        () => throw new InvalidDataException("fixture"), _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 2, "G12 scheduler isolates configuration failure");
+    var admissionFixture = new OpsisAutomationStudio.Configuration();
+    foreach (string id in new[] { "u65-first", "u65-second" })
+        admissionFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = id, Name = id, Enabled = true, Trigger = "Startup", Action = "ThemeMode", Target = "Dark" });
+    bool admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => admissionOpen = false, () => admissionOpen) == 1,
+        "G12 scheduler rechecks runtime admission between actions");
+    admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 1 &&
+        OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 0,
+        "G12 skipped startup action remains eligible and completed actions do not repeat");
 
     Check(!WindowsUpdateGuard.EvaluateStartup(), "fresh Windows baseline requires no review");
     Check(!WindowsUpdateGuard.RequiresReview, "baseline approved");
@@ -2195,6 +2321,25 @@ try
     try { OpsisEcosystemGallery.ImportWallpaperPack(addonZip); }
     catch (InvalidDataException) { duplicatePackRejected = true; }
     Check(duplicatePackRejected, "duplicate gallery pack identity rejected");
+    // Windows aliases and invalid path components must never enter Gallery staging.
+    foreach (string badAsset in new[] { "images/CON.webp", "images/NUL.webp", "images/COM1.webp",
+        "images/LPT².webp", "images./cover.webp", "images /cover.webp", "images/cover.webp.", "images/a?.webp" })
+    {
+        string rejectedZip = Path.Combine(folder, "gallery-path-" + Guid.NewGuid().ToString("N") + ".zip");
+        using (var badArchive = System.IO.Compression.ZipFile.Open(rejectedZip, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var manifestWriter = new StreamWriter(badArchive.CreateEntry("opsis-contributions.json").Open()))
+                manifestWriter.Write(JsonSerializer.Serialize(new { Schema = 1, PluginId = "fixture.path", Version = "1.0",
+                    Contributions = new[] { new { Id = "item", Type = "wallpaper", Category = "Test", Title = "Test", Asset = badAsset } } }));
+            using (var payloadWriter = badArchive.CreateEntry(badAsset).Open())
+                payloadWriter.WriteByte(1);
+        }
+        bool unsafePathRejected = false;
+        try { OpsisEcosystemGallery.ImportGalleryPack(rejectedZip); }
+        catch (InvalidDataException ex) { unsafePathRejected = ex.Message == "Unsafe or duplicate gallery ZIP entry."; }
+        Check(unsafePathRejected && !OpsisEcosystemGallery.Discover().Any(x => x.PluginId == "fixture.path"),
+            "Gallery refuses unsafe Windows asset path before staging: " + badAsset);
+    }
     var overlapFolder = Path.Combine(folder, "gallery-packs", "example-override");
     Directory.CreateDirectory(overlapFolder);
     File.WriteAllText(Path.Combine(overlapFolder, "cover.webp"), "updated fixture");
@@ -2349,6 +2494,22 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | Rotate 45", "Refused Shape"); }
     catch (InvalidDataException) { shapeRefused = true; }
     Check(shapeRefused, "Rainmeter unsupported shape transform refused");
+    var variableShape = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nWidth=240\nHeight=100\nInk=10,20,30,128\nGeometry=Rectangle 5,5,80,40\n[Meter]\nMeter=Shape\nW=#Width#\nH=#Height#\nShape=#Geometry# | Fill Color #Ink# | StrokeWidth 0",
+        "Literal Shape");
+    var variableShapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(variableShape));
+    Check(variableShapeLayout.Width == 240 && variableShapeLayout.Height == 100 &&
+        variableShapeLayout.Shapes is { Length: 1 } && variableShapeLayout.Shapes[0].Width == 80 &&
+        variableShapeLayout.Shapes[0].Fill == "#800A141E",
+        "G10 literal shape geometry and color survive native layout serialization");
+    bool variableShapeTransformDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nModifier=Rotate 45\n[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | #Modifier#", "Unsafe Shape"); }
+    catch (InvalidDataException) { variableShapeTransformDenied = true; }
+    Check(variableShapeTransformDenied, "G10 literal shape variable cannot bypass modifier validation");
+    bool variableShapeClippingDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nWidth=20\n[Meter]\nMeter=Shape\nW=#Width#\nShape=Rectangle 0,0,40,40", "Clipped Shape"); }
+    catch (InvalidDataException) { variableShapeClippingDenied = true; }
+    Check(variableShapeClippingDenied, "G10 literal shape dimensions cannot bypass canvas validation");
     var histogramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=Histogram\nMeasureName=RAM\nGraphStart=Left\nPrimaryColor=20,40,60\nFlip=1", "RAM History");
     Check(histogramRain.Binding == "RAM" && histogramRain.HistogramStart == "Left" && histogramRain.BarOrientation == "Vertical" && histogramRain.BarFlip && histogramRain.AccentHex == "#14283C", "Rainmeter fixed-scale RAM histogram mapping");
     Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(histogramRain)).HistogramStart == "Left", "Histogram survives native JSON");
