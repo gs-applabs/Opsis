@@ -16,7 +16,6 @@ public sealed class DeskFlipOverlay : Form
     private const int DwmwaCloaked = 14;
     private readonly List<Entry> _entries = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 16 };
-    private readonly Bitmap? _desktop;
     private readonly string _style;
     private readonly PointF[] _texturePoints = new PointF[3];
     private int _selection;
@@ -45,7 +44,8 @@ public sealed class DeskFlipOverlay : Form
         // DeskFlip lists windows from every screen; suppress the entire Opsis
         // overlay while any connected display is marked for presentation.
         if (!DeskFlipEngine.CanOpen()) return;
-        _desktop = _style == "Flip 3D" && Opsis.UI.OpsisMotion.Enabled ? CaptureDesktop(Bounds) : null;
+        // Never capture the entire desktop: a composite screenshot cannot
+        // reliably enforce the individual window's capture restrictions.
         foreach (var window in CandidateWindows(WindowLimit(_style)))
         {
             uint thread = GetWindowThreadProcessId(window, out uint pid);
@@ -105,7 +105,7 @@ public sealed class DeskFlipOverlay : Form
                 }
                 if (image != null)
                 {
-                    if (!MatchesWindow(entry) || !AllowsWindowSnapshot(entry.Handle))
+                    if (!MayRetainSnapshot(Opsis.UI.OpsisMotion.Enabled, MatchesWindow(entry), AllowsWindowSnapshot(entry.Handle)))
                     { image.Dispose(); continue; }
                     _entries[i] = _entries[i] with { Snapshot = image };
                     Invalidate();
@@ -250,10 +250,29 @@ public sealed class DeskFlipOverlay : Form
         ];
     }
 
+    // Revalidate retained pixels on the existing repaint path. No new
+    // scheduler, capture worker or disk IO is needed for affinity checks.
+    internal static bool MayRetainSnapshot(bool motionEnabled, bool sameWindow, bool captureAllowed) =>
+        motionEnabled && sameWindow && captureAllowed;
+
+    private void DiscardIneligibleSnapshots()
+    {
+        bool motionEnabled = Opsis.UI.OpsisMotion.Enabled;
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            var entry = _entries[i];
+            if (entry.Snapshot == null) continue;
+            if (MayRetainSnapshot(motionEnabled, MatchesWindow(entry), AllowsWindowSnapshot(entry.Handle))) continue;
+            _entries[i] = entry with { Snapshot = null };
+            entry.Snapshot.Dispose();
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var graphics = e.Graphics;
-        if (_desktop != null) graphics.DrawImage(_desktop, ClientRectangle);
+        DiscardIneligibleSnapshots();
+        graphics.Clear(BackColor);
         using var tint = new SolidBrush(Color.FromArgb(70, 5, 19, 30));
         if (!SystemInformation.HighContrast) graphics.FillRectangle(tint, ClientRectangle);
         else graphics.Clear(SystemColors.Window);
@@ -354,19 +373,6 @@ public sealed class DeskFlipOverlay : Form
         width > 0 && height > 0 && width <= 7680 && height <= 4320 &&
         (long)width * height <= 16L * 1024 * 1024;
 
-    private static Bitmap? CaptureDesktop(Rectangle area)
-    {
-        if (!WithinCaptureBudget(area.Width, area.Height)) return null;
-        try
-        {
-            using var original = new Bitmap(area.Width, area.Height);
-            using (var graphics = Graphics.FromImage(original))
-                graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
-            return new Bitmap(original, Math.Max(1, area.Width / 3), Math.Max(1, area.Height / 3));
-        }
-        catch (Exception ex) when (ex is ExternalException or ArgumentException) { return null; }
-    }
-
     // Respect explicit OS capture restrictions. The documented query can
     // fail for non-layered windows; use title-only fallback for unknown
     // layered windows rather than trying another capture API.
@@ -438,7 +444,6 @@ public sealed class DeskFlipOverlay : Form
             _timer.Dispose();
             foreach (var entry in _entries) entry.Snapshot?.Dispose();
             _entries.Clear();
-            _desktop?.Dispose();
         }
         base.Dispose(disposing);
     }

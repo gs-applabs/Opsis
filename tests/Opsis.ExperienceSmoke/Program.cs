@@ -784,6 +784,11 @@ try
     Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, true) &&
         MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, false),
         "G03 DeskFlip uses title-only fallback for unknown layered affinity");
+    Check(DeskFlipOverlay.MayRetainSnapshot(true, true, true), "G03 U71 eligible retained thumbnail is allowed");
+    Check(!DeskFlipOverlay.MayRetainSnapshot(false, true, true) &&
+        !DeskFlipOverlay.MayRetainSnapshot(true, false, true) &&
+        !DeskFlipOverlay.MayRetainSnapshot(true, true, false),
+        "G03 U71 motion disabled, changed window identity or revoked capture discards thumbnail");
     Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
         !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
         WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
