@@ -125,8 +125,8 @@ english.DowngradeBlocked=A newer version of Opsis is installed. Automatic downgr
 greek.DowngradeBlocked=Είναι εγκατεστημένη νεότερη έκδοση του Opsis. Δεν υποστηρίζεται αυτόματη υποβάθμιση.
 english.InstallLocationConflict=An Opsis installation is registered at a different or unknown location. A second installation with the same product identity is blocked to protect its uninstall record.
 greek.InstallLocationConflict=Υπάρχει καταχωρισμένη εγκατάσταση Opsis σε διαφορετικό ή άγνωστο φάκελο. Δεν επιτρέπεται δεύτερη εγκατάσταση με την ίδια ταυτότητα προϊόντος.
-english.LegacyEngineConflict=The selected folder contains an obsolete Containers executable, or the registered installation is the protected 2.4.6.1 branch. Preserve its data and use a verified migration before proceeding.
-greek.LegacyEngineConflict=Ο φάκελος περιέχει παλιό εκτελέσιμο Containers ή η καταχωρισμένη εγκατάσταση είναι η προστατευμένη έκδοση 2.4.6.1. Διατηρήστε τα δεδομένα και χρησιμοποιήστε επαληθευμένη μεταφορά πριν συνεχίσετε.
+english.LegacyEngineConflict=The new Opsis uses Native Containers only. This legacy installation is not eligible for in-place replacement. Verify an original-user recovery archive, uninstall the old release with user data retained, then install into a clean folder. Do not delete the old folder manually.
+greek.LegacyEngineConflict=Το νέο Opsis χρησιμοποιεί αποκλειστικά Native Containers. Δεν επιτρέπεται επιτόπια αντικατάσταση αυτής της παλιάς εγκατάστασης. Επαληθεύστε αντίγραφο ασφαλείας του αρχικού χρήστη, απεγκαταστήστε την παλιά έκδοση με διατήρηση δεδομένων και εγκαταστήστε σε καθαρό φάκελο. Μη διαγράψετε χειροκίνητα τον παλιό φάκελο.
 greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
 english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
@@ -143,7 +143,7 @@ Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restar
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace
 Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef CrawlerSetup
 Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: deleteafterinstall
 #else
@@ -372,7 +372,9 @@ begin
   if (Registered and (CompareText(PreviousVersion, '2.4.6.1') = 0)) or
 #endif
      FileExists(AddBackslash(TargetDir) + 'containers\OpsisContainers.exe') or
-     FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') then
+     FileExists(AddBackslash(TargetDir) + 'OpsisContainers.exe') or
+     FileExists(AddBackslash(TargetDir) + 'containers\OpsisContainers.dll') or
+     FileExists(AddBackslash(TargetDir) + 'OpsisContainers.dll') then
   begin
     Log('OPSIS upgrade blocked: protected legacy branch or obsolete Containers executable.');
     Result := CustomMessage('LegacyEngineConflict');

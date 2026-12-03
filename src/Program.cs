@@ -11,6 +11,19 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--restore-legacy-data")
+            {
+                if (args.Length != 3) { Environment.ExitCode = 2; return; }
+                AttachConsole(-1);
+                try
+                {
+                    Services.OpsisRecoveryHub.RestoreOriginalUserLegacyData(args[1], args[2]);
+                    Console.WriteLine("Missing archived user files restored; no registry values replayed.");
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex) { Console.Error.WriteLine("Restore refused: " + ex.Message); Environment.ExitCode = 1; }
+                return;
+            }
             if (args.Length > 0 && args[0] == "--verify-legacy-preparation")
             {
                 if (args.Length != 5) { Environment.ExitCode = 2; return; }

@@ -106,7 +106,24 @@ try {
         Invoke-Recheck $archiveHash $false
     } finally { [IO.File]::WriteAllText($sentinel,'original-user-only') }
     Invoke-Recheck $archiveHash $true
-    @{passed=$true; sid=$ExpectedSid; entries=@($manifest.Entries).Count; archiveHash=$archiveHash; sourcePreserved=$true; recheck=$true; changedSourceRefused=$true; wrongDigestRefused=$true} |
+    $phase = 'clean-install-data-restore'
+    function Invoke-Restore([string]$digest,[bool]$expected) {
+        $p=Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -ArgumentList ('--restore-legacy-data "'+$archive+'" '+$digest) -PassThru
+        if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Data restore CLI timeout' }
+        if (($p.ExitCode -eq 0) -ne $expected) { throw "Unexpected restore result: $($p.ExitCode)" }
+    }
+    Invoke-Restore ('0' * 64) $false
+    try {
+        [IO.File]::AppendAllText($sentinel,'external-change')
+        $conflictHash=(Get-FileHash -LiteralPath $sentinel).Hash
+        Invoke-Restore $archiveHash $false
+        if ((Get-FileHash -LiteralPath $sentinel).Hash -ne $conflictHash) { throw 'Restore overwrote conflicting data' }
+    } finally { [IO.File]::WriteAllText($sentinel,'original-user-only') }
+    Remove-Item -LiteralPath $sentinel
+    Invoke-Restore $archiveHash $true
+    if ((Get-FileHash -LiteralPath $sentinel).Hash -ne $before) { throw 'Missing original-user data not restored' }
+    Invoke-Restore $archiveHash $true
+    @{passed=$true; sid=$ExpectedSid; entries=@($manifest.Entries).Count; archiveHash=$archiveHash; sourcePreserved=$true; recheck=$true; changedSourceRefused=$true; wrongDigestRefused=$true; missingDataRestored=$true; conflictingDataPreserved=$true; restoreRetry=$true} |
         ConvertTo-Json | Set-Content -LiteralPath $Report -Encoding UTF8
     exit 0
 } catch {

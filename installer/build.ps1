@@ -22,8 +22,8 @@ dotnet publish $dotnetProject --configuration Release --runtime win-x64 --self-c
 if ($LASTEXITCODE -ne 0) { throw 'Opsis publish failed.' }
 # dotnet publish may leave stale outputs in a reused directory. Refuse to
 # package any old external Containers engine, rather than silently ship it.
-$legacyContainers = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter 'OpsisContainers.exe')
-if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers.exe found in publish output. Use a clean publish directory.' }
+$legacyContainers = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter 'OpsisContainers.*')
+if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers runtime artifact found in publish output. Use a clean publish directory.' }
 & (Join-Path $repo 'tools/emit-release-identity.ps1') -PublishDir $destination -OutFile (Join-Path $repo 'Output/release-identity.json')
 & (Join-Path $PSScriptRoot 'explorer/Build-Explorer.ps1') -OutputDirectory $destination -AllowClassicMenu
 & $compilerPath @arguments $installer

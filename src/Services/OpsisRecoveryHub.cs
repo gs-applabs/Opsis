@@ -1780,6 +1780,40 @@ public static class OpsisRecoveryHub
         return archive; // no installation, removal, or retirement intent
     }
 
+    // Clean-install recovery, not an in-place upgrade or elevated retirement.
+    // Only missing user files are restored; never replay old registry values.
+    internal static void RestoreOriginalUserLegacyData(string archive, string expectedDigest)
+    {
+        RequireOriginalUserPreparationContext();
+        if (!IsLocalPreparationPath(archive) || !ValidUpgradeDigest(expectedDigest))
+            throw new InvalidDataException("Invalid recovery archive identity.");
+        archive = Path.GetFullPath(archive);
+        string recovery = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpsisUpgradeRecovery"));
+        if (!string.Equals(Path.GetDirectoryName(archive), recovery, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Archive outside the original user's recovery root.");
+        using var mutex = new System.Threading.Mutex(true, @"Local\Opsis.SingleInstance", out bool first);
+        if (!first) throw new IOException("Close Opsis before restoring archived data.");
+        try
+        {
+            foreach (string name in new[] { "Opsis", "OpsisContainers" })
+                foreach (var process in Process.GetProcessesByName(name))
+                    using (process)
+                        if (process.Id != Environment.ProcessId && !process.HasExited)
+                            throw new IOException("Close all Opsis and old Containers processes before restoration.");
+            string manifest = Path.Combine(archive, "manifest.json");
+            RejectUpgradeLinks(manifest);
+            // Keep the reviewed manifest open without write/delete sharing.
+            using var evidence = new FileStream(manifest, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (evidence.Length is <= 0 or > 16 * 1024 * 1024 ||
+                !string.Equals(Convert.ToHexString(SHA256.HashData(evidence)), expectedDigest, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Recovery archive manifest does not match the reviewed digest.");
+            _ = ReadUserUpgradeRegistry(archive); // validates original SID/scope; no registry write
+            RestoreUpgradeArchiveMissing(archive, UserUpgradeRoots());
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
     // Read-only second-phase verification in the same original user's context.
     // The digest is an expected identity, never an elevation authorization.
     internal static string RecheckOriginalUserLegacyPreparation(string installDirectory, string previousSetup,
