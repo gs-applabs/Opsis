@@ -1891,6 +1891,23 @@ try
         .Concat(AniChunk("anih", aniHeader)).Concat(AniChunk("rate", new byte[] { 6, 0, 0, 0 })).Concat(AniChunk("LIST", frameList)).ToArray());
     Check(ShellAssetPack.ValidAnimatedCursor(MakeAni(0)) && !ShellAssetPack.ValidAnimatedCursor(MakeAni(1)),
         "RC2-R1 ANI structural parser accepts bounded sequence/rate and rejects out-of-range frame");
+    // Exercise the real Windows decoder with two complete, distinct DIB cursor
+    // frames. This does not select a system cursor or change HKCU.
+    var aniRealHeader = (byte[])aniHeader.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(aniRealHeader.AsSpan(4),2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(aniRealHeader.AsSpan(8),2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(aniRealHeader.AsSpan(32),1);
+    var aniSecondFrame = (byte[])cursorFixture.Clone();
+    for (int pixel=62;pixel<62+16*16*4;pixel+=4)
+    { aniSecondFrame[pixel]=0; aniSecondFrame[pixel+1]=160; }
+    var aniRealFrames = "fram"u8.ToArray().Concat(AniChunk("icon",cursorFixture))
+        .Concat(AniChunk("icon",aniSecondFrame)).ToArray();
+    var aniRealBytes = AniChunk("RIFF","ACON"u8.ToArray().Concat(AniChunk("anih",aniRealHeader))
+        .Concat(AniChunk("LIST",aniRealFrames)).ToArray());
+    var aniRealPath = Path.Combine(folder,"real-two-frame-cursor.ani");
+    File.WriteAllBytes(aniRealPath,aniRealBytes);
+    ShellAssetPack.ValidateLocalAsset(aniRealPath,true,allowAnimated:true);
+    Check(true,"Actual Windows decoder accepts a two-frame ANI without selecting the system cursor");
     foreach (string invalidName in new[] { "CON", "LPT1", " Clock" })
     {
         bool denied = false;
