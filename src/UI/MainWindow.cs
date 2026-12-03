@@ -3395,7 +3395,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         (value, expected) => TaskbarViewProfiles.ApplyObservedOption("OpenOnHover", value, expected), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
-                        new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, (value, _) => TaskbarViewProfiles.ApplyAutoHide(value), TaskbarViewProfiles.IsWindows11);
+                        new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, (value, expected) => TaskbarViewProfiles.ApplyAutoHide(value, expected),
+                        TaskbarViewProfiles.IsWindows11 && TaskbarViewProfiles.ShellPresent);
                 }
             }
 

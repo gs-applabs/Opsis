@@ -386,6 +386,25 @@ try
         Check(TaskbarViewProfiles.ReadOption("TaskbarAl") != originalAlignment, "Taskbar individual option");
         TaskbarViewProfiles.Restore();
         Check(TaskbarViewProfiles.ReadOption("TaskbarAl") == originalAlignment, "Taskbar restore");
+        bool invalidAutoHideExpected = false;
+        try { TaskbarViewProfiles.ApplyAutoHide(0, 2); }
+        catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "expected") { invalidAutoHideExpected = true; }
+        Check(invalidAutoHideExpected, "G16 U77 invalid observed auto-hide state refused before shell access");
+        // No real toggle is required for this stale-state test. Only use
+        // the disposable native Windows CI fixture, never a user's shell.
+        if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1" &&
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" && TaskbarViewProfiles.ShellPresent)
+        {
+            int autoHideBefore = TaskbarViewProfiles.ReadAutoHide();
+            string autoHideBackup = Path.Combine(root, "native-taskbar-autohide.json");
+            bool backupExisted = File.Exists(autoHideBackup);
+            bool staleAutoHide = false;
+            try { TaskbarViewProfiles.ApplyAutoHide(autoHideBefore, 1 - autoHideBefore); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("changed outside Opsis", StringComparison.Ordinal)) { staleAutoHide = true; }
+            Check(staleAutoHide && TaskbarViewProfiles.ReadAutoHide() == autoHideBefore &&
+                File.Exists(autoHideBackup) == backupExisted,
+                "G16 U77 stale native auto-hide state refused without changing shell or backup");
+        }
     }
 }
 finally

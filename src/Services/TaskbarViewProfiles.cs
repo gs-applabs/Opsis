@@ -257,8 +257,13 @@ namespace MotionDesk.Services
         private static AppBarData AppBar() => new() { Size = (uint)Marshal.SizeOf<AppBarData>() };
         public static int ReadAutoHide()
         {
+            var shell = FindWindow("Shell_TrayWnd", null);
+            if (shell == IntPtr.Zero) throw new InvalidOperationException("Native taskbar is not available.");
             var data = AppBar();
-            return (SHAppBarMessage(4, ref data).ToUInt64() & 1) != 0 ? 1 : 0;
+            int state = (SHAppBarMessage(4, ref data).ToUInt64() & 1) != 0 ? 1 : 0;
+            if (FindWindow("Shell_TrayWnd", null) != shell)
+                throw new InvalidOperationException("Native taskbar changed during read.");
+            return state;
         }
 
         /// <summary>True when the native taskbar window exists (Explorer is running): the state is neither read nor written without it.</summary>
@@ -281,15 +286,20 @@ namespace MotionDesk.Services
             if (ReadAutoHide() != value) throw new InvalidOperationException("Native taskbar did not accept auto-hide change.");
         }
 
-        public static void ApplyAutoHide(int value)
+        public static void ApplyAutoHide(int value) => ApplyAutoHide(value, null);
+
+        public static void ApplyAutoHide(int value, int? expected)
         {
             if (value is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (expected.HasValue && expected.Value is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(expected));
             lock (AutoHideGate)
             {
                 CheckWritable();
                 if (AppSettings.Peek().ReplaceWindowsTaskbar) throw new InvalidOperationException("Turn off Opsis taskbar replacement first.");
                 RequireShell();
                 int before = ReadAutoHide();
+                if (expected.HasValue && before != expected.Value)
+                    throw new InvalidOperationException("Native taskbar auto-hide changed outside Opsis. Refresh first.");
                 if (before == value) return;
                 if (!File.Exists(AutoHideBackup))
                     AtomicFile.WriteAllText(AutoHideBackup, JsonSerializer.Serialize(before));
