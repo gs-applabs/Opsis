@@ -1892,6 +1892,20 @@ try
         }
     }
     finally { File.WriteAllText(studioFile, validStudioJson); }
+    var oversizedStudio = new OpsisAutomationStudio.Configuration();
+    for (int i = 0; i < 100; i++)
+        oversizedStudio.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = "quota-" + i, Name = new string('\u4e00', 100),
+            Action = "Scene", Target = new string('\u4e00', 120), Enabled = false
+        });
+    OpsisAutomationStudio.Validate(oversizedStudio);
+    bool oversizedStudioDenied = false;
+    try { OpsisAutomationStudio.Save(oversizedStudio); }
+    catch (InvalidDataException ex) { oversizedStudioDenied = ex.Message == "Automation file exceeds quota."; }
+    Check(oversizedStudioDenied && File.ReadAllText(studioFile) == validStudioJson,
+        "G12 oversized serialized automation configuration refused without replacing valid file");
+    Check(OpsisAutomationStudio.Read().Rules.Count == 2,
+        "G12 prior automation remains readable after oversized write refusal");
 
     Check(!WindowsUpdateGuard.EvaluateStartup(), "fresh Windows baseline requires no review");
     Check(!WindowsUpdateGuard.RequiresReview, "baseline approved");
