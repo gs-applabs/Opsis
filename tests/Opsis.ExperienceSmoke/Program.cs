@@ -380,6 +380,32 @@ void Check(bool condition, string description)
 }
 try
 {
+    var originalLanguage = AppSettings.Load().Language;
+    try
+    {
+        Check(LocalizationManager.Supported.Length == 14 &&
+            LocalizationManager.Supported.Select(x => x.Code).Distinct().Count() == 14,
+            "G22 fourteen unique supported languages");
+        foreach (var language in LocalizationManager.Supported)
+        {
+            string localePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "locales", language.File);
+            using var localeDocument = JsonDocument.Parse(File.ReadAllText(localePath));
+            var entries = localeDocument.RootElement.EnumerateObject().ToArray();
+            Check(entries.Length > 0 && entries.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() == entries.Length &&
+                entries.All(x => x.Value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(x.Value.GetString())),
+                "G22 valid nonempty dictionary " + language.Code);
+            LocalizationManager.SetLanguage(language.Code);
+            Check(LocalizationManager.CurrentLanguage == language.Code &&
+                LocalizationManager.T("Nav.Dashboard") == localeDocument.RootElement.GetProperty("Nav.Dashboard").GetString() &&
+                AppSettings.Load().Language == language.Code,
+                "G22 actual locale selection, translation and persistence " + language.Code);
+        }
+        Check(LocalizationManager.Resolve("Follow", "el") == "el" &&
+            LocalizationManager.Resolve("Follow", "xx") == "en" &&
+            LocalizationManager.Resolve("unknown", "el") == "en",
+            "G22 language fallback resolution");
+    }
+    finally { LocalizationManager.SetLanguage(originalLanguage); }
     Check(!MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,false,false) &&
         !MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,true,false) &&
         !MotionDesk.Containers.ContainerHost.NeedsOrganizationPolling(false,false,true),
