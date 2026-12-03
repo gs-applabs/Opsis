@@ -629,6 +629,20 @@ try
     Check(!MediaSuiteDetector.Decide(new[]{mediaFixture},new[]{"Opsis Media Suite 3.0.0"}), "Stale Media Suite registration and uninstaller do not expose audio page");
     File.WriteAllText(Path.Combine(mediaFixture,"Opsis Media Suite.exe"),"fixture");
     Check(MediaSuiteDetector.Decide(new[]{mediaFixture},Array.Empty<string>()), "Exact Media Suite executable enables detection");
+    const string mediaSuite3Preset = """{"name":"R16.31 fixture","bands":[3,2,1,0,1,2,1,1,2,2],"bassBoost":4,"presence":20,"balance":0,"compressorMode":"night","reverbAmount":35,"exciterAmount":10,"volumeBoost":-3,"surround":20,"compressor":true,"reverb":true,"exciter":false}""";
+    var mediaEq = AudioEqProfile.FromWaveframeJson(mediaSuite3Preset);
+    Check(mediaEq != null && mediaEq.Bands.SequenceEqual(new double[]{3,2,1,0,1,2,1,1,2,2}) &&
+        mediaEq.BassBoostDb == 4 && mediaEq.MediaSuiteImportIsPartial,
+        "G12 Media Suite 3.0 preset imports exact common EQ subset and flags additional DSP");
+    Check(AudioEqProfile.FromWaveframeJson("""{"name":"Legacy","bands":[0,0,0,0,0,0,0,0,0,0],"bassBoost":0}""") is { MediaSuiteImportIsPartial: false },
+        "G12 legacy complete EQ profile remains supported");
+    Check(AudioEqProfile.FromWaveframeJson("[" + mediaSuite3Preset + "," + mediaSuite3Preset + "]") is { MediaSuiteImportIsPartial: true },
+        "G12 multi-preset import explicitly flags first-only transfer");
+    Check(AudioEqProfile.FromWaveframeJson(mediaSuite3Preset.Replace("\"bassBoost\":4", "\"bassBoost\":4,\"BassBoost\":3")) == null &&
+        AudioEqProfile.FromWaveframeJson(mediaSuite3Preset.Replace("\"bassBoost\":4", "\"bassBoost\":1e309")) == null &&
+        AudioEqProfile.FromWaveframeJson("""{"bands":[1,2]}""") == null &&
+        AudioEqProfile.FromWaveframeJson("""{"bands":[0,0,0,0,0,0,0,0,0,"invalid"]}""") == null,
+        "G12 malformed, ambiguous or nonfinite Media Suite EQ is refused before application");
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
