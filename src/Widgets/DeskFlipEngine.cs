@@ -80,7 +80,9 @@ public sealed class DeskFlipOverlay : Form
             catch (InvalidOperationException) { }
             return;
         }
-        if (!DeskFlipEngine.CanOpen()) Close();
+        if (!DeskFlipEngine.CanOpen()) { Close(); return; }
+        DiscardIneligibleSnapshots();
+        Invalidate();
     }
 
     // PrintWindow can block even after WM_NULL succeeds. Keep at most one
@@ -91,12 +93,13 @@ public sealed class DeskFlipOverlay : Form
         if (!CaptureGate.Wait(0)) return;
         try
         {
+            int thumbnailEdge = RetainedThumbnailEdge(_entries.Count);
             for (int i = 0; i < _entries.Count && !_closing && !IsDisposed && Opsis.UI.OpsisMotion.Enabled; i++)
             {
                 var entry = _entries[i];
                 if (!DeskFlipEngine.CanOpen()) { Close(); return; }
                 var image = await System.Threading.Tasks.Task.Run(() =>
-                    MatchesWindow(entry) && AllowsWindowSnapshot(entry.Handle) ? CaptureWindow(entry.Handle) : null);
+                    MatchesWindow(entry) && AllowsWindowSnapshot(entry.Handle) ? CaptureWindow(entry.Handle, thumbnailEdge) : null);
                 if (_closing || IsDisposed || i >= _entries.Count || !DeskFlipEngine.CanOpen())
                 {
                     image?.Dispose();
@@ -387,7 +390,12 @@ public sealed class DeskFlipOverlay : Form
         return AllowsCaptureAffinity(known, affinity, layered);
     }
 
-    private static Bitmap? CaptureWindow(IntPtr handle)
+    // Bound the total retained 32-bit pixel storage; one transient source bitmap
+    // is still governed by WithinCaptureBudget. No new cache or timer.
+    internal static int RetainedThumbnailEdge(int count) =>
+        Math.Min(1024, (int)Math.Sqrt((32L * 1024 * 1024) / (4L * Math.Max(1, count))));
+
+    private static Bitmap? CaptureWindow(IntPtr handle, int thumbnailEdge)
     {
         if (!AllowsWindowSnapshot(handle) || IsIconic(handle) || SendMessageTimeout(handle, WmNull, UIntPtr.Zero, IntPtr.Zero,
                 SmtoAbortIfHung, 70, out _) == IntPtr.Zero || !GetWindowRect(handle, out var area)) return null;
@@ -404,7 +412,7 @@ public sealed class DeskFlipOverlay : Form
                 finally { graphics.ReleaseHdc(dc); }
             }
             if (!captured || !AllowsWindowSnapshot(handle)) return null;
-            float scale = Math.Min(1, 1024f / Math.Max(width, height));
+            float scale = Math.Min(1, (float)thumbnailEdge / Math.Max(width, height));
             return new Bitmap(source, Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale)));
         }
         catch (Exception ex) when (ex is ExternalException or ArgumentException) { return null; }

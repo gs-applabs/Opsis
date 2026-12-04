@@ -711,6 +711,11 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
         FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
         "Family refuses malformed, nonobject and oversized release metadata");
+    Check(new[] { "\"1234\"", "null", "true", "{}", "[]", "1.5", "9223372036854775808" }.All(size =>
+        FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Replace("\"size\":1234", "\"size\":" + size)) == null),
+        "G04 U82 family rejects malformed and out-of-range installer sizes without throwing");
+    Check(FamilyInstallerService.Parse(installFamilyFixture with { InstallerAssetPattern = "[" }, validFamilyMetadata) == null,
+        "G04 U82 family refuses invalid installer pattern");
     // Real locked-file verification; launch delegates are inert test sentinels.
     string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
     File.WriteAllText(reviewFile, "Unsigned review fixture");
@@ -781,6 +786,14 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(1) == 1024 &&
+        MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(0) == 1024,
+        "G05 U82 DeskFlip preserves single thumbnail maximum edge");
+    Check(Enumerable.Range(1, 30).All(count =>
+    {
+        int edge = MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(count);
+        return edge > 0 && (long)edge * edge * 4 * count <= 32L * 1024 * 1024;
+    }), "G05 U82 DeskFlip bounds combined retained thumbnail pixels");
     Check(MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, true) &&
         MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, false),
         "G03 DeskFlip permits explicitly unrestricted snapshots");
