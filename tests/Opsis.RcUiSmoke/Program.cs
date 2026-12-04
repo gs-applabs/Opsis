@@ -66,6 +66,24 @@ internal static class Program
                 Verify(button.BackColor == Color.Purple, "Secondary adapter preserves later explicit colour edit");
             }
             finally { ThemeManager.SetMode(dialogThemeBefore); }
+            using (var composite = new Panel { AccessibleName = "Native settings", AccessibleDescription = "Requires explicit approval" })
+            using (var inner = new TextBox { Text = "private composite value" })
+            using (var independent = new TextBox { Name = "independent-input", Text = "private independent value" })
+            {
+                composite.Controls.Add(inner);
+                composite.Controls.Add(independent);
+                Verify(HelpForm.ControlTopic(inner) == "Native settings" &&
+                    HelpForm.ControlDescription(inner) == "Requires explicit approval",
+                    "G02 unnamed composite editor uses authored owner context, never edit value");
+                Verify(HelpForm.ControlTopic(independent) == "independent-input" &&
+                    HelpForm.ControlDescription(independent) == "",
+                    "G02 named editor retains independent topic and does not inherit unrelated reason");
+                composite.AccessibleName = null;
+                composite.AccessibleDescription = null;
+                composite.Text = "private composite caption";
+                Verify(HelpForm.ControlTopic(inner) == "" && HelpForm.ControlDescription(inner) == "",
+                    "G02 unnamed editor without authored metadata does not expose ancestor text");
+            }
             using (var secret = new TextBox { Name = "fixture-input", Text = "private-user-value" })
             using (var choice = new ComboBox { Name = "fixture-combo", Text = "private-selected-value" })
             using (var action = new Button { Text = "Restore", AccessibleDescription = "Requires backup" })
@@ -172,6 +190,46 @@ internal static class Program
                 StartStudioPreferences.SetDisplay(startBefore.DisplayStyle, startBefore.GroupByFolder);
                 StartStudioPreferences.SetStartButton(startBefore.StartButtonStyle);
             }
+            // U87: the actual Theme buttons must agree with the selected language.
+            var u87Language = AppSettings.Load().Language;
+            try
+            {
+                foreach (var locale in new[] { "el", "en" })
+                {
+                    LocalizationManager.SetLanguage(locale);
+                    using var themeFixture = new MainWindow();
+                    themeFixture.Show();
+                    themeFixture.NavigateTo("Theme");
+                    Application.DoEvents();
+                    var rtl = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-rtl-preview");
+                    var readability = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-readability-preview");
+                    Verify(rtl.Text == (locale == "el" ? "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…" : "Preview Arabic right-to-left layout…") &&
+                        readability.Text == (locale == "el" ? "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…" : "Preview button states and longest translations…"),
+                        "G02 U87 Theme diagnostic buttons use selected language: " + locale);
+                    bool CaptionFits(Button x)
+                    {
+                        int inset = Math.Max(x.Padding.Horizontal, x.LogicalToDeviceUnits(28));
+                        int required = TextRenderer.MeasureText(x.Text, x.Font,
+                            new Size(Math.Max(1, x.ClientSize.Width - inset), int.MaxValue),
+                            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
+                        return required + x.LogicalToDeviceUnits(4) <= x.ClientSize.Height;
+                    }
+                    Verify(CaptionFits(rtl) && CaptionFits(readability),
+                        "G02 U88 physical Theme review captions fit: " + locale);
+                    rtl.Width = 180;
+                    Application.DoEvents();
+                    Verify(CaptionFits(rtl), "G02 U88 narrower Theme action resizes caption height: " + locale);
+                    themeFixture.NavigateTo("Widgets");
+                    Application.DoEvents();
+                    var unlock = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-temporary-unlock");
+                    var lockNow = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-lock-now");
+                    Verify(CaptionFits(unlock) && CaptionFits(lockNow),
+                        "G02 U88 physical Widgets review captions fit: " + locale);
+                    themeFixture.Close();
+                }
+            }
+            finally { LocalizationManager.SetLanguage(u87Language); }
             // Exercise the real Studio sidebar, not the hidden compatibility NavButton map.
             var skinFixture = AppSettings.Load();
             skinFixture.MainWindowSkin = "Studio";

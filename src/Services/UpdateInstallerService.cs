@@ -31,6 +31,11 @@ namespace MotionDesk.Services
             if (update.SetupUrl is null || !UpdateCheckService.IsReleaseAssetUrl(update.SetupUrl, update.Tag, "OpsisSetup.exe"))
                 throw new InvalidOperationException("untrusted-url");
 
+            // ResponseHeadersRead does not bound the lifetime of the response body.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromMinutes(10));
+            ct = deadline.Token;
+            ct.ThrowIfCancellationRequested();
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Update");
 
@@ -52,11 +57,12 @@ namespace MotionDesk.Services
             if (expected is null || expected.Length != 64 || !expected.All(Uri.IsHexDigit)) throw new InvalidOperationException("no-digest");
             expected = expected.ToLowerInvariant();
 
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(UpdateDir);
             Directory.CreateDirectory(UpdateDir);
-            if (PackagePaths.IsLink(UpdateDir)) throw new IOException("linked-update-directory");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(UpdateDir);
             var path = Path.Combine(UpdateDir, "OpsisSetup.exe");
             var lockPath = Path.Combine(UpdateDir, "download.lock");
-            if (File.Exists(lockPath) && PackagePaths.IsLink(lockPath)) throw new IOException("linked-update-lock");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(lockPath);
             using var downloadLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             var stage = Path.Combine(UpdateDir, "download-" + Guid.NewGuid().ToString("N") + ".part");
             var digestStage = stage + ".sha256";
@@ -130,10 +136,13 @@ namespace MotionDesk.Services
         /// </summary>
         internal static FileStream OpenVerified(string setupPath, string sha256)
         {
-            if (PackagePaths.IsLink(setupPath)) throw new IOException("linked-setup");
+            if (!Path.IsPathFullyQualified(setupPath) || setupPath.StartsWith(@"\\", StringComparison.Ordinal))
+                throw new IOException("non-local-setup-path");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(setupPath);
             var fs = new FileStream(setupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             try
             {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(setupPath);
                 using var sha = SHA256.Create();
                 var actual = Convert.ToHexString(sha.ComputeHash(fs)).ToLowerInvariant();
                 if (!string.Equals(actual, sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("hash-mismatch");

@@ -60,33 +60,54 @@ namespace MotionDesk.Services
 
         public static UpdateInfo? Parse(string json, Version current)
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True) return null;
-            if (root.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True) return null;
-            var tag = root.GetProperty("tag_name").GetString() ?? "";
-            if (!TryParseVersion(tag, out var latest) || latest <= current) return null;
-
-            var page = root.TryGetProperty("html_url", out var h) ? h.GetString() ?? "" : $"https://github.com/{Repository}/releases";
-            if (!page.StartsWith($"https://github.com/{Repository}/", StringComparison.Ordinal)) return null;
-
-            string? setup = null, sum = null, digest = null;
-            if (root.TryGetProperty("assets", out var assets))
+            if (json.Length > 2 * 1024 * 1024) return null;
+            try
             {
-                foreach (var a in assets.EnumerateArray())
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                PluginCapabilityManifest.RequireUniqueFields(root);
+                if (root.TryGetProperty("draft", out var draft) && draft.ValueKind != JsonValueKind.False) return null;
+                if (root.TryGetProperty("prerelease", out var pre) && pre.ValueKind != JsonValueKind.False) return null;
+                if (!root.TryGetProperty("tag_name", out var tagNode) || tagNode.ValueKind != JsonValueKind.String) return null;
+                var tag = tagNode.GetString() ?? "";
+                if (tag.Length > 128 || !TryParseVersion(tag, out var latest) || latest <= current) return null;
+
+                string page = $"https://github.com/{Repository}/releases";
+                if (root.TryGetProperty("html_url", out var h))
                 {
-                    var name = a.GetProperty("name").GetString();
-                    var url = a.TryGetProperty("browser_download_url", out var du) ? du.GetString() : null;
-                    if (name == null || !IsReleaseAssetUrl(url, tag, name)) continue;
-                    if (name == SetupName)
-                    {
-                        setup = url;
-                        digest = ParseDigest(a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null);
-                    }
-                    else if (name == SetupName + ".sha256") sum = url;
+                    if (h.ValueKind != JsonValueKind.String) return null;
+                    page = h.GetString() ?? "";
                 }
+                if (!page.StartsWith($"https://github.com/{Repository}/", StringComparison.Ordinal)) return null;
+
+                string? setup = null, sum = null, digest = null;
+                bool setupSeen = false, sumSeen = false;
+                if (root.TryGetProperty("assets", out var assets))
+                {
+                    if (assets.ValueKind != JsonValueKind.Array || assets.GetArrayLength() > 200) return null;
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        PluginCapabilityManifest.RequireUniqueFields(asset);
+                        if (!asset.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String) return null;
+                        var name = n.GetString();
+                        if (!string.Equals(name, SetupName, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(name, SetupName + ".sha256", StringComparison.OrdinalIgnoreCase)) continue;
+                        bool isSetup = string.Equals(name, SetupName, StringComparison.OrdinalIgnoreCase);
+                        if ((isSetup && setupSeen) || (!isSetup && sumSeen)) return null;
+                        if (isSetup) setupSeen = true; else sumSeen = true;
+                        if (!asset.TryGetProperty("browser_download_url", out var du) || du.ValueKind != JsonValueKind.String ||
+                            !IsReleaseAssetUrl(du.GetString(), tag, name!)) return null;
+                        if (isSetup)
+                        {
+                            setup = du.GetString();
+                            digest = ParseDigest(asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null);
+                        }
+                        else sum = du.GetString();
+                    }
+                }
+                return new UpdateInfo(latest, page, setup, sum, digest, tag);
             }
-            return new UpdateInfo(latest, page, setup, sum, digest, tag);
+            catch (Exception ex) when (ex is JsonException or InvalidDataException) { return null; }
         }
 
         // true ΜΟΝΟ για https://github.com/<αυτό το repo>/releases/download/... — τίποτα άλλο.

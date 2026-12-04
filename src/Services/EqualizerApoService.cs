@@ -47,8 +47,9 @@ namespace MotionDesk.Services
         // Γράφει το preset ως πραγματικά parametric EQ filters (Equalizer APO syntax) στο δικό
         // μας Opsis.txt, και εγγυάται ότι το config.txt το συμπεριλαμβάνει (Include) — δεν
         // πειράζει τίποτα άλλο που έχει ήδη ο χρήστης στο config.txt του.
-        public static (bool Success, string Message) ApplyPreset(string presetName)
+        public static (bool Success, string Message) ApplyPreset(string presetName, bool confirmed = false)
         {
+            if (!confirmed) return (false, "Explicit system-wide EQ confirmation required.");
             if (!IsInstalled) return (false, LocalizationManager.T("Apo.NotFound"));
 
             string filters = presetName switch
@@ -64,8 +65,9 @@ namespace MotionDesk.Services
         }
 
         /// <summary>Εφαρμόζει ένα προφίλ 10 ζωνών (ή εισαγμένο από το Waveframe / αρχείο Equalizer APO) σε ΟΛΟ το σύστημα.</summary>
-        public static (bool Success, string Message) ApplyProfile(AudioEqProfile profile)
+        public static (bool Success, string Message) ApplyProfile(AudioEqProfile profile, bool confirmed = false)
         {
+            if (!confirmed) return (false, "Explicit system-wide EQ confirmation required.");
             if (!IsInstalled) return (false, LocalizationManager.T("Apo.NotFound"));
             return WriteInclude(profile.ToEqualizerApo());
         }

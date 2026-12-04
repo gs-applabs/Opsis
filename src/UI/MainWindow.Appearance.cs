@@ -419,13 +419,15 @@ namespace MotionDesk.UI
                     }, 130);
                 }
                 var wr2 = Row(th);
-                Bt(wr2, "Personalization.SaveCurrentTheme", () =>
+                var saveThemeAction = Bt(wr2, "Personalization.SaveCurrentTheme", () =>
                 {
                     string? name = PromptForText(T("Personalization.ThemeNamePrompt"), "Opsis Custom");
                     if (string.IsNullOrWhiteSpace(name)) return;
                     try { ThemePackageEngine.SaveCurrentAsTheme(name.Trim()); _statusLabel.Text = T("Personalization.ThemeSavedStatus"); } catch (Exception e) { Fail(e); }
                     Rebuild();
                 }, 280);
+                saveThemeAction.Name = "personalization-save-current-theme";
+                FitStandaloneActionCaption(saveThemeAction);
                 Bt(wr2, "Personalization.CreateTechGridTheme", () =>
                 {
                     try { string png = ThemePackageEngine.GenerateTechWallpaperPng(); ThemePackageEngine.SaveCurrentAsTheme("Opsis Tech Grid", png); _statusLabel.Text = T("Personalization.TechGridThemeCreatedStatus"); } catch (Exception e) { Fail(e); }

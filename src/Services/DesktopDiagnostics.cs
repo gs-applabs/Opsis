@@ -688,7 +688,7 @@ namespace MotionDesk.Services
             var report = new System.Collections.Generic.List<string>();
             void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } }
             var settings = AppSettings.Load(); settings.UseGpuGlass = true; settings.Save();
-            var proc = Process.GetCurrentProcess();
+            using var proc = Process.GetCurrentProcess();
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetGuiResources(IntPtr h, uint flag);
             (double cpu, long priv, int handles, uint gdi, uint user) Snap(TimeSpan cpuBefore, DateTime t0)
             {
@@ -706,23 +706,26 @@ namespace MotionDesk.Services
                 for (int x = 0; x <= stage.Width; x += 8) pts.Add(new PointF(x, (float)(350 - 40 * Math.Sin(x * 0.004 + tt))));
                 g.DrawLines(pen, pts.ToArray());
             };
-            var anim = new System.Windows.Forms.Timer { Interval = 33 }; anim.Tick += (_, _) => { if (moving) stage.Invalidate(); }; anim.Start();
+            using var anim = new System.Windows.Forms.Timer { Interval = 33 }; anim.Tick += (_, _) => { if (moving) stage.Invalidate(); }; anim.Start();
             stage.Show(); Pump(600);
             var windows = new System.Collections.Generic.List<MotionDesk.Containers.ContainerWindow>();
             try
             {
                 var baseline = Snap(proc.TotalProcessorTime, DateTime.UtcNow);
                 report.Add($"before containers: priv={baseline.priv / 1048576} MB handles={baseline.handles} GDI={baseline.gdi} USER={baseline.user}");
+                report.Add($"CPU normalization: {Environment.ProcessorCount} logical processors available to this process");
                 for (int i = 0; i < count; i++)
                 {
                     var model = new Opsis.Containers.Container { Title = "C" + i };
                     for (int k = 0; k < 24; k++) model.Items.Add(new Opsis.Containers.ContainerItem { Path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), k % 2 == 0 ? "notepad.exe" : "calc.exe"), DisplayName = "item" + k });
                     var w = new MotionDesk.Containers.ContainerWindow(model) { Bounds = new Rectangle(40 + i * 300, 100, 280, 300), TopMost = true };
-                    w.Show(); windows.Add(w);
+                    windows.Add(w); // include partially shown windows in teardown if Show fails
+                    w.Show();
                 }
                 Pump(2500);
                 var t0 = DateTime.UtcNow; var c0 = proc.TotalProcessorTime; Pump(8000);
                 var live = Snap(c0, t0); var mgr = GlassService.ExistingManager;
+                report.Add($"actual glass policy={GlassService.Level}; manager present={mgr != null}; panes={mgr?.Stats.Panes ?? 0}; requested containers={count}");
                 int reseatOwners = GlassPaneBinder.ReseatOwnerCount;
                 int reseatTimers = GlassPaneBinder.ReseatTimerCount;
                 report.Add((reseatTimers == (reseatOwners > 0 ? 1 : 0) ? "PASS " : "FAIL ") +
@@ -776,11 +779,44 @@ namespace MotionDesk.Services
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
             finally
             {
-                foreach (var w in windows) w.Close();
+                foreach (var w in windows)
+                {
+                    try { w.Close(); }
+                    catch (Exception ex) { report.Add("EXCEPTION during container close: " + ex.GetType().Name); }
+                    finally
+                    {
+                        try { w.Dispose(); }
+                        catch (Exception ex) { report.Add("EXCEPTION during container disposal: " + ex.GetType().Name); }
+                    }
+                }
                 anim.Stop();
                 GlassService.Shutdown();
                 report.Add((GlassPaneBinder.ReseatOwnerCount == 0 && GlassPaneBinder.ReseatTimerCount == 0 ? "PASS " : "FAIL ") +
                     "shared pane reseat scheduler released after all windows close");
+                // Observe resource release after the shared renderer and all panes
+                // have closed. Do not force GC or infer a leak from a single sample.
+                // Bounded wait only in this explicit diagnostic, never production.
+                try
+                {
+                    var closeCpu = proc.TotalProcessorTime;
+                    var closeTime = DateTime.UtcNow;
+                    Pump(2000);
+                    var closed = Snap(closeCpu, closeTime);
+                    report.Add($"after close 2 s: cpu={closed.cpu:0.0}% of all cores, priv={closed.priv / 1048576} MB, handles={closed.handles}, GDI={closed.gdi}, USER={closed.user}");
+                    // Same-process settled sample, then complete synthetic stage teardown.
+                    var settledCpu = proc.TotalProcessorTime;
+                    var settledTime = DateTime.UtcNow;
+                    Pump(8000);
+                    var settled = Snap(settledCpu, settledTime);
+                    report.Add($"after close 10 s: cpu={settled.cpu:0.0}% of all cores, priv={settled.priv / 1048576} MB, handles={settled.handles}, GDI={settled.gdi}, USER={settled.user}");
+                    stage.Close();
+                    var finalCpu = proc.TotalProcessorTime;
+                    var finalTime = DateTime.UtcNow;
+                    Pump(1000);
+                    var final = Snap(finalCpu, finalTime);
+                    report.Add($"after stage close: cpu={final.cpu:0.0}% of all cores, priv={final.priv / 1048576} MB, handles={final.handles}, GDI={final.gdi}, USER={final.user}");
+                }
+                catch (Exception ex) { report.Add("post-close measurement unavailable: " + ex.GetType().Name); }
             }
             File.WriteAllLines(Path.Combine(folder, "container-budget.txt"), report);
             return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
