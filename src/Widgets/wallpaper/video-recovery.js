@@ -40,7 +40,7 @@
     }
     function fail(uri) {
         cancelJob(); current = null; failed = true; failedUri = uri || null;
-        layers.forEach(release); fallback();
+        layers.forEach(release); fallback(failedUri);
     }
     async function readUri(j, next) {
         if (bridgePending) throw Error('previous bridge call pending');
