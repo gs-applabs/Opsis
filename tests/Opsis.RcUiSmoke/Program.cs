@@ -106,6 +106,32 @@ internal static class Program
                 }
                 finally { MotionDesk.Widgets.DeskFlipEngine.RestoreWindowsShortcuts(); }
                 Verify(!MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled && !MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled, "G06 U122 restore all pairs");
+                bool reverseOnly = MotionDesk.Widgets.DeskFlipEngine.TryEnableWinTab(winOwner, reverseOnly: true);
+                try
+                {
+                    Verify(reverseOnly == MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled &&
+                        reverseOnly == MotionDesk.Widgets.DeskFlipEngine.WinTabReverseOnly, "G06 U123 reverse-only state matches registration: " + reverseOnly);
+                    Console.WriteLine("G06 U123 reverse-only: " + MotionDesk.Widgets.DeskFlipEngine.LastWinTabAttempt + " " + MotionDesk.Widgets.DeskFlipEngine.LastWinPairDetail);
+                    if (reverseOnly)
+                    {
+                        Verify(MotionDesk.Widgets.DeskFlipEngine.LastWinPairDetail.StartsWith("forward=not-requested;"),
+                            "G06 U123 reverse-only never attempts native Win Tab");
+                        Verify(!MotionDesk.Widgets.DeskFlipEngine.TryEnableWinTab(winOwner),
+                            "G06 U123 mode change requires explicit restore");
+                        MotionDesk.Widgets.DeskFlipEngine.DisableAltTab();
+                        Verify(MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled && MotionDesk.Widgets.DeskFlipEngine.WinTabReverseOnly,
+                            "G06 U123 restoring Alt preserves Win reverse-only");
+                    }
+                }
+                finally { MotionDesk.Widgets.DeskFlipEngine.RestoreWindowsShortcuts(); }
+                Verify(!MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled && !MotionDesk.Widgets.DeskFlipEngine.WinTabReverseOnly,
+                    "G06 U123 reverse-only released by restore all");
+                if (reverseOnly)
+                {
+                    Verify(MotionDesk.Widgets.DeskFlipEngine.TryEnableWinTab(winOwner, reverseOnly: true),
+                        "G06 U123 reverse-only reusable after restore");
+                    MotionDesk.Widgets.DeskFlipEngine.DisableWinTab();
+                }
                 MotionDesk.Widgets.DeskFlipEngine.SetShortcutStyle(true, "Compact list");
                 MotionDesk.Widgets.DeskFlipEngine.SetShortcutStyle(false, "Thumbnail grid");
                 Verify(MotionDesk.Widgets.DeskFlipEngine.ShortcutStyle(true) == "Compact list" && MotionDesk.Widgets.DeskFlipEngine.ShortcutStyle(false) == "Thumbnail grid", "G06 U122 independent pair styles");

@@ -629,6 +629,7 @@ public static class DeskFlipEngine
     private static HotkeyManager? _winKeys;
     private static Control? _winOwner;
     public static bool WinTabEnabled => _winKeys != null;
+    internal static bool WinTabReverseOnly { get; private set; }
     internal static string LastWinTabAttempt { get; private set; } = "not-attempted";
     internal static string LastAltPairDetail { get; private set; } = "not-attempted";
     internal static string LastWinPairDetail { get; private set; } = "not-attempted";
@@ -688,6 +689,7 @@ public static class DeskFlipEngine
     // Never install a keyboard hook or modify Windows shell configuration.
     internal static bool TryEnableAltTab(Control owner)
     {
+        if (!AltTabEnabled) LastAltPairDetail = "not-attempted";
         if (!CanOpen()) { LastAltTabAttempt = "session-policy"; return false; }
         if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
         { LastAltTabAttempt = "invalid-owner"; return false; }
@@ -755,29 +757,36 @@ public static class DeskFlipEngine
         if (_overlay is { IsAltSession: true }) CloseOverlay();
     }
 
-    internal static bool TryEnableWinTab(Control owner)
+    internal static bool TryEnableWinTab(Control owner, bool reverseOnly = false)
     {
+        if (WinTabEnabled)
+        {
+            bool same = ReferenceEquals(owner, _winOwner) && reverseOnly == WinTabReverseOnly;
+            LastWinTabAttempt = same ? (reverseOnly ? "reverse-only-registered" : "registered") : "restore-before-changing-mode";
+            return same;
+        }
+        LastWinPairDetail = "not-attempted";
         if (!CanOpen()) { LastWinTabAttempt = "session-policy"; return false; }
         if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
         { LastWinTabAttempt = "invalid-owner"; return false; }
-        if (WinTabEnabled) return ReferenceEquals(owner, _winOwner);
         HotkeyManager? keys = null;
         try
         {
             keys = new HotkeyManager();
-            bool forward = keys.RegisterWinTab(false, () => ShowCore(false, 1, true));
-            int forwardError = keys.LastRegistrationError;
+            // An explicit reverse-only request must never attempt Win+Tab.
+            bool forward = reverseOnly || keys.RegisterWinTab(false, () => ShowCore(false, 1, true));
+            int forwardError = reverseOnly ? 0 : keys.LastRegistrationError;
             bool reverse = keys.RegisterWinTab(true, () => ShowCore(false, -1, true));
             int reverseError = keys.LastRegistrationError;
-            LastWinPairDetail = $"forward={forwardError}; reverse={reverseError}";
+            LastWinPairDetail = reverseOnly ? $"forward=not-requested; reverse={reverseError}" : $"forward={forwardError}; reverse={reverseError}";
             if (!forward || !reverse)
             { LastWinTabAttempt = !forward ? $"forward-win32-{forwardError}" : $"reverse-win32-{reverseError}"; return false; }
-            _winKeys = keys; _winOwner = owner;
+            _winKeys = keys; _winOwner = owner; WinTabReverseOnly = reverseOnly;
             owner.Disposed += OnWinOwnerDisposed;
             owner.HandleDestroyed += OnWinOwnerDisposed;
             AppSettings.SettingsSaved += ReconcileWinTab;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnWinDisplayChanged;
-            LastWinTabAttempt = "registered";
+            LastWinTabAttempt = reverseOnly ? "reverse-only-registered" : "registered";
             return true;
         }
         catch (Exception ex)
@@ -804,7 +813,7 @@ public static class DeskFlipEngine
     }
     internal static void DisableWinTab()
     {
-        var keys = _winKeys; _winKeys = null;
+        var keys = _winKeys; _winKeys = null; WinTabReverseOnly = false;
         var owner = _winOwner; _winOwner = null;
         if (owner != null)
         {

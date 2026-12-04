@@ -3493,9 +3493,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     {
                         if (MessageBox.Show(this, StudioText("Try Win+Tab and Win+Shift+Tab for this session? Task View remains accessible by restoring Win+Tab. Enter selects; Esc cancels.", "Δοκιμή Win+Tab και Win+Shift+Tab για τη συνεδρία; Η προβολή εργασιών παραμένει διαθέσιμη με επαναφορά Win+Tab. Enter για επιλογή, Esc για ακύρωση."), "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                         bool enabled = DeskFlipEngine.TryEnableWinTab(this);
-                        MessageBox.Show(this, (enabled ? StudioText("Win+Tab registered for this session.", "Το Win+Tab καταχωρίστηκε για τη συνεδρία.") : StudioText("Windows refused registration; Task View stays unchanged.", "Τα Windows αρνήθηκαν τη δέσμευση· η προβολή εργασιών παραμένει αμετάβλητη.")) + Environment.NewLine + DeskFlipEngine.LastWinTabAttempt + Environment.NewLine + DeskFlipEngine.LastWinPairDetail, "DeskFlip");
+                        MessageBox.Show(this, (enabled ? StudioText("Win+Tab registered for this session.", "Το Win+Tab καταχωρίστηκε για τη συνεδρία.") : StudioText("Win pair not enabled. Restore an existing mode before changing it, or try reverse-only.", "Το ζεύγος Win δεν ενεργοποιήθηκε. Επαναφέρετε τυχόν υπάρχουσα λειτουργία πριν την αλλαγή ή δοκιμάστε μόνο την αντίστροφη συντόμευση.")) + Environment.NewLine + DeskFlipEngine.LastWinTabAttempt + Environment.NewLine + DeskFlipEngine.LastWinPairDetail, "DeskFlip");
                     }),
                     (StudioText("Restore Win+Tab", "Επαναφορά Win+Tab"), (_, _) => DeskFlipEngine.DisableWinTab()));
+                AddButtonGrid(flipCard,
+                    (StudioText("Try Win+Shift+Tab only", "Δοκιμή μόνο Win+Shift+Tab"), (_, _) =>
+                    {
+                        if (MessageBox.Show(this, StudioText("Use only Win+Shift+Tab for DeskFlip this session? Win+Tab remains Windows Task View. Restore the current Win mode before changing it.", "Μόνο Win+Shift+Tab για DeskFlip στη συνεδρία; Το Win+Tab παραμένει προβολή εργασιών Windows. Επαναφέρετε πρώτα την τρέχουσα λειτουργία Win."), "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        bool enabled = DeskFlipEngine.TryEnableWinTab(this, reverseOnly: true);
+                        MessageBox.Show(this, (enabled ? StudioText("Win+Shift+Tab registered; Win+Tab unchanged. Enter selects, Esc cancels.", "Το Win+Shift+Tab καταχωρίστηκε· το Win+Tab παραμένει αμετάβλητο. Enter για επιλογή, Esc για ακύρωση.") : StudioText("Reverse-only registration not enabled.", "Η αντίστροφη συντόμευση δεν ενεργοποιήθηκε.")) + Environment.NewLine + DeskFlipEngine.LastWinTabAttempt + Environment.NewLine + DeskFlipEngine.LastWinPairDetail, "DeskFlip");
+                    }));
                 AddButtonGrid(flipCard,
                     (StudioText("Restore all Windows shortcuts", "Επαναφορά όλων των συντομεύσεων Windows"), (_, _) => DeskFlipEngine.RestoreWindowsShortcuts()),
                     (StudioText("Open Windows Task View", "Άνοιγμα προβολής εργασιών Windows"), (_, _) => VirtualWorkspaces.OpenTaskView()));

@@ -69,6 +69,7 @@ $flipChecks = [ordered]@{
     'G06-11' = 'Win+Tab and Win+Shift+Tab actually register and navigate; Enter selects; Esc cancels (FAIL or NOT_TESTED if refused)'
     'G06-12' = 'Alt and Win pair styles independent; restoring one does not remove the other; restore all and app exit restore Windows'
     'G06-13' = 'Open Windows Task View restores Win pair first and virtual desktops remain available; safe refusal leaves Windows unchanged'
+    'G06-14' = 'Explicit Win+Shift+Tab only mode opens DeskFlip reverse while Win+Tab opens native Task View; restore all releases the reverse shortcut'
 }
 if ($Scope -eq 'UI') { $checks = $uiChecks }
 elseif ($Scope -eq 'DeskFlip') { $checks = $flipChecks }
