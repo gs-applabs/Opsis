@@ -66,6 +66,9 @@ $flipChecks = [ordered]@{
     'G06-08' = 'High contrast and reduced motion remain usable; multi-monitor and repeated opening do not leak visible windows'
     'G06-09' = 'Native Alt+Tab and Alt+Shift+Tab actually register and release selects (mark NOT_TESTED or FAIL if unavailable; fallback is G06-04)'
     'G06-10' = 'Ctrl+Alt+Shift+J opens/cycles DeskFlip in reverse; Ctrl+Alt+Shift+F still focuses Native Containers; Enter selects, Esc cancels'
+    'G06-11' = 'Win+Tab and Win+Shift+Tab actually register and navigate; Enter selects; Esc cancels (FAIL or NOT_TESTED if refused)'
+    'G06-12' = 'Alt and Win pair styles independent; restoring one does not remove the other; restore all and app exit restore Windows'
+    'G06-13' = 'Open Windows Task View restores Win pair first and virtual desktops remain available; safe refusal leaves Windows unchanged'
 }
 if ($Scope -eq 'UI') { $checks = $uiChecks }
 elseif ($Scope -eq 'DeskFlip') { $checks = $flipChecks }

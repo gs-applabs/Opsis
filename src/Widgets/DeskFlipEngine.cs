@@ -23,6 +23,7 @@ public sealed class DeskFlipOverlay : Form
     private long _transitionStarted;
     private bool _closing, _disposedResources;
     private bool _altSession;
+    private readonly bool _winSession;
     private bool _animationRunning;
     private static readonly System.Threading.SemaphoreSlim CaptureGate = new(1, 1);
 
@@ -30,9 +31,10 @@ public sealed class DeskFlipOverlay : Form
 
     public DeskFlipOverlay() : this(DeskFlipEngine.Style) { }
 
-    internal DeskFlipOverlay(string style, bool altSession = false, int direction = 1, IEnumerable<IntPtr>? fixtureWindows = null)
+    internal DeskFlipOverlay(string style, bool altSession = false, int direction = 1, IEnumerable<IntPtr>? fixtureWindows = null, bool winSession = false)
     {
         _altSession = altSession;
+        _winSession = winSession;
         _style = SystemInformation.HighContrast ? "Compact list" : style;
         AccessibleName = "DeskFlip window switcher";
         var foreground = GetForegroundWindow();
@@ -62,6 +64,7 @@ public sealed class DeskFlipOverlay : Form
 
     internal bool HasWindows => _entries.Count > 0;
     internal bool IsAltSession => _altSession;
+    internal bool IsWinSession => _winSession;
     internal int SelectedIndex => _selection;
     internal int AvailableCount => _entries.Count(IsAvailable);
     internal static int FindAvailable(int count, int start, int direction, Func<int,bool> eligible)
@@ -88,6 +91,7 @@ public sealed class DeskFlipOverlay : Form
         _timer.Stop();
         Close();
         if (_altSession) DeskFlipEngine.DisableAltTab();
+        if (_winSession) DeskFlipEngine.DisableWinTab();
     }
     internal static int InitialSelection(int count, int foreground, int direction) =>
         count <= 1 || foreground < 0 || foreground >= count ? 0 : (foreground + (direction < 0 ? count - 1 : 1)) % count;
@@ -161,6 +165,7 @@ public sealed class DeskFlipOverlay : Form
         {
             Close();
             if (_altSession) DeskFlipEngine.DisableAltTab();
+            if (_winSession) DeskFlipEngine.DisableWinTab();
         }
     }
 
@@ -307,7 +312,11 @@ public sealed class DeskFlipOverlay : Form
         finally
         {
             try { Close(); }
-            finally { if (!switched && _altSession) DeskFlipEngine.DisableAltTab(); }
+            finally
+            {
+                if (!switched && _altSession) DeskFlipEngine.DisableAltTab();
+                if (!switched && _winSession) DeskFlipEngine.DisableWinTab();
+            }
         }
     }
 
@@ -617,6 +626,12 @@ public static class DeskFlipEngine
     private static DeskFlipOverlay? _overlay;
     private static HotkeyManager? _altKeys;
     private static Control? _altOwner;
+    private static HotkeyManager? _winKeys;
+    private static Control? _winOwner;
+    public static bool WinTabEnabled => _winKeys != null;
+    internal static string LastWinTabAttempt { get; private set; } = "not-attempted";
+    internal static string LastAltPairDetail { get; private set; } = "not-attempted";
+    internal static string LastWinPairDetail { get; private set; } = "not-attempted";
     public static bool AltTabEnabled => _altKeys != null;
     internal static string LastAltTabAttempt { get; private set; } = "not-attempted";
     internal static bool IsAltTabConflict(string attempt) =>
@@ -645,6 +660,23 @@ public static class DeskFlipEngine
         OpsisModCore.SetOption(ModuleId, "style", style);
     }
 
+    internal static string ShortcutStyle(bool win)
+    {
+        try
+        {
+            var state = OpsisModCore.Read();
+            if (state.Options.TryGetValue(ModuleId, out var options) && options.TryGetValue(win ? "winStyle" : "altStyle", out var style) && IsValidStyle(style)) return style;
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        { RotatingLogger.Write("DeskFlip shortcut preferences: " + ex.Message); }
+        return win ? "Flip 3D" : Style;
+    }
+    internal static void SetShortcutStyle(bool win, string style)
+    {
+        if (!IsValidStyle(style)) throw new ArgumentOutOfRangeException(nameof(style));
+        OpsisModCore.SetOption(ModuleId, win ? "winStyle" : "altStyle", style);
+    }
+
     internal static bool CanOpen() =>
         RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopHotkeys) &&
         !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold &&
@@ -669,10 +701,13 @@ public static class DeskFlipEngine
         try
         {
             keys = new HotkeyManager();
-            if (!keys.RegisterAltTab(false, () => ShowCore(true, 1)))
-            { LastAltTabAttempt = $"forward-win32-{keys.LastRegistrationError}"; return false; }
-            if (!keys.RegisterAltTab(true, () => ShowCore(true, -1)))
-            { LastAltTabAttempt = $"reverse-win32-{keys.LastRegistrationError}"; return false; }
+            bool forward = keys.RegisterAltTab(false, () => ShowCore(true, 1));
+            int forwardError = keys.LastRegistrationError;
+            bool reverse = keys.RegisterAltTab(true, () => ShowCore(true, -1));
+            int reverseError = keys.LastRegistrationError;
+            LastAltPairDetail = $"forward={forwardError}; reverse={reverseError}";
+            if (!forward || !reverse)
+            { LastAltTabAttempt = !forward ? $"forward-win32-{forwardError}" : $"reverse-win32-{reverseError}"; return false; }
             _altKeys = keys; _altOwner = owner;
             owner.Disposed += OnAltOwnerDisposed;
             owner.HandleDestroyed += OnAltOwnerDisposed;
@@ -720,30 +755,97 @@ public static class DeskFlipEngine
         if (_overlay is { IsAltSession: true }) CloseOverlay();
     }
 
+    internal static bool TryEnableWinTab(Control owner)
+    {
+        if (!CanOpen()) { LastWinTabAttempt = "session-policy"; return false; }
+        if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
+        { LastWinTabAttempt = "invalid-owner"; return false; }
+        if (WinTabEnabled) return ReferenceEquals(owner, _winOwner);
+        HotkeyManager? keys = null;
+        try
+        {
+            keys = new HotkeyManager();
+            bool forward = keys.RegisterWinTab(false, () => ShowCore(false, 1, true));
+            int forwardError = keys.LastRegistrationError;
+            bool reverse = keys.RegisterWinTab(true, () => ShowCore(false, -1, true));
+            int reverseError = keys.LastRegistrationError;
+            LastWinPairDetail = $"forward={forwardError}; reverse={reverseError}";
+            if (!forward || !reverse)
+            { LastWinTabAttempt = !forward ? $"forward-win32-{forwardError}" : $"reverse-win32-{reverseError}"; return false; }
+            _winKeys = keys; _winOwner = owner;
+            owner.Disposed += OnWinOwnerDisposed;
+            owner.HandleDestroyed += OnWinOwnerDisposed;
+            AppSettings.SettingsSaved += ReconcileWinTab;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnWinDisplayChanged;
+            LastWinTabAttempt = "registered";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LastWinTabAttempt = "exception-" + ex.GetType().Name;
+            if (ReferenceEquals(_winKeys, keys)) DisableWinTab();
+            return false;
+        }
+        finally { if (!ReferenceEquals(_winKeys, keys)) keys?.Dispose(); }
+    }
+
+    private static void OnWinOwnerDisposed(object? sender, EventArgs e) => DisableWinTab();
+    private static void OnWinDisplayChanged(object? sender, EventArgs e) => ReconcileWinTab();
+    internal static void ReconcileWinTab()
+    {
+        var owner = _winOwner;
+        if (owner == null || owner.IsDisposed) return;
+        if (owner.InvokeRequired)
+        {
+            try { owner.BeginInvoke((Action)ReconcileWinTab); } catch (InvalidOperationException) { }
+            return;
+        }
+        if (!CanOpen()) DisableWinTab();
+    }
+    internal static void DisableWinTab()
+    {
+        var keys = _winKeys; _winKeys = null;
+        var owner = _winOwner; _winOwner = null;
+        if (owner != null)
+        {
+            owner.Disposed -= OnWinOwnerDisposed;
+            owner.HandleDestroyed -= OnWinOwnerDisposed;
+        }
+        AppSettings.SettingsSaved -= ReconcileWinTab;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnWinDisplayChanged;
+        keys?.Dispose();
+        if (_overlay is { IsWinSession: true }) CloseOverlay();
+    }
+    internal static void RestoreWindowsShortcuts()
+    {
+        try { DisableAltTab(); } finally { DisableWinTab(); }
+    }
+
     public static void Show() => ShowCore(false, 1);
     internal static void ShowReverse() => ShowCore(false, -1);
     internal const Keys ReverseShortcutKey = Keys.J;
 
-    private static void ShowCore(bool altSession, int direction)
+    private static void ShowCore(bool altSession, int direction, bool winSession = false)
     {
         if (!CanOpen())
         {
             CloseOverlay();
             if (altSession) DisableAltTab();
+            if (winSession) DisableWinTab();
             return;
         }
-        if (_overlay is { IsDisposed: false } existing && existing.IsAltSession != altSession) CloseOverlay();
+        if (_overlay is { IsDisposed: false } existing && (existing.IsAltSession != altSession || existing.IsWinSession != winSession)) CloseOverlay();
         if (_overlay is { IsDisposed: false } shown)
         {
             shown.Activate();
             shown.MoveSelection(direction);
             return;
         }
-        var overlay = new DeskFlipOverlay(Style, altSession, direction);
-        if (!overlay.HasWindows) { overlay.Dispose(); if (altSession) DisableAltTab(); return; }
+        var overlay = new DeskFlipOverlay(winSession ? ShortcutStyle(true) : altSession ? ShortcutStyle(false) : Style, altSession, direction, winSession: winSession);
+        if (!overlay.HasWindows) { overlay.Dispose(); if (altSession) DisableAltTab(); if (winSession) DisableWinTab(); return; }
         _overlay = overlay;
         overlay.FormClosed += (_, _) => { if (ReferenceEquals(_overlay, overlay)) _overlay = null; };
         try { overlay.Show(); }
-        catch { if (ReferenceEquals(_overlay, overlay)) _overlay = null; overlay.Dispose(); if (altSession) DisableAltTab(); throw; }
+        catch { if (ReferenceEquals(_overlay, overlay)) _overlay = null; overlay.Dispose(); if (altSession) DisableAltTab(); if (winSession) DisableWinTab(); throw; }
     }
 }

@@ -3472,9 +3472,33 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 : StudioText("Registration unavailable.", "Η δέσμευση δεν είναι διαθέσιμη.")) +
                                 Environment.NewLine + StudioText("DeskFlip: Ctrl+Alt+F forward, Ctrl+Alt+Shift+J reverse; Enter selects, Esc cancels.", "DeskFlip: Ctrl+Alt+F εμπρός, Ctrl+Alt+Shift+J πίσω· Enter για επιλογή, Esc για ακύρωση.") +
                                 Environment.NewLine + StudioText("Diagnostic: ", "Διαγνωστικό: ") +
-                                DeskFlipEngine.LastAltTabAttempt, "DeskFlip");
+                                DeskFlipEngine.LastAltTabAttempt + Environment.NewLine + DeskFlipEngine.LastAltPairDetail, "DeskFlip");
                     }),
                     (deskFlipGreek ? "Επαναφορά Alt+Tab Windows" : "Restore Windows Alt+Tab", (_, _) => DeskFlipEngine.DisableAltTab()));
+
+                foreach (bool winFamily in new[] { false, true })
+                {
+                    AddText(flipCard, winFamily ? "Win+Tab / Win+Shift+Tab" : "Alt+Tab / Alt+Shift+Tab");
+                    var familyPicker = new FlatComboBox { Width = 280, AccessibleName = winFamily ? "Win+Tab style" : "Alt+Tab style" };
+                    familyPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.ShortcutStyle(winFamily));
+                    flipCard.Controls.Add(familyPicker);
+                    AddButtonGrid(flipCard, (StudioText("Save shortcut style", "Αποθήκευση εμφάνισης συντόμευσης"), (_, _) =>
+                    {
+                        try { if (familyPicker.SelectedItem is string style) DeskFlipEngine.SetShortcutStyle(winFamily, style); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "DeskFlip"); }
+                    }));
+                }
+                AddButtonGrid(flipCard,
+                    (StudioText("Try Win+Tab", "Δοκιμή Win+Tab"), (_, _) =>
+                    {
+                        if (MessageBox.Show(this, StudioText("Try Win+Tab and Win+Shift+Tab for this session? Task View remains accessible by restoring Win+Tab. Enter selects; Esc cancels.", "Δοκιμή Win+Tab και Win+Shift+Tab για τη συνεδρία; Η προβολή εργασιών παραμένει διαθέσιμη με επαναφορά Win+Tab. Enter για επιλογή, Esc για ακύρωση."), "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        bool enabled = DeskFlipEngine.TryEnableWinTab(this);
+                        MessageBox.Show(this, (enabled ? StudioText("Win+Tab registered for this session.", "Το Win+Tab καταχωρίστηκε για τη συνεδρία.") : StudioText("Windows refused registration; Task View stays unchanged.", "Τα Windows αρνήθηκαν τη δέσμευση· η προβολή εργασιών παραμένει αμετάβλητη.")) + Environment.NewLine + DeskFlipEngine.LastWinTabAttempt + Environment.NewLine + DeskFlipEngine.LastWinPairDetail, "DeskFlip");
+                    }),
+                    (StudioText("Restore Win+Tab", "Επαναφορά Win+Tab"), (_, _) => DeskFlipEngine.DisableWinTab()));
+                AddButtonGrid(flipCard,
+                    (StudioText("Restore all Windows shortcuts", "Επαναφορά όλων των συντομεύσεων Windows"), (_, _) => DeskFlipEngine.RestoreWindowsShortcuts()),
+                    (StudioText("Open Windows Task View", "Άνοιγμα προβολής εργασιών Windows"), (_, _) => VirtualWorkspaces.OpenTaskView()));
 
                 // ---------- P0 Hot Corners ----------
                 var cornersCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el" ? "Hot Corners — Γωνίες οθόνης" : "Hot Corners");

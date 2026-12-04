@@ -13,6 +13,7 @@ namespace MotionDesk.Widgets
         private const uint MOD_CONTROL = 0x0002;
         private const uint MOD_ALT = 0x0001;
         private const uint MOD_SHIFT = 0x0004;
+        private const uint MOD_WIN = 0x0008;
 
         private int _nextId = 9000;
         private bool _disposed;
@@ -51,6 +52,9 @@ namespace MotionDesk.Widgets
 
         internal bool RegisterAltTab(bool reverse, Action onPressed) =>
             Register(MOD_ALT | (reverse ? MOD_SHIFT : 0u) | 0x4000u, (uint)Keys.Tab, onPressed);
+
+        internal bool RegisterWinTab(bool reverse, Action onPressed) =>
+            Register(MOD_WIN | (reverse ? MOD_SHIFT : 0u) | 0x4000u, (uint)Keys.Tab, onPressed);
 
         // Handoff Φάση 5 ("conflict handling: hotkey ήδη πιασμένο -> UI μήνυμα"): πριν, η επιστρεφόμενη
         // τιμή του RegisterHotKey αγνοούνταν εντελώς — μια σύγκρουση (π.χ. ο οδηγός γραφικών, βλ.
@@ -126,6 +130,7 @@ namespace MotionDesk.Widgets
             if ((modifiers & MOD_CONTROL) != 0) parts.Add("Ctrl");
             if ((modifiers & MOD_ALT) != 0) parts.Add("Alt");
             if ((modifiers & MOD_SHIFT) != 0) parts.Add("Shift");
+            if ((modifiers & MOD_WIN) != 0) parts.Add("Win");
             parts.Add(((Keys)vk).ToString());
             return string.Join("+", parts);
         }

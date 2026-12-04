@@ -191,7 +191,12 @@ internal static class VirtualWorkspaces
         Changed?.Invoke();
     }
 
-    internal static void OpenTaskView() => DesktopKey(0x09, ctrl: false);
+    internal static void OpenTaskView()
+    {
+        // Explicit Task View actions must never dispatch back into DeskFlip.
+        MotionDesk.Widgets.DeskFlipEngine.DisableWinTab();
+        DesktopKey(0x09, ctrl: false);
+    }
     internal static void OpenSystemTray() => DesktopKey(0x42, ctrl: false);
     internal static void OpenNotifications() => DesktopKey(0x4E, ctrl: false);
     internal static void OpenQuickSettings() => DesktopKey(0x41, ctrl: false);

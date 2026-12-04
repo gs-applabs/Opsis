@@ -282,7 +282,10 @@ namespace MotionDesk.Widgets
             var restoreFlip = new ToolStripMenuItem(MainWindow.StudioText("Restore Windows Alt+Tab", "Επαναφορά Alt+Tab Windows"));
             restoreFlip.Click += (_, _) => DeskFlipEngine.DisableAltTab();
             desktopMenu.DropDownItems.Add(restoreFlip);
-            desktopMenu.DropDownOpening += (_, _) => restoreFlip.Enabled = DeskFlipEngine.AltTabEnabled;
+            var restoreWin = new ToolStripMenuItem(MainWindow.StudioText("Restore Windows Win+Tab", "Επαναφορά Win+Tab Windows"));
+            restoreWin.Click += (_, _) => DeskFlipEngine.DisableWinTab();
+            desktopMenu.DropDownItems.Add(restoreWin);
+            desktopMenu.DropDownOpening += (_, _) => { restoreFlip.Enabled = DeskFlipEngine.AltTabEnabled; restoreWin.Enabled = DeskFlipEngine.WinTabEnabled; };
             ToolStripMenuItem gridSnapItem = new ToolStripMenuItem(LocalizationManager.T("Tray.GridSnap"));
             gridSnapItem.Checked = WidgetSnapEngine.EnableGridSnap;
             gridSnapItem.Click += (s, e) => {
@@ -1258,7 +1261,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var keys = _optionalHotkeys;
             _optionalHotkeys = null;
             keys?.Dispose();
-            DeskFlipEngine.DisableAltTab();
+            DeskFlipEngine.RestoreWindowsShortcuts();
             DeskFlipEngine.CloseOverlay();
         }
 
@@ -1285,6 +1288,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 if (!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopHotkeys)) { StopOptionalHotkeys(); return; }
                 DeskFlipEngine.ReconcileAltTab();
+                DeskFlipEngine.ReconcileWinTab();
                 if (_optionalHotkeys != null) return;
                 var keys = new HotkeyManager();
                 try

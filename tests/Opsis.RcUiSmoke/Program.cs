@@ -94,6 +94,22 @@ internal static class Program
                         "G06 U115 owner disposal releases native registrations");
                 }
             }
+            using (var winOwner = new Form())
+            {
+                _ = winOwner.Handle;
+                bool registered = MotionDesk.Widgets.DeskFlipEngine.TryEnableWinTab(winOwner);
+                try
+                {
+                    Verify(registered == MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled, "G06 U122 Win pair both-or-none: " + registered);
+                    Console.WriteLine("G06 U122 Win pair: " + MotionDesk.Widgets.DeskFlipEngine.LastWinTabAttempt + " " + MotionDesk.Widgets.DeskFlipEngine.LastWinPairDetail);
+                    Console.WriteLine("G06 U122 Alt pair: " + MotionDesk.Widgets.DeskFlipEngine.LastAltPairDetail);
+                }
+                finally { MotionDesk.Widgets.DeskFlipEngine.RestoreWindowsShortcuts(); }
+                Verify(!MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled && !MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled, "G06 U122 restore all pairs");
+                MotionDesk.Widgets.DeskFlipEngine.SetShortcutStyle(true, "Compact list");
+                MotionDesk.Widgets.DeskFlipEngine.SetShortcutStyle(false, "Thumbnail grid");
+                Verify(MotionDesk.Widgets.DeskFlipEngine.ShortcutStyle(true) == "Compact list" && MotionDesk.Widgets.DeskFlipEngine.ShortcutStyle(false) == "Thumbnail grid", "G06 U122 independent pair styles");
+            }
             Verify(MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("forward-win32-1409") &&
                 MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("reverse-win32-1409") &&
                 !MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("session-policy"),
