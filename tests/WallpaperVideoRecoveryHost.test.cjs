@@ -14,10 +14,10 @@ test('R87 exact host integration callbacks retain bridge and mode contract', asy
     const glue = script.slice(script.indexOf('function ensureVideoRecovery()'),script.indexOf('\nlet audioPollPending = false;'));
     const f = new Function('window','cfg','videoLayers','bridge','reduceWallpaperMotion','stopWaves','hideMedia','setDeskVisible',
         'let videoRecovery=null,isPaused=false;\n'+glue+'\nreturn {ensureVideoRecovery,playCurrentVideo,advanceVideo,pause:v=>isPaused=v};');
-    let captured,creates=0,refresh=0,advance=0,reads=0,nexts=0,hide=0,stop=0,desk=0,reduced=false;
+    let captured,creates=0,refresh=0,advance=0,reads=0,nexts=0,hide=0,stop=0,desk=0,reduced=false;const failed=[];
     const cfg={mode:'Video'};
     const obj=f({createOpsisVideoRecovery:o=>{captured=o;creates++;return {refresh:()=>++refresh,advance:()=>++advance};}},cfg,[{},{}],
-        ()=>({GetCurrentVideoUri:()=>{reads++;return 'file:///test.webm'},AdvanceVideo:()=>{nexts++;return 'file:///next.webm'}}),
+        ()=>({GetCurrentVideoUri:()=>{reads++;return 'file:///test.webm'},AdvanceVideo:()=>{nexts++;return 'file:///next.webm'},ReportTrialPlaybackFailure:uri=>failed.push(uri)}),
         ()=>reduced,()=>stop++,()=>hide++,v=>{if(v===false)desk++});
     assert.equal(await obj.playCurrentVideo(),1);assert.equal(await obj.advanceVideo(),1);
     assert.equal(creates,1);
@@ -28,4 +28,5 @@ test('R87 exact host integration callbacks retain bridge and mode contract', asy
     obj.pause(false);reduced=true;assert.ok(!captured.allowed());
     reduced=false;cfg.mode='Desktop';assert.ok(!captured.allowed());
     captured.show();captured.fallback();assert.deepEqual([hide,stop,desk],[2,2,2]);
+    captured.fallback('file:///candidate.webm');assert.deepEqual(failed,['file:///candidate.webm']);
 });
