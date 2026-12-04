@@ -48,6 +48,26 @@ class RecoveryTests(unittest.TestCase):
         self.assertTrue(result["errors"])
         self.assertIn("Exact", result["requiredWithoutVerifiedMedia"])
 
+    def test_renamed_archive_explicit_opt_in(self):
+        path = self.write_zip([("original.webm", self.content)])
+        path.rename(self.root / "renamed.zip")
+        self.assertIn("Exact", audit.audit(self.inventory, [self.root])["requiredWithoutVerifiedMedia"])
+        result = audit.audit(self.inventory, [self.root], scan_all_zips=True)
+        self.assertNotIn("Exact", result["requiredWithoutVerifiedMedia"])
+        self.assertFalse(result["buildAllowed"])
+
+    def test_oversized_loose_media_is_not_hashed(self):
+        path = self.root / "original.webm"
+        path.write_bytes(self.content)
+        old = audit.MAX_MEDIA
+        try:
+            audit.MAX_MEDIA = 1
+            result = audit.audit(self.inventory, [self.root])
+            self.assertTrue(result["errors"])
+            self.assertIn("Exact", result["requiredWithoutVerifiedMedia"])
+        finally:
+            audit.MAX_MEDIA = old
+
     def test_archive_quota(self):
         path = self.write_zip([("original.webm", self.content)])
         old = audit.MAX_MEDIA

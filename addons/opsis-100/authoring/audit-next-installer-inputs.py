@@ -59,7 +59,7 @@ def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
-def audit(inventory, roots):
+def audit(inventory, roots, scan_all_zips=False):
     known = {}
     for entry in inventory["requiredRecovery"] + inventory["archives"]:
         expected = entry.get("mediaSha256") or entry.get("sha256")
@@ -89,14 +89,17 @@ def audit(inventory, roots):
                 try:
                     if not p.is_file():
                         continue
-                    h = digest(p)
                     is_zip = p.suffix.lower() == ".zip"
+                    if p.stat().st_size > (MAX_ARCHIVE if is_zip else MAX_MEDIA):
+                        errors.append(str(p) + ": exceeds input scan quota")
+                        continue
+                    h = digest(p)
                     verified_names = (known if is_zip else known_media).get(h, [])
                     if verified_names or name.casefold() in names:
                         matches.append({"path":str(p), "sha256":h, "bytes":p.stat().st_size,
                                         "verifiedAgainstRecordedHash":verified_names if not is_zip else [],
                                         "verifiedArchiveHash":verified_names if is_zip else []})
-                    if is_zip and (verified_names or name.casefold() in archive_names):
+                    if is_zip and (scan_all_zips or verified_names or name.casefold() in archive_names):
                         matches.extend(scan_zip(p, known_media, media_names))
                 except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as err:
                     errors.append(str(err))
@@ -109,9 +112,11 @@ def audit(inventory, roots):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roots",nargs="+",type=Path)
+    parser.add_argument("--scan-all-zips", action="store_true",
+                        help="Also inspect renamed ZIPs in explicitly supplied roots; no extraction")
     args = parser.parse_args()
     inventory = json.loads((HERE/"NEXT-INSTALLER-INVENTORY.json").read_text(encoding="utf-8"))
-    report = audit(inventory,args.roots)
+    report = audit(inventory,args.roots,scan_all_zips=args.scan_all_zips)
     print(json.dumps(report,indent=2,ensure_ascii=True))
     return 2 if report["requiredWithoutVerifiedMedia"] or report["errors"] else 0
 

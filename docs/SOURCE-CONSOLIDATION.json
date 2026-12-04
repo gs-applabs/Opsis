@@ -6336,4 +6336,41 @@
     "estimate": "Retain 42.64/52 (82% rounded) pending scoped verification; no score inflation.",
     "certified": 0
   }
+,
+  "u100": {
+    "date": "2026-12-04",
+    "base": "721790907e1a8a7bd5c0d8b461d97116f6a46a17",
+    "priorCI": {
+      "run": 47291303780,
+      "jobs": [
+        144900106028,
+        144900106471
+      ],
+      "result": "Both jobs passed 859 experience assertions, two U99 UI assertions and four Python add-on tests. Only strict assets outcome failed.",
+      "certification": "Scoped VM evidence only; no physical acceptance."
+    },
+    "changes": [
+      "G03/G06 DeskFlip existing paint path refuses window titles and retained pixels when session/presentation admission revoked; clears retained bitmaps and queues close, no new capture or scheduler.",
+      "G03/G09 Taskbar preview activation requires source admission both before and after closing; one deterministic regression assertion.",
+      "G20/G21 existing recovery audit optional scan of renamed ZIP archives, input byte cap before hashing, two Python fixtures; no extraction or auto-approval.",
+      "G22 existing physical recorder optional UI/All scope for 18 canonical UI94 items; blank means skip; positive observations require version 3.0.0.3600 and local executable hash. No installation or execution."
+    ],
+    "recovery": {
+      "searched": [
+        "194be61215aa558602e3a8db88c56e8031652400",
+        "feat/athens-weather-europe-addon-split",
+        "authoring/spectrum-intro-app-variants",
+        "chore/spectrum-r5-asset-consolidation"
+      ],
+      "athensBlobs": [
+        "9499361bd2bca7c87f3e11326d4d8198c58dedbd",
+        "f6d839c1c2448f47ed9906be74bf0302a4b598fb",
+        "71641afe172b42b20fdede7c932d4ae5b24302f5",
+        "b43cb208eeb54a8080da78f1168d46fea2f9d96f"
+      ],
+      "result": "Same four Git blobs in inspected trees; no WebM/ZIP or approved Rome WebP in these results. No original media recovered."
+    },
+    "estimate": "Retain canonical 42.64/52, 82% rounded pending additional scoped certification. No new artwork, no gate waiver, no release.",
+    "certified": 0
+  }
 }

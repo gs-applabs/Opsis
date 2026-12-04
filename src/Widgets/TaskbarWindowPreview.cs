@@ -40,6 +40,7 @@ internal sealed class TaskbarWindowPreview : Form
     // presentation policy as the desktop switcher. Never add a second capture API.
     internal static bool PreviewAllowed(bool sourceOwned, bool captureAllowed, bool presentation,
         bool runtimeAllowed) => sourceOwned && captureAllowed && !presentation && runtimeAllowed;
+    internal static bool ActivationAllowed(bool beforeClose, bool afterClose) => beforeClose && afterClose;
     private static bool RuntimeAllowed => !WindowsUpdateGuard.RequiresReview &&
         !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
     private static bool MayShowSource(IntPtr source, bool owned) =>
@@ -90,7 +91,13 @@ internal sealed class TaskbarWindowPreview : Form
         BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
         _status.Text = title; Controls.Add(_status);
         var activate = new Button { Dock = DockStyle.Bottom, Height = 32, Text = "Activate / Ενεργοποίηση" };
-        activate.Click += (_, _) => { bool owned=SourceStillOwned; Close(); if (owned && SourceStillOwned) WinApi.BringToFront(_source); };
+        activate.Click += (_, _) =>
+        {
+            bool admitted = SourceStillAdmitted;
+            Close();
+            if (ActivationAllowed(admitted, SourceStillAdmitted))
+                WinApi.BringToFront(_source);
+        };
         Controls.Add(activate);
         Shown += (_, _) => Attach();
         Resize += (_, _) => UpdateThumbnail();

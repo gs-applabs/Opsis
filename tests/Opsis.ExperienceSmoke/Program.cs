@@ -807,6 +807,11 @@ try
         !MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(true, false, true) &&
         !MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(true, true, false),
         "G06 U85 activation requires current admission, identity and visibility");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.ActivationAllowed(true, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.ActivationAllowed(false, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.ActivationAllowed(true, false) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.ActivationAllowed(false, false),
+        "G03 G09 U100 taskbar preview activation requires admission before and after close");
     Check(MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(1) == 1024 &&
         MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(0) == 1024,
         "G05 U82 DeskFlip preserves single thumbnail maximum edge");

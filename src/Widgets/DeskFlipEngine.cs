@@ -278,6 +278,22 @@ public sealed class DeskFlipOverlay : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var graphics = e.Graphics;
+        // A hold may change without a SettingsSaved or DisplaySettingsChanged event.
+        // Never paint retained window titles or pixels after admission is revoked.
+        if (!DeskFlipEngine.CanOpen())
+        {
+            graphics.Clear(BackColor);
+            foreach (var entry in _entries)
+                entry.Snapshot?.Dispose();
+            for (int i = 0; i < _entries.Count; i++)
+                _entries[i] = _entries[i] with { Snapshot = null };
+            if (!_closing && IsHandleCreated)
+            {
+                _closing = true;
+                BeginInvoke((Action)Close);
+            }
+            return;
+        }
         DiscardIneligibleSnapshots();
         graphics.Clear(BackColor);
         using var tint = new SolidBrush(Color.FromArgb(70, 5, 19, 30));

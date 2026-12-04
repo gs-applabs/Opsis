@@ -1,10 +1,10 @@
 # Record operator observations only. No installation, elevation, OS changes or
 # execution of the selected binary. Run only after separately authorized tests.
 [CmdletBinding()]
-param()
+param([ValidateSet('Original','UI','All')][string]$Scope = 'Original')
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows is required.' }
-Write-Host 'OPSIS G01/G15 physical acceptance recorder (read-only except report).'
+Write-Host ('OPSIS physical acceptance recorder (' + $Scope + ', read-only except report).')
 Write-Host 'Do not install or change settings for this recorder. Record SKIP for untested checks.'
 Write-Host 'Perform any actual lock-screen/policy or installation test only in a disposable Windows VM or separate approved test system.'
 $raw = (Read-Host 'Full local path of the tested Opsis.exe (blank = no tested binary)').Trim().Trim('"')
@@ -35,18 +35,41 @@ $checks = [ordered]@{
     'G15-uac' = 'Actual expected UAC consent/refusal behaved correctly'
     'G15-restore' = 'Original screensaver and lock-screen settings restored'
 }
+$uiChecks = [ordered]@{
+    'UI94-01' = 'Theme selector repeatedly changes themes without closing Opsis'
+    'UI94-02' = 'Single theme dropdown, keyboard selection and readable current theme'
+    'UI94-03' = 'Split absent; saved legacy Split maps to Atlas'
+    'UI94-04' = 'Music Visualizer page and controls correctly arranged and labelled'
+    'UI94-05' = 'Header logo correctly aligned, transparent and readable'
+    'UI94-06' = 'Theme preview actions share a responsive row'
+    'UI94-07' = 'Dashboard actions are usable and available'
+    'UI94-08' = 'Athens and Rome original image quality and scene appearance verified'
+    'UI94-09' = 'Historical Athens scene is separate from configured weather location'
+    'UI94-10' = 'Button captions and borders remain aligned and unclipped'
+    'UI94-11' = 'Container creation, closing and action order work as requested'
+    'UI94-12' = 'Layout, snapshots and organization actions aligned and usable'
+    'UI94-13' = 'Keep-visible icons option and preview order correct'
+    'UI94-14' = 'Secondary windows follow the OpsisUI layout and design'
+    'UI94-15' = 'Personalization tiles have meaningful consistent icons'
+    'UI94-16' = 'No internal P1-P5 phase labels visible'
+    'UI94-17' = 'Help, History, Find and release/license details function as requested'
+    'UI94-18' = 'Family cards show correct app icons and availability'
+}
+if ($Scope -eq 'UI') { $checks = $uiChecks }
+elseif ($Scope -eq 'All') { foreach ($key in $uiChecks.Keys) { $checks.Add($key,$uiChecks[$key]) } }
 $observations = [ordered]@{}
 foreach ($key in $checks.Keys) {
     do {
         $answer = (Read-Host ($checks[$key] + ' [P=observed pass, F=observed fail, S=skip]')).Trim().ToUpperInvariant()
+        if (-not $answer) { $answer = 'S' }
     } while ($answer -notin @('P','F','S'))
-    if ($answer -eq 'P' -and $null -eq $identity) { Write-Host 'No tested binary identity; recorded SKIP.'; $answer = 'S' }
+    if ($answer -eq 'P' -and ($null -eq $identity -or $identity.fileVersion -ne '3.0.0.3600')) { Write-Host 'No matching 3.0.0.3600 binary identity; recorded SKIP.'; $answer = 'S' }
     $observations[$key] = @{ result = @{ P='PASS'; F='FAIL'; S='NOT_TESTED' }[$answer]; evidence = 'operator observation' }
 }
 $report = [ordered]@{
     schema = 1; kind = 'manual-physical-acceptance'; createdUtc = [DateTime]::UtcNow.ToString('o')
     osVersion = [Environment]::OSVersion.Version.ToString(); binary = $identity
-    observations = $observations; automaticCertification = $false
+    scope = $Scope; observations = $observations; automaticCertification = $false
     note = 'Manual observations only; no OS configuration or binary was changed by this recorder. No final release certification.'
 }
 $out = Join-Path ([IO.Path]::GetTempPath()) ('opsis-physical-acceptance-' + [Guid]::NewGuid().ToString('N') + '.json')
