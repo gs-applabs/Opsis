@@ -163,6 +163,10 @@ namespace MotionDesk.Services
             ApplyOptions(new Dictionary<string, int> { [name] = value });
         }
 
+        internal static void ApplyObservedOption(string name, int value, int expected) =>
+            ApplyOptions(new Dictionary<string, int> { [name] = value },
+                new Dictionary<string, int> { [name] = expected });
+
         // Validate the entire selection before any write. Preserve exact prior
         // value presence, not the display default; one Shell notification per batch.
         public static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string,int>? expected = null)

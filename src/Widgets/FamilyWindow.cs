@@ -266,8 +266,8 @@ namespace MotionDesk.Widgets
                     return;
                 }
                 if (MessageBox.Show(card.FindForm(),
-                    (greek ? "Λήψη και εκτέλεση του επίσημου installer; Θα εμφανιστεί η κανονική διαδικασία εγκατάστασης."
-                        : "Download and run the official installer? The normal installation wizard will appear.") +
+                    (greek ? "Λήψη του installer για έλεγχο SHA-256 και ψηφιακής υπογραφής; Θα ζητηθεί νέα έγκριση πριν από την εκτέλεση."
+                        : "Download the installer for SHA-256 and signature inspection? Execution will require separate approval.") +
                     Environment.NewLine + app.Owner + "/" + app.Repo + " · " + release.Tag +
                     Environment.NewLine + release.Name + Environment.NewLine + "SHA-256: " + release.Sha256,
                     app.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
@@ -275,8 +275,21 @@ namespace MotionDesk.Widgets
                 {
                     if (!card.IsDisposed && !state.IsDisposed) state.Text = (greek ? "Λήψη: " : "Downloading: ") + p.ToString("P0");
                 });
-                int code = await FamilyInstallerService.InstallAsync(release, progress, cancel.Token);
-                if (card.IsDisposed) return;
+                int? code = await FamilyInstallerService.InstallAsync(release, progress, review =>
+                {
+                    if (card.IsDisposed || cancel.IsCancellationRequested) return false;
+                    state.Text = greek ? "Έγκριση εκτέλεσης…" : "Review before execution…";
+                    return MessageBox.Show(card.FindForm(),
+                        (greek ? "Το SHA-256 συμφωνεί με τη δηλωμένη τιμή του release. Τα στοιχεία πιστοποιητικού δεν αποδεικνύουν από μόνα τους την ταυτότητα του εκδότη. Ο έλεγχος υπογραφής είναι offline, χωρίς έλεγχο ανάκλησης."
+                            : "SHA-256 matches the release digest. Certificate metadata alone does not establish publisher identity. Signature verification is offline; revocation was not checked.") +
+                        Environment.NewLine + app.Owner + "/" + app.Repo + " · " + release.Tag +
+                        Environment.NewLine + release.Name + Environment.NewLine + "SHA-256: " + release.Sha256 +
+                        Environment.NewLine + (greek ? "Στοιχεία εκδότη: " : "Publisher metadata: ") + review.PublisherMetadata +
+                        Environment.NewLine + (greek ? "Υπογραφή: " : "Signature: ") + review.SignatureStatus +
+                        Environment.NewLine + (greek ? "Εκτέλεση του installer;" : "Run this installer?"),
+                        app.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                }, cancel.Token);
+                if (card.IsDisposed || code == null) return;
                 bool installed = app.InstalledPath != null;
                 state.Text = code == 0
                     ? installed ? (greek ? "Εγκατεστημένο" : "Installed") : (greek ? "Installer: επιτυχής έξοδος" : "Installer exited successfully")

@@ -36,10 +36,21 @@ internal sealed class TaskbarWindowPreview : Form
         return IsWindow(source) && MatchesIdentity(pid,thread,actual.Pid,actual.Thread);
     }
     private bool SourceStillOwned => MatchesWindow(_source,_sourcePid,_sourceThread);
+    // Reuse the same per-window capture policy as DeskFlip, and the same
+    // presentation policy as the desktop switcher. Never add a second capture API.
+    internal static bool PreviewAllowed(bool sourceOwned, bool captureAllowed, bool presentation,
+        bool runtimeAllowed) => sourceOwned && captureAllowed && !presentation && runtimeAllowed;
+    private static bool RuntimeAllowed => !WindowsUpdateGuard.RequiresReview &&
+        !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
+    private static bool MayShowSource(IntPtr source, bool owned) =>
+        owned && RuntimeAllowed &&
+        PreviewAllowed(owned, DeskFlipOverlay.AllowsWindowSnapshot(source),
+            MonitorTopologyService.IsPresentationDisplay(), true);
+    private bool SourceStillAdmitted => MayShowSource(_source, SourceStillOwned);
     internal static void CloseHoverOutside(Point point)
     {
         if (_current is { _hover:true } window &&
-            (!window.SourceStillOwned || !window.Bounds.Contains(point) && !window.AnchorBounds.Contains(point)))
+            (!window.SourceStillAdmitted || !window.Bounds.Contains(point) && !window.AnchorBounds.Contains(point)))
             CloseCurrent();
     }
     internal static void CloseHoverFor(Rectangle anchor)
@@ -51,8 +62,7 @@ internal sealed class TaskbarWindowPreview : Form
     internal static void CloseCurrent() { _current?.Close(); _current = null; }
     internal static void ValidateCurrent()
     {
-        if (_current != null && (!_current.SourceStillOwned || WindowsUpdateGuard.RuntimeHold ||
-            WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode)) CloseCurrent();
+        if (_current != null && !_current.SourceStillAdmitted) CloseCurrent();
     }
     internal static void Open(IntPtr source, string title, Rectangle anchor, string style, bool hover=false, uint expectedPid=0,uint expectedThread=0)
     {
@@ -61,6 +71,7 @@ internal sealed class TaskbarWindowPreview : Form
         var identity=Identity(source);
         if (!MatchesIdentity(identity.Pid,identity.Thread,identity.Pid,identity.Thread) ||
             expectedPid!=0 && !MatchesIdentity(expectedPid,expectedThread,identity.Pid,identity.Thread)) return;
+        if (!MayShowSource(source, true)) return;
         if (hover && _current != null) return; // never replace an explicit preview
         CloseCurrent();
         var window = _current = new TaskbarWindowPreview(source, title, style,anchor,hover,identity.Pid,identity.Thread);
@@ -89,13 +100,13 @@ internal sealed class TaskbarWindowPreview : Form
 
     private void Attach()
     {
-        if (!SourceStillOwned || DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
+        if (!SourceStillAdmitted || DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
         UpdateThumbnail();
     }
     private void UpdateThumbnail()
     {
         if (_thumbnail == IntPtr.Zero) return;
-        if (!SourceStillOwned) { Release(); _status.Text = "Window no longer available"; return; }
+        if (!SourceStillAdmitted) { Release(); _status.Text = "Live thumbnail unavailable"; return; }
         if (DwmQueryThumbnailSourceSize(_thumbnail, out var size) != 0 || size.Width <= 0 || size.Height <= 0)
         { Release(); _status.Text = "Live thumbnail unavailable"; return; }
         var available = new Rectangle(8, 36, Math.Max(1, ClientSize.Width - 16), Math.Max(1, ClientSize.Height - 76));

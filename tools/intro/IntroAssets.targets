@@ -26,8 +26,6 @@
           using (var sha = SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
         };
-        if (File.Exists(OutputFile) && digest(OutputFile) == expected)
-          return true;
         Directory.CreateDirectory(Path.GetDirectoryName(OutputFile));
         string temporary = OutputFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -47,6 +45,10 @@
           }
           if (digest(temporary) != expected)
             throw new InvalidDataException("Approved OPSIS intro SHA-256 mismatch.");
+          // A valid cached output must never hide missing or corrupt source parts.
+          // Preserve its timestamp only after validating the complete source master.
+          if (File.Exists(OutputFile) && digest(OutputFile) == expected)
+            return true;
           // The destination is generated and may safely be replaced by the verified master.
           if (File.Exists(OutputFile)) File.Replace(temporary, OutputFile, null);
           else File.Move(temporary, OutputFile);

@@ -41,7 +41,10 @@ public static class WeatherSceneComposer
         if (string.IsNullOrWhiteSpace(name) || name.Length > 60 ||
             name.Any(x => !char.IsLetterOrDigit(x) && x is not (' ' or '_' or '-')))
             throw new ArgumentException("Invalid Weather scene name.", nameof(name));
-        return Path.Combine(Root, name.Trim() + ".json");
+        string file = name.Trim() + ".json";
+        if (!OpsisEcosystemGallery.SafeRelative(file))
+            throw new ArgumentException("Reserved Weather scene name.", nameof(name));
+        return Path.Combine(Root, file);
     }
 
     public static Scene Capture(string name)
@@ -60,7 +63,7 @@ public static class WeatherSceneComposer
     public static void Validate(Scene s)
     {
         PathFor(s.Name);
-        if (s.Schema != 1 || !Weather.Contains(s.Weather) || !Time.Contains(s.Time) ||
+        if (s.Name != s.Name.Trim() || s.Schema != 1 || !Weather.Contains(s.Weather) || !Time.Contains(s.Time) ||
             !Wind.Contains(s.Wind) || !LandmarkCatalog.IsValid(s.Landmark) ||
             s.PhotoFocus is < 0 or > 100 || s.RainLandscape is < 0 or > 200 ||
             s.RainGlass is < 0 or > 200)
@@ -78,26 +81,58 @@ public static class WeatherSceneComposer
         Validate(scene);
         lock (Gate)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             Directory.CreateDirectory(Root);
             var path = PathFor(scene.Name);
             if (File.Exists(path)) throw new IOException("Scene already exists.");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(scene, new JsonSerializerOptions { WriteIndented = true }));
         }
+    }
+
+    private const int MaxSceneBytes = 32 * 1024;
+
+    // One declarative parser for local scenes and theme bundles. No renderer
+    // activation or settings changes while examining untrusted metadata.
+    internal static Scene Parse(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxSceneBytes)
+            throw new InvalidDataException("Scene too large.");
+        using var document = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+        var scene = document.RootElement.Deserialize<Scene>()
+            ?? throw new InvalidDataException("Missing scene.");
+        Validate(scene);
+        return scene;
     }
 
     public static Scene Read(string name)
     {
         var path = PathFor(name);
-        if (new FileInfo(path).Length > 32 * 1024) throw new InvalidDataException("Scene too large.");
-        var scene = JsonSerializer.Deserialize<Scene>(AtomicFile.ReadAllText(path))
-            ?? throw new InvalidDataException("Missing scene.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        if (stream.Length is <= 0 or > MaxSceneBytes) throw new InvalidDataException("Scene too large or empty.");
+        var bytes = new byte[MaxSceneBytes + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > MaxSceneBytes) throw new InvalidDataException("Scene too large.");
+        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var scene = Parse(reader.ReadToEnd());
         if (!string.Equals(scene.Name, name.Trim(), StringComparison.Ordinal))
             throw new InvalidDataException("Scene name mismatch.");
-        Validate(scene);
         return scene;
     }
 
-    public static void Delete(string name) => File.Delete(PathFor(name));
+    public static void Delete(string name)
+    {
+        lock (Gate)
+        {
+            var path = PathFor(name);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            File.Delete(path);
+        }
+    }
 
     public static void Apply(string name)
     {
