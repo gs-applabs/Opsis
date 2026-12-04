@@ -46,6 +46,7 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 <script src="studio-landscapes.js"></script>
 <script src="studio-scenes.js"></script>
 <script src="elements.js"></script>
+<script src="video-recovery.js"></script>
 <script>
 const canvas = document.getElementById('waves');
 const ctx = canvas.getContext('2d');
@@ -55,9 +56,7 @@ const ctx = canvas.getContext('2d');
 // βίντεο φορτώνει ΚΡΥΦΑ (opacity 0) στο ανενεργό layer, και μόλις είναι έτοιμο να παίξει,
 // γίνεται CSS crossfade (opacity transition, βλ. .videoLayer στο <style>) ανάμεσα στα δύο.
 const videoLayers = [document.getElementById('videoA'), document.getElementById('videoB')];
-let activeLayerIdx = 0;
-const activeVideo = () => videoLayers[activeLayerIdx];
-const nextVideo = () => videoLayers[1 - activeLayerIdx];
+let videoRecovery = null;
 const pulse = document.getElementById('pulse');
 
 let cfg = { mode: 'Waves', waveStyle: 'Ribbons', background: '#05070d', wave: '#0b3d91', peak: '#00d2ff', glow: '#00e5ff', highlight: '#ffffff', speed: 1, glowIntensity: 1, lineThickness: 1, performanceMode: 'Balanced', audioEnabled: false, audioVolume: 0.8, audioBassGain: 0, audioMidGain: 0, audioTrebleGain: 0 };
@@ -66,9 +65,12 @@ function reduceWallpaperMotion() { return !!cfg.perf?.reducedMotion || reducedMo
 function applyReducedMotion() {
     const reduced = reduceWallpaperMotion();
     document.body.classList.toggle('reduced-motion', reduced);
-    if (reduced) videoLayers.forEach(v => { if (!v.paused) v.pause(); });
+    if (reduced) {
+        if (videoRecovery) videoRecovery.pause();
+        else videoLayers.forEach(v => { if (!v.paused) v.pause(); });
+    }
 }
-reducedMotionQuery.addEventListener?.('change', () => { applyReducedMotion(); cancelWaveLoop(); if (!isPaused && canvas.style.display !== 'none') waveLoopHandle = requestAnimationFrame(waveLoop); });
+reducedMotionQuery.addEventListener?.('change', () => { applyReducedMotion(); cancelWaveLoop(); if (!isPaused && cfg.mode === 'Video') { if (!reduceWallpaperMotion()) void playCurrentVideo(); } else if (!isPaused && canvas.style.display !== 'none') waveLoopHandle = requestAnimationFrame(waveLoop); });
 videoLayers.forEach(v => v.addEventListener('play', () => { if (reduceWallpaperMotion()) v.pause(); }));
 
 // Πραγματικό DSP (όχι μόνο ανάλυση/visualizer) πάνω στον ΔΙΚΟ ΜΑΣ ήχο του wallpaper video, μέσω
@@ -578,7 +580,6 @@ function drawParticles(dtSeconds) {
     ctx.shadowBlur = 0;
 }
 
-let currentVideoUri = null; // το URI που παίζει αυτή τη στιγμή (βλ. playCurrentVideo)
 let isPaused = false; // ορίζεται από motionDeskSetPaused — ώστε ένα refresh να μην ξυπνά ένα σκόπιμα παυμένο wallpaper
 
 // "Desktop" mode: the normal Windows wallpaper (image + fit style + background colour from the host), polled once a minute
@@ -904,88 +905,21 @@ window.addEventListener('message', (e) => {
     try { const b = bridge(); if (b) b.SetSubscription(!!d.audio, !!d.gpu, !!d.pointer); } catch (x) { /* ignore */ }
 });
 
-async function playCurrentVideo() {
-    const b = bridge();
-    if (!b) return;
-    const uri = await b.GetCurrentVideoUri();
-    if (!uri) { startWaves(); return; }
-
-    stopWaves();
-    hideMedia();
-    setDeskVisible(false);
-    videoLayers.forEach(v => v.classList.remove('videoHidden'));
-    const layer = activeVideo();
-    // Ένα refresh (αλλαγή ρύθμισης: ήχος/απόδοση/παλέτα…) ΔΕΝ πρέπει να ξαναρχίζει το ίδιο βίντεο από την
-    // αρχή — αν παίζει ήδη αυτό το URI, απλώς το αφήνουμε να συνεχίσει.
-    if (currentVideoUri === uri && layer.src && !layer.ended) {
-        layer.classList.add('active');
-        if (!isPaused && layer.paused) layer.play().catch(() => {});
-        return;
-    }
-    currentVideoUri = uri;
-    layer.src = uri;
-    layer.classList.add('active');
-    if (isPaused) return;
-    try { await layer.play(); } catch (e) { advanceVideo(); }
+// One controller per WebView. Keep the existing host playlist/serial interface.
+function ensureVideoRecovery() {
+    if (!videoRecovery) videoRecovery = window.createOpsisVideoRecovery({
+        layers: videoLayers,
+        allowed: () => cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion(),
+        getCurrent: async () => { const b = bridge(); return b ? await b.GetCurrentVideoUri() : ''; },
+        getNext: async () => { const b = bridge(); return b ? await b.AdvanceVideo() : ''; },
+        show: () => { stopWaves(); hideMedia(); setDeskVisible(false); },
+        // Safe static background; no automatic skip loop, settings mutation or animation.
+        fallback: () => { stopWaves(); hideMedia(); setDeskVisible(false); }
+    });
+    return videoRecovery;
 }
-
-// Φορτώνει το επόμενο βίντεο στο ΚΡΥΦΟ layer και κάνει crossfade μόλις είναι έτοιμο να παίξει
-// — αντί να κόβει απότομα το προηγούμενο (παλιά συμπεριφορά: ένα .src swap σε ΕΝΑ video, με
-// αναπόφευκτο ένα κενό/μαύρο frame ανάμεσα).
-function crossfadeTo(uri) {
-    const incoming = nextVideo();
-    const outgoing = activeVideo();
-    incoming.classList.remove('videoHidden');
-
-    let started = false;
-    let safetyTimer = null;
-    const startPlayback = () => {
-        if (started) return;
-        started = true;
-        if (safetyTimer) clearTimeout(safetyTimer);
-        if (!isPaused) incoming.play().catch(() => advanceVideo());
-        incoming.classList.add('active');
-        outgoing.classList.remove('active');
-        activeLayerIdx = 1 - activeLayerIdx;
-        // Το παλιό βίντεο σταματάει μόνο ΑΦΟΥ ολοκληρωθεί το CSS fade (650ms), ώστε να μην κοπεί
-        // απότομα ενώ είναι ακόμα ημι-ορατό στη μετάβαση.
-        setTimeout(() => { outgoing.pause(); }, 700);
-    };
-
-    // ΔΙΟΡΘΩΣΗ πραγματικού bug ("δεν αναπαράγονται το ένα μετά το άλλο" — η playlist κολλούσε
-    // μετά την πρώτη μετάβαση): το readyState ΑΜΕΣΩΣ μετά την ανάθεση .src μπορεί ΑΚΟΜΑ να
-    // αντανακλά το ΠΡΟΗΓΟΥΜΕΝΟ βίντεο αυτού του (επαναχρησιμοποιούμενου) layer — η αλλαγή .src
-    // δεν μηδενίζει συγχρονισμένα το readyState, οπότε ο παλιός έλεγχος `readyState >= 2`
-    // μπορούσε να περάσει λανθασμένα ΠΡΙΝ φορτωθεί πραγματικά το νέο βίντεο, αφήνοντας τη
-    // μετάβαση σε ημιτελή κατάσταση. Τώρα περιμένουμε ΠΑΝΤΑ ένα φρέσκο 'canplay' μετά από ρητό
-    // .load(), ΚΑΙ προσθέσαμε ένα safety-timeout (5s) — αν ένα βίντεο αποτύχει να φορτώσει για
-    // οποιονδήποτε λόγο, η playlist προχωράει στο επόμενο αντί να κολλήσει για πάντα.
-    incoming.addEventListener('canplay', startPlayback, { once: true });
-    safetyTimer = setTimeout(startPlayback, 5000);
-    currentVideoUri = uri;
-    incoming.src = uri;
-    incoming.load();
-}
-
-async function advanceVideo() {
-    const b = bridge();
-    if (!b) return;
-    const uri = await b.AdvanceVideo();
-    if (!uri) { startWaves(); return; }
-    // Ίδιο αρχείο (μοναδικό βίντεο ή "παίξε κάθε βίντεο N φορές"): επανεκκίνηση επί τόπου, χωρίς crossfade/reload
-    if (uri === currentVideoUri && activeVideo().src) {
-        const v = activeVideo();
-        v.currentTime = 0;
-        if (!isPaused) v.play().catch(() => {});
-        return;
-    }
-    crossfadeTo(uri);
-}
-
-videoLayers.forEach(v => {
-    v.addEventListener('ended', () => { if (v === activeVideo()) advanceVideo(); });
-    v.addEventListener('error', () => { if (v === activeVideo()) advanceVideo(); });
-});
+async function playCurrentVideo() { return ensureVideoRecovery().refresh(); }
+async function advanceVideo() { return ensureVideoRecovery().advance(); }
 
 let audioPollPending = false;
 async function refreshAudioPulse() {
@@ -1043,6 +977,7 @@ async function doRefresh() {
     const wasAthens = previousMode === 'Ancient Athens';
     const previousScale = cfg.perf?.renderScale;
     try { cfg = JSON.parse(await b.GetWaveConfigJson()); } catch (e) { /* keep previous cfg */ }
+    if (previousMode === 'Video' && cfg.mode !== 'Video') videoRecovery?.reset();
     applyReducedMotion();
     if (previousMode !== cfg.mode) studioTime = 0;
     const scaleReset = !cfg.perf?.adaptive && adaptiveScale !== 1;
@@ -1109,7 +1044,7 @@ function startPolling() {
         audioTimer = setInterval(refreshAudioPulse, cfg.performanceMode === 'High' ? 250 : 600);
     if (cfg.mode === 'Video' && cfg.rotateMinutes > 0) {
         const every = cfg.rotateMinutes * 60000;
-        const tick = () => { advanceVideo(); rotationTimer = setTimeout(tick, every); };
+        const tick = () => { if (isPaused || cfg.mode !== 'Video') return; void ensureVideoRecovery().automaticAdvance(); rotationTimer = setTimeout(tick, every); };
         rotationTimer = setTimeout(tick, Math.max(15000, cfg.rotateFirstMs || every));
     }
 }
@@ -1124,11 +1059,12 @@ window.motionDeskSetPaused = (paused) => {
     if (window.opsisPauseElements) window.opsisPauseElements(isPaused);
     if (paused) {
         cancelWaveLoop();
-        activeVideo().pause();
+        if (videoRecovery) videoRecovery.pause();
+        else videoLayers.forEach(v => v.pause());
         if (cfg.mode === 'Image' || cfg.mode === 'Page') hideMedia();
         stopPolling();
     } else {
-        if (cfg.mode === 'Video') { activeVideo().play().catch(() => {}); }
+        if (cfg.mode === 'Video') { void playCurrentVideo(); }
         else if (cfg.mode === 'Image' || cfg.mode === 'Page') { startMedia(); }
         else if (cfg.mode === 'Desktop') { /* static picture, nothing to restart */ }
         else if (!waveLoopHandle && !waveWakeTimer) { waveLoopHandle = requestAnimationFrame(waveLoop); }
