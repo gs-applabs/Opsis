@@ -15,6 +15,9 @@ namespace MotionDesk.Services;
 // Only for an isolated GitHub Windows VM. Real host/COM/WorkerW, not the standalone WebView harness.
 internal static class WallpaperUpgradeDesktopProbe
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? className, string? windowName);
+
     internal static int Run(string fixtureFolder, string reportPath)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
@@ -35,6 +38,10 @@ internal static class WallpaperUpgradeDesktopProbe
             !Directory.Exists(fixture)) return 2;
 
         var checks = new List<string>();
+        var lastPlayback = new List<object>();
+        bool actualComRestorationVerified = false;
+        string[] attachTail = [];
+        bool progmanPresent = false;
         WallpaperHostEngine? host = null;
         bool startupBefore = StartupManager.IsStartupEnabled();
         int result = 1;
@@ -69,19 +76,32 @@ internal static class WallpaperUpgradeDesktopProbe
         }
         bool Playing(string path, int width, int height)
         {
-            var windows = Application.OpenForms.OfType<WallpaperWindow>().Where(w => !w.IsDisposed && w.Visible && w.IsAttached).ToArray();
+            var windows = Application.OpenForms.OfType<WallpaperWindow>().Where(w => !w.IsDisposed).ToArray();
+            lastPlayback.Clear();
             if (windows.Length == 0) return false;
             string uri = JsonSerializer.Serialize(new Uri(path).AbsoluteUri);
+            bool all = true;
             foreach (var window in windows)
             {
                 var core = window.MusicRenderer;
-                if (core == null) return false;
-                string script = "(()=>{if(typeof ensureVideoRecovery!=='function')return false;"
-                    + "const r=ensureVideoRecovery().state(),v=videoLayers[r.active];return cfg.mode==='Video'&&r.current==="
-                    + uri + "&&!r.failed&&!v.paused&&v.videoWidth===" + width + "&&v.videoHeight===" + height + "&&v.currentTime>0.15;})()";
-                if (Await(core.ExecuteScriptAsync(script)) != "true") return false;
+                JsonElement? snapshot = null;
+                if (core != null)
+                {
+                    string script = "(()=>{if(typeof ensureVideoRecovery!=='function')return {controller:false};"
+                        + "const r=ensureVideoRecovery().state(),v=videoLayers[r.active];return {controller:true,mode:cfg.mode,"
+                        + "uri:r.current,failed:r.failed,busy:r.busy,paused:v.paused,hostPaused:isPaused,reduced:reduceWallpaperMotion(),"
+                        + "ready:v.readyState,error:v.error?.code??0,width:v.videoWidth,height:v.videoHeight,time:v.currentTime,"
+                        + "matches:cfg.mode==='Video'&&r.current===" + uri
+                        + "&&!r.failed&&!v.paused&&v.videoWidth===" + width + "&&v.videoHeight===" + height + "&&v.currentTime>0.15};})()";
+                    using var d = JsonDocument.Parse(Await(core.ExecuteScriptAsync(script)));
+                    snapshot = d.RootElement.Clone();
+                }
+                bool match = window.Visible && window.IsAttached && snapshot is JsonElement q &&
+                    q.ValueKind == JsonValueKind.Object && q.TryGetProperty("matches",out var m) && m.ValueKind == JsonValueKind.True;
+                lastPlayback.Add(new { visible=window.Visible, attached=window.IsAttached, coreReady=core!=null, snapshot });
+                all &= match;
             }
-            return true;
+            return all;
         }
         string Ticket(string candidate)
         {
@@ -131,6 +151,7 @@ internal static class WallpaperUpgradeDesktopProbe
             // Do not call ReportTrialPlaybackFailure directly. Browser media error must traverse the real COM bridge.
             Until(()=>host.UpgradeTrialUri(WallpaperSettings.Load())==null && Playing(original,960,540),
                 "automatic original restoration via actual media error and COM bridge");
+            actualComRestorationVerified = true;
             Require(Sha(config)==saved,"automatic restoration preserved settings");
             Require(Sha(original)==originalHash&&Sha(candidate)==candidateHash,"media unchanged");
             // A successful restore must have released the failed trial's Windows file lease.
@@ -143,11 +164,19 @@ internal static class WallpaperUpgradeDesktopProbe
         catch(Exception ex) { checks.Add("FAIL " + ex); }
         finally
         {
+            progmanPresent = FindWindow("Progman",null) != IntPtr.Zero;
+            try
+            {
+                var log=Path.Combine(data,"wallpaper-attach.log");
+                if (File.Exists(log)) attachTail=File.ReadLines(log).TakeLast(40).ToArray();
+            }
+            catch(Exception ex) { checks.Add("Diagnostic log unavailable: " + ex.Message); }
             try { host?.Disable(); } catch(Exception ex) { checks.Add("FAIL cleanup " + ex.Message);result=1; }
             if (!startupBefore) StartupManager.SetStartup(false);
             using var stream=new FileStream(reportPath,FileMode.CreateNew);
             JsonSerializer.Serialize(stream,new { schema=1,passed=result==0,runtime=Environment.Version.ToString(),
-                os=Environment.OSVersion.VersionString,actualHost=true,actualComBridge=true,bridgeIsTestDouble=false,
+                os=Environment.OSVersion.VersionString,actualHost=true,actualComBridge=actualComRestorationVerified,bridgeIsTestDouble=false,
+                progmanPresent, lastPlayback, attachTail,
                 scope="disposable Windows VM with synthetic fixtures; not physical GPU or general Windows certification",
                 checks },new JsonSerializerOptions{WriteIndented=true});
         }
