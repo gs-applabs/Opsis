@@ -99,6 +99,13 @@ jobs:
           }
           node --test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Read-only add-on recovery audit regression tests
+        id: addon
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python addons/opsis-100/authoring/test-audit-next-installer-inputs.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Strict original and published wallpaper dimensions and icon identity
         id: assets
         if: steps.build.outcome == 'success'
@@ -123,11 +130,12 @@ jobs:
           UI: ${{ steps.ui.outcome }}
           NATIVE: ${{ steps.native.outcome }}
           WEATHER: ${{ steps.weather.outcome }}
+          ADDON: ${{ steps.addon.outcome }}
           ASSETS: ${{ steps.assets.outcome }}
           WEBVIEW: ${{ steps.webview.outcome }}
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
-          $outcomes = [ordered]@{build=$env:BUILD; shell=$env:SHELL; experience=$env:EXPERIENCE; ui=$env:UI; native=$env:NATIVE; weather=$env:WEATHER; assets=$env:ASSETS; webview=$env:WEBVIEW}
+          $outcomes = [ordered]@{build=$env:BUILD; shell=$env:SHELL; experience=$env:EXPERIENCE; ui=$env:UI; native=$env:NATIVE; weather=$env:WEATHER; addonRecovery=$env:ADDON; assets=$env:ASSETS; webview=$env:WEBVIEW}
           $outcomes | ConvertTo-Json | Set-Content evidence/independent-gates.json
           if (@($outcomes.Values | Where-Object { $_ -ne 'success' }).Count -gt 0) { throw 'At least one independent gate failed or was blocked' }
       - name: Archive RC portable files and VM evidence (not production release)

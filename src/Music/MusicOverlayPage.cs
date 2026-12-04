@@ -228,14 +228,18 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         audioInput.SelectedIndexChanged += (_, _) =>
         {
             if (loading || audioInput.SelectedIndex < 0) return;
-            string? selected = audioInput.SelectedIndex == 0 ? null :
-                (audioInput.SelectedItem as InputDeviceItem)?.Id;
+            var controller = getController();
+            if (controller == null || audioInput.SelectedItem is not InputDeviceItem choice) return;
+            string? selected = choice.Id;
+            if (selected == controller.Settings.InputDeviceId) return;
+            if (!choice.Available) { UpdateFromSettings(); return; }
             if (selected != null && MessageBox.Show(FindForm(),
                 L("Το μικρόφωνο μπορεί να καταγράψει ιδιωτικούς ήχους. Να χρησιμοποιηθεί μόνο τοπικά για οπτικοποίηση;",
                   "A microphone can capture private sound. Use it locally for visualization?"),
                 "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             { UpdateFromSettings(); return; }
-            getController()?.SetAudioInput(selected);
+            controller.SetAudioInput(selected);
+            UpdateFromSettings();
         };
         display.SelectedIndexChanged += (_, _) =>
         {
@@ -261,6 +265,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         stateRefresh.Tick += (_, _) => { if (!ContainsFocus) UpdateFromSettings(); };
         VisibleChanged += (_, _) =>
         {
+            if (IsDisposed || Disposing) return;
             if (Visible) { UpdateFromSettings(); stateRefresh.Start(); }
             else stateRefresh.Stop();
         };
@@ -387,8 +392,20 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
     internal static (double X, double Y) PositionForEdit(MusicOverlaySettings current, double? x, double? y)
         => (x ?? current.X, y ?? current.Y);
 
-    private sealed record InputDeviceItem(string Id, string Name)
+    internal sealed record InputDeviceItem(string? Id, string Name, bool Available = true)
     { public override string ToString() => Name; }
+
+    internal static InputDeviceItem[] BuildInputChoices(IEnumerable<(string Id, string Name)> connected,
+        string? saved, string outputLabel, string unavailableLabel)
+    {
+        var items = connected.Where(item => !string.IsNullOrEmpty(item.Id))
+            .GroupBy(item => item.Id, StringComparer.Ordinal)
+            .Select(group => new InputDeviceItem(group.Key, group.First().Name)).ToList();
+        items.Insert(0, new InputDeviceItem(null, outputLabel));
+        if (saved != null && !items.Any(item => item.Id == saved))
+            items.Add(new InputDeviceItem(saved, unavailableLabel, false));
+        return items.ToArray();
+    }
 
     private void UpdateFromSettings()
     {
@@ -424,17 +441,18 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             if (Environment.TickCount64 >= nextDeviceRefresh && !audioInput.DroppedDown)
             {
                 nextDeviceRefresh = Environment.TickCount64 + 5000;
-                var sources = SharedLoopbackCapture.AvailableInputs();
-                var items = new List<object> { defaultDisplay + " · output loopback" };
-                items.AddRange(sources.Select(item => new InputDeviceItem(item.Id, item.Name)));
-                if (!audioInput.Items.Cast<object>().SequenceEqual(items))
+                var sources = settings == null ? Array.Empty<(string Id, string Name)>() :
+                    SharedLoopbackCapture.AvailableInputs().Select(item => (item.Id, item.Name)).ToArray();
+                var items = BuildInputChoices(sources, settings?.InputDeviceId,
+                    L("Έξοδος συστήματος", "System output"), L("Αποθηκευμένη είσοδος (μη διαθέσιμη)", "Saved input (unavailable)"));
+                if (!audioInput.Items.Cast<InputDeviceItem>().SequenceEqual(items))
                 {
                     audioInput.Items.Clear();
-                    audioInput.Items.AddRange(items.ToArray());
+                    audioInput.Items.AddRange(items);
                 }
             }
-            audioInput.SelectedIndex = Math.Max(0, audioInput.Items.Cast<object>().ToList().FindIndex(item =>
-                item is InputDeviceItem device && device.Id == settings?.InputDeviceId));
+            audioInput.SelectedIndex = audioInput.Items.Cast<InputDeviceItem>().ToList().FindIndex(item =>
+                item.Id == settings?.InputDeviceId);
             audioInput.Enabled = settings != null;
             width.Value = settings?.WidthPercent ?? 100;
             height.Value = settings?.HeightPercent ?? 100;
@@ -457,7 +475,11 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) stateRefresh.Dispose();
+        if (disposing)
+        {
+            stateRefresh.Stop();
+            stateRefresh.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

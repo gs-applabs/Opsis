@@ -49,6 +49,15 @@ internal static class Program
             Verify(horizontalEdit.X == .42 && horizontalEdit.Y == .8765 &&
                 verticalEdit.X == .1234 && verticalEdit.Y == .35,
                 "U98 one-axis edit preserves exact unedited coordinate");
+            var missingInput = OpsisMusicOverlay.MusicOverlayPage.BuildInputChoices(
+                new[] { ("mic1", "Microphone"), ("mic1", "Duplicate") }, "mic2", "System output", "Unavailable");
+            Verify(missingInput.Length == 3 && missingInput[0].Id == null && missingInput[0].Available &&
+                missingInput[2].Id == "mic2" && !missingInput[2].Available,
+                "U99 missing saved audio input remains explicit, not disguised as system output");
+            var restoredInput = OpsisMusicOverlay.MusicOverlayPage.BuildInputChoices(
+                new[] { ("mic1", "Microphone"), ("mic2", "Line in") }, "mic2", "System output", "Unavailable");
+            Verify(restoredInput.Length == 3 && restoredInput[2].Id == "mic2" && restoredInput[2].Available &&
+                restoredInput[2].Name == "Line in", "U99 reconnected input has original identity and label");
             // Real WinForms controls in the common secondary-window adapter.
             var dialogThemeBefore = AppSettings.Load().ThemeMode;
             try

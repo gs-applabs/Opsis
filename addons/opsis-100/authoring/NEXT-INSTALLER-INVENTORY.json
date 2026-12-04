@@ -11,7 +11,17 @@
     "source": "f293c3bc00ba444d6e571e81a2c332a8e968459e",
     "galleryIds": 113,
     "nativeEuropeanPreviewIds": 49,
-    "published": false
+    "published": false,
+    "recoveryAvailability": {
+      "checked": "2026-12-04",
+      "run": 46352885800,
+      "artifact": 15346489469,
+      "bytes": 214716936,
+      "expires": "2027-02-28T04:22:49Z",
+      "metadataDigestMatches": true,
+      "downloadedAndRehashed": false,
+      "note": "GitHub Actions metadata only; not 1.4.6 or recovered original media."
+    }
   },
   "referenceSource": "194be61215aa558602e3a8db88c56e8031652400",
   "requiredRecovery": [

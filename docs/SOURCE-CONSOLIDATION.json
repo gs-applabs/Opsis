@@ -6313,4 +6313,27 @@
     "estimate": "Retain U97 42.64/52 (82% rounded), no untested credit.",
     "certified": 0
   }
+,
+  "u99": {
+    "date": "2026-12-04",
+    "base": "3745c9c797738f3d8bc649e6e493165a6d858f34",
+    "priorCI": {
+      "run": 47290628851,
+      "jobs": [
+        144897895662,
+        144897896041
+      ],
+      "experienceAssertionsPerJob": 859,
+      "u98AssertionsPerJob": 3,
+      "result": "Both logs confirm all U98 regression assertions, build, shell, experience, UI, native, Weather and WebView succeeded; ASSETS failure on four 3840x2143 Athens files only."
+    },
+    "changes": [
+      "Visualizer preserves and labels unavailable saved audio input without displaying false output-loopback selection; explicit consent retained for changing to connected microphone. Reuses existing refresh/capture owner; no capture expansion.",
+      "Read-only add-on recovery audit scans recognized ZIP members with bounded streaming SHA256, path and symlink rejection, separate archive versus original media proof; no extraction or automatic approval.",
+      "Four Python audit fixtures added to independent RC VM gate; two UI assertions added. Baseline 1.4.5 tested artifact availability and metadata digest confirmed, not downloaded or rehashed."
+    ],
+    "blockers": "Eleven approved recovery entries still lack verified originals in this pass; strict UHD remains failed; Rome imagery and 1.4.6 installer pending; no new wallpaper production. Physical UI acceptance not closed.",
+    "estimate": "Retain 42.64/52 (82% rounded) pending scoped verification; no score inflation.",
+    "certified": 0
+  }
 }

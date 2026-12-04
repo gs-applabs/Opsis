@@ -5,7 +5,53 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
+import stat
+import zipfile
+from pathlib import Path, PurePosixPath
+
+MAX_ARCHIVE = 2 * 1024**3
+MAX_MEMBERS = 10000
+MAX_MEDIA = 512 * 1024**2
+MAX_MEMBER_BYTES = 2 * 1024**3
+
+def scan_zip(path, known_media, media_names):
+    """Read media in a recognized ZIP without extraction; bound decompression."""
+    matches = []
+    if path.stat().st_size > MAX_ARCHIVE:
+        raise ValueError("archive exceeds scan size")
+    with zipfile.ZipFile(path) as archive:
+        entries = archive.infolist()
+        if len(entries) > MAX_MEMBERS:
+            raise ValueError("archive exceeds member count")
+        total = 0
+        for entry in entries:
+            if entry.is_dir():
+                continue
+            name = PurePosixPath(entry.filename)
+            if name.is_absolute() or ".." in name.parts or "\\" in entry.filename or ":" in entry.filename:
+                raise ValueError("unsafe archive member path")
+            if stat.S_ISLNK(entry.external_attr >> 16):
+                raise ValueError("linked archive member")
+            if name.suffix.lower() not in {".webm", ".webp"}:
+                continue
+            total += entry.file_size
+            if entry.file_size > MAX_MEDIA or total > MAX_MEMBER_BYTES:
+                raise ValueError("archive media exceeds scan quota")
+            with archive.open(entry) as stream:
+                h = hashlib.sha256()
+                count = 0
+                while chunk := stream.read(1024 * 1024):
+                    count += len(chunk)
+                    if count > entry.file_size or count > MAX_MEDIA:
+                        raise ValueError("archive media exceeds declared size")
+                    h.update(chunk)
+                if count != entry.file_size:
+                    raise ValueError("archive media size mismatch")
+            digest_value = h.hexdigest()
+            if digest_value in known_media or name.name.casefold() in media_names:
+                matches.append({"path": str(path), "member": entry.filename, "sha256": digest_value,
+                    "bytes": count, "verifiedAgainstRecordedHash": known_media.get(digest_value, [])})
+    return matches
 
 HERE = Path(__file__).resolve().parent
 
@@ -19,8 +65,14 @@ def audit(inventory, roots):
         expected = entry.get("mediaSha256") or entry.get("sha256")
         if expected and re.fullmatch(r"[a-f0-9]{64}", expected):
             known.setdefault(expected, []).append(entry["name"])
-    names = {x["name"].casefold() for x in inventory["archives"]}
-    names.update(x["file"].casefold() for x in inventory["requiredRecovery"] if x.get("file"))
+    archive_names = {x["name"].casefold() for x in inventory["archives"]}
+    media_names = {x["file"].casefold() for x in inventory["requiredRecovery"] if x.get("file")}
+    names = archive_names | media_names
+    known_media = {}
+    for entry in inventory["requiredRecovery"]:
+        expected = entry.get("mediaSha256")
+        if expected and re.fullmatch(r"[a-f0-9]{64}", expected):
+            known_media.setdefault(expected, []).append(entry["name"])
     matches, errors = [], []
     for root in roots:
         if not root.is_dir() or root.is_symlink():
@@ -32,16 +84,21 @@ def audit(inventory, roots):
             dirs[:] = [d for d in dirs if not Path(folder, d).is_symlink()]
             for name in files:
                 p = Path(folder, name)
-                if p.is_symlink() or p.suffix.lower() not in {".webm", ".zip"}:
+                if p.is_symlink() or p.suffix.lower() not in {".webm", ".webp", ".zip"}:
                     continue
                 try:
                     if not p.is_file():
                         continue
                     h = digest(p)
-                    if h in known or name.casefold() in names:
+                    is_zip = p.suffix.lower() == ".zip"
+                    verified_names = (known if is_zip else known_media).get(h, [])
+                    if verified_names or name.casefold() in names:
                         matches.append({"path":str(p), "sha256":h, "bytes":p.stat().st_size,
-                                        "verifiedAgainstRecordedHash":known.get(h, [])})
-                except OSError as err:
+                                        "verifiedAgainstRecordedHash":verified_names if not is_zip else [],
+                                        "verifiedArchiveHash":verified_names if is_zip else []})
+                    if is_zip and (verified_names or name.casefold() in archive_names):
+                        matches.extend(scan_zip(p, known_media, media_names))
+                except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as err:
                     errors.append(str(err))
     verified = {n for x in matches for n in x["verifiedAgainstRecordedHash"]}
     return {"matches":matches,"errors":errors,
