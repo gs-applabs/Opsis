@@ -12,7 +12,7 @@ import zipfile
 
 MODELS = [
     ('rife','nihui/rife-ncnn-vulkan','20221029','a7532fc','rife-ncnn-vulkan-20221029-ubuntu.zip'),
-    ('realesrgan','xinntao/Real-ESRGAN-ncnn-vulkan','v0.2.0','37026f4','realesrgan-ncnn-vulkan-20220424-ubuntu.zip'),
+    ('realesrgan','xinntao/Real-ESRGAN-ncnn-vulkan','v0.2.0','37026f4','realesrgan-ncnn-vulkan-v0.2.0-ubuntu.zip'),
 ]
 MAX_ARCHIVE=768*1024**2
 MAX_EXPANDED=2*1024**3
