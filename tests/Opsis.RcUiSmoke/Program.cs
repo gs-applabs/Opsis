@@ -58,6 +58,25 @@ internal static class Program
                 new[] { ("mic1", "Microphone"), ("mic2", "Line in") }, "mic2", "System output", "Unavailable");
             Verify(restoredInput.Length == 3 && restoredInput[2].Id == "mic2" && restoredInput[2].Available &&
                 restoredInput[2].Name == "Line in", "U99 reconnected input has original identity and label");
+            // Exercise the same ink selector used by the shared action and tab renderers.
+            if (!SystemInformation.HighContrast)
+            {
+                foreach (var fill in new[] { Color.White, Color.Black, Color.FromArgb(119,119,119), Color.Cyan, Color.Navy })
+                    foreach (var preferred in new[] { Color.White, Color.Black, Color.Gray, Color.Cyan })
+                        Verify(TextContrast.Ratio(MainWindow.ActionCaptionInk(preferred, fill, true), fill) >= 4.5,
+                            "U108 action/tab actual-fill caption contrast: " + fill.ToArgb() + "/" + preferred.ToArgb());
+            }
+            using (var authoredCombo = new ComboBox { DrawMode = DrawMode.OwnerDrawFixed, FlatStyle = FlatStyle.Popup, DropDownStyle = ComboBoxStyle.DropDownList })
+            {
+                MainWindow.StyleNativeCombo(authoredCombo);
+                Verify(authoredCombo.FlatStyle == FlatStyle.Popup && authoredCombo.DrawMode == DrawMode.OwnerDrawFixed,
+                    "U108 authored dropdown retains its border and drawing mode");
+            }
+            using (var authoredTabs = new TabControl { Padding = new Point(18, 8) })
+            {
+                MainWindow.StyleStudioTabs(authoredTabs);
+                Verify(authoredTabs.Padding == new Point(18, 8), "U108 shared tabs retain authored Help spacing");
+            }
             // Real WinForms controls in the common secondary-window adapter.
             var dialogThemeBefore = AppSettings.Load().ThemeMode;
             try

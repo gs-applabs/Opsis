@@ -6676,5 +6676,33 @@
     ],
     "remaining": "Not all proprietary Opsis.UI custom controls, OS dialogs, custom chrome or per-card layouts certified; physical UI94 findings remain open pending actual render on user PC. No claim universal hover or scroll rendering. Missing originals and strict UHD block release.",
     "estimate": "82% retained pending comprehensive evidence regrade, target 100%."
+  },
+  "u108": {
+    "date": "2026-12-04",
+    "base": "245297b88482fd9a6d3d38a6fef92019faaf5c6d",
+    "session": "8 of maximum 8; final target not achieved",
+    "priorCI": {
+      "resourceComparison": {
+        "run": 47306827351,
+        "result": "success"
+      },
+      "sdk2": {
+        "run": 47306827349,
+        "result": "success"
+      },
+      "rcUI": {
+        "run": 47306827261,
+        "windows2025Job": 144951865608,
+        "result": "aggregate failure: ASSETS",
+        "confirmed": "U107 nine square tile assertions, four repeated light/dark outline assertions, visualizer shared dropdown and single help action explicitly PASS in Windows 2025 job log; both VM UI smoke steps report success; no physical acceptance"
+      }
+    },
+    "changes": [
+      "Shared action captions and tab captions recompute contrast against current fill; shared action and tile focus outlines and selected tab underline use existing contrast outline helper.",
+      "Shared action renderer uses system control fill and system text/disabled ink in high contrast; authored owner-drawn dropdown border remains untouched; custom Help tab spacing retained.",
+      "20 actual-fill ink assertions in ordinary contrast mode and two WinForms authored-control preservation assertions prepared."
+    ],
+    "remaining": "Exact U108 CI not yet verified. No physical UI sign-off, no strict UHD or missing approved-original closure, no release authorization. No additional score inferred from partial CI. Prior installer, integration, recovery and compatibility outcomes require exact run review.",
+    "estimate": "82% retained (engineering estimate, not measured completion); final 100% not reached within eight sessions."
   }
 }

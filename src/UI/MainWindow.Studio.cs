@@ -156,8 +156,10 @@ public sealed partial class MainWindow
     internal static void StyleNativeCombo(ComboBox combo)
     {
         if (combo.GetType() != typeof(ComboBox)) return;
+        // A pre-authored owner-draw combo owns its border and painting contract too.
+        if (combo.DrawMode != DrawMode.Normal) return;
         combo.FlatStyle = SystemInformation.HighContrast ? FlatStyle.System : FlatStyle.Flat;
-        if (combo.DropDownStyle != ComboBoxStyle.DropDownList || combo.DrawMode != DrawMode.Normal) return;
+        if (combo.DropDownStyle != ComboBoxStyle.DropDownList) return;
         combo.DrawMode = DrawMode.OwnerDrawFixed;
         combo.DrawItem += (_, e) =>
         {
@@ -183,7 +185,8 @@ public sealed partial class MainWindow
         if (tabs.DrawMode != TabDrawMode.Normal || SystemInformation.HighContrast) return;
         tabs.Font = UiTheme.FontBody;
         tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
-        tabs.Padding = new Point(12, 6);
+        // Retain explicit caller layout (for example Help's wider tab padding).
+        if (tabs.Padding == new Point(6, 3)) tabs.Padding = new Point(12, 6);
         int hovered = -1;
         tabs.MouseMove += (_, e) =>
         {
@@ -204,13 +207,15 @@ public sealed partial class MainWindow
             using var outline = new Pen(ActionOutline(current ? palette.Accent : palette.Border, fill));
             if (at.Width > 1 && at.Height > 1)
                 e.Graphics.DrawRectangle(outline, at.X, at.Y, at.Width - 1, at.Height - 1);
-            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, UiTheme.FontBody, Rectangle.Inflate(at, -4, 0),
-                current ? palette.Text : palette.Secondary,
+            if (at.Width <= 8 || at.Height <= 0) return;
+            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, tabs.Font, Rectangle.Inflate(at, -4, 0),
+                ActionCaptionInk(current ? palette.Text : palette.Secondary, fill, tabs.Enabled),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             if (current)
             {
-                using var pen = new Pen(palette.Accent, 2);
-                e.Graphics.DrawLine(pen, at.Left + 5, at.Bottom - 2, at.Right - 5, at.Bottom - 2);
+                using var pen = new Pen(ActionOutline(palette.Accent, fill), 2);
+                if (at.Width > 10 && at.Height > 3)
+                    e.Graphics.DrawLine(pen, at.Left + 5, at.Bottom - 2, at.Right - 5, at.Bottom - 2);
             }
             e.DrawFocusRectangle();
         };

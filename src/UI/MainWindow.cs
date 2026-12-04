@@ -6521,7 +6521,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     var bounds = Rectangle.Inflate(ClientRectangle, -3, -3);
                     using var focus = UiTheme.RoundedPath(bounds, Math.Min(bounds.Width, bounds.Height) / 2);
-                    using var pen = new Pen(colors.Accent);
+                    using var pen = new Pen(ActionOutline(colors.Accent, fill));
                     g.DrawPath(pen, focus);
                 }
 
@@ -6621,9 +6621,15 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         internal static Color ActionOutline(Color preferred, Color fill) =>
             SystemInformation.HighContrast ? SystemColors.WindowText : Services.TextContrast.Readable(preferred, fill, 3.0);
 
+        internal static Color ActionCaptionInk(Color preferred, Color fill, bool enabled) =>
+            SystemInformation.HighContrast ? (enabled ? SystemColors.ControlText : SystemColors.GrayText) :
+                Services.TextContrast.Readable(preferred, fill);
+
         internal static void PaintActionButton(Button button, Graphics g, Color fill, Color text, Color accent)
         {
             if (button.Width < 8 || button.Height < 8) return;
+            if (SystemInformation.HighContrast) fill = SystemColors.Control;
+            text = ActionCaptionInk(text, fill, button.Enabled);
             var bounds = button.ClientRectangle;
             var state = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -6656,7 +6662,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 var inset = Rectangle.Inflate(bounds, -3, -3);
                 using var focus = UiTheme.RoundedPath(inset, Math.Min(inset.Width, inset.Height) / 2);
-                using var pen = new Pen(fill == accent ? text : accent);
+                using var pen = new Pen(ActionOutline(fill == accent ? text : accent, fill));
                 g.DrawPath(pen, focus);
             }
             g.Restore(state);
