@@ -85,8 +85,11 @@ public static class OpsisRainmeterSkinImporter
         if (string.IsNullOrWhiteSpace(raw)) return "#00D2FF";
         var values = raw.Split(',');
         if (values.Length is < 3 or > 4) throw new InvalidDataException("Unsupported Rainmeter color.");
+        if (values.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException("Empty Rainmeter color component.");
         var rgb = values.Take(3).Select(v => Number(v, -1, 0, 255)).ToArray();
-        if (values.Length == 4) Number(values[3], 255, 0, 255);
+        if (values.Length == 4 && Number(values[3], 255, 0, 255) != 255)
+            throw new InvalidDataException("This native meter cannot preserve Rainmeter color opacity.");
         return $"#{rgb[0]:X2}{rgb[1]:X2}{rgb[2]:X2}";
     }
 

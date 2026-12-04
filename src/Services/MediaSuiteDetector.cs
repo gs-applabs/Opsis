@@ -32,8 +32,17 @@ namespace MotionDesk.Services
         {
             try
             {
-                return !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) &&
-                    ExecutableNames.Any(name => File.Exists(Path.Combine(folder, name)));
+                if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder) ||
+                    folder.StartsWith(@"\\", StringComparison.Ordinal) || !Directory.Exists(folder)) return false;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(folder);
+                foreach (var name in ExecutableNames)
+                {
+                    var path = Path.Combine(folder, name);
+                    if (!File.Exists(path)) continue;
+                    MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                    if (new FileInfo(path).Length > 0) return true;
+                }
+                return false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
         }

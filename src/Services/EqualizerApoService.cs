@@ -33,7 +33,8 @@ namespace MotionDesk.Services
         // στο επόμενο ApplyPreset ώστε να μη μείνει ένα "ορφανό" παλιό preset ενεργό στο σύστημα
         // του χρήστη για πάντα (το config.txt του EqualizerAPO είναι εξωτερικό, κοινόχρηστο αρχείο —
         // δεν το διαβάζει κανείς άλλος μέσα στην εφαρμογή για να το μεταναστεύσει αλλού).
-        private static string LegacyIncludeFile => Path.Combine(ConfigDir, "MotionDesk.txt");
+        private static readonly object WriteGate = new();
+        private const int ConfigByteLimit = 1024 * 1024;
         private const string LegacyIncludeLine = "Include: MotionDesk.txt";
 
         public static bool IsInstalled => Directory.Exists(ConfigDir) && File.Exists(ConfigFile);
@@ -73,39 +74,93 @@ namespace MotionDesk.Services
         }
 
         // Κοινή εγγραφή: δικό μας Opsis.txt + (μία φορά) η γραμμή Include στο config.txt. Δεν πειράζει τίποτα άλλο του χρήστη.
-        private static (bool Success, string Message) WriteInclude(string filters)
+        private static byte[] ReadBounded(string path)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (input.Length > ConfigByteLimit) throw new InvalidDataException("APO configuration exceeds safe quota.");
+            var bytes = new byte[(int)input.Length];
+            input.ReadExactly(bytes);
+            return bytes;
+        }
+
+        private static string Decode(byte[] bytes)
+        {
+            using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, true);
+            return reader.ReadToEnd();
+        }
+
+        // Plain-text APO files are not JSON settings. Publish complete flushed
+        // text by rename, never truncate a live config or remove the legacy file.
+        private static void Publish(string path, byte[] bytes)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            string stage = path + "." + Guid.NewGuid().ToString("N") + ".part";
             try
             {
-                File.WriteAllText(MotionDeskIncludeFile,
-                    "// Δημιουργήθηκε από το Opsis (Audio Enhancement) — μη το επεξεργάζεστε χειροκίνητα, αντικαθίσταται σε κάθε αλλαγή preset.\n" + filters);
-
-                string existing = File.ReadAllText(ConfigFile);
-                var rawLines = existing.Split('\n').ToList();
-                // Αφαιρεί ΜΟΝΟ τη γραμμή include του παλιού ονόματος (ακριβές trimmed match), αφήνει
-                // οτιδήποτε άλλο του χρήστη στο config.txt ανέγγιχτο — ίδια πειθαρχία με το αρχικό
-                // "δεν πειράζουμε τίποτα άλλο" πριν τη μετονομασία.
-                int removed = rawLines.RemoveAll(l => l.Trim() == LegacyIncludeLine);
-                try { File.Delete(LegacyIncludeFile); } catch (Exception) { }
-
-                bool hasNewInclude = rawLines.Any(l => l.Trim() == IncludeLine);
-                if (removed > 0 || !hasNewInclude)
-                {
-                    existing = string.Join("\n", rawLines);
-                    if (!hasNewInclude)
-                    {
-                        string sep = existing.Length > 0 && !existing.EndsWith("\n") ? "\n" : "";
-                        existing += sep + IncludeLine + "\n";
-                    }
-                    File.WriteAllText(ConfigFile, existing);
-                }
-                return (true, "OK");
+                using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { output.Write(bytes); output.Flush(flushToDisk: true); }
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                File.Move(stage, path, overwrite: true);
             }
-            catch (UnauthorizedAccessException)
+            finally { try { File.Delete(stage); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        }
+
+        private static (bool Success, string Message) WriteInclude(string filters)
+        {
+            lock (WriteGate)
             {
-                return (false, LocalizationManager.T("Apo.NoWriteAccess"));
+                try
+                {
+                    var originalConfig = ReadBounded(ConfigFile);
+                    MotionDesk.Containers.NativeMigration.RejectReparsePath(MotionDeskIncludeFile);
+                    byte[]? originalOwned = File.Exists(MotionDeskIncludeFile) ? ReadBounded(MotionDeskIncludeFile) : null;
+                    string existing = Decode(originalConfig);
+                    var lines = existing.Split('\n').ToList();
+                    int removed = lines.RemoveAll(l => l.Trim() == LegacyIncludeLine);
+                    bool hasInclude = lines.Any(l => l.Trim() == IncludeLine);
+                    string updated = removed > 0 ? string.Join("\n", lines) : existing;
+                    if (!hasInclude)
+                    {
+                        string newline = existing.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+                        updated += (updated.Length > 0 && !updated.EndsWith("\n") ? newline : "") + IncludeLine + newline;
+                    }
+                    var owned = System.Text.Encoding.UTF8.GetBytes("// Generated by Opsis (Audio Enhancement).\n" + filters);
+                    bool ownedChanged = originalOwned == null || !originalOwned.SequenceEqual(owned);
+                    // Recheck the observed config before changing either file.
+                    if (!ReadBounded(ConfigFile).SequenceEqual(originalConfig))
+                        throw new IOException("APO configuration changed; review it before applying.");
+                    if (ownedChanged) Publish(MotionDeskIncludeFile, owned);
+                    try
+                    {
+                        if (!ReadBounded(ConfigFile).SequenceEqual(originalConfig))
+                            throw new IOException("APO configuration changed; review it before applying.");
+                        if (updated != existing)
+                            Publish(ConfigFile, System.Text.Encoding.UTF8.GetBytes(updated));
+                    }
+                    catch (Exception failure)
+                    {
+                        // Only restore bytes still owned by this transaction.
+                        // Never overwrite an external edit during error recovery.
+                        if (ownedChanged)
+                        {
+                            try
+                            {
+                                if (!ReadBounded(MotionDeskIncludeFile).SequenceEqual(owned))
+                                    throw new IOException("APO include changed externally; automatic restore refused.");
+                                if (originalOwned == null) File.Delete(MotionDeskIncludeFile);
+                                else Publish(MotionDeskIncludeFile, originalOwned);
+                            }
+                            catch (Exception restore)
+                            { return (false, "APO update and include recovery failed: " + failure.Message + "; " + restore.Message); }
+                        }
+                        throw;
+                    }
+                    return (true, "OK");
+                }
+                catch (UnauthorizedAccessException) { return (false, LocalizationManager.T("Apo.NoWriteAccess")); }
+                catch (IOException ex) { return (false, ex.Message); }
             }
-            catch (IOException ex) { return (false, ex.Message); }
         }
     }
 }

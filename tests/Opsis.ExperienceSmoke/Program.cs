@@ -584,6 +584,16 @@ try
     Check(OpsisEcosystemGallery.ImportGalleryPack(automationGalleryZip)==1 &&
         !OpsisEcosystemGallery.ReadAutomationContribution(OpsisEcosystemGallery.Discover().Single(x=>x.PluginId=="fixture.automation")).Enabled,
         "Gallery stages automation metadata without activation");
+    bool remoteGalleryRefused = false;
+    try { OpsisEcosystemGallery.ImportGalleryPack(@"\\server\share\pack.zip"); }
+    catch (InvalidDataException) { remoteGalleryRefused = true; }
+    Check(remoteGalleryRefused, "G17 U104 Gallery import refuses UNC archive before opening");
+    Check(IsolatedPluginWorker.ParseFeedSnapshot(System.Text.Encoding.UTF8.GetBytes("""[{"Text":"Valid feed","Url":null}]""")).Length == 1,
+        "G11 G18 U104 valid SDK2 feed frame admitted");
+    bool duplicateFeedRefused = false;
+    try { IsolatedPluginWorker.ParseFeedSnapshot(System.Text.Encoding.UTF8.GetBytes("""[{"Text":"First","TEXT":"Second"}]""")); }
+    catch (InvalidDataException) { duplicateFeedRefused = true; }
+    Check(duplicateFeedRefused, "G11 G18 U104 ambiguous SDK2 feed fields refused");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Compact list")==30 &&
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Thumbnail grid")==20 &&
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Flip 3D")==12,"DeskFlip style-specific bounded window capacity");
@@ -636,6 +646,10 @@ try
     Check(!MediaSuiteDetector.Decide(new[]{mediaFixture},new[]{"Opsis Media Suite 3.0.0"}), "Stale Media Suite registration and uninstaller do not expose audio page");
     File.WriteAllText(Path.Combine(mediaFixture,"Opsis Media Suite.exe"),"fixture");
     Check(MediaSuiteDetector.Decide(new[]{mediaFixture},Array.Empty<string>()), "Exact Media Suite executable enables detection");
+    File.WriteAllText(Path.Combine(mediaFixture, "Opsis Media Suite.exe"), "");
+    Check(!MediaSuiteDetector.HasPlayer(mediaFixture) && !MediaSuiteDetector.HasPlayer("relative-media-folder"),
+        "G12 U104 empty executable and relative Media Suite location refused");
+    File.WriteAllText(Path.Combine(mediaFixture, "Opsis Media Suite.exe"), "fixture");
     const string mediaSuite3Preset = """{"name":"R16.31 fixture","bands":[3,2,1,0,1,2,1,1,2,2],"bassBoost":4,"presence":20,"balance":0,"compressorMode":"night","reverbAmount":35,"exciterAmount":10,"volumeBoost":-3,"surround":20,"compressor":true,"reverb":true,"exciter":false}""";
     var mediaEq = AudioEqProfile.FromWaveframeJson(mediaSuite3Preset);
     Check(mediaEq != null && mediaEq.Bands.SequenceEqual(new double[]{3,2,1,0,1,2,1,1,2,2}) &&
@@ -674,6 +688,22 @@ try
         Check(!EqualizerApoService.ApplyPreset("Flat", confirmed: false).Success &&
             File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == configBefore,
             "G12 U69 refusal preserves already applied EQ and existing configuration");
+        File.WriteAllText(apoConfig, userApo + "Include: MotionDesk.txt\r\n");
+        string legacyApo = Path.Combine(apoFixture, "MotionDesk.txt");
+        File.WriteAllText(legacyApo, "legacy user evidence");
+        Check(EqualizerApoService.ApplyPreset("Flat", confirmed: true).Success &&
+            File.ReadAllText(legacyApo) == "legacy user evidence" &&
+            !File.ReadAllText(apoConfig).Contains("Include: MotionDesk.txt") &&
+            File.ReadAllText(apoConfig).Contains("Include: Opsis.txt"),
+            "G12 U104 legacy include retired without deleting its original file");
+        File.WriteAllText(apoConfig, userApo);
+        ownedBefore = File.ReadAllText(apoOwned);
+        using (var lockedConfig = new FileStream(apoConfig, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Check(!EqualizerApoService.ApplyPreset("Bass Boost", confirmed: true).Success &&
+                File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == userApo,
+                "G12 U104 locked APO config preserves prior owned include and user config");
+        }
     }
     finally { EqualizerApoService.ConfigDirOverride = oldApoOverride; }
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
@@ -2650,6 +2680,13 @@ try
     var variableSkin = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\nCaption=Welcome\nSize=28\n[Meter]\nMeter=String\nText=#Caption#\nFontColor=#Ink#\nFontSize=#Size#", "Literal Variables");
     Check(variableSkin.Text == "Welcome" && variableSkin.AccentHex == "#40A0E0" && variableSkin.FontSize == 28,
         "R114 bounded literal Rainmeter variable expansion");
+    foreach (string malformedColor in new[] { "64,,224", "64,160,224,128", "64,160,224," })
+    {
+        bool badColor = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=String\nText=Sample\nFontColor=" + malformedColor, "Invalid color"); }
+        catch (InvalidDataException) { badColor = true; }
+        Check(badColor, "G10 U104 invalid or unrepresentable Rainmeter color refused: " + malformedColor);
+    }
     rejected = false;
     try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nA=#B#\n[Meter]\nMeter=String\nText=#A#", "Recursive"); }
     catch (InvalidDataException) { rejected = true; }

@@ -171,12 +171,23 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
             if(size is <2 or >MaximumFeedBytes) throw new InvalidDataException("Invalid SDK2 feed frame length.");
             var bytes=new byte[size];
             await pipe.ReadExactlyAsync(bytes,token).ConfigureAwait(false);
-            var items=System.Text.Json.JsonSerializer.Deserialize<PluginFeedItem[]>(bytes)
-                ?? throw new InvalidDataException("Missing SDK2 feed snapshot.");
-            if(items.Length>MaximumFeedItems || items.Any(x=>!ValidFeedItem(x)))
-                throw new InvalidDataException("Invalid SDK2 feed snapshot.");
-            response(items);
+            response(ParseFeedSnapshot(bytes));
         }
+    }
+
+    internal static PluginFeedItem[] ParseFeedSnapshot(byte[] bytes)
+    {
+        if (bytes.Length is <2 or >MaximumFeedBytes) throw new InvalidDataException("Invalid SDK2 feed frame length.");
+        using var doc = System.Text.Json.JsonDocument.Parse(bytes);
+        if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array ||
+            doc.RootElement.GetArrayLength() > MaximumFeedItems)
+            throw new InvalidDataException("Invalid SDK2 feed snapshot.");
+        foreach (var item in doc.RootElement.EnumerateArray())
+            PluginCapabilityManifest.RequireUniqueFields(item);
+        var items = System.Text.Json.JsonSerializer.Deserialize<PluginFeedItem[]>(bytes)
+            ?? throw new InvalidDataException("Missing SDK2 feed snapshot.");
+        if (items.Any(x => !ValidFeedItem(x))) throw new InvalidDataException("Invalid SDK2 feed snapshot.");
+        return items;
     }
 
     internal Task CommandAsync(byte command)

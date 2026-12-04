@@ -263,7 +263,15 @@ public static class OpsisEcosystemGallery
             throw new InvalidOperationException("Another Gallery import is running.");
         try
         {
-            using var archive = ZipFile.OpenRead(zipPath);
+            zipPath = Path.GetFullPath(zipPath);
+            if (!OpsisRecoveryHub.IsLocalPreparationPath(zipPath))
+                throw new InvalidDataException("Choose a local Gallery ZIP.");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(zipPath);
+            using var pack = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            // Bound the physical archive as well as the declared expanded payload.
+            if (pack.Length <= 0 || pack.Length > MaxPackBytes + 16L * 1024 * 1024)
+                throw new InvalidDataException("Gallery archive size quota exceeded.");
+            using var archive = new ZipArchive(pack, ZipArchiveMode.Read, leaveOpen: false);
             if (archive.Entries.Count < 2 || archive.Entries.Count > MaxPackImages * (allowWidgets ? ShellAssetPack.RoleLimit(true) + 1 : 1) + 1) throw new InvalidDataException("A gallery pack must contain one manifest and 1–200 supported assets.");
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
