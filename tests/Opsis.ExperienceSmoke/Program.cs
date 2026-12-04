@@ -622,6 +622,13 @@ try
     Check(MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,34) &&
         !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,35) &&
         !MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(0,0,0,0),"Preview rejects changed or missing HWND identity");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, false, true),
+        "G03 U76 live taskbar preview permits admitted source");
+    Check(!MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(false, true, false, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, false, false, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, true, true) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.PreviewAllowed(true, true, false, false),
+        "G03 U76 live taskbar preview refuses stale identity, restricted capture, presentation or runtime hold");
     Check(!OpsisTaskbarDesigner.Default.HoverPreview,"Hover previews remain opt-in for existing profiles");
     var mediaFixture = Path.Combine(folder,"media-detection");
     Directory.CreateDirectory(mediaFixture);
@@ -629,6 +636,46 @@ try
     Check(!MediaSuiteDetector.Decide(new[]{mediaFixture},new[]{"Opsis Media Suite 3.0.0"}), "Stale Media Suite registration and uninstaller do not expose audio page");
     File.WriteAllText(Path.Combine(mediaFixture,"Opsis Media Suite.exe"),"fixture");
     Check(MediaSuiteDetector.Decide(new[]{mediaFixture},Array.Empty<string>()), "Exact Media Suite executable enables detection");
+    const string mediaSuite3Preset = """{"name":"R16.31 fixture","bands":[3,2,1,0,1,2,1,1,2,2],"bassBoost":4,"presence":20,"balance":0,"compressorMode":"night","reverbAmount":35,"exciterAmount":10,"volumeBoost":-3,"surround":20,"compressor":true,"reverb":true,"exciter":false}""";
+    var mediaEq = AudioEqProfile.FromWaveframeJson(mediaSuite3Preset);
+    Check(mediaEq != null && mediaEq.Bands.SequenceEqual(new double[]{3,2,1,0,1,2,1,1,2,2}) &&
+        mediaEq.BassBoostDb == 4 && mediaEq.MediaSuiteImportIsPartial,
+        "G12 Media Suite 3.0 preset imports exact common EQ subset and flags additional DSP");
+    Check(AudioEqProfile.FromWaveframeJson("""{"name":"Legacy","bands":[0,0,0,0,0,0,0,0,0,0],"bassBoost":0}""") is { MediaSuiteImportIsPartial: false },
+        "G12 legacy complete EQ profile remains supported");
+    Check(AudioEqProfile.FromWaveframeJson("[" + mediaSuite3Preset + "," + mediaSuite3Preset + "]") is { MediaSuiteImportIsPartial: true },
+        "G12 multi-preset import explicitly flags first-only transfer");
+    Check(AudioEqProfile.FromWaveframeJson(mediaSuite3Preset.Replace("\"bassBoost\":4", "\"bassBoost\":4,\"BassBoost\":3")) == null &&
+        AudioEqProfile.FromWaveframeJson(mediaSuite3Preset.Replace("\"bassBoost\":4", "\"bassBoost\":1e309")) == null &&
+        AudioEqProfile.FromWaveframeJson("""{"bands":[1,2]}""") == null &&
+        AudioEqProfile.FromWaveframeJson("""{"bands":[0,0,0,0,0,0,0,0,0,"invalid"]}""") == null,
+        "G12 malformed, ambiguous or nonfinite Media Suite EQ is refused before application");
+    // Real file-write admission, using only an isolated temporary APO fixture.
+    string apoFixture = Path.Combine(folder, "u69-apo-confirmation");
+    Directory.CreateDirectory(apoFixture);
+    string apoConfig = Path.Combine(apoFixture, "config.txt");
+    string apoOwned = Path.Combine(apoFixture, "Opsis.txt");
+    const string userApo = "# User-owned config\r\nPreamp: -1 dB\r\n";
+    File.WriteAllText(apoConfig, userApo);
+    var oldApoOverride = EqualizerApoService.ConfigDirOverride;
+    try
+    {
+        EqualizerApoService.ConfigDirOverride = apoFixture;
+        Check(!EqualizerApoService.ApplyProfile(mediaEq!).Success &&
+            !EqualizerApoService.ApplyPreset("Bass Boost").Success &&
+            File.ReadAllText(apoConfig) == userApo && !File.Exists(apoOwned),
+            "G12 U69 unconfirmed EQ paths refuse all APO writes");
+        Check(EqualizerApoService.ApplyProfile(mediaEq!, confirmed: true).Success &&
+            File.Exists(apoOwned) && File.ReadAllText(apoConfig).StartsWith(userApo, StringComparison.Ordinal) &&
+            File.ReadAllText(apoConfig).Contains("Include: Opsis.txt", StringComparison.Ordinal),
+            "G12 U69 confirmed profile uses existing APO include and preserves user config");
+        string ownedBefore = File.ReadAllText(apoOwned);
+        string configBefore = File.ReadAllText(apoConfig);
+        Check(!EqualizerApoService.ApplyPreset("Flat", confirmed: false).Success &&
+            File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == configBefore,
+            "G12 U69 refusal preserves already applied EQ and existing configuration");
+    }
+    finally { EqualizerApoService.ConfigDirOverride = oldApoOverride; }
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
@@ -653,6 +700,61 @@ try
         FamilyInstallerService.Parse(installFamilyFixture, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest, duplicate: true)) == null &&
         FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
         "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
+    string validFamilyMetadata = FamilyReleaseJson(familyUrl, "sha256:" + familyDigest);
+    Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
+        "Family rejects duplicate and case-variant release fields");
+    Check(FamilyInstallerService.Parse(installFamilyFixture,
+        validFamilyMetadata.Replace("\"name\":", "\"digest\":\"sha256:" + familyDigest + "\",\"name\":")) == null,
+        "Family rejects ambiguous nested asset digest metadata");
+    Check(FamilyInstallerService.Parse(installFamilyFixture, "{invalid") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, "[]") == null &&
+        FamilyInstallerService.Parse(installFamilyFixture, new string(' ', 2 * 1024 * 1024 + 1)) == null,
+        "Family refuses malformed, nonobject and oversized release metadata");
+    // Real locked-file verification; launch delegates are inert test sentinels.
+    string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
+    File.WriteAllText(reviewFile, "Unsigned review fixture");
+    string reviewHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(reviewFile))).ToLowerInvariant();
+    int reviewCalls = 0, launchCalls = 0;
+    var refusedReview = FamilyInstallerService.ReviewVerified(reviewFile, reviewHash, review =>
+    {
+        reviewCalls++;
+        return false;
+    }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    Check(refusedReview == null && reviewCalls == 1 && launchCalls == 0,
+        "G04 U70 declined installer review prevents launch");
+    bool mismatchRefused = false;
+    try
+    {
+        FamilyInstallerService.ReviewVerified(reviewFile, new string('0', 64),
+            _ => { reviewCalls++; return true; }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    }
+    catch (InvalidDataException) { mismatchRefused = true; }
+    Check(mismatchRefused && reviewCalls == 1 && launchCalls == 0,
+        "G04 U70 hash mismatch is refused before signature review or launch");
+    bool writeBlocked = false;
+    var approvedReview = FamilyInstallerService.ReviewVerified(reviewFile, reviewHash, review =>
+    {
+        reviewCalls++;
+        Check(!review.SignatureStatus.StartsWith("Verified Authenticode signature", StringComparison.Ordinal),
+            "G04 U70 unsigned fixture is not shown as verified");
+        try { using var attempt = File.Open(reviewFile, FileMode.Open, FileAccess.Write, FileShare.ReadWrite); }
+        catch (IOException) { writeBlocked = true; }
+        return true;
+    }, () => { launchCalls++; return new object(); }, CancellationToken.None);
+    Check(approvedReview != null && writeBlocked && reviewCalls == 2 && launchCalls == 1,
+        "G04 U70 approved installer stays write-locked during review and invokes only the explicit launch delegate");
+    using (var reviewCancel = new CancellationTokenSource())
+    {
+        bool cancelledReview = false;
+        try
+        {
+            FamilyInstallerService.ReviewVerified(reviewFile, reviewHash,
+                _ => { reviewCancel.Cancel(); return true; }, () => { launchCalls++; return new object(); }, reviewCancel.Token);
+        }
+        catch (OperationCanceledException) { cancelledReview = true; }
+        Check(cancelledReview && launchCalls == 1, "G04 U70 cancellation after approval prevents launch");
+    }
     var previewFixture = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[{"id":"chronikologio","name":"Chronikologio","paths":["Stable.exe"],"previewPaths":["Preview.dll","Preview.exe",null]}]}""", "en").Single();
     Check(previewFixture.Paths.SequenceEqual(new[]{"Stable.exe"}) && previewFixture.PreviewPaths.SequenceEqual(new[]{"Preview.dll","Preview.exe"}), "Family keeps development preview paths separate from stable executable paths");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(previewFixture.PreviewPaths, _=>true)=="Preview.exe", "Preview discovery never resolves a DLL");
@@ -679,6 +781,21 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0, false),
+        "G03 DeskFlip permits explicitly unrestricted snapshots");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 1, false) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x11, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(true, 0x80, false),
+        "G03 DeskFlip refuses protected or unknown nonzero affinity");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, true) &&
+        MotionDesk.Widgets.DeskFlipOverlay.AllowsCaptureAffinity(false, 0, false),
+        "G03 DeskFlip uses title-only fallback for unknown layered affinity");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.MayRetainSnapshot(true, true, true), "G03 U71 eligible retained thumbnail is allowed");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.MayRetainSnapshot(false, true, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.MayRetainSnapshot(true, false, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.MayRetainSnapshot(true, true, false),
+        "G03 U71 motion disabled, changed window identity or revoked capture discards thumbnail");
     Check(!WorkspaceProfileService.MayRestoreAtStartup(false, true) &&
         !WorkspaceProfileService.MayRestoreAtStartup(true, false) &&
         WorkspaceProfileService.MayRestoreAtStartup(false, false) &&
@@ -1189,6 +1306,20 @@ try
         catch (IOException) { linkRefused = true; }
         Check(linkRefused && !File.Exists(profileGateStore.Path) && File.ReadAllText(externalSentinel) == "untouched",
             "Actual linked legacy profile refused before importer; external data preserved");
+        // Reuse the disposable real junction; no executable is launched.
+        string digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(externalSentinel)));
+        using (var verified = UpdateInstallerService.OpenVerified(externalSentinel, digest))
+            Check(verified.Position == 0 && verified.Length == File.ReadAllBytes(externalSentinel).Length,
+                "G14 direct unlinked verified payload opens at start");
+        bool linkedPayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified(Path.Combine(profileLink, "sentinel.txt"), digest); }
+        catch (IOException) { linkedPayloadDenied = true; }
+        Check(linkedPayloadDenied && File.ReadAllText(externalSentinel) == "untouched",
+            "G14 verified payload refuses linked ancestor even with matching hash");
+        bool relativePayloadDenied = false;
+        try { using var denied = UpdateInstallerService.OpenVerified("sentinel.txt", digest); }
+        catch (IOException ex) { relativePayloadDenied = ex.Message == "non-local-setup-path"; }
+        Check(relativePayloadDenied, "G14 verified payload refuses relative paths before file access");
     }
     finally { Directory.Delete(profileLink); }
     // Direct upgrade from the original custom engine, without starting or
@@ -1571,6 +1702,37 @@ try
     Check(gallery.Single(x => x.Id == "opsis-glass-signature").IndexPath ==
         Path.Combine(catalogRoot, "wallpapers/samples/opsis-glass-signature/index.html".Replace('/', Path.DirectorySeparatorChar)),
         "built-in Signature has priority over legacy addon copy");
+    // Wallpaper metadata is data-only; exercise real temporary files and retain legacy JSON support.
+    var manifestFixture = Path.Combine(catalogRoot, "wallpapers", "packs", "opsis-100", "animated-one");
+    string manifestFixturePath = Path.Combine(manifestFixture, "opsis-wallpaper.json");
+    string manifestFixtureIndex = Path.Combine(manifestFixture, "index.html");
+    string manifestOriginal = File.ReadAllText(manifestFixturePath);
+    try
+    {
+        File.WriteAllText(manifestFixturePath, manifestOriginal.Insert(1, "\"WALLPAPERID\":\"other-id\","));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null &&
+            WallpaperGalleryCatalog.Discover(catalogRoot).All(x => x.Id != "animated-one" && x.Id != "other-id"),
+            "G20 U72 duplicate case-variant wallpaper identity refused in manifest and catalog");
+        File.WriteAllText(manifestFixturePath, manifestOriginal.Insert(1, "\"Properties\":[{\"Key\":\"safe\",\"KEY\":\"other\"}],"));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null,
+            "G20 U72 ambiguous nested wallpaper property refused");
+        File.WriteAllText(manifestFixturePath, new string(' ', 256 * 1024 + 1));
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex) == null,
+            "G20 U72 oversized wallpaper manifest refused");
+        File.WriteAllText(manifestFixturePath, "/* legacy comment */" + manifestOriginal.Insert(manifestOriginal.Length - 1, ","), System.Text.Encoding.Unicode);
+        Check(MotionDesk.Widgets.WallpaperManifest.LoadFor(manifestFixtureIndex)?.WallpaperId == "animated-one",
+            "G20 U72 legacy BOM, comments and trailing comma preserved");
+    }
+    finally { File.WriteAllText(manifestFixturePath, manifestOriginal); }
+    string webpPoster = Path.Combine(manifestFixture, "poster.webp");
+    using (var pixels = new SkiaSharp.SKBitmap(8, 8))
+    using (var encoded = pixels.Encode(SkiaSharp.SKEncodedImageFormat.Webp, 90))
+        File.WriteAllBytes(webpPoster, encoded.ToArray());
+    Check(WallpaperGalleryCatalog.Discover(catalogRoot).Single(x => x.Id == "animated-one").PosterPath == webpPoster,
+        "G20 U72 WebP poster preferred over legacy PNG");
+    File.Delete(webpPoster);
+    Check(WallpaperGalleryCatalog.Discover(catalogRoot).Single(x => x.Id == "animated-one").PosterPath == Path.Combine(manifestFixture, "poster.png"),
+        "G20 U72 legacy PNG poster retained as fallback");
     Check(OpsisPluginPackageAudit.Classify("OpsisNewsCrawler.OpsisPlugin.dll",
               new Version(1, 0, 0, 0)) == "CompatibleABI",
         "known plugin identity matches Opsis pinned 1.0.0.0 ABI");
@@ -1762,6 +1924,35 @@ try
     WeatherSceneComposer.Save(scene);
     Check(WeatherSceneComposer.List().Contains("Athens Dawn"), "scene saved");
     Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "scene round trip");
+    string u75ScenePath = Path.Combine(AppPaths.AppDataFolder, "weather-scenes", "Athens Dawn.json");
+    string u75Original = File.ReadAllText(u75ScenePath);
+    try
+    {
+        File.WriteAllText(u75ScenePath, u75Original.Insert(1, "\"WEATHER\":\"Clear\","));
+        bool duplicateSceneRefused = false;
+        try { WeatherSceneComposer.Read("Athens Dawn"); }
+        catch (InvalidDataException) { duplicateSceneRefused = true; }
+        Check(duplicateSceneRefused, "G19 U75 ambiguous local weather scene refused");
+        File.WriteAllText(u75ScenePath, new string(' ', 32 * 1024 + 1));
+        bool oversizedSceneRefused = false;
+        try { WeatherSceneComposer.Read("Athens Dawn"); }
+        catch (InvalidDataException) { oversizedSceneRefused = true; }
+        Check(oversizedSceneRefused, "G19 U75 oversized local weather scene refused");
+        File.WriteAllText(u75ScenePath, u75Original, System.Text.Encoding.Unicode);
+        Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "G19 U75 legacy BOM scene read preserved");
+    }
+    finally { File.WriteAllText(u75ScenePath, u75Original); }
+    bool reservedSceneRefused = true;
+    foreach (string reserved in new[] { "CON", "NUL", "COM1", "LPT¹" })
+    {
+        try { WeatherSceneComposer.Validate(new WeatherSceneComposer.Scene { Name = reserved }); reservedSceneRefused = false; }
+        catch (ArgumentException) { }
+    }
+    Check(reservedSceneRefused, "G19 U75 reserved Windows weather scene names refused");
+    bool duplicatePortableRefused = false;
+    try { WeatherSceneComposer.Parse(u75Original.Insert(1, "\"Name\":\"Other\",")); }
+    catch (InvalidDataException) { duplicatePortableRefused = true; }
+    Check(duplicatePortableRefused, "G19 U75 shared portable scene parser refuses duplicate identity");
     rejected = false;
     try { WeatherSceneComposer.Validate(new WeatherSceneComposer.Scene { Name = "../escape" }); }
     catch (ArgumentException) { rejected = true; }
@@ -1826,6 +2017,97 @@ try
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "automation rejects unsupported actions");
     conf.Rules[0].Target = "Light";
+    string originalAutomationTheme = AppSettings.Load().ThemeMode;
+    int automationThemeEvents = 0;
+    void OnAutomationThemeChanged() => automationThemeEvents++;
+    MotionDesk.UI.ThemeManager.Changed += OnAutomationThemeChanged;
+    try
+    {
+        string targetTheme = originalAutomationTheme == "Dark" ? "Light" : "Dark";
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(AppSettings.Load().ThemeMode == targetTheme &&
+            MotionDesk.UI.ThemeManager.Current.IsDark == (targetTheme == "Dark") && automationThemeEvents == 1,
+            "G12 automation applies actual live theme and persists it once");
+        OpsisAutomationStudio.ApplyThemeAction(targetTheme);
+        Check(automationThemeEvents == 1, "G12 repeated automation theme does not trigger redundant UI rebuild");
+        bool invalidAutomationThemeDenied = false;
+        try { OpsisAutomationStudio.ApplyThemeAction("invalid"); }
+        catch (InvalidDataException) { invalidAutomationThemeDenied = true; }
+        Check(invalidAutomationThemeDenied && AppSettings.Load().ThemeMode == targetTheme && automationThemeEvents == 1,
+            "G12 invalid automation theme leaves current theme unchanged");
+    }
+    finally
+    {
+        MotionDesk.UI.ThemeManager.Changed -= OnAutomationThemeChanged;
+        MotionDesk.UI.ThemeManager.SetMode(originalAutomationTheme);
+    }
+    string studioFile = Path.Combine(AppPaths.AppDataFolder, "automations.json");
+    string validStudioJson = File.ReadAllText(studioFile);
+    try
+    {
+        foreach (string invalidStudioJson in new[] {
+            validStudioJson.Replace("\"Schema\": 1", "\"Schema\": 1, \"schema\": 2"),
+            validStudioJson.Replace("\"Name\": \"Morning theme\"", "\"Name\": \"Morning theme\", \"name\": \"duplicate\"") })
+        {
+            Check(invalidStudioJson != validStudioJson, "G12 automation duplicate-field fixture constructed");
+            File.WriteAllText(studioFile, invalidStudioJson);
+            bool ambiguousStudioDenied = false;
+            try { OpsisAutomationStudio.Read(); }
+            catch (InvalidDataException) { ambiguousStudioDenied = true; }
+            Check(ambiguousStudioDenied, "G12 ambiguous automation configuration refused");
+        }
+    }
+    finally { File.WriteAllText(studioFile, validStudioJson); }
+    var oversizedStudio = new OpsisAutomationStudio.Configuration();
+    for (int i = 0; i < 100; i++)
+        oversizedStudio.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = "quota-" + i, Name = new string('\u4e00', 100),
+            Action = "Scene", Target = new string('\u4e00', 120), Enabled = false
+        });
+    OpsisAutomationStudio.Validate(oversizedStudio);
+    bool oversizedStudioDenied = false;
+    try { OpsisAutomationStudio.Save(oversizedStudio); }
+    catch (InvalidDataException ex) { oversizedStudioDenied = ex.Message == "Automation file exceeds quota."; }
+    Check(oversizedStudioDenied && File.ReadAllText(studioFile) == validStudioJson,
+        "G12 oversized serialized automation configuration refused without replacing valid file");
+    Check(OpsisAutomationStudio.Read().Rules.Count == 2,
+        "G12 prior automation remains readable after oversized write refusal");
+    // Exercise the production scheduler core with isolated in-memory actions.
+    var schedulerFixture = new OpsisAutomationStudio.Configuration();
+    schedulerFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+        Id = "u65-reentry", Name = "Reentry", Enabled = true, Trigger = "DailyAt",
+        Hour = 9, Minute = 15, Action = "ThemeMode", Target = "Dark" });
+    DateTime schedulerDate = new DateTime(2030, 1, 7, 9, 15, 0);
+    int schedulerCalls = 0, recursiveCount = -1;
+    int firstSchedulerCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ =>
+    {
+        schedulerCalls++;
+        recursiveCount = OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture,
+            _ => schedulerCalls++, () => true);
+    }, () => true);
+    Check(firstSchedulerCount == 1 && recursiveCount == 0 && schedulerCalls == 1,
+        "G12 scheduler refuses same-thread reentry");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 1, "G12 scheduler executes once per day");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate.AddDays(1), false, () => schedulerFixture, _ => schedulerCalls++, () => true) == 1 &&
+        schedulerCalls == 2, "G12 scheduler admits next-day execution");
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, false,
+        () => throw new InvalidDataException("fixture"), _ => schedulerCalls++, () => true) == 0 &&
+        schedulerCalls == 2, "G12 scheduler isolates configuration failure");
+    var admissionFixture = new OpsisAutomationStudio.Configuration();
+    foreach (string id in new[] { "u65-first", "u65-second" })
+        admissionFixture.Rules.Add(new OpsisAutomationStudio.Rule {
+            Id = id, Name = id, Enabled = true, Trigger = "Startup", Action = "ThemeMode", Target = "Dark" });
+    bool admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => admissionOpen = false, () => admissionOpen) == 1,
+        "G12 scheduler rechecks runtime admission between actions");
+    admissionOpen = true;
+    Check(OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 1 &&
+        OpsisAutomationStudio.ExecuteDueCore(schedulerDate, true, () => admissionFixture,
+        _ => schedulerCalls++, () => admissionOpen) == 0,
+        "G12 skipped startup action remains eligible and completed actions do not repeat");
 
     Check(!WindowsUpdateGuard.EvaluateStartup(), "fresh Windows baseline requires no review");
     Check(!WindowsUpdateGuard.RequiresReview, "baseline approved");
@@ -2170,6 +2452,32 @@ try
         "WebP original preserved without transcoding");
     using (var thumbnail = WallpaperPackImage.ReadThumbnail(webpItem.AssetPath, 4))
         Check(thumbnail.Width == 4 && thumbnail.Height == 4, "WebP thumbnail decoded without Windows codec extension");
+    var u74PosterDir = Path.Combine(folder, "u74-static-posters");
+    Directory.CreateDirectory(u74PosterDir);
+    string u74Png = Path.Combine(u74PosterDir, "poster.png");
+    string u74Jpeg = Path.Combine(u74PosterDir, "poster.jpg");
+    using (var posterFixture = new System.Drawing.Bitmap(16, 8))
+    {
+        posterFixture.Save(u74Png, System.Drawing.Imaging.ImageFormat.Png);
+        posterFixture.Save(u74Jpeg, System.Drawing.Imaging.ImageFormat.Jpeg);
+    }
+    using (var pngThumb = WallpaperPackImage.ReadThumbnail(u74Png, 8))
+    using (var jpegThumb = WallpaperPackImage.ReadThumbnail(u74Jpeg, 8))
+        Check(pngThumb.Width == 8 && pngThumb.Height == 4 &&
+            jpegThumb.Width == 8 && jpegThumb.Height == 4,
+            "G20 U74 shared bounded decoder preserves legacy PNG and JPEG poster aspect ratio");
+    string u74Mismatch = Path.Combine(u74PosterDir, "mismatch.webp");
+    File.Copy(u74Png, u74Mismatch);
+    bool u74MismatchRefused = false;
+    try { using var ignored = WallpaperPackImage.ReadThumbnail(u74Mismatch, 8); }
+    catch (InvalidDataException) { u74MismatchRefused = true; }
+    Check(u74MismatchRefused, "G20 U74 mismatched static poster extension refused");
+    string u74Oversized = Path.Combine(u74PosterDir, "oversized.webp");
+    using (var oversizedPoster = File.Create(u74Oversized)) oversizedPoster.SetLength(32L * 1024 * 1024 + 1);
+    bool u74OversizeRefused = false;
+    try { using var ignored = WallpaperPackImage.ReadThumbnail(u74Oversized, 8); }
+    catch (InvalidDataException) { u74OversizeRefused = true; }
+    Check(u74OversizeRefused, "G20 U74 oversized poster refused before allocation and decode");
     var largePack = Path.Combine(folder, "addon-200.zip");
     using (var zip = System.IO.Compression.ZipFile.Open(largePack, System.IO.Compression.ZipArchiveMode.Create))
     {
@@ -2195,6 +2503,25 @@ try
     try { OpsisEcosystemGallery.ImportWallpaperPack(addonZip); }
     catch (InvalidDataException) { duplicatePackRejected = true; }
     Check(duplicatePackRejected, "duplicate gallery pack identity rejected");
+    // Windows aliases and invalid path components must never enter Gallery staging.
+    foreach (string badAsset in new[] { "images/CON.webp", "images/NUL.webp", "images/COM1.webp",
+        "images/LPT².webp", "images./cover.webp", "images /cover.webp", "images/cover.webp.", "images/a?.webp" })
+    {
+        string rejectedZip = Path.Combine(folder, "gallery-path-" + Guid.NewGuid().ToString("N") + ".zip");
+        using (var badArchive = System.IO.Compression.ZipFile.Open(rejectedZip, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var manifestWriter = new StreamWriter(badArchive.CreateEntry("opsis-contributions.json").Open()))
+                manifestWriter.Write(JsonSerializer.Serialize(new { Schema = 1, PluginId = "fixture.path", Version = "1.0",
+                    Contributions = new[] { new { Id = "item", Type = "wallpaper", Category = "Test", Title = "Test", Asset = badAsset } } }));
+            using (var payloadWriter = badArchive.CreateEntry(badAsset).Open())
+                payloadWriter.WriteByte(1);
+        }
+        bool unsafePathRejected = false;
+        try { OpsisEcosystemGallery.ImportGalleryPack(rejectedZip); }
+        catch (InvalidDataException ex) { unsafePathRejected = ex.Message == "Unsafe or duplicate gallery ZIP entry."; }
+        Check(unsafePathRejected && !OpsisEcosystemGallery.Discover().Any(x => x.PluginId == "fixture.path"),
+            "Gallery refuses unsafe Windows asset path before staging: " + badAsset);
+    }
     var overlapFolder = Path.Combine(folder, "gallery-packs", "example-override");
     Directory.CreateDirectory(overlapFolder);
     File.WriteAllText(Path.Combine(overlapFolder, "cover.webp"), "updated fixture");
@@ -2349,6 +2676,22 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | Rotate 45", "Refused Shape"); }
     catch (InvalidDataException) { shapeRefused = true; }
     Check(shapeRefused, "Rainmeter unsupported shape transform refused");
+    var variableShape = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nWidth=240\nHeight=100\nInk=10,20,30,128\nGeometry=Rectangle 5,5,80,40\n[Meter]\nMeter=Shape\nW=#Width#\nH=#Height#\nShape=#Geometry# | Fill Color #Ink# | StrokeWidth 0",
+        "Literal Shape");
+    var variableShapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(variableShape));
+    Check(variableShapeLayout.Width == 240 && variableShapeLayout.Height == 100 &&
+        variableShapeLayout.Shapes is { Length: 1 } && variableShapeLayout.Shapes[0].Width == 80 &&
+        variableShapeLayout.Shapes[0].Fill == "#800A141E",
+        "G10 literal shape geometry and color survive native layout serialization");
+    bool variableShapeTransformDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nModifier=Rotate 45\n[Meter]\nMeter=Shape\nShape=Rectangle 0,0,20,20 | #Modifier#", "Unsafe Shape"); }
+    catch (InvalidDataException) { variableShapeTransformDenied = true; }
+    Check(variableShapeTransformDenied, "G10 literal shape variable cannot bypass modifier validation");
+    bool variableShapeClippingDenied = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nWidth=20\n[Meter]\nMeter=Shape\nW=#Width#\nShape=Rectangle 0,0,40,40", "Clipped Shape"); }
+    catch (InvalidDataException) { variableShapeClippingDenied = true; }
+    Check(variableShapeClippingDenied, "G10 literal shape dimensions cannot bypass canvas validation");
     var histogramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=Histogram\nMeasureName=RAM\nGraphStart=Left\nPrimaryColor=20,40,60\nFlip=1", "RAM History");
     Check(histogramRain.Binding == "RAM" && histogramRain.HistogramStart == "Left" && histogramRain.BarOrientation == "Vertical" && histogramRain.BarFlip && histogramRain.AccentHex == "#14283C", "Rainmeter fixed-scale RAM histogram mapping");
     Check(OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(histogramRain)).HistogramStart == "Left", "Histogram survives native JSON");

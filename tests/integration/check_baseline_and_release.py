@@ -5,11 +5,14 @@ Compares all 205 source-verified public auto-property keys of release 2.8.0.2510
 with the current source. Does not modify files, registry, Windows or SSD config.
 """
 from __future__ import annotations
+import hashlib
 import json
 import os
 import pathlib
 import re
 import sys
+import runpy
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASE = ROOT / "docs/OPSIS-2.8.0.2510-SETTINGS-BASELINE.json"
@@ -47,7 +50,83 @@ def current_keys(baseline: dict) -> dict[str, dict]:
                 }
     return all_keys
 
+def check_intro_master() -> None:
+    """Verify approved source bytes even when a previous build output exists."""
+    intro = ROOT / "tools/intro"
+    expected = "398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6"
+    manifest = load(intro / "variants.json")
+    if manifest.get("approved_master_sha256") != expected:
+        raise ValueError("Approved intro manifest SHA-256 mismatch")
+    digest = hashlib.sha256()
+    for i in range(10):
+        path = intro / "master" / f"intro.{i:03}.part"
+        size = 316840 if i == 9 else 375000
+        with path.open("rb") as stream:
+            data = stream.read(size + 1)
+        if len(data) != size:
+            raise ValueError(f"Incorrect approved intro part size: {path.name}")
+        digest.update(data)
+    if digest.hexdigest() != expected:
+        raise ValueError("Approved intro source SHA-256 mismatch")
+    print("PASS G21 U78 approved intro ten source parts match immutable WebM SHA-256")
+
+def check_intro_authoring() -> None:
+    authoring = runpy.run_path(str(ROOT / "tools/intro/assemble_master.py"))
+    read_part = authoring["read_part"]
+    assemble = authoring["assemble"]
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "fixture.part"
+        path.write_bytes(b"abc")
+        if read_part(path, 3) != b"abc":
+            raise ValueError("Intro authoring valid part mismatch")
+        for payload in (b"ab", b"abcd"):
+            path.write_bytes(payload)
+            try:
+                read_part(path, 3)
+            except ValueError:
+                continue
+            raise ValueError("Intro authoring accepted incorrect part size")
+        # Exercise the actual authoring function with isolated fixture sources.
+        fixture = pathlib.Path(directory)
+        master = fixture / "master"
+        master.mkdir()
+        payload = b"".join(bytes([i]) * (316840 if i == 9 else 375000)
+                           for i in range(10))
+        for i in range(10):
+            (master / f"intro.{i:03}.part").write_bytes(
+                bytes([i]) * (316840 if i == 9 else 375000))
+        assemble.__globals__["root"] = fixture
+        assemble.__globals__["expected"] = hashlib.sha256(payload).hexdigest()
+        output = fixture / "output" / "intro.webm"
+        assemble(output)
+        if output.read_bytes() != payload:
+            raise ValueError("Intro authoring reconstructed bytes mismatch")
+        (master / "intro.000.part").write_bytes(b"x" * 375000)
+        try:
+            assemble(output)
+        except SystemExit as exc:
+            if str(exc) != "Invalid approved intro SHA-256":
+                raise
+        else:
+            raise ValueError("Intro authoring accepted same-length corrupt source")
+        if output.read_bytes() != payload or list(output.parent.iterdir()) != [output]:
+            raise ValueError("Intro authoring modified verified output or leaked temporary files")
+        missing_output = fixture / "not-created" / "intro.webm"
+        try:
+            assemble(missing_output)
+        except SystemExit as exc:
+            if str(exc) != "Invalid approved intro SHA-256":
+                raise
+        else:
+            raise ValueError("Intro authoring accepted corrupt source for new output")
+        if missing_output.parent.exists():
+            raise ValueError("Intro authoring created directory before source verification")
+    print("PASS G21 U80 intro authoring accepts exact part and rejects short/long parts")
+    print("PASS G21 U81 actual assembly, corrupt source refusal and existing output preservation")
+
 def check() -> None:
+    check_intro_authoring()
+    check_intro_master()
     baseline, delta, readiness = load(BASE), load(DELTA), load(GATES)
     if baseline["baseline"] != "2.8.0.2510" or readiness["targetVersion"] != "3.0.0.3600":
         raise ValueError("Baseline or target version identity mismatch")
