@@ -1,0 +1,61 @@
+name: R94 Real Desktop upgrade recovery
+on:
+  push:
+    branches:
+      - cinematic/r87-video-recovery
+    paths:
+      - 'src/Services/WallpaperUpgradeDesktopProbe.cs'
+      - 'src/Program.cs'
+      - 'src/Widgets/Wallpaper*.cs'
+      - 'src/Widgets/wallpaper/**'
+      - '.github/workflows/r94-desktop-upgrade.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          global-json-file: global.json
+      - name: Build actual Desktop
+        shell: pwsh
+        run: |
+          dotnet build Opsis.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare disposable synthetic media
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/.github/scripts/install-ffmpeg-windows.ps1"
+          $f=Join-Path $env:RUNNER_TEMP 'r94-fixtures'
+          New-Item -ItemType Directory -Path $f -ErrorAction Stop | Out-Null
+          ffmpeg -v error -xerror -n -f lavfi -i "testsrc2=size=960x540:rate=24" -t 60 -an -c:v libvpx-vp9 -pix_fmt yuv420p -deadline realtime -cpu-used 8 -threads 2 (Join-Path $f 'original.webm')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffmpeg -v error -xerror -n -f lavfi -i "testsrc2=size=1280x720:rate=30" -t 30 -an -c:v libvpx-vp9 -pix_fmt yuv420p -deadline realtime -cpu-used 8 -threads 2 (Join-Path $f 'candidate.webm')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run real host and verify restoration from actual WebView failure
+        shell: pwsh
+        run: |
+          $env:OPSIS_E2E='1'
+          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'r94-isolated-appdata'
+          $f=Join-Path $env:RUNNER_TEMP 'r94-fixtures'
+          $report=Join-Path $PWD 'r94-desktop-report.json'
+          $exe=(Resolve-Path 'bin/Release/net11.0-windows10.0.19041.0/win-x64/Opsis.exe').Path
+          $p=Start-Process $exe -ArgumentList @('--test-wallpaper-upgrade-desktop',('"' + $f + '"'),('"' + $report + '"')) -PassThru
+          if (!$p.WaitForExit(160000)) { Stop-Process -Id $p.Id -Force; throw 'Desktop probe timed out' }
+          if (Test-Path $report) { Get-Content $report -Raw }
+          if ($p.ExitCode -ne 0) { throw "Desktop probe exited $($p.ExitCode)" }
+          $j=Get-Content $report -Raw | ConvertFrom-Json
+          if (!$j.passed -or !$j.actualComBridge -or $j.bridgeIsTestDouble) { throw 'Real desktop evidence missing' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r94-real-desktop-evidence
+          path: r94-desktop-report.json
+          if-no-files-found: warn
