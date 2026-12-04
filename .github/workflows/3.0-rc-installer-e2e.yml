@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -25,11 +25,11 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
-          if ($env:GITHUB_REF_NAME -eq 'test/3600-container-recovery-gate' -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
+          if ($env:GITHUB_REF_NAME -in @('test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
@@ -38,7 +38,7 @@ jobs:
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
       - name: Run existing experience smoke including upgrade archive regression
-        if: github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate'
+        if: github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate' || github.ref_name == 'qa/u91-wallpaper-addon-inventory'
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Upgrade archive / experience smoke failed' }
@@ -91,7 +91,7 @@ jobs:
             Write-Host "PASS installed screensaver binary and invalid preview rejection: $pass"
           }
           # Synthetic registry fixtures exercise rejection only, not real legacy migration.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) {
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
             $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
             $before = (Get-FileHash (Join-Path $target 'Opsis.exe')).Hash
             $evidence = Join-Path $PWD 'Output/upgrade-evidence'
@@ -139,7 +139,7 @@ jobs:
           Write-Host 'PASS actual uninstall restores previous screensaver selection'
           Remove-Item -LiteralPath $saverBackup -ErrorAction SilentlyContinue
       - name: Actual release upgrade and protected legacy branch acceptance
-        if: github.ref_name == 'test/3600-container-recovery-gate' || github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate'
+        if: github.ref_name == 'test/3600-container-recovery-gate' || github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate' || github.ref_name == 'qa/u91-wallpaper-addon-inventory'
         run: |
           $ErrorActionPreference = 'Stop'
           $evidence = Join-Path $PWD 'Output/upgrade-evidence'
@@ -255,7 +255,7 @@ jobs:
           # Independent target inventory: install the normal candidate in a fresh
           # location BEFORE any legacy installation. The VM-only variant uses
           # the same [Files] payload but a different guarded setup executable.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) {
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
             $cleanTarget = Join-Path $env:RUNNER_TEMP 'Opsis-clean-target-inventory'
             if (Test-Path -LiteralPath $cleanTarget) { throw 'Target inventory root must be fresh' }
             Invoke-Setup $env:OPSIS_RC_INSTALLER $cleanTarget '00-clean-target-inventory' $true
@@ -267,8 +267,8 @@ jobs:
           Invoke-Setup $old $base '01-real-2.8-install' $true
           Assert-Registration $base
           Write-ReleaseImageEvidence $base $old 'v2.8.0.2510'
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) { Write-ReleasePayloadEvidence $base $old 'v2.8.0.2510' }
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) {
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { Write-ReleasePayloadEvidence $base $old 'v2.8.0.2510' }
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
             dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old (Join-Path $evidence 'v2.8.0.2510-payload-evidence.json')
             if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.8.0.2510' }
           }
@@ -295,8 +295,8 @@ jobs:
           Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
           Assert-Registration $legacy
           Write-ReleaseImageEvidence $legacy $oldLegacy 'v2.4.6.1'
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) { Write-ReleasePayloadEvidence $legacy $oldLegacy 'v2.4.6.1' }
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) {
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { Write-ReleasePayloadEvidence $legacy $oldLegacy 'v2.4.6.1' }
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
             dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json')
             if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
             & (Join-Path $PWD 'tests/integration/Test-OriginalUserLegacyPreparation.ps1') -PublishDirectory (Resolve-Path 'publish').Path -LegacyDirectory $legacy -PreviousSetup $oldLegacy -EvidenceDirectory $evidence
@@ -319,7 +319,7 @@ jobs:
           # The production RC has just refused the protected old installation.
           # A separately named VM-only installer now exercises the next phase.
           # It is never uploaded as a release artifact.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) {
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
             & $env:ISCC_EXE /DLegacyVmCandidate=1 installer.iss
             if ($LASTEXITCODE -ne 0) { throw 'VM-only candidate compilation failed' }
             $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3600.exe').Path

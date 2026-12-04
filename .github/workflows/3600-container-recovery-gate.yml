@@ -1,7 +1,7 @@
 name: 3600 native Containers recovery gate
 on:
   push:
-    branches: [test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate]
+    branches: [test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory]
   pull_request:
     branches: [fix/3600-p0-container-recovery, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
@@ -32,7 +32,8 @@ jobs:
           $expected = '${{ github.event.pull_request.head.sha || github.sha }}'
           if ($actual -ne $expected) { throw 'Incorrect source SHA' }
           $actual | Set-Content recovery-results/source-sha.txt
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
+          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Host publish failed' }
           if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.*') { throw 'Legacy Containers runtime artifact present in publish output' }
           'Legacy executable absent from publish output' | Set-Content recovery-results/legacy-engine.txt
@@ -43,7 +44,9 @@ jobs:
           if (Select-String -Path src/Services/ContainersMigration.cs -Pattern 'internal static string Convert\(' -Quiet) { throw 'Obsolete fork writer present in production' }
           'Native-only writer; historical fork fixture is test-only' | Add-Content recovery-results/legacy-engine.txt
 
-          (Get-Item publish/Opsis.exe).VersionInfo.FileVersion | Set-Content recovery-results/version.txt
+          $actualVersion = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
+          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory' -and $actualVersion -ne '3.0.0.3600') { throw 'Incorrect QA binary version' }
+          $actualVersion | Set-Content recovery-results/version.txt
           Get-FileHash publish/Opsis.exe -Algorithm SHA256 | Format-List | Out-File recovery-results/executable-hash.txt
       - name: Execute native migration and recovery smoke suite
         shell: pwsh

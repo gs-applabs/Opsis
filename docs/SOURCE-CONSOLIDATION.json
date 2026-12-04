@@ -6615,4 +6615,33 @@
     "remaining": "All eleven newer required recovery identities still lack verified approved media; Rome baseline not UHD, Athens four blobs remain 3840x2143. 1.4.6 intentionally compile-blocked; no HDR or physical playback certification. No new wallpaper proposal production.",
     "estimate": "82% retained pending full evidence regrade; target 100%."
   }
+,
+  "u106": {
+    "date": "2026-12-04",
+    "base": "7c7cb117b03626f794018b71cb949ee1b5201a73",
+    "session": "6 of maximum 8; target 100%, last U108",
+    "priorCI": {
+      "run": 47299382081,
+      "jobs": [
+        144926798910,
+        144926799417
+      ],
+      "result": "877 validated ExperienceSmoke assertions and 8 recovery audit tests per VM; all nine U104 checks passed. Only strict original UHD gate failed."
+    },
+    "physicalCandidate": {
+      "source": "7c7cb117b03626f794018b71cb949ee1b5201a73",
+      "artifact": 15823741422,
+      "run": 47299382081,
+      "archiveSha256": "0919bfaf800460a0c5e1360954cfd9760249652729f713492e1ef3a9099986c5",
+      "exeSha256": "3a26adc081a21a305c6c311dd583cca1403ed19fc7901ef3cea9b48884a13df7",
+      "status": "actual archive downloaded and independently rehashed; strict asset gate failed; not release."
+    },
+    "changes": [
+      "Enable six existing QA workflows on cumulative QA branch: RC installer E2E, resource comparison, native Containers recovery including one-hour Windows 2025 soak, SDK2 worker, full integration, and ecosystem plugin compatibility. Existing RC UI workflow retained. Installer branch conditions include QA so actual legacy upgrade and guarded rollback cases execute; no release upload.",
+      "QA native, SDK2, integration and plugin published host receives explicit 3600 version override. Performance workflow bounds each sample to 120 seconds and records source, executable version and SHA256 for both sides.",
+      "Physical evidence remains separate from VM, no automatic changes to production installation."
+    ],
+    "remaining": "New exact U106 runs pending; no claim of completion until results. No physical tests performed in this session. Missing approved originals and strict UHD block release. Real legacy retirement requires approved user-side evidence.",
+    "estimate": "82% retained pending full evidence regrade, target 100%."
+  }
 }

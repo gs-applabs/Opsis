@@ -4,7 +4,7 @@
 name: Opsis RC plugin compatibility
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory]
   workflow_dispatch:
     inputs:
       crawler_ref:
@@ -91,7 +91,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
+          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"

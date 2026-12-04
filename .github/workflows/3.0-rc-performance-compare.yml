@@ -1,7 +1,7 @@
 name: Opsis 2.8 versus 3.0 RC resource comparison
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -51,6 +51,10 @@ jobs:
               $process = Start-Process -FilePath $exe -ArgumentList '--run-selftest' -PassThru
               $peak = 0L
               while (!$process.HasExited) {
+                if ($sw.Elapsed.TotalSeconds -gt 120) {
+                  Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                  throw "$flavor sample $n exceeded 120 seconds"
+                }
                 try { $process.Refresh(); $peak = [Math]::Max($peak, [long]$process.WorkingSet64) } catch {}
                 Start-Sleep -Milliseconds 40
               }
@@ -60,6 +64,15 @@ jobs:
             }
           }
           $all | ConvertTo-Json -Depth 5 | Set-Content evidence/core-comparison.json -Encoding utf8
+          @('baseline','candidate') | ForEach-Object {
+            $flavor = $_
+            [pscustomobject]@{
+              flavor=$flavor
+              source=(git -C $flavor rev-parse HEAD)
+              version=(Get-Item "$flavor/publish/Opsis.exe").VersionInfo.FileVersion
+              sha256=(Get-FileHash "$flavor/publish/Opsis.exe" -Algorithm SHA256).Hash
+            }
+          } | ConvertTo-Json -Depth 4 | Set-Content evidence/binary-identities.json -Encoding utf8
           $all | Group-Object flavor | ForEach-Object {
             $group = $_.Group
             [pscustomobject]@{

@@ -1,7 +1,7 @@
 name: SDK2 worker and Windows VM certification candidate
 on:
   push:
-    branches: [test/3600-sdk2-worker-vm, test/3600-container-recovery-gate, integration/opsis-3600-unified-candidate]
+    branches: [test/3600-sdk2-worker-vm, test/3600-container-recovery-gate, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory]
   pull_request:
     branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events, feat/3600-sdk2-return-events]
   workflow_dispatch:
@@ -29,7 +29,8 @@ jobs:
       - name: Build actual published host
         shell: pwsh
         run: |
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false @version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build independent fixture
         shell: pwsh

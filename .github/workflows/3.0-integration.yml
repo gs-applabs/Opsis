@@ -1,7 +1,7 @@
 name: Opsis 3.0.0.3600 pre-release full integration validation
 on:
   push:
-    branches: [feat/3.0.0.3200-integration, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm]
+    branches: [feat/3.0.0.3200-integration, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, qa/u91-wallpaper-addon-inventory]
   pull_request:
     branches: [feat/p3-p5-unified-experience, feat/3.0.0.3200-integration, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
       - name: Verify 2.8 settings backward compatibility and 3.0 release identity
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate','test/3600-sdk2-worker-vm') -or $env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate') { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate','test/3600-sdk2-worker-vm','qa/u91-wallpaper-addon-inventory') -or $env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate') { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Syntax validation for all integrated Weather spatial scripts
@@ -96,7 +96,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish complete portable executable
         run: |
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false @version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path publish/Opsis.exe)) { throw 'No Opsis.exe published' }
           foreach ($required in @('weather-spatial.js','weather-landscape.js','sky-mask.js')) {
