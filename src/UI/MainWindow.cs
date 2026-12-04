@@ -1418,12 +1418,12 @@ namespace MotionDesk.UI
 
             AddSection(panel, LocalizationManager.T("Widgets.SectionWorkspaceActions"));
             // #72: the temporary unlock never writes IsLocked=false to disk.
-            var unlockRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+            var unlockRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(700, 0) };
             var countdown = new Label { AutoSize = false, Width = 230, Height = 37,
                 TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary };
-            var unlockButton = new Button { Text = StudioText("Unlock widgets for 2 min", "Ξεκλείδωμα widgets για 2 λεπτά"), AutoSize = true };
+            var unlockButton = new Button { Name = "widgets-temporary-unlock", Text = StudioText("Unlock widgets for 2 min", "Ξεκλείδωμα widgets για 2 λεπτά"), Width = 260, Font = UiTheme.FontBody };
             unlockButton.Click += (_, _) => WidgetHostEngine.Instance.UnlockTemporarily(TimeSpan.FromMinutes(2));
-            var endUnlock = new Button { Text = StudioText("Lock now", "Κλείδωμα τώρα"), AutoSize = true };
+            var endUnlock = new Button { Name = "widgets-lock-now", Text = StudioText("Lock now", "Κλείδωμα τώρα"), Width = 150, Font = UiTheme.FontBody };
             endUnlock.Click += (_, _) => WidgetHostEngine.Instance.UnlockTemporarily(TimeSpan.Zero);
             var unlockTick = new System.Windows.Forms.Timer { Interval = 1000 };
             unlockTick.Tick += (_, _) =>
@@ -1437,6 +1437,8 @@ namespace MotionDesk.UI
             panel.Disposed += (_, _) => { unlockTick.Stop(); unlockTick.Dispose(); };
             unlockRow.Controls.Add(unlockButton); unlockRow.Controls.Add(endUnlock); unlockRow.Controls.Add(countdown);
             panel.Controls.Add(unlockRow);
+            FitStandaloneActionCaption(unlockButton);
+            FitStandaloneActionCaption(endUnlock);
             AddIconButtonGrid(panel,
                 ("Save", LocalizationManager.T("Widgets.SaveLayout"), (_, _) => { WorkspaceProfileService.Save("Last Session"); _statusLabel.Text = LocalizationManager.T("Widgets.LayoutSavedStatus"); }),
                 ("Restore", LocalizationManager.T("Widgets.RestoreLayout"), (_, _) => { if (ConfirmProfileChanges("Last Session") && WorkspaceProfileService.Load("Last Session")) _statusLabel.Text = LocalizationManager.T("Widgets.WorkspaceRestoredStatus"); }),
@@ -6209,6 +6211,29 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         private static int CaptionHeight(string text, int width, int horizontalInset, Font font, int minimum = 40, int verticalInset = 14) =>
             Math.Max(minimum, TextRenderer.MeasureText(text, font, new Size(Math.Max(1, width - horizontalInset), int.MaxValue),
                 ActionCaptionFlags).Height + verticalInset);
+
+        // U88: standalone actions identified by the physical caption audit.
+        // Reuse the same text metrics as the existing rounded action renderer.
+        // Keep the selected width and adapt only height, including after DPI,
+        // font or responsive-width changes. No polling or new layout engine.
+        private static void FitStandaloneActionCaption(Button button, int minimumHeight = 34)
+        {
+            button.AutoSize = false;
+            void Fit(object? sender, EventArgs e)
+            {
+                if (button.IsDisposed || button.ClientSize.Width <= 0) return;
+                int inset = Math.Max(button.Padding.Horizontal, button.LogicalToDeviceUnits(28));
+                int height = CaptionHeight(button.Text, button.ClientSize.Width, inset, button.Font,
+                    button.LogicalToDeviceUnits(minimumHeight), button.LogicalToDeviceUnits(14));
+                if (button.Height != height) button.Height = height;
+            }
+            button.SizeChanged += Fit;
+            button.FontChanged += Fit;
+            button.TextChanged += Fit;
+            button.PaddingChanged += Fit;
+            button.DpiChangedAfterParent += Fit;
+            Fit(null, EventArgs.Empty);
+        }
 
         private static void AddButtonGrid(Control parent, params (string Text, EventHandler Action)[] items)
         {

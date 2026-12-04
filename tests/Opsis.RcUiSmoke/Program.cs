@@ -206,6 +206,26 @@ internal static class Program
                     Verify(rtl.Text == (locale == "el" ? "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…" : "Preview Arabic right-to-left layout…") &&
                         readability.Text == (locale == "el" ? "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…" : "Preview button states and longest translations…"),
                         "G02 U87 Theme diagnostic buttons use selected language: " + locale);
+                    bool CaptionFits(Button x)
+                    {
+                        int inset = Math.Max(x.Padding.Horizontal, x.LogicalToDeviceUnits(28));
+                        int required = TextRenderer.MeasureText(x.Text, x.Font,
+                            new Size(Math.Max(1, x.ClientSize.Width - inset), int.MaxValue),
+                            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
+                        return required + x.LogicalToDeviceUnits(4) <= x.ClientSize.Height;
+                    }
+                    Verify(CaptionFits(rtl) && CaptionFits(readability),
+                        "G02 U88 physical Theme review captions fit: " + locale);
+                    rtl.Width = 180;
+                    Application.DoEvents();
+                    Verify(CaptionFits(rtl), "G02 U88 narrower Theme action resizes caption height: " + locale);
+                    themeFixture.NavigateTo("Widgets");
+                    Application.DoEvents();
+                    var unlock = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-temporary-unlock");
+                    var lockNow = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-lock-now");
+                    Verify(CaptionFits(unlock) && CaptionFits(lockNow),
+                        "G02 U88 physical Widgets review captions fit: " + locale);
                     themeFixture.Close();
                 }
             }

@@ -255,7 +255,7 @@ namespace MotionDesk.UI
             {
                 Name = "theme-rtl-preview",
                 Text = StudioText("Preview Arabic right-to-left layout…", "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…"),
-                AutoSize = true, Height = 34, Margin = new Padding(0, 6, 0, 12)
+                Width = 440, Height = 34, Font = UiTheme.FontBody, Margin = new Padding(0, 6, 0, 12)
             };
             rtlPreview.Click += (_, _) =>
             {
@@ -279,15 +279,17 @@ namespace MotionDesk.UI
                 preview.ShowDialog(FindForm());
             };
             card.Controls.Add(rtlPreview);
+            FitStandaloneActionCaption(rtlPreview);
             var statesPreview = new Button
             {
                 Name = "theme-readability-preview",
                 Text = StudioText("Preview button states and longest translations…",
                     "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…"),
-                AutoSize = true, Height = 34, Margin = new Padding(0, 0, 0, 12)
+                Width = 440, Height = 34, Font = UiTheme.FontBody, Margin = new Padding(0, 0, 0, 12)
             };
             statesPreview.Click += (_, _) => ShowThemeReadabilityPreview();
             card.Controls.Add(statesPreview);
+            FitStandaloneActionCaption(statesPreview);
 #if SIGNATURE_COMPOSITION_PREVIEW
             var materialEditor = new Opsis.UI.FlatButton
             {
