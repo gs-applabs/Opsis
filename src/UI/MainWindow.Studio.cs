@@ -121,7 +121,8 @@ public sealed partial class MainWindow
                 button.BackColor = UiTheme.Surface;
                 button.FlatStyle = FlatStyle.Flat;
                 button.UseVisualStyleBackColor = false;
-                button.FlatAppearance.BorderSize = 0;
+                button.FlatAppearance.BorderSize = 1;
+                button.FlatAppearance.BorderColor = UiTheme.Border;
                 button.FlatAppearance.MouseOverBackColor = UiTheme.SurfaceHover;
                 button.Cursor = Cursors.Hand;
                 button.SizeChanged += (_, _) => ClipActionButton(button);

@@ -6198,6 +6198,34 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             grid.Name = "action-grid";
             bool fitting = false;
+            int currentColumns = 1;
+            // Keep each row tall enough even when a caller or DPI change resizes
+            // an individual button without resizing its parent.
+            void FitExistingWidths(object? sender, EventArgs args)
+            {
+                if (fitting || grid.IsDisposed) return;
+                fitting = true;
+                grid.SuspendLayout();
+                try
+                {
+                    var buttons = grid.Controls.OfType<Button>().ToArray();
+                    for (int row = 0; row < buttons.Length; row += currentColumns)
+                    {
+                        int end = Math.Min(row + currentColumns, buttons.Length);
+                        int height = 0;
+                        for (int i = row; i < end; i++)
+                        {
+                            var button = buttons[i];
+                            int inset = Math.Max(button.Padding.Horizontal, grid.LogicalToDeviceUnits(captionInset));
+                            height = Math.Max(height, CaptionHeight(button.Text, Math.Max(1, button.ClientSize.Width), inset, button.Font,
+                                grid.LogicalToDeviceUnits(minimumHeight), grid.LogicalToDeviceUnits(14)));
+                        }
+                        for (int i = row; i < end; i++)
+                            if (buttons[i].Height != height) buttons[i].Height = height;
+                    }
+                }
+                finally { grid.ResumeLayout(); fitting = false; }
+            }
             void Fit(object? sender, EventArgs args)
             {
                 if (fitting || grid.IsDisposed || parent.ClientSize.Width <= 0) return;
@@ -6218,6 +6246,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     int desired = grid.LogicalToDeviceUnits(preferredWidth);
                     int columns = Math.Max(1, Math.Min(maxWidth / (desired + gap),
                         available / (grid.LogicalToDeviceUnits(160) + gap)));
+                    currentColumns = columns;
                     int width = Math.Max(1, Math.Min(desired, available / columns - gap));
                     for (int row = 0; row < buttons.Length; row += columns)
                     {
@@ -6225,7 +6254,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         int height = 0;
                         for (int i = row; i < end; i++)
                             height = Math.Max(height, CaptionHeight(buttons[i].Text, width,
-                                grid.LogicalToDeviceUnits(captionInset), buttons[i].Font,
+                                Math.Max(buttons[i].Padding.Horizontal, grid.LogicalToDeviceUnits(captionInset)), buttons[i].Font,
                                 grid.LogicalToDeviceUnits(minimumHeight), grid.LogicalToDeviceUnits(14)));
                         for (int i = row; i < end; i++)
                             buttons[i].Size = new Size(width, height);
@@ -6239,7 +6268,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             }
             parent.ClientSizeChanged += Fit;
             grid.DpiChangedAfterParent += Fit;
-            foreach (Control button in grid.Controls) button.TextChanged += Fit;
+            foreach (Control button in grid.Controls)
+            {
+                button.TextChanged += FitExistingWidths;
+                button.SizeChanged += FitExistingWidths;
+                button.FontChanged += FitExistingWidths;
+                button.PaddingChanged += FitExistingWidths;
+            }
             grid.Disposed += (_, _) => parent.ClientSizeChanged -= Fit;
             Fit(null, EventArgs.Empty);
         }

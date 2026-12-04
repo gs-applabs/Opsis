@@ -91,7 +91,25 @@ namespace MotionDesk.UI
             int selected = Array.FindIndex(themes, theme => theme.Matches(current)) + 1;
             var picker = new FlatComboBox { Name = "theme-family-selector", Width = 340, Margin = new Padding(0, 4, 0, 10),
                 AccessibleName = StudioText("Theme selector", "Επιλογέας θέματος") };
-            picker.SetItems(labels, labels[selected]);
+            // Reuse the shared OpsisUI icon-capable dropdown, including the
+            // GearWin-style dark/light swatches. The selector owns these bitmaps.
+            var icons = new List<Image?> { null };
+            foreach (var theme in themes)
+            {
+                var image = new Bitmap(28, 16);
+                using (var graphics = Graphics.FromImage(image))
+                {
+                    using var dark = new SolidBrush(theme.Dark().Background);
+                    using var light = new SolidBrush(theme.Light().Background);
+                    using var accent = new SolidBrush(theme.Dark().AccentCyan);
+                    graphics.FillRectangle(dark, 0, 0, 14, 16);
+                    graphics.FillRectangle(light, 14, 0, 14, 16);
+                    graphics.FillEllipse(accent, 10, 4, 8, 8);
+                }
+                icons.Add(image);
+            }
+            picker.SetItems(labels, icons, labels[selected]);
+            picker.Disposed += (_, _) => { foreach (var image in icons) image?.Dispose(); };
             picker.SelectedIndexChanged += (_, _) =>
             {
                 int index = picker.SelectedIndex;
@@ -293,7 +311,7 @@ namespace MotionDesk.UI
             {
                 Name = "theme-rtl-preview",
                 Text = StudioText("Preview Arabic right-to-left layout…", "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…"),
-                Width = 440, Height = 34, Font = UiTheme.FontBody, Margin = new Padding(0, 6, 0, 12)
+                Width = 350, Height = 42, Font = UiTheme.FontBody, Margin = new Padding(0, 3, 8, 3)
             };
             rtlPreview.Click += (_, _) =>
             {
@@ -323,7 +341,7 @@ namespace MotionDesk.UI
                 Name = "theme-readability-preview",
                 Text = StudioText("Preview button states and longest translations…",
                     "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…"),
-                Width = 440, Height = 34, Font = UiTheme.FontBody, Margin = new Padding(0, 0, 0, 12)
+                Width = 350, Height = 42, Font = UiTheme.FontBody, Margin = new Padding(0, 3, 8, 3)
             };
             statesPreview.Click += (_, _) => ShowThemeReadabilityPreview();
             previews.Controls.Add(statesPreview);

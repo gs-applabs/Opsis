@@ -217,9 +217,12 @@ internal static class Program
                     }
                     Verify(CaptionFits(rtl) && CaptionFits(readability),
                         "G02 U88 physical Theme review captions fit: " + locale);
+                    Verify(rtl.Parent == readability.Parent && rtl.Top == readability.Top && rtl.Height == readability.Height,
+                        "U95 Theme preview actions share a baseline and row height: " + locale);
                     rtl.Width = 180;
                     Application.DoEvents();
-                    Verify(CaptionFits(rtl), "G02 U88 narrower Theme action resizes caption height: " + locale);
+                    Verify(CaptionFits(rtl) && CaptionFits(readability) && rtl.Height == readability.Height,
+                        "G02 U88 narrower Theme action resizes caption height: " + locale);
                     themeFixture.NavigateTo("Widgets");
                     Application.DoEvents();
                     var unlock = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-temporary-unlock");
@@ -360,13 +363,22 @@ internal static class Program
                     ThemeManager.SetMode("Dark");
                     shell.NavigateTo("Theme");
                     for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
-                    var themeChoices = AllControls(content).Where(c => c.Name == "theme-family-choice").ToArray();
-                    Verify(themeChoices.Length == 27 && themeChoices.Select(c => c.AccessibleName).Distinct().Count() == 27,
-                        "single unified theme page exposes 27 named theme families");
+                    var themePicker = AllControls(content).OfType<Opsis.UI.FlatComboBox>().Single(c => c.Name == "theme-family-selector");
+                    Verify(themePicker.Items.Count == 28 && themePicker.Items.Distinct().Count() == 28 &&
+                        !AllControls(content).Any(c => c.Name == "theme-family-choice"),
+                        "single unified dropdown exposes Follow Windows and all 27 distinct theme families without theme buttons");
+                    var layoutPicker = AllControls(content).OfType<Opsis.UI.FlatComboBox>().Single(c => c.Name == "window-layout-selector");
+                    Verify(layoutPicker.Items.Contains("Atlas") && !layoutPicker.Items.Contains("Split"),
+                        "U95 Atlas remains selectable and redundant Split is absent");
+                    themePicker.SelectedItem = "Windows 98 Retro";
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    Verify(AppSettings.Load().ThemeMode == "gear:Windows 98 Retro:dark" &&
+                        !shell.IsDisposed && !AllControls(content).Any(c => c.Name == "opsis-page-build-error"),
+                        "U95 Windows 98 Retro actual dropdown selection applies without closing the main window");
+                    themePicker = AllControls(content).OfType<Opsis.UI.FlatComboBox>().Single(c => c.Name == "theme-family-selector");
                     Verify(!AllControls(content).Any(c => c.Text.Contains("GearWin palettes", StringComparison.OrdinalIgnoreCase) ||
                         c.Text.Contains("Παλέτες GearWin", StringComparison.Ordinal)), "separate GearWin palette section removed");
-                    var vista = themeChoices.Single(c => c.AccessibleName == "Windows Vista");
-                    typeof(Control).GetMethod("OnClick", binding)!.Invoke(vista, new object[] { EventArgs.Empty });
+                    themePicker.SelectedItem = "Windows Vista";
                     for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
                     Verify(AppSettings.Load().ThemeMode == "gear:Windows Vista:dark" &&
                         ThemeManager.Current.Background.ToArgb() == Color.FromArgb(10,14,20).ToArgb(),
