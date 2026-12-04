@@ -1,0 +1,29 @@
+name: R90 Wallpaper Upgrade Trial
+on:
+  push:
+    branches:
+      - cinematic/r87-video-recovery
+    paths:
+      - src/Widgets/WallpaperUpgradeTrial.cs
+      - src/Widgets/WallpaperWindow.cs
+      - src/UI/MainWindow.WallpaperGallery.cs
+      - tests/WallpaperUpgradeTrialHarness/**
+      - .github/workflows/r90-wallpaper-upgrade-trial.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trial-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
+      - run: node --test tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs tests/WallpaperIdle.test.cjs
