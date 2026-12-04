@@ -22,14 +22,17 @@ public sealed class DeskFlipOverlay : Form
     private float _position, _transitionFrom, _target;
     private long _transitionStarted;
     private bool _closing, _disposedResources;
+    private bool _altSession;
+    private bool _animationRunning;
     private static readonly System.Threading.SemaphoreSlim CaptureGate = new(1, 1);
 
     private sealed record Entry(IntPtr Handle, uint ProcessId, uint ThreadId, string Title, Bitmap? Snapshot);
 
     public DeskFlipOverlay() : this(DeskFlipEngine.Style) { }
 
-    internal DeskFlipOverlay(string style)
+    internal DeskFlipOverlay(string style, bool altSession = false, int direction = 1)
     {
+        _altSession = altSession;
         _style = SystemInformation.HighContrast ? "Compact list" : style;
         AccessibleName = "DeskFlip window switcher";
         var foreground = GetForegroundWindow();
@@ -52,12 +55,17 @@ public sealed class DeskFlipOverlay : Form
             if (thread != 0 && pid != 0) _entries.Add(new Entry(window, pid, thread, GetTitle(window), null));
         }
         int front = _entries.FindIndex(e => e.Handle == foreground);
-        _selection = _entries.Count > 1 && front >= 0 ? (front + 1) % _entries.Count : 0;
+        _selection = InitialSelection(_entries.Count, front, direction);
         _position = _target = _selection;
         _timer.Tick += (_, _) => Animate();
     }
 
     internal bool HasWindows => _entries.Count > 0;
+    internal bool IsAltSession => _altSession;
+    internal static int InitialSelection(int count, int foreground, int direction) =>
+        count <= 1 || foreground < 0 || foreground >= count ? 0 : (foreground + (direction < 0 ? count - 1 : 1)) % count;
+    internal static bool ShouldCommitAlt(bool session, bool altDown, bool admitted, bool foreground) =>
+        session && !altDown && admitted && foreground;
 
     protected override void OnShown(EventArgs e)
     {
@@ -67,6 +75,7 @@ public sealed class DeskFlipOverlay : Form
         if (!DeskFlipEngine.CanOpen()) { Close(); return; }
         Activate();
         Focus();
+        if (_altSession) _timer.Start();
         if (_style != "Compact list" && Opsis.UI.OpsisMotion.Enabled) _ = PopulateSnapshotsAsync();
     }
 
@@ -137,10 +146,12 @@ public sealed class DeskFlipOverlay : Form
             case Keys.Space: SwitchTo(_selection); return true;
             case Keys.Left:
             case Keys.Up:
-            case Keys.Tab | Keys.Shift: MoveSelection(-1); return true;
+            case Keys.Tab | Keys.Shift:
+            case Keys.Tab | Keys.Alt | Keys.Shift: MoveSelection(-1); return true;
             case Keys.Right:
             case Keys.Down:
-            case Keys.Tab: MoveSelection(1); return true;
+            case Keys.Tab:
+            case Keys.Tab | Keys.Alt: MoveSelection(1); return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
@@ -174,7 +185,9 @@ public sealed class DeskFlipOverlay : Form
     private void SelectIndex(int index)
     {
         if (index < 0 || index >= _entries.Count) return;
-        _timer.Stop(); _selection = index; _position = _target = index; Invalidate();
+        _animationRunning = false;
+        if (!_altSession) _timer.Stop();
+        _selection = index; _position = _target = index; Invalidate();
     }
 
     internal void MoveSelection(int direction)
@@ -184,7 +197,8 @@ public sealed class DeskFlipOverlay : Form
         if (_entries.Count < 2) return;
         if (_style != "Flip 3D" || !Opsis.UI.OpsisMotion.Enabled || SystemInformation.HighContrast)
         {
-            _timer.Stop();
+            _animationRunning = false;
+            if (!_altSession) _timer.Stop();
             _selection = Wrap(_selection + direction);
             _position = _target = _selection;
             Invalidate();
@@ -194,6 +208,7 @@ public sealed class DeskFlipOverlay : Form
         _selection = Wrap((int)_target);
         _transitionFrom = _position;
         _transitionStarted = Environment.TickCount64;
+        _animationRunning = true;
         _timer.Start();
     }
 
@@ -202,10 +217,18 @@ public sealed class DeskFlipOverlay : Form
     private void Animate()
     {
         if (!DeskFlipEngine.CanOpen()) { _timer.Stop(); Close(); return; }
+        if (_altSession)
+        {
+            bool foreground = GetForegroundWindow() == Handle;
+            if (!foreground) { Close(); DeskFlipEngine.DisableAltTab(); return; }
+            if (ShouldCommitAlt(true, (GetAsyncKeyState(0x12) & 0x8000) != 0, true, foreground))
+            { SwitchTo(_selection); return; }
+        }
+        if (!_animationRunning) { if (!_altSession) _timer.Stop(); return; }
         var progress = !Opsis.UI.OpsisMotion.Enabled || SystemInformation.HighContrast ? 1f : Math.Clamp((Environment.TickCount64 - _transitionStarted) / 195f, 0, 1);
         var ease = 1 - MathF.Pow(1 - progress, 3);
         _position = _transitionFrom + (_target - _transitionFrom) * ease;
-        if (progress >= 1) { _position = _target = _selection; _timer.Stop(); }
+        if (progress >= 1) { _position = _target = _selection; _animationRunning = false; if (!_altSession) _timer.Stop(); }
         Invalidate();
     }
 
@@ -219,8 +242,8 @@ public sealed class DeskFlipOverlay : Form
         if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsWindowVisible(handle))) return;
         if (IsIconic(handle)) ShowWindow(handle, 9);
         // Restoration can change the target or trigger a session/privacy hold.
-        if (CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsWindowVisible(handle)))
-            SetForegroundWindow(handle);
+        if (CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsWindowVisible(handle)) && !SetForegroundWindow(handle) && _altSession)
+            DeskFlipEngine.DisableAltTab();
     }
 
     internal static bool CanActivateTarget(bool admitted, bool sameWindow, bool visible) => admitted && sameWindow && visible;
@@ -497,6 +520,7 @@ public sealed class DeskFlipOverlay : Form
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowLong(IntPtr handle, int index);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr handle, uint command);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr handle, out WindowRect area);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr handle, int attribute, out int value, int bytes);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr handle);
@@ -512,6 +536,9 @@ public sealed class DeskFlipOverlay : Form
 public static class DeskFlipEngine
 {
     private static DeskFlipOverlay? _overlay;
+    private static HotkeyManager? _altKeys;
+    private static Control? _altOwner;
+    public static bool AltTabEnabled => _altKeys != null;
     private const string ModuleId = "desktop.window-switcher";
     public static bool IsValidStyle(string style) => style is "Flip 3D" or "Thumbnail grid" or "Compact list";
     public static string Style
@@ -543,24 +570,73 @@ public static class DeskFlipEngine
 
     internal static void CloseOverlay() => _overlay?.Close();
 
-    public static void Show()
+    // Session-only opt-in. If either native registration fails, release both.
+    // Never install a keyboard hook or modify Windows shell configuration.
+    internal static bool TryEnableAltTab(Control owner)
+    {
+        if (AltTabEnabled) return true;
+        if (!CanOpen() || owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired) return false;
+        var keys = new HotkeyManager();
+        try
+        {
+            if (!keys.RegisterAltTab(false, () => ShowCore(true, 1)) ||
+                !keys.RegisterAltTab(true, () => ShowCore(true, -1))) return false;
+            _altKeys = keys; _altOwner = owner;
+            owner.Disposed += OnAltOwnerDisposed;
+            AppSettings.SettingsSaved += ReconcileAltTab;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnAltDisplayChanged;
+            return true;
+        }
+        finally { if (!ReferenceEquals(_altKeys, keys)) keys.Dispose(); }
+    }
+
+    private static void OnAltOwnerDisposed(object? sender, EventArgs e) => DisableAltTab();
+    private static void OnAltDisplayChanged(object? sender, EventArgs e) => ReconcileAltTab();
+    internal static void ReconcileAltTab()
+    {
+        var owner = _altOwner;
+        if (owner == null || owner.IsDisposed) return;
+        if (owner.InvokeRequired)
+        {
+            try { owner.BeginInvoke((Action)ReconcileAltTab); } catch (InvalidOperationException) { }
+            return;
+        }
+        if (!CanOpen()) DisableAltTab();
+    }
+
+    internal static void DisableAltTab()
+    {
+        var keys = _altKeys; _altKeys = null;
+        var owner = _altOwner; _altOwner = null;
+        if (owner != null) owner.Disposed -= OnAltOwnerDisposed;
+        AppSettings.SettingsSaved -= ReconcileAltTab;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnAltDisplayChanged;
+        keys?.Dispose();
+        if (_overlay is { IsAltSession: true }) CloseOverlay();
+    }
+
+    public static void Show() => ShowCore(false, 1);
+
+    private static void ShowCore(bool altSession, int direction)
     {
         if (!CanOpen())
         {
             CloseOverlay();
+            if (altSession) DisableAltTab();
             return;
         }
+        if (_overlay is { IsDisposed: false } existing && existing.IsAltSession != altSession) CloseOverlay();
         if (_overlay is { IsDisposed: false } shown)
         {
             shown.Activate();
-            shown.MoveSelection(1);
+            shown.MoveSelection(direction);
             return;
         }
-        var overlay = new DeskFlipOverlay();
-        if (!overlay.HasWindows) { overlay.Dispose(); return; }
+        var overlay = new DeskFlipOverlay(Style, altSession, direction);
+        if (!overlay.HasWindows) { overlay.Dispose(); if (altSession) DisableAltTab(); return; }
         _overlay = overlay;
         overlay.FormClosed += (_, _) => { if (ReferenceEquals(_overlay, overlay)) _overlay = null; };
         try { overlay.Show(); }
-        catch { if (ReferenceEquals(_overlay, overlay)) _overlay = null; overlay.Dispose(); throw; }
+        catch { if (ReferenceEquals(_overlay, overlay)) _overlay = null; overlay.Dispose(); if (altSession) DisableAltTab(); throw; }
     }
 }

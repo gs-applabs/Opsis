@@ -1,7 +1,7 @@
 # Record operator observations only. No installation, elevation, OS changes or
 # execution of the selected binary. Run only after separately authorized tests.
 [CmdletBinding()]
-param([ValidateSet('Original','UI','All')][string]$Scope = 'Original')
+param([ValidateSet('Original','UI','DeskFlip','All')][string]$Scope = 'Original')
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows is required.' }
 Write-Host ('OPSIS physical acceptance recorder (' + $Scope + ', read-only except report).')
@@ -55,8 +55,19 @@ $uiChecks = [ordered]@{
     'UI94-17' = 'Help, History, Find and release/license details function as requested'
     'UI94-18' = 'Family cards show correct app icons and availability'
 }
+$flipChecks = [ordered]@{
+    'G06-01' = 'Ctrl+Alt+F opens DeskFlip, native Alt+Tab unchanged before explicit opt-in'
+    'G06-02' = 'Flip 3D, Thumbnail grid and Compact list render and select correctly'
+    'G06-03' = 'Arrows, Tab, Shift+Tab, Home, End, Enter, Escape, mouse and wheel behave correctly'
+    'G06-04' = 'Alt+Tab and Alt+Shift+Tab registration succeeds and Alt release selects, OR refusal leaves Windows Alt+Tab intact (record notes separately)'
+    'G06-05' = 'Restore Windows Alt+Tab button and app exit release all registered shortcuts'
+    'G06-06' = 'Focus loss and closing target cancel or refuse stale activation'
+    'G06-07' = 'Protected window has no retained thumbnail; presentation and policy hold close overlay'
+    'G06-08' = 'High contrast and reduced motion remain usable; multi-monitor and repeated opening do not leak visible windows'
+}
 if ($Scope -eq 'UI') { $checks = $uiChecks }
-elseif ($Scope -eq 'All') { foreach ($key in $uiChecks.Keys) { $checks.Add($key,$uiChecks[$key]) } }
+elseif ($Scope -eq 'DeskFlip') { $checks = $flipChecks }
+elseif ($Scope -eq 'All') { foreach ($group in @($uiChecks,$flipChecks)) { foreach ($key in $group.Keys) { $checks.Add($key,$group[$key]) } } }
 $observations = [ordered]@{}
 foreach ($key in $checks.Keys) {
     do {

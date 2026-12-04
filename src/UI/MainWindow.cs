@@ -3435,8 +3435,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 flipPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.Style);
                 flipCard.Controls.Add(flipPicker);
                 AddText(flipCard, deskFlipGreek
-                    ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Η συντόμευση Alt+Tab των Windows δεν αλλάζει."
-                    : "Choose the Ctrl+Alt+F appearance. Windows Alt+Tab remains unchanged.");
+                    ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Το Alt+Tab είναι προαιρετικό για την τρέχουσα συνεδρία, μόνο αν τα Windows επιτρέψουν και τις δύο συντομεύσεις."
+                    : "Choose the Ctrl+Alt+F appearance. Alt+Tab is optional for the current session, only when Windows accepts both registrations.");
                 AddButtonGrid(flipCard,
                     (deskFlipGreek ? "Αποθήκευση εμφάνισης" : "Save style", (_, _) =>
                     {
@@ -3454,6 +3454,19 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             : "DeskFlip is unavailable in safe mode, compatibility hold, disabled desktop hotkeys or presentation mode.",
                             "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }));
+
+                AddButtonGrid(flipCard,
+                    (deskFlipGreek ? "Δοκιμή Alt+Tab" : "Try Alt+Tab", (_, _) =>
+                    {
+                        if (MessageBox.Show(this, deskFlipGreek
+                            ? "Προαιρετική δέσμευση Alt+Tab και Alt+Shift+Tab μέχρι την απενεργοποίηση ή την έξοδο. Αν δεν είναι διαθέσιμες, διατηρούνται οι συντομεύσεις Windows. Συνέχεια;"
+                            : "Optional Alt+Tab and Alt+Shift+Tab registration until disabled or exit. If unavailable, Windows shortcuts remain. Continue?",
+                            "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        bool enabled = DeskFlipEngine.TryEnableAltTab(this);
+                        MessageBox.Show(this, enabled ? StudioText("Alt+Tab registered for this session. Release Alt to select.", "Το Alt+Tab ενεργοποιήθηκε για τη συνεδρία. Αφήστε το Alt για επιλογή.")
+                            : StudioText("Registration unavailable. Use Windows Alt+Tab or Ctrl+Alt+F.", "Η δέσμευση δεν είναι διαθέσιμη. Χρησιμοποιήστε το Alt+Tab των Windows ή Ctrl+Alt+F."), "DeskFlip");
+                    }),
+                    (deskFlipGreek ? "Επαναφορά Alt+Tab Windows" : "Restore Windows Alt+Tab", (_, _) => DeskFlipEngine.DisableAltTab()));
 
                 // ---------- P0 Hot Corners ----------
                 var cornersCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el" ? "Hot Corners — Γωνίες οθόνης" : "Hot Corners");

@@ -2139,6 +2139,19 @@ try
         Check(MotionDesk.Widgets.DeskFlipEngine.Style == style, "DeskFlip style roundtrip " + style);
     }
     Check(!MotionDesk.Widgets.DeskFlipEngine.IsValidStyle("unknown"), "unknown DeskFlip style rejected");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.InitialSelection(3,0,1)==1 &&
+        MotionDesk.Widgets.DeskFlipOverlay.InitialSelection(3,0,-1)==2 &&
+        MotionDesk.Widgets.DeskFlipOverlay.InitialSelection(3,2,1)==0 &&
+        MotionDesk.Widgets.DeskFlipOverlay.InitialSelection(0,-1,-1)==0,
+        "G06 U115 forward and reverse initial selection wraps safely");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.ShouldCommitAlt(true,false,true,true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.ShouldCommitAlt(true,true,true,true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.ShouldCommitAlt(false,false,true,true),
+        "G06 U115 only Alt session commits on modifier release");
+    Check(!MotionDesk.Widgets.DeskFlipOverlay.ShouldCommitAlt(true,false,false,true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.ShouldCommitAlt(true,false,true,false) &&
+        !MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled,
+        "G06 U115 privacy and focus refusal; optional Alt Tab off at startup");
 
     var unchangedAppearance = new AppearancePresets.Preset { Name = "Sample" };
     var sameAppearance = new AppearancePresets.Preset { Name = "Different name" };

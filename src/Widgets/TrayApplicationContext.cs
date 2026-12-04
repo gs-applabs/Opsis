@@ -1253,6 +1253,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var keys = _optionalHotkeys;
             _optionalHotkeys = null;
             keys?.Dispose();
+            DeskFlipEngine.DisableAltTab();
             DeskFlipEngine.CloseOverlay();
         }
 
@@ -1278,6 +1279,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Apply(() =>
             {
                 if (!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopHotkeys)) { StopOptionalHotkeys(); return; }
+                DeskFlipEngine.ReconcileAltTab();
                 if (_optionalHotkeys != null) return;
                 var keys = new HotkeyManager();
                 try
