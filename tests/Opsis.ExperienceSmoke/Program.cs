@@ -1286,6 +1286,20 @@ try
         !AutomationService.IsExactProfileName("Work.") &&
         u110Reject("""[{"Profile":"Work:2","TriggerProcess":"game"}]"""),
         "G12 U132 automatic profile target must be exact and safe, no silent name remapping");
+    Check(AutomationService.NormalizeProcessTrigger("my.game.EXE") == "my.game" &&
+        AutomationService.NormalizeProcessTrigger("my.game") == "my.game" &&
+        AutomationService.NormalizeProcessTrigger("Εφαρμογή (2).exe") == "Εφαρμογή (2)" &&
+        AutomationService.NormalizeProcessTrigger("") == "",
+        "G12 U134 process trigger strips only executable suffix and preserves literal dotted names");
+    Check(AutomationService.NormalizeProcessTrigger(".exe") == null &&
+        AutomationService.NormalizeProcessTrigger("..") == null &&
+        AutomationService.NormalizeProcessTrigger("game ") == null &&
+        AutomationService.NormalizeProcessTrigger(@"C:\Games\game.exe") == null &&
+        u110Reject("""[{"Profile":"Gaming","TriggerProcess":".exe","PowerCondition":"AC"}]"""),
+        "G12 U134 malformed process trigger cannot broaden a power rule");
+    Check(RunningProcessCache.IsFresh(2000,1) && !RunningProcessCache.IsFresh(2000,0) &&
+        !RunningProcessCache.IsFresh(2000,-1) && !RunningProcessCache.IsFresh(2000,2001),
+        "G05 G12 U134 process cache uses bounded monotonic sample age");
     Check(u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","Enabled":false,"enabled":true}]""") &&
         u110Reject("[null]") && u110Reject("{}") && u110Reject(new string(' ', 1024 * 1024 + 1)),
         "G12 U110 duplicate fields malformed rows and oversized configuration refused");

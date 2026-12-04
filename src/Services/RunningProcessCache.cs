@@ -14,32 +14,50 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class RunningProcessCache
 {
-    private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(2);
-    private static DateTime _stamp = DateTime.MinValue;
+    private const int TtlMilliseconds = 2000;
+    private static long _stamp = -1;
+    private static bool _valid;
     private static HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private static HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsRunningByName(string processName)
     {
-        Refresh();
-        return _names.Contains(processName);
+        return Refresh() && _names.Contains(processName);
     }
 
     public static bool IsRunningByPath(string fullPath)
     {
-        Refresh();
-        return _paths.Contains(fullPath);
+        return Refresh() && _paths.Contains(fullPath);
     }
 
-    private static void Refresh()
+    internal static bool TryReadNames(out IReadOnlySet<string> names)
     {
-        var now = DateTime.UtcNow;
-        if (_stamp != DateTime.MinValue && now - _stamp < Ttl) return;
+        bool valid = Refresh();
+        names = _names;
+        return valid;
+    }
+
+    internal static bool IsFresh(long now, long stamp) =>
+        stamp >= 0 && now >= stamp && now - stamp < TtlMilliseconds;
+
+    private static bool Refresh()
+    {
+        long now = Environment.TickCount64;
+        if (IsFresh(now, _stamp)) return _valid;
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Process[] all;
-        try { all = Process.GetProcesses(); } catch { return; }
+        try { all = Process.GetProcesses(); }
+        catch
+        {
+            // Do not expose a stale process list after an unsuccessful scan,
+            // or retry for every caller in the same polling interval.
+            _names = names;
+            _paths = paths;
+            _stamp = Environment.TickCount64;
+            return _valid = false;
+        }
         foreach (var p in all)
         {
             try
@@ -53,7 +71,8 @@ public static class RunningProcessCache
         }
         _names = names;
         _paths = paths;
-        _stamp = now;
+        _stamp = Environment.TickCount64;
+        return _valid = true;
     }
 
     private static string? QueryImagePath(int pid)

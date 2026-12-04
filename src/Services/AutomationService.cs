@@ -35,9 +35,9 @@ public sealed class AutomationService : IDisposable
         if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Length > 80 || rule.Name.Any(char.IsControl) ||
             string.IsNullOrWhiteSpace(rule.Profile) || rule.Profile.Length > 60 || rule.Profile != rule.Profile.Trim() ||
             rule.Profile.Any(c => !char.IsLetterOrDigit(c) && c is not (' ' or '_' or '-')) ||
-            rule.TriggerProcess == null || rule.TriggerProcess.Length > 128 ||
+            NormalizeProcessTrigger(rule.TriggerProcess) == null ||
             rule.TriggerProcess.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '_' or '-' or ' ')) ||
-            rule.TriggerProcess is "." or ".." || rule.PowerCondition is not ("Any" or "Battery" or "AC") ||
+            rule.PowerCondition is not ("Any" or "Battery" or "AC") ||
             rule.BatteryBelowPercent is < 0 or > 100 ||
             (string.IsNullOrWhiteSpace(rule.TriggerProcess) && rule.PowerCondition == "Any" && rule.BatteryBelowPercent == 0))
             throw new InvalidDataException("Invalid automation rule; choose a process or power trigger and a local profile name.");
@@ -74,10 +74,22 @@ public sealed class AutomationService : IDisposable
         !string.IsNullOrWhiteSpace(name) && name == name.Trim() && name is not ("." or "..") &&
         !name.EndsWith('.') && !name.Contains('/') && OpsisEcosystemGallery.SafeRelative(name + ".json");
 
+    // Process.ProcessName omits the executable suffix, not every dotted
+    // suffix. Never turn a path, whitespace-only value or ".exe" into a
+    // different (or power-only) trigger.
+    internal static string? NormalizeProcessTrigger(string? name)
+    {
+        if (name == null || name.Length > 128 || name != name.Trim() ||
+            name.Any(c => char.IsControl(c) || Path.GetInvalidFileNameChars().Contains(c))) return null;
+        if (name.Length == 0) return "";
+        string normalized = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
+        return normalized.Length == 0 || normalized.EndsWith('.') || normalized.EndsWith(' ') ? null : normalized;
+    }
+
     internal static bool HasTrigger(AutomationRule rule) => rule.Enabled &&
         rule.PowerCondition is ("Any" or "Battery" or "AC") && rule.BatteryBelowPercent is >= 0 and <= 100 &&
-        rule.TriggerProcess != null && IsExactProfileName(rule.Profile) &&
-        (!string.IsNullOrWhiteSpace(rule.TriggerProcess) || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
+        NormalizeProcessTrigger(rule.TriggerProcess) is string process && IsExactProfileName(rule.Profile) &&
+        (process.Length > 0 || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
     internal static bool HasEnabledRules => _instance is { _configurationValid: true } service && service.Rules.Any(HasTrigger);
@@ -175,6 +187,10 @@ public sealed class AutomationService : IDisposable
 
     public void Save()
     {
+        // The editor holds mutable rule objects. A failed save must not leave
+        // edited, uncommitted actions admitted by the old valid-state flag.
+        _configurationValid = false;
+        _timer.Stop();
         ValidateSavedRules(Rules);
         var json = JsonSerializer.Serialize(Rules, new JsonSerializerOptions { WriteIndented = true });
         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
@@ -204,9 +220,18 @@ public sealed class AutomationService : IDisposable
     private void EvaluateCore()
     {
         _wasRunning.RemoveWhere(rule => !Rules.Contains(rule) || !HasTrigger(rule));
+        var active = Rules.Where(HasTrigger).ToList();
+        IReadOnlySet<string>? processNames = null;
+        if (active.Any(r => r.TriggerProcess.Length != 0))
+        {
+            // An unavailable snapshot is not a process-exit event. Preserve
+            // rising-edge latches and the saved rule order until a valid sample.
+            if (!RunningProcessCache.TryReadNames(out var names)) return;
+            processNames = names;
+        }
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
         AutomationRule? winner = null;
-        foreach (var r in Rules.Where(HasTrigger).ToList())
+        foreach (var r in active)
         {
             bool powerMatches = r.PowerCondition switch
             {
@@ -218,8 +243,9 @@ public sealed class AutomationService : IDisposable
             if (r.BatteryBelowPercent > 0)
                 powerMatches &= power.BatteryLifePercent is >= 0 and <= 1 &&
                     power.BatteryLifePercent * 100 <= Math.Clamp(r.BatteryBelowPercent, 1, 100);
-            bool running = powerMatches && (string.IsNullOrWhiteSpace(r.TriggerProcess) ||
-                RunningProcessCache.IsRunningByName(Path.GetFileNameWithoutExtension(r.TriggerProcess)));
+            string? trigger = NormalizeProcessTrigger(r.TriggerProcess);
+            bool running = powerMatches && trigger != null &&
+                (trigger.Length == 0 || processNames?.Contains(trigger) == true);
             if (!running) { _wasRunning.Remove(r); continue; }
             if (!_wasRunning.Add(r)) continue;
             // One workspace owner per polling cycle: first newly matching
