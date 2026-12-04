@@ -91,6 +91,7 @@ public sealed class AutomationService : IDisposable
             _ = Instance;
         _instance?.Reconcile();
     }
+    internal static bool TimerActiveIfCreated => _instance?._timer.Enabled == true;
     internal static void SuspendIfCreated() => _instance?._timer.Stop();
     internal static void StopForHost() { _hostReady = false; _instance?.Dispose(); _instance = null; }
     private bool Admission => !_disposed && _configurationValid && MayRun(_hostReady, Rules.Any(HasTrigger),

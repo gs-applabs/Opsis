@@ -57,8 +57,11 @@ internal static class RuntimeSessionPolicy
     internal static SessionBackgroundService ReplaceBackground(SessionBackgroundService current, bool allow)
         => allow ? current | SessionBackgroundService.Background : current & ~SessionBackgroundService.Background;
 
+    internal static SessionBackgroundService Normalize(SessionBackgroundService mask) => mask & SessionBackgroundService.All;
+    internal static SessionBackgroundService ReconcileMask(SessionBackgroundService current, SessionBackgroundService desired, SessionBackgroundService retry) =>
+        Normalize((current ^ desired) | retry);
     internal static void SetAllowed(SessionBackgroundService mask)
-        => Volatile.Write(ref _allowed, (int)(mask & SessionBackgroundService.All));
+        => Volatile.Write(ref _allowed, (int)Normalize(mask));
 
     // The only writer is the existing tray UI thread.
     internal static void SetAllowed(SessionBackgroundService service, bool allowed)

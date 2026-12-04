@@ -191,7 +191,8 @@ jobs:
               if ($nativeOnly -and (!$result.nativeHost -or !$result.minimalOwnersAbsent)) { throw 'Native-only mode lacks its host or admitted optional owners' }
             } elseif ($result.allowedMask -ne 4194303) { throw "Full startup did not restore all 22 admission flags: $pass" }
             if (!$reduced -and !$nativeOnly -and ($names.Count -ne 5 -or ($names -join '|') -ne 'Startup Clock|Startup Histogram|Startup Image|Startup Shape|Startup Text')) { throw "Unexpected restored widgets: $($names -join '|')" }
-            if (!$reduced -and !$nativeOnly -and !$result.liveTransitions) { throw 'Actual live session transitions not certified' }
+            if (!$reduced -and !$nativeOnly -and (!$result.liveTransitions -or $result.lifecycleCycles -ne 3 -or $result.pendingSessionReconcile -ne 0)) { throw 'Actual repeated live session owner transitions not certified' }
+            if (!$reduced -and !$nativeOnly) { Write-Host "PASS G07 U125 three actual owner suspension/restoration cycles: pass=$pass" }
             if (($reduced -or $nativeOnly) -and $result.liveTransitions) { throw 'Restricted startup ran full session transitions' }
             if ($result.processId -ne $p.Id) { throw 'Wrong process evidence' }
             $pids += $result.processId

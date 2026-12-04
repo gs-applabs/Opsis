@@ -575,11 +575,21 @@ namespace MotionDesk.Widgets
                     if (!_containersOnly && RuntimeSessionPolicy.Allowed == SessionBackgroundService.All && names.Length > 0)
                     {
                         var custom = SessionBackgroundService.All & ~(SessionBackgroundService.Widgets | SessionBackgroundService.UsageAlerts);
+                        bool dockBefore = _dockRestorer != null;
+                        bool hotkeysBefore = _optionalHotkeys != null;
+                        bool watcherBefore = _taskbarWatcher != null;
+                        bool automationBefore = AutomationService.TimerActiveIfCreated;
+                        bool discordBefore = DiscordPresence.Instance.ActivityDemand;
                         void VerifyRestricted(SessionBackgroundService expected)
                         {
                             if (RuntimeSessionPolicy.Allowed != expected || _alertTimer != null ||
                                 MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames().Length != 0)
                                 throw new InvalidOperationException("Live restricted session did not suspend expected owners.");
+                            if (expected == SessionBackgroundService.None &&
+                                (_dockRestorer != null || _optionalHotkeys != null || _taskbarWatcher != null ||
+                                 AutomationService.TimerActiveIfCreated || DiscordPresence.Instance.ActivityDemand ||
+                                 DeskFlipEngine.AltTabEnabled || DeskFlipEngine.WinTabEnabled))
+                                throw new InvalidOperationException("Live suspension retained an optional owner.");
                         }
                         ApplySessionMask(custom, failOnError: true);
                         VerifyRestricted(custom);
@@ -592,11 +602,30 @@ namespace MotionDesk.Widgets
                             !names.SequenceEqual(MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames()) ||
                             (AppSettings.Peek().UsageAlertsEnabled && _alertTimer?.Enabled != true))
                             throw new InvalidOperationException("Live full session did not restore expected owners.");
+                        for (int repeat = 0; repeat < 2; repeat++)
+                        {
+                            ApplySessionMask(custom, failOnError: true);
+                            VerifyRestricted(custom);
+                            ApplySessionMask(SessionBackgroundService.None, failOnError: true);
+                            VerifyRestricted(SessionBackgroundService.None);
+                            ApplySessionMask(SessionBackgroundService.All, failOnError: true);
+                            if (RuntimeSessionPolicy.Allowed != SessionBackgroundService.All ||
+                                !names.SequenceEqual(MotionDesk.UI.OpsisCustomWidgetWindow.VisibleSavedWidgetNames()) ||
+                                (AppSettings.Peek().UsageAlertsEnabled && _alertTimer?.Enabled != true) ||
+                                (_dockRestorer != null) != dockBefore || (_optionalHotkeys != null) != hotkeysBefore ||
+                                (_taskbarWatcher != null) != watcherBefore ||
+                                AutomationService.TimerActiveIfCreated != automationBefore ||
+                                DiscordPresence.Instance.ActivityDemand != discordBefore ||
+                                _pendingSessionReconcile != SessionBackgroundService.None)
+                                throw new InvalidOperationException("Repeated full session did not restore expected owners.");
+                        }
                         liveTransitions = true;
                     }
                     File.WriteAllText(reportPath, System.Text.Json.JsonSerializer.Serialize(new
                     {
                         names, processId = Environment.ProcessId, liveTransitions,
+                        lifecycleCycles = liveTransitions ? 3 : 0,
+                        pendingSessionReconcile = (int)_pendingSessionReconcile,
                         containersOnly = _containersOnly,
                         nativeHost = _nativeContainers != null && MotionDesk.Containers.ContainerHost.Current == _nativeContainers,
                         allowedMask = (int)RuntimeSessionPolicy.Allowed,
@@ -1038,12 +1067,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         // Never overwrite persistent feature choices or container layout.
         private SessionBackgroundService? _beforeReducedSession;
 
+        // Failed owners must be retried even when the requested mask is unchanged.
+        private SessionBackgroundService _pendingSessionReconcile;
         private void ApplySessionMask(SessionBackgroundService desired, bool failOnError = false)
         {
             if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
-            var changed = RuntimeSessionPolicy.Allowed ^ desired;
+            desired = RuntimeSessionPolicy.Normalize(desired);
+            var changed = RuntimeSessionPolicy.ReconcileMask(RuntimeSessionPolicy.Allowed, desired, _pendingSessionReconcile);
             if (changed == SessionBackgroundService.None) return;
             RuntimeSessionPolicy.SetAllowed(desired);
+            _pendingSessionReconcile = SessionBackgroundService.None;
             var failures = new List<string>();
             void Apply(SessionBackgroundService flag, Action reconcile)
             {
@@ -1052,6 +1085,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 catch (Exception ex)
                 {
                     failures.Add(flag.ToString());
+                    _pendingSessionReconcile |= flag;
                     RotatingLogger.Write("Session preset " + flag + ": " + ex.Message);
                 }
             }

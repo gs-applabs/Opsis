@@ -1788,6 +1788,12 @@ try
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.IndependentWeatherOverlay, SessionBackgroundService.IndependentWeatherOverlay, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AnimatedWallpaper, SessionBackgroundService.IndependentWeatherOverlay, true, false),
         "R109 independent weather overlay admission");
+    Check(RuntimeSessionPolicy.ReconcileMask(SessionBackgroundService.All, SessionBackgroundService.All,
+        SessionBackgroundService.UsageAlerts) == SessionBackgroundService.UsageAlerts &&
+        RuntimeSessionPolicy.ReconcileMask(SessionBackgroundService.None, SessionBackgroundService.All,
+        (SessionBackgroundService)4194304) == SessionBackgroundService.All &&
+        RuntimeSessionPolicy.Normalize((SessionBackgroundService)(-1)) == SessionBackgroundService.All,
+        "G07 U125 same-mask failed owner retry and unknown-bit normalization");
     var desktopMask = SessionBackgroundService.All & ~SessionBackgroundService.Background;
     Check(RuntimeSessionPolicy.ReplaceBackground(desktopMask, true) == SessionBackgroundService.All &&
         RuntimeSessionPolicy.ReplaceBackground(SessionBackgroundService.All, false) == desktopMask &&
