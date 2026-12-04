@@ -79,6 +79,7 @@ namespace MotionDesk.Services
                 if ((File.Exists(path) && PackagePaths.IsLink(path)) ||
                     (File.Exists(path + ".sha256") && PackagePaths.IsLink(path + ".sha256")))
                     throw new IOException("linked-update-destination");
+                ct.ThrowIfCancellationRequested();
                 VerifiedRollbackService.ArchiveCurrentInstallerBeforeUpdate();
                 File.Move(stage, path, overwrite: true);
                 // If interrupted between renames, the mismatching digest fails closed.
@@ -100,11 +101,14 @@ namespace MotionDesk.Services
         {
         if (maxBytes <= 0 || expectedBytes is long declared && (declared <= 0 || declared > maxBytes))
             throw new InvalidDataException("invalid-payload-quota");
+        ct.ThrowIfCancellationRequested();
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
         var total = response.Content.Headers.ContentLength;
         if (!ValidPayloadLength(total, maxBytes, expectedBytes))
             throw new InvalidDataException("invalid-payload-length");
+        // Treat every known length as a hard streaming ceiling, not just an EOF check.
+        long ceiling = expectedBytes ?? total ?? maxBytes;
         using var sha = SHA256.Create();
         long read = 0;
         await using (var source = await response.Content.ReadAsStreamAsync(ct))
@@ -114,14 +118,15 @@ namespace MotionDesk.Services
             int n;
             while ((n = await source.ReadAsync(buffer, ct)) > 0)
             {
+                if (n > ceiling - read) throw new InvalidDataException("too-large");
                 read += n;
-                if (read > maxBytes) throw new InvalidDataException("too-large");
                 await target.WriteAsync(buffer.AsMemory(0, n), ct);
                 sha.TransformBlock(buffer, 0, n, null, 0);
                 long? progressLength = expectedBytes ?? total;
                 if (progressLength is long length && length > 0)
                     progress?.Report(Math.Min(1.0, read / (double)length));
             }
+            ct.ThrowIfCancellationRequested();
             sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             target.Flush(flushToDisk: true);
         }
@@ -131,6 +136,7 @@ namespace MotionDesk.Services
             throw new InvalidDataException("hash-or-length-mismatch");
         ct.ThrowIfCancellationRequested();
         using (OpenVerified(stage, expected)) { } // verify persisted bytes, not just network buffers
+        ct.ThrowIfCancellationRequested();
 
             return actual;
         }

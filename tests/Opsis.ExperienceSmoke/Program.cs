@@ -785,6 +785,45 @@ try
         Check(FamilyInstallerService.Parse(installFamilyFixture, duplicateMetadata) == null,
             "G04 U101 case-variant duplicate family asset identity refused");
     }
+    // Exercise the real transfer owner against deterministic in-memory HTTP responses.
+    byte[] u109Payload = [1, 2, 3, 4];
+    string u109Hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(u109Payload)).ToLowerInvariant();
+    foreach (var scenario in new[] { (Header: (long?)4, Expected: (long?)4, Valid: true),
+        (Header: (long?)2, Expected: (long?)2, Valid: false),
+        (Header: (long?)2, Expected: (long?)null, Valid: false),
+        (Header: (long?)null, Expected: (long?)2, Valid: false),
+        (Header: (long?)null, Expected: (long?)null, Valid: true) })
+    {
+        string stage = Path.Combine(folder, "u109-" + Guid.NewGuid().ToString("N") + ".part");
+        using var content = new System.Net.Http.StreamContent(new MemoryStream(u109Payload));
+        // Explicit null suppresses automatic length calculation by StreamContent.
+        content.Headers.ContentLength = scenario.Header;
+        using var handler = new U109ResponseHandler(content);
+        using var client = new System.Net.Http.HttpClient(handler);
+        bool admitted = false;
+        try
+        {
+            admitted = UpdateInstallerService.DownloadVerifiedPayloadAsync(client, "https://example.invalid/fixture", stage,
+                u109Hash, 4096, null, CancellationToken.None, scenario.Expected).GetAwaiter().GetResult() == u109Hash;
+        }
+        catch (InvalidDataException) { }
+        Check(admitted == scenario.Valid && (scenario.Valid ? File.ReadAllBytes(stage).SequenceEqual(u109Payload) :
+            !File.Exists(stage) || new FileInfo(stage).Length <= (scenario.Expected ?? scenario.Header ?? 4096)),
+            "G04 G14 U109 actual stream ceiling header=" + scenario.Header + " expected=" + scenario.Expected);
+    }
+    using (var cancelled = new CancellationTokenSource())
+    using (var content = new System.Net.Http.ByteArrayContent(u109Payload))
+    using (var handler = new U109ResponseHandler(content))
+    using (var client = new System.Net.Http.HttpClient(handler))
+    {
+        string stage = Path.Combine(folder, "u109-cancelled.part");
+        cancelled.Cancel();
+        bool refused = false;
+        try { UpdateInstallerService.DownloadVerifiedPayloadAsync(client, "https://example.invalid/fixture", stage,
+            u109Hash, 4096, null, cancelled.Token).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { refused = true; }
+        Check(refused && handler.Calls == 0 && !File.Exists(stage), "G14 U109 cancelled transfer never requests or creates payload");
+    }
     // Real locked-file verification; launch delegates are inert test sentinels.
     string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
     File.WriteAllText(reviewFile, "Unsigned review fixture");
@@ -3998,4 +4037,15 @@ try
 finally
 {
     try { Directory.Delete(folder, true); } catch { }
+}
+
+// Test-only HTTP transport; never opens a network connection.
+sealed class U109ResponseHandler(System.Net.Http.HttpContent content) : System.Net.Http.HttpMessageHandler
+{
+    public int Calls { get; private set; }
+    protected override System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls++;
+        return System.Threading.Tasks.Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content });
+    }
 }
