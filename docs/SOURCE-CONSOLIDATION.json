@@ -6444,4 +6444,27 @@
     ],
     "estimate": "42.64/52 (82% rounded) retained pending new evidence; target 100%."
   }
+,
+  "u102": {
+    "date": "2026-12-04",
+    "base": "b2cb230d60aa1b61e09056d7eda124c0c294908a",
+    "session": "2 of maximum 8; target 100%, last U108",
+    "priorCI": {
+      "run": 47293230108,
+      "jobs": [
+        144906417123,
+        144906417542
+      ],
+      "result": "Both jobs completed all build, shell, experience, UI, native, weather, recovery and WebView steps successfully by step conclusion; aggregate failed. Exact independent outcomes not verified because job-log retrieval failed."
+    },
+    "changes": [
+      "G02/G13 secondary adapter preserves authored button borders/hover and leaves editable combo native; shared custom controls untouched. Default actions use common painter and high-contrast system colors.",
+      "G02/G13 coalesce queued layout changes to latest selection including reverting to current skin before dispatch, retaining Split-to-Atlas compatibility.",
+      "G03/G09 taskbar preview revalidates on existing settings/display events, unregisters both events on close/dispose, clears current reference safely.",
+      "G03/G06 DeskFlip closes on revoked admission at key and selection paths, no new hook or timer.",
+      "Existing UI smoke now checks authored swatch styling and editable combo in four theme passes, and both locales for previously untested Personalization SaveCurrentTheme caption."
+    ],
+    "remaining": "Physical theme crash reproduction, full secondary layout consistency, optional Alt+Tab release behavior, native shell parity, original UHD and installer acceptance remain open. No shared OpsisUI binary change, no release, no new artwork.",
+    "estimate": "42.64/52 (82% rounded) until exact evidence and scoped regrade; target 100%."
+  }
 }

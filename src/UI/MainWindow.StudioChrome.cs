@@ -47,13 +47,23 @@ public sealed partial class MainWindow
         UpdateAnimationTimers();
     }
 
+    private WindowSkin? _queuedWindowSkin;
+    private bool _windowSkinQueued;
+
     internal void SetWindowSkin(WindowSkin skin)
     {
         if (skin == WindowSkin.Split) skin = WindowSkin.Atlas; // migrate old selections without deleting the serialized name
-        if (skin == _windowSkin || IsDisposed || Disposing || !IsHandleCreated) return;
-        BeginInvoke(() =>
+        if (IsDisposed || Disposing || !IsHandleCreated) return;
+        _queuedWindowSkin = skin;
+        if (_windowSkinQueued) return;
+        _windowSkinQueued = true;
+        try { BeginInvoke(() =>
         {
-            if (IsDisposed || skin == _windowSkin) return;
+            _windowSkinQueued = false;
+            var requested = _queuedWindowSkin;
+            _queuedWindowSkin = null;
+            if (IsDisposed || Disposing || requested == null || requested.Value == _windowSkin) return;
+            skin = requested.Value;
             var settings = AppSettings.Load();
             settings.MainWindowSkin = skin.ToString();
             settings.WindowSkinRevision = 1;
@@ -88,7 +98,12 @@ public sealed partial class MainWindow
                 }
                 finally { ResumeLayout(true); }
             });
-        });
+        }); }
+        catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated)
+        {
+            _windowSkinQueued = false;
+            _queuedWindowSkin = null;
+        }
     }
 
     private void BuildStudioChrome()

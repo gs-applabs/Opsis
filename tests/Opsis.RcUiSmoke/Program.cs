@@ -67,7 +67,13 @@ internal static class Program
                 using var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText };
                 using var authored = new Label { BackColor = Color.Navy, ForeColor = Color.Gold, Text = "Authored colour" };
                 combo.Items.AddRange(new object[] { "One", "Two" }); combo.SelectedIndex = 0;
+                using var swatch = new Button { Text = "Swatch", BackColor = Color.Navy, ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false };
+                swatch.FlatAppearance.BorderColor = Color.Gold;
+                swatch.FlatAppearance.MouseOverBackColor = Color.Purple;
+                using var editable = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Text = "typed value" };
                 dialog.Controls.Add(button); dialog.Controls.Add(combo); dialog.Controls.Add(authored);
+                dialog.Controls.Add(swatch); dialog.Controls.Add(editable);
                 foreach (string mode in new[] { "Dark", "Light", "Dark", "Light" })
                 {
                     ThemeManager.SetMode(mode);
@@ -83,6 +89,11 @@ internal static class Program
                         "Secondary dropdown selection and text contrast: " + mode);
                     Verify(authored.BackColor == Color.Navy && authored.ForeColor == Color.Gold,
                         "Secondary adapter preserves authored colours: " + mode);
+                    Verify(swatch.BackColor == Color.Navy && swatch.FlatAppearance.BorderColor == Color.Gold &&
+                        swatch.FlatAppearance.MouseOverBackColor == Color.Purple,
+                        "U102 secondary adapter preserves authored button border and hover: " + mode);
+                    Verify(editable.DrawMode == DrawMode.Normal && editable.Text == "typed value",
+                        "U102 editable combo retains native editing and entered text: " + mode);
                 }
                 button.BackColor = Color.Purple;
                 ThemeManager.SetMode("Dark");
@@ -253,6 +264,13 @@ internal static class Program
                     var lockNow = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widgets-lock-now");
                     Verify(CaptionFits(unlock) && CaptionFits(lockNow),
                         "G02 U88 physical Widgets review captions fit: " + locale);
+                    themeFixture.NavigateTo("Personalization");
+                    Application.DoEvents();
+                    var appearanceTab = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "personalization-tab-appearance");
+                    appearanceTab.PerformClick();
+                    Application.DoEvents();
+                    var saveTheme = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "personalization-save-current-theme");
+                    Verify(CaptionFits(saveTheme), "U102 Personalization save current theme caption fits: " + locale);
                     themeFixture.Close();
                 }
             }

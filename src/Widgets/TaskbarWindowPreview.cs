@@ -99,10 +99,37 @@ internal sealed class TaskbarWindowPreview : Form
                 WinApi.BringToFront(_source);
         };
         Controls.Add(activate);
-        Shown += (_, _) => Attach();
+        Shown += (_, _) =>
+        {
+            AppSettings.SettingsSaved += OnAdmissionChanged;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            Attach();
+        };
         Resize += (_, _) => UpdateThumbnail();
-        FormClosed += (_, _) => { Release(); if (ReferenceEquals(_current, this)) _current = null; };
-        Disposed += (_, _) => Release();
+        FormClosed += (_, _) => CleanupPreview();
+        Disposed += (_, _) => CleanupPreview();
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e) => OnAdmissionChanged();
+
+    private void OnAdmissionChanged()
+    {
+        if (IsDisposed || Disposing || !IsHandleCreated) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke((Action)OnAdmissionChanged); }
+            catch (InvalidOperationException) { }
+            return;
+        }
+        if (!SourceStillAdmitted) Close();
+    }
+
+    private void CleanupPreview()
+    {
+        AppSettings.SettingsSaved -= OnAdmissionChanged;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        Release();
+        if (ReferenceEquals(_current, this)) _current = null;
     }
 
     private void Attach()

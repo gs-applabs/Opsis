@@ -127,6 +127,7 @@ public sealed class DeskFlipOverlay : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (!DeskFlipEngine.CanOpen()) { Close(); return true; }
         switch (keyData)
         {
             case Keys.Escape: Close(); return true;
@@ -178,6 +179,8 @@ public sealed class DeskFlipOverlay : Form
 
     internal void MoveSelection(int direction)
     {
+        if (_closing || IsDisposed || Disposing) return;
+        if (!DeskFlipEngine.CanOpen()) { Close(); return; }
         if (_entries.Count < 2) return;
         if (_style != "Flip 3D" || !Opsis.UI.OpsisMotion.Enabled || SystemInformation.HighContrast)
         {

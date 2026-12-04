@@ -128,22 +128,40 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         switch (c)
         {
             case Button b:
-                b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
-                if (b.GetType() == typeof(Button) && state.Back && !SystemInformation.HighContrast)
+                // An authored swatch, image action or derived control owns its own
+                // border and interaction feedback; do not silently replace those.
+                bool standard = b.GetType() == typeof(Button) && state.Back && state.Fore &&
+                    b.Image == null && b.ImageList == null;
+                if (standard && !SystemInformation.HighContrast)
+                {
+                    b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
                     b.FlatAppearance.BorderSize = Math.Max(1, b.FlatAppearance.BorderSize);
-                b.FlatAppearance.BorderColor = t.Border; b.FlatAppearance.MouseOverBackColor = t.SurfaceHover; b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
-                ApplyBack(b, state, t.Surface);
-                ApplyFore(b, state, Services.TextContrast.Readable(t.Text, b.BackColor));
+                    b.FlatAppearance.BorderColor = t.Border;
+                    b.FlatAppearance.MouseOverBackColor = t.SurfaceHover;
+                    b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
+                }
+                if (standard)
+                {
+                    ApplyBack(b, state, SystemInformation.HighContrast ? SystemColors.Control : t.Surface);
+                    ApplyFore(b, state, SystemInformation.HighContrast ? SystemColors.ControlText :
+                        Services.TextContrast.Readable(t.Text, b.BackColor));
+                }
                 // Reuse the main action painter on ordinary text actions only.
                 // Keep native semantics, custom swatches, image buttons and authored colours.
                 b.Paint -= PaintStandardAction;
-                if (b.GetType() == typeof(Button) && state.Back && state.Fore &&
-                    b.Image == null && b.ImageList == null && !string.IsNullOrWhiteSpace(b.Text))
+                if (standard && !string.IsNullOrWhiteSpace(b.Text))
                     b.Paint += PaintStandardAction;
                 break;
             case ComboBox cb:
-                cb.FlatStyle = FlatStyle.Flat; ApplyBack(cb, state, t.Surface); ApplyFore(cb, state, Services.TextContrast.Readable(t.Text, cb.BackColor));
-                if (cb.DropDownStyle != ComboBoxStyle.Simple && cb.DrawMode == DrawMode.Normal)
+                if (state.Back && state.Fore && cb.GetType() == typeof(ComboBox))
+                {
+                    if (!SystemInformation.HighContrast) cb.FlatStyle = FlatStyle.Flat;
+                    ApplyBack(cb, state, SystemInformation.HighContrast ? SystemColors.Window : t.Surface);
+                    ApplyFore(cb, state, SystemInformation.HighContrast ? SystemColors.WindowText :
+                        Services.TextContrast.Readable(t.Text, cb.BackColor));
+                }
+                if (state.Back && state.Fore && cb.GetType() == typeof(ComboBox) &&
+                    cb.DropDownStyle == ComboBoxStyle.DropDownList && cb.DrawMode == DrawMode.Normal)
                 {
                     // the native selection box and list ignore BackColor: owner-draw them in the token colours
                     cb.DrawMode = DrawMode.OwnerDrawFixed;
@@ -152,8 +170,8 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                         var box = (ComboBox)s!; var tk = new OpsisUiTokens();
                         bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
                         bool disabled = !box.Enabled || (e.State & DrawItemState.Disabled) != 0;
-                        Color background = sel ? tk.SurfaceHover : tk.Surface;
-                        Color foreground = Services.TextContrast.Readable(disabled ? tk.TextMuted : tk.Text, background);
+                        Color background = sel ? tk.SurfaceHover : box.BackColor;
+                        Color foreground = Services.TextContrast.Readable(disabled ? tk.TextMuted : box.ForeColor, background);
                         if (SystemInformation.HighContrast)
                         {
                             background = sel ? SystemColors.Highlight : SystemColors.Window;
