@@ -18,6 +18,13 @@ internal static class WallpaperUpgradeDesktopProbe
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern IntPtr FindWindow(string? className, string? windowName);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint="SystemParametersInfoW", SetLastError=true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool GetMotionPreference(uint action, uint param, out int value, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint="SystemParametersInfoW", SetLastError=true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetMotionPreference(uint action, uint param, IntPtr value, uint flags);
+
     internal static int Run(string fixtureFolder, string reportPath)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
@@ -42,6 +49,9 @@ internal static class WallpaperUpgradeDesktopProbe
         bool actualComRestorationVerified = false;
         string[] attachTail = [];
         bool progmanPresent = false;
+        int? originalUiEffects = null, originalClientAnimation = null;
+        bool motionPreferencesRestored = false;
+        bool motionPrepared = false;
         WallpaperHostEngine? host = null;
         bool startupBefore = StartupManager.IsStartupEnabled();
         int result = 1;
@@ -125,6 +135,17 @@ internal static class WallpaperUpgradeDesktopProbe
         {
             Directory.CreateDirectory(data);
             Require(string.Equals(Path.GetFullPath(AppPaths.AppDataFolder),data,StringComparison.OrdinalIgnoreCase),"isolated appdata");
+            // The disposable hosted VM defaults to reduced motion. Enable motion only
+            // for this explicit CI scenario; do not bypass the production motion policy.
+            Require(GetMotionPreference(0x103e,0,out int uiEffects,0),"read VM UI effects");
+            Require(GetMotionPreference(0x1042,0,out int clientAnimation,0),"read VM client animations");
+            originalUiEffects=uiEffects; originalClientAnimation=clientAnimation;
+            Require(!SystemInformation.HighContrast,"VM is not in high contrast");
+            if (uiEffects==0) Require(SetMotionPreference(0x103f,0,new IntPtr(1),2),"enable VM UI effects for test");
+            if (clientAnimation==0) Require(SetMotionPreference(0x1043,0,new IntPtr(1),2),"enable VM client animations for test");
+            var app=AppSettings.Load(); app.Glass.ReducedEffects=false; app.Save();
+            Require(SystemInformation.UIEffectsEnabled,"VM UI effects enabled");
+            motionPrepared=true;
             SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             string original=Path.Combine(fixture,"original.webm"), candidate=Path.Combine(fixture,"candidate.webm");
             string bad=Path.Combine(fixture,"invalid.webm");
@@ -173,10 +194,15 @@ internal static class WallpaperUpgradeDesktopProbe
             catch(Exception ex) { checks.Add("Diagnostic log unavailable: " + ex.Message); }
             try { host?.Disable(); } catch(Exception ex) { checks.Add("FAIL cleanup " + ex.Message);result=1; }
             if (!startupBefore) StartupManager.SetStartup(false);
+            bool restored=true;
+            if (originalUiEffects is int ui) restored &= SetMotionPreference(0x103f,0,new IntPtr(ui==0?0:1),2);
+            if (originalClientAnimation is int anim) restored &= SetMotionPreference(0x1043,0,new IntPtr(anim==0?0:1),2);
+            motionPreferencesRestored=restored;
+            if (!restored) { checks.Add("FAIL restore VM motion preferences"); result=1; }
             using var stream=new FileStream(reportPath,FileMode.CreateNew);
             JsonSerializer.Serialize(stream,new { schema=1,passed=result==0,runtime=Environment.Version.ToString(),
                 os=Environment.OSVersion.VersionString,actualHost=true,actualComBridge=actualComRestorationVerified,bridgeIsTestDouble=false,
-                progmanPresent, lastPlayback, attachTail,
+                progmanPresent, lastPlayback, attachTail, originalUiEffects, originalClientAnimation, motionPrepared, motionPreferencesRestored,
                 scope="disposable Windows VM with synthetic fixtures; not physical GPU or general Windows certification",
                 checks },new JsonSerializerOptions{WriteIndented=true});
         }
