@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const create = require('../src/Widgets/wallpaper/video-recovery.js');
 const flush = async () => { for(let i=0;i<24;i++) await Promise.resolve(); };
 function fixture() {
-    let permitted = true, uri = 'file:///a.webm', next = 'file:///b.webm', reads = 0, advances = 0, shows = 0, fallbacks = 0;
+    let permitted = true, uri = 'file:///a.webm', next = 'file:///b.webm', reads = 0, advances = 0, shows = 0, fallbacks = 0; const failedUris = [];
     let clock = 0, id = 0; const pending = new Map();
     const timers = {setTimeout(fn,ms){pending.set(++id,{fn,at:clock+ms});return id;},clearTimeout(i){pending.delete(i);}};
     async function tick(ms) {
@@ -23,8 +23,8 @@ function fixture() {
         v.classList={add:k=>v.classes.add(k),remove:k=>v.classes.delete(k)};return v;
     }
     const layers=[layer(),layer()];let getCurrent=()=>uri, getNext=()=>next;
-    const c=create({layers,allowed:()=>permitted,getCurrent:()=>{reads++;return getCurrent();},getNext:()=>{advances++;return getNext();},show:()=>shows++,fallback:()=>fallbacks++,timers});
-    return {c,layers,pending,tick,allow:v=>permitted=v,uri:v=>uri=v,next:v=>next=v,currentFn:f=>getCurrent=f,nextFn:f=>getNext=f,counts:()=>({reads,advances,shows,fallbacks})};
+    const c=create({layers,allowed:()=>permitted,getCurrent:()=>{reads++;return getCurrent();},getNext:()=>{advances++;return getNext();},show:()=>shows++,fallback:uri=>{fallbacks++;failedUris.push(uri);},timers});
+    return {c,layers,pending,tick,failedUris,allow:v=>permitted=v,uri:v=>uri=v,next:v=>next=v,currentFn:f=>getCurrent=f,nextFn:f=>getNext=f,counts:()=>({reads,advances,shows,fallbacks})};
 }
 test('same URI refresh retains playback clock and does not reload',async()=>{const f=fixture();assert.equal(await f.c.refresh(),true);const v=f.layers[0];v.currentTime=5;const n=v.loads;assert.equal(await f.c.refresh(),true);assert.equal(v.loads,n);assert.equal(v.currentTime,5);assert.equal(f.pending.size,0);});
 test('successful crossfade releases outgoing after one timer',async()=>{const f=fixture();await f.c.refresh();const p=f.c.advance();await flush();assert.equal(f.c.state().active,1);assert.equal(f.layers[0].paused,false);await f.tick(700);assert.equal(await p,true);assert.equal(f.layers[0].src,null);assert.equal(f.pending.size,0);});
@@ -39,3 +39,5 @@ test('active media error latches fallback; manual next recovers',async()=>{const
 test('ended single pinned video restarts without crossfade',async()=>{const f=fixture();await f.c.refresh();f.next('file:///a.webm');const v=f.layers[0];v.currentTime=30;v.ended=true;v.emit('ended');await flush();assert.equal(v.currentTime,0);assert.equal(f.counts().advances,1);assert.equal(f.c.state().active,0);});
 test('failed play times out and releases source',async()=>{const f=fixture();const v=f.layers[0];const original=v.play;v.play=()=>new Promise(()=>{});const p=f.c.refresh();await flush();await f.tick(5000);assert.equal(await p,false);assert.equal(v.src,null);assert.equal(f.pending.size,0);v.play=original;});
 test('refresh during transition retains one trailing selection read',async()=>{const f=fixture();await f.c.refresh();const p=f.c.advance();await flush();f.uri('file:///b.webm');assert.equal(await f.c.refresh(),false);assert.equal(await f.c.refresh(),false);assert.equal(f.counts().reads,1);await f.tick(700);assert.equal(await p,true);await flush();assert.equal(f.counts().reads,2);assert.equal(f.c.state().current,'file:///b.webm');assert.equal(f.pending.size,0);});
+
+test('trial fallback reports exact failing media once',async()=>{const f=fixture();f.layers[0].mode='error';assert.equal(await f.c.refresh(),false);assert.deepEqual(f.failedUris,['file:///a.webm']);assert.equal(await f.c.refresh(),false);assert.deepEqual(f.failedUris,['file:///a.webm']);assert.equal(await f.c.automaticAdvance(),false);assert.equal(f.counts().advances,0);});
