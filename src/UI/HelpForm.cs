@@ -253,6 +253,7 @@ internal sealed class HelpForm : OpsisWindow
         root.Controls.Add(_contextHint, 0, 1);
         root.Controls.Add(_tabs, 0, 2);
         Controls.Add(root);
+        MainWindow.StyleStudioInputs(root);
         _tabs.SelectedIndex = (int)section;
         LoadActivePage();
         Recolour();
@@ -342,7 +343,10 @@ internal sealed class HelpForm : OpsisWindow
         if (license.Length == 0) license = LocalizationManager.T("About.LicenseSummary");
         var notices = Read("THIRD_PARTY_NOTICES.md");
         var credits = LocalizationManager.T("About.LandmarkCredits");
-        return string.Join("\n\n", new[] { license, notices, credits }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var inspiration = MainWindow.StudioText(
+            "DESIGN REFERENCES\nGearWin / OpsisUI: common interface conventions. Fences-style desktop grouping: a functional design reference. Rainmeter: declarative widget interoperability. References do not imply affiliation, bundled third-party code or required external applications.",
+            "ΣΧΕΔΙΑΣΤΙΚΕΣ ΑΝΑΦΟΡΕΣ\nGearWin / OpsisUI: κοινή αισθητική διεπαφής. Ομαδοποίηση επιφάνειας τύπου Fences: λειτουργική αναφορά. Rainmeter: διαλειτουργικότητα δηλωτικών widgets. Οι αναφορές δεν συνεπάγονται συνεργασία, ενσωμάτωση ξένου κώδικα ή υποχρεωτική εγκατάσταση άλλων εφαρμογών.");
+        return string.Join("\n\n", new[] { license, notices, credits, inspiration }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
     private void LoadActivePage()

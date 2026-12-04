@@ -141,30 +141,38 @@ public sealed partial class MainWindow
                 page.BackColor = UiTheme.PageBackground;
                 page.ForeColor = UiTheme.TextPrimary;
                 break;
-            case TabControl tabs when tabs.DrawMode == TabDrawMode.Normal:
-                tabs.Font = UiTheme.FontBody;
-                tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
-                tabs.Padding = new Point(12, 6);
-                tabs.DrawItem += (_, e) =>
-                {
-                    if (e.Index < 0 || e.Index >= tabs.TabPages.Count) return;
-                    var palette = (tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
-                    bool current = e.Index == tabs.SelectedIndex;
-                    var at = tabs.GetTabRect(e.Index);
-                    using var brush = new SolidBrush(current ? palette.Hover : palette.Navigation);
-                    e.Graphics.FillRectangle(brush, at);
-                    TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, UiTheme.FontBody, Rectangle.Inflate(at, -4, 0),
-                        current ? palette.Text : palette.Secondary,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                    if (current)
-                    {
-                        using var pen = new Pen(palette.Accent, 2);
-                        e.Graphics.DrawLine(pen, at.Left + 5, at.Bottom - 2, at.Right - 5, at.Bottom - 2);
-                    }
-                    e.DrawFocusRectangle();
-                };
+            case TabControl tabs:
+                StyleStudioTabs(tabs);
                 break;
         }
         foreach (Control child in root.Controls) StyleStudioInputs(child);
     }
+
+    // Shared tab layout for the main window and native secondary dialogs.
+    internal static void StyleStudioTabs(TabControl tabs)
+    {
+        if (tabs.DrawMode != TabDrawMode.Normal || SystemInformation.HighContrast) return;
+        tabs.Font = UiTheme.FontBody;
+        tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabs.Padding = new Point(12, 6);
+        tabs.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || e.Index >= tabs.TabPages.Count) return;
+            var palette = (tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
+            bool current = e.Index == tabs.SelectedIndex;
+            var at = tabs.GetTabRect(e.Index);
+            using var brush = new SolidBrush(current ? palette.Hover : palette.Navigation);
+            e.Graphics.FillRectangle(brush, at);
+            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, UiTheme.FontBody, Rectangle.Inflate(at, -4, 0),
+                current ? palette.Text : palette.Secondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (current)
+            {
+                using var pen = new Pen(palette.Accent, 2);
+                e.Graphics.DrawLine(pen, at.Left + 5, at.Bottom - 2, at.Right - 5, at.Bottom - 2);
+            }
+            e.DrawFocusRectangle();
+        };
+    }
+
 }

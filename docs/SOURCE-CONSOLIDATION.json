@@ -5934,7 +5934,8 @@
         "priority": "P0",
         "description": "Theme selection crash on actual PC; defer selection and handle failure; reproduce all themes, including Windows 98 Retro.",
         "status": "source-change",
-        "certified": false
+        "certified": false,
+        "evidence": "U95 first commit both Windows VM tests apply Windows 98 Retro without closing main window; physical popup and original user crash reproduction remain open."
       },
       {
         "id": "UI94-02",
@@ -5969,7 +5970,8 @@
         "priority": "P1",
         "description": "Theme preview buttons in one responsive row.",
         "status": "source-change",
-        "certified": false
+        "certified": false,
+        "evidence": "U95 first commit both VM jobs pass Greek/English equal baseline and individual-width caption regression. Physical review pending."
       },
       {
         "id": "UI94-07",
@@ -6056,7 +6058,7 @@
         "description": "OPSIS Family current apps/icons and visual refresh; verify release availability and avoid fictional installers.",
         "status": "partial-source",
         "certified": false,
-        "evidence": "Added both verified public literature repositories to shared catalog as development/beta, no invented installer or download action. Actual icon paths identified but binary transfer unsupported; use existing fallback until recovered. No latest release returned by GitHub API."
+        "evidence": "Added both verified public literature repositories to shared catalog as development/beta, no invented installer or download action. Actual icon paths identified but binary transfer unsupported; use existing fallback until recovered. No latest release returned by GitHub API. U95: recovered and staged exact original ICO blobs for all three missing family icons; existing Media Suite icon matches current master. Source provenance in suite/icons/SOURCES.json. Windows decode pending."
       }
     ],
     "statistics": {
@@ -6220,6 +6222,19 @@
       "Preserve release block, add-on priority and ON HOLD scope."
     ],
     "certified_items": 0,
-    "remaining": "Actual U95 CI, physical popup use, secondary-window structure, branding, visualizer, family icons, wallpaper resolution and 1.4.6 installer pending."
+    "remaining": "Actual U95 CI, physical popup use, secondary-window structure, branding, visualizer, family icons, wallpaper resolution and 1.4.6 installer pending.",
+    "first_ci": {
+      "commit": "ea80db536b960ad5120efb78fcc8848cc3887456",
+      "run": 47286321387,
+      "windows2022": 144883765637,
+      "windows2025": 144883765085,
+      "result": "success both jobs",
+      "scope": "859 experience assertions per job, exact Greek and English preview baseline/caption resize, Windows 98 Retro selection, Vista dark/light and Split exclusion; physical click not certified."
+    },
+    "followup": [
+      "Exact original HELLENIKA, World Literature and Chronikologio ICO Git blobs imported; Media Suite existing blob matches master source.",
+      "Shared native tab styling reused from MainWindow, Help inputs aligned and provenance text added, music action buttons switched to existing Opsis.UI.FlatButton, family cards adjusted.",
+      "Added source/published WebP pixel dimensions and icon blob verification in existing Windows audit. Actual dimension/provenance report pending; no invented 4K or new Rome production."
+    ]
   }
 }

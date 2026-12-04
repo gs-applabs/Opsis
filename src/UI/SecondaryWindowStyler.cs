@@ -129,6 +129,8 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         {
             case Button b:
                 b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
+                if (b.GetType() == typeof(Button) && state.Back && !SystemInformation.HighContrast)
+                    b.FlatAppearance.BorderSize = Math.Max(1, b.FlatAppearance.BorderSize);
                 b.FlatAppearance.BorderColor = t.Border; b.FlatAppearance.MouseOverBackColor = t.SurfaceHover; b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
                 ApplyBack(b, state, t.Surface);
                 ApplyFore(b, state, Services.TextContrast.Readable(t.Text, b.BackColor));
@@ -158,6 +160,16 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                             ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, foreground, background);
                     };
                 }
+                break;
+            case TabControl tabs:
+                MainWindow.StyleStudioTabs(tabs);
+                ApplyBack(tabs, state, t.Background);
+                ApplyFore(tabs, state, t.Text);
+                break;
+            case TabPage page:
+                page.UseVisualStyleBackColor = false;
+                ApplyBack(page, state, t.Background);
+                ApplyFore(page, state, t.Text);
                 break;
             case TextBoxBase or ListBox or ListView or TreeView or NumericUpDown or DataGridView:
                 ApplyBack(c, state, t.Surface); ApplyFore(c, state, Services.TextContrast.Readable(t.Text, c.BackColor));

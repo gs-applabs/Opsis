@@ -51,7 +51,8 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
 
         Add(new Label
         {
-            Text = L("Μουσικό visualizer", "Music visualizer"),
+            Text = L("Οπτικοποίηση ήχου", "Audio visualization"),
+            Font = MotionDesk.UI.UiTheme.FontHeading,
             AutoSize = true,
             Margin = new Padding(3, 0, 3, 9)
         });
@@ -81,6 +82,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             Margin = new Padding(3, 0, 3, 18)
         });
 
+        Add(new Label { Text = L("Εμφάνιση και οπτικά εφέ", "Appearance and effects"), Font = MotionDesk.UI.UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(3, 10, 3, 6) });
         Add(new Label { Text = L("Οπτικοποίηση", "Visualization"), AutoSize = true });
         presets = Picker();
         presets.Items.AddRange(VisualPresets.All.Select(preset => preset.Title).ToArray());
@@ -130,6 +132,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         foreach (var font in fonts) typefaces.Items.Add(font);
         Add(typefaces);
 
+        Add(new Label { Text = L("Οθόνη και πηγή ήχου", "Display and audio input"), Font = MotionDesk.UI.UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(3, 10, 3, 6) });
         Add(new Label { Text = L("Οθόνη", "Monitor"), AutoSize = true });
         display = Picker();
         Add(display);
@@ -191,6 +194,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             Margin = new Padding(0, 3, 0, 8)
         };
         preview = Button(L("Προεπισκόπηση στο wallpaper", "Preview on wallpaper"));
+        ((Opsis.UI.FlatButton)preview).Primary = true;
         reset = Button(L("Προεπιλεγμένη θέση", "Default position"));
         actions.Controls.Add(preview);
         actions.Controls.Add(reset);
@@ -306,17 +310,14 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             Margin = new Padding(3, 3, 3, 16)
         };
 
-        Button Button(string title) => new()
+        Button Button(string title) => new Opsis.UI.FlatButton
         {
             Text = title,
             AccessibleName = title,
-            FlatStyle = FlatStyle.Flat,
             MinimumSize = new Size(0, 34),
             AutoSize = true,
-            Padding = new Padding(12, 4, 12, 4),
-            BackColor = background,
-            ForeColor = text,
-            UseVisualStyleBackColor = false
+            Padding = new Padding(12, 6, 12, 6),
+            Margin = new Padding(3, 3, 6, 3)
         };
     }
 

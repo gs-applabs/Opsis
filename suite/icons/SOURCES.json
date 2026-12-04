@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "policy": "Exact Git blobs copied, no new artwork or guessed assets.",
+  "icons": [
+    {
+      "destination": "suite/icons/hellenika.ico",
+      "repository": "gs-applabs/HELLENIKA",
+      "commit": "813f072be3f73d1b493068caff6fa2a6e02ed8fd",
+      "source": "Hellenika.Desktop.Wpf/Resources/Hellenika.ico",
+      "blob": "d678e8f49db6ce765497c925412d9c6f9f141b5e"
+    },
+    {
+      "destination": "suite/icons/pagkosmia-logotechnia.ico",
+      "repository": "gs-applabs/Pagkosmia-Logotechnia-App",
+      "commit": "9b91f99076cc4d9107987da481618ce718212191",
+      "source": "PGK.Desktop.Wpf/Resources/pagkosmia-logotechnia.ico",
+      "blob": "0477968467b1e19a1a0cefe1a297661e21f7cf24"
+    },
+    {
+      "destination": "suite/icons/chronikologio.ico",
+      "repository": "gs-applabs/san-shmera",
+      "commit": "37bc32df17c710920a2141d9a8c5afe07b216ec5",
+      "source": "src/Chronikologio.Windows/chronikologio.ico",
+      "blob": "d7733fa6c922d7b03bb3497bfccf80857c797535"
+    },
+    {
+      "destination": "suite/icons/mediasuite.ico",
+      "repository": "gs-applabs/OpsisMediaSuite",
+      "commit": "e92cc9fccfe9d109929107dbe17564a88a48cfd8",
+      "source": "icon.ico",
+      "blob": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7"
+    }
+  ]
+}

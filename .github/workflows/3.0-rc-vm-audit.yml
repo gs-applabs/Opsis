@@ -99,6 +99,8 @@ jobs:
           }
           node --test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit-u95-assets.py --publish publish --output evidence/u95-assets.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Render Weather in real WebView2 Windows runner
         id: webview
         if: steps.build.outcome == 'success'

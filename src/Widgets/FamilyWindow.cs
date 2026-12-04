@@ -177,7 +177,7 @@ namespace MotionDesk.Widgets
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
-                Width = 311, Height = previewLaunchable || directInstall ? 386 : 348, Margin = new Padding(6), Padding = new Padding(13), ColumnCount = 2, RowCount = 5
+                Width = 330, Height = previewLaunchable || directInstall ? 400 : 362, Margin = new Padding(6), Padding = new Padding(16), ColumnCount = 2, RowCount = 5
             };
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 63));
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -186,8 +186,11 @@ namespace MotionDesk.Widgets
             card.RowStyles.Add(new RowStyle(SizeType.Absolute, previewLaunchable || directInstall ? 76 : 38));
             card.Paint += (_, e) =>
             {
+                if (card.Width < 8 || card.Height < 8) return;
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using var pen = new Pen(self ? UiTheme.AccentCyan : UiTheme.Border);
-                e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+                using var edge = UiTheme.RoundedPath(new Rectangle(1, 1, card.Width - 3, card.Height - 3), 9);
+                e.Graphics.DrawPath(pen, edge);
             };
             var image = new PictureBox { Name = $"Icon_{app.Id}", Size = new Size(54, 54), Margin = new Padding(1, 3, 8, 0), SizeMode = PictureBoxSizeMode.Zoom };
             if (app.Id.Length > 0 && app.Id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
