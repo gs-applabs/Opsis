@@ -1303,6 +1303,9 @@ namespace MotionDesk.UI
                 case Keys.Control | Keys.Alt | Keys.F:
                     DeskFlipEngine.Show();
                     return true;
+                case Keys.Control | Keys.Alt | Keys.Shift | DeskFlipEngine.ReverseShortcutKey:
+                    DeskFlipEngine.ShowReverse();
+                    return true;
             }
 
             return base.ProcessCmdKey(ref msg, keyData);
@@ -3464,7 +3467,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                         bool enabled = DeskFlipEngine.TryEnableAltTab(this);
                         MessageBox.Show(this, enabled ? StudioText("Alt+Tab registered for this session. Release Alt to select.", "Το Alt+Tab ενεργοποιήθηκε για τη συνεδρία. Αφήστε το Alt για επιλογή.")
-                            : StudioText("Registration unavailable. Use Windows Alt+Tab or Ctrl+Alt+F.", "Η δέσμευση δεν είναι διαθέσιμη. Χρησιμοποιήστε το Alt+Tab των Windows ή Ctrl+Alt+F.") +
+                            : (DeskFlipEngine.IsAltTabConflict(DeskFlipEngine.LastAltTabAttempt)
+                                ? StudioText("Alt+Tab is already registered. Windows keeps its shortcut.", "Το Alt+Tab είναι ήδη δεσμευμένο. Διατηρείται η συντόμευση των Windows.")
+                                : StudioText("Registration unavailable.", "Η δέσμευση δεν είναι διαθέσιμη.")) +
+                                Environment.NewLine + StudioText("DeskFlip: Ctrl+Alt+F forward, Ctrl+Alt+Shift+J reverse; Enter selects, Esc cancels.", "DeskFlip: Ctrl+Alt+F εμπρός, Ctrl+Alt+Shift+J πίσω· Enter για επιλογή, Esc για ακύρωση.") +
                                 Environment.NewLine + StudioText("Diagnostic: ", "Διαγνωστικό: ") +
                                 DeskFlipEngine.LastAltTabAttempt, "DeskFlip");
                     }),

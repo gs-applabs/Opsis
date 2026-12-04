@@ -65,6 +65,7 @@ $flipChecks = [ordered]@{
     'G06-07' = 'Protected window has no retained thumbnail; presentation and policy hold close overlay'
     'G06-08' = 'High contrast and reduced motion remain usable; multi-monitor and repeated opening do not leak visible windows'
     'G06-09' = 'Native Alt+Tab and Alt+Shift+Tab actually register and release selects (mark NOT_TESTED or FAIL if unavailable; fallback is G06-04)'
+    'G06-10' = 'Ctrl+Alt+Shift+J opens/cycles DeskFlip in reverse; Ctrl+Alt+Shift+F still focuses Native Containers; Enter selects, Esc cancels'
 }
 if ($Scope -eq 'UI') { $checks = $uiChecks }
 elseif ($Scope -eq 'DeskFlip') { $checks = $flipChecks }

@@ -96,6 +96,16 @@ internal static class Program
                 MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("reverse-win32-1409") &&
                 !MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("session-policy"),
                 "G06 U118 already-registered diagnostic distinguished from policy denial");
+            // Check the alternate chord with the existing native owner, no synthetic input.
+            Verify(MotionDesk.Widgets.DeskFlipEngine.ReverseShortcutKey != Keys.F,
+                "G06 U119 reverse chord preserves Native Containers focus chord");
+            using (var reverseKeys = new MotionDesk.Widgets.HotkeyManager())
+            {
+                bool reverseRegistered = reverseKeys.RegisterCtrlAltShift(
+                    MotionDesk.Widgets.DeskFlipEngine.ReverseShortcutKey, () => { });
+                if (reverseRegistered) Console.WriteLine("PASS G06 U119 actual reverse shortcut registration");
+                else Console.WriteLine("SKIP G06 U119 reverse shortcut unavailable: " + reverseKeys.LastRegistrationError);
+            }
             // Use only owned fixture windows; no user input, no private desktop capture.
             using (var firstFlip = new Form { Text = "DeskFlip U116 first", StartPosition = FormStartPosition.Manual, Location = new Point(40,40), Size = new Size(240,160) })
             using (var secondFlip = new Form { Text = "DeskFlip U116 second", StartPosition = FormStartPosition.Manual, Location = new Point(310,40), Size = new Size(240,160) })

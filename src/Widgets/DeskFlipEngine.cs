@@ -711,6 +711,8 @@ public static class DeskFlipEngine
     }
 
     public static void Show() => ShowCore(false, 1);
+    internal static void ShowReverse() => ShowCore(false, -1);
+    internal const Keys ReverseShortcutKey = Keys.J;
 
     private static void ShowCore(bool altSession, int direction)
     {

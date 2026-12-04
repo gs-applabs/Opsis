@@ -278,6 +278,7 @@ namespace MotionDesk.Widgets
             var desktopMenu = new ToolStripMenuItem(LocalizationManager.T("Tray.GroupDesktop"));
             desktopMenu.DropDownItems.Add(LocalizationManager.T("Tray.DeskZonesEdit"), null, (s, e) => AddDeskZone());
             desktopMenu.DropDownItems.Add("DeskFlip  (Ctrl+Alt+F)", null, (s, e) => DeskFlipEngine.Show());
+            desktopMenu.DropDownItems.Add(MainWindow.StudioText("DeskFlip reverse (Ctrl+Alt+Shift+J)", "DeskFlip αντίστροφα (Ctrl+Alt+Shift+J)"), null, (_, _) => DeskFlipEngine.ShowReverse());
             var restoreFlip = new ToolStripMenuItem(MainWindow.StudioText("Restore Windows Alt+Tab", "Επαναφορά Alt+Tab Windows"));
             restoreFlip.Click += (_, _) => DeskFlipEngine.DisableAltTab();
             desktopMenu.DropDownItems.Add(restoreFlip);
@@ -1290,6 +1291,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     MainWindow.RegisterOptionalDesktopHotkeys(keys, () => { if (_mainWindow is { IsDisposed: false } window) window.ToggleGamingMode(); else MainWindow.ToggleGamingWithoutWindow(); });
                     keys.RegisterCtrlAlt('F', () => DeskFlipEngine.Show());
+                    // Ctrl+Alt+Shift+F belongs to Native Containers.
+                    keys.RegisterCtrlAltShift(DeskFlipEngine.ReverseShortcutKey, DeskFlipEngine.ShowReverse);
                     keys.RegisterCtrlAltShift(Keys.K, DesktopLauncher.Open);
                     _optionalHotkeys = keys;
                 }
