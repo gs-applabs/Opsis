@@ -4452,6 +4452,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Flicker.BatchRedraw(_content, () => SetPageCore(panel));
         }
 
+        private sealed record PaletteCommand(string Id, string Label)
+        {
+            public override string ToString() => Label;
+        }
+
         private void ShowCommandPalette(string initial = "")
         {
             var paletteArea = Screen.FromControl(this).WorkingArea;
@@ -4504,7 +4509,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // ΔΙΟΡΘΩΣΗ REQ-008: οι εντολές ΗΤΑΝ ταυτόχρονα το εμφανιζόμενο κείμενο ΚΑΙ το κλειδί
             // αντιστοίχισης στο switch — πάντα αγγλικά, ανεξάρτητα από την επιλεγμένη γλώσσα.
             // Τώρα κάθε εντολή έχει ξεχωριστό σταθερό "id" (για το switch) από το μεταφρασμένο
-            // label που βλέπει ο χρήστης (για εμφάνιση/αναζήτηση), μέσω ενός dictionary label->id.
+            // label που βλέπει ο χρήστης (για εμφάνιση/αναζήτηση).
             string profileFmt = LocalizationManager.T("Dashboard.ProfileButtonFormat");
             var commandDefs = new (string Id, string Label)[]
             {
@@ -4584,19 +4589,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ["Profiles"] = "Ctrl+7", ["Automation"] = "Ctrl+8",
                 ["About"] = "Ctrl+9", ["Personalization"] = "Ctrl+0"
             };
-            var displayCommands = commandList.Select(c => (c.Id,
-                Label: c.Label + "    ·    " + (shortcutHints.TryGetValue(c.Id, out string? hint) ? hint :
+            var displayCommands = commandList.Select(c => new PaletteCommand(c.Id,
+                c.Label + "    ·    " + (shortcutHints.TryGetValue(c.Id, out string? hint) ? hint :
                     StudioText("Enter (palette)", "Enter (παλέτα)")))).ToArray();
-            var idByLabel = displayCommands.GroupBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
             var recentIds = CommandHistoryStore.RecentIds();
-            string[] OrderLabels() => displayCommands.OrderBy(c =>
+            PaletteCommand[] OrderCommands()
             {
-                int index = Array.IndexOf(recentIds.ToArray(), c.Id);
-                return index < 0 ? int.MaxValue : index;
-            }).Select(c => c.Label).ToArray();
-            var allLabels = OrderLabels();
-            list.Items.AddRange(allLabels);
+                var ranks = recentIds.Select((id, rank) => (id, rank))
+                    .ToDictionary(item => item.id, item => item.rank, StringComparer.OrdinalIgnoreCase);
+                return displayCommands.OrderBy(command => ranks.GetValueOrDefault(command.Id, int.MaxValue)).ToArray();
+            }
+            var orderedCommands = OrderCommands();
+            list.Items.AddRange(orderedCommands);
             if (list.Items.Count > 0) list.SelectedIndex = 0;
 
             var historyMenu = new ContextMenuStrip();
@@ -4604,16 +4608,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             historyMenu.Items.Add(removeHistory);
             historyMenu.Opening += (_, args) =>
             {
-                if (list.SelectedItem is not string text || !idByLabel.TryGetValue(text, out string? id) || !recentIds.Contains(id))
+                if (list.SelectedItem is not PaletteCommand command || !recentIds.Contains(command.Id, StringComparer.OrdinalIgnoreCase))
                     args.Cancel = true;
             };
             removeHistory.Click += (_, _) =>
             {
-                if (list.SelectedItem is not string selected || !idByLabel.TryGetValue(selected, out string? id)) return;
-                CommandHistoryStore.Remove(id);
+                if (list.SelectedItem is not PaletteCommand command) return;
+                CommandHistoryStore.Remove(command.Id);
                 recentIds = CommandHistoryStore.RecentIds();
-                allLabels = OrderLabels();
-                list.Items.Clear(); list.Items.AddRange(allLabels.Where(c => PageSearch.Matches(c, box.Text)).ToArray());
+                orderedCommands = OrderCommands();
+                list.Items.Clear(); list.Items.AddRange(orderedCommands.Where(c => PageSearch.Matches(c.Label, box.Text)).ToArray());
                 if (list.Items.Count > 0) list.SelectedIndex = 0;
             };
             list.ContextMenuStrip = historyMenu;
@@ -4621,7 +4625,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
             void Execute()
             {
-                if (list.SelectedItem is not string label || !idByLabel.TryGetValue(label, out var id)) return;
+                if (list.SelectedItem is not PaletteCommand command) return;
+                string id = command.Id;
                 try { CommandHistoryStore.RecordUse(id); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { RotatingLogger.Write("Command history not saved: " + ex.GetType().Name); }
                 switch (id) {
                     case "Dashboard": NavigateTo("Dashboard"); break; case "WidgetGallery": NavigateTo("Widgets"); break; case "DeskZones": NavigateTo("DeskZones"); break; case "DeskContainers": NavigateTo("DeskContainers"); break; case "DeskStrip": NavigateTo("DeskStrip"); break;
@@ -4690,7 +4695,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             box.TextChanged += (_, _) =>
             {
                 list.Items.Clear();
-                list.Items.AddRange(allLabels.Where(c => PageSearch.Matches(c, box.Text)).ToArray());
+                list.Items.AddRange(orderedCommands.Where(c => PageSearch.Matches(c.Label, box.Text)).ToArray());
                 if (list.Items.Count > 0) list.SelectedIndex = 0;
             };
             list.DoubleClick += (_, _) => Execute();
