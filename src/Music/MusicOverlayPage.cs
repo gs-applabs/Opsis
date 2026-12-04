@@ -45,17 +45,11 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         Margin = new Padding(0, 8, 0, 16);
         ColumnCount = 1;
         GrowStyle = TableLayoutPanelGrowStyle.AddRows;
-        BackColor = surface;
+        BackColor = background;
         ForeColor = text;
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-        Add(new Label
-        {
-            Text = L("Οπτικοποίηση ήχου", "Audio visualization"),
-            Font = MotionDesk.UI.UiTheme.FontHeading,
-            AutoSize = true,
-            Margin = new Padding(3, 0, 3, 9)
-        });
+        TableLayoutPanel? section = null;
+        BeginSection("visualizer-general", L("Λειτουργία και ιδιωτικότητα", "Operation and privacy"));
         enabled = new CheckBox
         {
             Text = L("Ενεργοποίηση μουσικού visualizer", "Enable music visualizer"),
@@ -82,7 +76,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             Margin = new Padding(3, 0, 3, 18)
         });
 
-        Add(new Label { Text = L("Εμφάνιση και οπτικά εφέ", "Appearance and effects"), Font = MotionDesk.UI.UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(3, 10, 3, 6) });
+        BeginSection("visualizer-appearance", L("Εμφάνιση και οπτικά εφέ", "Appearance and effects"));
         Add(new Label { Text = L("Οπτικοποίηση", "Visualization"), AutoSize = true });
         presets = Picker();
         presets.Items.AddRange(VisualPresets.All.Select(preset => preset.Title).ToArray());
@@ -132,7 +126,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         foreach (var font in fonts) typefaces.Items.Add(font);
         Add(typefaces);
 
-        Add(new Label { Text = L("Οθόνη και πηγή ήχου", "Display and audio input"), Font = MotionDesk.UI.UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(3, 10, 3, 6) });
+        BeginSection("visualizer-audio", L("Οθόνη και πηγή ήχου", "Display and audio input"));
         Add(new Label { Text = L("Οθόνη", "Monitor"), AutoSize = true });
         display = Picker();
         Add(display);
@@ -142,7 +136,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         Add(new Label { Text = L("Προεπιλογή: έξοδος συστήματος. Επίλεξε ρητά μικρόφωνο για λήψη εισόδου.",
             "Default: system output. Explicitly choose a microphone to capture input."), AutoSize = true });
 
-        Add(new Label { Text = L("Θέση στην επιφάνεια εργασίας", "Desktop placement"), AutoSize = true, Font = MotionDesk.UI.UiTheme.FontHeading });
+        BeginSection("visualizer-placement", L("Θέση στην επιφάνεια εργασίας", "Desktop placement"));
         Add(new Label { Text = L("Διάλεξε θέση στο πλέγμα ή ρύθμισε τα ποσοστά. Η ώρα και ο καιρός έχουν προτεραιότητα· η αυτόματη μετατόπιση δεν αλλάζει τη θέση σου.", "Choose an anchor or fine-tune the percentages. Clock and weather take priority; automatic relocation does not change your saved position."), AutoSize = true, MaximumSize = new Size(630, 0) });
         horizontal = Coordinate();
         vertical = Coordinate();
@@ -186,6 +180,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         dimensions.Controls.Add(height);
         Add(dimensions);
 
+        BeginSection("visualizer-preview", L("Προεπισκόπηση και επαναφορά", "Preview and reset"));
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -294,11 +289,39 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             ForeColor = text
         };
 
-        void Add(Control control)
+        void BeginSection(string name, string title)
         {
+            var card = new TableLayoutPanel
+            {
+                Name = name, AccessibleName = title, AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
+                ColumnCount = 1, RowCount = 0, GrowStyle = TableLayoutPanelGrowStyle.AddRows,
+                Padding = new Padding(12), Margin = new Padding(0,0,0,12), BackColor = surface
+            };
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            card.Paint += (_,e) =>
+            {
+                if (card.Width < 8 || card.Height < 8) return;
+                using var pen = new Pen(MotionDesk.UI.UiTheme.Border);
+                using var outline = MotionDesk.UI.UiTheme.RoundedPath(new Rectangle(1,1,card.Width-3,card.Height-3),8);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.DrawPath(pen,outline);
+            };
             var row = RowCount++;
             RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            Controls.Add(control, 0, row);
+            Controls.Add(card,0,row);
+            section = card;
+            Add(new Label { Text = title, Font = MotionDesk.UI.UiTheme.FontSubheading, AutoSize = true,
+                Margin = new Padding(3,0,3,10) });
+        }
+
+        void Add(Control control)
+        {
+            var target = section ?? this;
+            var row = target.RowCount++;
+            target.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            if (control is Label or CheckBox) control.MaximumSize = new Size(460,0);
+            target.Controls.Add(control,0,row);
         }
 
         ComboBox Picker() => new()
@@ -394,7 +417,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
                 swatches[i].BackColor = color;
                 swatches[i].ForeColor = color.GetBrightness() > 0.5 ? Color.Black : Color.White;
                 swatches[i].Enabled = settings != null;
-                swatches[i].FlatAppearance.BorderSize = i == activeSwatch ? 2 : 0;
+                swatches[i].FlatAppearance.BorderSize = i == activeSwatch ? 2 : 1;
                 swatches[i].FlatAppearance.BorderColor = swatches[i].ForeColor;
             }
             preview.Enabled = settings != null && permitted;

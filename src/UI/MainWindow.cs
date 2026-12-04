@@ -1351,7 +1351,7 @@ namespace MotionDesk.UI
                 ("Widgets", LocalizationManager.T("Dashboard.QuickOpenWidgets"), (_, _) => NavigateTo("Widgets")),
                 ("DeskZones", LocalizationManager.T("Dashboard.QuickEditZones"), (_, _) => { using var editor = new ZoneLayoutEditorForm(); editor.ShowDialog(this); }),
                 ("Wallpaper", LocalizationManager.T("Dashboard.QuickEnableWallpaper"), (_, _) => { WallpaperHostEngine.Instance.Enable(); _statusLabel.Text = LocalizationManager.T("Dashboard.WallpaperEnabledStatus"); }),
-                ("Command", LocalizationManager.T("Dashboard.QuickCommandPalette"), (_, _) => ShowCommandPalette()));
+                ("Command", LocalizationManager.T("Dashboard.QuickCommandPalette"), (_, _) => OpenCommandPalette()));
 
             AddSection(panel, LocalizationManager.T("Dashboard.SectionWorkspace"));
             // Τα "Work"/"Gaming"/"Focus" παραμένουν ως έχουν (ονόματα προφίλ/IconKey, βλ. σχόλιο
@@ -4123,7 +4123,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         public void OpenCommandPalette()
         {
-            if (_universalSearch != null) { _universalSearch.Focus(); _universalSearch.SelectAll(); }
+            if (_universalSearch is { IsDisposed: false, Visible: true } search) { search.Focus(); search.SelectAll(); }
             else ShowCommandPalette();
         }
 

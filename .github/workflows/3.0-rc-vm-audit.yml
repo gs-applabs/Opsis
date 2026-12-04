@@ -99,6 +99,11 @@ jobs:
           }
           node --test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Strict original and published wallpaper dimensions and icon identity
+        id: assets
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
           python tools/audit-u95-assets.py --publish publish --output evidence/u95-assets.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Render Weather in real WebView2 Windows runner
@@ -118,10 +123,11 @@ jobs:
           UI: ${{ steps.ui.outcome }}
           NATIVE: ${{ steps.native.outcome }}
           WEATHER: ${{ steps.weather.outcome }}
+          ASSETS: ${{ steps.assets.outcome }}
           WEBVIEW: ${{ steps.webview.outcome }}
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
-          $outcomes = [ordered]@{build=$env:BUILD; shell=$env:SHELL; experience=$env:EXPERIENCE; ui=$env:UI; native=$env:NATIVE; weather=$env:WEATHER; webview=$env:WEBVIEW}
+          $outcomes = [ordered]@{build=$env:BUILD; shell=$env:SHELL; experience=$env:EXPERIENCE; ui=$env:UI; native=$env:NATIVE; weather=$env:WEATHER; assets=$env:ASSETS; webview=$env:WEBVIEW}
           $outcomes | ConvertTo-Json | Set-Content evidence/independent-gates.json
           if (@($outcomes.Values | Where-Object { $_ -ne 'success' }).Count -gt 0) { throw 'At least one independent gate failed or was blocked' }
       - name: Archive RC portable files and VM evidence (not production release)

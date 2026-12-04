@@ -280,6 +280,26 @@ internal static class Program
                     Verify(string.Equals(currentKey.GetValue(shell) as string, key, StringComparison.Ordinal), "sidebar click selects " + key);
                     Verify(content.Controls.Count > 0 && !AllControls(content).Any(c => c.Name == "opsis-page-build-error"),
                         "sidebar page " + key + " builds without error fallback");
+                    if (key == "DeskMusicVisualizer")
+                    {
+                        var sections = AllControls(content).Where(c => c.Name.StartsWith("visualizer-", StringComparison.Ordinal)).ToArray();
+                        Verify(sections.Length == 5 && sections.All(c => c is TableLayoutPanel && c.Controls.Count > 1),
+                            "U97 visualizer has five functional, populated settings cards");
+                    }
+                    if (key == "About")
+                    {
+                        var findAction = AllControls(content).OfType<Button>().Single(c=>c.Name=="open-opsis-feature-search");
+                        findAction.PerformClick();
+                        Application.DoEvents();
+                        var searchInput = AllControls(shell).OfType<TextBox>().Single(c=>c.Name=="universal-feature-search");
+                        Verify(searchInput.Focused, "U97 Find feature focuses shared header search");
+                        searchInput.Text = "containers";
+                        Application.DoEvents();
+                        var results = AllControls(shell).OfType<ListBox>().Single(c=>c.Name=="universal-feature-results");
+                        Verify(results.Visible && results.Items.Count > 1, "U97 header search returns feature results");
+                        searchInput.Text = "";
+                        Verify(!results.Visible && results.Items.Count == 0, "U97 clearing search discards hidden stale commands");
+                    }
                     if (key == "Personalization")
                     {
                         var sectionIds = new[] { "appearance", "start-taskbar", "explorer", "desktop", "shell", "wallpaper-widgets", "automation", "ecosystem", "recovery" };

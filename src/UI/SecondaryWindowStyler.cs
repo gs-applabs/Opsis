@@ -134,6 +134,12 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                 b.FlatAppearance.BorderColor = t.Border; b.FlatAppearance.MouseOverBackColor = t.SurfaceHover; b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
                 ApplyBack(b, state, t.Surface);
                 ApplyFore(b, state, Services.TextContrast.Readable(t.Text, b.BackColor));
+                // Reuse the main action painter on ordinary text actions only.
+                // Keep native semantics, custom swatches, image buttons and authored colours.
+                b.Paint -= PaintStandardAction;
+                if (b.GetType() == typeof(Button) && state.Back && state.Fore &&
+                    b.Image == null && b.ImageList == null && !string.IsNullOrWhiteSpace(b.Text))
+                    b.Paint += PaintStandardAction;
                 break;
             case ComboBox cb:
                 cb.FlatStyle = FlatStyle.Flat; ApplyBack(cb, state, t.Surface); ApplyFore(cb, state, Services.TextContrast.Readable(t.Text, cb.BackColor));
@@ -187,6 +193,23 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         }
         foreach (Control child in c.Controls) Recolor(child, t);
         c.ControlAdded -= OnChildAdded; c.ControlAdded += OnChildAdded;
+    }
+
+    private static void PaintStandardAction(object? sender, PaintEventArgs e)
+    {
+        if (sender is not Button b || b.IsDisposed || SystemInformation.HighContrast ||
+            b.Width < 30 || b.Height < 20 || !Colors.TryGetValue(b, out var state) ||
+            !state.Back || !state.Fore || b.Image != null || b.ImageList != null ||
+            state.LastBack?.ToArgb() != b.BackColor.ToArgb() || state.LastFore?.ToArgb() != b.ForeColor.ToArgb())
+            return;
+        var t = new OpsisUiTokens();
+        var parent = b.Parent?.BackColor ?? t.Background;
+        using (var bg = new SolidBrush(parent.A == 255 ? parent : t.Background))
+            e.Graphics.FillRectangle(bg,b.ClientRectangle);
+        bool hot = b.Enabled && b.ClientRectangle.Contains(b.PointToClient(Cursor.Position));
+        var fill = hot ? t.SurfaceHover : b.BackColor;
+        MainWindow.PaintActionButton(b,e.Graphics,fill,
+            Services.TextContrast.Readable(b.Enabled ? b.ForeColor : t.TextMuted,fill),UiTheme.AccentCyan);
     }
 
     private static void OnChildAdded(object? sender, ControlEventArgs e)

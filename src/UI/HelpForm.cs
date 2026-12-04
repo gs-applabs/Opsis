@@ -238,7 +238,9 @@ internal sealed class HelpForm : OpsisWindow
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _contextHint.Font = UiTheme.FontBody;
-        var findRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(12, 7, 6, 2) };
+        var findRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(12,7,12,2) };
+        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         _search.PlaceholderText = MainWindow.StudioText("Search help (Greeklish supported)", "Αναζήτηση βοήθειας (και Greeklish)");
         _search.AccessibleName = _search.PlaceholderText;
         _search.Font = UiTheme.FontBody;
@@ -247,8 +249,12 @@ internal sealed class HelpForm : OpsisWindow
         _search.TextChanged += (_, _) => { if (!_settingContext) { _instructionsOnly = false; Search(_search.Text); } };
         _searchHint.Text = MainWindow.StudioText("Enter a topic or word; F3 finds again", "Γράψε θέμα ή λέξη· F3 για νέα αναζήτηση");
         _searchHint.Font = UiTheme.FontBody;
-        findRow.Controls.Add(_search);
-        findRow.Controls.Add(_searchHint);
+        _search.Dock = DockStyle.Fill;
+        _searchHint.Dock = DockStyle.Fill;
+        _searchHint.TextAlign = ContentAlignment.MiddleLeft;
+        _searchHint.AutoEllipsis = true;
+        findRow.Controls.Add(_search,0,0);
+        findRow.Controls.Add(_searchHint,1,0);
         root.Controls.Add(findRow, 0, 0);
         root.Controls.Add(_contextHint, 0, 1);
         root.Controls.Add(_tabs, 0, 2);

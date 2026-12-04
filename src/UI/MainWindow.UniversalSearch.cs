@@ -88,8 +88,10 @@ public sealed partial class MainWindow
                     results.SelectedIndex = Math.Max(0, results.SelectedIndex - 1);
                     break;
                 case Keys.Enter:
-                    if (results?.SelectedItem is SearchDestination item) OpenSearchDestination(item);
-                    else { HideUniversalSearch(); ShowCommandPalette(input.Text); }
+                    if (results is { Visible: true, SelectedItem: SearchDestination item }) OpenSearchDestination(item);
+                    // A hidden, stale result must never execute. Only the explicit
+                    // advanced-search entry may open the legacy command/app palette.
+                    else if (!string.IsNullOrWhiteSpace(input.Text)) UpdateUniversalSearch();
                     break;
                 case Keys.Escape:
                     HideUniversalSearch();
@@ -188,7 +190,11 @@ public sealed partial class MainWindow
 
     private void HideUniversalSearch()
     {
-        if (_universalSearchResults != null) _universalSearchResults.Visible = false;
+        if (_universalSearchResults is { IsDisposed: false } list)
+        {
+            list.Visible = false;
+            list.Items.Clear();
+        }
     }
 
     private IEnumerable<SearchDestination> SearchDestinations()
@@ -252,7 +258,7 @@ public sealed partial class MainWindow
         if (query.Length == 0) { HideUniversalSearch(); return; }
         if (_universalSearchResults == null)
         {
-            _universalSearchResults = new ListBox { IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, TabStop = false };
+            _universalSearchResults = new ListBox { Name = "universal-feature-results", IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, TabStop = false };
             _universalSearchResults.MouseUp += (_, e) =>
             {
                 int hit = _universalSearchResults.IndexFromPoint(e.Location);
@@ -269,7 +275,7 @@ public sealed partial class MainWindow
         var list = _universalSearchResults;
         var entries = SearchDestinations().Where(item => PageSearch.Matches(item.Terms, query))
             .OrderByDescending(item => PageSearch.Matches(item.Title, query)).Take(8).ToList();
-        entries.Add(new SearchDestination(StudioText("More commands and apps…", "Περισσότερες εντολές και εφαρμογές…"), "", () => ShowCommandPalette(query)));
+        entries.Add(new SearchDestination(StudioText("Advanced commands and apps…", "Σύνθετες εντολές και εφαρμογές…"), "", () => ShowCommandPalette(query)));
         list.Items.Clear();
         list.Items.AddRange(entries.ToArray());
         list.SelectedIndex = 0;
