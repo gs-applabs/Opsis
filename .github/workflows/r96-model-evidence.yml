@@ -5,6 +5,7 @@ on:
       - cinematic/r87-video-recovery
     paths:
       - '.github/scripts/r96-public-model-evidence.py'
+      - '.github/scripts/test_r98_model_evidence.py'
       - '.github/workflows/r96-model-evidence.yml'
   workflow_dispatch:
 permissions:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   public-inventory:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +21,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Offline inventory regression tests
+        run: python .github/scripts/test_r98_model_evidence.py -v
       - name: Hash official public archives without extraction or execution
         run: python .github/scripts/r96-public-model-evidence.py
       - uses: actions/upload-artifact@v4

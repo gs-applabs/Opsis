@@ -10,9 +10,12 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 import zipfile
 
+# Pin full source revision and exact official asset ID, separately per platform.
 MODELS = [
-    ('rife','nihui/rife-ncnn-vulkan','20221029','a7532fc','rife-ncnn-vulkan-20221029-ubuntu.zip'),
-    ('realesrgan','xinntao/Real-ESRGAN-ncnn-vulkan','v0.2.0','37026f4','realesrgan-ncnn-vulkan-v0.2.0-ubuntu.zip'),
+    ('rife-linux','nihui/rife-ncnn-vulkan','20221029','a7532fc3f9f8f008cd6eecd6f2ffe2a9698e0cf7','rife-ncnn-vulkan-20221029-ubuntu.zip',82696402),
+    ('rife-windows','nihui/rife-ncnn-vulkan','20221029','a7532fc3f9f8f008cd6eecd6f2ffe2a9698e0cf7','rife-ncnn-vulkan-20221029-windows.zip',82696426),
+    ('realesrgan-linux','xinntao/Real-ESRGAN','v0.2.5.0','685d429c81888252bdb10f56c7754baededc3823','realesrgan-ncnn-vulkan-20220424-ubuntu.zip',63494485),
+    ('realesrgan-windows','xinntao/Real-ESRGAN','v0.2.5.0','685d429c81888252bdb10f56c7754baededc3823','realesrgan-ncnn-vulkan-20220424-windows.zip',63494469),
 ]
 MAX_ARCHIVE=768*1024**2
 MAX_EXPANDED=2*1024**3
@@ -65,14 +68,14 @@ def inventory(path):
     return files
 
 def inspect(root,spec):
-    kind,repo,tag,prefix,asset_name=spec
+    kind,repo,tag,revision,asset_name,asset_id=spec
     api='https://api.github.com/repos/'+repo
     rel=fetch_json(api+'/releases/tags/'+tag)
     commit=fetch_json(api+'/commits/'+tag)['sha']
-    if rel['tag_name']!=tag or not re.fullmatch('[a-f0-9]{40}',commit) or not commit.startswith(prefix):
+    if rel['tag_name']!=tag or not re.fullmatch('[a-f0-9]{40}',commit) or commit!=revision:
         raise ValueError('release identity mismatch')
     assets=[a for a in rel['assets'] if a['name']==asset_name]
-    if len(assets)!=1:raise ValueError('expected unique official release archive')
+    if len(assets)!=1 or assets[0]['id']!=asset_id:raise ValueError('expected unique official release archive')
     asset=assets[0];url=asset['browser_download_url'];size=asset['size']
     if url!='https://github.com/'+repo+'/releases/download/'+tag+'/'+asset_name or type(size) is not int or not 0<size<=MAX_ARCHIVE:
         raise ValueError('official asset identity or size mismatch')
