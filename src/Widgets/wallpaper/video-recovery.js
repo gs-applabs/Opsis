@@ -4,7 +4,7 @@
     else root.createOpsisVideoRecovery = factory;
 })(globalThis, function createOpsisVideoRecovery({layers, allowed, getCurrent, getNext, show, fallback, timers = globalThis}) {
     const LOAD_MS = 5000, PLAY_MS = 5000, BRIDGE_MS = 5000, FADE_MS = 700;
-    let active = 0, current = null, failed = false, failedUri = null, job = null, bridgePending = false;
+    let active = 0, current = null, failed = false, failedUri = null, job = null, bridgePending = false, refreshRequested = false;
     const pauseLayer = v => { v.pause(); };
     function release(v) {
         v.pause(); v.classList.remove('active'); v.classList.add('videoHidden');
@@ -26,7 +26,7 @@
         });
     }
     function cancelJob() {
-        const j = job; job = null;
+        const j = job; job = null; refreshRequested = false;
         if (j) { j.cancelled = true; for (const cancel of [...j.cancel]) cancel(); }
     }
     function pause() {
@@ -108,13 +108,22 @@
         } catch (e) {
             if (valid(j)) fail(uri || current);
             return false;
-        } finally { if (job === j) job = null; }
+        } finally {
+            if (job === j) {
+                job = null;
+                if (refreshRequested) { refreshRequested = false; if (allowed()) void run(false); }
+            }
+        }
     }
     layers.forEach((v,i) => {
         v.addEventListener('ended', () => { if (i===active && current && !job) void run(true,true); });
         v.addEventListener('error', () => { if (i===active && current && !job && allowed()) fail(current); });
         v.addEventListener('play', () => { if (!allowed() || (!job && (i!==active || !current))) v.pause(); });
     });
-    return {refresh:() => run(false), advance:() => run(true), automaticAdvance:() => run(true,true), pause, reset,
+    function refresh() {
+        if (job && allowed()) { refreshRequested = true; return Promise.resolve(false); }
+        return run(false);
+    }
+    return {refresh, advance:() => run(true), automaticAdvance:() => run(true,true), pause, reset,
         state:() => ({active,current,failed,busy:!!job,bridgePending})};
 });
