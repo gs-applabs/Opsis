@@ -1,0 +1,7 @@
+# R108 — build warning remediation
+
+R106 local build at c840b8b405f6f603565b26645cd3b3750ce03071: 7 warnings, 0 errors. Five warning sites addressed without changing assembly identity or trust decisions: explicit hiding of inherited Control.Scale(float) by the existing private DPI scale property; explicit default-null initialization of three test hooks; cached immutable release metadata derived solely from the current assembly. No new behavior or installed DLL replacement.
+
+Two SYSLIB0057 warnings remain deliberately unsuppressed: ThemeSafety.Signature and PluginPublisherInfo.Inspect use CreateFromSignedFile to extract Authenticode signer metadata from executable-format files. X509CertificateLoader.LoadCertificateFromFile is not a drop-in Authenticode replacement (dotnet/runtime #111158, #113552). Existing WinVerifyTrust offline plugin validation remains unchanged. ThemeSafety currently classifies certificate presence/subject, not verified Microsoft identity; this needs a distinct trust-hardening change and signed/unsigned/tampered Windows fixtures, not a cosmetic warning fix. Do not equate certificate presence with authenticity. No security bypass introduced.
+
+Expected warning count after build: 2; not verified until fresh Windows build. R106 results refer to original pinned source, not this new revision. Version metadata and plugin ABI unchanged. No private source or local logs transferred.

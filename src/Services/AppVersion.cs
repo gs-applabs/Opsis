@@ -22,7 +22,7 @@ namespace MotionDesk.Services
         // deliberately derive their version from this same compiled assembly.
         // This metadata record makes it visible to release tooling without
         // duplicating a version literal in app pages or update requests.
-        public static object ReleaseIdentity => new
+        public static object ReleaseIdentity { get; } = new
         {
             app = Short,
             help = Short,

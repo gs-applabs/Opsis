@@ -449,7 +449,7 @@ namespace MotionDesk.Containers
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x00080000 | 0x08000000 | 0x80; return cp; } }
         protected override bool ShowWithoutActivation => true;
 
-        private float Scale => DeviceDpi / 96f;
+        private new float Scale => DeviceDpi / 96f;
         private bool TabsOn => Model.Kind == ContainerKind.Data && Model.TabsEnabled && Model.Tabs.Count > 0;
         private bool UsesRows => ContainerItemLayout.ViewOf(Model) is "list" or "details" ||
             (ContainerItemLayout.ViewOf(Model) == "grid" &&

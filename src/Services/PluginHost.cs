@@ -375,8 +375,8 @@ namespace MotionDesk.Services
         // Start-up NEVER waits for that answer (a modal box at login, maybe hidden behind other windows, used to block the tray and left the plugin's page missing for good):
         // an unapproved folder goes to PendingApprovals and is asked about right after start-up (ResolvePending) or from the tray menu.
         private readonly List<PluginTrustRequest> _pending = new();
-        internal PluginTrust.Store? TrustStoreOverride;          // tests
-        internal Action<string>? FolderLoader;                   // tests
+        internal PluginTrust.Store? TrustStoreOverride = null;   // tests
+        internal Action<string>? FolderLoader = null;            // tests
         private PluginTrust.Store TrustStore => TrustStoreOverride ?? (_trustStore ??= new PluginTrust.Store(Path.Combine(AppPaths.AppDataFolder, "plugin-trust.json")));
 
         /// <summary>Plugin folders found but not approved yet (user-writable location, content hash not in plugin-trust.json).</summary>

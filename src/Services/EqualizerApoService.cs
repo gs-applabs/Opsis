@@ -24,7 +24,7 @@ namespace MotionDesk.Services
     public static class EqualizerApoService
     {
         /// <summary>Μόνο για δοκιμές: ανακατεύθυνση σε προσωρινό φάκελο αντί για το πραγματικό Equalizer APO.</summary>
-        internal static string? ConfigDirOverride;
+        internal static string? ConfigDirOverride = null;
         private static string ConfigDir => ConfigDirOverride ?? @"C:\Program Files\EqualizerAPO\config";
         private static string ConfigFile => Path.Combine(ConfigDir, "config.txt");
         private static string MotionDeskIncludeFile => Path.Combine(ConfigDir, "Opsis.txt");
