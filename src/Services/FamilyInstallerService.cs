@@ -85,7 +85,7 @@ internal static class FamilyInstallerService
         Func<InstallerReview, bool> approve, Func<T> launch, CancellationToken ct) where T : class
     {
         ct.ThrowIfCancellationRequested();
-        using var locked = UpdateInstallerService.OpenVerified(path, digest);
+        using var locked = UpdateInstallerService.OpenVerified(path, digest, ct, MaxBytes);
         string publisher = "Unknown / Άγνωστος";
         try
         {

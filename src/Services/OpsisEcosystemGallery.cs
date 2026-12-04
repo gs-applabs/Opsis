@@ -162,9 +162,7 @@ public static class OpsisEcosystemGallery
         if (!string.Equals(item.Type, "widget", StringComparison.OrdinalIgnoreCase) ||
             extension is not (".json" or ".ini"))
             throw new InvalidDataException("Only native JSON or supported Rainmeter INI widget metadata is permitted.");
-        var selected = Discover().FirstOrDefault(x => x.Id == item.Id &&
-            string.Equals(x.PluginId, item.PluginId, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(x.AssetPath, item.AssetPath, StringComparison.OrdinalIgnoreCase));
+        var selected = Discover().FirstOrDefault(x => x == item);
         if (selected == null || new FileInfo(selected.AssetPath).Length > 32 * 1024)
             throw new InvalidDataException("Widget contribution missing or too large.");
         if (string.Equals(extension, ".ini", StringComparison.OrdinalIgnoreCase))
@@ -184,9 +182,7 @@ public static class OpsisEcosystemGallery
         if (!string.Equals(item.Type, "theme", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(Path.GetExtension(item.AssetPath), ".opsis-theme", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("This Gallery item is not an Opsis theme.");
-        var selected = Discover().FirstOrDefault(x => x.Id == item.Id &&
-            string.Equals(x.PluginId, item.PluginId, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(x.AssetPath, item.AssetPath, StringComparison.OrdinalIgnoreCase));
+        var selected = Discover().FirstOrDefault(x => x == item);
         if (selected == null || new FileInfo(selected.AssetPath).Length > 1024 * 1024)
             throw new InvalidDataException("Theme contribution missing or too large.");
         return OpsisThemeBundle.Import(selected.AssetPath);
@@ -441,8 +437,7 @@ public static class OpsisEcosystemGallery
         if (!string.Equals(item.Type, "wallpaper", StringComparison.OrdinalIgnoreCase) ||
             !ImageExtensions.Contains(Path.GetExtension(item.AssetPath)))
             throw new InvalidDataException("Only static image wallpaper contributions can be applied here.");
-        var discovered = Discover().FirstOrDefault(x => x.Id == item.Id && x.PluginId == item.PluginId &&
-            string.Equals(x.AssetPath, item.AssetPath, StringComparison.OrdinalIgnoreCase));
+        var discovered = Discover().FirstOrDefault(x => x == item);
         if (discovered == null) throw new InvalidDataException("Wallpaper contribution no longer exists.");
         if (new FileInfo(discovered.AssetPath).Length > 64L * 1024 * 1024)
             throw new InvalidDataException("Wallpaper image too large.");
@@ -469,6 +464,23 @@ public static class OpsisEcosystemGallery
         return results.Take(20000).ToArray();
     }
 
+    // Discovery is metadata-only, but never offer an incompatible or oversized
+    // file under a declared contribution type. Keep legacy INI/GIF/BMP support.
+    internal static bool ValidDiscoveredAsset(string? type, string path, long length)
+    {
+        if (length <= 0) return false;
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        return type?.ToLowerInvariant() switch
+        {
+            "wallpaper" => ImageExtensions.Contains(extension) && length <= 64L * 1024 * 1024,
+            "widget" => (extension is ".json" or ".ini") && length <= 32 * 1024,
+            "theme" => extension == ".opsis-theme" && length <= 1024 * 1024,
+            "icon-pack" or "cursor-pack" or "automation-template" => extension == ".json" && length <= 16384,
+            "layout" => extension == ".json" && length <= 8 * 1024 * 1024,
+            _ => false
+        };
+    }
+
     private static bool IsNewer(string candidate, string existing) =>
         Version.TryParse(candidate, out var newVersion) &&
         (!Version.TryParse(existing, out var current) || newVersion > current);
@@ -492,7 +504,7 @@ public static class OpsisEcosystemGallery
                     var basePath = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
                     if (!filename.StartsWith(basePath, StringComparison.OrdinalIgnoreCase) ||
                         !File.Exists(filename) || HasLinkedPathComponents(dir, filename) ||
-                        new FileInfo(filename).Length > 500L * 1024 * 1024) continue;
+                        !ValidDiscoveredAsset(item.Type, filename, new FileInfo(filename).Length)) continue;
                     var key = manifest.PluginId + ":" + item.Id;
                     var incoming = new Item(manifest.PluginId, item.Id, item.Type, item.Category,
                         item.Title, item.Author ?? "", item.Description ?? "", filename,

@@ -163,7 +163,7 @@ namespace MotionDesk.Services
             ct.ThrowIfCancellationRequested();
             if (sha256 == null || sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
                 throw new InvalidDataException("invalid-payload-digest");
-            if (!Path.IsPathFullyQualified(setupPath) || setupPath.StartsWith(@"\\", StringComparison.Ordinal))
+            if (!OpsisRecoveryHub.IsLocalPreparationPath(setupPath))
                 throw new IOException("non-local-setup-path");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(setupPath);
             var fs = new FileStream(setupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -208,7 +208,7 @@ namespace MotionDesk.Services
 
         public static void LaunchAfterExit(string setupPath, string sha256)
         {
-            using var locked = OpenVerified(setupPath, sha256);
+            using var locked = OpenVerified(setupPath, sha256, maxBytes: MaxSetupBytes);
             try { File.WriteAllText(Path.Combine(UpdateDir, "last-update-started.txt"), DateTime.Now.ToString("o") + "\nsetup=" + setupPath + "\nfrom=" + UpdateCheckService.CurrentVersion + "\n"); } catch (Exception) { }
             Process.Start(new ProcessStartInfo(setupPath)
             {

@@ -909,6 +909,11 @@ try
     using (var u114Locked = UpdateInstallerService.OpenVerified(u114Persisted,u109Hash.ToUpperInvariant(),maxBytes:u109Payload.Length))
         Check(u114Locked.Position == 0 && u114Locked.Length == u109Payload.Length,
             "G04 G14 U114 bounded verified handle supports canonical digest and starts at zero");
+    bool u128AliasRefused = false;
+    try { using var alias = UpdateInstallerService.OpenVerified(u114Persisted + ":alternate", u109Hash); }
+    catch (IOException) { u128AliasRefused = true; }
+    Check(u128AliasRefused && File.ReadAllBytes(u114Persisted).SequenceEqual(u109Payload),
+        "G04 G14 U128 verified handle refuses alternate data stream before opening");
     // Real locked-file verification; launch delegates are inert test sentinels.
     string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
     File.WriteAllText(reviewFile, "Unsigned review fixture");
@@ -2482,6 +2487,14 @@ try
         } }
     }));
     Check(OpsisEcosystemGallery.Discover().Any(x => x.PluginId == "example.plugin"), "plugin wallpaper contribution discovered");
+    Check(OpsisEcosystemGallery.ValidDiscoveredAsset("wallpaper", "cover.webp", 1) &&
+        OpsisEcosystemGallery.ValidDiscoveredAsset("widget", "clock.ini", 32768) &&
+        !OpsisEcosystemGallery.ValidDiscoveredAsset("widget", "clock.ini", 32769) &&
+        !OpsisEcosystemGallery.ValidDiscoveredAsset("theme", "setup.exe", 1) &&
+        !OpsisEcosystemGallery.ValidDiscoveredAsset("wallpaper", "cover.webp", 0) &&
+        !OpsisEcosystemGallery.ValidDiscoveredAsset("wallpaper", "cover.webp", 64L * 1024 * 1024 + 1),
+        "G17 U128 Gallery discovery requires compatible extension and bounded nonempty asset");
+    var u128GallerySelection = OpsisEcosystemGallery.Discover().Single(x => x.PluginId == "example.plugin");
     var addonZip = Path.Combine(folder, "addon-fixture.zip");
     using (var zip = System.IO.Compression.ZipFile.Open(addonZip, System.IO.Compression.ZipArchiveMode.Create))
     {
@@ -2883,7 +2896,11 @@ try
     var selectedWallpaper = OpsisEcosystemGallery.Discover()
         .Single(x => x.PluginId == "example.plugin" && x.Id == "city-wallpaper");
     Check(selectedWallpaper.Origin == "gallery-pack" && selectedWallpaper.Version == "2.0.0",
-        "Gallery picks newer signed-by-metadata version without duplicate cards");
+        "Gallery picks newer metadata version without duplicate cards (not publisher trust)");
+    bool u128StaleRefused = false;
+    try { OpsisEcosystemGallery.ApplyStaticWallpaper(u128GallerySelection); }
+    catch (InvalidDataException) { u128StaleRefused = true; }
+    Check(u128StaleRefused, "G17 U128 stale Gallery wallpaper selection refused before any application");
     Check(OpsisEcosystemGallery.ContributionOrigins().Count(x =>
         x.PluginId == "example.plugin" && x.ItemId == "city-wallpaper") == 2,
         "raw manifest audit preserves both duplicate sources for conflict reporting");
@@ -2909,6 +2926,10 @@ try
     var pluginWidget = OpsisEcosystemGallery.Discover().Single(x => x.Type == "widget" && x.PluginId == "example.plugin");
     Check(OpsisEcosystemGallery.ReadWidgetContribution(pluginWidget).Binding == "Clock",
         "safe plugin widget contribution instantiated as native layout");
+    bool u128WidgetRefused = false;
+    try { OpsisEcosystemGallery.ReadWidgetContribution(pluginWidget with { Title = "Stale title" }); }
+    catch (InvalidDataException) { u128WidgetRefused = true; }
+    Check(u128WidgetRefused, "G17 U128 stale widget metadata selection refused before parsing");
 
 
     const string supportedRainmeter = "[Rainmeter]\nUpdate=1000\n[MeasureClock]\nMeasure=Time\nFormat=%H:%M\n[MeterClock]\nMeter=String\nMeasureName=MeasureClock\nFontColor=64,160,224\nFontSize=28\nW=350\nH=160";

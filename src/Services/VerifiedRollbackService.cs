@@ -38,7 +38,7 @@ internal static class VerifiedRollbackService
             if (new FileInfo(source).Length is <= 0 or > MaxBytes) return;
             var digest = File.ReadAllText(shaFile).Trim();
             if (!ValidDigest(digest)) return;
-            using var stream = UpdateInstallerService.OpenVerified(source, digest);
+            using var stream = UpdateInstallerService.OpenVerified(source, digest, maxBytes: MaxBytes);
             Directory.CreateDirectory(Root);
             if (PackagePaths.IsLink(Root) || (File.Exists(Metadata) && !SafeExisting(Metadata))) return;
             var fileName = ArchiveName(AppVersion.Short, digest);
@@ -50,18 +50,18 @@ internal static class VerifiedRollbackService
                 {
                     using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     { stream.CopyTo(output); output.Flush(flushToDisk: true); }
-                    using (UpdateInstallerService.OpenVerified(stage, digest)) { }
+                    using (UpdateInstallerService.OpenVerified(stage, digest, maxBytes: MaxBytes)) { }
                     File.Move(stage, dest, overwrite: false);
                 }
                 if (!SafeExisting(dest)) return;
-                using (UpdateInstallerService.OpenVerified(dest, digest)) { }
+                using (UpdateInstallerService.OpenVerified(dest, digest, maxBytes: MaxBytes)) { }
                 // Content-addressed archive first, metadata last. Never overwrite
                 // a previously recorded candidate before its replacement is complete.
                 AtomicFile.WriteAllText(Metadata, JsonSerializer.Serialize(new Candidate(AppVersion.Short, digest, fileName)));
             }
             finally { try { File.Delete(stage); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDataException)
         { RotatingLogger.Write("Rollback archive unavailable: " + ex.GetType().Name); }
     }
 
@@ -92,6 +92,16 @@ internal static class VerifiedRollbackService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    private static Candidate? ParseCandidate(byte[] bytes)
+    {
+        ReadOnlyMemory<byte> json = bytes;
+        if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
+            json = json.Slice(3);
+        using var doc = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        return doc.RootElement.Deserialize<Candidate>();
+    }
+
     private static bool TryGetVerifiedCandidate(out string setupPath, out string sha256)
     {
         setupPath = sha256 = string.Empty;
@@ -99,20 +109,23 @@ internal static class VerifiedRollbackService
         {
             if (!SafeExisting(Metadata) || new FileInfo(Metadata).Length > 4096) return false;
             // Do not recover executable authority from an arbitrary .bak or .tmp.
-            var row = JsonSerializer.Deserialize<Candidate>(File.ReadAllText(Metadata));
+            using var metadataStream = new FileStream(Metadata, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (metadataStream.Length is <= 0 or > 4096) return false;
+            var bytes = new byte[(int)metadataStream.Length];
+            metadataStream.ReadExactly(bytes);
+            if (metadataStream.ReadByte() != -1) return false;
+            var row = ParseCandidate(bytes);
             if (row == null || row.Version == AppVersion.Short ||
                 !Version.TryParse(row.Version, out var prior) || prior >= AppVersion.Number ||
                 !ValidDigest(row.Sha256) || !ValidArchiveName(row.Version, row.Sha256, row.FileName)) return false;
             var candidate = Path.Combine(Root, row.FileName);
             if (!SafeExisting(candidate) || new FileInfo(candidate).Length is <= 0 or > MaxBytes) return false;
-            using var fs = File.OpenRead(candidate);
-            var actual = Convert.ToHexString(SHA256.HashData(fs));
-            if (!actual.Equals(row.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
+            using var fs = UpdateInstallerService.OpenVerified(candidate, row.Sha256, maxBytes: MaxBytes);
             if (!string.Equals(FileVersionInfo.GetVersionInfo(candidate).ProductVersion, row.Version, StringComparison.Ordinal)) return false;
             setupPath = candidate; sha256 = row.Sha256;
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDataException)
         { return false; }
     }
 }
