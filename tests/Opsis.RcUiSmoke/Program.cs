@@ -128,6 +128,15 @@ internal static class Program
                 }
                 else Console.WriteLine("SKIP G06 U118 native affinity unsupported: " +
                     System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+                // Modern exclusion mode, when the runner supports it.
+                if (SetWindowDisplayAffinity(handles[0], 0x11))
+                {
+                    try { Verify(!MotionDesk.Widgets.DeskFlipOverlay.AllowsWindowSnapshot(handles[0]),
+                        "G03 U120 actual exclusion affinity refuses thumbnail admission"); }
+                    finally { Verify(SetWindowDisplayAffinity(handles[0], 0), "G03 U120 exclusion affinity restored"); }
+                }
+                else Console.WriteLine("SKIP G03 U120 exclusion affinity unsupported: " +
+                    System.Runtime.InteropServices.Marshal.GetLastWin32Error());
                 if (MotionDesk.Widgets.DeskFlipEngine.CanOpen())
                 {
                     foreach (var flipStyle in new[] { "Flip 3D", "Thumbnail grid", "Compact list" })
@@ -147,6 +156,12 @@ internal static class Program
                         Verify(overlay.AvailableCount==1, "G06 U116 hidden fixture removed from eligible targets: "+flipStyle);
                         overlay.MoveSelection(1);
                         Verify(overlay.SelectedIndex==0,"G06 U116 navigation avoids hidden fixture: "+flipStyle);
+                        // Hide the currently selected target, not merely a candidate.
+                        secondFlip.Show();
+                        firstFlip.Hide();
+                        Verify(overlay.RepairSelection() && overlay.SelectedIndex==1,
+                            "G06 U120 stale selected target repaired without another key: "+flipStyle);
+                        firstFlip.Show();
                         secondFlip.Show();
                     }
                 }

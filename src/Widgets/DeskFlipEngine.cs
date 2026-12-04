@@ -26,7 +26,7 @@ public sealed class DeskFlipOverlay : Form
     private bool _animationRunning;
     private static readonly System.Threading.SemaphoreSlim CaptureGate = new(1, 1);
 
-    private sealed record Entry(IntPtr Handle, uint ProcessId, uint ThreadId, string Title, Bitmap? Snapshot);
+    private sealed record Entry(IntPtr Handle, uint ProcessId, uint ThreadId, Bitmap? Snapshot);
 
     public DeskFlipOverlay() : this(DeskFlipEngine.Style) { }
 
@@ -52,7 +52,7 @@ public sealed class DeskFlipOverlay : Form
         foreach (var window in (fixtureWindows ?? CandidateWindows(WindowLimit(_style))).Distinct().Take(WindowLimit(_style)))
         {
             uint thread = GetWindowThreadProcessId(window, out uint pid);
-            if (thread != 0 && pid != 0 && IsEligibleWindow(window)) _entries.Add(new Entry(window, pid, thread, GetTitle(window), null));
+            if (thread != 0 && pid != 0 && IsEligibleWindow(window)) _entries.Add(new Entry(window, pid, thread, null));
         }
         int front = _entries.FindIndex(e => e.Handle == foreground);
         _selection = InitialSelection(_entries.Count, front, direction);
@@ -134,8 +134,7 @@ public sealed class DeskFlipOverlay : Form
             {
                 var entry = _entries[i];
                 if (!DeskFlipEngine.CanOpen()) { RevokeAndClose(); return; }
-                var image = await System.Threading.Tasks.Task.Run(() =>
-                    MatchesWindow(entry) && AllowsWindowSnapshot(entry.Handle) ? CaptureWindow(entry.Handle, thumbnailEdge) : null);
+                var image = await System.Threading.Tasks.Task.Run(() => CaptureWindow(entry, thumbnailEdge));
                 if (_closing || IsDisposed || i >= _entries.Count || !DeskFlipEngine.CanOpen())
                 {
                     image?.Dispose();
@@ -249,10 +248,17 @@ public sealed class DeskFlipOverlay : Form
         _transitionFrom = _position;
         _transitionStarted = Environment.TickCount64;
         _animationRunning = true;
-        UpdateCadence();
+        if (Visible) UpdateCadence();
     }
 
     private int Wrap(int index) => ((index % _entries.Count) + _entries.Count) % _entries.Count;
+
+    internal bool RepairSelection()
+    {
+        if (_closing || IsDisposed || Disposing || _entries.Count == 0) return false;
+        if (!IsAvailable(_entries[_selection])) SelectIndex(_selection);
+        return !_closing && !IsDisposed && !Disposing;
+    }
 
     private void Animate()
     {
@@ -262,8 +268,7 @@ public sealed class DeskFlipOverlay : Form
         // pointing at an unavailable target in the ordinary fallback overlay.
         // Alt release still refuses stale activation rather than switching
         // to an unexpected window.
-        if (!_altSession && !IsAvailable(_entries[_selection]))
-            SelectIndex(_selection);
+        if (!_altSession && !RepairSelection()) return;
         if (_altSession)
         {
             bool foreground = GetForegroundWindow() == Handle;
@@ -510,9 +515,10 @@ public sealed class DeskFlipOverlay : Form
     internal static int RetainedThumbnailEdge(int count) =>
         Math.Min(1024, (int)Math.Sqrt((32L * 1024 * 1024) / (4L * Math.Max(1, count))));
 
-    private static Bitmap? CaptureWindow(IntPtr handle, int thumbnailEdge)
+    private static Bitmap? CaptureWindow(Entry entry, int thumbnailEdge)
     {
-        if (!AllowsWindowSnapshot(handle) || IsIconic(handle) || SendMessageTimeout(handle, WmNull, UIntPtr.Zero, IntPtr.Zero,
+        var handle = entry.Handle;
+        if (!MatchesWindow(entry) || !AllowsWindowSnapshot(handle) || IsIconic(handle) || SendMessageTimeout(handle, WmNull, UIntPtr.Zero, IntPtr.Zero,
                 SmtoAbortIfHung, 70, out _) == IntPtr.Zero || !GetWindowRect(handle, out var area)) return null;
         int width = area.Right - area.Left, height = area.Bottom - area.Top;
         if (!WithinCaptureBudget(width, height)) return null;
@@ -523,10 +529,13 @@ public sealed class DeskFlipOverlay : Form
             using (var graphics = Graphics.FromImage(source))
             {
                 var dc = graphics.GetHdc();
-                try { captured = PrintWindow(handle, dc, PwRenderFullContent); }
+                // WM_NULL, allocation and GetHdc can all take time. Revalidate
+                // the original HWND identity and affinity at the capture boundary.
+                try { captured = MatchesWindow(entry) && AllowsWindowSnapshot(handle) &&
+                    PrintWindow(handle, dc, PwRenderFullContent); }
                 finally { graphics.ReleaseHdc(dc); }
             }
-            if (!captured || !AllowsWindowSnapshot(handle)) return null;
+            if (!captured || !MatchesWindow(entry) || !AllowsWindowSnapshot(handle)) return null;
             float scale = Math.Min(1, (float)thumbnailEdge / Math.Max(width, height));
             return new Bitmap(source, Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale)));
         }
