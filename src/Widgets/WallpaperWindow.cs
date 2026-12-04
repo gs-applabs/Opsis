@@ -349,6 +349,12 @@ namespace MotionDesk.Widgets
         private int _lastServedSerial = -1;
         private bool _lastServedUpgradeTrial;
 
+        public void ReportTrialPlaybackFailure(string uri)
+        {
+            if (_lastServedUpgradeTrial && !string.IsNullOrEmpty(uri))
+                WallpaperHostEngine.Instance.RestoreFailedUpgradeTrial(uri);
+        }
+
         // Καλείται από το JS όταν ένα βίντεο τελειώνει (advance), αποτυγχάνει να παιχτεί (skip) ή λήγει ο χρονιστής εναλλαγής.
         public string AdvanceVideo()
         {
@@ -1273,6 +1279,17 @@ namespace MotionDesk.Widgets
             _upgradeTrial = trial;
             _ = RefreshAllAsync();
             return true;
+        }
+        internal void RestoreFailedUpgradeTrial(string uri)
+        {
+            // Capture the active session, then marshal to the UI context. A delayed
+            // report must not dispose a different trial or advance the playlist.
+            var failed = _upgradeTrial;
+            if (failed == null || !string.Equals(failed.Uri, uri, StringComparison.Ordinal)) return;
+            _ui.Post(_ =>
+            {
+                if (ReferenceEquals(_upgradeTrial, failed)) EndUpgradeTrial();
+            }, null);
         }
         private bool ClearUpgradeTrial()
         {
