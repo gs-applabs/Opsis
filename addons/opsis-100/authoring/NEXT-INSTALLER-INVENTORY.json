@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "target": "Next unified OPSIS Wallpapers Add-on, proposed 1.4.6 REVIEW",
+  "hostTarget": "3.0.0.3600",
+  "status": "blocked-missing-approved-binary-inputs",
+  "baseline": {
+    "version": "1.4.5 REVIEW",
+    "run": 46352885800,
+    "artifact": 15346489469,
+    "artifactSha256": "3986d8d318cbfc6b96aaea78e75713e4e2e7a8e426becba6279e044ef64eb34c",
+    "source": "f293c3bc00ba444d6e571e81a2c332a8e968459e",
+    "galleryIds": 113,
+    "nativeEuropeanPreviewIds": 49,
+    "published": false
+  },
+  "referenceSource": "194be61215aa558602e3a8db88c56e8031652400",
+  "requiredRecovery": [
+    {
+      "name": "Spectrum Original",
+      "version": "R6",
+      "archive": "OPSIS-Spectrum-R6-Part-A.zip / OPSIS-Spectrum-R6-Part-B.zip",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Inox Rails",
+      "version": "V4",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Autumn Spectrum",
+      "version": "V5",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Carnival Spectrum",
+      "version": "V3",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Summer Spectrum",
+      "version": "V5",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Spring Spectrum",
+      "version": "V4",
+      "file": "OPSIS-Spring-Spectrum-V4-60s.webm",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Winter Spectrum",
+      "version": "V1",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Easter Spectrum",
+      "version": "V2",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Christmas Spectrum",
+      "version": "V6",
+      "operation": "replace previous animated Christmas ID, preserve separate static Christmas ID",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Volos Lantern Spectrum",
+      "version": "V7",
+      "file": "OPSIS-Volos-Lantern-Spectrum-V7-FHD-30sec.webm",
+      "status": "historically approved; exact bytes not accessible"
+    },
+    {
+      "name": "Mechanical Time",
+      "version": "R2",
+      "id": "opsis-cinematic-mechanical-time",
+      "file": "OPSIS-Mechanical-Time-R2-FHD-30s.webm",
+      "mediaSha256": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",
+      "status": "approved review overlay metadata present; exact bytes not accessible"
+    }
+  ],
+  "archives": [
+    {
+      "name": "OPSIS-Wallpapers-1.4.6-Christmas-Volos-Mechanical-Overlay.zip",
+      "bytes": 113000826,
+      "sha256": "4bd1655db3d5709d4e462a91e2eeffff2b8a9590074f65381ffdbd41855beefe"
+    },
+    {
+      "name": "OPSIS-Wallpapers-1.4.6-Christmas-Volos-Mechanical-REVIEW-Bundle.zip",
+      "bytes": 327746210,
+      "sha256": "3e789f0c1dc81a5fef9021e4a571b18fcd477f7dcf8830e751da15efca7f55c6"
+    },
+    {
+      "name": "OPSIS-Spectrum-R6-Part-A.zip"
+    },
+    {
+      "name": "OPSIS-Spectrum-R6-Part-B.zip"
+    },
+    {
+      "name": "OPSIS-Spectrum-R6-Seasonal-Source.zip"
+    },
+    {
+      "name": "OPSIS-Europe-Assets-Batch-42.zip",
+      "status": "historical production report only; reconcile against installed 49 city previews, do not overwrite without geography/license review"
+    }
+  ],
+  "exclude": [
+    "ancient-athens (core)",
+    "cinematic-03 (Aurora Borealis; rejected overlap)",
+    "cinematic-11 (Saturn — Beyond the Rings; rejected overlap)"
+  ],
+  "proposedNotApproved": [
+    {
+      "name": "Adaptive playback profiles",
+      "scope": "Reuse host existing power/visibility/playback policy; optional 1080p low-motion and static WebP poster fallback, higher resolution only with original source and measured support"
+    },
+    {
+      "name": "Curated historical landmarks expansion",
+      "scope": "Review Giza, Petra, Pompeii against existing Ancient Rome and other entries; licensed/original art only"
+    },
+    {
+      "name": "Original game-inspired scenes",
+      "scope": "Cyberpunk and historical stealth-inspired concepts, no unauthorized game asset extraction or duplicate existing night city scenes"
+    },
+    {
+      "name": "Gallery metadata and pack integrity",
+      "scope": "Greek/English tags, collection, duration/resolution, checksum, attribution, preview status; existing catalog owner only"
+    }
+  ],
+  "releaseGates": [
+    "Recover exact complete original media and generator sources; verify bytes and SHA256 against approvals; no substitute render represented as approved.",
+    "Preserve all original baseline entries and licenses. Deduplicate by actual wallpaper IDs and media digests; only approved explicit Christmas replacement.",
+    "Reconcile native Europe vs gallery duplicate IDs, preserve native Greek/Athens assets, do not advertise sum of raw IDs as distinct wallpaper count.",
+    "Use original tested compatible migration installer path and identity; no second installer or host runtime; separate backups and checksum preservation. Do not execute legacy broken uninstaller.",
+    "WebM VP9, WebP raster, native masks/legacy interoperability exceptions documented. FHD 1920x1080 minimum for new video, preserve approved originals; no artificial upscaling presented as native 4K.",
+    "Actual install/upgrade/uninstall/rollback and real host catalog + playback on exact 3600 candidate, AMD and Intel short acceptance; no 24-hour physical session.",
+    "No production release or automatic changes to host download URL until gates and authorization."
+  ]
+}
