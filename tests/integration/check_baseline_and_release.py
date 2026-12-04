@@ -71,7 +71,9 @@ def check_intro_master() -> None:
     print("PASS G21 U78 approved intro ten source parts match immutable WebM SHA-256")
 
 def check_intro_authoring() -> None:
-    read_part = runpy.run_path(str(ROOT / "tools/intro/assemble_master.py"))["read_part"]
+    authoring = runpy.run_path(str(ROOT / "tools/intro/assemble_master.py"))
+    read_part = authoring["read_part"]
+    assemble = authoring["assemble"]
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "fixture.part"
         path.write_bytes(b"abc")
@@ -84,7 +86,43 @@ def check_intro_authoring() -> None:
             except ValueError:
                 continue
             raise ValueError("Intro authoring accepted incorrect part size")
+        # Exercise the actual authoring function with isolated fixture sources.
+        fixture = pathlib.Path(directory)
+        master = fixture / "master"
+        master.mkdir()
+        payload = b"".join(bytes([i]) * (316840 if i == 9 else 375000)
+                           for i in range(10))
+        for i in range(10):
+            (master / f"intro.{i:03}.part").write_bytes(
+                bytes([i]) * (316840 if i == 9 else 375000))
+        assemble.__globals__["root"] = fixture
+        assemble.__globals__["expected"] = hashlib.sha256(payload).hexdigest()
+        output = fixture / "output" / "intro.webm"
+        assemble(output)
+        if output.read_bytes() != payload:
+            raise ValueError("Intro authoring reconstructed bytes mismatch")
+        (master / "intro.000.part").write_bytes(b"x" * 375000)
+        try:
+            assemble(output)
+        except SystemExit as exc:
+            if str(exc) != "Invalid approved intro SHA-256":
+                raise
+        else:
+            raise ValueError("Intro authoring accepted same-length corrupt source")
+        if output.read_bytes() != payload or list(output.parent.iterdir()) != [output]:
+            raise ValueError("Intro authoring modified verified output or leaked temporary files")
+        missing_output = fixture / "not-created" / "intro.webm"
+        try:
+            assemble(missing_output)
+        except SystemExit as exc:
+            if str(exc) != "Invalid approved intro SHA-256":
+                raise
+        else:
+            raise ValueError("Intro authoring accepted corrupt source for new output")
+        if missing_output.parent.exists():
+            raise ValueError("Intro authoring created directory before source verification")
     print("PASS G21 U80 intro authoring accepts exact part and rejects short/long parts")
+    print("PASS G21 U81 actual assembly, corrupt source refusal and existing output preservation")
 
 def check() -> None:
     check_intro_authoring()

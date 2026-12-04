@@ -18,7 +18,9 @@ def read_part(path, size):
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python assemble_master.py output.webm")
-    output = pathlib.Path(sys.argv[1]).resolve()
+    assemble(pathlib.Path(sys.argv[1]).resolve())
+
+def assemble(output):
     data = bytearray()
     for i in range(10):
         data.extend(read_part(root / "master" / f"intro.{i:03}.part",
