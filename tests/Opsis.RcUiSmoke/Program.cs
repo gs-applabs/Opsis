@@ -190,6 +190,26 @@ internal static class Program
                 StartStudioPreferences.SetDisplay(startBefore.DisplayStyle, startBefore.GroupByFolder);
                 StartStudioPreferences.SetStartButton(startBefore.StartButtonStyle);
             }
+            // U87: the actual Theme buttons must agree with the selected language.
+            var u87Language = AppSettings.Load().Language;
+            try
+            {
+                foreach (var locale in new[] { "el", "en" })
+                {
+                    LocalizationManager.SetLanguage(locale);
+                    using var themeFixture = new MainWindow();
+                    themeFixture.Show();
+                    themeFixture.NavigateTo("Theme");
+                    Application.DoEvents();
+                    var rtl = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-rtl-preview");
+                    var readability = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-readability-preview");
+                    Verify(rtl.Text == (locale == "el" ? "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…" : "Preview Arabic right-to-left layout…") &&
+                        readability.Text == (locale == "el" ? "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…" : "Preview button states and longest translations…"),
+                        "G02 U87 Theme diagnostic buttons use selected language: " + locale);
+                    themeFixture.Close();
+                }
+            }
+            finally { LocalizationManager.SetLanguage(u87Language); }
             // Exercise the real Studio sidebar, not the hidden compatibility NavButton map.
             var skinFixture = AppSettings.Load();
             skinFixture.MainWindowSkin = "Studio";

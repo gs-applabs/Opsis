@@ -253,7 +253,8 @@ namespace MotionDesk.UI
             var card = AddCardSection(panel, StudioText("Theme tools and previews", "Εργαλεία και προεπισκοπήσεις θεμάτων"));
             var rtlPreview = new Button
             {
-                Text = Lx("Preview Arabic right-to-left layout…", "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…"),
+                Name = "theme-rtl-preview",
+                Text = StudioText("Preview Arabic right-to-left layout…", "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…"),
                 AutoSize = true, Height = 34, Margin = new Padding(0, 6, 0, 12)
             };
             rtlPreview.Click += (_, _) =>
@@ -280,8 +281,9 @@ namespace MotionDesk.UI
             card.Controls.Add(rtlPreview);
             var statesPreview = new Button
             {
-                Text = Lx("Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…",
-                    "Preview button states and longest translations…"),
+                Name = "theme-readability-preview",
+                Text = StudioText("Preview button states and longest translations…",
+                    "Προεπισκόπηση καταστάσεων και μεγάλων μεταφράσεων…"),
                 AutoSize = true, Height = 34, Margin = new Padding(0, 0, 0, 12)
             };
             statesPreview.Click += (_, _) => ShowThemeReadabilityPreview();

@@ -706,19 +706,21 @@ namespace MotionDesk.Services
                 for (int x = 0; x <= stage.Width; x += 8) pts.Add(new PointF(x, (float)(350 - 40 * Math.Sin(x * 0.004 + tt))));
                 g.DrawLines(pen, pts.ToArray());
             };
-            var anim = new System.Windows.Forms.Timer { Interval = 33 }; anim.Tick += (_, _) => { if (moving) stage.Invalidate(); }; anim.Start();
+            using var anim = new System.Windows.Forms.Timer { Interval = 33 }; anim.Tick += (_, _) => { if (moving) stage.Invalidate(); }; anim.Start();
             stage.Show(); Pump(600);
             var windows = new System.Collections.Generic.List<MotionDesk.Containers.ContainerWindow>();
             try
             {
                 var baseline = Snap(proc.TotalProcessorTime, DateTime.UtcNow);
                 report.Add($"before containers: priv={baseline.priv / 1048576} MB handles={baseline.handles} GDI={baseline.gdi} USER={baseline.user}");
+                report.Add($"CPU normalization: {Environment.ProcessorCount} logical processors available to this process");
                 for (int i = 0; i < count; i++)
                 {
                     var model = new Opsis.Containers.Container { Title = "C" + i };
                     for (int k = 0; k < 24; k++) model.Items.Add(new Opsis.Containers.ContainerItem { Path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), k % 2 == 0 ? "notepad.exe" : "calc.exe"), DisplayName = "item" + k });
                     var w = new MotionDesk.Containers.ContainerWindow(model) { Bounds = new Rectangle(40 + i * 300, 100, 280, 300), TopMost = true };
-                    w.Show(); windows.Add(w);
+                    windows.Add(w); // include partially shown windows in teardown if Show fails
+                    w.Show();
                 }
                 Pump(2500);
                 var t0 = DateTime.UtcNow; var c0 = proc.TotalProcessorTime; Pump(8000);
@@ -776,7 +778,12 @@ namespace MotionDesk.Services
             catch (Exception ex) { report.Add("EXCEPTION: " + ex); }
             finally
             {
-                foreach (var w in windows) w.Close();
+                foreach (var w in windows)
+                {
+                    try { w.Close(); }
+                    catch (Exception ex) { report.Add("EXCEPTION during container close: " + ex.GetType().Name); }
+                    finally { w.Dispose(); }
+                }
                 anim.Stop();
                 GlassService.Shutdown();
                 report.Add((GlassPaneBinder.ReseatOwnerCount == 0 && GlassPaneBinder.ReseatTimerCount == 0 ? "PASS " : "FAIL ") +

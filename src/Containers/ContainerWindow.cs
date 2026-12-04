@@ -100,17 +100,23 @@ namespace MotionDesk.Containers
 
         private static Bitmap Extract(string path, int size)
         {
+            Bitmap? bmp = null;
             try
             {
                 using var icon = System.IO.File.Exists(path) || System.IO.Directory.Exists(path) ? Icon.ExtractAssociatedIcon(path) : null;
-                var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                using var g = Graphics.FromImage(bmp);
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                if (icon != null) g.DrawIcon(icon, new Rectangle(0, 0, size, size));
-                else { using var b = new SolidBrush(Color.FromArgb(90, 150, 170, 200)); g.FillEllipse(b, 2, 2, size - 4, size - 4); }
-                return bmp;
+                bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    if (icon != null) g.DrawIcon(icon, new Rectangle(0, 0, size, size));
+                    else { using var b = new SolidBrush(Color.FromArgb(90, 150, 170, 200)); g.FillEllipse(b, 2, 2, size - 4, size - 4); }
+                }
+                var result = bmp;
+                bmp = null; // ownership transfers to the existing result queue
+                return result;
             }
             catch (Exception) { return new Bitmap(size, size); }
+            finally { bmp?.Dispose(); } // drawing failure must not retain an abandoned native bitmap
         }
 
         /// <summary>Moves finished bitmaps into the cache (call on the UI thread). True when something arrived.</summary>
