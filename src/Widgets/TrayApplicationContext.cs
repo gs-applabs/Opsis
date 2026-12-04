@@ -1025,7 +1025,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 item.Click += (_, _) =>
                 {
                     if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
-                    ApplySessionMask(RuntimeSessionPolicy.Allowed ^ entry.Flag);
+                    ToggleSessionService(entry.Flag);
                 };
                 items.Add((item, entry.Flag, entry.Saved));
                 menu.DropDownItems.Add(item);
@@ -1068,6 +1068,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         // Failed owners must be retried even when the requested mask is unchanged.
         private SessionBackgroundService _pendingSessionReconcile;
+        private void ToggleSessionService(SessionBackgroundService flag) =>
+            ApplySessionMask(RuntimeSessionPolicy.ToggleSelection(RuntimeSessionPolicy.Allowed, flag));
+
         private void ApplySessionMask(SessionBackgroundService desired, bool failOnError = false)
         {
             if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
@@ -1161,12 +1164,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             menu.DropDownItems.Add(full);
             menu.DropDownItems.Add(new ToolStripSeparator());
             var weatherOverlay = new ToolStripMenuItem(T("Allow independent weather/clock overlay", "Επιτρέπεται ανεξάρτητο overlay καιρού/ρολογιού"));
-            weatherOverlay.Click += (_, _) => ApplySessionMask(RuntimeSessionPolicy.Allowed ^ SessionBackgroundService.IndependentWeatherOverlay);
+            weatherOverlay.Click += (_, _) => ToggleSessionService(SessionBackgroundService.IndependentWeatherOverlay);
             menu.DropDownItems.Add(weatherOverlay);
             var toolbar = new ToolStripMenuItem(T("Allow desktop toolbar", "Επιτρέπεται η γραμμή εργαλείων επιφάνειας εργασίας"));
             var workspaces = new ToolStripMenuItem(T("Allow automatic virtual desktop wallpapers", "Αυτόματα φόντα εικονικών επιφανειών εργασίας"));
-            toolbar.Click += (_, _) => ApplySessionMask(RuntimeSessionPolicy.Allowed ^ SessionBackgroundService.DesktopToolbar);
-            workspaces.Click += (_, _) => ApplySessionMask(RuntimeSessionPolicy.Allowed ^ SessionBackgroundService.VirtualWorkspaceWallpaper);
+            toolbar.Click += (_, _) => ToggleSessionService(SessionBackgroundService.DesktopToolbar);
+            workspaces.Click += (_, _) => ToggleSessionService(SessionBackgroundService.VirtualWorkspaceWallpaper);
             menu.DropDownItems.Add(toolbar);
             menu.DropDownItems.Add(workspaces);
             var wallpaper = new ToolStripMenuItem(T("Allow animated wallpaper (keep independent overlays)", "Κινούμενο φόντο (διατήρηση ανεξάρτητων overlays)"));
@@ -1185,63 +1188,46 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις"))),
                 (SessionBackgroundService.QuickHideMouseHook, new ToolStripMenuItem(T("Allow desktop double-click Quick Hide", "Επιτρέπεται η απόκρυψη με διπλό κλικ στην επιφάνεια")))
             };
-            void Change(SessionBackgroundService flag, Action reconcile)
-            {
-                if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
-                RuntimeSessionPolicy.SetAllowed(flag, !RuntimeSessionPolicy.IsPermitted(flag));
-                try { reconcile(); }
-                catch (Exception ex)
-                {
-                    RotatingLogger.Write("Session desktop transition: " + ex.Message);
-                    MessageBox.Show(ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-                AppActivity.RequestRefresh();
-            }
-            wallpaper.Click += (_, _) => Change(SessionBackgroundService.AnimatedWallpaper, WallpaperHostEngine.ReconcileSessionIfCreated);
-            dock.Click += (_, _) => Change(SessionBackgroundService.DeskStrip, DeskStripHostEngine.ReconcileSessionIfCreated);
-            widgets.Click += (_, _) => Change(SessionBackgroundService.Widgets, WidgetHostEngine.ReconcileSessionIfCreated);
-            music.Click += (_, _) => Change(SessionBackgroundService.MusicVisualizer, StudioMusic.ReconcileSession);
+            wallpaper.Click += (_, _) => ToggleSessionService(SessionBackgroundService.AnimatedWallpaper);
+            dock.Click += (_, _) => ToggleSessionService(SessionBackgroundService.DeskStrip);
+            widgets.Click += (_, _) => ToggleSessionService(SessionBackgroundService.Widgets);
+            music.Click += (_, _) => ToggleSessionService(SessionBackgroundService.MusicVisualizer);
             appearance.Click += (_, _) =>
             {
                 if (WindowsUpdateGuard.RequiresReview || _compatibilityIsolationApplied) return;
-                Change(SessionBackgroundService.AppearanceAutomatic, () =>
-                {
-                    var svc = MotionDesk.Appearance.AppearanceService.Instance;
-                    if (svc.Started) svc.SetSessionAllowed(RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic));
-                    ReconcileTaskbarWatcher();
-                });
+                ToggleSessionService(SessionBackgroundService.AppearanceAutomatic);
             };
             autoTile.Click += (_, _) =>
             {
                 if (WindowsUpdateGuard.RequiresReview || _compatibilityIsolationApplied) return;
-                Change(SessionBackgroundService.AutoTile, () => { AutoTileService.RefreshSettings(); ReconcileDesktopServices(); });
+                ToggleSessionService(SessionBackgroundService.AutoTile);
             };
-            adaptive.Click += (_, _) => Change(SessionBackgroundService.AdaptiveSampling, PerformanceGovernor.ReconcileSession);
+            adaptive.Click += (_, _) => ToggleSessionService(SessionBackgroundService.AdaptiveSampling);
             menu.DropDownItems.Add(wallpaper); menu.DropDownItems.Add(dock); menu.DropDownItems.Add(widgets); menu.DropDownItems.Add(music); menu.DropDownItems.Add(appearance);
             taskbar.Click += (_, _) =>
             {
                 if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || _compatibilityIsolationApplied) return;
-                Change(SessionBackgroundService.ReplacementTaskbar, () => { ReplacementTaskbar.RefreshSettings(); RefreshExperienceCadence(); });
+                ToggleSessionService(SessionBackgroundService.ReplacementTaskbar);
             };
             zones.Click += (_, _) =>
             {
                 if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || _compatibilityIsolationApplied) return;
-                Change(SessionBackgroundService.ZoneSnap, () =>
-                {
-                    if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ZoneSnap)) ZoneSnapEngine.Start();
-                    else ZoneSnapEngine.Stop();
-                });
+                ToggleSessionService(SessionBackgroundService.ZoneSnap);
             };
             menu.DropDownItems.Add(autoTile); menu.DropDownItems.Add(adaptive); menu.DropDownItems.Add(taskbar); menu.DropDownItems.Add(zones);
             foreach (var (flag, item) in shellOptions)
             {
-                item.Click += (_, _) => { if (!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && !_compatibilityIsolationApplied) Change(flag, ReconcileDesktopServices); };
+                item.Click += (_, _) => { if (!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && !_compatibilityIsolationApplied) ToggleSessionService(flag); };
                 menu.DropDownItems.Add(item);
             }
+            var retryPending = new ToolStripMenuItem(T("Retry pending service transitions", "Επανάληψη εκκρεμών μεταβάσεων υπηρεσιών"));
+            retryPending.Click += (_, _) => ApplySessionMask(RuntimeSessionPolicy.Allowed);
+            menu.DropDownItems.Add(retryPending);
             menu.DropDownOpening += (_, _) =>
             {
                 bool presetAllowed = !SafeModeService.IsSafeMode && System.Threading.Volatile.Read(ref _exitStarted) == 0;
                 bool retry = _pendingSessionReconcile != SessionBackgroundService.None;
+                retryPending.Enabled = presetAllowed && retry;
                 reduced.Enabled = presetAllowed && (retry || RuntimeSessionPolicy.Allowed != SessionBackgroundService.None);
                 restore.Enabled = presetAllowed && _beforeReducedSession.HasValue;
                 full.Enabled = presetAllowed && (retry || RuntimeSessionPolicy.Allowed != SessionBackgroundService.All);

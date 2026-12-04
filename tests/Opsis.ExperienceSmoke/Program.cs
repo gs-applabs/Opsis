@@ -1794,6 +1794,21 @@ try
         (SessionBackgroundService)4194304) == SessionBackgroundService.All &&
         RuntimeSessionPolicy.Normalize((SessionBackgroundService)(-1)) == SessionBackgroundService.All,
         "G07 U125 same-mask failed owner retry and unknown-bit normalization");
+    Check(RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.All, SessionBackgroundService.Widgets)
+            == (SessionBackgroundService.All & ~SessionBackgroundService.Widgets) &&
+        RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.None, SessionBackgroundService.Widgets)
+            == SessionBackgroundService.Widgets &&
+        RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.Widgets, SessionBackgroundService.Background)
+            == SessionBackgroundService.Widgets &&
+        RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.Widgets, (SessionBackgroundService)4194304)
+            == SessionBackgroundService.Widgets &&
+        RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.Widgets, SessionBackgroundService.None)
+            == SessionBackgroundService.Widgets,
+        "G07 U127 single menu service toggle rejects composite and unknown bits");
+    Check(RuntimeSessionPolicy.ReconcileMask(SessionBackgroundService.Widgets,
+        RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.Widgets, SessionBackgroundService.UsageAlerts),
+        SessionBackgroundService.DeskStrip) == (SessionBackgroundService.UsageAlerts | SessionBackgroundService.DeskStrip),
+        "G07 U127 menu transition retains unrelated pending owner retry");
     var desktopMask = SessionBackgroundService.All & ~SessionBackgroundService.Background;
     Check(RuntimeSessionPolicy.ReplaceBackground(desktopMask, true) == SessionBackgroundService.All &&
         RuntimeSessionPolicy.ReplaceBackground(SessionBackgroundService.All, false) == desktopMask &&

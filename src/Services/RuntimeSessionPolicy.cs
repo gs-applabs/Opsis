@@ -57,6 +57,14 @@ internal static class RuntimeSessionPolicy
     internal static SessionBackgroundService ReplaceBackground(SessionBackgroundService current, bool allow)
         => allow ? current | SessionBackgroundService.Background : current & ~SessionBackgroundService.Background;
 
+    // Single menu selection changes exactly one known service bit.
+    internal static SessionBackgroundService ToggleSelection(SessionBackgroundService current, SessionBackgroundService service)
+    {
+        int bits = (int)service;
+        return bits > 0 && (bits & (bits - 1)) == 0 && Normalize(service) == service
+            ? Normalize(current ^ service) : Normalize(current);
+    }
+
     internal static SessionBackgroundService Normalize(SessionBackgroundService mask) => mask & SessionBackgroundService.All;
     internal static SessionBackgroundService ReconcileMask(SessionBackgroundService current, SessionBackgroundService desired, SessionBackgroundService retry) =>
         Normalize((current ^ desired) | retry);
