@@ -2967,6 +2967,33 @@ try
     Check(OpsisEcosystemGallery.ContributionOrigins().Count(x =>
         x.PluginId == "example.plugin" && x.ItemId == "city-wallpaper") == 2,
         "raw manifest audit preserves both duplicate sources for conflict reporting");
+    var u133Conflict = Path.Combine(folder, "gallery-packs", "u133-equal-version");
+    Directory.CreateDirectory(u133Conflict);
+    File.WriteAllText(Path.Combine(u133Conflict, "cover.webp"), "conflicting fixture");
+    void WriteU133Version(string version)
+    {
+        File.WriteAllText(Path.Combine(u133Conflict, "opsis-contributions.json"),
+            JsonSerializer.Serialize(new
+            {
+                Schema = 1, PluginId = "example.plugin", Version = version, Name = "Conflict",
+                Contributions = new[] { new { Id = "city-wallpaper", Type = "wallpaper", Category = "Greece",
+                    Title = "Another Athens", Asset = "cover.webp", Author = "Test", Description = "Fixture" } }
+            }));
+    }
+    try
+    {
+        WriteU133Version("2.0.0");
+        Check(!OpsisEcosystemGallery.Discover().Any(x => x.PluginId == "example.plugin" && x.Id == "city-wallpaper") &&
+            OpsisEcosystemGallery.ContributionOrigins().Count(x => x.PluginId == "example.plugin" && x.ItemId == "city-wallpaper") == 3,
+            "G17 U133 ambiguous highest Gallery version quarantined while raw audit preserves all sources");
+        WriteU133Version("1.0.0");
+        Check(OpsisEcosystemGallery.Discover().Single(x => x.PluginId == "example.plugin" && x.Id == "city-wallpaper") == selectedWallpaper,
+            "G17 U133 unique highest version survives lower-version conflicts");
+        WriteU133Version("3.0.0");
+        Check(OpsisEcosystemGallery.Discover().Single(x => x.PluginId == "example.plugin" && x.Id == "city-wallpaper").Version == "3.0.0",
+            "G17 U133 unique strictly newer version selected");
+    }
+    finally { Directory.Delete(u133Conflict, recursive: true); }
     Check(OpsisIntegrationAudit.CandidatePluginFolders().Any(x =>
         x.EndsWith("example-plugin", StringComparison.OrdinalIgnoreCase)),
         "inventory discovers user-installed plugins without activating their code");

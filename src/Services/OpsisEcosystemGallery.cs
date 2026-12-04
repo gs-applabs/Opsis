@@ -483,13 +483,22 @@ public static class OpsisEcosystemGallery
         };
     }
 
-    private static bool IsNewer(string candidate, string existing) =>
-        Version.TryParse(candidate, out var newVersion) &&
-        (!Version.TryParse(existing, out var current) || newVersion > current);
+    // A conflicting top version must never depend on filesystem enumeration
+    // order. Keep the highest candidate for comparison, but hide its identity
+    // while ambiguous. A unique strictly newer version can clear the conflict.
+    private static int CompareVersions(string candidate, string existing)
+    {
+        bool validCandidate = Version.TryParse(candidate, out var next);
+        bool validExisting = Version.TryParse(existing, out var current);
+        if (!validCandidate) return validExisting ? -1 : 0;
+        if (!validExisting) return 1;
+        return next!.CompareTo(current);
+    }
 
     public static IReadOnlyList<Item> Discover()
     {
         var results = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
+        var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (manifest, dir, origin) in Manifests())
         {
             foreach (var item in manifest.Contributions)
@@ -511,8 +520,13 @@ public static class OpsisEcosystemGallery
                     var incoming = new Item(manifest.PluginId, item.Id, item.Type, item.Category,
                         item.Title, item.Author ?? "", item.Description ?? "", filename,
                         origin, manifest.Version ?? "0.0.0");
-                    if (results.TryGetValue(key, out var existing) &&
-                        !IsNewer(incoming.Version, existing.Version)) continue;
+                    if (results.TryGetValue(key, out var existing))
+                    {
+                        int comparison = CompareVersions(incoming.Version, existing.Version);
+                        if (comparison < 0) continue;
+                        if (comparison == 0) { ambiguous.Add(key); continue; }
+                        ambiguous.Remove(key);
+                    }
                     results[key] = incoming;
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or
@@ -522,7 +536,7 @@ public static class OpsisEcosystemGallery
                 }
             }
         }
-        return results.Values.OrderBy(x => x.Type).ThenBy(x => x.Category)
-            .ThenBy(x => x.Title).ToArray();
+        return results.Where(pair => !ambiguous.Contains(pair.Key)).Select(pair => pair.Value)
+            .OrderBy(x => x.Type).ThenBy(x => x.Category).ThenBy(x => x.Title).ToArray();
     }
 }
