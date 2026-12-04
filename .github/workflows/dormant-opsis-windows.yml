@@ -1,0 +1,62 @@
+name: Isolated OPSIS ExperienceSmoke
+
+on:
+  push:
+    branches: [ci/dormant-opsis-windows]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: PR ${{ matrix.candidate.pr }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        candidate:
+          - pr: 57
+            sha: 2b3dc47098fc5c1d312d60751c58b1e089810a8a
+            expected_check: Rainmeter hexadecimal Shape RGBA preserves alpha and channel order
+          - pr: 58
+            sha: 148c1df61124974bece44b0a5b3c3f879bbdb927
+            expected_check: ''
+    env:
+      CANDIDATE_SHA: ${{ matrix.candidate.sha }}
+      EXPECTED_CHECK: ${{ matrix.candidate.expected_check }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Confirm exact source commit
+        run: |
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:CANDIDATE_SHA) {
+            throw "Unexpected source revision: $actual"
+          }
+          Write-Host "Candidate SHA: $actual"
+      - name: Build ExperienceSmoke and OPSIS
+        run: |
+          dotnet build tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing Windows ExperienceSmoke
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'experience-smoke.log'
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release --no-build |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Select-String -Path $log -Pattern '^COMPLETE [1-9][0-9]* validated assertions$' -Quiet)) {
+            throw 'ExperienceSmoke did not record its completed assertion count.'
+          }
+          if ($env:EXPECTED_CHECK -and !(Select-String -Path $log -Pattern "PASS $env:EXPECTED_CHECK" -SimpleMatch -Quiet)) {
+            throw 'The expected candidate check did not run.'
+          }
