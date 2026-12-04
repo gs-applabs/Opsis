@@ -1,0 +1,30 @@
+name: R96 Public upstream model evidence
+on:
+  push:
+    branches:
+      - cinematic/r87-video-recovery
+    paths:
+      - '.github/scripts/r96-public-model-evidence.py'
+      - '.github/workflows/r96-model-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Hash official public archives without extraction or execution
+        run: python .github/scripts/r96-public-model-evidence.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r96-public-model-evidence
+          path: r96-public-model-evidence.json
+          if-no-files-found: warn
