@@ -42,7 +42,10 @@ public static class WallpaperGalleryCatalog
         return pages.Where(page => !native.Contains(page.Id)).ToList();
     }
 
-    public sealed record DiscoveryReport(IReadOnlyList<Entry> Entries, int PackFolders, int RecognizedPackScenes, bool ScanLimited);
+    public sealed record DiscoveryReport(IReadOnlyList<Entry> Entries, int PackFolders, int RecognizedPackScenes, bool ScanLimited)
+    {
+        public IReadOnlyList<string> AmbiguousIds { get; init; } = Array.Empty<string>();
+    }
 
     public static IReadOnlyList<Entry> Discover(string? baseDirectory = null) => Inspect(baseDirectory).Entries;
 
@@ -58,6 +61,7 @@ public static class WallpaperGalleryCatalog
         if (SafeExisting(packs, true)) roots.Add(Path.Combine(packs, "opsis-100"));
         var found = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         var recognizedPack = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int packFolders = 0;
         bool scanLimited = false;
 
@@ -70,6 +74,8 @@ public static class WallpaperGalleryCatalog
                 var directories = Directory.EnumerateDirectories(root).Take(1001).ToArray();
                 if (directories.Length > 1000) scanLimited = true;
                 if (installedPack) packFolders = Math.Min(1000, directories.Length);
+                var rootEntries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+                var rootConflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string directory in directories.Take(1000).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
                     try
@@ -94,14 +100,28 @@ public static class WallpaperGalleryCatalog
                             .FirstOrDefault(file => SafeExisting(file, false) && new FileInfo(file).Length is > 0 and <= 16 * 1024 * 1024);
                         if (poster is null) continue;
                         string name = string.IsNullOrWhiteSpace(manifest.Name) ? id : manifest.Name;
-                        // Installed pack is processed last. Its manifest supersedes the same legacy ID.
-                        if (installedPack) recognizedPack.Add(id);
-                        if (id == "opsis-glass-signature" && found.ContainsKey(id)) continue;
-                        found[id] = new Entry(id, name, manifest.NameEl ?? "", category, index,
+                        // Duplicate IDs within a single root are ambiguous: never
+                        // silently choose the last folder. Preserve all disk content.
+                        if (rootConflicts.Contains(id)) continue;
+                        var entry = new Entry(id, name, manifest.NameEl ?? "", category, index,
                             poster, manifest.Description ?? "", manifest.DescriptionEl ?? "");
+                        if (!rootEntries.TryAdd(id, entry))
+                        {
+                            rootEntries.Remove(id);
+                            rootConflicts.Add(id);
+                            ambiguous.Add(id);
+                        }
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
                     { /* One damaged scene must never hide its neighbors. */ }
+                }
+                foreach (var (id, entry) in rootEntries)
+                {
+                    if (installedPack) recognizedPack.Add(id);
+                    // Retain intentional installed-over-sample priority, with the
+                    // existing built-in Signature exception.
+                    if (id == "opsis-glass-signature" && found.ContainsKey(id)) continue;
+                    found[id] = entry;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -109,6 +129,7 @@ public static class WallpaperGalleryCatalog
         }
         return new DiscoveryReport(found.Values.OrderBy(x => Array.IndexOf(Categories, x.Category))
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList(), packFolders, recognizedPack.Count, scanLimited);
+            .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList(), packFolders, recognizedPack.Count, scanLimited)
+        { AmbiguousIds = ambiguous.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray() };
     }
 }

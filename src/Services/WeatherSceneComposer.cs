@@ -84,7 +84,9 @@ public static class WeatherSceneComposer
             MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             Directory.CreateDirectory(Root);
             var path = PathFor(scene.Name);
-            if (File.Exists(path)) throw new IOException("Scene already exists.");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
+            if (File.Exists(path) || Directory.Exists(path)) throw new IOException("Scene already exists.");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(scene, new JsonSerializerOptions { WriteIndented = true }));
         }
@@ -137,6 +139,8 @@ public static class WeatherSceneComposer
     public static void Apply(string name)
     {
         var scene = Read(name);
+        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+            throw new InvalidOperationException("Weather scene activation requires compatibility review.");
         var s = WallpaperSettings.Load();
         // Capture original settings once before any user-directed change.
         OpsisRecoveryHub.Snapshot("Before applying Weather scene " + scene.Name);

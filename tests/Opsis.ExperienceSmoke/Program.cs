@@ -1859,6 +1859,14 @@ try
     Check(gallery.Single(x => x.Id == "opsis-glass-signature").IndexPath ==
         Path.Combine(catalogRoot, "wallpapers/samples/opsis-glass-signature/index.html".Replace('/', Path.DirectorySeparatorChar)),
         "built-in Signature has priority over legacy addon copy");
+    CreateCatalogFixture("wallpapers/packs/opsis-100/duplicate-animation", "ANIMATED-ONE");
+    var u111Ambiguous = WallpaperGalleryCatalog.Inspect(catalogRoot);
+    Check(u111Ambiguous.AmbiguousIds.SequenceEqual(new[]{"animated-one"}) &&
+        u111Ambiguous.Entries.All(x => x.Id != "animated-one") && u111Ambiguous.RecognizedPackScenes == 1,
+        "G20 U111 ambiguous same-root wallpaper identity is not silently selected");
+    Check(Directory.Exists(Path.Combine(catalogRoot,"wallpapers/packs/opsis-100/duplicate-animation")),
+        "G20 U111 duplicate detection preserves original folders");
+    Directory.Delete(Path.Combine(catalogRoot,"wallpapers/packs/opsis-100/duplicate-animation"),true);
     // Wallpaper metadata is data-only; exercise real temporary files and retain legacy JSON support.
     var manifestFixture = Path.Combine(catalogRoot, "wallpapers", "packs", "opsis-100", "animated-one");
     string manifestFixturePath = Path.Combine(manifestFixture, "opsis-wallpaper.json");
@@ -2081,6 +2089,13 @@ try
     WeatherSceneComposer.Save(scene);
     Check(WeatherSceneComposer.List().Contains("Athens Dawn"), "scene saved");
     Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "scene round trip");
+    string u111SceneCollision = Path.Combine(AppPaths.AppDataFolder,"weather-scenes","Occupied Scene.json");
+    Directory.CreateDirectory(u111SceneCollision);
+    bool u111SceneRefused = false;
+    try { WeatherSceneComposer.Save(new WeatherSceneComposer.Scene { Name = "Occupied Scene" }); }
+    catch (IOException) { u111SceneRefused = true; }
+    Check(u111SceneRefused && Directory.Exists(u111SceneCollision), "G19 U111 scene save refuses occupied directory without modification");
+    Directory.Delete(u111SceneCollision);
     string u75ScenePath = Path.Combine(AppPaths.AppDataFolder, "weather-scenes", "Athens Dawn.json");
     string u75Original = File.ReadAllText(u75ScenePath);
     try
@@ -2498,10 +2513,27 @@ try
         !ExplorerSessionStore.IsLocalFolderPath("https://example.invalid") &&
         ExplorerSessionStore.Normalize(new[] { localFolder, localFolder }).Length == 1,
         "Explorer session accepts only distinct local filesystem paths");
+    Check(new[]{@"C:\CON",@"C:\AUX.txt",@"C:\folder.\child",@"C:\folder ",@"C:\bad?name",@"C:\LPT¹"}.All(p => !ExplorerSessionStore.IsLocalFolderSyntax(p)) &&
+        ExplorerSessionStore.IsLocalFolderSyntax(@"Z:\") && ExplorerSessionStore.IsLocalFolderSyntax(@"Z:\Offline Folder\"),
+        "G09 G16 U111 Explorer refuses Windows aliases while retaining roots and offline folders");
     var disconnectedFolder = @"Z:\U103-offline-folder";
     Check(ExplorerSessionStore.ValidateSavedFolders(new[] { disconnectedFolder, disconnectedFolder }).SequenceEqual(new[] { disconnectedFolder }),
         "G09 G16 U103 saved Explorer session retains disconnected path without duplicate");
     ExplorerSessionStore.SaveNamed("Work", new[]{localFolder});
+    string u111NamedPath = Path.Combine(AppPaths.AppDataFolder,"explorer-named-sessions.json");
+    string u111NamedOriginal = File.ReadAllText(u111NamedPath);
+    try
+    {
+        File.WriteAllText(u111NamedPath + ".bak",u111NamedOriginal);
+        File.WriteAllText(u111NamedPath,"{broken");
+        bool u111Refused = false;
+        try { ExplorerSessionStore.ListNamed(); } catch (JsonException) { u111Refused = true; }
+        Check(u111Refused && File.ReadAllText(u111NamedPath) == "{broken" && File.ReadAllText(u111NamedPath+".bak") == u111NamedOriginal,
+            "G09 U111 malformed session preserves primary and backup for explicit recovery");
+        File.WriteAllText(u111NamedPath,u111NamedOriginal,System.Text.Encoding.Unicode);
+        Check(ExplorerSessionStore.ReadNamed("Work").SequenceEqual(new[]{localFolder}), "G09 U111 bounded session reader preserves legacy BOM");
+    }
+    finally { File.WriteAllText(u111NamedPath,u111NamedOriginal); }
     bool namedOverwriteDenied = false;
     try { ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder}); }
     catch(InvalidOperationException) { namedOverwriteDenied=true; }

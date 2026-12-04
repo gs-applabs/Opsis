@@ -28,9 +28,7 @@ public static class ExplorerSessionStore
         var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
         if (!File.Exists(NamedPath)) return result;
-        if (new FileInfo(NamedPath).Length > 4 * 1024 * 1024)
-            throw new InvalidDataException("Explorer named sessions oversized.");
-        using var doc = JsonDocument.Parse(AtomicFile.ReadAllText(NamedPath));
+        using var doc = JsonDocument.Parse(ReadSessionText(NamedPath, 4 * 1024 * 1024));
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Invalid Explorer named sessions.");
         foreach (var property in doc.RootElement.EnumerateObject())
@@ -46,12 +44,30 @@ public static class ExplorerSessionStore
         return result;
     }
 
+    // Read the exact primary under a bounded shared-read handle. A damaged
+    // primary remains intact for explicit Recovery Hub review; do not silently
+    // restore unvalidated backup metadata during a catalog read.
+    private static string ReadSessionText(string path, int maximum)
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        if (stream.Length is <= 0 || stream.Length > maximum) throw new InvalidDataException("Explorer session oversized or empty.");
+        var bytes = new byte[maximum + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > maximum) throw new InvalidDataException("Explorer session oversized.");
+        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
     private static void WriteNamedCore(Dictionary<string, string[]> sessions)
     {
         var json = JsonSerializer.Serialize(sessions);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024)
             throw new InvalidDataException("Explorer named sessions oversized.");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath + ".bak");
         AtomicFile.WriteAllText(NamedPath, json);
     }
 
@@ -117,6 +133,10 @@ public static class ExplorerSessionStore
             return false;
         if (path[3..].Contains(':') || path.Contains('/') || path.Contains('"') || path.Split('\\').Any(x => x is "." or ".."))
             return false;
+        // Reject Windows aliases that can normalize to a different object.
+        // A root or a single trailing directory separator remains valid.
+        var tail = path[3..].TrimEnd('\\');
+        if (tail.Length > 0 && tail.Split('\\').Any(part => !OpsisEcosystemGallery.SafeRelative(part))) return false;
         return Path.IsPathFullyQualified(path);
     }
 
@@ -481,8 +501,7 @@ public static class ExplorerSessionStore
         {
             MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath);
             if (!File.Exists(FilePath)) return Array.Empty<string>();
-            if (new FileInfo(FilePath).Length > 256 * 1024) throw new InvalidDataException("Explorer session oversized.");
-            var paths = JsonSerializer.Deserialize<string[]>(AtomicFile.ReadAllText(FilePath)) ?? throw new InvalidDataException("Invalid Explorer session.");
+            var paths = JsonSerializer.Deserialize<string[]>(ReadSessionText(FilePath, 256 * 1024)) ?? throw new InvalidDataException("Invalid Explorer session.");
             // A disconnected removable drive is retained, not an invalid session.
             // RestoreDetailed checks actual drive admission before launch.
             return ValidateSavedFolders(paths);
@@ -500,6 +519,7 @@ public static class ExplorerSessionStore
             MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath);
             if (Read().SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
             OpsisRecoveryHub.Snapshot("Before saving Explorer folder session");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath + ".bak");
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(selected));
         }
     }
