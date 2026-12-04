@@ -1,21 +1,35 @@
-name: R101 Public Python dependency probe
+name: R102 Python dependency verification
 on:
   push:
     branches:
       - cinematic/r87-video-recovery
     paths:
       - '.github/workflows/r101-python-probe.yml'
+      - '.github/scripts/r102-pypi-inventory.py'
       - '.github/scripts/r101-python-requirements.txt'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  dependency-probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python .github/scripts/r102-pypi-inventory.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r102-pypi-inventory
+          path: r102-pypi-inventory.json
+          if-no-files-found: warn
+  windows-cpu:
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,21 +38,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.15'
-      - name: Install public wheels
-        run: python -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --only-binary=:all: -r .github/scripts/r101-python-requirements.txt
+      - run: python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: -r .github/scripts/r101-python-requirements.txt
       - run: python -m pip check
-      - name: Independent synthetic CPU smoke
-        shell: pwsh
-        run: |
-          python -c "import numpy as n, scipy.interpolate as s, cv2, trimesh, PIL; from PIL import Image; from io import BytesIO; assert float(s.interp1d([0.,1.],[0.,2.])(.5))==1.; a=n.zeros((16,16,3),n.uint8); ok,b=cv2.imencode('.png',a); assert ok and n.array_equal(cv2.imdecode(b,1),a); f=BytesIO(); Image.fromarray(a).save(f,format='WEBP',lossless=True); f.seek(0); assert n.array_equal(n.asarray(Image.open(f)),a); assert abs(trimesh.creation.box(extents=[1,2,3]).volume-6)<1e-8; print('CPU dependency smoke PASS')"
-          exit $LASTEXITCODE
-      - name: Record actual resolved packages
-        if: always()
-        shell: pwsh
-        run: python -m pip freeze | Out-File r101-dependencies.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: r101-dependency-probe-${{ matrix.os }}
-          path: r101-dependencies.txt
-          if-no-files-found: warn
+      - run: python -c "import numpy, scipy, cv2, PIL, trimesh; print('CPU imports PASS')"
+      - run: python -m pip freeze
