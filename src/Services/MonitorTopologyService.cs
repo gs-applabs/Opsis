@@ -115,7 +115,7 @@ internal sealed class DockWindowRestorer : IDisposable
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd,out RECT rect);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left,Top,Right,Bottom; }
-    private sealed record Placement(IntPtr Window, string MonitorId, Rectangle Rect);
+    private sealed record Placement(IntPtr Window, uint Pid, uint Thread, string MonitorId, Rectangle Rect);
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 12000 };
     private Dictionary<IntPtr,Placement> remembered = new();
     private HashSet<string> missing = new(StringComparer.OrdinalIgnoreCase);
@@ -125,8 +125,21 @@ internal sealed class DockWindowRestorer : IDisposable
         topology = MonitorTopologyService.Fingerprint(); MonitorTopologyService.Remember();
         timer.Tick += (_,_) => Tick(); timer.Start();
     }
+    internal static bool MayRestore(bool saved, bool permitted, bool review, bool hold, bool presentation) =>
+        saved && permitted && !review && !hold && !presentation;
+    private static bool Admission => MayRestore(AppSettings.Peek().RestoreWindowsAfterDocking,
+        RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DockRestore), WindowsUpdateGuard.RequiresReview,
+        WindowsUpdateGuard.RuntimeHold, MonitorTopologyService.IsPresentationDisplay());
+    internal static Rectangle FitPlacement(Rectangle requested, Rectangle area)
+    {
+        if (area.Width <= 0 || area.Height <= 0 || requested.Width <= 0 || requested.Height <= 0) return Rectangle.Empty;
+        int w = Math.Min(requested.Width, area.Width), h = Math.Min(requested.Height, area.Height);
+        return new Rectangle(Math.Clamp(requested.X, area.Left, area.Right - w),
+            Math.Clamp(requested.Y, area.Top, area.Bottom - h), w, h);
+    }
     private void Tick()
     {
+        if (!Admission) { remembered.Clear(); missing.Clear(); return; }
         var current=MonitorTopologyService.Current();
         var key=MonitorTopologyService.Fingerprint(current);
         if (key != topology)
@@ -134,17 +147,16 @@ internal sealed class DockWindowRestorer : IDisposable
             var currentIds=current.Select(s=>s.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach(var entry in remembered.Values)
                 if(!currentIds.Contains(entry.MonitorId)) missing.Add(entry.MonitorId);
-            if(AppSettings.Load().RestoreWindowsAfterDocking && missing.Count>0)
+            if(Admission && missing.Count>0)
             {
                 foreach(var placement in remembered.Values.Where(x=>missing.Contains(x.MonitorId)))
                 {
-                    var monitor=current.FirstOrDefault(s=>s.Id.Equals(placement.MonitorId,StringComparison.OrdinalIgnoreCase));
-                    if(monitor==null || !IsWindow(placement.Window) || IsIconic(placement.Window)) continue;
-                    var area=monitor.WorkingArea;
-                    var r=placement.Rect;
-                    var x=Math.Clamp(r.X,area.Left,Math.Max(area.Left,area.Right-r.Width));
-                    var y=Math.Clamp(r.Y,area.Top,Math.Max(area.Top,area.Bottom-r.Height));
-                    SetWindowPos(placement.Window,IntPtr.Zero,x,y,r.Width,r.Height,0x0010|0x0004|0x0200|0x4000);
+                    var matches=current.Where(s=>s.Id.Equals(placement.MonitorId,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                    if(matches.Length!=1 || !Admission || IsIconic(placement.Window) ||
+                        !TaskbarWindowPreview.MatchesWindow(placement.Window, placement.Pid, placement.Thread)) continue;
+                    var r=FitPlacement(placement.Rect,matches[0].WorkingArea);
+                    if (r.IsEmpty || !TaskbarWindowPreview.MatchesWindow(placement.Window, placement.Pid, placement.Thread)) continue;
+                    SetWindowPos(placement.Window,IntPtr.Zero,r.X,r.Y,r.Width,r.Height,0x0010|0x0004|0x0200|0x4000);
                 }
                 missing.RemoveWhere(m=>currentIds.Contains(m));
             }
@@ -152,7 +164,7 @@ internal sealed class DockWindowRestorer : IDisposable
         }
         // Do not enumerate unrelated application windows in the background unless
         // docking restore was explicitly enabled (battery/idle budget and privacy).
-        if (!AppSettings.Peek().RestoreWindowsAfterDocking)
+        if (!Admission)
         {
             remembered.Clear(); missing.Clear(); return;
         }
@@ -163,11 +175,16 @@ internal sealed class DockWindowRestorer : IDisposable
             .Where(w=>w.Handle!=IntPtr.Zero && IsWindow(w.Handle) && !IsIconic(w.Handle) &&
                 !string.Equals(w.ExePath,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))
             .Select(w=> (window:w, monitor:current.FirstOrDefault(s=>s.Bounds.Contains(Screen.FromHandle(w.Handle).Bounds.Location))))
-            .Where(x=>x.monitor!=null && GetWindowRect(x.window.Handle,out _))
-            .Select(x=> { GetWindowRect(x.window.Handle,out var bounds);
-                return new Placement(x.window.Handle,x.monitor!.Id,Rectangle.FromLTRB(bounds.Left,bounds.Top,bounds.Right,bounds.Bottom)); })
+            .Where(x=>x.monitor!=null)
+            .Select(x=> {
+                var identity=TaskbarWindowPreview.Identity(x.window.Handle);
+                if (!GetWindowRect(x.window.Handle,out var bounds) ||
+                    !TaskbarWindowPreview.MatchesWindow(x.window.Handle,identity.Pid,identity.Thread)) return null;
+                return new Placement(x.window.Handle,identity.Pid,identity.Thread,x.monitor!.Id,
+                    Rectangle.FromLTRB(bounds.Left,bounds.Top,bounds.Right,bounds.Bottom)); })
+            .OfType<Placement>()
             .Where(x=>x.Rect.Width>100 && x.Rect.Height>75)
-            .ToDictionary(x=>x.Window);
+            .GroupBy(x=>x.Window).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.Single());
     }
     public void Dispose()=>timer.Dispose();
 }

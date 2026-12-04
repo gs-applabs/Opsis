@@ -642,6 +642,26 @@ try
         !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
     Check(WindowRulesEngine.NormalizeProcess("notepad.EXE")=="notepad" && WindowRulesEngine.NormalizeProcess("notepad")=="notepad",
         "Window rules normalize executable suffixes");
+    Check(DockWindowRestorer.MayRestore(true,true,false,false,false) &&
+        !DockWindowRestorer.MayRestore(true,false,false,false,false) &&
+        !DockWindowRestorer.MayRestore(true,true,true,false,false) &&
+        !DockWindowRestorer.MayRestore(true,true,false,true,false) &&
+        !DockWindowRestorer.MayRestore(true,true,false,false,true),
+        "G03 G05 G09 U130 docking restore respects session compatibility and presentation");
+    Check(DockWindowRestorer.FitPlacement(new Rectangle(-2500,-100,3000,1200),new Rectangle(-1920,0,1920,1040))
+        == new Rectangle(-1920,0,1920,1040) &&
+        DockWindowRestorer.FitPlacement(new Rectangle(2000,900,300,300),new Rectangle(0,0,1920,1040))
+        == new Rectangle(1620,740,300,300),
+        "G09 U130 docking restore fits actual working area including negative coordinates");
+    Check(MotionDesk.Widgets.QuickLookPreview.MayPreview(true,false,false,false,false) &&
+        !MotionDesk.Widgets.QuickLookPreview.MayPreview(false,false,false,false,false) &&
+        !MotionDesk.Widgets.QuickLookPreview.MayPreview(true,true,false,false,false) &&
+        !MotionDesk.Widgets.QuickLookPreview.MayPreview(true,false,true,false,false),
+        "G03 U130 Quick Look refuses remote presentation and safe mode");
+    Check(MotionDesk.Widgets.QuickLookPreview.ValidImageSize(1024,1920,1080) &&
+        !MotionDesk.Widgets.QuickLookPreview.ValidImageSize(32L*1024*1024+1,1,1) &&
+        !MotionDesk.Widgets.QuickLookPreview.ValidImageSize(1024,8192,8192),
+        "G05 U130 Quick Look image byte and pixel ceilings");
     byte[] u129Rule = System.Text.Encoding.UTF8.GetBytes("""[{"Process":"notepad.exe","Enabled":true,"MoveAndResize":true}]""");
     Check(WindowRulesEngine.ParseRules(u129Rule).Single().Process == "notepad.exe" &&
         WindowRulesEngine.ParseRules(new byte[] { 0xef, 0xbb, 0xbf }.Concat(u129Rule).ToArray()).Count == 1,
@@ -3028,6 +3048,10 @@ try
     bool imageTraversalRefused = false;
     try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { imageTraversalRefused = true; }
     Check(imageTraversalRefused,"Rainmeter Image refuses parent path");
+    File.WriteAllText(imageIni,"[Meter]\nMeter=Image\nImageName=CON.png");
+    bool u130DeviceRefused=false;
+    try { OpsisRainmeterSkinImporter.PreviewFile(imageIni); } catch (InvalidDataException) { u130DeviceRefused=true; }
+    Check(u130DeviceRefused,"G10 U130 Rainmeter Image refuses Windows device alias before open");
     bool wrongFormatRefused = false;
     try { using var badImage = OpsisWidgetDesigner.DecodeWidgetWebp(Convert.ToBase64String(oldPng)); } catch (InvalidDataException) { wrongFormatRefused = true; }
     Check(wrongFormatRefused,"Widget WebP refuses disguised PNG");

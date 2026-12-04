@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using MotionDesk.UI;
+using MotionDesk.Services;
 
 namespace MotionDesk.Widgets
 {
@@ -18,11 +19,58 @@ namespace MotionDesk.Widgets
         private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
         private static readonly string[] TextExtensions = { ".txt", ".md", ".json", ".xml", ".csv", ".log", ".ini", ".cs", ".html", ".htm", ".js", ".css", ".ps1", ".py", ".yml", ".yaml" };
         private const long MaxTextPreviewBytes = 200_000;
+        private const long MaxImagePreviewBytes = 32L * 1024 * 1024;
+        private static Form? _current;
+        internal static bool MayPreview(bool local, bool presentation, bool safeMode, bool review, bool hold) =>
+            local && !presentation && !safeMode && !review && !hold;
+        private static bool Admission(string path) => MayPreview(OpsisRecoveryHub.IsLocalPreparationPath(path),
+            MonitorTopologyService.IsPresentationDisplay(), SafeModeService.IsSafeMode,
+            WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold);
+
+        private static void ShowOwned(Form form, string path)
+        {
+            void Validate()
+            {
+                if (form.IsDisposed || form.Disposing || !form.IsHandleCreated) return;
+                if (form.InvokeRequired)
+                {
+                    try { form.BeginInvoke((Action)Validate); } catch (InvalidOperationException) { }
+                    return;
+                }
+                if (!Admission(path)) form.Close();
+            }
+            void DisplayChanged(object? sender, EventArgs args) => Validate();
+            form.Disposed += (_, _) =>
+            {
+                AppSettings.SettingsSaved -= Validate;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+                if (ReferenceEquals(_current, form)) _current = null;
+            };
+            try
+            {
+                if (!Admission(path)) { form.Dispose(); return; }
+                _current?.Dispose();
+                _current = form;
+                AppSettings.SettingsSaved += Validate;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplayChanged;
+                form.Show();
+                Validate();
+            }
+            catch { form.Dispose(); throw; }
+        }
+
+        internal static void CloseCurrent() => _current?.Dispose();
+        internal static bool ValidImageSize(long bytes, int width, int height) =>
+            bytes > 0 && bytes <= MaxImagePreviewBytes && width > 0 && height > 0 &&
+            width <= 8192 && height <= 8192 && (long)width * height <= 40_000_000;
+
 
         public static void Show(string path)
         {
             try
             {
+                if (!Admission(path)) return;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
                 if (Directory.Exists(path)) { ShowFolderPreview(path); return; }
                 if (!File.Exists(path)) return;
 
@@ -57,34 +105,46 @@ namespace MotionDesk.Widgets
         private static void ShowImagePreview(string path)
         {
             Image img;
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read))
-                img = Image.FromStream(fs);
+            long length;
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                length = fs.Length;
+                if (!ValidImageSize(length, 1, 1)) return;
+                using var decoded = Image.FromStream(fs, useEmbeddedColorManagement: false, validateImageData: true);
+                if (!ValidImageSize(length, decoded.Width, decoded.Height)) return;
+                // Own an independent static bitmap; GDI+ source streams cannot
+                // be disposed while a lazy image is still displayed.
+                img = new Bitmap(decoded);
+            }
 
             var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
             int maxW = (int)(screen.Width * 0.6), maxH = (int)(screen.Height * 0.6);
             double scale = Math.Min(1.0, Math.Min((double)maxW / img.Width, (double)maxH / img.Height));
             var size = new Size(Math.Max(200, (int)(img.Width * scale)), Math.Max(150, (int)(img.Height * scale)) + 24);
 
-            var form = CreateShell(Path.GetFileName(path), size);
+            Form form;
+            try { form = CreateShell(Path.GetFileName(path), size); }
+            catch { img.Dispose(); throw; }
+            form.Disposed += (_, _) => img.Dispose();
             var box = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Image = img, BackColor = UiTheme.Background };
             form.Controls.Add(box);
-            var info = new Label { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Text = $"{img.Width}×{img.Height}  •  {FormatSize(new FileInfo(path).Length)}" };
+            var info = new Label { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Text = $"{img.Width}×{img.Height}  •  {FormatSize(length)}" };
             form.Controls.Add(info);
-            form.FormClosed += (_, _) => img.Dispose();
-            form.Show();
+            ShowOwned(form, path);
         }
 
         private static void ShowTextPreview(string path)
         {
-            var fi = new FileInfo(path);
             string content;
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read))
-            using (var reader = new StreamReader(fs))
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                var buffer = new char[Math.Min(fi.Length, MaxTextPreviewBytes)];
-                int read = reader.Read(buffer, 0, buffer.Length);
-                content = new string(buffer, 0, read);
-                if (fi.Length > MaxTextPreviewBytes) content += MotionDesk.Services.LocalizationManager.T("QuickLook.Truncated");
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                var bytes = new byte[(int)MaxTextPreviewBytes + 1];
+                int count = fs.ReadAtLeast(bytes, bytes.Length, false);
+                using var reader = new StreamReader(new MemoryStream(bytes, 0, Math.Min(count, (int)MaxTextPreviewBytes), writable: false));
+                content = reader.ReadToEnd();
+                if (count > MaxTextPreviewBytes) content += LocalizationManager.T("QuickLook.Truncated");
             }
             // WinForms TextBox δεν αναγνωρίζει μοναχά-\n αλλαγές γραμμής (π.χ. αρχεία από git με LF) —
             // κανονικοποίηση σε \r\n πριν την εμφάνιση, αλλιώς όλο το κείμενο φαίνεται σε μία γραμμή.
@@ -106,7 +166,7 @@ namespace MotionDesk.Widgets
             };
             form.Controls.Add(box);
             form.Shown += (_, _) => box.SelectionStart = 0;
-            form.Show();
+            ShowOwned(form, path);
         }
 
         private static void ShowGenericPreview(string path)
@@ -138,8 +198,8 @@ namespace MotionDesk.Widgets
             panel.Controls.Add(detail, 0, 2);
 
             form.Controls.Add(panel);
-            form.FormClosed += (_, _) => icon?.Dispose();
-            form.Show();
+            form.Disposed += (_, _) => { iconBox.Image?.Dispose(); icon?.Dispose(); };
+            ShowOwned(form, path);
         }
 
         private static void ShowFolderPreview(string path)
@@ -154,7 +214,7 @@ namespace MotionDesk.Widgets
             }
             catch (Exception ex) { list.Items.Add(string.Format(MotionDesk.Services.LocalizationManager.T("QuickLook.ReadErrorFormat"), ex.Message)); }
             form.Controls.Add(list);
-            form.Show();
+            ShowOwned(form, path);
         }
 
         private static string FormatSize(long bytes)

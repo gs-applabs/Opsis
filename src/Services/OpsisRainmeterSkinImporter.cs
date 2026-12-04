@@ -223,10 +223,15 @@ public static class OpsisRainmeterSkinImporter
             !Regex.IsMatch(imageName, @"\A[A-Za-z0-9_ -]{1,80}\.(?:webp|png|jpe?g)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
             (opts.TryGetValue("PreserveAspectRatio",out var aspect) && aspect != "1"))
             throw new InvalidDataException("Only a local sibling WebP or legacy PNG/JPEG with preserved aspect ratio is supported.");
+        if (!OpsisEcosystemGallery.SafeRelative(imageName))
+            throw new InvalidDataException("Unsafe Windows skin image name.");
         var file = Path.Combine(directory,imageName);
         for (string? p = file; p != null; p = Path.GetDirectoryName(p))
             if (PackagePaths.IsLink(p)) throw new InvalidDataException("Linked skin images are not supported.");
         using var input = new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(file);
+        if (input.Length <= 0 || input.Length > OpsisWidgetDesigner.WidgetImageSourceLimit)
+            throw new InvalidDataException("Skin image exceeds source quota.");
         var bytes = new byte[OpsisWidgetDesigner.WidgetImageSourceLimit + 1];
         int count = input.ReadAtLeast(bytes,bytes.Length,false);
         if (count > OpsisWidgetDesigner.WidgetImageSourceLimit) throw new InvalidDataException("Skin image exceeds source quota.");
@@ -424,6 +429,7 @@ public static class OpsisRainmeterSkinImporter
         for (string? p = filename; p != null; p = Path.GetDirectoryName(p))
             if (PackagePaths.IsLink(p)) throw new InvalidDataException("Linked skin files are not supported.");
         using var stream = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(filename);
         if (stream.Length > 64 * 1024) throw new InvalidDataException("Skin exceeds safe size quota.");
         var bytes = new byte[64 * 1024 + 1];
         int count = 0;
