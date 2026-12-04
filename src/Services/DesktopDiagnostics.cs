@@ -4,7 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Windows.Forms;
 using MotionDesk.Widgets;
 
@@ -1057,6 +1060,27 @@ namespace MotionDesk.Services
                 $"versions={string.Join(",", PluginHost.Instance.Plugins.Select(p => p.Id + "@" + p.Version))} " +
                 $"pluginDlls={string.Join(",", PluginHost.Instance.Plugins.Select(p => p.Id + "@" + (p.GetType().Assembly.GetName().Version?.ToString(4) ?? "unknown")))} " +
                 $"feeds={string.Join(",", OpsisNewsCrawler.Plugin.Abstractions.PluginFeeds.All().Select(f => f.Key))}");
+            var loadedUi = typeof(Opsis.UI.FlatButton).Assembly;
+            var uiName = loadedUi.GetName();
+            var uiLocation = loadedUi.Location;
+            string? uiSha256 = null;
+            if (!string.IsNullOrEmpty(uiLocation))
+            {
+                using var uiFile = File.OpenRead(uiLocation);
+                uiSha256 = Convert.ToHexString(SHA256.HashData(uiFile));
+            }
+            File.WriteAllText(Path.Combine(folder, "loaded-ui.json"), JsonSerializer.Serialize(new
+            {
+                schema = 1,
+                assemblyName = uiName.Name,
+                assemblyVersion = uiName.Version?.ToString(),
+                location = uiLocation,
+                sha256 = uiSha256,
+                mvid = loadedUi.ManifestModule.ModuleVersionId,
+                isDefaultLoadContext = AssemblyLoadContext.GetLoadContext(loadedUi) == AssemblyLoadContext.Default,
+                loadedAssemblyCount = AppDomain.CurrentDomain.GetAssemblies().Count(assembly =>
+                    string.Equals(assembly.GetName().Name, uiName.Name, StringComparison.OrdinalIgnoreCase))
+            }));
             PluginHost.Instance.StopAll();
             return replacement != null ? 0 : 1;
         }
