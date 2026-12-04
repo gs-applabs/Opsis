@@ -4,6 +4,8 @@ on:
     branches:
       - cinematic/r87-video-recovery
     paths:
+      - global.json
+      - Opsis.csproj
       - src/Widgets/WallpaperUpgradeTrial.cs
       - src/Widgets/WallpaperWindow.cs
       - src/UI/MainWindow.WallpaperGallery.cs
@@ -24,6 +26,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
-      - run: dotnet run --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
+          dotnet-version: '11.0.x'
+          global-json-file: global.json
+      - name: Verify selected SDK
+        shell: pwsh
+        run: |
+          $version = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^11\.') { throw "Expected .NET 11 SDK, got $version" }
+          dotnet --info
+      - run: dotnet run --configuration Release --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
       - run: node --test tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs tests/WallpaperIdle.test.cjs
