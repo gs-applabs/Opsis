@@ -41,6 +41,7 @@ internal static class FamilyInstallerService
         try { pattern = new Regex(app.InstallerAssetPattern!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)); }
         catch (ArgumentException) { return null; }
         var candidates = new List<Release>();
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var asset in assets.EnumerateArray())
         {
             try { PluginCapabilityManifest.RequireUniqueFields(asset); }
@@ -48,6 +49,7 @@ internal static class FamilyInstallerService
             if (asset.ValueKind != JsonValueKind.Object || !asset.TryGetProperty("name", out var n) ||
                 n.ValueKind != JsonValueKind.String) continue;
             string name = n.GetString() ?? "";
+            if (!seenNames.Add(name)) return null;
             if (!Regex.IsMatch(name, @"\A[A-Za-z0-9._+-]{1,180}\.exe\z", RegexOptions.IgnoreCase)) continue;
             try { if (!pattern.IsMatch(name)) continue; }
             catch (RegexMatchTimeoutException) { return null; }
@@ -112,7 +114,7 @@ internal static class FamilyInstallerService
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Family");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(15));
-            await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.Url, stage, release.Sha256, release.Size, progress, timeout.Token);
+            await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.Url, stage, release.Sha256, release.Size, progress, timeout.Token, expectedBytes: release.Size);
             if (new FileInfo(stage).Length != release.Size) throw new InvalidDataException("Installer size mismatch.");
             ct.ThrowIfCancellationRequested();
             var process = ReviewVerified(stage, release.Sha256, approve,

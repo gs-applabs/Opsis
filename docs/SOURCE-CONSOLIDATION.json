@@ -6373,4 +6373,75 @@
     "estimate": "Retain canonical 42.64/52, 82% rounded pending additional scoped certification. No new artwork, no gate waiver, no release.",
     "certified": 0
   }
+,
+  "u101": {
+    "date": "2026-12-04",
+    "base": "f2f58811ced7c7523fd44eb91ef8e68d17bb4e10",
+    "ownerDirective": {
+      "targetPercent": 100,
+      "sessionBudget": {
+        "min": 5,
+        "max": 8,
+        "first": "U101",
+        "last": "U108"
+      },
+      "rules": [
+        "Supersede 90% milestone as final target; no change to 23 canonical owners or 100 acceptance criteria.",
+        "Complete every category including requirements, proposals, partial work, integrations, assets, documentation, builds, tests and blockers; ON HOLD proposals remain held until approved resume gate.",
+        "Do not invent percentages, waive gates, promise final release or label untested work complete."
+      ]
+    },
+    "priorCI": {
+      "run": 47292342348,
+      "jobs": [
+        144903504241,
+        144903504791
+      ],
+      "result": "860 experience assertions and six recovery tests on each VM passed; only strict UHD asset gate failed."
+    },
+    "executionBatches": [
+      {
+        "pass": "U101",
+        "scope": "Trust/update transport (G04/G14), baseline evidence, exact final plan"
+      },
+      {
+        "pass": "U102",
+        "scope": "P0 UI/UX theme/header/secondary windows, DeskFlip/Taskbar, G02/G03/G06/G09/G13"
+      },
+      {
+        "pass": "U103",
+        "scope": "Native shell, recovery, container parity and supported runtime transactions, G01/G08/G09/G14/G16"
+      },
+      {
+        "pass": "U104",
+        "scope": "Media Suite broker, shared audio, automation, Gallery and Rainmeter gaps G10/G11/G12/G17/G18"
+      },
+      {
+        "pass": "U105",
+        "scope": "Recover approved originals, verify provenance and exact UHD, G19/G20/G21; stage add-on only when complete"
+      },
+      {
+        "pass": "U106",
+        "scope": "Physical and VM certification G05/G07/G15/G22, all 18 UI findings, actual upgrade/rollback/add-on G23"
+      },
+      {
+        "pass": "U107",
+        "scope": "Resolve failures, full exact-SHA regression matrix and remaining original requirement gaps"
+      },
+      {
+        "pass": "U108",
+        "scope": "Final release readiness reconciliation of all 23 groups; release only on mandatory evidence and owner authorization"
+      }
+    ],
+    "changes": [
+      "Self-update permits exact same-repository release page only, rejects path-like tags.",
+      "Family rejects case-variant duplicate asset names; verified transfer enforces declared size before and after streaming (unknown HTTP length remains allowed with exact post-read validation).",
+      "Four regression assertions in existing experience suite; no new downloader, installer or trust bypass."
+    ],
+    "blockers": [
+      "Original Athens UHD, Rome and approved animated media still missing; 1.4.6 build blocked.",
+      "Physical UI/GPU and full native/installer acceptance remain mandatory; actual runtime not guaranteed by planned session count."
+    ],
+    "estimate": "42.64/52 (82% rounded) retained pending new evidence; target 100%."
+  }
 }

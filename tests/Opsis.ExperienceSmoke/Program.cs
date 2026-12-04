@@ -717,6 +717,19 @@ try
     Check(new[] { "[]", "{broken", "{\"tag_name\":123}", new string(' ', 2 * 1024 * 1024 + 1) }.All(
         value => UpdateCheckService.Parse(value, u83Current) == null),
         "G14 U83 malformed and oversized self-update metadata fails closed");
+    string releasePage = "https://github.com/gs-applabs/Opsis/releases/tag/" + u83Tag;
+    Check(UpdateCheckService.Parse(u83Metadata.Insert(1, "\"html_url\":\"" + releasePage + "\","), u83Current) != null &&
+        UpdateCheckService.Parse(u83Metadata.Insert(1, "\"html_url\":\"https://github.com/gs-applabs/Opsis/issues/1\","), u83Current) == null &&
+        UpdateCheckService.Parse(u83Metadata.Insert(1, "\"html_url\":\"" + releasePage + "?redirect=1\","), u83Current) == null,
+        "G14 U101 release page must be the exact release or releases index");
+    Check(UpdateCheckService.Parse(u83Metadata.Replace(u83Tag, "v3.0.0.3200/bad"), u83Current) == null,
+        "G14 U101 path-like release tags fail closed");
+    Check(UpdateInstallerService.ValidPayloadLength(null, 4096, 1234) &&
+        UpdateInstallerService.ValidPayloadLength(1234, 4096, 1234) &&
+        !UpdateInstallerService.ValidPayloadLength(1235, 4096, 1234) &&
+        !UpdateInstallerService.ValidPayloadLength(0, 4096, null) &&
+        !UpdateInstallerService.ValidPayloadLength(null, 4096, 4097),
+        "G04 G14 U101 exact declared payload length and unknown HTTP length admission");
     Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
         FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
         "Family rejects duplicate and case-variant release fields");
@@ -732,6 +745,16 @@ try
         "G04 U82 family rejects malformed and out-of-range installer sizes without throwing");
     Check(FamilyInstallerService.Parse(installFamilyFixture with { InstallerAssetPattern = "[" }, validFamilyMetadata) == null,
         "G04 U82 family refuses invalid installer pattern");
+    using (var fixture = JsonDocument.Parse(validFamilyMetadata))
+    {
+        var originalAsset = fixture.RootElement.GetProperty("assets")[0];
+        var duplicateName = new { name = originalAsset.GetProperty("name").GetString()!.ToUpperInvariant() };
+        string duplicateMetadata = JsonSerializer.Serialize(new { draft = false, prerelease = false,
+            tag_name = fixture.RootElement.GetProperty("tag_name").GetString(),
+            assets = new[] { originalAsset, JsonSerializer.SerializeToElement(duplicateName) } });
+        Check(FamilyInstallerService.Parse(installFamilyFixture, duplicateMetadata) == null,
+            "G04 U101 case-variant duplicate family asset identity refused");
+    }
     // Real locked-file verification; launch delegates are inert test sentinels.
     string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
     File.WriteAllText(reviewFile, "Unsigned review fixture");

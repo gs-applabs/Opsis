@@ -95,12 +95,16 @@ namespace MotionDesk.Services
         // Shared verified transfer for the self-updater and optional sibling installers.
         // Caller validates the repository, exact asset identity and expected digest.
         internal static async Task<string> DownloadVerifiedPayloadAsync(HttpClient http, string url, string stage,
-            string expected, long maxBytes, IProgress<double>? progress, CancellationToken ct)
+            string expected, long maxBytes, IProgress<double>? progress, CancellationToken ct,
+            long? expectedBytes = null)
         {
+        if (maxBytes <= 0 || expectedBytes is long declared && (declared <= 0 || declared > maxBytes))
+            throw new InvalidDataException("invalid-payload-quota");
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength ?? 0;
-        if (total > maxBytes) throw new InvalidDataException("too-large");
+        var total = response.Content.Headers.ContentLength;
+        if (!ValidPayloadLength(total, maxBytes, expectedBytes))
+            throw new InvalidDataException("invalid-payload-length");
         using var sha = SHA256.Create();
         long read = 0;
         await using (var source = await response.Content.ReadAsStreamAsync(ct))
@@ -114,18 +118,29 @@ namespace MotionDesk.Services
                 if (read > maxBytes) throw new InvalidDataException("too-large");
                 await target.WriteAsync(buffer.AsMemory(0, n), ct);
                 sha.TransformBlock(buffer, 0, n, null, 0);
-                if (total > 0) progress?.Report(Math.Min(1.0, read / (double)total));
+                long? progressLength = expectedBytes ?? total;
+                if (progressLength is long length && length > 0)
+                    progress?.Report(Math.Min(1.0, read / (double)length));
             }
             sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             target.Flush(flushToDisk: true);
         }
         var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
-        if (read == 0 || (total > 0 && read != total) || actual != expected)
+        if (read == 0 || (total.HasValue && read != total.Value) ||
+            (expectedBytes.HasValue && read != expectedBytes.Value) || actual != expected)
             throw new InvalidDataException("hash-or-length-mismatch");
         ct.ThrowIfCancellationRequested();
         using (OpenVerified(stage, expected)) { } // verify persisted bytes, not just network buffers
 
             return actual;
+        }
+
+        internal static bool ValidPayloadLength(long? header, long maxBytes, long? expectedBytes)
+        {
+            if (maxBytes <= 0 || expectedBytes is long expected && (expected <= 0 || expected > maxBytes))
+                return false;
+            return !header.HasValue || (header.Value > 0 && header.Value <= maxBytes &&
+                (!expectedBytes.HasValue || header.Value == expectedBytes.Value));
         }
 
         /// <summary>

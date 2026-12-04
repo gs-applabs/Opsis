@@ -70,7 +70,8 @@ namespace MotionDesk.Services
                 if (root.TryGetProperty("prerelease", out var pre) && pre.ValueKind != JsonValueKind.False) return null;
                 if (!root.TryGetProperty("tag_name", out var tagNode) || tagNode.ValueKind != JsonValueKind.String) return null;
                 var tag = tagNode.GetString() ?? "";
-                if (tag.Length > 128 || !TryParseVersion(tag, out var latest) || latest <= current) return null;
+                if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") ||
+                    !TryParseVersion(tag, out var latest) || latest <= current) return null;
 
                 string page = $"https://github.com/{Repository}/releases";
                 if (root.TryGetProperty("html_url", out var h))
@@ -78,7 +79,7 @@ namespace MotionDesk.Services
                     if (h.ValueKind != JsonValueKind.String) return null;
                     page = h.GetString() ?? "";
                 }
-                if (!page.StartsWith($"https://github.com/{Repository}/", StringComparison.Ordinal)) return null;
+                if (!IsReleasePageUrl(page, tag)) return null;
 
                 string? setup = null, sum = null, digest = null;
                 bool setupSeen = false, sumSeen = false;
@@ -108,6 +109,13 @@ namespace MotionDesk.Services
                 return new UpdateInfo(latest, page, setup, sum, digest, tag);
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { return null; }
+        }
+
+        internal static bool IsReleasePageUrl(string page, string tag)
+        {
+            string root = $"https://github.com/{Repository}/releases";
+            return string.Equals(page, root, StringComparison.Ordinal) ||
+                string.Equals(page, root + "/tag/" + Uri.EscapeDataString(tag), StringComparison.Ordinal);
         }
 
         // true ΜΟΝΟ για https://github.com/<αυτό το repo>/releases/download/... — τίποτα άλλο.
