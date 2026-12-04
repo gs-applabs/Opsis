@@ -19,7 +19,7 @@ public sealed partial class MainWindow
 
     private static void AddSkinSelector(Control card, Control origin)
     {
-        var choices = Enum.GetValues<WindowSkin>();
+        var choices = Enum.GetValues<WindowSkin>().Where(skin => skin != WindowSkin.Split).ToArray();
         string[] labels = choices.Select(skin => skin == WindowSkin.Classic ? StudioText("Classic", "Κλασικό") : skin.ToString()).ToArray();
         FxCombo(card, StudioText("Window skin", "Skin παραθύρου"), labels,
             labels[Array.IndexOf(choices, SelectedSkin(AppSettings.Load()))],
@@ -31,6 +31,7 @@ public sealed partial class MainWindow
         var wrap = new Panel { Dock = DockStyle.Right, Width = 370, BackColor = Color.Transparent };
         var field = _universalSearchField = new UniversalSearchField(() => CurrentSkinColors);
         var input = _universalSearch = field.Input;
+        input.Name = "universal-feature-search";
         var themeToggle = _headerThemeToggle = new HoverButton(keyboard: true)
         {
             Name = "header-theme-toggle",
@@ -39,7 +40,7 @@ public sealed partial class MainWindow
             ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
             HoverBackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand
         };
-        themeToggle.Click += (_, _) => ThemeManager.SetMode(OpsisThemeCatalog.Toggle(AppSettings.Peek().ThemeMode, ThemeManager.Current.IsDark));
+        themeToggle.Click += (_, _) => QueueThemeSelection(OpsisThemeCatalog.Toggle(AppSettings.Peek().ThemeMode, ThemeManager.Current.IsDark));
         var themePicker = _headerThemePicker = new HoverButton(keyboard: true)
         {
             Name = "header-theme-picker", Width = 40, Height = 34, Text = "◐",

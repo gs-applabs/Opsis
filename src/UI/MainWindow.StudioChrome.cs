@@ -110,10 +110,18 @@ public sealed partial class MainWindow
         _studioBrand = new Panel { Dock = top ? DockStyle.Left : DockStyle.Fill, Width = 122, Margin = Padding.Empty };
         _studioBrand.Paint += (_, e) =>
         {
-            int brandSize = 32;
-            AppWindowIcon.DrawSeasonal(e.Graphics, new Rectangle(rail ? 16 : 12, (58 - brandSize) / 2, brandSize, brandSize), _displayedSeason);
-            if (!rail) TextRenderer.DrawText(e.Graphics, "Opsis", UiTheme.FontSubheading, new Rectangle(54, 0, 68, 58),
-                CurrentSkinColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            var bounds = _studioBrand.ClientRectangle;
+            int brandSize = Math.Min(_studioBrand.LogicalToDeviceUnits(32), Math.Max(1,bounds.Height - 8));
+            int x = rail ? Math.Max(0,(bounds.Width-brandSize)/2) : _studioBrand.LogicalToDeviceUnits(12);
+            int y = Math.Max(0,(bounds.Height-brandSize)/2);
+            AppWindowIcon.DrawSeasonal(e.Graphics, new Rectangle(x,y,brandSize,brandSize), _displayedSeason);
+            if (!rail)
+            {
+                int left = x + brandSize + _studioBrand.LogicalToDeviceUnits(10);
+                TextRenderer.DrawText(e.Graphics, "Opsis", UiTheme.FontSubheading,
+                    new Rectangle(left,0,Math.Max(1,bounds.Width-left-4),bounds.Height),
+                    CurrentSkinColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            }
         };
         _studioRailRule = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         _studioNavigation = new FlowLayoutPanel

@@ -63,38 +63,45 @@
         const key = [dayImage.src,width,height].join('|');
         if (darkAcropolisKey === key) return darkAcropolis;
         darkAcropolisKey = key;
-        // A 1080p color/mask patch is sufficient for a softly feathered light correction.
-        // Do not allocate two extra full-resolution 4K canvases on each monitor.
-        const scale = Math.min(1, 1920 / width, 1080 / height);
-        const pw = Math.max(1, Math.round(width * scale)), ph = Math.max(1, Math.round(height * scale));
-        const overlay = document.createElement('canvas');
-        overlay.width = pw; overlay.height = ph;
-        const painter = overlay.getContext('2d');
-        if (!painter) return null;
-        painter.filter = 'brightness(0.17) saturate(0.44) contrast(0.91)';
-        cover(painter, dayImage, pw, ph);
-        painter.filter = 'none';
-        const mask = document.createElement('canvas');
-        mask.width = pw; mask.height = ph;
-        const mc = mask.getContext('2d');
-        if (!mc) return null;
-        const b = atlas(dayImage, pw, ph);
+        // Keep the monument at the actual canvas sampling resolution. Allocate only
+        // its clipped bounding box plus feather margin, not two full 4K surfaces.
+        const b = atlas(dayImage, width, height);
         const silhouette = [
             [.200,.515],[.241,.455],[.267,.398],[.259,.330],[.320,.320],
             [.327,.296],[.425,.287],[.476,.259],[.480,.194],[.604,.197],
             [.625,.279],[.732,.320],[.782,.435],[.810,.509],[.709,.565],
             [.612,.566],[.525,.611],[.401,.606],[.287,.551]
         ];
-        mc.filter = 'blur(' + Math.max(4, Math.round(pw * .007)) + 'px)';
+        const points = silhouette.map(([x,y])=>[b.x+x*b.w,b.y+y*b.h]);
+        const blur = Math.max(4, Math.round(width * .007));
+        const margin = 4*blur;
+        const x = Math.max(0,Math.floor(Math.min(...points.map(p=>p[0]))-margin));
+        const y = Math.max(0,Math.floor(Math.min(...points.map(p=>p[1]))-margin));
+        const right = Math.min(width,Math.ceil(Math.max(...points.map(p=>p[0]))+margin));
+        const bottom = Math.min(height,Math.ceil(Math.max(...points.map(p=>p[1]))+margin));
+        const pw = right-x, ph = bottom-y;
+        if (pw <= 0 || ph <= 0) { darkAcropolis = null; return null; }
+        const overlay = document.createElement('canvas');
+        overlay.width = pw; overlay.height = ph;
+        const painter = overlay.getContext('2d');
+        if (!painter) { darkAcropolis = null; return null; }
+        painter.imageSmoothingEnabled = true; painter.imageSmoothingQuality = 'high';
+        painter.filter = 'brightness(0.17) saturate(0.44) contrast(0.91)';
+        painter.drawImage(dayImage,b.x-x,b.y-y,b.w,b.h);
+        painter.filter = 'none';
+        const mask = document.createElement('canvas');
+        mask.width = pw; mask.height = ph;
+        const mc = mask.getContext('2d');
+        if (!mc) { darkAcropolis = null; return null; }
+        mc.filter = 'blur(' + blur + 'px)';
         mc.fillStyle = 'white'; mc.beginPath();
-        silhouette.forEach(([x,y],i) => i ? mc.lineTo(b.x+x*b.w,b.y+y*b.h) :
-            mc.moveTo(b.x+x*b.w,b.y+y*b.h));
+        points.forEach(([px,py],i) => i ? mc.lineTo(px-x,py-y) : mc.moveTo(px-x,py-y));
         mc.closePath(); mc.fill();
         painter.globalCompositeOperation = 'destination-in';
         painter.drawImage(mask,0,0);
         painter.globalCompositeOperation = 'source-over';
-        darkAcropolis = overlay;
-        return overlay;
+        darkAcropolis = {image:overlay,x,y};
+        return darkAcropolis;
     }
     function load(name, highResolution) {
         // Prefer WebP at both sizes; keep legacy JPEGs as a backwards-compatible
@@ -117,7 +124,8 @@
     function frames(width, height, date, selection) {
         const state = phaseAt(date, selection);
         // Select the original only when it can cover the canvas at its native resolution.
-        const highResolution = width > 1376 || height > 768;
+        // Prefer downsampling the sharper source on ordinary laptop displays.
+        const highResolution = width >= 1280 || height >= 720;
         const wanted = new Set([state.from, state.to]);
         wanted.add('day'); // stable skyline reference for the shared Weather renderer
         for (const [name, frame] of cache)
@@ -169,7 +177,7 @@
                 cover(g,image,width,height);
                 if (name === 'night' && daylight?.image) {
                     const patch=acropolisPatch(daylight.image,width,height);
-                    if(patch) { g.globalAlpha=opacity;g.drawImage(patch,0,0,width,height); }
+                    if(patch) { g.globalAlpha=opacity;g.drawImage(patch.image,patch.x,patch.y); }
                 }
             }
             if (base.image && overlay.image && base.image !== overlay.image) {

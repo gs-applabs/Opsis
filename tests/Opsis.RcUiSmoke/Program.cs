@@ -376,6 +376,12 @@ internal static class Program
                         !shell.IsDisposed && !AllControls(content).Any(c => c.Name == "opsis-page-build-error"),
                         "U95 Windows 98 Retro actual dropdown selection applies without closing the main window");
                     themePicker = AllControls(content).OfType<Opsis.UI.FlatComboBox>().Single(c => c.Name == "theme-family-selector");
+                    themePicker.SelectedItem = "Windows Vista";
+                    themePicker.SelectedItem = "Windows 98 Retro";
+                    for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+                    Verify(AppSettings.Load().ThemeMode == "gear:Windows 98 Retro:dark" && !shell.IsDisposed,
+                        "U96 latest queued theme selection wins, including return to current palette");
+                    themePicker = AllControls(content).OfType<Opsis.UI.FlatComboBox>().Single(c => c.Name == "theme-family-selector");
                     Verify(!AllControls(content).Any(c => c.Text.Contains("GearWin palettes", StringComparison.OrdinalIgnoreCase) ||
                         c.Text.Contains("Παλέτες GearWin", StringComparison.Ordinal)), "separate GearWin palette section removed");
                     themePicker.SelectedItem = "Windows Vista";

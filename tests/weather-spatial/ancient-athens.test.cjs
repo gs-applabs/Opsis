@@ -10,19 +10,20 @@ function fakeContext(log) {
     const obj = {
         save(){},restore(){},setTransform(){},beginPath(){},clip(){},moveTo(){},
         lineTo(){},closePath(){},fill(){},stroke(){},clearRect(){},fillRect(){},
-        arc(){},ellipse(){},quadraticCurveTo(){},drawImage(){log.paints++;},
+        arc(){},ellipse(){},quadraticCurveTo(){},drawImage(...args){log.paints++;log.draws?.push(args);},
         translate(){},scale(){},createRadialGradient:shade,createLinearGradient:shade
     };
     return obj;
 }
 function harness() {
-    const log = { paints:0, urls:[], canvases:0 };
+    const log = { paints:0, urls:[], canvases:0, surfaces:[], draws:[] };
     const window = {};
     const document = {
         createElement(type) {
             assert.equal(type, 'canvas');
             log.canvases++;
-            return { width:0,height:0,getContext(){return fakeContext(log);} };
+            const surface = { width:0,height:0,getContext(){return fakeContext(log);} };
+            log.surfaces.push(surface); return surface;
         }
     };
     class Image {
@@ -152,4 +153,19 @@ test('Ancient Athens information overlay uses configured local observation separ
     sandbox.weatherRevision=2;
     assert.equal(await sandbox.pollWeatherOnce(1),false);
     assert.equal(observed.length,1);
+});
+
+
+test('U96 Athens prefers original source at common laptop resolution and preserves night monument sampling at UHD', async () => {
+    const {athens,log,ctx}=harness();
+    await athens.prepare(1366,768,'Day');
+    assert.ok(log.urls.some(u=>u.includes('day-4k.webp')));
+    athens.release();
+    await athens.prepare(3840,2160,'Night');
+    assert.equal(athens.draw(ctx,3840,2160,'Night',true,{now:new Date('2026-11-24T22:00:00Z'),noEffects:true}),true);
+    const patch=log.surfaces.find(s=>s.width>1920 && s.width<3840 && s.height>0 && s.height<2160);
+    assert.ok(patch,'native-sized cropped monument patch');
+    assert.ok(log.draws.some(a=>a[0]===patch && a.length===3),'monument composited at 1:1');
+    assert.ok(patch.width*patch.height < 3840*2160*.5);
+    athens.release();
 });

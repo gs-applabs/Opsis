@@ -56,14 +56,19 @@ public sealed partial class MainWindow
         AddText(card, StudioText(
             $"{saved.Layouts.Length} layouts · {saved.Rules.Length} compatible rules · {saved.Issues.Length} import notes",
             $"{saved.Layouts.Length} διατάξεις · {saved.Rules.Length} συμβατοί κανόνες · {saved.Issues.Length} σημειώσεις εισαγωγής"));
-        var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = Padding.Empty };
+        var actions = ActionGrid();
         if (saved.Layouts.Length > 0) actions.Controls.Add(StudioButton(StudioText("Change imported layout", "Αλλαγή εισαγόμενης διάταξης"), () =>
         {
             if (host.OrganizationStatus is not { } current || ChooseImportedLayout(current) is not int selection || selection == current.Selected) return;
             host.ChangeImportedLayout(selection);
             ShowDeskContainers();
         }, 240));
-        card.Controls.Add(actions);
+        if (actions.Controls.Count > 0)
+        {
+            card.Controls.Add(actions);
+            FitActionGrid(card, actions, 225, 32, 42);
+        }
+        else actions.Dispose();
         var enabled = new CheckBox
         {
             Text = StudioText("Enable file rules", "Ενεργοί κανόνες αρχείων"), Checked = saved.RulesEnabled,

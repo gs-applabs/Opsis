@@ -73,7 +73,9 @@ namespace MotionDesk.UI
                                 () => EditSmartFolder(host, c), 235));
                         holder.Controls.Add(SettingsView.Checkbox(Lx("Κρυμμένο", "Hidden"), c.Hidden, v => host.SetHidden(id, v)));
                         var del = new HoverButton { Text = LocalizationManager.T("DCX.DeleteContainer"), Width = 230, Height = 32, FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand, Margin = new Padding(0, 6, 0, 0) };
-                        del.FlatAppearance.BorderSize = 0;
+                        del.FlatAppearance.BorderSize = 1;
+                        del.FlatAppearance.BorderColor = UiTheme.Border;
+                        FitStandaloneActionCaption(del);
                         del.Click += (_, _) => host.ConfirmDelete(this, id);
                         holder.Controls.Add(del);
                     }
@@ -118,7 +120,9 @@ namespace MotionDesk.UI
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.DragCopies"), AppSettings.Load().ContainerDragCopies, v => { var a = AppSettings.Load(); a.ContainerDragCopies = v; a.Save(); }));
             engine.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("DCM.OfferSelection"), AppSettings.Load().OfferContainerFromSelection, v => { var a = AppSettings.Load(); a.OfferContainerFromSelection = v; a.Save(); }));
             var backupBtn = new HoverButton { Text = LocalizationManager.T("DCM.BackupNow"), Width = 260, Height = 32, FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand, Margin = new Padding(0, 4, 0, 4) };
-            backupBtn.FlatAppearance.BorderSize = 0;
+            backupBtn.FlatAppearance.BorderSize = 1;
+            backupBtn.FlatAppearance.BorderColor = UiTheme.Border;
+            FitStandaloneActionCaption(backupBtn);
             backupBtn.Click += (_, _) =>
             {
                 try
@@ -213,8 +217,8 @@ namespace MotionDesk.UI
             var snapPick = new FlatComboBox { Width = 300, Margin = new Padding(0, 0, 0, 8) };
             snapPick.SetItems(snaps.Length > 0 ? snaps : new[] { Lx("(κανένα)", "(none)") }, snaps.Length > 0 ? snaps[0] : Lx("(κανένα)", "(none)"));
             snapCard.Controls.Add(snapPick);
-            var snapRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-            HoverButton SnapBtn(string text, Action act) { var b = new HoverButton { Text = text, Width = 190, Height = 32, FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand, Margin = new Padding(0, 0, 8, 0) }; b.FlatAppearance.BorderSize = 0; b.Click += (_, _) => act(); return b; }
+            var snapRow = ActionGrid();
+            Button SnapBtn(string text, Action act) => StudioButton(text, act, 225);
             snapRow.Controls.Add(SnapBtn(LocalizationManager.T("DCX.ProfileApply"), () => { if (snaps.Length > 0 && snapPick.SelectedIndex >= 0) { host.LoadSnapshot(snaps[snapPick.SelectedIndex]); ShowDeskContainers(); } }));
             snapRow.Controls.Add(SnapBtn(LocalizationManager.T("DCX.ProfileSave"), () =>
             {
@@ -227,6 +231,7 @@ namespace MotionDesk.UI
                 host.SaveSnapshot(box.Text.Trim()); ShowDeskContainers();
             }));
             snapCard.Controls.Add(snapRow);
+            FitActionGrid(snapCard, snapRow, 225, 32, 42);
             var display = organizationCard;
             AddSection(display, Lx("Διάταξη ανά συνδυασμό οθονών", "Layout by monitor arrangement"));
             string noLayout = Lx("Χωρίς αυτόματη αλλαγή", "No automatic change");

@@ -66,13 +66,22 @@ namespace MotionDesk.UI
             }
         }
 
+        private string? _queuedThemeSelection;
+        private bool _themeSelectionQueued;
+
         private void QueueThemeSelection(string mode)
         {
-            if (IsDisposed || Disposing || !IsHandleCreated || AppSettings.Peek().ThemeMode == mode) return;
-            BeginInvoke(new Action(() =>
+            if (IsDisposed || Disposing || !IsHandleCreated) return;
+            _queuedThemeSelection = mode;
+            if (_themeSelectionQueued) return;
+            _themeSelectionQueued = true;
+            try { BeginInvoke(new Action(() =>
             {
-                if (IsDisposed || Disposing || AppSettings.Peek().ThemeMode == mode) return;
-                try { ThemeManager.SetMode(mode); }
+                _themeSelectionQueued = false;
+                string? selected = _queuedThemeSelection;
+                _queuedThemeSelection = null;
+                if (IsDisposed || Disposing || selected == null || AppSettings.Peek().ThemeMode == selected) return;
+                try { ThemeManager.SetMode(selected); }
                 catch (Exception ex)
                 {
                     RotatingLogger.Write("Theme selection: " + ex);
@@ -80,7 +89,12 @@ namespace MotionDesk.UI
                         "Δεν ολοκληρώθηκε η εφαρμογή του θέματος. Επανεκκινήστε το Opsis αν η εμφάνιση δεν είναι συνεπής."),
                         "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
-            }));
+            })); }
+            catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated)
+            {
+                _themeSelectionQueued = false;
+                _queuedThemeSelection = null;
+            }
         }
 
         private void BuildUnifiedThemeChoices(Control card)

@@ -4328,12 +4328,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // restart της εφαρμογής).
             // Επιλογή εικονιδίων που ΜΕΝΟΥΝ όταν το διπλό κλικ κρύβει την επιφάνεια εργασίας.
             string LdKeep(string el, string en) => LocalizationManager.CurrentLanguage == "el" ? el : en;
-            var keepIconsBtn = new HoverButton { Text = LdKeep("Εικονίδια που μένουν ορατά…", "Icons that stay visible…"), Width = 260, Height = 32, Margin = new Padding(0, 0, 0, 10), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
+            var keepIconsBtn = new HoverButton { Name = "containers-keep-icons", Text = LdKeep("Εικονίδια που μένουν ορατά…", "Icons that stay visible…"), Width = 260, Height = 32, Margin = new Padding(0, 0, 0, 10), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
             keepIconsBtn.FlatAppearance.BorderSize = 1;
             keepIconsBtn.FlatAppearance.BorderColor = UiTheme.Border;
             FitStandaloneActionCaption(keepIconsBtn);
             keepIconsBtn.Click += (_, _) => ShowKeepIconsDialog();
-            var quickHideCheck = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("DeskZones.QuickHideDoubleClick"), Checked = AppSettings.Load().QuickHideDoubleClickEnabled, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 10) };
+            var quickHideCheck = new FlatToggle { Name = "containers-quick-hide", RowWidth = 700, Text = LocalizationManager.T("DeskZones.QuickHideDoubleClick"), Checked = AppSettings.Load().QuickHideDoubleClickEnabled, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 10) };
             keepIconsBtn.AccessibleDescription = StudioText("Enable double-click desktop icon hiding to choose exceptions.", "Ενεργοποιήστε την απόκρυψη εικονιδίων με διπλό κλικ για να ορίσετε εξαιρέσεις.");
             keepIconsBtn.Enabled = quickHideCheck.Checked;
             quickHideCheck.CheckedChanged += (_, _) =>
@@ -4352,6 +4352,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 BuildContainerPicker(panel, pickerHost);
             panel.Controls.Add(quickHideCheck);
             panel.Controls.Add(keepIconsBtn);
+            AddText(panel, LdKeep("Τα επιλεγμένα εικονίδια παραμένουν ορατά κατά την απόκρυψη της επιφάνειας εργασίας.", "Selected icons stay visible when desktop icons are hidden."));
             AddSection(panel, LdKeep("Προσωρινή εμφάνιση containers", "Container preview"));
             AddText(panel, LdKeep("Ctrl+Alt+Shift+Space για εμφάνιση πάνω από τα παράθυρα. Esc για κλείσιμο.", "Ctrl+Alt+Shift+Space to show containers above windows. Esc closes the preview."));
             panel.Controls.Add(SettingsView.Checkbox(LdKeep("Σκούρο φόντο στην προεπισκόπηση", "Dim background during preview"),
