@@ -1,6 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using MotionDesk.Widgets;
+using System.Runtime.InteropServices;
+
+// A successful test must actually execute on the application runtime generation.
+Console.WriteLine($"Runtime: {RuntimeInformation.FrameworkDescription}; {RuntimeInformation.ProcessArchitecture}");
+if (Environment.Version.Major != 11)
+    throw new InvalidOperationException("The OPSIS trial harness requires the .NET 11 runtime.");
+if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture != Architecture.X64)
+    throw new InvalidOperationException("The Windows OPSIS trial harness requires x64.");
 
 string folder = Path.Combine(Path.GetTempPath(), "opsis-r90-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(folder);
