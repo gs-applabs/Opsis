@@ -111,19 +111,23 @@
   "proposedNotApproved": [
     {
       "name": "Adaptive playback profiles",
-      "scope": "Reuse host existing power/visibility/playback policy; optional 1080p low-motion and static WebP poster fallback, higher resolution only with original source and measured support"
+      "scope": "Reuse host existing power/visibility/playback policy; optional 1080p low-motion and static WebP poster fallback, higher resolution only with original source and measured support",
+      "status": "ON HOLD"
     },
     {
       "name": "Curated historical landmarks expansion",
-      "scope": "Review Giza, Petra, Pompeii against existing Ancient Rome and other entries; licensed/original art only"
+      "scope": "Review Giza, Petra, Pompeii against existing Ancient Rome and other entries; licensed/original art only",
+      "status": "ON HOLD"
     },
     {
       "name": "Original game-inspired scenes",
-      "scope": "Cyberpunk and historical stealth-inspired concepts, no unauthorized game asset extraction or duplicate existing night city scenes"
+      "scope": "Cyberpunk and historical stealth-inspired concepts, no unauthorized game asset extraction or duplicate existing night city scenes",
+      "status": "ON HOLD"
     },
     {
       "name": "Gallery metadata and pack integrity",
-      "scope": "Greek/English tags, collection, duration/resolution, checksum, attribution, preview status; existing catalog owner only"
+      "scope": "Greek/English tags, collection, duration/resolution, checksum, attribution, preview status; existing catalog owner only",
+      "status": "ON HOLD"
     }
   ],
   "releaseGates": [
@@ -133,6 +137,40 @@
     "Use original tested compatible migration installer path and identity; no second installer or host runtime; separate backups and checksum preservation. Do not execute legacy broken uninstaller.",
     "WebM VP9, WebP raster, native masks/legacy interoperability exceptions documented. FHD 1920x1080 minimum for new video, preserve approved originals; no artificial upscaling presented as native 4K.",
     "Actual install/upgrade/uninstall/rollback and real host catalog + playback on exact 3600 candidate, AMD and Intel short acceptance; no 24-hour physical session.",
-    "No production release or automatic changes to host download URL until gates and authorization."
-  ]
+    "No production release or automatic changes to host download URL until gates and authorization.",
+    "Do not start new wallpaper proposals while ON HOLD; do not promote recovered prototypes into the installer without original approval or new owner approval and media validation."
+  ],
+  "proposalPolicy": {
+    "status": "ON HOLD",
+    "decisionDate": "2026-12-04",
+    "scope": "All new wallpaper and add-on expansion proposals, including pending cinematic, game-inspired and historical scenes; retain prior requirements and approvals without initiating new production.",
+    "resumeGate": "New moving-wallpaper creation technology completed and certified; owner explicitly authorizes resumption.",
+    "allowedWhileOnHold": [
+      "Inventory and recover already-produced media and generator sources",
+      "Reconcile duplicates, approvals and provenance",
+      "Validate recovered assets and existing installer compatibility"
+    ],
+    "noNewProduction": true
+  },
+  "producedPendingRecoveryAndApproval": [
+    {
+      "name": "Cyberpunk 01",
+      "version": "V5",
+      "file": "OPSIS-Cyberpunk-01-V5-FHD-30s.webm",
+      "preview": "OPSIS-Cyberpunk-01-V5-FHD-30s.webp",
+      "authoringArchive": "OPSIS-Cyberpunk-01-V5-Authoring.zip",
+      "reportedFormat": "1920x1080, 60 fps, 30 seconds, 1800 frames",
+      "status": "reported produced 2.5D prototype on 2026-12-02; final approval and exact bytes not verified; do not ship",
+      "earlierVersions": [
+        "V3",
+        "V4"
+      ],
+      "evidence": "Prior project conversation production report; no matching binary or commit recovered in current audit."
+    }
+  ],
+  "productionReconciliation": {
+    "status": "open",
+    "note": "U91 approved recovery entries retained unchanged. Produced prototypes are not equivalent to approved installer assets; rejected Aurora and Saturn remain excluded. Other later outputs may exist; do not claim inventory exhaustive.",
+    "engineReference": "Prior project reports: Cinematic Engine R72-R75, Vulkan/CPU paths, FFmpeg and low-end validation; not evidence of final certification."
+  }
 }
