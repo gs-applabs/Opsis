@@ -1,0 +1,46 @@
+name: R92 Full Desktop Build
+on:
+  push:
+    branches:
+      - cinematic/r87-video-recovery
+    paths:
+      - 'src/**'
+      - 'Opsis.csproj'
+      - 'global.json'
+      - 'Version.props'
+      - '.github/workflows/r92-full-desktop-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          global-json-file: global.json
+      - name: Compile complete Desktop in Release
+        shell: pwsh
+        run: |
+          $v = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $v -notmatch '^11\.') { throw "Expected .NET 11: $v" }
+          dotnet build Opsis.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the actual compiled host and packaged recovery page
+        shell: pwsh
+        run: |
+          $root = Join-Path $PWD 'bin/Release/net11.0-windows10.0.19041.0/win-x64'
+          foreach ($file in @('Opsis.dll','Opsis.exe','widgets/wallpaper/index.html','widgets/wallpaper/video-recovery.js')) {
+            if (!(Test-Path (Join-Path $root $file) -PathType Leaf)) { throw "Missing $file" }
+          }
+          foreach ($file in @('index.html','video-recovery.js')) {
+            if ((Get-FileHash "src/Widgets/wallpaper/$file").Hash -ne (Get-FileHash (Join-Path $root "widgets/wallpaper/$file")).Hash) { throw "Packaged $file differs from source" }
+          }
+          Get-FileHash (Join-Path $root 'Opsis.dll') -Algorithm SHA256
+      - run: dotnet run --configuration Release --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
+      - run: node --test tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs tests/WallpaperIdle.test.cjs
