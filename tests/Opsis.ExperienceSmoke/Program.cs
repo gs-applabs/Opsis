@@ -2153,6 +2153,15 @@ try
         !MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled,
         "G06 U115 privacy and focus refusal; optional Alt Tab off at startup");
 
+    Check(MotionDesk.Widgets.DeskFlipOverlay.FindAvailable(4,1,1,i=>i==3)==3 &&
+        MotionDesk.Widgets.DeskFlipOverlay.FindAvailable(4,1,-1,i=>i==3)==3 &&
+        MotionDesk.Widgets.DeskFlipOverlay.FindAvailable(4,0,1,i=>false)==-1 &&
+        MotionDesk.Widgets.DeskFlipOverlay.FindAvailable(0,0,-1,i=>true)==-1,
+        "G06 U116 bounded navigation skips unavailable targets");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.TickInterval(true,false)==16 &&
+        MotionDesk.Widgets.DeskFlipOverlay.TickInterval(false,true)==32 &&
+        MotionDesk.Widgets.DeskFlipOverlay.TickInterval(false,false)==250,
+        "G06 U116 one adaptive overlay timer");
     var unchangedAppearance = new AppearancePresets.Preset { Name = "Sample" };
     var sameAppearance = new AppearancePresets.Preset { Name = "Different name" };
     Check(AppearancePresets.Equivalent(unchangedAppearance, sameAppearance),

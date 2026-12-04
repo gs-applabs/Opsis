@@ -81,6 +81,34 @@ internal static class Program
                         "G06 U115 owner disposal releases native registrations");
                 }
             }
+            // Use only owned fixture windows; no user input, no private desktop capture.
+            using (var firstFlip = new Form { Text = "DeskFlip U116 first", StartPosition = FormStartPosition.Manual, Location = new Point(40,40), Size = new Size(240,160) })
+            using (var secondFlip = new Form { Text = "DeskFlip U116 second", StartPosition = FormStartPosition.Manual, Location = new Point(310,40), Size = new Size(240,160) })
+            {
+                firstFlip.Show(); secondFlip.Show(); Application.DoEvents();
+                var handles = new[] { firstFlip.Handle, secondFlip.Handle };
+                Verify(handles.All(MotionDesk.Widgets.DeskFlipOverlay.IsEligibleWindow), "G06 U116 actual fixture windows eligible");
+                if (MotionDesk.Widgets.DeskFlipEngine.CanOpen())
+                {
+                    foreach (var flipStyle in new[] { "Flip 3D", "Thumbnail grid", "Compact list" })
+                    {
+                        using var overlay = new MotionDesk.Widgets.DeskFlipOverlay(flipStyle, fixtureWindows:handles);
+                        Verify(overlay.AvailableCount==2, "G06 U116 real candidate identities: "+flipStyle);
+                        using var rendered = new Bitmap(640,480);
+                        overlay.Size = rendered.Size;
+                        overlay.DrawToBitmap(rendered, new Rectangle(Point.Empty,rendered.Size));
+                        rendered.Save(Path.Combine(output,"deskflip-u116-"+flipStyle.Replace(' ','-')+".png"));
+                        secondFlip.Hide();
+                        Verify(overlay.AvailableCount==1, "G06 U116 hidden fixture removed from eligible targets: "+flipStyle);
+                        overlay.MoveSelection(1);
+                        Verify(overlay.SelectedIndex==0,"G06 U116 navigation avoids hidden fixture: "+flipStyle);
+                        secondFlip.Show();
+                    }
+                }
+                else Console.WriteLine("SKIP G06 U116 overlay fixture: session policy denied");
+                secondFlip.Hide();
+                Verify(!MotionDesk.Widgets.DeskFlipOverlay.IsEligibleWindow(handles[1]), "G06 U116 actual hidden window refused");
+            }
             // Exercise the same ink selector used by the shared action and tab renderers.
             if (!SystemInformation.HighContrast)
             {

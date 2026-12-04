@@ -278,6 +278,10 @@ namespace MotionDesk.Widgets
             var desktopMenu = new ToolStripMenuItem(LocalizationManager.T("Tray.GroupDesktop"));
             desktopMenu.DropDownItems.Add(LocalizationManager.T("Tray.DeskZonesEdit"), null, (s, e) => AddDeskZone());
             desktopMenu.DropDownItems.Add("DeskFlip  (Ctrl+Alt+F)", null, (s, e) => DeskFlipEngine.Show());
+            var restoreFlip = new ToolStripMenuItem(MainWindow.StudioText("Restore Windows Alt+Tab", "Επαναφορά Alt+Tab Windows"));
+            restoreFlip.Click += (_, _) => DeskFlipEngine.DisableAltTab();
+            desktopMenu.DropDownItems.Add(restoreFlip);
+            desktopMenu.DropDownOpening += (_, _) => restoreFlip.Enabled = DeskFlipEngine.AltTabEnabled;
             ToolStripMenuItem gridSnapItem = new ToolStripMenuItem(LocalizationManager.T("Tray.GridSnap"));
             gridSnapItem.Checked = WidgetSnapEngine.EnableGridSnap;
             gridSnapItem.Click += (s, e) => {
