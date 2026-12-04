@@ -20,6 +20,43 @@ public sealed partial class MainWindow
         var details = StudioButton(StudioText("Wallpaper settings", "Ρυθμίσεις φόντου"), ShowWallpaperDetails, 194);
         controls.Controls.AddRange([power, details]);
         page.Controls.Add(controls);
+        var trialRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 10) };
+        var trialButton = MediaButton(StudioText("Try cinematic upgrade…", "Δοκιμή Cinematic αναβάθμισης…"));
+        var originalButton = MediaButton(StudioText("Return to original", "Επιστροφή στο αρχικό"));
+        trialButton.Click += async (_, _) =>
+        {
+            if (!host.IsEnabled)
+            {
+                MessageBox.Show(this, StudioText("Enable the current wallpaper first.", "Ενεργοποίησε πρώτα το υπάρχον wallpaper."), "OPSIS");
+                return;
+            }
+            using var dlg = new OpenFileDialog { Filter = "OPSIS trial (*-TRIAL.json)|*-TRIAL.json", Title = trialButton.Text };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            WallpaperUpgradeTrial? trial = null;
+            trialButton.Enabled = false;
+            try
+            {
+                string ticketPath = dlg.FileName;
+                trial = await System.Threading.Tasks.Task.Run(() => WallpaperUpgradeTrial.Open(ticketPath));
+                if (page.IsDisposed) return;
+                string message = StudioText(
+                    $"Try {trial.WallpaperId} ({trial.Profile}) on the desktop for this session? All screens will preview the candidate. Existing settings remain saved. Use only a trial ticket from a trusted review. This is not a permanent installation.",
+                    $"Δοκιμή {trial.WallpaperId} ({trial.Profile}) στο desktop μόνο για την τρέχουσα συνεδρία; Όλες οι οθόνες θα δείξουν το υποψήφιο βίντεο. Οι αρχικές ρυθμίσεις διατηρούνται. Χρησιμοποίησε μόνο αξιόπιστο αρχείο δοκιμής. Δεν είναι μόνιμη εγκατάσταση.");
+                if (MessageBox.Show(this, message, "OPSIS", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+                if (!host.StartUpgradeTrial(trial))
+                {
+                    MessageBox.Show(this, StudioText("The selected original no longer matches, the wallpaper is disabled, or a per-screen video is pinned.", "Το αρχικό wallpaper δεν ταιριάζει πλέον, είναι ανενεργό ή υπάρχει καρφιτσωμένο βίντεο ανά οθόνη."), "OPSIS");
+                    return;
+                }
+                trial = null; // host owns the verified read lease
+            }
+            catch (Exception ex) { if (!page.IsDisposed) MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            finally { trial?.Dispose(); if (!trialButton.IsDisposed) trialButton.Enabled = true; }
+        };
+        originalButton.Click += (_, _) => host.EndUpgradeTrial();
+        trialRow.Controls.AddRange([trialButton, originalButton]);
+        page.Controls.Add(trialRow);
         var featured = NewGrid();
         var library = NewGrid();
         var tiles = new List<WallpaperTile>();
@@ -99,6 +136,7 @@ public sealed partial class MainWindow
             var tile = new WallpaperTile(mode, title, subtitle, asset, animate);
             tile.Click += (_, _) =>
             {
+                host.EndUpgradeTrial();
                 if (!host.IsEnabled || WallpaperSettings.Load().Mode != mode) host.SetMode(mode);
                 Sync();
                 // Media modes need the file/library controls on first use.
