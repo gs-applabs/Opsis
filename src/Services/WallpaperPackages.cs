@@ -20,6 +20,22 @@ public static class WallpaperPackages
 {
     public const long MaxUncompressedBytes = 400L * 1024 * 1024;
     public const int MaxEntries = 4000;
+    private const long MaxArchiveBytes = 512L * 1024 * 1024;
+
+    private static FileStream OpenLocalArchive(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Choose a local wallpaper archive.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            if (stream.Length is <= 0 or > MaxArchiveBytes) throw new InvalidDataException("Wallpaper archive exceeds quota or is empty.");
+            return stream;
+        }
+        catch { stream.Dispose(); throw; }
+    }
 
     public static string Root => Path.Combine(AppPaths.AppDataFolder, "wallpapers");
 
@@ -40,7 +56,8 @@ public static class WallpaperPackages
     /// <summary>Read-only preflight: lists the files that would actually be installed.</summary>
     public static WallpaperPackagePreview Inspect(string zipPath)
     {
-        using var zip = ZipFile.OpenRead(zipPath);
+        using var archive = OpenLocalArchive(zipPath);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
         var plan = Validate(zip);
         return new WallpaperPackagePreview
         {
@@ -57,10 +74,15 @@ public static class WallpaperPackages
     public static string Import(string zipPath, string? destinationRoot = null)
     {
         destinationRoot ??= Root;
-        using var zip = ZipFile.OpenRead(zipPath);
+        using var archive = OpenLocalArchive(zipPath);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
         // Repeat preflight at import: preview is not a security authorization and the ZIP can change.
         var plan = Validate(zip);
+        if (!Path.IsPathFullyQualified(destinationRoot) || destinationRoot.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Choose a local wallpaper destination.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(destinationRoot);
         Directory.CreateDirectory(destinationRoot);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(destinationRoot);
         string staging = Path.Combine(destinationRoot, ".opsis-import-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         string stageRoot = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
@@ -96,6 +118,8 @@ public static class WallpaperPackages
 
             string name = SafeName(Path.GetFileNameWithoutExtension(zipPath));
             string finalFolder = UniqueFolder(destinationRoot, name);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(destinationRoot);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(staging);
             Directory.Move(staging, finalFolder); // atomic publish on the same filesystem
             committed = true;
             return Path.Combine(finalFolder, "index.html");
@@ -142,14 +166,24 @@ public static class WallpaperPackages
         }
 
         // Only a root index.html or a single top-level wrapper folder is supported.
-        string? prefix = all.Where(e => !e.Directory && e.Normalized.EndsWith("index.html", StringComparison.OrdinalIgnoreCase))
-            .Select(e => e.Normalized)
-            .Where(p => p.Equals("index.html", StringComparison.OrdinalIgnoreCase) ||
-                        (p.Split('/').Length == 2 && p.EndsWith("/index.html", StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(p => p.Count(c => c == '/'))
-            .Select(p => p == "index.html" ? "" : p[..(p.LastIndexOf('/') + 1)])
-            .FirstOrDefault();
-        if (prefix == null) throw new InvalidDataException("Wallpaper package must contain index.html at its root or in one folder.");
+        var files = all.Where(e => !e.Directory).Select(e => e.Normalized).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in all)
+        {
+            string path = item.Normalized;
+            for (int slash = path.LastIndexOf('/'); slash >= 0; slash = path.LastIndexOf('/'))
+            {
+                path = path[..slash];
+                if (files.Contains(path)) throw new InvalidDataException("Wallpaper package has a file-directory collision.");
+            }
+        }
+        string prefix;
+        if (files.Contains("index.html")) prefix = "";
+        else
+        {
+            var wrappers = files.Where(p => p.Count(c => c == '/') == 1 && p.EndsWith("/index.html", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (wrappers.Length != 1) throw new InvalidDataException("Wallpaper package must have one unambiguous entry point.");
+            prefix = wrappers[0][..(wrappers[0].LastIndexOf('/') + 1)];
+        }
 
         var selected = new List<EntryPlan>();
         long selectedBytes = 0;
@@ -171,13 +205,7 @@ public static class WallpaperPackages
         if (string.IsNullOrEmpty(segment) || segment is "." or ".." ||
             segment.EndsWith(' ') || segment.EndsWith('.') ||
             segment.Any(c => char.IsControl(c) || "<>:\"|?*".Contains(c))) return true;
-        string stem = segment.Split('.')[0];
-        return stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
-               stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
-               stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
-               stem.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
-               (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
-                                     stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) && stem[3] is >= '1' and <= '9');
+        return !OpsisEcosystemGallery.SafeRelative(segment);
     }
 
     /// <summary>Export is transactional: never destroy the old archive before a complete new one exists.</summary>

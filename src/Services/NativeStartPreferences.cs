@@ -106,9 +106,23 @@ public static class NativeStartPreferences
 
     private static Dictionary<string,int?> LoadBackup()
     {
-        if (!HasBackup || new FileInfo(BackupPath).Length > 4096)
-            throw new InvalidDataException("Start backup unavailable or invalid.");
-        var saved = JsonSerializer.Deserialize<Dictionary<string,int?>>(File.ReadAllText(BackupPath))
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+        using var stream = new FileStream(BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+        if (stream.Length is <= 0 or > 4096) throw new InvalidDataException("Start backup unavailable or invalid.");
+        var bytes = new byte[4097];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > 4096) throw new InvalidDataException("Start backup oversized.");
+        using var reader = new StreamReader(new MemoryStream(bytes, 0, count, writable: false), System.Text.Encoding.UTF8, true);
+        return ParseBackup(reader.ReadToEnd());
+    }
+
+    internal static Dictionary<string,int?> ParseBackup(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 4096) throw new InvalidDataException("Start backup oversized.");
+        using var document = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+        var saved = document.RootElement.Deserialize<Dictionary<string,int?>>()
             ?? throw new InvalidDataException("Invalid Start backup.");
         if (saved.Count == 0) throw new InvalidDataException("Empty Start backup.");
         return ExtendBackup(saved,saved,Array.Empty<string>());
@@ -129,7 +143,11 @@ public static class NativeStartPreferences
             var saved = HasBackup ? LoadBackup() : new Dictionary<string,int?>(StringComparer.Ordinal);
             var extended = ExtendBackup(saved,before,changed.Keys);
             if (!HasBackup || extended.Count != saved.Count)
+            {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath + ".bak");
                 AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended));
+            }
             ApplyChanges(before, changed);
         }
     }

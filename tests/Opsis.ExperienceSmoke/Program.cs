@@ -685,6 +685,18 @@ try
             "G12 U69 confirmed profile uses existing APO include and preserves user config");
         string ownedBefore = File.ReadAllText(apoOwned);
         string configBefore = File.ReadAllText(apoConfig);
+        var unsafeEq = new AudioEqProfile { ExtraLines = new() { "Include: other.txt" } };
+        Check(!EqualizerApoService.ApplyProfile(unsafeEq, confirmed:true).Success &&
+            File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == configBefore,
+            "G12 U112 unsafe persisted EQ command refused before system config writes");
+        Check(!EqualizerApoService.ApplyProfile(new AudioEqProfile { BassBoostDb = double.NaN }, confirmed:true).Success,
+            "G12 U112 nonfinite persisted EQ rejected");
+        var extraEq = AudioEqProfile.FromEqualizerApo("Filter: ON PK Fc 750 Hz Gain 5 dB Q 1");
+        Check(extraEq.ToEqualizerApo().Contains("Preamp: -5.0 dB") && extraEq.ExtraLines.Count == 1,
+            "G12 U112 positive extra filter included in estimated headroom");
+        Check(AudioEqProfile.Import("Include: Filter.txt", "Invalid") == null &&
+            AudioEqProfile.Import(new string(' ', 256*1024+1), "Large") == null,
+            "G12 U112 invalid and oversized APO imports refused");
         Check(!EqualizerApoService.ApplyPreset("Flat", confirmed: false).Success &&
             File.ReadAllText(apoOwned) == ownedBefore && File.ReadAllText(apoConfig) == configBefore,
             "G12 U69 refusal preserves already applied EQ and existing configuration");
@@ -2516,6 +2528,19 @@ try
     Check(new[]{@"C:\CON",@"C:\AUX.txt",@"C:\folder.\child",@"C:\folder ",@"C:\bad?name",@"C:\LPT¹"}.All(p => !ExplorerSessionStore.IsLocalFolderSyntax(p)) &&
         ExplorerSessionStore.IsLocalFolderSyntax(@"Z:\") && ExplorerSessionStore.IsLocalFolderSyntax(@"Z:\Offline Folder\"),
         "G09 G16 U111 Explorer refuses Windows aliases while retaining roots and offline folders");
+    bool u112StartRefused = false;
+    try { NativeStartPreferences.ParseBackup("""{"Start_Layout":0,"start_layout":1}"""); } catch (InvalidDataException) { u112StartRefused = true; }
+    Check(u112StartRefused && NativeStartPreferences.ParseBackup("""{"Start_Layout":null}""")["Start_Layout"] == null,
+        "G16 U112 Start backup rejects ambiguous fields and preserves missing value");
+    foreach (var entries in new[] { new[]{"index.html","CONIN$.txt"}, new[]{"index.html","asset","asset/child.txt"}, new[]{"a/index.html","b/index.html"} })
+    {
+        string archivePath = Path.Combine(folder,"u112-"+Guid.NewGuid().ToString("N")+".zip");
+        using (var zip = System.IO.Compression.ZipFile.Open(archivePath,System.IO.Compression.ZipArchiveMode.Create))
+            foreach (string entry in entries) { using var writer = new StreamWriter(zip.CreateEntry(entry).Open()); writer.Write("fixture"); }
+        bool refused = false;
+        try { WallpaperPackages.Inspect(archivePath); } catch (InvalidDataException) { refused = true; }
+        Check(refused, "G20 U112 wallpaper archive refuses ambiguous or unsafe entry: "+entries.Last());
+    }
     var disconnectedFolder = @"Z:\U103-offline-folder";
     Check(ExplorerSessionStore.ValidateSavedFolders(new[] { disconnectedFolder, disconnectedFolder }).SequenceEqual(new[] { disconnectedFolder }),
         "G09 G16 U103 saved Explorer session retains disconnected path without duplicate");
