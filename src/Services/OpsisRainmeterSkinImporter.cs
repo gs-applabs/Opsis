@@ -83,14 +83,25 @@ public static class OpsisRainmeterSkinImporter
     private static string Color(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "#00D2FF";
+        var (rgb, alpha) = ParseColor(raw);
+        if (alpha != "FF")
+            throw new InvalidDataException("This native meter cannot preserve Rainmeter color opacity.");
+        return "#" + rgb;
+    }
+
+    private static (string Rgb, string Alpha) ParseColor(string raw)
+    {
+        if (Regex.IsMatch(raw, @"\A[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\z", RegexOptions.CultureInvariant))
+        {
+            string hex = raw.ToUpperInvariant();
+            return (hex[..6], hex.Length == 8 ? hex[6..] : "FF");
+        }
         var values = raw.Split(',');
         if (values.Length is < 3 or > 4) throw new InvalidDataException("Unsupported Rainmeter color.");
         if (values.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException("Empty Rainmeter color component.");
-        var rgb = values.Take(3).Select(v => Number(v, -1, 0, 255)).ToArray();
-        if (values.Length == 4 && Number(values[3], 255, 0, 255) != 255)
-            throw new InvalidDataException("This native meter cannot preserve Rainmeter color opacity.");
-        return $"#{rgb[0]:X2}{rgb[1]:X2}{rgb[2]:X2}";
+        var rgba = values.Select(v => Number(v, -1, 0, 255)).ToArray();
+        return ($"{rgba[0]:X2}{rgba[1]:X2}{rgba[2]:X2}", $"{(rgba.Length == 4 ? rgba[3] : 255):X2}");
     }
 
     // Only literal user-defined variables in whitelisted visual meter fields.
@@ -244,11 +255,8 @@ public static class OpsisRainmeterSkinImporter
 
     private static string ShapeColor(string raw)
     {
-        var values = raw.Split(',');
-        if (values.Length is < 3 or > 4 || values.Any(string.IsNullOrWhiteSpace))
-            throw new InvalidDataException("Unsupported shape color.");
-        var rgb = values.Select(v => Number(v, -1, 0, 255)).ToArray();
-        return $"#{(rgb.Length == 4 ? rgb[3] : 255):X2}{rgb[0]:X2}{rgb[1]:X2}{rgb[2]:X2}";
+        var (rgb, alpha) = ParseColor(raw);
+        return "#" + alpha + rgb;
     }
 
     private static Preview PreviewShapes(Dictionary<string, Dictionary<string, string>> sections,

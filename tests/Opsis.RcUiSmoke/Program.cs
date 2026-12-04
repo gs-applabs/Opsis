@@ -547,6 +547,10 @@ internal static class Program
                     ?? throw new InvalidOperationException("page content host missing");
                 var currentKey = typeof(MainWindow).GetField("_currentPageKey", binding)
                     ?? throw new InvalidOperationException("current page identity missing");
+                Verify(SelectSecondSharedCaptionCommand(shell), "command palette executes the selected command when captions match");
+                Verify(string.Equals(currentKey.GetValue(shell) as string, "DeskStrip", StringComparison.Ordinal) &&
+                    CommandHistoryStore.RecentIds().FirstOrDefault() == "DeskStrip",
+                    "command palette uses the selected row identity for navigation and history");
                 var pageTimings = new System.Collections.Generic.List<object>();
                 var pageFailures = new System.Collections.Generic.List<string>();
                 foreach (var key in pageKeys)
@@ -828,6 +832,63 @@ internal static class Program
             Console.Error.WriteLine(ex);
             return 1;
         }
+    }
+
+    private static bool SelectSecondSharedCaptionCommand(MainWindow shell)
+    {
+        const string caption = "Palette duplicate-caption smoke";
+        const System.Reflection.BindingFlags instance = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        const System.Reflection.BindingFlags staticPrivate = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var stringsField = typeof(LocalizationManager).GetField("_strings", staticPrivate)
+            ?? throw new InvalidOperationException("locale strings missing");
+        var original = (Dictionary<string, string>)stringsField.GetValue(null)!;
+        var fixture = new Dictionary<string, string>(original, original.Comparer)
+        {
+            ["DeskZones.SectionContainers"] = caption,
+            ["Personalization.SectionDeskStrip"] = caption
+        };
+        var show = typeof(MainWindow).GetMethod("ShowCommandPalette", instance)
+            ?? throw new InvalidOperationException("command palette missing");
+        var doubleClick = typeof(Control).GetMethod("OnDoubleClick", instance)
+            ?? throw new InvalidOperationException("double-click dispatch missing");
+        // RC smoke uses its own OPSIS_APPDATA profile. Remove prior fixture runs
+        // so the two commands keep their registration order in the palette.
+        CommandHistoryStore.Remove("DeskContainers");
+        CommandHistoryStore.Remove("DeskStrip");
+        bool performed = false;
+        Exception? failure = null;
+        using var timer = new System.Windows.Forms.Timer { Interval = 100 };
+        timer.Tick += (_, _) =>
+        {
+            var dialog = Application.OpenForms.Cast<Form>().FirstOrDefault(form => form.Modal);
+            if (dialog == null) return;
+            timer.Stop();
+            try
+            {
+                var list = AllControls(dialog).OfType<ListBox>().Single();
+                if (list.Items.Count != 2 || list.Items.Cast<object>().Any(item =>
+                    item.ToString()?.Contains(caption, StringComparison.Ordinal) != true))
+                    throw new InvalidOperationException("palette did not show both commands with the shared caption");
+                list.SelectedIndex = 1;
+                doubleClick.Invoke(list, new object[] { EventArgs.Empty });
+                performed = true;
+            }
+            catch (Exception ex) { failure = ex; }
+            finally { if (!dialog.IsDisposed && dialog.Visible) dialog.Close(); }
+        };
+        try
+        {
+            stringsField.SetValue(null, fixture);
+            timer.Start();
+            show.Invoke(shell, new object[] { caption });
+        }
+        finally
+        {
+            timer.Stop();
+            stringsField.SetValue(null, original);
+        }
+        if (failure != null) throw new InvalidOperationException("command palette fixture failed", failure);
+        return performed;
     }
 
     private static System.Collections.Generic.IEnumerable<Control> AllControls(Control parent)

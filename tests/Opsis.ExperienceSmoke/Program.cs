@@ -3125,6 +3125,26 @@ try
     Check(MotionDesk.UI.OpsisCustomWidgetWindow.BarFill(barBounds,25,"Horizontal",true) == new System.Drawing.Rectangle(75,0,25,80) &&
         MotionDesk.UI.OpsisCustomWidgetWindow.BarFill(barBounds,25,"Vertical",false) == new System.Drawing.Rectangle(0,60,100,20), "Native Bar fill orientation and reversal");
     Check(!OpsisWidgetDesigner.ValidBar("Clock","Vertical",false), "Bar rejects unrelated measure");
+    const string hexColorComposite = "[Variables]\nInk=0a141e\n[CPU]\nMeasure=CPU\n" +
+        "[Caption]\nMeter=String\nText=CPU\nFontColor=#Ink#\n" +
+        "[Gauge]\nMeter=Bar\nMeasureName=CPU\nBarColor=0a141eff\n" +
+        "[History]\nMeter=Histogram\nMeasureName=CPU\nPrimaryColor=14283c";
+    var hexColorRows = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(
+        OpsisRainmeterSkinImporter.PreviewIni(hexColorComposite, "Hex Colors"))).Rows;
+    Check(hexColorRows is { Length: 3 } &&
+        hexColorRows.Select(row => row.AccentHex).SequenceEqual(new[] { "#0A141E", "#0A141E", "#14283C" }),
+        "Rainmeter hexadecimal String, Bar and Histogram colors survive native serialization");
+    var hexShape = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 0a141e80 | Stroke Color 14283c", "Hex Shape")));
+    Check(hexShape.Shapes is { Length: 1 } && hexShape.Shapes[0].Fill == "#800A141E" &&
+        hexShape.Shapes[0].Stroke == "#FF14283C", "Rainmeter hexadecimal Shape RGBA preserves alpha and channel order");
+    foreach (string invalidColor in new[] { "0a141e80", "0a141e8", "0a141gff" })
+    {
+        bool invalidColorRefused = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni(hexColorComposite.Replace("0a141eff", invalidColor), "Invalid Hex Color"); }
+        catch (InvalidDataException) { invalidColorRefused = true; }
+        Check(invalidColorRefused, "Rainmeter refuses nonopaque native accents and malformed hexadecimal colors: " + invalidColor);
+    }
     var dateRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", "%d/%m/%Y"), "Date Format");
     var styledRain = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter + "\nFontFace=Segoe UI\nStringStyle=BoldItalic\nStringAlign=Right", "Styled Clock");
     var styledLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(styledRain));
