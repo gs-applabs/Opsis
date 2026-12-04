@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-30",
+  "updated": "2026-12-04",
   "owner": "gs-applabs",
   "apps": [
     {
@@ -201,6 +201,52 @@
       },
       "pluginDll": "MediaSuite.OpsisPlugin.dll",
       "pluginId": "opsis-media-suite"
+    },
+    {
+      "id": "hellenika",
+      "name": "HELLENIKA",
+      "repo": "HELLENIKA",
+      "tagline": {
+        "en": "Greek literature digital library — development / beta",
+        "el": "Ψηφιακή βιβλιοθήκη ελληνικής γραμματείας — ανάπτυξη / beta"
+      },
+      "capabilities": {
+        "en": [
+          "Greek literary works, editions and translations",
+          "Illustrations and editorial material in development"
+        ],
+        "el": [
+          "Έργα ελληνικής γραμματείας, εκδόσεις και μεταφράσεις",
+          "Εικονογραφήσεις και εκδοτικό υλικό υπό ανάπτυξη"
+        ]
+      },
+      "installerAsset": null,
+      "checksumAsset": null,
+      "paths": [],
+      "developmentPreview": true
+    },
+    {
+      "id": "pagkosmia-logotechnia",
+      "name": "Παγκόσμια Λογοτεχνία",
+      "repo": "Pagkosmia-Logotechnia-App",
+      "tagline": {
+        "en": "World literature digital library — development / beta",
+        "el": "Ψηφιακή βιβλιοθήκη παγκόσμιας λογοτεχνίας — ανάπτυξη / beta"
+      },
+      "capabilities": {
+        "en": [
+          "World literature collection",
+          "Translations and editorial material in development"
+        ],
+        "el": [
+          "Συλλογή παγκόσμιας λογοτεχνίας",
+          "Μεταφράσεις και εκδοτικό υλικό υπό ανάπτυξη"
+        ]
+      },
+      "installerAsset": null,
+      "checksumAsset": null,
+      "paths": [],
+      "developmentPreview": true
     }
   ]
 }

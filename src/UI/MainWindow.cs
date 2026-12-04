@@ -2047,8 +2047,11 @@ namespace MotionDesk.UI
         {
             _currentPageKey = "DeskMusicVisualizer";
             var panel = CreatePagePanel();
-            panel.Controls.Add(StudioMusic.CreateSettings(StudioGreek, UiTheme.PageBackground, UiTheme.Surface, UiTheme.TextPrimary));
-            _pageTitle.Text = "Desk Music Visualizer";
+            AddText(panel, StudioText("Configure the audio visualization on the desktop.", "Ρύθμισε την οπτικοποίηση ήχου στην επιφάνεια εργασίας."));
+            var visualizer = StudioMusic.CreateSettings(StudioGreek, UiTheme.PageBackground, UiTheme.Surface, UiTheme.TextPrimary);
+            StyleStudioInputs(visualizer);
+            panel.Controls.Add(visualizer);
+            _pageTitle.Text = StudioText("Audio visualization", "Οπτικοποίηση ήχου");
             Flicker.BatchRedraw(_content, () => SetPageCore(panel));
         }
 
@@ -4381,7 +4384,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             });
             signature.AccessibleDescription = StudioText("Changes the shared desktop material settings after confirmation.",
                 "Αλλάζει τις κοινές ρυθμίσεις υλικών της επιφάνειας εργασίας μετά από επιβεβαίωση.");
-            AddSkinSelector(card, this);
+            BuildWindowLayoutSelector(card);
             BuildThemeDiagnostics(panel);
             _pageTitle.Text = OpsisStrings.T("ui.theme.title");
             Flicker.BatchRedraw(_content, () => SetPageCore(panel));

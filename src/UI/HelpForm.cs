@@ -205,7 +205,16 @@ internal sealed class HelpForm : OpsisWindow
         _versionPicker.SelectedIndexChanged += (_, _) => ReadSelectedNotes();
 
         var instructionsPage = CreatePage("Help.TabInstructions", _instructions);
-        _licensePage = CreatePage("Help.TabLicense", _license);
+        var licenseLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(4) };
+        licenseLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        licenseLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        licenseLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        licenseLayout.Controls.Add(new Label { Text = MainWindow.StudioText("License and credits", "Άδεια χρήσης και αναφορές"),
+            Font = UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(0, 0, 0, 8) }, 0, 0);
+        licenseLayout.Controls.Add(new Label { Text = LocalizationManager.T("About.LicenseSummary"),
+            AutoSize = true, MaximumSize = new Size(640, 0), Margin = new Padding(0, 0, 0, 12) }, 0, 1);
+        licenseLayout.Controls.Add(_license, 0, 2);
+        _licensePage = CreatePage("Help.TabLicense", licenseLayout);
         var historyLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1
@@ -226,13 +235,15 @@ internal sealed class HelpForm : OpsisWindow
         _tabs.SelectedIndexChanged += (_, _) => LoadActivePage();
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _contextHint.Font = UiTheme.FontBody;
         var findRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(12, 7, 6, 2) };
         _search.PlaceholderText = MainWindow.StudioText("Search help (Greeklish supported)", "Αναζήτηση βοήθειας (και Greeklish)");
         _search.AccessibleName = _search.PlaceholderText;
         _search.Font = UiTheme.FontBody;
+        _search.BorderStyle = BorderStyle.FixedSingle;
+        _search.Height = 30;
         _search.TextChanged += (_, _) => { if (!_settingContext) { _instructionsOnly = false; Search(_search.Text); } };
         _searchHint.Text = MainWindow.StudioText("Enter a topic or word; F3 finds again", "Γράψε θέμα ή λέξη· F3 για νέα αναζήτηση");
         _searchHint.Font = UiTheme.FontBody;
@@ -330,7 +341,8 @@ internal sealed class HelpForm : OpsisWindow
         var license = Read("LICENSE");
         if (license.Length == 0) license = LocalizationManager.T("About.LicenseSummary");
         var notices = Read("THIRD_PARTY_NOTICES.md");
-        return notices.Length == 0 ? license : license + "\n\n" + notices;
+        var credits = LocalizationManager.T("About.LandmarkCredits");
+        return string.Join("\n\n", new[] { license, notices, credits }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
     private void LoadActivePage()

@@ -5947,7 +5947,7 @@
         "id": "UI94-03",
         "priority": "P1",
         "description": "Remove redundant Split skin from selector and migrate saved Split to Atlas; retain settings compatibility.",
-        "status": "partial-source",
+        "status": "source-change",
         "certified": false
       },
       {
@@ -5984,7 +5984,7 @@
         "description": "Ancient Athens and Ancient Rome source/installed pixel dimensions, native 4K where available; no upscale claims.",
         "status": "open",
         "certified": false,
-        "evidence": "Core repository has day/night/golden/blue -4k.webp names plus JPG fallback; source loader chooses high resolution only above 1376x768 canvas threshold. Actual dimensions and installed Ancient Rome payload not verified."
+        "evidence": "Core repository has day/night/golden/blue -4k.webp names plus JPG fallback; source loader chooses high resolution only above 1376x768 canvas threshold. Actual dimensions and installed Ancient Rome payload not verified. Ancient Rome manifest explicitly assetsPresent=false and releaseEligible=false; no new art produced while moving-wallpaper technology on hold."
       },
       {
         "id": "UI94-09",
@@ -6026,7 +6026,7 @@
         "id": "UI94-14",
         "priority": "P1",
         "description": "All secondary windows use OpsisUI design, hierarchy, tabs, buttons, layout, not merely colors.",
-        "status": "open",
+        "status": "partial-source",
         "certified": false
       },
       {
@@ -6054,15 +6054,16 @@
         "id": "UI94-18",
         "priority": "P1",
         "description": "OPSIS Family current apps/icons and visual refresh; verify release availability and avoid fictional installers.",
-        "status": "open",
-        "certified": false
+        "status": "partial-source",
+        "certified": false,
+        "evidence": "Added both verified public literature repositories to shared catalog as development/beta, no invented installer or download action. Actual icon paths identified but binary transfer unsupported; use existing fallback until recovered. No latest release returned by GitHub API."
       }
     ],
     "statistics": {
       "total": 18,
-      "sourceChange": 9,
-      "partialSource": 6,
-      "open": 3,
+      "sourceChange": 10,
+      "partialSource": 7,
+      "open": 1,
       "certified": 0
     },
     "previousGroups": "Do not raise historic estimates; rebaseline impacted groups after retrieving prior numerical denominator and physical evidence. Existing requirements and historical results remain intact.",

@@ -102,6 +102,23 @@ namespace MotionDesk.UI
             card.Controls.Add(picker);
         }
 
+        private void BuildWindowLayoutSelector(Control card)
+        {
+            AddSection(card, StudioText("Window layout", "Διάταξη παραθύρου"));
+            // Split is intentionally not selectable; older stored values map to Atlas.
+            var layouts = new[] { WindowSkin.Classic, WindowSkin.Studio, WindowSkin.Atlas, WindowSkin.Inspector, WindowSkin.Index };
+            var labels = layouts.Select(x => x.ToString()).ToArray();
+            var picker = new FlatComboBox { Name = "window-layout-selector", Width = 340, Margin = new Padding(0, 4, 0, 10),
+                AccessibleName = StudioText("Window layout selector", "Επιλογέας διάταξης παραθύρου") };
+            picker.SetItems(labels, labels[Math.Max(0, Array.IndexOf(layouts, _windowSkin))]);
+            picker.SelectedIndexChanged += (_, _) =>
+            {
+                int index = picker.SelectedIndex;
+                if (index >= 0 && index < layouts.Length) SetWindowSkin(layouts[index]);
+            };
+            card.Controls.Add(picker);
+        }
+
         private void ShowHeaderThemePicker(Control anchor)
         {
             var menu = new ContextMenuStrip { ShowImageMargin = true, Font = UiTheme.FontBody,

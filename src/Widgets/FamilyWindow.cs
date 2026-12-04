@@ -16,6 +16,7 @@ namespace MotionDesk.Widgets
     {
         public string[] Capabilities { get; init; } = [];
         public string? InstallerAssetPattern { get; init; }
+        public bool DevelopmentPreview { get; init; }
         public string[] PreviewPaths { get; init; } = [];
         public string? InstalledPreviewPath => SelectExecutablePath(PreviewPaths, File.Exists);
         public string? PluginDll { get; init; }
@@ -83,7 +84,8 @@ namespace MotionDesk.Widgets
                     string? pluginDll = a.TryGetProperty("pluginDll", out var pd) && pd.ValueKind == JsonValueKind.String ? pd.GetString() : null;
                     string? pluginId = a.TryGetProperty("pluginId", out var pi) && pi.ValueKind == JsonValueKind.String ? pi.GetString() : null;
                     string? installer = a.TryGetProperty("installerAsset", out var ia) && ia.ValueKind == JsonValueKind.String ? ia.GetString() : null;
-                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PreviewPaths = previewPaths, PluginDll = pluginDll, PluginId = pluginId, InstallerAssetPattern = installer });
+                    bool development = a.TryGetProperty("developmentPreview", out var dp) && dp.ValueKind == JsonValueKind.True;
+                    list.Add(new FamilyApp(id, name, repo, tagline, paths, owner) { Capabilities = capabilities, PreviewPaths = previewPaths, PluginDll = pluginDll, PluginId = pluginId, InstallerAssetPattern = installer, DevelopmentPreview = development });
                 }
             }
             catch (Exception) { }
@@ -171,7 +173,7 @@ namespace MotionDesk.Widgets
             bool launchable = installed != null && SafeLaunch.IsAllowed(installed, requireExe: true);
             string? preview = self ? null : app.InstalledPreviewPath;
             bool previewLaunchable = preview != null && SafeLaunch.IsAllowed(preview, requireExe: true);
-            bool directInstall = !self && installed == null && !previewLaunchable && FamilyInstallerService.Supports(app);
+            bool directInstall = !self && !app.DevelopmentPreview && installed == null && !previewLaunchable && FamilyInstallerService.Supports(app);
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
@@ -210,6 +212,7 @@ namespace MotionDesk.Widgets
             string stateText = pluginActive ? (greek ? "Ενεργό plugin" : "Active plugin")
                 : pluginPresent ? (greek ? "Plugin εγκατεστημένο (όχι ενεργό)" : "Plugin installed (not active)")
                 : LocalizationManager.T(status);
+            if (app.DevelopmentPreview && installed == null && !pluginPresent) stateText = greek ? "Υπό ανάπτυξη / Beta" : "Development / Beta";
             if (installed != null && pluginPresent) stateText += greek ? " · Αυτόνομη εφαρμογή" : " · Standalone app";
             if (previewLaunchable) stateText = installed == null && !pluginPresent
                 ? (greek ? "Εγκατεστημένο Preview" : "Preview installed")
@@ -235,7 +238,7 @@ namespace MotionDesk.Widgets
                 install.Click += async (_, _) => await InstallFamilyAppAsync(app, card, install, state, greek);
                 actions.Controls.Add(install);
             }
-            else if (installed == null && !previewLaunchable && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
+            else if (!app.DevelopmentPreview && installed == null && !previewLaunchable && !pluginPresent && !self && app.Repo.Length > 0 && app.Owner.Length > 0)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.download"), true, () => OpenTarget(app.ReleasesUrl)));
             if (previewLaunchable)
                 actions.Controls.Add(FamilyButton(greek ? "Άνοιγμα Preview" : "Open Preview", !launchable, () => OpenExecutable(preview!)));
