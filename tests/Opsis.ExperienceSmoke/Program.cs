@@ -2495,6 +2495,18 @@ try
         Check(pngThumb.Width == 8 && pngThumb.Height == 4 &&
             jpegThumb.Width == 8 && jpegThumb.Height == 4,
             "G20 U74 shared bounded decoder preserves legacy PNG and JPEG poster aspect ratio");
+    string u84Portrait = Path.Combine(u74PosterDir, "portrait.png");
+    using (var portrait = new System.Drawing.Bitmap(240, 1440))
+        portrait.Save(u84Portrait, System.Drawing.Imaging.ImageFormat.Png);
+    using (var portraitThumb = WallpaperPackImage.ReadThumbnail(u84Portrait, 960))
+        Check(portraitThumb.Width == 160 && portraitThumb.Height == 960,
+            "G20 U84 portrait poster fits both limits without aspect distortion");
+    using (var portraitSmall = WallpaperPackImage.ReadThumbnail(u84Portrait, 80))
+        Check(portraitSmall.Width == 80 && portraitSmall.Height == 480,
+            "G20 U84 portrait poster respects narrower requested width");
+    using (var landscapeNoUpscale = WallpaperPackImage.ReadThumbnail(u74Png, 960))
+        Check(landscapeNoUpscale.Width == 16 && landscapeNoUpscale.Height == 8,
+            "G20 U84 small landscape poster is not upscaled");
     string u74Mismatch = Path.Combine(u74PosterDir, "mismatch.webp");
     File.Copy(u74Png, u74Mismatch);
     bool u74MismatchRefused = false;

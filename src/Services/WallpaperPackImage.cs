@@ -76,8 +76,15 @@ public static class WallpaperPackImage
         stream.ReadExactly(bytes);
         if (stream.ReadByte() != -1) throw new InvalidDataException("Image size changed during read.");
         using var bitmap = Decode(bytes, Path.GetExtension(path));
+        // Fit both dimensions with one scale, rather than clipping the
+        // computed height and stretching tall posters into a different ratio.
         int w = Math.Clamp(width, 1, Math.Min(960, bitmap.Width));
-        int h = Math.Clamp((int)((long)bitmap.Height * w / bitmap.Width), 1, 960);
+        int h = Math.Max(1, (int)((long)bitmap.Height * w / bitmap.Width));
+        if (h > 960)
+        {
+            h = 960;
+            w = Math.Max(1, (int)((long)bitmap.Width * h / bitmap.Height));
+        }
         using var thumb = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(thumb))
         {
