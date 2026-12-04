@@ -327,10 +327,10 @@ namespace MotionDesk.UI
 
         private void OnThemeOrLanguageChanged()
         {
-            if (IsDisposed) return;
+            if (IsDisposed || Disposing || !IsHandleCreated) return;
             BeginInvoke(new Action(() =>
             {
-                if (IsDisposed) return;
+                if (IsDisposed || Disposing) return;
                 // SuspendLayout/ResumeLayout γύρω από ΟΛΗ την ανακατασκευή (χρώματα + sidebar +
                 // τρέχουσα σελίδα) — χωρίς αυτό, κάθε ενδιάμεσο Controls.Clear()/Add() προκαλούσε
                 // δικό του layout+repaint pass, ορατό ως στιγμιαία "λευκά τετραγωνάκια" στο σημείο
@@ -2814,7 +2814,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 // ---------- P2: Appearance Preset Manager ----------
                 var presetCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                    ? "P2 — Προφίλ εμφάνισης" : "P2 — Appearance presets");
+                    ? "Προφίλ εμφάνισης" : "Appearance presets");
                 AddText(presetCard, LocalizationManager.CurrentLanguage == "el"
                     ? "Αποθήκευση και φόρτωση συνδυασμένων επιλογών Explorer, Taskbar και Hot Corners. Πριν από κάθε εφαρμογή υπάρχει προεπισκόπηση και επιβεβαίωση, με προσπάθεια αυτόματης επαναφοράς αν αποτύχει."
                     : "Save and load combined Explorer, Taskbar and Hot Corner preferences. Review changes before applying; rollback is attempted on failure.");
@@ -3474,7 +3474,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
                 // ---------- P1 Hot Corner activation options ----------
                 var sensitivityCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
-                    ? "P1 — Ευαισθησία Hot Corners" : "P1 — Hot Corner sensitivity");
+                    ? "Ευαισθησία Hot Corners" : "Hot Corner sensitivity");
                 AddText(sensitivityCard, LocalizationManager.CurrentLanguage == "el"
                     ? "Χρόνος παραμονής και μέγεθος ενεργής περιοχής. Η προεπιλογή αποφεύγει τυχαίες ενεργοποιήσεις."
                     : "Adjust dwell time and activation area; defaults help avoid accidental triggers.");
@@ -4304,7 +4304,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // Επιλογή εικονιδίων που ΜΕΝΟΥΝ όταν το διπλό κλικ κρύβει την επιφάνεια εργασίας.
             string LdKeep(string el, string en) => LocalizationManager.CurrentLanguage == "el" ? el : en;
             var keepIconsBtn = new HoverButton { Text = LdKeep("Εικονίδια που μένουν ορατά…", "Icons that stay visible…"), Width = 260, Height = 32, Margin = new Padding(0, 0, 0, 10), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-            keepIconsBtn.FlatAppearance.BorderSize = 0;
+            keepIconsBtn.FlatAppearance.BorderSize = 1;
+            keepIconsBtn.FlatAppearance.BorderColor = UiTheme.Border;
+            FitStandaloneActionCaption(keepIconsBtn);
             keepIconsBtn.Click += (_, _) => ShowKeepIconsDialog();
             var quickHideCheck = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("DeskZones.QuickHideDoubleClick"), Checked = AppSettings.Load().QuickHideDoubleClickEnabled, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 10) };
             keepIconsBtn.AccessibleDescription = StudioText("Enable double-click desktop icon hiding to choose exceptions.", "Ενεργοποιήστε την απόκρυψη εικονιδίων με διπλό κλικ για να ορίσετε εξαιρέσεις.");
@@ -4321,12 +4323,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             };
+            if (includeContainerPicker && MotionDesk.Containers.ContainerHost.Current is { } pickerHost)
+                BuildContainerPicker(panel, pickerHost);
             panel.Controls.Add(quickHideCheck);
             panel.Controls.Add(keepIconsBtn);
+            AddSection(panel, LdKeep("Προσωρινή εμφάνιση containers", "Container preview"));
+            AddText(panel, LdKeep("Ctrl+Alt+Shift+Space για εμφάνιση πάνω από τα παράθυρα. Esc για κλείσιμο.", "Ctrl+Alt+Shift+Space to show containers above windows. Esc closes the preview."));
+            panel.Controls.Add(SettingsView.Checkbox(LdKeep("Σκούρο φόντο στην προεπισκόπηση", "Dim background during preview"),
+                AppSettings.Load().ContainerPeekDim, enabled => { var settings = AppSettings.Load(); settings.ContainerPeekDim = enabled; settings.Save(); }));
 
             // DeskContainers engine: only its on/off control lives here; every other DeskContainers setting is in the three-bars menu of a container.
             BuildDesktopMaterialCard(panel, DesktopSurface.Containers);
-            BuildContainersSettings(panel, includeContainerPicker);
+            BuildContainersSettings(panel, false);
         }
 
         // Theme page: the base theme (Follow Windows / Light / Dark / Midnight / Forest / Dawn / High contrast), applied live. The app has no "Glass" theme any more (decision 2026-11-18);
@@ -4339,7 +4347,6 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var selected = AppSettings.Peek().ThemeMode;
             AddText(card, StudioText("Current theme: ", "Τρέχον θέμα: ") +
                 (OpsisThemeCatalog.Find(selected)?.Name ?? LocalizationManager.T("Settings.ThemeFollow")));
-            AddButton(card, LocalizationManager.T("Settings.ThemeFollow"), (_, _) => ThemeManager.SetMode("Follow"));
             BuildUnifiedThemeChoices(card);
             AddText(card, StudioText("Apply a coordinated glass appearance to desktop widgets, DeskStrip and containers. Individual material settings remain available in their respective pages.",
                 "Εφάρμοσε ενιαία εμφάνιση glass σε widgets, DeskStrip και containers. Οι επιμέρους ρυθμίσεις υλικών παραμένουν στις αντίστοιχες καρτέλες."));
@@ -5306,11 +5313,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             AddSection(appCard, LocalizationManager.T("About.SectionCapabilities"));
             AddText(appCard, LocalizationManager.T("About.CapabilitiesList"));
             AddText(appCard, string.Format(LocalizationManager.T("About.RuntimeLine"), WidgetHostEngine.Instance.GetActiveWidgets().Count));
-            AddButton(appCard, LocalizationManager.T("Help.Button"), (_, _) => HelpForm.ShowSingle(this, VersionHistory)).Name = "open-opsis-help";
-            AddButton(appCard, StudioText("Version history", "Ιστορικό εκδόσεων"), (_, _) =>
-                HelpForm.ShowSingle(this, VersionHistory, HelpSection.History)).Name = "open-opsis-history";
-            AddButton(appCard, StudioText("Find a feature (Ctrl+K)", "Εύρεση λειτουργίας (Ctrl+K)"), (_, _) =>
-                OpenCommandPalette()).Name = "open-opsis-feature-search";
+            var capabilityActions = ActionGrid();
+            var help = StudioButton(LocalizationManager.T("Help.Button"), () => HelpForm.ShowSingle(this, VersionHistory), 215);
+            help.Name = "open-opsis-help";
+            var history = StudioButton(StudioText("Version history", "Ιστορικό εκδόσεων"), () => HelpForm.ShowSingle(this, VersionHistory, HelpSection.History), 215);
+            history.Name = "open-opsis-history";
+            var find = StudioButton(StudioText("Find a feature (Ctrl+K)", "Εύρεση λειτουργίας (Ctrl+K)"), OpenCommandPalette, 215);
+            find.Name = "open-opsis-feature-search";
+            capabilityActions.Controls.AddRange([help, history, find]);
+            appCard.Controls.Add(capabilityActions);
+            FitActionGrid(appCard, capabilityActions, 225, 32, 42);
 
             // the Opsis family: only the apps of the shared catalogue (suite/apps.json), with their state
             var familyCard = AddCardSection(panel, LocalizationManager.T("Tray.Family"));
@@ -5504,6 +5516,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             guideCard.Controls.Add(new ShortcutsCard(LocalizationManager.T("About.ShortcutsList")) { Margin = new Padding(0, 0, 0, 14) });
 
             AddSection(appCard, LocalizationManager.T("About.SectionLicense"));
+            AddIconButtonGrid(appCard, 250, ("About", StudioText("License and credits", "Άδεια χρήσης και αναφορές"), (_, _) =>
+                HelpForm.ShowSingle(this, VersionHistory, HelpSection.License)));
             AddText(appCard, LocalizationManager.T("About.LicenseSummary"));
             AddText(appCard, LocalizationManager.T("About.LandmarkCredits"));
             SetPage("Page.About.Title", panel);
@@ -6418,6 +6432,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var colors = (FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
                 using var background = new SolidBrush(Enabled && _hovered ? colors.Hover : colors.Surface);
                 g.FillPath(background, outline);
+                var edgeBounds = Rectangle.Inflate(ClientRectangle, -1, -1);
+                using var edge = UiTheme.RoundedPath(edgeBounds, Math.Min(edgeBounds.Width, edgeBounds.Height) / 2);
+                using var edgePen = new Pen(colors.Border);
+                g.DrawPath(edgePen, edge);
 
                 int iconSize = Px(22);
                 IconRenderer.Draw(g, _iconKey, new RectangleF(Px(14), (Height - iconSize) / 2f, iconSize, iconSize),
@@ -6558,7 +6576,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             }
             g.Restore(state);
 
-            int padding = Math.Max(button.Padding.Horizontal / 2, button.LogicalToDeviceUnits(14));
+            int padding = Math.Max(Math.Max(button.Padding.Left, button.Padding.Right), button.LogicalToDeviceUnits(14));
             var caption = Rectangle.Inflate(bounds, -Math.Min(padding, (bounds.Width - 1) / 2), -2);
             var alignment = button.TextAlign switch
             {

@@ -5,11 +5,11 @@ namespace MotionDesk.UI;
 
 public sealed partial class MainWindow
 {
-    private void BuildOrganizationCard(Control panel, ContainerHost host)
+    private Control BuildOrganizationCard(Control panel, ContainerHost host)
     {
         string title = StudioText("Layouts and file organization", "Διατάξεις και οργάνωση αρχείων");
         var card = AddCardSection(panel, title);
-        var primary = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = Padding.Empty };
+        var primary = ActionGrid();
         primary.Controls.Add(StudioButton(StudioText("New smart container", "Νέο έξυπνο container"),
             () => EditSmartFolder(host, null), 210, emphasized: true));
         primary.Controls.Add(StudioButton(StudioText("Manage file rules", "Διαχείριση κανόνων αρχείων"), () =>
@@ -17,8 +17,7 @@ public sealed partial class MainWindow
             ManageFileRules(host, host.OrganizationStatus ?? new([], [], null, true, [], RulesEnabled: false));
             ShowDeskContainers();
         }, 230));
-        card.Controls.Add(primary);
-        card.Controls.Add(StudioButton(StudioText("Import layouts from JSON", "Εισαγωγή διατάξεων JSON"), () =>
+        primary.Controls.Add(StudioButton(StudioText("Import layouts from JSON", "Εισαγωγή διατάξεων JSON"), () =>
         {
             using var open = new OpenFileDialog
             {
@@ -39,7 +38,7 @@ public sealed partial class MainWindow
             }
         }, 225, emphasized: true));
 
-        card.Controls.Add(StudioButton(StudioText("Export current layout", "Εξαγωγή τρέχουσας διάταξης"), () =>
+        primary.Controls.Add(StudioButton(StudioText("Export current layout", "Εξαγωγή τρέχουσας διάταξης"), () =>
         {
             using var save = new SaveFileDialog { Filter = "JSON (*.json)|*.json", DefaultExt = "json", FileName = "Opsis-Layout.json" };
             if (save.ShowDialog(this) != DialogResult.OK) return;
@@ -49,9 +48,11 @@ public sealed partial class MainWindow
                 MessageBox.Show(this, ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }, 235));
-        card.Controls.Add(StudioButton(StudioText("Refresh smart results and apply rules", "Ανανέωση αποτελεσμάτων και κανόνων"),
+        primary.Controls.Add(StudioButton(StudioText("Refresh smart results and apply rules", "Ανανέωση αποτελεσμάτων και κανόνων"),
             () => host.RefreshOrganization(forceRules: true), 295));
-        if (host.OrganizationStatus is not { } saved) return;
+        card.Controls.Add(primary);
+        FitActionGrid(card, primary, 225, 32, 42);
+        if (host.OrganizationStatus is not { } saved) return card;
         AddText(card, StudioText(
             $"{saved.Layouts.Length} layouts · {saved.Rules.Length} compatible rules · {saved.Issues.Length} import notes",
             $"{saved.Layouts.Length} διατάξεις · {saved.Rules.Length} συμβατοί κανόνες · {saved.Issues.Length} σημειώσεις εισαγωγής"));
@@ -74,6 +75,7 @@ public sealed partial class MainWindow
             card.Controls.Add(StudioButton(StudioText("Import notes", "Σημειώσεις εισαγωγής"), () =>
                 ShowTextDialog(title, StudioText("Compatibility notes", "Σημειώσεις συμβατότητας"), string.Join(Environment.NewLine, saved.Issues)),
                 190));
+        return card;
     }
 
     private void ManageFileRules(ContainerHost host, DesktopOrganization package)

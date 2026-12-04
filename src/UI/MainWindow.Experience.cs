@@ -62,7 +62,7 @@ public sealed partial class MainWindow
 
         if (section == "recovery")
         {
-            var guard = AddCardSection(panel, StudioText("P3 — Windows Compatibility Guard", "P3 — Έλεγχος συμβατότητας Windows"));
+            var guard = AddCardSection(panel, StudioText("Windows Compatibility Guard", "Έλεγχος συμβατότητας Windows"));
             AddText(guard, StudioText(
                 "Opsis remembers the approved Windows build and pauses risky shell activation after a feature update. Wallpapers and independent widgets remain usable. Windows-protected files are never overwritten.",
                 "Το Opsis θυμάται την εγκεκριμένη έκδοση Windows και αναστέλλει επεμβατικές λειτουργίες Shell μετά από ενημέρωση. Τα ανεξάρτητα widgets και wallpapers συνεχίζουν. Δεν αντικαθίστανται προστατευμένα αρχεία Windows."));
@@ -147,7 +147,7 @@ public sealed partial class MainWindow
 
         if (section == "wallpaper-widgets")
         {
-            var sceneCard = AddCardSection(panel, StudioText("P4 — Weather Scene Composer", "P4 — Συνθέτης σκηνών καιρού"));
+            var sceneCard = AddCardSection(panel, StudioText("Weather Scene Composer", "Συνθέτης σκηνών καιρού"));
             AddText(sceneCard, StudioText(
                 "Combine existing weather, hour, wind and Greek landmark controls into reusable scenes. No extra renderer or background service.",
                 "Συνδύασε καιρό, ώρα, άνεμο και ελληνικά τοπία σε επαναχρησιμοποιήσιμες σκηνές του υπάρχοντος renderer."));
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
 
         if (section == "wallpaper-widgets")
         {
-            var widgetCard = AddCardSection(panel, StudioText("P4 — Widget Layout Studio", "P4 — Στούντιο σχεδίασης Widget"));
+            var widgetCard = AddCardSection(panel, StudioText("Widget Layout Studio", "Στούντιο σχεδίασης Widget"));
             AddText(widgetCard, StudioText(
                 "Build reusable native desktop clocks, dates and labels. This initial safe designer uses the common Opsis theme without independent plugin services.",
                 "Δημιούργησε επαναχρησιμοποιήσιμα ρολόγια, ημερομηνίες και ετικέτες. Χρησιμοποιείται το κοινό θέμα Opsis, χωρίς ξεχωριστές υπηρεσίες plugins."));
@@ -388,7 +388,7 @@ public sealed partial class MainWindow
 
         if (section == "shell")
         {
-            var shellDesignerCard = AddCardSection(panel, StudioText("P3 — Unified Shell Studio", "P3 — Ενιαίο στούντιο Shell"));
+            var shellDesignerCard = AddCardSection(panel, StudioText("Unified Shell Studio", "Ενιαίο στούντιο Shell"));
             AddText(shellDesignerCard, StudioText(
                 "One coherent entry point for native Start preferences, Opsis taskbar layout and supported Explorer options. Reversible profiles, no Windows binary injection.",
                 "Ενιαίος χώρος για Start, σχεδίαση γραμμής εργασιών Opsis και υποστηριζόμενες επιλογές Explorer. Αναστρέψιμα προφίλ, χωρίς επεμβάσεις σε αρχεία Windows."));
@@ -451,7 +451,7 @@ public sealed partial class MainWindow
 
         if (section == "shell")
         {
-            var menuCard = AddCardSection(panel, StudioText("P3 — Context Menu Studio", "P3 — Μενού δεξιού κλικ"));
+            var menuCard = AddCardSection(panel, StudioText("Context Menu Studio", "Μενού δεξιού κλικ"));
             AddText(menuCard, StudioText(
                 "An optional Opsis launcher on Windows desktop and Explorer folder background menus. HKCU only; no DLL extension, system-file edits or Explorer restart.",
                 "Προαιρετική εντολή Opsis στο δεξί κλικ της επιφάνειας εργασίας και του Explorer. Μόνο HKCU, χωρίς DLL, αλλαγές αρχείων Windows ή επανεκκίνηση Explorer."));
@@ -484,7 +484,7 @@ public sealed partial class MainWindow
 
         if (section == "wallpaper-widgets")
         {
-            var accentCard = AddCardSection(panel, StudioText("P4 — Wallpaper Dynamic Accent", "P4 — Δυναμικά χρώματα Wallpaper"));
+            var accentCard = AddCardSection(panel, StudioText("Wallpaper Dynamic Accent", "Δυναμικά χρώματα Wallpaper"));
             AddText(accentCard, StudioText(
                 "Extract a balanced accent from a local image wallpaper, apply to the shared Opsis palette, without changing Windows system accent. Explicit user activation only.",
                 "Εξαγωγή χρώματος από το ενεργό τοπικό wallpaper και εφαρμογή στην κοινή παλέτα Opsis, χωρίς αλλαγή χρωμάτων Windows. Μόνο με επιλογή χρήστη."));
@@ -525,7 +525,7 @@ public sealed partial class MainWindow
 
         if (section == "desktop")
         {
-            var cursorCard = AddCardSection(panel, StudioText("P4 — Cursor FX Studio", "P4 — Εφέ δείκτη ποντικιού"));
+            var cursorCard = AddCardSection(panel, StudioText("Cursor FX Studio", "Εφέ δείκτη ποντικιού"));
             AddText(cursorCard, StudioText(
                 "Optional halo and click ripple around the pointer. No mouse hooks or shell DLL injection. Pauses in fullscreen and on battery when configured.",
                 "Προαιρετική φωτεινή άλω και κύκλος στο κλικ. Χωρίς hooks ή DLL injection, με παύση σε πλήρη οθόνη και λειτουργία μπαταρίας."));
@@ -581,7 +581,7 @@ public sealed partial class MainWindow
 
         if (section == "automation")
         {
-            var windowCard = AddCardSection(panel, StudioText("P3 — Window Rules", "P3 — Κανόνες παραθύρων"));
+            var windowCard = AddCardSection(panel, StudioText("Window Rules", "Κανόνες παραθύρων"));
             AddText(windowCard, StudioText(
                 "Control position and always-on-top for explicitly named applications. Only the foreground window is inspected, no global hooks or DLL injection. All original positions are restored on exit.",
                 "Έλεγξε θέση και παραμονή επάνω για συγκεκριμένες εφαρμογές. Ελέγχεται μόνο το ενεργό παράθυρο, χωρίς hooks ή DLL injection. Στην έξοδο γίνεται προσπάθεια επαναφοράς αρχικών θέσεων."));
@@ -676,7 +676,7 @@ public sealed partial class MainWindow
 
         if (section == "automation")
         {
-            var automationCard = AddCardSection(panel, StudioText("P5 — Automation Studio", "P5 — Στούντιο αυτοματισμών"));
+            var automationCard = AddCardSection(panel, StudioText("Automation Studio", "Στούντιο αυτοματισμών"));
             AddText(automationCard, StudioText(
                 "Local schedules only. Rules are disabled by default and never execute shell commands, arbitrary scripts or downloaded code.",
                 "Τοπικοί αυτοματισμοί με ασφαλείς ενέργειες. Αρχικά ανενεργοί, χωρίς αυθαίρετα scripts ή εντολές συστήματος."));

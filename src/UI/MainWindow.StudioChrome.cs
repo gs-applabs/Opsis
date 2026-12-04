@@ -240,7 +240,7 @@ public sealed partial class MainWindow
     private static string CompactPageName(string key, string label) => key switch
     {
         "DeskContainers" => "Containers",
-        "DeskMusicVisualizer" => StudioText("Music", "Μουσική"),
+        "DeskMusicVisualizer" => StudioText("Visualizer", "Οπτικοποίηση ήχου"),
         _ => label
     };
 

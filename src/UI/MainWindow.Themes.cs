@@ -66,19 +66,40 @@ namespace MotionDesk.UI
             }
         }
 
+        private void QueueThemeSelection(string mode)
+        {
+            if (IsDisposed || Disposing || !IsHandleCreated || AppSettings.Peek().ThemeMode == mode) return;
+            BeginInvoke(new Action(() =>
+            {
+                if (IsDisposed || Disposing || AppSettings.Peek().ThemeMode == mode) return;
+                try { ThemeManager.SetMode(mode); }
+                catch (Exception ex)
+                {
+                    RotatingLogger.Write("Theme selection: " + ex);
+                    MessageBox.Show(this, StudioText("The theme could not be fully applied. Restart Opsis if the appearance is inconsistent.",
+                        "Δεν ολοκληρώθηκε η εφαρμογή του θέματος. Επανεκκινήστε το Opsis αν η εμφάνιση δεν είναι συνεπής."),
+                        "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }));
+        }
+
         private void BuildUnifiedThemeChoices(Control card)
         {
             var current = AppSettings.Peek().ThemeMode;
-            AddText(card, StudioText("Choose a theme; the dark/light switch keeps the selected theme family.",
-                "Επίλεξε θέμα. Η εναλλαγή σκοτεινού/φωτεινού διατηρεί το ίδιο θέμα."));
-            var grid = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 590, Margin = new Padding(0,4,0,10) };
-            foreach (var t in OpsisThemeCatalog.All)
+            var themes = OpsisThemeCatalog.All.ToArray();
+            var labels = new[] { LocalizationManager.T("Settings.ThemeFollow") }.Concat(themes.Select(theme => theme.Name)).ToArray();
+            int selected = Array.FindIndex(themes, theme => theme.Matches(current)) + 1;
+            var picker = new FlatComboBox { Name = "theme-family-selector", Width = 340, Margin = new Padding(0, 4, 0, 10),
+                AccessibleName = StudioText("Theme selector", "Επιλογέας θέματος") };
+            picker.SetItems(labels, labels[selected]);
+            picker.SelectedIndexChanged += (_, _) =>
             {
-                var choice = t;
-                grid.Controls.Add(new ThemeChoice(choice, choice.Matches(current),
-                    () => ThemeManager.SetMode(choice.Mode(ThemeManager.Current.IsDark))));
-            }
-            card.Controls.Add(grid);
+                int index = picker.SelectedIndex;
+                if (index == 0) QueueThemeSelection("Follow");
+                else if (index > 0 && index <= themes.Length)
+                    QueueThemeSelection(themes[index - 1].Mode(ThemeManager.Current.IsDark));
+            };
+            card.Controls.Add(picker);
         }
 
         private void ShowHeaderThemePicker(Control anchor)
@@ -87,7 +108,7 @@ namespace MotionDesk.UI
                 BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
             var current = AppSettings.Peek().ThemeMode;
             var follow = new ToolStripMenuItem(LocalizationManager.T("Settings.ThemeFollow")) { Checked = current == "Follow" };
-            follow.Click += (_,_) => ThemeManager.SetMode("Follow");
+            follow.Click += (_,_) => QueueThemeSelection("Follow");
             menu.Items.Add(follow); menu.Items.Add(new ToolStripSeparator());
             foreach (var t in OpsisThemeCatalog.All)
             {
@@ -102,11 +123,11 @@ namespace MotionDesk.UI
                     graphics.FillEllipse(accent,10,4,8,8);
                 }
                 var item = new ToolStripMenuItem(choice.Name, icon) { Checked = choice.Matches(current) };
-                item.Click += (_,_) => ThemeManager.SetMode(choice.Mode(ThemeManager.Current.IsDark));
+                item.Click += (_,_) => QueueThemeSelection(choice.Mode(ThemeManager.Current.IsDark));
                 menu.Items.Add(item);
                 menu.Disposed += (_,_) => icon.Dispose();
             }
-            menu.Closed += (_,_) => menu.Dispose();
+            menu.Closed += (_,_) => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(menu.Dispose)); else menu.Dispose(); };
             menu.Show(anchor,new Point(0,anchor.Height));
         }
 
@@ -278,8 +299,8 @@ namespace MotionDesk.UI
                 preview.Controls.Add(sample);
                 preview.ShowDialog(FindForm());
             };
-            card.Controls.Add(rtlPreview);
-            FitStandaloneActionCaption(rtlPreview);
+            var previews = ActionGrid();
+            previews.Controls.Add(rtlPreview);
             var statesPreview = new Button
             {
                 Name = "theme-readability-preview",
@@ -288,8 +309,9 @@ namespace MotionDesk.UI
                 Width = 440, Height = 34, Font = UiTheme.FontBody, Margin = new Padding(0, 0, 0, 12)
             };
             statesPreview.Click += (_, _) => ShowThemeReadabilityPreview();
-            card.Controls.Add(statesPreview);
-            FitStandaloneActionCaption(statesPreview);
+            previews.Controls.Add(statesPreview);
+            card.Controls.Add(previews);
+            FitActionGrid(card, previews, 350, 32, 42);
 #if SIGNATURE_COMPOSITION_PREVIEW
             var materialEditor = new Opsis.UI.FlatButton
             {

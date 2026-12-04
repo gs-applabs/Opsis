@@ -35,7 +35,9 @@ public sealed partial class MainWindow
             ForeColor = emphasized ? AccentCaptionColor(background) : UiTheme.TextPrimary,
             Font = UiTheme.FontBody, Cursor = Cursors.Hand, UseMnemonic = false
         };
-        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.BorderColor = UiTheme.Border;
+        button.TextAlign = ContentAlignment.MiddleCenter;
         button.Click += (_, _) => action();
         return button;
     }
