@@ -47,6 +47,7 @@ public sealed class WindowRulesEngine : IDisposable
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1500 };
     private static readonly object Gate = new();
     private static List<Rule>? Cached;
+    private const int MaxRulesBytes = 128 * 1024;
     private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "window-rules.json");
     public static WindowRulesEngine Instance { get; } = new();
 
@@ -90,18 +91,37 @@ public sealed class WindowRulesEngine : IDisposable
         lock (Gate)
         {
             if (Cached != null) return Cached.Select(Copy).ToArray();
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             if (!File.Exists(ConfigPath)) { Cached = new List<Rule>(); return Array.Empty<Rule>(); }
-            if (new FileInfo(ConfigPath).Length > 128 * 1024) throw new InvalidDataException("Window rules exceed size limit.");
-            var rules = JsonSerializer.Deserialize<List<Rule>>(AtomicFile.ReadAllText(ConfigPath))
-                ?? throw new InvalidDataException("Invalid Window Rules file.");
-            if (rules.Count > 100) throw new InvalidDataException("Excessive Window Rules.");
-            foreach (var rule in rules) Validate(rule);
-            if (rules.GroupBy(x => NormalizeProcess(x.Process), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
-                throw new InvalidDataException("Duplicate Window Rules.");
+            using var stream = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            if (stream.Length is <= 0 or > MaxRulesBytes) throw new InvalidDataException("Window rules exceed size limit.");
+            var bytes = new byte[MaxRulesBytes + 1];
+            int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+            if (count > MaxRulesBytes) throw new InvalidDataException("Window rules exceed size limit.");
+            var rules = ParseRules(bytes.AsSpan(0, count).ToArray());
             Cached = rules;
             return rules.Select(Copy).ToArray();
         }
     }
+    internal static List<Rule> ParseRules(byte[] bytes)
+    {
+        if (bytes.Length is <= 0 or > MaxRulesBytes)
+            throw new InvalidDataException("Window rules exceed size limit.");
+        using var buffer = new MemoryStream(bytes, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        using var doc = JsonDocument.Parse(reader.ReadToEnd());
+        if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() > 100)
+            throw new InvalidDataException("Invalid Window Rules file.");
+        foreach (var item in doc.RootElement.EnumerateArray())
+            PluginCapabilityManifest.RequireUniqueFields(item);
+        var rules = doc.RootElement.Deserialize<List<Rule>>() ?? throw new InvalidDataException("Invalid Window Rules file.");
+        foreach (var rule in rules) Validate(rule);
+        if (rules.GroupBy(x => NormalizeProcess(x.Process), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            throw new InvalidDataException("Duplicate Window Rules.");
+        return rules;
+    }
+
     private static Rule Copy(Rule r) => new()
     {
         Process = r.Process, Enabled = r.Enabled, MoveAndResize = r.MoveAndResize,
@@ -116,12 +136,18 @@ public sealed class WindowRulesEngine : IDisposable
             throw new InvalidDataException("Duplicate window rules.");
         lock (Gate)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath + ".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             var json = JsonSerializer.Serialize(rules, new JsonSerializerOptions { WriteIndented = true });
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxRulesBytes ||
+                (File.Exists(ConfigPath) && new FileInfo(ConfigPath).Length > MaxRulesBytes))
+                throw new InvalidDataException("Window rules exceed size limit; preserve existing file for review.");
             if (Cached == null || JsonSerializer.Serialize(Cached) != JsonSerializer.Serialize(rules) || !File.Exists(ConfigPath))
                 AtomicFile.WriteAllText(ConfigPath, json);
             Cached = rules.Select(Copy).ToList();
         }
+        Instance.ReconcileSession();
     }
 
     private void Evaluate()
@@ -154,6 +180,13 @@ public sealed class WindowRulesEngine : IDisposable
             bool appliedTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
             _applied[hwnd] = new WindowState(hwnd, pid, thread, rect, originalTopMost, appliedRect, appliedTopMost,
                 rule.MoveAndResize && !SameBounds(rect, appliedRect), rule.AlwaysOnTop && originalTopMost != appliedTopMost);
+        }
+        catch (Exception e) when (e is InvalidDataException or JsonException)
+        {
+            // Invalid configuration must not be reinterpreted as a rule or
+            // escape the UI timer. Explicitly reconcile after correcting it.
+            Stop();
+            RotatingLogger.Write("Window rules suspended: " + e.GetType().Name);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException)
         { RotatingLogger.Write("Window rule skipped: " + e.Message); }

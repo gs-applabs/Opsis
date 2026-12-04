@@ -642,6 +642,21 @@ try
         !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
     Check(WindowRulesEngine.NormalizeProcess("notepad.EXE")=="notepad" && WindowRulesEngine.NormalizeProcess("notepad")=="notepad",
         "Window rules normalize executable suffixes");
+    byte[] u129Rule = System.Text.Encoding.UTF8.GetBytes("""[{"Process":"notepad.exe","Enabled":true,"MoveAndResize":true}]""");
+    Check(WindowRulesEngine.ParseRules(u129Rule).Single().Process == "notepad.exe" &&
+        WindowRulesEngine.ParseRules(new byte[] { 0xef, 0xbb, 0xbf }.Concat(u129Rule).ToArray()).Count == 1,
+        "G09 G12 U129 bounded Window Rules parser retains UTF8 BOM compatibility");
+    bool u129RulesRefused(string json)
+    {
+        try { WindowRulesEngine.ParseRules(System.Text.Encoding.UTF8.GetBytes(json)); return false; }
+        catch (InvalidDataException) { return true; }
+        catch (JsonException) { return true; }
+    }
+    Check(u129RulesRefused("""[{"Process":"notepad","PROCESS":"explorer"}]""") &&
+        u129RulesRefused("""[{"Process":"notepad"},{"Process":"notepad.exe"}]""") &&
+        u129RulesRefused("""[null]""") && u129RulesRefused("""{"Process":"notepad"}""") &&
+        u129RulesRefused(new string(' ', 128 * 1024 + 1)),
+        "G09 G12 U129 ambiguous malformed and oversized Window Rules refused");
     var portableLayoutBytes=JsonSerializer.SerializeToUtf8Bytes(new WorkspaceProfile { Name="Gallery Layout" });
     Check(WorkspaceProfileService.ParsePortable(portableLayoutBytes).Name=="Gallery Layout","Shared workspace layout parser accepts portable profile");
     bool invalidLayoutDenied=false;
@@ -791,6 +806,13 @@ try
     var u83Current = new Version(2, 8, 0, 2510);
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
         "G14 U83 unique stable self-update metadata admitted");
+    string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
+    Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
+        UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,
+        "G04 G14 U129 declared setup length retained and legacy absent size supported");
+    Check(new[] { "0", "-1", "157286401", "1.5", "\"12345\"", "null" }.All(size =>
+        UpdateCheckService.Parse(u83Metadata.Replace("\"name\":", "\"size\":" + size + ",\"name\":"), u83Current) == null),
+        "G04 G14 U129 invalid declared setup sizes fail closed");
     Check(UpdateCheckService.Parse(u83Metadata.Insert(1, "\"DRAFT\":false,"), u83Current) == null &&
         UpdateCheckService.Parse(u83Metadata.Replace("\"name\":", "\"NAME\":\"OpsisSetup.exe\",\"name\":"), u83Current) == null,
         "G14 U83 duplicate and case-variant self-update fields refused");

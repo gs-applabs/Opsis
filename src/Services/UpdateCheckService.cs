@@ -29,6 +29,9 @@ namespace MotionDesk.Services
 
         public sealed record UpdateInfo(Version Version, string PageUrl, string? SetupUrl, string? ChecksumUrl, string? Sha256, string Tag)
         {
+            // Optional for historical release metadata. When present it is an
+            // exact payload length, not just a progress estimate.
+            public long? SetupBytes { get; init; }
             public bool CanInstallAutomatically => SetupUrl is not null && (Sha256 is not null || ChecksumUrl is not null);
         }
 
@@ -82,6 +85,7 @@ namespace MotionDesk.Services
                 if (!IsReleasePageUrl(page, tag)) return null;
 
                 string? setup = null, sum = null, digest = null;
+                long? setupBytes = null;
                 bool setupSeen = false, sumSeen = false;
                 if (root.TryGetProperty("assets", out var assets))
                 {
@@ -98,6 +102,13 @@ namespace MotionDesk.Services
                         if (isSetup) setupSeen = true; else sumSeen = true;
                         if (!asset.TryGetProperty("browser_download_url", out var du) || du.ValueKind != JsonValueKind.String ||
                             !IsReleaseAssetUrl(du.GetString(), tag, name!)) return null;
+                        if (asset.TryGetProperty("size", out var size))
+                        {
+                            if (size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out long bytes) ||
+                                bytes <= 0 || bytes > (isSetup ? UpdateInstallerService.MaxSetupBytes : 4096L))
+                                return null;
+                            if (isSetup) setupBytes = bytes;
+                        }
                         if (isSetup)
                         {
                             setup = du.GetString();
@@ -106,7 +117,7 @@ namespace MotionDesk.Services
                         else sum = du.GetString();
                     }
                 }
-                return new UpdateInfo(latest, page, setup, sum, digest, tag);
+                return new UpdateInfo(latest, page, setup, sum, digest, tag) { SetupBytes = setupBytes };
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { return null; }
         }

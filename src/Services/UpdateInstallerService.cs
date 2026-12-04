@@ -18,7 +18,7 @@ namespace MotionDesk.Services
     // Opsis ξανανοίγει μετά.
     public static class UpdateInstallerService
     {
-        private const long MaxSetupBytes = 150L * 1024 * 1024;
+        internal const long MaxSetupBytes = 150L * 1024 * 1024;
 
         public static string UpdateDir => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Opsis", "update");
@@ -30,6 +30,9 @@ namespace MotionDesk.Services
         {
             if (update.SetupUrl is null || !UpdateCheckService.IsReleaseAssetUrl(update.SetupUrl, update.Tag, "OpsisSetup.exe"))
                 throw new InvalidOperationException("untrusted-url");
+
+            if (update.SetupBytes is long bytes && (bytes <= 0 || bytes > MaxSetupBytes))
+                throw new InvalidDataException("invalid-payload-quota");
 
             // ResponseHeadersRead does not bound the lifetime of the response body.
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -68,7 +71,7 @@ namespace MotionDesk.Services
             var digestStage = stage + ".sha256";
             try
             {
-                var actual = await DownloadVerifiedPayloadAsync(http, update.SetupUrl, stage, expected, MaxSetupBytes, progress, ct);
+                var actual = await DownloadVerifiedPayloadAsync(http, update.SetupUrl, stage, expected, MaxSetupBytes, progress, ct, expectedBytes: update.SetupBytes);
                 using (var digestFile = new FileStream(digestStage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     digestFile.Write(Encoding.ASCII.GetBytes(actual));
