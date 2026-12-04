@@ -212,10 +212,14 @@ public sealed class DeskFlipOverlay : Form
         var entry = _entries[index];
         var handle = entry.Handle;
         Close();
-        if (!DeskFlipEngine.CanOpen() || !MatchesWindow(entry)) return;
+        if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsWindowVisible(handle))) return;
         if (IsIconic(handle)) ShowWindow(handle, 9);
-        SetForegroundWindow(handle);
+        // Restoration can change the target or trigger a session/privacy hold.
+        if (CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsWindowVisible(handle)))
+            SetForegroundWindow(handle);
     }
+
+    internal static bool CanActivateTarget(bool admitted, bool sameWindow, bool visible) => admitted && sameWindow && visible;
 
     private static bool MatchesWindow(Entry entry) => IsWindow(entry.Handle) &&
         GetWindowThreadProcessId(entry.Handle, out uint pid) == entry.ThreadId && pid == entry.ProcessId;

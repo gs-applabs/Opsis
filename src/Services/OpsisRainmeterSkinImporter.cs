@@ -122,9 +122,12 @@ public static class OpsisRainmeterSkinImporter
                     bool imageField = imageMeter && (key.Equals("ImageName", StringComparison.OrdinalIgnoreCase) ||
                         key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
                     bool barField = kind != null && kind.Equals("Bar", StringComparison.OrdinalIgnoreCase) &&
-                        (key.Equals("BarColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
+                        (key.Equals("BarColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase) ||
+                         key.Equals("BarOrientation", StringComparison.OrdinalIgnoreCase) || key.Equals("Flip", StringComparison.OrdinalIgnoreCase));
                     bool histogramField = kind != null && kind.Equals("Histogram", StringComparison.OrdinalIgnoreCase) &&
-                        (key.Equals("PrimaryColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase));
+                        (key.Equals("PrimaryColor", StringComparison.OrdinalIgnoreCase) || key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase) ||
+                         key.Equals("GraphStart", StringComparison.OrdinalIgnoreCase) || key.Equals("GraphOrientation", StringComparison.OrdinalIgnoreCase) ||
+                         key.Equals("AutoScale", StringComparison.OrdinalIgnoreCase) || key.Equals("Flip", StringComparison.OrdinalIgnoreCase));
                     bool shapeField = kind != null && kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) &&
                         (key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase) ||
                          Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));

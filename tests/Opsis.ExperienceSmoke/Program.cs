@@ -802,6 +802,11 @@ try
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(3840, 2160) &&
         !MotionDesk.Widgets.DeskFlipOverlay.WithinCaptureBudget(7680, 4320), "R126 DeskFlip bounded capture allocation");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(true, true, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(false, true, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(true, false, true) &&
+        !MotionDesk.Widgets.DeskFlipOverlay.CanActivateTarget(true, true, false),
+        "G06 U85 activation requires current admission, identity and visibility");
     Check(MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(1) == 1024 &&
         MotionDesk.Widgets.DeskFlipOverlay.RetainedThumbnailEdge(0) == 1024,
         "G05 U82 DeskFlip preserves single thumbnail maximum edge");
@@ -2780,6 +2785,24 @@ try
         var layout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(preview));
         Check(layout.Binding == "CPU" && layout.AccentHex == "#0A141E" && layout.Width == 330,
             "Rainmeter literal visual variables survive native JSON for " + meterCase.Meter);
+    }
+    var u85Bar = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nDirection=Horizontal\nReverse=1\n[CPU]\nMeasure=CPU\n[Meter]\nMeter=Bar\nMeasureName=CPU\nBarOrientation=#Direction#\nFlip=#Reverse#", "Variable Bar Direction");
+    var u85BarLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(u85Bar));
+    Check(u85BarLayout.BarOrientation == "Horizontal" && u85BarLayout.BarFlip,
+        "G10 U85 literal bar direction and flip survive native JSON");
+    const string u85Histogram = "[Variables]\nStart=Left\nDirection=Vertical\nScale=0\nReverse=1\n[CPU]\nMeasure=CPU\n[Meter]\nMeter=Histogram\nMeasureName=CPU\nGraphStart=#Start#\nGraphOrientation=#Direction#\nAutoScale=#Scale#\nFlip=#Reverse#";
+    var u85HistLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(
+        OpsisRainmeterSkinImporter.PreviewIni(u85Histogram, "Variable Histogram")));
+    Check(u85HistLayout.HistogramStart == "Left" && u85HistLayout.BarOrientation == "Vertical" && u85HistLayout.BarFlip,
+        "G10 U85 literal histogram direction and flip survive native JSON");
+    foreach (var invalid in new[] { u85Histogram.Replace("Scale=0", "Scale=1"),
+        u85Histogram.Replace("Direction=Vertical", "Direction=Horizontal"),
+        u85Histogram.Replace("Reverse=1", "Reverse=2") })
+    {
+        bool u85Rejected = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni(invalid, "Unsupported Histogram"); }
+        catch (InvalidDataException) { u85Rejected = true; }
+        Check(u85Rejected, "G10 U85 literal histogram options cannot bypass existing validation");
     }
     var formattedWidget = OpsisRainmeterSkinImporter.ToLayout(rainPreview, "Format Copy");
     Check(OpsisWidgetDesigner.Copy(formattedWidget).DisplayFormat == "HH:mm", "Widget temporal format survives JSON roundtrip");
