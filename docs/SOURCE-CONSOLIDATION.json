@@ -6467,4 +6467,26 @@
     "remaining": "Physical theme crash reproduction, full secondary layout consistency, optional Alt+Tab release behavior, native shell parity, original UHD and installer acceptance remain open. No shared OpsisUI binary change, no release, no new artwork.",
     "estimate": "42.64/52 (82% rounded) until exact evidence and scoped regrade; target 100%."
   }
+,
+  "u103": {
+    "date": "2026-12-04",
+    "base": "fa97ae7fddac7b83d5cc9bf8ceb836ab1b7596a7",
+    "session": "3 of maximum 8; target 100%, last U108",
+    "priorCI": {
+      "run": 47293846203,
+      "jobs": [
+        144908460879,
+        144908461273
+      ],
+      "result": "864 experience checks and ten U102 UI checks per job passed; only strict UHD assets failed."
+    },
+    "changes": [
+      "G09/G16 existing Explorer session owner retains disconnected saved paths and shares single/named session lock; rejects linked primary session paths; restore admission unchanged.",
+      "G16 optional existing Windhawk adapter checks observed value before writes and readback, rejects duplicate response and backup fields; UI requires fresh read before apply/restore and default No on restore. No new provider or native injection.",
+      "G08/G14 existing settings recovery preflights linked ancestors, duplicate destinations and bounded source bytes, hashes and decodes same bytes before writes; existing pre-restore snapshot retained. Not a cross-file atomic transaction or race-proof guarantee.",
+      "Four experience assertions for disconnected path, stale observed theme, duplicate provider fields, duplicate restore destination."
+    ],
+    "remaining": "Native Start/Explorer replacement and actual optional provider compatibility, Containers physical presentation and legacy migration, full installer and assets remain open. No old runtime retirement, actual provider execution or Windows system changes in this session.",
+    "estimate": "42.64/52 (82% rounded) retained pending new CI and comprehensive regrade."
+  }
 }

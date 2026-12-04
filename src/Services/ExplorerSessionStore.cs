@@ -26,6 +26,7 @@ public static class ExplorerSessionStore
     private static Dictionary<string, string[]> ReadNamedCore()
     {
         var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
         if (!File.Exists(NamedPath)) return result;
         if (new FileInfo(NamedPath).Length > 4 * 1024 * 1024)
             throw new InvalidDataException("Explorer named sessions oversized.");
@@ -50,6 +51,7 @@ public static class ExplorerSessionStore
         var json = JsonSerializer.Serialize(sessions);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024)
             throw new InvalidDataException("Explorer named sessions oversized.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
         AtomicFile.WriteAllText(NamedPath, json);
     }
 
@@ -466,22 +468,40 @@ public static class ExplorerSessionStore
         if (value != null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
     }
 
+    internal static string[] ValidateSavedFolders(string[] paths)
+    {
+        if (paths.Length > MaximumFolders || paths.Any(x => !IsLocalFolderSyntax(x)))
+            throw new InvalidDataException("Invalid saved folder.");
+        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     public static string[] Read()
     {
-        if (!File.Exists(FilePath)) return Array.Empty<string>();
-        if (new FileInfo(FilePath).Length > 256 * 1024) throw new InvalidDataException("Explorer session oversized.");
-        var paths = JsonSerializer.Deserialize<string[]>(AtomicFile.ReadAllText(FilePath)) ?? throw new InvalidDataException("Invalid Explorer session.");
-        if (paths.Length > MaximumFolders || paths.Any(x => !IsLocalFolderPath(x))) throw new InvalidDataException("Invalid saved folder.");
-        return Normalize(paths);
+        lock (SessionGate)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath);
+            if (!File.Exists(FilePath)) return Array.Empty<string>();
+            if (new FileInfo(FilePath).Length > 256 * 1024) throw new InvalidDataException("Explorer session oversized.");
+            var paths = JsonSerializer.Deserialize<string[]>(AtomicFile.ReadAllText(FilePath)) ?? throw new InvalidDataException("Invalid Explorer session.");
+            // A disconnected removable drive is retained, not an invalid session.
+            // RestoreDetailed checks actual drive admission before launch.
+            return ValidateSavedFolders(paths);
+        }
     }
 
     public static void Save(IEnumerable<string> paths)
     {
-        var selected = Normalize(paths);
-        if (selected.Length == 0) throw new InvalidOperationException("No local Explorer folders selected.");
-        if (Read().SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
-        OpsisRecoveryHub.Snapshot("Before saving Explorer folder session");
-        AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(selected));
+        var selected = paths.Where(IsLocalFolderSyntax).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaximumFolders + 1).ToArray();
+        if (selected.Length == 0 || selected.Length > MaximumFolders)
+            throw new InvalidOperationException("Select between 1 and 64 local Explorer folders.");
+        lock (SessionGate)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath);
+            if (Read().SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
+            OpsisRecoveryHub.Snapshot("Before saving Explorer folder session");
+            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(selected));
+        }
     }
 
     // Native Explorer decides whether to reuse a window or create one.

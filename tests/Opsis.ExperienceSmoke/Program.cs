@@ -2403,6 +2403,9 @@ try
         !ExplorerSessionStore.IsLocalFolderPath("https://example.invalid") &&
         ExplorerSessionStore.Normalize(new[] { localFolder, localFolder }).Length == 1,
         "Explorer session accepts only distinct local filesystem paths");
+    var disconnectedFolder = @"Z:\U103-offline-folder";
+    Check(ExplorerSessionStore.ValidateSavedFolders(new[] { disconnectedFolder, disconnectedFolder }).SequenceEqual(new[] { disconnectedFolder }),
+        "G09 G16 U103 saved Explorer session retains disconnected path without duplicate");
     ExplorerSessionStore.SaveNamed("Work", new[]{localFolder});
     bool namedOverwriteDenied = false;
     try { ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder}); }
@@ -3001,6 +3004,15 @@ try
         NativeShellThemeBridge.IsKnownTheme("confirm-closing-multiple-explorer-tabs", "cancel") &&
         NativeShellThemeBridge.ParseTheme("{\"schemaVersion\":1,\"success\":true,\"data\":{\"id\":\"explorer-command-bar\",\"key\":\"showSettingsItem\",\"value\":true}}", "explorer-command-bar") == "true",
         "external native provider validates known volume/tab/command bar settings and typed readback");
+    bool staleNativeTheme = false;
+    try { NativeShellThemeBridge.RequireObservedTheme("old", "new"); }
+    catch (InvalidOperationException) { staleNativeTheme = true; }
+    NativeShellThemeBridge.RequireObservedTheme("", "");
+    Check(staleNativeTheme, "G16 U103 stale native provider observation refused");
+    bool duplicateNativeTheme = false;
+    try { NativeShellThemeBridge.ParseTheme("{\"schemaVersion\":1,\"success\":true,\"data\":{\"id\":\"explorer-command-bar\",\"key\":\"showSettingsItem\",\"value\":true,\"VALUE\":false}}", "explorer-command-bar"); }
+    catch (InvalidDataException) { duplicateNativeTheme = true; }
+    Check(duplicateNativeTheme, "G16 U103 duplicate native provider response fields refused");
     Check(OpsisModCompatibility.ResolveWindhawkDisabled(1, 1, 0, false) == false &&
         OpsisModCompatibility.ResolveWindhawkDisabled(0, 0, 1, false) == false &&
         OpsisModCompatibility.ResolveWindhawkDisabled(0, 1, 0, true) == true &&
@@ -3341,6 +3353,15 @@ try
     Check(rejected, "recovery detects altered backup hash");
     Check(File.ReadAllText(Path.Combine(folder, "module-core.json")) == untouched,
         "failed recovery cannot modify live settings");
+    var duplicateSnapshot = OpsisRecoveryHub.Snapshot("U103 duplicate destination fixture");
+    duplicateSnapshot.Files.Add(duplicateSnapshot.Files[0]);
+    File.WriteAllText(Path.Combine(OpsisRecoveryHub.Root, "snapshots", duplicateSnapshot.Id, "manifest.json"),
+        JsonSerializer.Serialize(duplicateSnapshot));
+    rejected = false;
+    try { OpsisRecoveryHub.RestoreOwnedSettings(duplicateSnapshot.Id); }
+    catch (InvalidDataException) { rejected = true; }
+    Check(rejected && File.ReadAllText(Path.Combine(folder, "module-core.json")) == untouched,
+        "G08 G14 U103 duplicate restore destination refused before live writes");
 
     // Pre-upgrade archive must preserve opaque legacy data and refuse unsafe
     // input without publishing a successful archive or changing live files.

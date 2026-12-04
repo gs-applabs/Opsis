@@ -69,9 +69,11 @@ public static class NativeShellThemeBridge
         if (!KnownId(id) || json.Length > 65536) throw new InvalidDataException("Invalid CLI response.");
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
+        PluginCapabilityManifest.RequireUniqueFields(root);
         if (root.GetProperty("schemaVersion").GetInt32() != 1 || !root.GetProperty("success").GetBoolean())
             throw new InvalidDataException("Unsupported Windhawk CLI response.");
         var data = root.GetProperty("data");
+        PluginCapabilityManifest.RequireUniqueFields(data);
         if (data.GetProperty("id").GetString() != id || data.GetProperty("key").GetString() != KeyFor(id))
             throw new InvalidDataException("Unexpected Windhawk theme response.");
         var value = data.GetProperty("value");
@@ -143,15 +145,26 @@ public static class NativeShellThemeBridge
 
     private static Dictionary<string, string> ReadBackups()
     {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
         if (!File.Exists(BackupFile)) return new();
         if (new FileInfo(BackupFile).Length > 8192) throw new InvalidDataException("Native shell theme backup oversized.");
-        var values = JsonSerializer.Deserialize<Dictionary<string, string>>(AtomicFile.ReadAllText(BackupFile))
+        using var doc = JsonDocument.Parse(AtomicFile.ReadAllText(BackupFile));
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        var values = doc.RootElement.Deserialize<Dictionary<string, string>>()
             ?? throw new InvalidDataException("Invalid native theme backup.");
         if (values.Any(x => !KnownId(x.Key) || !SafeStoredTheme(x.Value))) throw new InvalidDataException("Invalid native theme backup entry.");
         return values;
     }
 
-    public static async Task<string> Apply(string id, string theme)
+    internal static void RequireObservedTheme(string? expected, string actual)
+    {
+        if (expected != null && !string.Equals(expected, actual, StringComparison.Ordinal))
+            throw new InvalidOperationException("Native shell setting changed; read it again before applying.");
+    }
+
+    public static Task<string> Apply(string id, string theme) => Apply(id, theme, null);
+
+    public static async Task<string> Apply(string id, string theme, string? expected)
     {
         if (!IsKnownTheme(id, theme)) throw new ArgumentOutOfRangeException(nameof(theme));
         if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
@@ -159,6 +172,7 @@ public static class NativeShellThemeBridge
         {
             EnsureWritable(id);
             var current = await ReadThemeCore(id);
+            RequireObservedTheme(expected, current);
             if (current == theme) return current;
             var backups = ReadBackups();
             if (!backups.ContainsKey(id))
@@ -167,6 +181,7 @@ public static class NativeShellThemeBridge
                 AtomicFile.WriteAllText(BackupFile, JsonSerializer.Serialize(backups));
             }
             EnsureWritable(id);
+            RequireObservedTheme(current, await ReadThemeCore(id));
             await Run(id, theme);
             var actual = await ReadThemeCore(id);
             if (actual != theme) throw new InvalidOperationException("Theme readback differs; restore the original if necessary.");
@@ -175,16 +190,21 @@ public static class NativeShellThemeBridge
         finally { Gate.Release(); }
     }
 
-    public static async Task<string> Restore(string id)
+    public static Task<string> Restore(string id) => Restore(id, null);
+
+    public static async Task<string> Restore(string id, string? expected)
     {
         if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
             EnsureWritable(id);
             if (!ReadBackups().TryGetValue(id, out var original)) throw new InvalidOperationException("No original theme backup for this mod.");
-            if (await ReadThemeCore(id) != original)
+            var current = await ReadThemeCore(id);
+            RequireObservedTheme(expected, current);
+            if (current != original)
             {
                 EnsureWritable(id);
+                RequireObservedTheme(current, await ReadThemeCore(id));
                 await Run(id, original);
             }
             var actual = await ReadThemeCore(id);

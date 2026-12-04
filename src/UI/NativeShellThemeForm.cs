@@ -15,6 +15,7 @@ internal sealed class NativeShellThemeForm : Form
     private readonly Button _read = new() { AutoSize = true, Text = "Read current / Ανάγνωση" };
     private readonly Button _apply = new() { AutoSize = true, Text = "Apply / Εφαρμογή" };
     private readonly Button _restore = new() { AutoSize = true, Text = "Restore original / Επαναφορά" };
+    private string? _observed;
     private NativeShellThemeBridge.Target Selected => NativeShellThemeBridge.Targets[_target.SelectedIndex];
 
     public NativeShellThemeForm()
@@ -35,6 +36,8 @@ internal sealed class NativeShellThemeForm : Form
         panel.Controls.Add(_status);
         _target.SelectedIndexChanged += (_, _) =>
         {
+            _observed = null;
+            _apply.Enabled = _restore.Enabled = false;
             _theme.Items.Clear();
             foreach (var item in Selected.Themes) _theme.Items.Add(item == "" ? "(None)" : item);
             _theme.SelectedIndex = 0;
@@ -46,16 +49,20 @@ internal sealed class NativeShellThemeForm : Form
         _apply.Click += async (_, _) =>
         {
             var target = Selected; var theme = target.Themes[_theme.SelectedIndex];
+            var expected = _observed;
+            if (expected == null) return;
             if (MessageBox.Show(this, "Change only the selected setting in the existing Windhawk mod? Its original value is backed up; all other settings are preserved.", Text,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            await Run(() => NativeShellThemeBridge.Apply(target.Id, theme));
+            await Run(() => NativeShellThemeBridge.Apply(target.Id, theme, expected));
         };
         _restore.Click += async (_, _) =>
         {
             var target = Selected;
+            var expected = _observed;
+            if (expected == null) return;
             if (MessageBox.Show(this, "Restore the original theme for this mod?", Text, MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question) == DialogResult.Yes)
-                await Run(() => NativeShellThemeBridge.Restore(target.Id));
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                await Run(() => NativeShellThemeBridge.Restore(target.Id, expected));
         };
         if (NativeShellThemeBridge.FindCli() == null)
         {
@@ -71,11 +78,19 @@ internal sealed class NativeShellThemeForm : Form
         {
             var result = await operation();
             if (IsDisposed) return;
+            _observed = result;
             _status.Text = "Theme setting read back: " + (result == "" ? "(None)" : result) + ". Verify the native Windows UI.";
             int index = Array.IndexOf(Selected.Themes, result);
             if (index >= 0) _theme.SelectedIndex = index;
         }
-        catch (Exception ex) { if (!IsDisposed) _status.Text = ex.Message; }
-        finally { if (!IsDisposed) _read.Enabled = _apply.Enabled = _restore.Enabled = _target.Enabled = _theme.Enabled = true; }
+        catch (Exception ex) { _observed = null; if (!IsDisposed) _status.Text = ex.Message; }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                _read.Enabled = _target.Enabled = _theme.Enabled = true;
+                _apply.Enabled = _restore.Enabled = _observed != null;
+            }
+        }
     }
 }

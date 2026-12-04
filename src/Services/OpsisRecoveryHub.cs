@@ -53,8 +53,10 @@ public static class OpsisRecoveryHub
 
     private static bool IsAllowed(string path)
     {
-        var p = path.Replace('\\', '/');
-        if (p.Contains("..", StringComparison.Ordinal) || p.StartsWith('/') || p.Contains(':')) return false;
+        if (string.IsNullOrEmpty(path) || path.Contains('\\') || path.Any(char.IsControl)) return false;
+        var p = path;
+        if (p.Contains("..", StringComparison.Ordinal) || p.StartsWith('/') || p.Contains(':') ||
+            p.Split('/').Any(part => part.Length == 0 || part != part.Trim() || part.EndsWith('.'))) return false;
         if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json") return true;
         if (p is "native-profiles/explorer-view-before-opsis.json" or
             "native-profiles/taskbar-before-opsis.json") return true;
@@ -118,6 +120,7 @@ public static class OpsisRecoveryHub
             if (reason.Length is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(reason));
             var id = DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N")[..10];
             var directory = Path.Combine(SnapshotsRoot, id);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(directory);
             Directory.CreateDirectory(directory);
             var manifest = new SnapshotManifest
             {
@@ -128,6 +131,7 @@ public static class OpsisRecoveryHub
             {
                 var source = SourceFor(relative);
                 if (!File.Exists(source)) continue;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
                 var info = new FileInfo(source);
                 if ((info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                 if (info.Length > 4 * 1024 * 1024 || (total += info.Length) > 24 * 1024 * 1024)
@@ -168,30 +172,43 @@ public static class OpsisRecoveryHub
                 throw new ArgumentException("Invalid snapshot identifier.", nameof(id));
             var folder = Path.Combine(SnapshotsRoot, id);
             var path = Path.Combine(folder, "manifest.json");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
             if (new FileInfo(path).Length > 128 * 1024) throw new InvalidDataException("Invalid manifest size.");
             var manifest = JsonSerializer.Deserialize<SnapshotManifest>(File.ReadAllText(path))
                 ?? throw new InvalidDataException("Missing manifest.");
-            if (manifest.Id != id || manifest.Files.Count > 600) throw new InvalidDataException("Malformed manifest.");
-            var validated = new List<(string src, string dest)>();
+            if (manifest.Id != id || manifest.Files == null || manifest.Files.Count > 600)
+                throw new InvalidDataException("Malformed manifest.");
+            var validated = new List<(string text, string dest)>();
+            var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
             foreach (var entry in manifest.Files)
             {
-                if (!IsAllowed(entry.RelativePath)) throw new InvalidDataException("Unsupported restore path.");
+                if (entry == null || !IsAllowed(entry.RelativePath) || !VerifiedRollbackService.ValidDigest(entry.Sha256))
+                    throw new InvalidDataException("Unsupported restore path or digest.");
                 var rel = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar);
                 var source = Path.Combine(folder, "files", rel);
                 var destination = SourceFor(entry.RelativePath);
-                if (!File.Exists(source) ||
-                    (File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0 ||
-                    !Sha(source).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(destination);
+                if (!destinations.Add(Path.GetFullPath(destination)))
+                    throw new InvalidDataException("Duplicate restore destination.");
+                using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (input.Length > 4 * 1024 * 1024 || (total += input.Length) > 24 * 1024 * 1024)
+                    throw new InvalidDataException("Backup restore quota exceeded.");
+                var bytes = new byte[(int)input.Length];
+                input.ReadExactly(bytes);
+                if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Backup integrity verification failed.");
-                if (File.Exists(destination) && (File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("Cannot restore over file links.");
-                validated.Add((source, destination));
+                // Decode exactly the bytes checked above; do not reopen a mutable source.
+                using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, true);
+                validated.Add((reader.ReadToEnd(), destination));
             }
             Snapshot("Automatic backup before settings restore");
-            foreach (var (source, dest) in validated)
+            foreach (var (text, dest) in validated)
             {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(dest);
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                AtomicFile.WriteAllText(dest, File.ReadAllText(source));
+                AtomicFile.WriteAllText(dest, text);
             }
         }
     }
