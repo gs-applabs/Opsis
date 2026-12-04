@@ -914,7 +914,15 @@ function ensureVideoRecovery() {
         getNext: async () => { const b = bridge(); return b ? await b.AdvanceVideo() : ''; },
         show: () => { stopWaves(); hideMedia(); setDeskVisible(false); },
         // Safe static background; no automatic skip loop, settings mutation or animation.
-        fallback: () => { stopWaves(); hideMedia(); setDeskVisible(false); }
+        fallback: uri => {
+            stopWaves(); hideMedia(); setDeskVisible(false);
+            // Ordinary videos stay on the static fallback. Only a matching temporary
+            // trial can be cleared by the host. Missing/older bridges are harmless.
+            if (uri) {
+                try { Promise.resolve(bridge()?.ReportTrialPlaybackFailure(uri)).catch(() => {}); }
+                catch (_) { /* keep static fallback */ }
+            }
+        }
     });
     return videoRecovery;
 }
