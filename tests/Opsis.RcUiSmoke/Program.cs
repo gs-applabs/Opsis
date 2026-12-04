@@ -87,6 +87,8 @@ internal static class Program
                         TextContrast.Ratio(combo.ForeColor, combo.BackColor) >= 4.5 &&
                         combo.DrawMode == DrawMode.OwnerDrawFixed && combo.SelectedIndex == 0,
                         "Secondary dropdown selection and text contrast: " + mode);
+                    Verify(TextContrast.Ratio(MainWindow.ActionOutline(tokens.Border,tokens.Surface),tokens.Surface) >= 3.0,
+                        "U107 action outline remains distinguishable: " + mode);
                     Verify(authored.BackColor == Color.Navy && authored.ForeColor == Color.Gold,
                         "Secondary adapter preserves authored colours: " + mode);
                     Verify(swatch.BackColor == Color.Navy && swatch.FlatAppearance.BorderColor == Color.Gold &&
@@ -327,9 +329,16 @@ internal static class Program
                         var sections = AllControls(content).Where(c => c.Name.StartsWith("visualizer-", StringComparison.Ordinal)).ToArray();
                         Verify(sections.Length == 5 && sections.All(c => c is TableLayoutPanel && c.Controls.Count > 1),
                             "U97 visualizer has five functional, populated settings cards");
+                        var pickers = AllControls(content).OfType<ComboBox>().ToArray();
+                        Verify(pickers.Length >= 4 && pickers.All(c => c.DrawMode == DrawMode.OwnerDrawFixed &&
+                            TextContrast.Ratio(c.ForeColor,c.BackColor) >= 4.5),
+                            "U107 visualizer selection lists share readable owner-draw");
                     }
                     if (key == "About")
                     {
+                        Verify(AllControls(content).OfType<Button>().Count(c=>c.Name=="open-opsis-help") == 1 &&
+                            !AllControls(content).Any(c=>c.Name=="open-opsis-history"),
+                            "U107 single Help action owns instructions, history and license");
                         var findAction = AllControls(content).OfType<Button>().Single(c=>c.Name=="open-opsis-feature-search");
                         findAction.PerformClick();
                         Application.DoEvents();
@@ -349,6 +358,8 @@ internal static class Program
                         {
                             var tab = AllControls(content).OfType<Button>().Single(b => b.Name == "personalization-tab-" + id);
                             Verify(tab.Visible && tab.Enabled, "Personalization tab available: " + id);
+                            Verify(tab.Width == tab.Height && tab.Width >= 100,
+                                "U107 square Personalization category tile: " + id);
                             tab.PerformClick();
                             for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
                             Verify(content.Controls.Count == 1 && content.Controls[0].AccessibleName == "Personalization: " + id &&

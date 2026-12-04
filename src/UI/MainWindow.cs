@@ -2812,7 +2812,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             for (int i = 0; i < tabs.Length; i++)
             {
                 var tab = tabs[i];
-                var tile = new IconButton(categoryIcons[i], tab.Caption)
+                var tile = new IconButton(categoryIcons[i], tab.Caption, squareTile: true)
                 {
                     Name = "personalization-tab-" + tab.Id,
                     AccessibleName = tab.Caption,
@@ -2830,7 +2830,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 tiles.Controls.Add(tile);
             }
             tabCard.Controls.Add(tiles);
-            FitActionGrid(tabCard, tiles, 225, 62, 54);
+            FitActionGrid(tabCard, tiles, 144, 16, 144, square: true);
             panel.AccessibleName = "Personalization: " + section;
             BuildWindowsAppearance(panel, section);
             BuildEcosystemStudios(panel, section);
@@ -5340,13 +5340,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             AddText(appCard, LocalizationManager.T("About.CapabilitiesList"));
             AddText(appCard, string.Format(LocalizationManager.T("About.RuntimeLine"), WidgetHostEngine.Instance.GetActiveWidgets().Count));
             var capabilityActions = ActionGrid();
-            var help = StudioButton(LocalizationManager.T("Help.Button"), () => HelpForm.ShowSingle(this, VersionHistory), 215);
+            var help = StudioButton(StudioText("Help, history & license", "Οδηγίες, ιστορικό & άδεια χρήσης"), () => HelpForm.ShowSingle(this, VersionHistory), 280);
             help.Name = "open-opsis-help";
-            var history = StudioButton(StudioText("Version history", "Ιστορικό εκδόσεων"), () => HelpForm.ShowSingle(this, VersionHistory, HelpSection.History), 215);
-            history.Name = "open-opsis-history";
             var find = StudioButton(StudioText("Find a feature (Ctrl+K)", "Εύρεση λειτουργίας (Ctrl+K)"), OpenCommandPalette, 215);
             find.Name = "open-opsis-feature-search";
-            capabilityActions.Controls.AddRange([help, history, find]);
+            capabilityActions.Controls.AddRange([help, find]);
             appCard.Controls.Add(capabilityActions);
             FitActionGrid(appCard, capabilityActions, 225, 32, 42);
 
@@ -5542,8 +5540,6 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             guideCard.Controls.Add(new ShortcutsCard(LocalizationManager.T("About.ShortcutsList")) { Margin = new Padding(0, 0, 0, 14) });
 
             AddSection(appCard, LocalizationManager.T("About.SectionLicense"));
-            AddIconButtonGrid(appCard, 250, ("About", StudioText("License and credits", "Άδεια χρήσης και αναφορές"), (_, _) =>
-                HelpForm.ShowSingle(this, VersionHistory, HelpSection.License)));
             AddText(appCard, LocalizationManager.T("About.LicenseSummary"));
             AddText(appCard, LocalizationManager.T("About.LandmarkCredits"));
             SetPage("Page.About.Title", panel);
@@ -6195,7 +6191,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = Padding.Empty
         };
 
-        private static void FitActionGrid(Control parent, FlowLayoutPanel grid, int preferredWidth, int captionInset, int minimumHeight)
+        private static void FitActionGrid(Control parent, FlowLayoutPanel grid, int preferredWidth, int captionInset, int minimumHeight, bool square = false)
         {
             grid.Name = "action-grid";
             bool fitting = false;
@@ -6210,6 +6206,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 try
                 {
                     var buttons = grid.Controls.OfType<Button>().ToArray();
+                    if (square)
+                    {
+                        foreach (var button in buttons)
+                            if (button.Height != button.Width) button.Height = button.Width;
+                        return;
+                    }
                     for (int row = 0; row < buttons.Length; row += currentColumns)
                     {
                         int end = Math.Min(row + currentColumns, buttons.Length);
@@ -6245,8 +6247,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (buttons.Length == 0) return;
                     int gap = buttons.Max(button => button.Margin.Horizontal);
                     int desired = grid.LogicalToDeviceUnits(preferredWidth);
-                    int columns = Math.Max(1, Math.Min(maxWidth / (desired + gap),
-                        available / (grid.LogicalToDeviceUnits(160) + gap)));
+                    int columns = Math.Max(1, Math.Min(Math.Min(buttons.Length, square ? 7 : 4),
+                        available / (grid.LogicalToDeviceUnits(square ? 132 : 180) + gap)));
                     currentColumns = columns;
                     int width = Math.Max(1, Math.Min(desired, available / columns - gap));
                     for (int row = 0; row < buttons.Length; row += columns)
@@ -6258,7 +6260,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 Math.Max(buttons[i].Padding.Horizontal, grid.LogicalToDeviceUnits(captionInset)), buttons[i].Font,
                                 grid.LogicalToDeviceUnits(minimumHeight), grid.LogicalToDeviceUnits(14)));
                         for (int i = row; i < end; i++)
-                            buttons[i].Size = new Size(width, height);
+                            buttons[i].Size = new Size(width, square ? width : height);
                     }
                 }
                 finally
@@ -6444,12 +6446,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             private static readonly Font CaptionFont = new("Segoe UI", 10f);
             private readonly string _iconKey;
+            private readonly bool _squareTile;
             private bool _hovered;
             public bool SelectedCategory { get; init; }
 
-            public IconButton(string iconKey, string text)
+            public IconButton(string iconKey, string text, bool squareTile = false)
             {
                 _iconKey = iconKey;
+                _squareTile = squareTile;
                 FlatStyle = FlatStyle.Flat;
                 FlatAppearance.BorderSize = 0;
                 UseVisualStyleBackColor = false;
@@ -6462,8 +6466,15 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 AccessibleRole = AccessibleRole.PushButton;
                 UseMnemonic = false;
                 Margin = new Padding(0, 3, 8, 3);
-                SizeChanged += (_, _) => ClipActionButton(this);
-                ClipActionButton(this);
+                SizeChanged += (_, _) => ClipTile();
+                ClipTile();
+            }
+
+            private void ClipTile()
+            {
+                if (ClientSize.Width < 3 || ClientSize.Height < 3) return;
+                if (_squareTile) UiTheme.ApplyRoundedRegion(this, LogicalToDeviceUnits(8));
+                else ClipActionButton(this);
             }
 
             protected override void OnPaintBackground(PaintEventArgs e) => PaintActionBackdrop(this, e);
@@ -6490,18 +6501,22 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var g = e.Graphics;
                 var previous = g.SmoothingMode;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using var outline = UiTheme.RoundedPath(ClientRectangle, Math.Min(Width, Height) / 2);
+                int radius = _squareTile ? Px(8) : Math.Min(Width, Height) / 2;
+                using var outline = UiTheme.RoundedPath(ClientRectangle, radius);
                 var colors = (FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
-                using var background = new SolidBrush(Enabled && _hovered ? colors.Hover : colors.Surface);
+                var fill = SystemInformation.HighContrast ? SystemColors.Control : Enabled && _hovered ? colors.Hover : colors.Surface;
+                using var background = new SolidBrush(fill);
                 g.FillPath(background, outline);
                 var edgeBounds = Rectangle.Inflate(ClientRectangle, -1, -1);
-                using var edge = UiTheme.RoundedPath(edgeBounds, Math.Min(edgeBounds.Width, edgeBounds.Height) / 2);
-                using var edgePen = new Pen(SelectedCategory ? colors.Accent : colors.Border, SelectedCategory ? 2f : 1f);
+                using var edge = UiTheme.RoundedPath(edgeBounds, Math.Max(1, radius - 1));
+                using var edgePen = new Pen(ActionOutline(SelectedCategory || _hovered ? colors.Accent : colors.Border, fill), SelectedCategory ? 2f : 1f);
                 g.DrawPath(edgePen, edge);
 
-                int iconSize = Px(22);
-                IconRenderer.Draw(g, _iconKey, new RectangleF(Px(14), (Height - iconSize) / 2f, iconSize, iconSize),
-                    Enabled ? colors.Accent : colors.Muted);
+                int iconSize = _squareTile ? Math.Min(Px(48), Math.Max(12, Height / 3)) : Px(22);
+                float iconX = _squareTile ? (Width - iconSize) / 2f : Px(14);
+                float iconY = _squareTile ? Math.Max(2, Height / 6) : (Height - iconSize) / 2f;
+                IconRenderer.Draw(g, _iconKey, new RectangleF(iconX, iconY, iconSize, iconSize),
+                    Services.TextContrast.Readable(Enabled ? colors.Accent : colors.Muted, fill));
                 if (Focused && ShowFocusCues)
                 {
                     var bounds = Rectangle.Inflate(ClientRectangle, -3, -3);
@@ -6511,8 +6526,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
 
                 g.SmoothingMode = previous;
-                var caption = new Rectangle(Px(46), 0, Math.Max(1, Width - Px(62)), Height);
-                DrawActionCaption(g, Text, Font, caption, Enabled ? colors.Text : colors.Muted, TextFormatFlags.Left);
+                int captionTop = _squareTile ? (int)iconY + iconSize + Px(5) : 0;
+                var caption = _squareTile
+                    ? new Rectangle(Px(7), captionTop, Math.Max(1, Width - Px(14)), Math.Max(1, Height - captionTop - Px(6)))
+                    : new Rectangle(Px(46), 0, Math.Max(1, Width - Px(62)), Height);
+                DrawActionCaption(g, Text, Font, caption, Services.TextContrast.Readable(Enabled ? colors.Text : colors.Muted, fill),
+                    _squareTile ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left);
             }
         }
 
@@ -6599,6 +6618,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ActionCaptionFlags | alignment | TextFormatFlags.PreserveGraphicsClipping);
         }
 
+        internal static Color ActionOutline(Color preferred, Color fill) =>
+            SystemInformation.HighContrast ? SystemColors.WindowText : Services.TextContrast.Readable(preferred, fill, 3.0);
+
         internal static void PaintActionButton(Button button, Graphics g, Color fill, Color text, Color accent)
         {
             if (button.Width < 8 || button.Height < 8) return;
@@ -6622,11 +6644,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 using var brush = new SolidBrush(fill);
                 g.FillPath(brush, shape);
             }
-            if (button.FlatAppearance.BorderSize > 0)
+            // Always draw a thin visible outline, even for legacy zero-border callers.
             {
                 var border = Rectangle.Inflate(bounds, -1, -1);
                 using var edge = UiTheme.RoundedPath(border, Math.Min(border.Width, border.Height) / 2);
-                using var pen = new Pen(button.FlatAppearance.BorderColor, button.FlatAppearance.BorderSize);
+                var preferred = button.FlatAppearance.BorderColor.IsEmpty ? UiTheme.Border : button.FlatAppearance.BorderColor;
+                using var pen = new Pen(ActionOutline(preferred, fill), 1f);
                 g.DrawPath(pen, edge);
             }
             if (button.Focused && button.TabStop)
@@ -6694,10 +6717,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     "Χρησιμοποίησε την αναζήτηση για ρυθμίσεις και εργαλεία. Κάθε λειτουργία έχει τη δική της κατηγορία· πάτησε F1 σε επιλεγμένο στοιχείο για σχετική βοήθεια."));
                 AddButton(discovery, StudioText("Find a feature (Ctrl+K)", "Εύρεση λειτουργίας (Ctrl+K)"), (_, _) =>
                     (FindForm() as MainWindow)?.OpenCommandPalette());
-                AddButton(discovery, StudioText("Settings help (F1)", "Βοήθεια ρυθμίσεων (F1)"), (_, _) =>
+                AddButton(discovery, StudioText("Help, history & license (F1)", "Οδηγίες, ιστορικό & άδεια (F1)"), (_, _) =>
                     HelpForm.ShowSingle(FindForm(), VersionHistory, HelpSection.Instructions, "Settings"));
-                AddButton(discovery, StudioText("What's new / History", "Τι νέο υπάρχει / Ιστορικό"), (_, _) =>
-                    HelpForm.ShowSingle(FindForm(), VersionHistory, HelpSection.History));
 
                 FlowLayoutPanel NewCard(string title, Action? reset = null)
                 {

@@ -29,7 +29,8 @@ jobs:
       - name: Build actual published host
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          $version = @()
+          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false @version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build independent fixture

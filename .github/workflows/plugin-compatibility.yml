@@ -91,7 +91,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
-          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          $version = @()
+          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Incorrect host build' }

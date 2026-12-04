@@ -136,7 +136,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                 {
                     b.FlatStyle = FlatStyle.Flat; b.UseVisualStyleBackColor = false;
                     b.FlatAppearance.BorderSize = Math.Max(1, b.FlatAppearance.BorderSize);
-                    b.FlatAppearance.BorderColor = t.Border;
+                    b.FlatAppearance.BorderColor = MainWindow.ActionOutline(t.Border, t.Surface);
                     b.FlatAppearance.MouseOverBackColor = t.SurfaceHover;
                     b.FlatAppearance.MouseDownBackColor = t.SurfaceHover;
                 }
@@ -160,30 +160,8 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                     ApplyFore(cb, state, SystemInformation.HighContrast ? SystemColors.WindowText :
                         Services.TextContrast.Readable(t.Text, cb.BackColor));
                 }
-                if (state.Back && state.Fore && cb.GetType() == typeof(ComboBox) &&
-                    cb.DropDownStyle == ComboBoxStyle.DropDownList && cb.DrawMode == DrawMode.Normal)
-                {
-                    // the native selection box and list ignore BackColor: owner-draw them in the token colours
-                    cb.DrawMode = DrawMode.OwnerDrawFixed;
-                    cb.DrawItem += (s, e) =>
-                    {
-                        var box = (ComboBox)s!; var tk = new OpsisUiTokens();
-                        bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
-                        bool disabled = !box.Enabled || (e.State & DrawItemState.Disabled) != 0;
-                        Color background = sel ? tk.SurfaceHover : box.BackColor;
-                        Color foreground = Services.TextContrast.Readable(disabled ? tk.TextMuted : box.ForeColor, background);
-                        if (SystemInformation.HighContrast)
-                        {
-                            background = sel ? SystemColors.Highlight : SystemColors.Window;
-                            foreground = disabled ? SystemColors.GrayText : sel ? SystemColors.HighlightText : SystemColors.WindowText;
-                        }
-                        using (var bg = new SolidBrush(background)) e.Graphics.FillRectangle(bg, e.Bounds);
-                        if (e.Index >= 0 && e.Index < box.Items.Count)
-                            TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, new Rectangle(e.Bounds.X + 2, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 2), e.Bounds.Height), foreground, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-                        if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
-                            ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, foreground, background);
-                    };
-                }
+                if (state.Back && state.Fore)
+                    MainWindow.StyleNativeCombo(cb);
                 break;
             case TabControl tabs:
                 MainWindow.StyleStudioTabs(tabs);
@@ -194,6 +172,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                 page.UseVisualStyleBackColor = false;
                 ApplyBack(page, state, t.Background);
                 ApplyFore(page, state, t.Text);
+                if (page.AutoScroll) GlassBlur.ApplyScrollbarTheme(page, t.IsDark);
                 break;
             case TextBoxBase or ListBox or ListView or TreeView or NumericUpDown or DataGridView:
                 ApplyBack(c, state, t.Surface); ApplyFore(c, state, Services.TextContrast.Readable(t.Text, c.BackColor));

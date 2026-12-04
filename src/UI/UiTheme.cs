@@ -243,15 +243,23 @@ namespace MotionDesk.UI
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         private static extern int SetWindowTheme(IntPtr hWnd, string? pszSubAppName, string? pszSubIdList);
 
+        private sealed class ScrollbarThemeState { public bool Dark; }
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, ScrollbarThemeState> ScrollbarThemes = new();
+
         public static void ApplyScrollbarTheme(Control control, bool dark)
         {
-            void Apply()
-            {
-                try { SetWindowTheme(control.Handle, dark ? "DarkMode_Explorer" : "Explorer", null); }
-                catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
-            }
-            if (control.IsHandleCreated) Apply();
-            else control.HandleCreated += (_, _) => Apply();
+            var state = ScrollbarThemes.GetValue(control, _ => new ScrollbarThemeState());
+            state.Dark = dark;
+            control.HandleCreated -= ScrollbarHandleCreated;
+            control.HandleCreated += ScrollbarHandleCreated;
+            if (control.IsHandleCreated) ScrollbarHandleCreated(control, EventArgs.Empty);
+        }
+
+        private static void ScrollbarHandleCreated(object? sender, EventArgs e)
+        {
+            if (sender is not Control control || !control.IsHandleCreated || !ScrollbarThemes.TryGetValue(control, out var state)) return;
+            try { SetWindowTheme(control.Handle, state.Dark && !SystemInformation.HighContrast ? "DarkMode_Explorer" : "Explorer", null); }
+            catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
         }
 
         public static void ApplyWindowDropShadow(IntPtr handle)

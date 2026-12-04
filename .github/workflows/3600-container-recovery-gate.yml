@@ -32,7 +32,8 @@ jobs:
           $expected = '${{ github.event.pull_request.head.sha || github.sha }}'
           if ($actual -ne $expected) { throw 'Incorrect source SHA' }
           $actual | Set-Content recovery-results/source-sha.txt
-          $version = if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { @('-p:OpsisAppVersion=3.0.0.3600') } else { @() }
+          $version = @()
+          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Host publish failed' }
           if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.*') { throw 'Legacy Containers runtime artifact present in publish output' }

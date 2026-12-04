@@ -8,7 +8,7 @@ internal enum HelpSection { Instructions, License, History }
 internal sealed class HelpForm : OpsisWindow
 {
     private static HelpForm? _open;
-    private readonly TabControl _tabs = new() { Name = "HelpTabs", Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed };
+    private readonly TabControl _tabs = new() { Name = "HelpTabs", Dock = DockStyle.Fill };
     private readonly TabPage _licensePage;
     private readonly TabPage _historyPage;
     private readonly IReadOnlyList<(string Version, string Date)> _history;
@@ -230,7 +230,7 @@ internal sealed class HelpForm : OpsisWindow
 
         _tabs.Font = UiTheme.FontBody;
         _tabs.Padding = new Point(18, 8);
-        _tabs.DrawItem += (_, e) => DrawTab(e);
+        MainWindow.StyleStudioTabs(_tabs);
         _tabs.TabPages.AddRange([instructionsPage, _licensePage, _historyPage]);
         _tabs.SelectedIndexChanged += (_, _) => LoadActivePage();
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
@@ -427,6 +427,8 @@ internal sealed class HelpForm : OpsisWindow
         foreach (TabPage page in _tabs.TabPages) page.BackColor = theme.Background;
         _instructions.BackColor = _license.BackColor = _notes.BackColor = _versionPicker.BackColor = theme.Background;
         _instructions.ForeColor = _license.ForeColor = _notes.ForeColor = _versionPicker.ForeColor = theme.Text;
+        foreach (var reader in new Control[] { _instructions, _license, _notes, _versionPicker })
+            GlassBlur.ApplyScrollbarTheme(reader, ThemeManager.Current.IsDark);
         _tabs.Invalidate();
     }
 }

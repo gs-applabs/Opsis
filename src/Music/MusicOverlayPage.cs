@@ -188,8 +188,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             WrapContents = true,
             Margin = new Padding(0, 3, 0, 8)
         };
-        preview = Button(L("Προεπισκόπηση στο wallpaper", "Preview on wallpaper"));
-        ((Opsis.UI.FlatButton)preview).Primary = true;
+        preview = Button(L("Προεπισκόπηση στο wallpaper", "Preview on wallpaper"), emphasized: true);
         reset = Button(L("Προεπιλεγμένη θέση", "Default position"));
         actions.Controls.Add(preview);
         actions.Controls.Add(reset);
@@ -340,24 +339,27 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             target.Controls.Add(control,0,row);
         }
 
-        ComboBox Picker() => new()
+        ComboBox Picker()
         {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 242,
-            BackColor = background,
-            ForeColor = text,
-            Margin = new Padding(3, 3, 3, 16)
-        };
+            var combo = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = 300,
+                BackColor = background,
+                ForeColor = text,
+                Margin = new Padding(3, 3, 3, 16)
+            };
+            MotionDesk.UI.MainWindow.StyleNativeCombo(combo);
+            return combo;
+        }
 
-        Button Button(string title) => new Opsis.UI.FlatButton
+        Button Button(string title, bool emphasized = false)
         {
-            Text = title,
-            AccessibleName = title,
-            MinimumSize = new Size(0, 34),
-            AutoSize = true,
-            Padding = new Padding(12, 6, 12, 6),
-            Margin = new Padding(3, 3, 6, 3)
-        };
+            var button = MotionDesk.UI.MainWindow.StudioButton(title, () => { }, 180, emphasized);
+            button.AccessibleName = title;
+            button.Margin = new Padding(3, 3, 6, 3);
+            return button;
+        }
     }
 
     private void RefreshAnchors(double x, double y, bool available)

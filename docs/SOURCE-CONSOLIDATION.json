@@ -6644,4 +6644,37 @@
     "remaining": "New exact U106 runs pending; no claim of completion until results. No physical tests performed in this session. Missing approved originals and strict UHD block release. Real legacy retirement requires approved user-side evidence.",
     "estimate": "82% retained pending full evidence regrade, target 100%."
   }
+,
+  "u107": {
+    "date": "2026-12-04",
+    "base": "54e7aa6a89c2fa63856e9dec9e57156986f949c1",
+    "session": "7 of maximum 8; target 100%, last U108",
+    "userFindings": "Physical user repeat report: square Personalization tiles with large icons, hover everywhere, thin visible outlines across skins/light/dark, visualizer dropdowns, action alignment within cards, one Help/History/License entry, secondary tabs/buttons/scrollbars. Physical acceptance not granted.",
+    "priorCI": {
+      "installer": {
+        "run": 47303088927,
+        "jobs": [
+          144939237716,
+          144939238240
+        ],
+        "result": "both success"
+      },
+      "performance": {
+        "run": 47303089034,
+        "job": 144939238477,
+        "result": "success"
+      },
+      "other": "four workflow types failed publish because PowerShell scalar splat split property into characters (MSB1001); fixed explicit array. RC UI strict asset failure remains."
+    },
+    "changes": [
+      "Personalization nine real category buttons use square 144-DIP preferred tiles, large centered icons, caption below, hover and selected outlines; responsive layout keeps exact square dimensions.",
+      "Existing shared action renderer always draws 1 px contrast-adjusted outline (3:1 vs fill), even legacy BorderSize=0; shared grid allows up to four actions per row where width permits, responsive wrapping otherwise.",
+      "Native selection-only ComboBox owner-draw helper reused in main/secondary/visualizer; editable and authored owner-drawn combos preserved. Visualizer actions use existing host painter, not separate control implementation.",
+      "One Help/History/License action in About, shared Find remains separate, Settings duplicate History removed. Existing F1 and tab routes retained.",
+      "Common tabs receive hover and border; Help uses same tabs; native scroll appearance persists across recreated handles with latest theme and no duplicate handler; shared scroll application for main and secondary controls.",
+      "RC UI regression cases for squares, unified help, dropdowns and outlines; exact CI pending."
+    ],
+    "remaining": "Not all proprietary Opsis.UI custom controls, OS dialogs, custom chrome or per-card layouts certified; physical UI94 findings remain open pending actual render on user PC. No claim universal hover or scroll rendering. Missing originals and strict UHD block release.",
+    "estimate": "82% retained pending comprehensive evidence regrade, target 100%."
+  }
 }

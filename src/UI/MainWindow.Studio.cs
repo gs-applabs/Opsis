@@ -80,7 +80,7 @@ public sealed partial class MainWindow
                 combo.Font = UiTheme.FontBody;
                 combo.BackColor = UiTheme.Surface;
                 combo.ForeColor = UiTheme.TextPrimary;
-                combo.FlatStyle = FlatStyle.Flat;
+                StyleNativeCombo(combo);
                 break;
             case NumericUpDown numeric:
                 numeric.Font = UiTheme.FontBody;
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
                 button.FlatStyle = FlatStyle.Flat;
                 button.UseVisualStyleBackColor = false;
                 button.FlatAppearance.BorderSize = 1;
-                button.FlatAppearance.BorderColor = UiTheme.Border;
+                button.FlatAppearance.BorderColor = ActionOutline(UiTheme.Border, button.BackColor);
                 button.FlatAppearance.MouseOverBackColor = UiTheme.SurfaceHover;
                 button.Cursor = Cursors.Hand;
                 button.SizeChanged += (_, _) => ClipActionButton(button);
@@ -145,7 +145,36 @@ public sealed partial class MainWindow
                 StyleStudioTabs(tabs);
                 break;
         }
+        if (root is TextBoxBase or ListBox or ListView or TreeView or DataGridView ||
+            root is ScrollableControl { AutoScroll: true })
+            GlassBlur.ApplyScrollbarTheme(root, ThemeManager.Current.IsDark);
         foreach (Control child in root.Controls) StyleStudioInputs(child);
+    }
+
+    // Shared owner-draw for native selection-only ComboBox controls.
+    // Editable and pre-authored drawing handlers retain their existing contract.
+    internal static void StyleNativeCombo(ComboBox combo)
+    {
+        if (combo.GetType() != typeof(ComboBox)) return;
+        combo.FlatStyle = SystemInformation.HighContrast ? FlatStyle.System : FlatStyle.Flat;
+        if (combo.DropDownStyle != ComboBoxStyle.DropDownList || combo.DrawMode != DrawMode.Normal) return;
+        combo.DrawMode = DrawMode.OwnerDrawFixed;
+        combo.DrawItem += (_, e) =>
+        {
+            var tokens = new OpsisUiTokens();
+            bool selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+            bool disabled = !combo.Enabled || (e.State & DrawItemState.Disabled) != 0;
+            var fill = SystemInformation.HighContrast ? (selected ? SystemColors.Highlight : SystemColors.Window)
+                : selected ? tokens.SurfaceHover : combo.BackColor;
+            var ink = SystemInformation.HighContrast ? (disabled ? SystemColors.GrayText : selected ? SystemColors.HighlightText : SystemColors.WindowText)
+                : TextContrast.Readable(disabled ? tokens.TextMuted : combo.ForeColor, fill);
+            using (var brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, e.Bounds);
+            if (e.Index >= 0 && e.Index < combo.Items.Count)
+                TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]), combo.Font,
+                    Rectangle.Inflate(e.Bounds, -2, 0), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
+                ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, ink, fill);
+        };
     }
 
     // Shared tab layout for the main window and native secondary dialogs.
@@ -155,14 +184,26 @@ public sealed partial class MainWindow
         tabs.Font = UiTheme.FontBody;
         tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
         tabs.Padding = new Point(12, 6);
+        int hovered = -1;
+        tabs.MouseMove += (_, e) =>
+        {
+            int next = -1;
+            for (int i = 0; i < tabs.TabCount; i++) if (tabs.GetTabRect(i).Contains(e.Location)) { next = i; break; }
+            if (next != hovered) { hovered = next; tabs.Invalidate(); }
+        };
+        tabs.MouseLeave += (_, _) => { hovered = -1; tabs.Invalidate(); };
         tabs.DrawItem += (_, e) =>
         {
             if (e.Index < 0 || e.Index >= tabs.TabPages.Count) return;
             var palette = (tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
             bool current = e.Index == tabs.SelectedIndex;
             var at = tabs.GetTabRect(e.Index);
-            using var brush = new SolidBrush(current ? palette.Hover : palette.Navigation);
+            var fill = current || hovered == e.Index ? palette.Hover : palette.Navigation;
+            using var brush = new SolidBrush(fill);
             e.Graphics.FillRectangle(brush, at);
+            using var outline = new Pen(ActionOutline(current ? palette.Accent : palette.Border, fill));
+            if (at.Width > 1 && at.Height > 1)
+                e.Graphics.DrawRectangle(outline, at.X, at.Y, at.Width - 1, at.Height - 1);
             TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, UiTheme.FontBody, Rectangle.Inflate(at, -4, 0),
                 current ? palette.Text : palette.Secondary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
