@@ -58,6 +58,29 @@ internal static class Program
                 new[] { ("mic1", "Microphone"), ("mic2", "Line in") }, "mic2", "System output", "Unavailable");
             Verify(restoredInput.Length == 3 && restoredInput[2].Id == "mic2" && restoredInput[2].Available &&
                 restoredInput[2].Name == "Line in", "U99 reconnected input has original identity and label");
+            // Isolated VM native registration probe; no synthetic keyboard input.
+            using (var flipOwner = new Form { Text = "DeskFlip U115 fixture" })
+            {
+                _ = flipOwner.Handle;
+                bool registered = false;
+                try
+                {
+                    registered = MotionDesk.Widgets.DeskFlipEngine.TryEnableAltTab(flipOwner);
+                    Verify(MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled == registered,
+                        "G06 U115 real registration state matches both-or-none admission: " + registered);
+                }
+                finally { MotionDesk.Widgets.DeskFlipEngine.DisableAltTab(); }
+                Verify(!MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled,
+                    "G06 U115 actual optional registration owner released");
+                if (registered)
+                {
+                    Verify(MotionDesk.Widgets.DeskFlipEngine.TryEnableAltTab(flipOwner),
+                        "G06 U115 native re-registration after release");
+                    flipOwner.Dispose();
+                    Verify(!MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled,
+                        "G06 U115 owner disposal releases native registrations");
+                }
+            }
             // Exercise the same ink selector used by the shared action and tab renderers.
             if (!SystemInformation.HighContrast)
             {

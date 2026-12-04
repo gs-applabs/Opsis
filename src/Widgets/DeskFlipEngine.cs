@@ -131,7 +131,11 @@ public sealed class DeskFlipOverlay : Form
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        if (!_closing && Visible) Close();
+        if (!_closing && Visible)
+        {
+            Close();
+            if (_altSession) DeskFlipEngine.DisableAltTab();
+        }
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -576,18 +580,26 @@ public static class DeskFlipEngine
     {
         if (AltTabEnabled) return true;
         if (!CanOpen() || owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired) return false;
-        var keys = new HotkeyManager();
+        HotkeyManager? keys = null;
         try
         {
+            keys = new HotkeyManager();
             if (!keys.RegisterAltTab(false, () => ShowCore(true, 1)) ||
                 !keys.RegisterAltTab(true, () => ShowCore(true, -1))) return false;
             _altKeys = keys; _altOwner = owner;
             owner.Disposed += OnAltOwnerDisposed;
+            owner.HandleDestroyed += OnAltOwnerDisposed;
             AppSettings.SettingsSaved += ReconcileAltTab;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnAltDisplayChanged;
             return true;
         }
-        finally { if (!ReferenceEquals(_altKeys, keys)) keys.Dispose(); }
+        catch (Exception ex)
+        {
+            RotatingLogger.Write("DeskFlip Alt+Tab registration: " + ex.GetType().Name);
+            if (ReferenceEquals(_altKeys, keys)) DisableAltTab();
+            return false;
+        }
+        finally { if (!ReferenceEquals(_altKeys, keys)) keys?.Dispose(); }
     }
 
     private static void OnAltOwnerDisposed(object? sender, EventArgs e) => DisableAltTab();
@@ -608,7 +620,11 @@ public static class DeskFlipEngine
     {
         var keys = _altKeys; _altKeys = null;
         var owner = _altOwner; _altOwner = null;
-        if (owner != null) owner.Disposed -= OnAltOwnerDisposed;
+        if (owner != null)
+        {
+            owner.Disposed -= OnAltOwnerDisposed;
+            owner.HandleDestroyed -= OnAltOwnerDisposed;
+        }
         AppSettings.SettingsSaved -= ReconcileAltTab;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnAltDisplayChanged;
         keys?.Dispose();
