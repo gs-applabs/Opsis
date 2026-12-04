@@ -781,6 +781,18 @@ namespace MotionDesk.Services
                 GlassService.Shutdown();
                 report.Add((GlassPaneBinder.ReseatOwnerCount == 0 && GlassPaneBinder.ReseatTimerCount == 0 ? "PASS " : "FAIL ") +
                     "shared pane reseat scheduler released after all windows close");
+                // Observe resource release after the shared renderer and all panes
+                // have closed. Do not force GC or infer a leak from a single sample.
+                // Bounded wait only in this explicit diagnostic, never production.
+                try
+                {
+                    var closeCpu = proc.TotalProcessorTime;
+                    var closeTime = DateTime.UtcNow;
+                    Pump(2000);
+                    var closed = Snap(closeCpu, closeTime);
+                    report.Add($"after close 2 s: cpu={closed.cpu:0.0}% of all cores, priv={closed.priv / 1048576} MB, handles={closed.handles}, GDI={closed.gdi}, USER={closed.user}");
+                }
+                catch (Exception ex) { report.Add("post-close measurement unavailable: " + ex.GetType().Name); }
             }
             File.WriteAllLines(Path.Combine(folder, "container-budget.txt"), report);
             return report.Any(l => l.StartsWith("EXCEPTION") || l.StartsWith("FAIL")) ? 1 : 0;
