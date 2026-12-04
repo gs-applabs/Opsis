@@ -11,6 +11,8 @@ import os
 import pathlib
 import re
 import sys
+import runpy
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASE = ROOT / "docs/OPSIS-2.8.0.2510-SETTINGS-BASELINE.json"
@@ -68,7 +70,24 @@ def check_intro_master() -> None:
         raise ValueError("Approved intro source SHA-256 mismatch")
     print("PASS G21 U78 approved intro ten source parts match immutable WebM SHA-256")
 
+def check_intro_authoring() -> None:
+    read_part = runpy.run_path(str(ROOT / "tools/intro/assemble_master.py"))["read_part"]
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "fixture.part"
+        path.write_bytes(b"abc")
+        if read_part(path, 3) != b"abc":
+            raise ValueError("Intro authoring valid part mismatch")
+        for payload in (b"ab", b"abcd"):
+            path.write_bytes(payload)
+            try:
+                read_part(path, 3)
+            except ValueError:
+                continue
+            raise ValueError("Intro authoring accepted incorrect part size")
+    print("PASS G21 U80 intro authoring accepts exact part and rejects short/long parts")
+
 def check() -> None:
+    check_intro_authoring()
     check_intro_master()
     baseline, delta, readiness = load(BASE), load(DELTA), load(GATES)
     if baseline["baseline"] != "2.8.0.2510" or readiness["targetVersion"] != "3.0.0.3600":
