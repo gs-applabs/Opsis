@@ -1025,8 +1025,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 item.Click += (_, _) =>
                 {
                     if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
-                    RuntimeSessionPolicy.SetAllowed(entry.Flag, (RuntimeSessionPolicy.Allowed & entry.Flag) == 0);
-                    RefreshSessionBackgroundServices();
+                    ApplySessionMask(RuntimeSessionPolicy.Allowed ^ entry.Flag);
                 };
                 items.Add((item, entry.Flag, entry.Saved));
                 menu.DropDownItems.Add(item);
@@ -1037,8 +1036,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             void Change(SessionBackgroundService mask)
             {
                 if (SafeModeService.IsSafeMode || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
-                RuntimeSessionPolicy.SetAllowed(mask);
-                RefreshSessionBackgroundServices();
+                ApplySessionMask(mask);
             }
             allow.Click += (_, _) => Change(RuntimeSessionPolicy.ReplaceBackground(RuntimeSessionPolicy.Allowed, true));
             pause.Click += (_, _) => Change(RuntimeSessionPolicy.ReplaceBackground(RuntimeSessionPolicy.Allowed, false));
@@ -1057,8 +1055,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         (mask & flag) == 0 ? T("Suspended for this session", "Σε αναστολή για αυτή τη συνεδρία") :
                         T("Allowed for this session; other safety checks still apply", "Επιτρέπεται στη συνεδρία· ισχύουν οι έλεγχοι ασφαλείας");
                 }
-                allow.Enabled = !safe && (mask & SessionBackgroundService.Background) != SessionBackgroundService.Background;
-                pause.Enabled = !safe && (mask & SessionBackgroundService.Background) != SessionBackgroundService.None;
+                bool retry = (_pendingSessionReconcile & SessionBackgroundService.Background) != 0;
+                allow.Enabled = !safe && (retry || (mask & SessionBackgroundService.Background) != SessionBackgroundService.Background);
+                pause.Enabled = !safe && (retry || (mask & SessionBackgroundService.Background) != SessionBackgroundService.None);
             };
             return menu;
         }
@@ -1113,8 +1112,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             });
             Apply(SessionBackgroundService.HotCorners | SessionBackgroundService.WindowRules |
                 SessionBackgroundService.CursorEffects | SessionBackgroundService.DesktopHotkeys |
-                SessionBackgroundService.AutoTile | SessionBackgroundService.QuickHideMouseHook, ReconcileDesktopServices);
-            Apply(SessionBackgroundService.Background, RefreshSessionBackgroundServices);
+                SessionBackgroundService.AutoTile | SessionBackgroundService.QuickHideMouseHook, () => ReconcileDesktopServicesCore(true));
+            Apply(SessionBackgroundService.Background, () => RefreshSessionBackgroundServicesCore(true));
             RefreshExperienceCadence();
             AppActivity.RequestRefresh();
             if (failures.Count > 0 && failOnError)
@@ -1141,21 +1140,21 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             menu.DropDownOpening += (_, _) => preserved.Visible = WorkspaceProfileService.PreservesLastSession;
             reduced.Click += (_, _) =>
             {
-                if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.Allowed == SessionBackgroundService.None) return;
-                _beforeReducedSession ??= RuntimeSessionPolicy.Allowed;
+                if (SafeModeService.IsSafeMode || (RuntimeSessionPolicy.Allowed == SessionBackgroundService.None && _pendingSessionReconcile == SessionBackgroundService.None)) return;
+                if (RuntimeSessionPolicy.Allowed != SessionBackgroundService.None) _beforeReducedSession ??= RuntimeSessionPolicy.Allowed;
                 ApplySessionMask(SessionBackgroundService.None);
             };
             restore.Click += (_, _) =>
             {
                 if (_beforeReducedSession is not { } previous || SafeModeService.IsSafeMode) return;
                 ApplySessionMask(previous);
-                _beforeReducedSession = null;
+                if (_pendingSessionReconcile == SessionBackgroundService.None) _beforeReducedSession = null;
             };
             full.Click += (_, _) =>
             {
                 if (SafeModeService.IsSafeMode) return;
                 ApplySessionMask(SessionBackgroundService.All);
-                _beforeReducedSession = null;
+                if (_pendingSessionReconcile == SessionBackgroundService.None) _beforeReducedSession = null;
             };
             menu.DropDownItems.Add(reduced);
             menu.DropDownItems.Add(restore);
@@ -1242,9 +1241,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             menu.DropDownOpening += (_, _) =>
             {
                 bool presetAllowed = !SafeModeService.IsSafeMode && System.Threading.Volatile.Read(ref _exitStarted) == 0;
-                reduced.Enabled = presetAllowed && RuntimeSessionPolicy.Allowed != SessionBackgroundService.None;
+                bool retry = _pendingSessionReconcile != SessionBackgroundService.None;
+                reduced.Enabled = presetAllowed && (retry || RuntimeSessionPolicy.Allowed != SessionBackgroundService.None);
                 restore.Enabled = presetAllowed && _beforeReducedSession.HasValue;
-                full.Enabled = presetAllowed && RuntimeSessionPolicy.Allowed != SessionBackgroundService.All;
+                full.Enabled = presetAllowed && (retry || RuntimeSessionPolicy.Allowed != SessionBackgroundService.All);
                 weatherOverlay.Checked = RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.IndependentWeatherOverlay);
                 weatherOverlay.Enabled = presetAllowed;
                 toolbar.Checked = RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopToolbar);
@@ -1299,12 +1299,22 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             DeskFlipEngine.CloseOverlay();
         }
 
-        private void ReconcileDesktopServices()
+        private void ReconcileDesktopServices() => ReconcileDesktopServicesCore(false);
+
+        private void ReconcileDesktopServicesCore(bool reportFailures)
         {
             if (!_desktopServicesReady || System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
             bool held = _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold;
+            var failures = new List<Exception>();
             void Apply(Action action, string name)
-            { try { action(); } catch (Exception ex) { RotatingLogger.Write("Desktop service " + name + ": " + ex.Message); } }
+            {
+                try { action(); }
+                catch (Exception ex) { failures.Add(ex); RotatingLogger.Write("Desktop service " + name + ": " + ex.Message); }
+            }
+            void Report()
+            {
+                if (reportFailures && failures.Count > 0) throw new AggregateException("Desktop service reconciliation failed.", failures);
+            }
             if (held || SafeModeService.IsSafeMode)
             {
                 Apply(_hotCorners.Stop, "hot corners");
@@ -1312,6 +1322,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Apply(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
                 Apply(StopOptionalHotkeys, "hotkeys");
                 Apply(DesktopIconVisibilityEngine.Instance.Stop, "quick hide mouse hook");
+                Report();
                 return;
             }
             Apply(_hotCorners.ReconcileSession, "hot corners");
@@ -1336,6 +1347,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 catch { keys.Dispose(); throw; }
             }, "hotkeys");
+            Report();
         }
 
         internal static bool NeedsTaskbarWatcher(bool permitted, bool compatibilityHeld, bool exiting) =>
@@ -1382,22 +1394,35 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             AppActivity.RequestRefresh();
         }
 
-        private void RefreshSessionBackgroundServices()
+        private void RefreshSessionBackgroundServices() => RefreshSessionBackgroundServicesCore(false);
+
+        private void RefreshSessionBackgroundServicesCore(bool reportFailures)
         {
+            var failures = new List<Exception>();
+            void Apply(Action action)
+            {
+                try { action(); }
+                catch (Exception ex) { failures.Add(ex); RotatingLogger.Write("Background reconciliation: " + ex.Message); }
+            }
             var desired = SelectOptionalServices(AppSettings.Peek(), SafeModeService.IsSafeMode);
             try
             {
                 if (desired.DockRestore) _dockRestorer ??= new DockWindowRestorer();
                 else { _dockRestorer?.Dispose(); _dockRestorer = null; }
             }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            catch (Exception ex) { failures.Add(ex); RotatingLogger.Write("Dock restoration reconciliation: " + ex.Message); }
             try
             {
                 if (desired.UsageAlerts && _alertTimer == null)
                 {
-                    _alertTimer = new System.Windows.Forms.Timer { Interval = 5000 };
-                    _alertTimer.Tick += (_, _) => UsageAlertTick();
-                    _alertTimer.Start();
+                    var timer = new System.Windows.Forms.Timer { Interval = 5000 };
+                    try
+                    {
+                        timer.Tick += (_, _) => UsageAlertTick();
+                        timer.Start();
+                        _alertTimer = timer;
+                    }
+                    catch { timer.Dispose(); throw; }
                 }
                 else if (!desired.UsageAlerts && _alertTimer != null)
                 {
@@ -1405,12 +1430,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     _cpuHighTicks = _ramHighTicks = 0;
                 }
             }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
-            DiscordPresence.Instance.Apply();
-            if (_compatibilityIsolationApplied) AutomationService.SuspendIfCreated();
-            else AutomationService.ReconcileIfCreated();
-            RefreshExperienceCadence();
-            AppActivity.RequestRefresh();
+            catch (Exception ex) { failures.Add(ex); RotatingLogger.Write("Usage alerts reconciliation: " + ex.Message); }
+            Apply(() => DiscordPresence.Instance.Apply());
+            Apply(() =>
+            {
+                if (_compatibilityIsolationApplied) AutomationService.SuspendIfCreated();
+                else AutomationService.ReconcileIfCreated();
+            });
+            Apply(RefreshExperienceCadence);
+            Apply(AppActivity.RequestRefresh);
+            if (reportFailures && failures.Count > 0) throw new AggregateException("Background reconciliation failed.", failures);
         }
 
         internal static bool NeedsDesktopMenuPipe(bool enabled, bool safeMode) => enabled && !safeMode;
