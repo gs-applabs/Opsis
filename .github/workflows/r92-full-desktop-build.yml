@@ -11,6 +11,8 @@ on:
       - 'tests/WallpaperWebViewSmoke/**'
       - '.github/scripts/install-ffmpeg-windows.ps1'
       - '.github/workflows/r92-full-desktop-build.yml'
+      - '.github/scripts/r110_wallpaper_inventory.py'
+      - '.github/scripts/test_r110_wallpaper_inventory.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,6 +46,24 @@ jobs:
             if ((Get-FileHash "src/Widgets/wallpaper/$file").Hash -ne (Get-FileHash (Join-Path $root "widgets/wallpaper/$file")).Hash) { throw "Packaged $file differs from source" }
           }
           Get-FileHash (Join-Path $root 'Opsis.dll') -Algorithm SHA256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify published Standard and gallery preview payload
+        shell: pwsh
+        run: |
+          python .github/scripts/test_r110_wallpaper_inventory.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o r110-publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python .github/scripts/r110_wallpaper_inventory.py --root . --publish r110-publish --report r110-wallpaper-inventory.json
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r110-wallpaper-inventory
+          path: r110-wallpaper-inventory.json
+          if-no-files-found: warn
       - run: dotnet run --configuration Release --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
       - run: node --test tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs tests/WallpaperIdle.test.cjs
 
