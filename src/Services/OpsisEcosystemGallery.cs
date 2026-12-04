@@ -62,7 +62,9 @@ public static class OpsisEcosystemGallery
 
     private static byte[] ReadManifestFile(string path, int limit)
     {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         if (stream.Length is <= 0 || stream.Length > limit) throw new InvalidDataException("Gallery manifest exceeds quota.");
         var bytes = new byte[limit+1];
         int count = stream.ReadAtLeast(bytes,bytes.Length,false);

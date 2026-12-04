@@ -1117,8 +1117,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 SessionBackgroundService.CursorEffects | SessionBackgroundService.DesktopHotkeys |
                 SessionBackgroundService.AutoTile | SessionBackgroundService.QuickHideMouseHook, () => ReconcileDesktopServicesCore(true));
             Apply(SessionBackgroundService.Background, () => RefreshSessionBackgroundServicesCore(true));
-            RefreshExperienceCadence();
-            AppActivity.RequestRefresh();
+            // Follow-up failures must remain retryable even for a same-mask
+            // request; do not silently lose them after publishing admission.
+            Apply(changed, RefreshExperienceCadence);
+            Apply(changed, AppActivity.RequestRefresh);
             if (failures.Count > 0 && failOnError)
                 throw new InvalidOperationException("Session reconciliation failed: " + string.Join(", ", failures));
             if (failures.Count > 0)
@@ -1280,9 +1282,17 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             var keys = _optionalHotkeys;
             _optionalHotkeys = null;
-            keys?.Dispose();
-            DeskFlipEngine.RestoreWindowsShortcuts();
-            DeskFlipEngine.CloseOverlay();
+            CompleteCleanupSteps(() => keys?.Dispose(), DeskFlipEngine.RestoreWindowsShortcuts, DeskFlipEngine.CloseOverlay);
+        }
+
+        internal static void CompleteCleanupSteps(params Action[] steps)
+        {
+            var failures = new List<Exception>();
+            foreach (var step in steps)
+            {
+                try { step(); } catch (Exception ex) { failures.Add(ex); }
+            }
+            if (failures.Count > 0) throw new AggregateException("Cleanup steps failed.", failures);
         }
 
         private void ReconcileDesktopServices() => ReconcileDesktopServicesCore(false);

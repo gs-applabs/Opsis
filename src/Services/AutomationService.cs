@@ -68,9 +68,15 @@ public sealed class AutomationService : IDisposable
 
     private AutomationService() { Load(); _timer.Tick += (_, _) => Evaluate(); }
 
+    // Legacy profiles may have Unicode and spaces, but a scheduled action
+    // must not silently sanitize a malformed name into a different profile.
+    internal static bool IsExactProfileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name == name.Trim() && name is not ("." or "..") &&
+        !name.EndsWith('.') && !name.Contains('/') && OpsisEcosystemGallery.SafeRelative(name + ".json");
+
     internal static bool HasTrigger(AutomationRule rule) => rule.Enabled &&
         rule.PowerCondition is ("Any" or "Battery" or "AC") && rule.BatteryBelowPercent is >= 0 and <= 100 &&
-        rule.TriggerProcess != null && !string.IsNullOrWhiteSpace(rule.Profile) &&
+        rule.TriggerProcess != null && IsExactProfileName(rule.Profile) &&
         (!string.IsNullOrWhiteSpace(rule.TriggerProcess) || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
@@ -134,7 +140,9 @@ public sealed class AutomationService : IDisposable
 
     private static byte[] ReadRulesBytes(string path)
     {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         if (stream.Length > MaxRulesBytes) throw new InvalidDataException("Profile rules exceed quota.");
         var bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
@@ -147,6 +155,7 @@ public sealed class AutomationService : IDisposable
         List<AutomationRule> next;
         try
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(_path);
             next = File.Exists(_path) ? ParseRules(ReadRulesBytes(_path)) : new();
         }
         catch (Exception ex)
@@ -170,6 +179,8 @@ public sealed class AutomationService : IDisposable
         var json = JsonSerializer.Serialize(Rules, new JsonSerializerOptions { WriteIndented = true });
         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
         if (bytes.Length > MaxRulesBytes) throw new InvalidDataException("Automation rules exceed quota.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(_path);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(_path + ".bak");
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         // Do not read an unbounded old file or overwrite it implicitly on load.
         if (!File.Exists(_path) || !ReadRulesBytes(_path).AsSpan().SequenceEqual(bytes))

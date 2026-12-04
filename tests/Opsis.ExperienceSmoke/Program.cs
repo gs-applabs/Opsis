@@ -1277,6 +1277,15 @@ try
         u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","BatteryBelowPercent":101}]""") &&
         u110Reject("""[{"Profile":"Gaming","TriggerProcess":null}]"""),
         "G12 U110 invalid enabled triggers fail closed");
+    Check(AutomationService.IsExactProfileName("Εργασία 2026") &&
+        AutomationService.IsExactProfileName("Work (2)") &&
+        !AutomationService.IsExactProfileName("Work:2") &&
+        !AutomationService.IsExactProfileName("Work/2") &&
+        !AutomationService.IsExactProfileName("CON") &&
+        !AutomationService.IsExactProfileName(" Work ") &&
+        !AutomationService.IsExactProfileName("Work.") &&
+        u110Reject("""[{"Profile":"Work:2","TriggerProcess":"game"}]"""),
+        "G12 U132 automatic profile target must be exact and safe, no silent name remapping");
     Check(u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","Enabled":false,"enabled":true}]""") &&
         u110Reject("[null]") && u110Reject("{}") && u110Reject(new string(' ', 1024 * 1024 + 1)),
         "G12 U110 duplicate fields malformed rows and oversized configuration refused");
@@ -1856,6 +1865,18 @@ try
         RuntimeSessionPolicy.ToggleSelection(SessionBackgroundService.Widgets, SessionBackgroundService.UsageAlerts),
         SessionBackgroundService.DeskStrip) == (SessionBackgroundService.UsageAlerts | SessionBackgroundService.DeskStrip),
         "G07 U127 menu transition retains unrelated pending owner retry");
+    var u132Cleanup = new List<int>();
+    bool u132CleanupReported = false;
+    try
+    {
+        MotionDesk.Widgets.TrayApplicationContext.CompleteCleanupSteps(
+            () => { u132Cleanup.Add(1); throw new IOException("fixture"); },
+            () => u132Cleanup.Add(2),
+            () => { u132Cleanup.Add(3); throw new InvalidOperationException("fixture"); });
+    }
+    catch (AggregateException ex) { u132CleanupReported = ex.InnerExceptions.Count == 2; }
+    Check(u132CleanupReported && u132Cleanup.SequenceEqual(new[] { 1, 2, 3 }),
+        "G07 U132 cleanup attempts every owner and reports all failures");
     var desktopMask = SessionBackgroundService.All & ~SessionBackgroundService.Background;
     Check(RuntimeSessionPolicy.ReplaceBackground(desktopMask, true) == SessionBackgroundService.All &&
         RuntimeSessionPolicy.ReplaceBackground(SessionBackgroundService.All, false) == desktopMask &&
