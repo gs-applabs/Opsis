@@ -100,7 +100,9 @@ namespace MotionDesk.Services
             finally { NotifyShell(); }
         }
 
-        public static void ApplyOptions(IReadOnlyDictionary<string, int> options)
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options) => ApplyOptions(options, null);
+
+        public static void ApplyOptions(IReadOnlyDictionary<string, int> options, IReadOnlyDictionary<string, int>? expected)
         {
             ArgumentNullException.ThrowIfNull(options);
             var requested = options.ToArray();
@@ -111,6 +113,9 @@ namespace MotionDesk.Services
             {
                 CheckWritable();
                 var before = requested.ToDictionary(x => x.Key, x => ReadRaw(x.Key), StringComparer.Ordinal);
+                if (expected != null && requested.Any(x => !expected.TryGetValue(x.Key, out var value) ||
+                    (before[x.Key] ?? DefaultValue(x.Key)) != value))
+                    throw new InvalidOperationException("Taskbar preferences changed outside Opsis. Refresh first.");
                 var changes = requested.Where(x => before[x.Key] != x.Value)
                     .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
                 if (changes.Count == 0) return;
@@ -124,7 +129,10 @@ namespace MotionDesk.Services
         {
             var index = Array.FindIndex(Keys, entry => entry.Name == name);
             if (index < 0) throw new ArgumentOutOfRangeException(nameof(name));
-            return ReadRaw(name) ?? (name switch
+            return ReadRaw(name) ?? DefaultValue(name);
+        }
+
+        private static int DefaultValue(string name) => name switch
             {
                 "TaskbarAl" => 1,
                 "TaskbarDa" => 1,
@@ -134,8 +142,11 @@ namespace MotionDesk.Services
                 "TaskbarBadges" or "MMTaskbarEnabled" or "TaskbarFlashing" or "TaskbarSd" or "TaskbarSn" or "OpenOnHover" => 1,
                 "ShowSecondsInSystemClock" => 0,
                 _ => 0
-            });
-        }
+            };
+
+        internal static void ApplyObservedOption(string name, int value, int expected) =>
+            ApplyOptions(new Dictionary<string, int> { [name] = value },
+                new Dictionary<string, int> { [name] = expected });
 
         /// <summary>Change one supported Taskbar option and retain the original P0 backup.</summary>
         public static void ApplyOption(string name, int value)
@@ -246,8 +257,13 @@ namespace MotionDesk.Services
         private static AppBarData AppBar() => new() { Size = (uint)Marshal.SizeOf<AppBarData>() };
         public static int ReadAutoHide()
         {
+            var shell = FindWindow("Shell_TrayWnd", null);
+            if (shell == IntPtr.Zero) throw new InvalidOperationException("Native taskbar is not available.");
             var data = AppBar();
-            return (SHAppBarMessage(4, ref data).ToUInt64() & 1) != 0 ? 1 : 0;
+            int state = (SHAppBarMessage(4, ref data).ToUInt64() & 1) != 0 ? 1 : 0;
+            if (FindWindow("Shell_TrayWnd", null) != shell)
+                throw new InvalidOperationException("Native taskbar changed during read.");
+            return state;
         }
 
         /// <summary>True when the native taskbar window exists (Explorer is running): the state is neither read nor written without it.</summary>
@@ -270,15 +286,20 @@ namespace MotionDesk.Services
             if (ReadAutoHide() != value) throw new InvalidOperationException("Native taskbar did not accept auto-hide change.");
         }
 
-        public static void ApplyAutoHide(int value)
+        public static void ApplyAutoHide(int value) => ApplyAutoHide(value, null);
+
+        public static void ApplyAutoHide(int value, int? expected)
         {
             if (value is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (expected.HasValue && expected.Value is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(expected));
             lock (AutoHideGate)
             {
                 CheckWritable();
                 if (AppSettings.Peek().ReplaceWindowsTaskbar) throw new InvalidOperationException("Turn off Opsis taskbar replacement first.");
                 RequireShell();
                 int before = ReadAutoHide();
+                if (expected.HasValue && before != expected.Value)
+                    throw new InvalidOperationException("Native taskbar auto-hide changed outside Opsis. Refresh first.");
                 if (before == value) return;
                 if (!File.Exists(AutoHideBackup))
                     AtomicFile.WriteAllText(AutoHideBackup, JsonSerializer.Serialize(before));

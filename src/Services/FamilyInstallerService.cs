@@ -21,8 +21,14 @@ internal static class FamilyInstallerService
     internal static Release? Parse(FamilyApp app, string json)
     {
         if (!Supports(app)) return null;
-        using var doc = JsonDocument.Parse(json);
+        if (json.Length > 2 * 1024 * 1024) return null;
+        JsonDocument parsed;
+        try { parsed = JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+        using var doc = parsed;
         var root = doc.RootElement;
+        try { PluginCapabilityManifest.RequireUniqueFields(root); }
+        catch (InvalidDataException) { return null; }
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False ||
             !root.TryGetProperty("prerelease", out var pre) || pre.ValueKind != JsonValueKind.False ||
@@ -31,19 +37,25 @@ internal static class FamilyInstallerService
             assets.GetArrayLength() > 200) return null;
         string tag = tagNode.GetString() ?? "";
         if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..") return null;
-        var pattern = new Regex(app.InstallerAssetPattern!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        Regex pattern;
+        try { pattern = new Regex(app.InstallerAssetPattern!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)); }
+        catch (ArgumentException) { return null; }
         var candidates = new List<Release>();
         foreach (var asset in assets.EnumerateArray())
         {
+            try { PluginCapabilityManifest.RequireUniqueFields(asset); }
+            catch (InvalidDataException) { return null; }
             if (asset.ValueKind != JsonValueKind.Object || !asset.TryGetProperty("name", out var n) ||
                 n.ValueKind != JsonValueKind.String) continue;
             string name = n.GetString() ?? "";
-            if (!Regex.IsMatch(name, @"\A[A-Za-z0-9._+-]{1,180}\.exe\z", RegexOptions.IgnoreCase) ||
-                !pattern.IsMatch(name)) continue;
+            if (!Regex.IsMatch(name, @"\A[A-Za-z0-9._+-]{1,180}\.exe\z", RegexOptions.IgnoreCase)) continue;
+            try { if (!pattern.IsMatch(name)) continue; }
+            catch (RegexMatchTimeoutException) { return null; }
             string expectedUrl = $"https://github.com/{app.Owner}/{app.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
             if (!asset.TryGetProperty("browser_download_url", out var u) || u.ValueKind != JsonValueKind.String ||
                 !string.Equals(u.GetString(), expectedUrl, StringComparison.Ordinal) ||
-                !asset.TryGetProperty("size", out var sizeNode) || !sizeNode.TryGetInt64(out long size) ||
+                !asset.TryGetProperty("size", out var sizeNode) || sizeNode.ValueKind != JsonValueKind.Number ||
+                !sizeNode.TryGetInt64(out long size) ||
                 size is <= 0 or > MaxBytes ||
                 !asset.TryGetProperty("digest", out var digestNode) || digestNode.ValueKind != JsonValueKind.String) return null;
             var digest = UpdateCheckService.ParseDigest(digestNode.GetString());
@@ -63,7 +75,31 @@ internal static class FamilyInstallerService
         return Parse(app, json);
     }
 
-    internal static async Task<int> InstallAsync(Release release, IProgress<double>? progress, CancellationToken ct)
+    internal sealed record InstallerReview(string PublisherMetadata, string SignatureStatus);
+
+    // Keep the verified file locked through both approval and process creation.
+    // SHA-256 proves the expected bytes; certificate metadata alone does not prove trust.
+    internal static T? ReviewVerified<T>(string path, string digest,
+        Func<InstallerReview, bool> approve, Func<T> launch, CancellationToken ct) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        using var locked = UpdateInstallerService.OpenVerified(path, digest);
+        string publisher = "Unknown / Άγνωστος";
+        try
+        {
+            using var cert = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(path);
+            publisher = cert.Subject;
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        var review = new InstallerReview(publisher, AuthenticodeVerifier.VerifyOffline(path));
+        ct.ThrowIfCancellationRequested();
+        if (!approve(review)) return null;
+        ct.ThrowIfCancellationRequested();
+        return launch();
+    }
+
+    internal static async Task<int?> InstallAsync(Release release, IProgress<double>? progress,
+        Func<InstallerReview, bool> approve, CancellationToken ct)
     {
         string root = Path.Combine(UpdateInstallerService.UpdateDir, "family");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(root);
@@ -79,10 +115,10 @@ internal static class FamilyInstallerService
             await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.Url, stage, release.Sha256, release.Size, progress, timeout.Token);
             if (new FileInfo(stage).Length != release.Size) throw new InvalidDataException("Installer size mismatch.");
             ct.ThrowIfCancellationRequested();
-            Process process;
-            using (UpdateInstallerService.OpenVerified(stage, release.Sha256))
-                process = Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = root })
-                    ?? throw new InvalidOperationException("Installer did not start.");
+            var process = ReviewVerified(stage, release.Sha256, approve,
+                () => Process.Start(new ProcessStartInfo(stage) { UseShellExecute = true, WorkingDirectory = root })
+                    ?? throw new InvalidOperationException("Installer did not start."), ct);
+            if (process == null) return null;
             using (process)
             {
                 // User sees the regular sibling installer; never silently elevate
