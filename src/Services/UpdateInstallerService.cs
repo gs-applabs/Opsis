@@ -31,6 +31,11 @@ namespace MotionDesk.Services
             if (update.SetupUrl is null || !UpdateCheckService.IsReleaseAssetUrl(update.SetupUrl, update.Tag, "OpsisSetup.exe"))
                 throw new InvalidOperationException("untrusted-url");
 
+            // ResponseHeadersRead does not bound the lifetime of the response body.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromMinutes(10));
+            ct = deadline.Token;
+            ct.ThrowIfCancellationRequested();
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Update");
 

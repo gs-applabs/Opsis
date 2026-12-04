@@ -701,6 +701,22 @@ try
         FamilyInstallerService.Parse(installFamilyFixture with { Owner = "untrusted" }, FamilyReleaseJson(familyUrl, "sha256:" + familyDigest)) == null,
         "Family installer rejects altered URLs, missing hash, prereleases, ambiguity and foreign owner");
     string validFamilyMetadata = FamilyReleaseJson(familyUrl, "sha256:" + familyDigest);
+    const string u83Tag = "v3.0.0.3200";
+    string u83Url = "https://github.com/gs-applabs/Opsis/releases/download/" + u83Tag + "/OpsisSetup.exe";
+    var u83Asset = new { name = "OpsisSetup.exe", browser_download_url = u83Url, digest = "sha256:" + familyDigest };
+    string u83Metadata = JsonSerializer.Serialize(new { tag_name = u83Tag, draft = false, prerelease = false, assets = new[] { u83Asset } });
+    var u83Current = new Version(2, 8, 0, 2510);
+    Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
+        "G14 U83 unique stable self-update metadata admitted");
+    Check(UpdateCheckService.Parse(u83Metadata.Insert(1, "\"DRAFT\":false,"), u83Current) == null &&
+        UpdateCheckService.Parse(u83Metadata.Replace("\"name\":", "\"NAME\":\"OpsisSetup.exe\",\"name\":"), u83Current) == null,
+        "G14 U83 duplicate and case-variant self-update fields refused");
+    Check(UpdateCheckService.Parse(JsonSerializer.Serialize(new { tag_name = u83Tag, assets = new[] { u83Asset, u83Asset } }), u83Current) == null &&
+        UpdateCheckService.Parse(u83Metadata.Replace(u83Url, u83Url + "?changed=1"), u83Current) == null,
+        "G14 U83 ambiguous or altered self-update assets refused");
+    Check(new[] { "[]", "{broken", "{\"tag_name\":123}", new string(' ', 2 * 1024 * 1024 + 1) }.All(
+        value => UpdateCheckService.Parse(value, u83Current) == null),
+        "G14 U83 malformed and oversized self-update metadata fails closed");
     Check(FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"draft\":true,")) == null &&
         FamilyInstallerService.Parse(installFamilyFixture, validFamilyMetadata.Insert(1, "\"DRAFT\":false,")) == null,
         "Family rejects duplicate and case-variant release fields");
