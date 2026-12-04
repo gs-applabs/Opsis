@@ -688,7 +688,7 @@ namespace MotionDesk.Services
             var report = new System.Collections.Generic.List<string>();
             void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } }
             var settings = AppSettings.Load(); settings.UseGpuGlass = true; settings.Save();
-            var proc = Process.GetCurrentProcess();
+            using var proc = Process.GetCurrentProcess();
             [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetGuiResources(IntPtr h, uint flag);
             (double cpu, long priv, int handles, uint gdi, uint user) Snap(TimeSpan cpuBefore, DateTime t0)
             {
@@ -725,6 +725,7 @@ namespace MotionDesk.Services
                 Pump(2500);
                 var t0 = DateTime.UtcNow; var c0 = proc.TotalProcessorTime; Pump(8000);
                 var live = Snap(c0, t0); var mgr = GlassService.ExistingManager;
+                report.Add($"actual glass policy={GlassService.Level}; manager present={mgr != null}; panes={mgr?.Stats.Panes ?? 0}; requested containers={count}");
                 int reseatOwners = GlassPaneBinder.ReseatOwnerCount;
                 int reseatTimers = GlassPaneBinder.ReseatTimerCount;
                 report.Add((reseatTimers == (reseatOwners > 0 ? 1 : 0) ? "PASS " : "FAIL ") +
@@ -782,7 +783,11 @@ namespace MotionDesk.Services
                 {
                     try { w.Close(); }
                     catch (Exception ex) { report.Add("EXCEPTION during container close: " + ex.GetType().Name); }
-                    finally { w.Dispose(); }
+                    finally
+                    {
+                        try { w.Dispose(); }
+                        catch (Exception ex) { report.Add("EXCEPTION during container disposal: " + ex.GetType().Name); }
+                    }
                 }
                 anim.Stop();
                 GlassService.Shutdown();
@@ -798,6 +803,18 @@ namespace MotionDesk.Services
                     Pump(2000);
                     var closed = Snap(closeCpu, closeTime);
                     report.Add($"after close 2 s: cpu={closed.cpu:0.0}% of all cores, priv={closed.priv / 1048576} MB, handles={closed.handles}, GDI={closed.gdi}, USER={closed.user}");
+                    // Same-process settled sample, then complete synthetic stage teardown.
+                    var settledCpu = proc.TotalProcessorTime;
+                    var settledTime = DateTime.UtcNow;
+                    Pump(8000);
+                    var settled = Snap(settledCpu, settledTime);
+                    report.Add($"after close 10 s: cpu={settled.cpu:0.0}% of all cores, priv={settled.priv / 1048576} MB, handles={settled.handles}, GDI={settled.gdi}, USER={settled.user}");
+                    stage.Close();
+                    var finalCpu = proc.TotalProcessorTime;
+                    var finalTime = DateTime.UtcNow;
+                    Pump(1000);
+                    var final = Snap(finalCpu, finalTime);
+                    report.Add($"after stage close: cpu={final.cpu:0.0}% of all cores, priv={final.priv / 1048576} MB, handles={final.handles}, GDI={final.gdi}, USER={final.user}");
                 }
                 catch (Exception ex) { report.Add("post-close measurement unavailable: " + ex.GetType().Name); }
             }
