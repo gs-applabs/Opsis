@@ -16,6 +16,7 @@ namespace MotionDesk.Widgets
 
         private int _nextId = 9000;
         private bool _disposed;
+        internal int LastRegistrationError { get; private set; }
         private readonly System.Collections.Generic.Dictionary<int, Action> _handlers = new();
 
         public HotkeyManager()
@@ -60,14 +61,16 @@ namespace MotionDesk.Widgets
         // ενοχλητική από ένα διάλογο σε κάθε εκκίνηση σε μηχανήματα με γνωστή σύγκρουση οδηγού.
         private bool Register(uint modifiers, uint vk, Action onPressed)
         {
-            if (_disposed || Handle == IntPtr.Zero) return false;
+            LastRegistrationError = 0;
+            if (_disposed || Handle == IntPtr.Zero) { LastRegistrationError = 6; return false; }
             int id = _nextId++;
             bool ok = RegisterHotKey(Handle, id, modifiers, vk);
+            if (!ok) LastRegistrationError = Marshal.GetLastWin32Error();
             if (ok) { _handlers[id] = onPressed; }
             else
             {
-                int err = Marshal.GetLastWin32Error();
-                RotatingLogger.Write($"HotkeyManager: RegisterHotKey failed (already taken) for modifiers=0x{modifiers:X} vk=0x{vk:X} (Win32 error {err})");
+                int err = LastRegistrationError;
+                RotatingLogger.Write($"HotkeyManager: RegisterHotKey failed for modifiers=0x{modifiers:X} vk=0x{vk:X} (Win32 error {err})");
                 lock (FailedCombos)
                 {
                     string label = Describe(modifiers, vk);

@@ -281,13 +281,22 @@ public sealed class DeskFlipOverlay : Form
         _closing = true;
         var entry = _entries[index];
         var handle = entry.Handle;
-        Close();
-        if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle)))
-        { if (_altSession) DeskFlipEngine.DisableAltTab(); return; }
-        if (IsIconic(handle)) ShowWindow(handle, 9);
-        // Restoration can change the target or trigger a session/privacy hold.
-        bool switched = CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle)) && SetForegroundWindow(handle);
-        if (!switched && _altSession) DeskFlipEngine.DisableAltTab();
+        bool switched = false;
+        try
+        {
+            // Keep the initiating foreground overlay alive until the activation
+            // request completes. Closing first can lose foreground permission.
+            if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle))) return;
+            if (IsIconic(handle)) ShowWindow(handle, 9);
+            // Restoration can change the target or trigger a session/privacy hold.
+            switched = CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle)) &&
+                SetForegroundWindow(handle);
+        }
+        finally
+        {
+            Close();
+            if (!switched && _altSession) DeskFlipEngine.DisableAltTab();
+        }
     }
 
     internal static bool CanActivateTarget(bool admitted, bool sameWindow, bool visible) => admitted && sameWindow && visible;
@@ -593,6 +602,7 @@ public static class DeskFlipEngine
     private static HotkeyManager? _altKeys;
     private static Control? _altOwner;
     public static bool AltTabEnabled => _altKeys != null;
+    internal static string LastAltTabAttempt { get; private set; } = "not-attempted";
     private const string ModuleId = "desktop.window-switcher";
     public static bool IsValidStyle(string style) => style is "Flip 3D" or "Thumbnail grid" or "Compact list";
     public static string Style
@@ -628,23 +638,34 @@ public static class DeskFlipEngine
     // Never install a keyboard hook or modify Windows shell configuration.
     internal static bool TryEnableAltTab(Control owner)
     {
-        if (!CanOpen() || owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired) return false;
-        if (AltTabEnabled) return ReferenceEquals(owner, _altOwner);
+        if (!CanOpen()) { LastAltTabAttempt = "session-policy"; return false; }
+        if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
+        { LastAltTabAttempt = "invalid-owner"; return false; }
+        if (AltTabEnabled)
+        {
+            bool sameOwner = ReferenceEquals(owner, _altOwner);
+            LastAltTabAttempt = sameOwner ? "registered" : "different-owner";
+            return sameOwner;
+        }
         HotkeyManager? keys = null;
         try
         {
             keys = new HotkeyManager();
-            if (!keys.RegisterAltTab(false, () => ShowCore(true, 1)) ||
-                !keys.RegisterAltTab(true, () => ShowCore(true, -1))) return false;
+            if (!keys.RegisterAltTab(false, () => ShowCore(true, 1)))
+            { LastAltTabAttempt = $"forward-win32-{keys.LastRegistrationError}"; return false; }
+            if (!keys.RegisterAltTab(true, () => ShowCore(true, -1)))
+            { LastAltTabAttempt = $"reverse-win32-{keys.LastRegistrationError}"; return false; }
             _altKeys = keys; _altOwner = owner;
             owner.Disposed += OnAltOwnerDisposed;
             owner.HandleDestroyed += OnAltOwnerDisposed;
             AppSettings.SettingsSaved += ReconcileAltTab;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnAltDisplayChanged;
+            LastAltTabAttempt = "registered";
             return true;
         }
         catch (Exception ex)
         {
+            LastAltTabAttempt = "exception-" + ex.GetType().Name;
             RotatingLogger.Write("DeskFlip Alt+Tab registration: " + ex.GetType().Name);
             if (ReferenceEquals(_altKeys, keys)) DisableAltTab();
             return false;

@@ -3464,7 +3464,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                         bool enabled = DeskFlipEngine.TryEnableAltTab(this);
                         MessageBox.Show(this, enabled ? StudioText("Alt+Tab registered for this session. Release Alt to select.", "Το Alt+Tab ενεργοποιήθηκε για τη συνεδρία. Αφήστε το Alt για επιλογή.")
-                            : StudioText("Registration unavailable. Use Windows Alt+Tab or Ctrl+Alt+F.", "Η δέσμευση δεν είναι διαθέσιμη. Χρησιμοποιήστε το Alt+Tab των Windows ή Ctrl+Alt+F."), "DeskFlip");
+                            : StudioText("Registration unavailable. Use Windows Alt+Tab or Ctrl+Alt+F.", "Η δέσμευση δεν είναι διαθέσιμη. Χρησιμοποιήστε το Alt+Tab των Windows ή Ctrl+Alt+F.") +
+                                Environment.NewLine + StudioText("Diagnostic: ", "Διαγνωστικό: ") +
+                                DeskFlipEngine.LastAltTabAttempt, "DeskFlip");
                     }),
                     (deskFlipGreek ? "Επαναφορά Alt+Tab Windows" : "Restore Windows Alt+Tab", (_, _) => DeskFlipEngine.DisableAltTab()));
 

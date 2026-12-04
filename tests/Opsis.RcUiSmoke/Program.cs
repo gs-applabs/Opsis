@@ -68,6 +68,13 @@ internal static class Program
                     registered = MotionDesk.Widgets.DeskFlipEngine.TryEnableAltTab(flipOwner);
                     Verify(MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled == registered,
                         "G06 U115 real registration state matches both-or-none admission: " + registered);
+                    string attempt = MotionDesk.Widgets.DeskFlipEngine.LastAltTabAttempt;
+                    Verify(registered ? attempt == "registered" :
+                        attempt == "session-policy" || attempt == "invalid-owner" ||
+                        attempt == "different-owner" || attempt.StartsWith("forward-win32-", StringComparison.Ordinal) ||
+                        attempt.StartsWith("reverse-win32-", StringComparison.Ordinal) ||
+                        attempt.StartsWith("exception-", StringComparison.Ordinal),
+                        "G06 U117 native registration diagnostic: " + attempt);
                 }
                 finally { MotionDesk.Widgets.DeskFlipEngine.DisableAltTab(); }
                 Verify(!MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled,
