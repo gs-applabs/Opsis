@@ -332,7 +332,11 @@ namespace MotionDesk.Widgets
         public string GetCurrentVideoUri()
         {
             var settings = WallpaperSettings.Load();
-            if (WallpaperHostEngine.Instance.EffectiveMode(settings) != "Video") return string.Empty;
+            var host = WallpaperHostEngine.Instance;
+            var trial = host.UpgradeTrialUri(settings);
+            _lastServedUpgradeTrial = trial != null;
+            if (trial != null) return trial;
+            if (host.EffectiveMode(settings) != "Video") return string.Empty;
 
             string? path = PinnedVideoForThisScreen(settings) ?? settings.CurrentPlaylistFile();
             _lastServedSerial = settings.AdvanceSerial;
@@ -343,11 +347,18 @@ namespace MotionDesk.Widgets
         // μια οθόνη προχωράει το playlist ΜΟΝΟ αν είναι ακόμα στο serial που σέρβιρε η ίδια (αλλιώς άλλη οθόνη έχει ήδη προχωρήσει και
         // απλώς παίρνει το τρέχον). Έτσι δουλεύουν σωστά και οι επαναλήψεις ("παίξε κάθε βίντεο N φορές") που ΔΕΝ αλλάζουν αρχείο.
         private int _lastServedSerial = -1;
+        private bool _lastServedUpgradeTrial;
 
         // Καλείται από το JS όταν ένα βίντεο τελειώνει (advance), αποτυγχάνει να παιχτεί (skip) ή λήγει ο χρονιστής εναλλαγής.
         public string AdvanceVideo()
         {
             var settings = WallpaperSettings.Load();
+            var host = WallpaperHostEngine.Instance;
+            var trial = host.UpgradeTrialUri(settings);
+            if (trial != null) { _lastServedUpgradeTrial = true; return trial; }
+            // Ignore an ended/timer event belonging to the former preview.
+            if (_lastServedUpgradeTrial) return GetCurrentVideoUri();
+            if (host.EffectiveMode(settings) != "Video") return string.Empty;
 
             // Μια "καρφιτσωμένη" οθόνη δεν προχωράει ποτέ στο κοινό playlist — ξαναπαίζει το ίδιο βίντεο.
             var pinned = PinnedVideoForThisScreen(settings);
@@ -1235,7 +1246,49 @@ namespace MotionDesk.Widgets
         private bool _overlayOnly;
         private bool _musicSceneRequested;
         private bool Active => _enabled || _overlayOnly;
-        public string EffectiveMode(WallpaperSettings settings) => !_enabled && _overlayOnly ? "Desktop" : WallpaperSettings.NormalizeMode(settings.Mode);
+        private WallpaperUpgradeTrial? _upgradeTrial;
+        private static string? UpgradeOriginal(WallpaperSettings settings) => settings.Mode switch
+        {
+            "Page" => MediaSource.LocalPagePath(settings.PageSource),
+            "Image" => settings.ImagePath,
+            "Video" => settings.CurrentPlaylistFile(),
+            _ => null
+        };
+        internal string? UpgradeTrialUri(WallpaperSettings settings)
+        {
+            var trial = _upgradeTrial;
+            if (trial == null || !_enabled) return null;
+            if (trial.Matches(settings.Mode, UpgradeOriginal(settings), settings.ScreenVideoOverride.Count != 0))
+                return trial.Uri;
+            ClearUpgradeTrial();
+            return null;
+        }
+        // The UI verifies the local file off-thread. Ownership of the lease transfers only on success.
+        internal bool StartUpgradeTrial(WallpaperUpgradeTrial trial)
+        {
+            var settings = WallpaperSettings.Load();
+            if (!_enabled || !trial.Matches(settings.Mode, UpgradeOriginal(settings), settings.ScreenVideoOverride.Count != 0))
+                return false;
+            ClearUpgradeTrial();
+            _upgradeTrial = trial;
+            _ = RefreshAllAsync();
+            return true;
+        }
+        private bool ClearUpgradeTrial()
+        {
+            var previous = _upgradeTrial;
+            _upgradeTrial = null;
+            previous?.Dispose();
+            return previous != null;
+        }
+        internal bool EndUpgradeTrial()
+        {
+            if (!ClearUpgradeTrial()) return false;
+            _ = RefreshAllAsync();
+            return true;
+        }
+        public string EffectiveMode(WallpaperSettings settings) => !_enabled && _overlayOnly ? "Desktop"
+            : UpgradeTrialUri(settings) != null ? "Video" : WallpaperSettings.NormalizeMode(settings.Mode);
         private System.Windows.Forms.Timer? _fullscreenCheckTimer;
         private System.Windows.Forms.Timer? _lockScreenSyncTimer;
 
@@ -1463,6 +1516,7 @@ namespace MotionDesk.Widgets
 
         public void Disable()
         {
+            ClearUpgradeTrial();
             _enabled = false;
             ProcessFreezer.Thaw();
             // ΔΙΟΡΘΩΣΗ "το disable θέλει 2-3 φορές": (1) τα παλιά παράθυρα ενός rebuild που ΑΚΟΜΑ περίμεναν τον αντικαταστάτη τους δεν
@@ -1589,6 +1643,7 @@ namespace MotionDesk.Widgets
 
         public void SetMode(string mode)
         {
+            ClearUpgradeTrial();
             var settings = WallpaperSettings.Load();
             settings.Mode = WallpaperSettings.NormalizeMode(mode);
             UiResourceAudit.Mark("wallpaper-mode", settings.Mode);
@@ -1607,6 +1662,7 @@ namespace MotionDesk.Widgets
 
         public void SetVideo(string path)
         {
+            ClearUpgradeTrial();
             var settings = WallpaperSettings.Load();
             settings.AddVideoFiles(new[] { path });
             settings.Mode = "Video";
@@ -1971,6 +2027,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
 
         public void StepWallpaper(bool forward)
         {
+            if (EndUpgradeTrial()) return;
             var settings = WallpaperSettings.Load();
             if (settings.Mode == "Video" && settings.PlayableVideos().Count > 0)
             {
@@ -1990,6 +2047,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
         /// <summary>Next / previous video now: the shared playlist moves one step and every screen asks for the new current video (the serial makes AdvanceVideo serve it without advancing again).</summary>
         public void StepVideo(bool forward)
         {
+            if (EndUpgradeTrial()) return;
             var s = WallpaperSettings.Load();
             if (forward) s.AdvancePlaylist(); else s.PreviousInPlaylist();
             s.AdvanceSerial++;
@@ -2000,6 +2058,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
 
         public void ClearVideo()
         {
+            ClearUpgradeTrial();
             var settings = WallpaperSettings.Load();
             settings.VideoPaths.Clear();
             settings.ShuffleHistory.Clear();
