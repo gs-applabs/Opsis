@@ -7,8 +7,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: opsis-30-integration-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve exact-SHA certification on the cumulative QA branch.
+  group: opsis-30-integration-${{ github.ref }}-${{ github.ref_name == 'qa/u91-wallpaper-addon-inventory' && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref_name != 'qa/u91-wallpaper-addon-inventory' }}
 
 permissions:
   contents: read

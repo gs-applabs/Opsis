@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: opsis-rc-vm-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve exact-SHA certification on the cumulative QA branch.
+  group: opsis-rc-vm-${{ github.ref }}-${{ github.ref_name == 'qa/u91-wallpaper-addon-inventory' && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref_name != 'qa/u91-wallpaper-addon-inventory' }}
 jobs:
   rc-build-ui:
     name: Build 3.0 RC, shell/navigation UI and stability / ${{ matrix.os }}

@@ -877,6 +877,38 @@ try
         catch (OperationCanceledException) { refused = true; }
         Check(refused && handler.Calls == 0 && !File.Exists(stage), "G14 U109 cancelled transfer never requests or creates payload");
     }
+    // U114: invalid digest admission is checked before any HTTP request or file creation.
+    using (var u114Content = new System.Net.Http.ByteArrayContent(u109Payload))
+    using (var u114Handler = new U109ResponseHandler(u114Content))
+    using (var u114Client = new System.Net.Http.HttpClient(u114Handler))
+    {
+        string u114Stage = Path.Combine(folder,"u114-invalid-digest.part");
+        bool u114Refused = false;
+        try { UpdateInstallerService.DownloadVerifiedPayloadAsync(u114Client,"https://example.invalid/fixture",u114Stage,"not-a-digest",4096,null,CancellationToken.None).GetAwaiter().GetResult(); }
+        catch (InvalidDataException) { u114Refused = true; }
+        Check(u114Refused && u114Handler.Calls == 0 && !File.Exists(u114Stage),
+            "G04 G14 U114 invalid digest never starts download");
+    }
+    string u114Persisted = Path.Combine(folder,"u114-persisted.part");
+    File.WriteAllBytes(u114Persisted,u109Payload);
+    bool u114LengthRefused = false;
+    try { using var locked = UpdateInstallerService.OpenVerified(u114Persisted,u109Hash,maxBytes:1); }
+    catch (InvalidDataException) { u114LengthRefused = true; }
+    Check(u114LengthRefused && File.ReadAllBytes(u114Persisted).SequenceEqual(u109Payload),
+        "G14 U114 persisted length ceiling refuses without altering original bytes");
+    using (var u114Cancel = new CancellationTokenSource())
+    {
+        u114Cancel.Cancel();
+        bool u114Cancelled = false;
+        try { using var locked = UpdateInstallerService.OpenVerified(u114Persisted,u109Hash,u114Cancel.Token); }
+        catch (OperationCanceledException) { u114Cancelled = true; }
+        using var reopened = new FileStream(u114Persisted,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+        Check(u114Cancelled && reopened.Length == u109Payload.Length,
+            "G14 U114 cancelled verification leaves no locked file");
+    }
+    using (var u114Locked = UpdateInstallerService.OpenVerified(u114Persisted,u109Hash.ToUpperInvariant(),maxBytes:u109Payload.Length))
+        Check(u114Locked.Position == 0 && u114Locked.Length == u109Payload.Length,
+            "G04 G14 U114 bounded verified handle supports canonical digest and starts at zero");
     // Real locked-file verification; launch delegates are inert test sentinels.
     string reviewFile = Path.Combine(folder, "u70-unsigned-review.exe");
     File.WriteAllText(reviewFile, "Unsigned review fixture");

@@ -6,8 +6,9 @@ on:
     branches: [integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, feat/3600-sdk2-async-lifecycle, feat/3600-sdk2-async-ipc, feat/3600-sdk2-host-events, feat/3600-sdk2-return-events]
   workflow_dispatch:
 concurrency:
-  group: sdk2-worker-vm-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve exact-SHA certification on the cumulative QA branch.
+  group: sdk2-worker-vm-${{ github.ref }}-${{ github.ref_name == 'qa/u91-wallpaper-addon-inventory' && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref_name != 'qa/u91-wallpaper-addon-inventory' }}
 permissions:
   contents: read
 jobs:

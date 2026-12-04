@@ -102,6 +102,9 @@ namespace MotionDesk.Services
         if (maxBytes <= 0 || expectedBytes is long declared && (declared <= 0 || declared > maxBytes))
             throw new InvalidDataException("invalid-payload-quota");
         ct.ThrowIfCancellationRequested();
+        if (expected == null || expected.Length != 64 || !expected.All(Uri.IsHexDigit))
+            throw new InvalidDataException("invalid-payload-digest");
+        expected = expected.ToLowerInvariant();
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
         var total = response.Content.Headers.ContentLength;
@@ -135,7 +138,7 @@ namespace MotionDesk.Services
             (expectedBytes.HasValue && read != expectedBytes.Value) || actual != expected)
             throw new InvalidDataException("hash-or-length-mismatch");
         ct.ThrowIfCancellationRequested();
-        using (OpenVerified(stage, expected)) { } // verify persisted bytes, not just network buffers
+        using (OpenVerified(stage, expected, ct, ceiling)) { } // verify persisted bytes, not just network buffers
         ct.ThrowIfCancellationRequested();
 
             return actual;
@@ -155,8 +158,11 @@ namespace MotionDesk.Services
         /// swap it (TOCTOU). The returned stream must stay open until the setup process has been created (the running image is then write-protected).
         /// Throws InvalidDataException when the hash does not match (the stream is closed first).
         /// </summary>
-        internal static FileStream OpenVerified(string setupPath, string sha256)
+        internal static FileStream OpenVerified(string setupPath, string sha256, CancellationToken ct = default, long? maxBytes = null)
         {
+            ct.ThrowIfCancellationRequested();
+            if (sha256 == null || sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException("invalid-payload-digest");
             if (!Path.IsPathFullyQualified(setupPath) || setupPath.StartsWith(@"\\", StringComparison.Ordinal))
                 throw new IOException("non-local-setup-path");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(setupPath);
@@ -164,8 +170,23 @@ namespace MotionDesk.Services
             try
             {
                 MotionDesk.Containers.NativeMigration.RejectReparsePath(setupPath);
-                using var sha = SHA256.Create();
-                var actual = Convert.ToHexString(sha.ComputeHash(fs)).ToLowerInvariant();
+                if (maxBytes.HasValue && (fs.Length <= 0 || fs.Length > maxBytes.Value))
+                    throw new InvalidDataException("invalid-persisted-length");
+                using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                var buffer = new byte[81920];
+                long read = 0;
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    int count = fs.Read(buffer, 0, buffer.Length);
+                    if (count == 0) break;
+                    if (maxBytes.HasValue && count > maxBytes.Value - read)
+                        throw new InvalidDataException("invalid-persisted-length");
+                    read += count;
+                    sha.AppendData(buffer, 0, count);
+                }
+                ct.ThrowIfCancellationRequested();
+                var actual = Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
                 if (!string.Equals(actual, sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("hash-mismatch");
                 fs.Position = 0;
                 return fs;
