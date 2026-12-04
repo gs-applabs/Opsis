@@ -231,7 +231,18 @@ try
         };
         try
         {
-            TaskbarViewProfiles.ApplyOptions(newTaskbar);
+            // A stale observed value must refuse the entire batch before creating a backup.
+            int observedBadge = TaskbarViewProfiles.ReadOption("TaskbarBadges");
+            var staleExpected = newTaskbar.Keys.ToDictionary(n => n, TaskbarViewProfiles.ReadOption, StringComparer.Ordinal);
+            staleExpected["TaskbarBadges"] = observedBadge == 0 ? 1 : 0;
+            bool staleTaskbarRefused = false;
+            try { TaskbarViewProfiles.ApplyOptions(newTaskbar, staleExpected); }
+            catch (InvalidOperationException) { staleTaskbarRefused = true; }
+            Check(staleTaskbarRefused && !File.Exists(taskbarBackup) &&
+                taskbarKeys.All(p => ReadRaw(p.Item1, p.Item2) == originalTaskbar[p.Item2]),
+                "G16 U73 stale observed Taskbar batch preserves all raw values and creates no backup");
+            var expectedTaskbar = newTaskbar.Keys.ToDictionary(n => n, TaskbarViewProfiles.ReadOption, StringComparer.Ordinal);
+            TaskbarViewProfiles.ApplyOptions(newTaskbar, expectedTaskbar);
             Check(newTaskbar.All(p=>ReadRaw(taskbarKeys.Single(k=>k.Item2==p.Key).Item1,p.Key)==p.Value),
                 "Actual native Taskbar badge, multi-monitor, flashing and clock preferences independent HKCU readback");
             Check(ReadRaw(advanced,"TaskbarFlashing")==newTaskbar["TaskbarFlashing"] &&
@@ -375,6 +386,25 @@ try
         Check(TaskbarViewProfiles.ReadOption("TaskbarAl") != originalAlignment, "Taskbar individual option");
         TaskbarViewProfiles.Restore();
         Check(TaskbarViewProfiles.ReadOption("TaskbarAl") == originalAlignment, "Taskbar restore");
+        bool invalidAutoHideExpected = false;
+        try { TaskbarViewProfiles.ApplyAutoHide(0, 2); }
+        catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "expected") { invalidAutoHideExpected = true; }
+        Check(invalidAutoHideExpected, "G16 U77 invalid observed auto-hide state refused before shell access");
+        // No real toggle is required for this stale-state test. Only use
+        // the disposable native Windows CI fixture, never a user's shell.
+        if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1" &&
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" && TaskbarViewProfiles.ShellPresent)
+        {
+            int autoHideBefore = TaskbarViewProfiles.ReadAutoHide();
+            string autoHideBackup = Path.Combine(root, "native-taskbar-autohide.json");
+            bool backupExisted = File.Exists(autoHideBackup);
+            bool staleAutoHide = false;
+            try { TaskbarViewProfiles.ApplyAutoHide(autoHideBefore, 1 - autoHideBefore); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("changed outside Opsis", StringComparison.Ordinal)) { staleAutoHide = true; }
+            Check(staleAutoHide && TaskbarViewProfiles.ReadAutoHide() == autoHideBefore &&
+                File.Exists(autoHideBackup) == backupExisted,
+                "G16 U77 stale native auto-hide state refused without changing shell or backup");
+        }
     }
 }
 finally

@@ -14,3 +14,5 @@ python soundtrack.py intro.webm intro-with-audio.webm
 The installed master is the approved version, not regenerated during build. Encoder/library versions may change regenerated output. Keep the approved binary unchanged unless the user approves a new master. For authoring, `python assemble_master.py path/to/intro.webm` reconstructs the exact approved file.
 
 The installer offers the 14-language introduction before the optional normal launch, with skip, mute, reduced-motion fallback and a watchdog. Silent installs skip it. The standard startup splash is unchanged. Windows/.NET 11 and Inno Setup 7 validation remains required, including real playback, localization/RTL, install and upgrade, silent modes, missing runtime and normal launch. No version bump.
+
+The baseline/release gate independently verifies the ten source parts and the approved SHA-256 recorded in variants.json. Normal build also checks the actual parts before accepting a cached generated master, retaining its timestamp when the bytes already match. This does not certify playback, visual quality, or a new intro variant.

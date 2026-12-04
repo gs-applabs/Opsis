@@ -21,6 +21,9 @@ namespace MotionDesk.Services
         public string Name { get; set; } = "";
         public double[] Bands { get; set; } = new double[10];
         public double BassBoostDb { get; set; }
+        // Import-only notice; do not persist a second copy of Media Suite DSP state.
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool MediaSuiteImportIsPartial { get; private set; }
         /// <summary>Γραμμές Equalizer APO που δεν αντιστοιχούν στις 10 ζώνες (π.χ. από εισαγωγή): περνούν αυτούσιες αφού καθαριστούν.</summary>
         public List<string> ExtraLines { get; set; } = new();
 
@@ -132,23 +135,35 @@ namespace MotionDesk.Services
         {
             try
             {
+                if (Encoding.UTF8.GetByteCount(json) > 256 * 1024) return null;
                 using var doc = JsonDocument.Parse(json);
                 JsonElement root = doc.RootElement;
-                if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) root = root[0];       // λίστα presets: το πρώτο
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("bands", out var bands) || bands.ValueKind != JsonValueKind.Array) return null;
+                bool multiple = root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 1;
+                if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0) root = root[0];
+                if (root.ValueKind != JsonValueKind.Object) return null;
+                PluginCapabilityManifest.RequireUniqueFields(root);
+                if (!root.TryGetProperty("bands", out var bands) || bands.ValueKind != JsonValueKind.Array ||
+                    bands.GetArrayLength() != Frequencies.Length) return null;
                 var p = new AudioEqProfile { Name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "Waveframe" : "Waveframe" };
                 int i = 0;
                 foreach (var b in bands.EnumerateArray())
                 {
-                    if (i >= 10) break;
-                    if (b.ValueKind == JsonValueKind.Number) p.Bands[i] = Clamp(b.GetDouble());
-                    i++;
+                    if (b.ValueKind != JsonValueKind.Number || !b.TryGetDouble(out double gain) || !double.IsFinite(gain)) return null;
+                    p.Bands[i++] = Clamp(gain);
                 }
-                if (i < 10 && i == 0) return null;
-                if (root.TryGetProperty("bassBoost", out var bb) && bb.ValueKind == JsonValueKind.Number) p.BassBoostDb = Clamp(bb.GetDouble());
+                if (root.TryGetProperty("bassBoost", out var bb))
+                {
+                    if (bb.ValueKind != JsonValueKind.Number || !bb.TryGetDouble(out double bass) || !double.IsFinite(bass)) return null;
+                    p.BassBoostDb = Clamp(bass);
+                }
+                // R16.31 Media Suite 3.0.0 presets include player-local DSP
+                // fields. Only transfer the common EQ/bass subset; never
+                // claim compressor, balance or other effects were applied.
+                p.MediaSuiteImportIsPartial = multiple || root.EnumerateObject().Any(x =>
+                    x.Name is not ("name" or "bands" or "bassBoost"));
                 return p;
             }
-            catch (JsonException) { return null; }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException) { return null; }
         }
 
         /// <summary>Αυτόματη αναγνώριση: JSON (Waveframe) ή κείμενο Equalizer APO. null αν δεν περιέχει τίποτα χρήσιμο.</summary>

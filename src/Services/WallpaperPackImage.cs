@@ -67,9 +67,15 @@ public static class WallpaperPackImage
 
     public static System.Drawing.Image ReadThumbnail(string path, int width)
     {
-        if (new FileInfo(path).Length > 32L * 1024 * 1024)
+        // Bound the bytes actually read, not only an earlier FileInfo snapshot.
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long length = stream.Length;
+        if (length is <= 0 or > 32L * 1024 * 1024)
             throw new InvalidDataException("Image byte quota exceeded.");
-        using var bitmap = Decode(File.ReadAllBytes(path), Path.GetExtension(path));
+        var bytes = new byte[checked((int)length)];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new InvalidDataException("Image size changed during read.");
+        using var bitmap = Decode(bytes, Path.GetExtension(path));
         int w = Math.Clamp(width, 1, Math.Min(960, bitmap.Width));
         int h = Math.Clamp((int)((long)bitmap.Height * w / bitmap.Width), 1, 960);
         using var thumb = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));

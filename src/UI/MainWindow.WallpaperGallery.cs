@@ -348,7 +348,10 @@ public sealed partial class MainWindow
             try
             {
                 if (new FileInfo(path).Length > 32L * 1024 * 1024) return null;
-                if (Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase))
+                string extension = Path.GetExtension(path).ToLowerInvariant();
+                // Static posters share the existing bounded decoder. Keep the
+                // full-sized legacy sprite sheet path for hover animation.
+                if (extension == ".webp" || width > 0 && extension is ".png" or ".jpg" or ".jpeg")
                     return WallpaperPackImage.ReadThumbnail(path, width > 0 ? width : 480);
                 using var original = Image.FromFile(path);
                 if (original.Width <= 0 || original.Height <= 0 || (long)original.Width * original.Height > 40_000_000) return null;
