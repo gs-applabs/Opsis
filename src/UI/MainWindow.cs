@@ -2786,26 +2786,30 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"))
             };
             var tabCard = AddCardSection(panel, StudioText("Personalization categories", "Κατηγορίες εξατομίκευσης"));
-            var tabGrid = AddToggleButtonGrid(tabCard, tabs.Select(tab => (tab.Caption, (EventHandler)((_, _) =>
+            var categoryIcons = new[] { "Theme", "DeskStrip", "Container", "Wallpaper", "Settings", "Weather", "Automation", "Widgets", "Restore" };
+            var tiles = ActionGrid();
+            for (int i = 0; i < tabs.Length; i++)
             {
-                if (_personalizationSection == tab.Id) return;
-                _personalizationSection = tab.Id;
-                _lastPageKey = null;
-                // Rebuild on the next UI turn so the active button is not disposed during Click.
-                BeginInvoke(new Action(() => { if (!IsDisposed && _currentPageKey == "Personalization") SafeBuildPage("Personalization", ShowPersonalization); }));
-            }))).ToArray());
-            foreach (var tab in tabs)
-            {
-                tabGrid[tab.Caption].Name = "personalization-tab-" + tab.Id;
-                tabGrid[tab.Caption].AccessibleName = tab.Caption;
-                tabGrid[tab.Caption].AccessibleDescription = tab.Id == section ? StudioText("Selected category", "Επιλεγμένη κατηγορία") : StudioText("Open category", "Άνοιγμα κατηγορίας");
+                var tab = tabs[i];
+                var tile = new IconButton(categoryIcons[i], tab.Caption)
+                {
+                    Name = "personalization-tab-" + tab.Id,
+                    AccessibleName = tab.Caption,
+                    AccessibleDescription = tab.Id == section ? StudioText("Selected category", "Επιλεγμένη κατηγορία") : StudioText("Open category", "Άνοιγμα κατηγορίας"),
+                    SelectedCategory = tab.Id == section
+                };
+                tile.Click += (_, _) =>
+                {
+                    if (_personalizationSection == tab.Id) return;
+                    _personalizationSection = tab.Id;
+                    _lastPageKey = null;
+                    if (IsHandleCreated && !Disposing && !IsDisposed)
+                        BeginInvoke(new Action(() => { if (!IsDisposed && _currentPageKey == "Personalization") SafeBuildPage("Personalization", ShowPersonalization); }));
+                };
+                tiles.Controls.Add(tile);
             }
-            MarkActive(tabGrid, tabs.Single(tab => tab.Id == section).Caption);
-            foreach (var button in tabGrid.Values)
-            {
-                button.FlatAppearance.BorderSize = 1;
-                button.FlatAppearance.BorderColor = UiTheme.Border;
-            }
+            tabCard.Controls.Add(tiles);
+            FitActionGrid(tabCard, tiles, 225, 62, 54);
             panel.AccessibleName = "Personalization: " + section;
             BuildWindowsAppearance(panel, section);
             BuildEcosystemStudios(panel, section);
@@ -6384,6 +6388,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             private static readonly Font CaptionFont = new("Segoe UI", 10f);
             private readonly string _iconKey;
             private bool _hovered;
+            public bool SelectedCategory { get; init; }
 
             public IconButton(string iconKey, string text)
             {
@@ -6434,7 +6439,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 g.FillPath(background, outline);
                 var edgeBounds = Rectangle.Inflate(ClientRectangle, -1, -1);
                 using var edge = UiTheme.RoundedPath(edgeBounds, Math.Min(edgeBounds.Width, edgeBounds.Height) / 2);
-                using var edgePen = new Pen(colors.Border);
+                using var edgePen = new Pen(SelectedCategory ? colors.Accent : colors.Border, SelectedCategory ? 2f : 1f);
                 g.DrawPath(edgePen, edge);
 
                 int iconSize = Px(22);

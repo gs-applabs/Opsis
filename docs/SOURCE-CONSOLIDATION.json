@@ -5916,5 +5916,154 @@
       "Stage and compare exact 1.4.5 payload plus approved changes",
       "Validate fresh install and upgrade from 1.3.0/1.4.4/1.4.5, rollback, registry retirement, host preservation and uninstall on exact U90 build."
     ]
+  },
+  "u94_physical_ui_findings": {
+    "date": "2026-12-04",
+    "base": "5c3ba777dc1954ab74740ea97ecfa5462af401e6",
+    "sourceCommit": "cde6a177c09c1f953d7038823017433ee9b13c6b",
+    "priority": [
+      "P0 theme selection crash",
+      "P1 all user UI/UX findings",
+      "P2 approved wallpaper add-on 1.4.6",
+      "P3 remaining original roadmap"
+    ],
+    "acceptance": "Reported regressions reopen relevant gates. No previous group may be marked certified solely on source changes. 0 of 18 acceptance items closed at U94; source edits not Windows-tested.",
+    "items": [
+      {
+        "id": "UI94-01",
+        "priority": "P0",
+        "description": "Theme selection crash on actual PC; defer selection and handle failure; reproduce all themes, including Windows 98 Retro.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-02",
+        "priority": "P1",
+        "description": "Only GearWin-style theme dropdown, no individual theme buttons; verify keyboard, previews and current value.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-03",
+        "priority": "P1",
+        "description": "Remove redundant Split skin from selector and migrate saved Split to Atlas; retain settings compatibility.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-04",
+        "priority": "P1",
+        "description": "Music navigation label per earlier request; exact desired wording to reconcile; visualizer full OpsisUI layout.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-05",
+        "priority": "P1",
+        "description": "Header logo typography/art alignment and transparent repaint across all skins, DPI and seasons.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-06",
+        "priority": "P1",
+        "description": "Theme preview buttons in one responsive row.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-07",
+        "priority": "P1",
+        "description": "Dashboard selected useful new functionality, both classic and Studio dashboards; no unavailable features.",
+        "status": "open",
+        "certified": false
+      },
+      {
+        "id": "UI94-08",
+        "priority": "P1",
+        "description": "Ancient Athens and Ancient Rome source/installed pixel dimensions, native 4K where available; no upscale claims.",
+        "status": "open",
+        "certified": false
+      },
+      {
+        "id": "UI94-09",
+        "priority": "P1",
+        "description": "Ancient Athens wallpaper scene separate from actual PC weather location; retain consent and no mismatched city/weather.",
+        "status": "open",
+        "certified": false
+      },
+      {
+        "id": "UI94-10",
+        "priority": "P1",
+        "description": "Button caption alignment, clipping, consistent border in all controls and themes.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-11",
+        "priority": "P1",
+        "description": "Container creation/close and list immediately after intro before hide-icons toggle; verify alternate workspace.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-12",
+        "priority": "P1",
+        "description": "Unify layouts/file organization, snapshots and monitor layouts; align and outline every action.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-13",
+        "priority": "P1",
+        "description": "Keep visible icons setting and temporary preview at top in requested order.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-14",
+        "priority": "P1",
+        "description": "All secondary windows use OpsisUI design, hierarchy, tabs, buttons, layout, not merely colors.",
+        "status": "open",
+        "certified": false
+      },
+      {
+        "id": "UI94-15",
+        "priority": "P1",
+        "description": "Personalization tiles with meaningful icons and full visual consistency.",
+        "status": "source-change",
+        "certified": false
+      },
+      {
+        "id": "UI94-16",
+        "priority": "P1",
+        "description": "Remove production P1/P2/P3/P4/P5 codes from visible UI globally, keep internal IDs.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-17",
+        "priority": "P1",
+        "description": "Capabilities actions Help/History/Find in same row; shared search; release notes and license icon/details/inspiration.",
+        "status": "partial-source",
+        "certified": false
+      },
+      {
+        "id": "UI94-18",
+        "priority": "P1",
+        "description": "OPSIS Family current apps/icons and visual refresh; verify release availability and avoid fictional installers.",
+        "status": "open",
+        "certified": false
+      }
+    ],
+    "statistics": {
+      "total": 18,
+      "sourceChange": 7,
+      "partialSource": 6,
+      "open": 5,
+      "certified": 0
+    },
+    "previousGroups": "Do not raise historic estimates; rebaseline impacted groups after retrieving prior numerical denominator and physical evidence. Existing requirements and historical results remain intact.",
+    "onHold": "Cyberpunk and all new moving wallpaper proposals remain ON HOLD."
   }
 }
