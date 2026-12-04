@@ -6290,4 +6290,27 @@
     "blocked": "Actual UHD artwork and Ancient Rome approved imagery unrecovered. Physical UI acceptance and add-on installer remain open. No new wallpaper production. Music tab wording remains provisional.",
     "certified": 0
   }
+,
+  "u98": {
+    "date": "2026-12-04",
+    "base": "54eff55ef77c0b81d0d481d6e3a1ba8d7b4fbbe1",
+    "priorCI": {
+      "run": 47289408522,
+      "jobs": [
+        144893900905,
+        144893900511
+      ],
+      "aggregate": "failure: independent strict asset gate; all other steps concluded success",
+      "experience": "859 assertions in Windows 2022 log",
+      "athens": "all four original/published WebP phases 3840x2143; UHD gate not weakened"
+    },
+    "changes": [
+      "Preserve disconnected visualizer monitor as explicitly labelled selection with its exact saved ID; reconnect without duplicates.",
+      "Separate display change and coordinate edits: monitor-only change retains both exact coordinates; single-axis edit retains other coordinate and saved monitor ID.",
+      "Use canonical default position for unavailable controller, add three regression assertions in existing RC UI smoke."
+    ],
+    "releasePolicy": "No artwork substitution, upscale or release. Ancient Athens UHD originals, Rome imagery, physical UI acceptance and add-on 1.4.6 remain blocked. No new wallpapers; ON HOLD preserved.",
+    "estimate": "Retain U97 42.64/52 (82% rounded), no untested credit.",
+    "certified": 0
+  }
 }

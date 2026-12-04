@@ -155,7 +155,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             {
                 if (loading || !anchor.Checked || display.SelectedIndex < 0) return;
                 double x = index % 3 * .5, y = index / 3 * .5;
-                getController()?.SetPosition(display.SelectedIndex == 0 ? null : display.SelectedItem as string, x, y);
+                getController()?.SetPosition((display.SelectedItem as DisplayChoice)?.Id, x, y);
                 UpdateFromSettings();
             };
             anchors[i] = anchor;
@@ -237,9 +237,17 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             { UpdateFromSettings(); return; }
             getController()?.SetAudioInput(selected);
         };
-        display.SelectedIndexChanged += (_, _) => SavePosition();
-        horizontal.ValueChanged += (_, _) => SavePosition();
-        vertical.ValueChanged += (_, _) => SavePosition();
+        display.SelectedIndexChanged += (_, _) =>
+        {
+            if (loading || display.SelectedItem is not DisplayChoice choice) return;
+            var controller = getController();
+            if (controller == null) return;
+            var current = controller.Settings;
+            controller.SetPosition(choice.Id, current.X, current.Y);
+            RefreshAnchors(current.X, current.Y, true);
+        };
+        horizontal.ValueChanged += (_, _) => SaveCoordinate((double)horizontal.Value / 100, null);
+        vertical.ValueChanged += (_, _) => SaveCoordinate(null, (double)vertical.Value / 100);
         preview.Click += (_, _) => getController()?.Preview();
         width.ValueChanged += (_, _) => SaveSize();
         height.ValueChanged += (_, _) => SaveSize();
@@ -259,12 +267,15 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         UpdateFromSettings();
         if (Visible) stateRefresh.Start();
 
-        void SavePosition()
+        void SaveCoordinate(double? x, double? y)
         {
             if (loading || display.SelectedIndex < 0) return;
-            getController()?.SetPosition(display.SelectedIndex == 0 ? null : display.SelectedItem as string,
-                (double)horizontal.Value / 100, (double)vertical.Value / 100);
-            RefreshAnchors((double)horizontal.Value / 100, (double)vertical.Value / 100, true);
+            var controller = getController();
+            if (controller == null) return;
+            var current = controller.Settings;
+            var position = PositionForEdit(current, x, y);
+            controller.SetPosition(current.Display, position.X, position.Y);
+            RefreshAnchors(position.X, position.Y, true);
         }
 
         void SaveSize()
@@ -359,6 +370,23 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         finally { loading = wasLoading; }
     }
 
+    internal sealed record DisplayChoice(string? Id, string Name)
+    { public override string ToString() => Name; }
+
+    internal static DisplayChoice[] BuildDisplayChoices(IEnumerable<string> connected, string? saved,
+        string primaryLabel, string disconnectedLabel)
+    {
+        var ids = connected.Distinct(StringComparer.Ordinal).ToList();
+        var choices = ids.Select(id => new DisplayChoice(id, id)).ToList();
+        choices.Insert(0, new DisplayChoice(null, primaryLabel));
+        if (saved != null && !ids.Contains(saved, StringComparer.Ordinal))
+            choices.Add(new DisplayChoice(saved, saved + " (" + disconnectedLabel + ")"));
+        return choices.ToArray();
+    }
+
+    internal static (double X, double Y) PositionForEdit(MusicOverlaySettings current, double? x, double? y)
+        => (x ?? current.X, y ?? current.Y);
+
     private sealed record InputDeviceItem(string Id, string Name)
     { public override string ToString() => Name; }
 
@@ -381,15 +409,16 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             typefaces.SelectedIndex = settings?.Typeface is { } font ? Array.IndexOf(fonts, font) + 1 : 0;
             presets.Enabled = settings != null;
             typefaces.Enabled = settings != null && fonts.Length > 0;
-            var displays = Screen.AllScreens.Select(s => s.DeviceName).Prepend(defaultDisplay).ToArray();
-            if (!display.Items.Cast<string>().SequenceEqual(displays))
+            var displays = BuildDisplayChoices(Screen.AllScreens.Select(s => s.DeviceName), settings?.Display,
+                defaultDisplay, L("αποσυνδεδεμένη", "disconnected"));
+            if (!display.Items.Cast<DisplayChoice>().SequenceEqual(displays))
             {
                 display.Items.Clear();
                 display.Items.AddRange(displays);
             }
-            display.SelectedIndex = Math.Max(0, Array.IndexOf(displays, settings?.Display));
-            horizontal.Value = (decimal)Math.Round(Math.Clamp(settings?.X ?? 0, 0, 1) * 100);
-            vertical.Value = (decimal)Math.Round(Math.Clamp(settings?.Y ?? 0, 0, 1) * 100);
+            display.SelectedIndex = Array.FindIndex(displays, choice => choice.Id == settings?.Display);
+            horizontal.Value = (decimal)Math.Round(Math.Clamp(settings?.X ?? MusicOverlaySettings.DefaultX, 0, 1) * 100);
+            vertical.Value = (decimal)Math.Round(Math.Clamp(settings?.Y ?? MusicOverlaySettings.DefaultY, 0, 1) * 100);
             display.Enabled = horizontal.Enabled = vertical.Enabled = settings != null;
             RefreshAnchors(settings?.X ?? MusicOverlaySettings.DefaultX, settings?.Y ?? MusicOverlaySettings.DefaultY, settings != null);
             if (Environment.TickCount64 >= nextDeviceRefresh && !audioInput.DroppedDown)

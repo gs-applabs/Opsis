@@ -34,6 +34,21 @@ internal static class Program
         try
         {
             var sizes = new[] { new Size(800, 600), new Size(1280, 720), new Size(1600, 900) };
+            var disconnected = OpsisMusicOverlay.MusicOverlayPage.BuildDisplayChoices(
+                new[] { "DISPLAY1", "DISPLAY1" }, "DISPLAY2", "Primary", "disconnected");
+            Verify(disconnected.Length == 3 && disconnected[0].Id == null &&
+                disconnected[2].Id == "DISPLAY2" && disconnected[2].Name.Contains("disconnected"),
+                "U98 visualizer retains disconnected display identity without duplicate entries");
+            var reconnected = OpsisMusicOverlay.MusicOverlayPage.BuildDisplayChoices(
+                new[] { "DISPLAY1", "DISPLAY2" }, "DISPLAY2", "Primary", "disconnected");
+            Verify(reconnected.Length == 3 && reconnected[2].Id == "DISPLAY2" && reconnected[2].Name == "DISPLAY2",
+                "U98 visualizer restores normal monitor label after reconnection");
+            var positionBefore = new OpsisMusicOverlay.MusicOverlaySettings(Display: "DISPLAY2", X: .1234, Y: .8765);
+            var horizontalEdit = OpsisMusicOverlay.MusicOverlayPage.PositionForEdit(positionBefore, .42, null);
+            var verticalEdit = OpsisMusicOverlay.MusicOverlayPage.PositionForEdit(positionBefore, null, .35);
+            Verify(horizontalEdit.X == .42 && horizontalEdit.Y == .8765 &&
+                verticalEdit.X == .1234 && verticalEdit.Y == .35,
+                "U98 one-axis edit preserves exact unedited coordinate");
             // Real WinForms controls in the common secondary-window adapter.
             var dialogThemeBefore = AppSettings.Load().ThemeMode;
             try
