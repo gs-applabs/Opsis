@@ -5899,5 +5899,22 @@
     "source_commit": "2e47dbdbfa82fe1ed072d25542c643d420039c85",
     "blob_sha": "cfdb6649780095b0b0dfcf96c3c800f36c67bbe1",
     "original_text": "# Spectrum Universe — R5 asset retention and cleanup (2026-11-29)\n\nStatus: **R5 is the active intro candidate, not an installer release.** R4 is superseded and must not be deployed. This branch is separate from the frozen RC2-R2 certification.\n\n## Local source of truth awaiting binary import\n- Spectrum-V2-Footer-R5-all-apps.zip (43,392,092 bytes), SHA256 `df01641cde1c29052fbcb4dd91c568725794b602119c4ef69e49c62b32693502`.\n- OPSIS-INTRO-CUMULATIVE-BACKUP.zip (85,034,086 bytes), SHA256 `4f2d09af3736a19e71421c34880c9948c55346a7d0b837eceaca202a5a733bde`.\n- Backup includes both original R4 and current R5 ZIPs, exact fix_titles.py and pack_r5.py, reference PNGs (hero.png, orbit.png, opsis-title.png), sample frames, QA and checksummed MANIFEST.json.\n- R4 ZIP SHA256 `46e0638834f9b5aa64827750ee71cc91ed0a3b99729fea549811543a93c96add`.\n- Original R4 generator and earlier rejected generators are not in the currently mounted workspace; recover them from their original source or prior archives before claiming preservation.\n- Binary files are **not uploaded** by this commit. No existing remote binaries are deleted. Direct Git access from the workspace failed DNS; text connector is operational. Do not mark the import as complete.\n\n## Import\nRun `python tools/branding/import_spectrum_r5.py /path/to/OPSIS-INTRO-CUMULATIVE-BACKUP.zip` from the repository root. It validates all manifest entries and every R5 video checksum, stages active assets and exact historical methods and their required inputs into a distinct branding directory. Review before committing; no installer path changes are automatic. The importer refuses to overwrite a different existing file. Preserve old generator versions and unique inputs in an archive rather than deleting the only recoverable copy.\n\n## Reproduction\nUse Linux /mnt/data. Extract the archived R4 ZIP to /mnt/data/r4work; copy original scripts to /mnt/data; copy reference hero.png, orbit.png and opsis-title.png to /mnt/data. Run fix_titles.py then pack_r5.py with Python, numpy, OpenCV, Pillow, installed Lato fonts and FFmpeg/ffprobe with libvpx-vp9. R5 is a title correction over encoded R4, not a reconstruction of its original animation generator.\n\n## Acceptance\nNine videos; 1920x1080, 20fps, 300 frames, duration 15.028s, original Opus payloads preserved in prior technical validation. Sampled visual review only, no full playback certification. Installer integration and old remote asset deletion are pending a complete path and dependency audit. Do not alter the frozen RC commit.\n\n## Permanent retention rule\nOne active asset set per family, one cumulative local backup, and versioned creation scripts, parameters, inputs and rejected methods. Retain all unique source material until verified remote import; remove redundant local staging only after checking archive integrity. Avoid duplicate installer assets and preserve Git history; no force pushes or history rewrites for cleanup.\n"
+  },
+  "wallpapers_addon_u93": {
+    "hostSource": "a61d36d32a230c4796d43b82b170c61c5096b7e4",
+    "previousInventory": "f814c8699d0d8943573fc17fbd65b0d1bee0a4e9",
+    "baselineInstaller": "f293c3bc00ba444d6e571e81a2c332a8e968459e",
+    "scope": "1.4.6 REVIEW only, approved assets; Cyberpunk V5 and all new proposals ON HOLD",
+    "status": "blocked-missing-approved-binary-inputs-and-unverified-146-migration",
+    "work": [
+      "Recovered original 1.4.5 installer source and migration code; draft 1.4.6 recognizes 1.4.5 registration and backs up its installer directory.",
+      "Added read-only local recovery audit using known SHA256 values; missing hashes are not approvals.",
+      "No EXE, no compile, no Windows or physical playback result. Hard compile guard until complete staging is available."
+    ],
+    "next": [
+      "Recover original asset archives and hashes",
+      "Stage and compare exact 1.4.5 payload plus approved changes",
+      "Validate fresh install and upgrade from 1.3.0/1.4.4/1.4.5, rollback, registry retirement, host preservation and uninstall on exact U90 build."
+    ]
   }
 }

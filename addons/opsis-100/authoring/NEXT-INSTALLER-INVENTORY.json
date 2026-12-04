@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "target": "Next unified OPSIS Wallpapers Add-on, proposed 1.4.6 REVIEW",
   "hostTarget": "3.0.0.3600",
-  "status": "blocked-missing-approved-binary-inputs",
+  "status": "blocked-missing-approved-binary-inputs-and-unverified-146-migration",
   "baseline": {
     "version": "1.4.5 REVIEW",
     "run": 46352885800,
@@ -61,7 +61,8 @@
       "name": "Christmas Spectrum",
       "version": "V6",
       "operation": "replace previous animated Christmas ID, preserve separate static Christmas ID",
-      "status": "historically approved; exact bytes not accessible"
+      "status": "historically approved; exact bytes not accessible",
+      "mediaSha256": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e"
     },
     {
       "name": "Volos Lantern Spectrum",
@@ -143,7 +144,7 @@
   "proposalPolicy": {
     "status": "ON HOLD",
     "decisionDate": "2026-12-04",
-    "scope": "All new wallpaper and add-on expansion proposals, including pending cinematic, game-inspired and historical scenes; retain prior requirements and approvals without initiating new production.",
+    "scope": "All new wallpaper and add-on expansion proposals, including pending cinematic, game-inspired and historical scenes; retain prior requirements and approvals without initiating new production. Cyberpunk V5 is included in the future ON HOLD batch and excluded from 1.4.6.",
     "resumeGate": "New moving-wallpaper creation technology completed and certified; owner explicitly authorizes resumption.",
     "allowedWhileOnHold": [
       "Inventory and recover already-produced media and generator sources",
@@ -160,17 +161,30 @@
       "preview": "OPSIS-Cyberpunk-01-V5-FHD-30s.webp",
       "authoringArchive": "OPSIS-Cyberpunk-01-V5-Authoring.zip",
       "reportedFormat": "1920x1080, 60 fps, 30 seconds, 1800 frames",
-      "status": "reported produced 2.5D prototype on 2026-12-02; final approval and exact bytes not verified; do not ship",
+      "status": "ON HOLD — future batch only; user directs inclusion with other held proposals after new technology certification; exact bytes and media validation remain pending",
       "earlierVersions": [
         "V3",
         "V4"
       ],
-      "evidence": "Prior project conversation production report; no matching binary or commit recovered in current audit."
+      "evidence": "Prior project conversation production report; no matching binary or commit recovered in current audit.",
+      "target": "future post-certification add-on, not 1.4.6"
     }
   ],
   "productionReconciliation": {
     "status": "open",
     "note": "U91 approved recovery entries retained unchanged. Produced prototypes are not equivalent to approved installer assets; rejected Aurora and Saturn remain excluded. Other later outputs may exist; do not claim inventory exhaustive.",
     "engineReference": "Prior project reports: Cinematic Engine R72-R75, Vulkan/CPU paths, FFmpeg and low-end validation; not evidence of final certification."
+  },
+  "hostSource": "a61d36d32a230c4796d43b82b170c61c5096b7e4",
+  "installerPreparation": {
+    "source": "f293c3bc00ba444d6e571e81a2c332a8e968459e",
+    "version": "1.4.6 REVIEW",
+    "status": "source candidate only; not compiled",
+    "baselinePayloadArtifact": 15345292444,
+    "baselinePayloadSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+    "migrationSource": "next-migration-review.iss",
+    "migrationInclude": "legacy-addon-migration.iss",
+    "recoveryAudit": "audit-next-installer-inputs.py",
+    "compileGate": "Intentionally compile-disabled pending verified staging and Windows acceptance; do not remove guard to distribute incomplete installer."
   }
 }
