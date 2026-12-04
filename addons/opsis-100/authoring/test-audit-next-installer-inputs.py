@@ -68,6 +68,19 @@ class RecoveryTests(unittest.TestCase):
         finally:
             audit.MAX_MEDIA = old
 
+    def test_duplicate_case_member_refused(self):
+        path = self.write_zip([("original.webm", self.content), ("ORIGINAL.WEBM", b"other")])
+        result = audit.audit(self.inventory, [self.root])
+        self.assertTrue(result["errors"])
+        self.assertIn("Exact", result["requiredWithoutVerifiedMedia"])
+
+    def test_media_hash_not_archive_identity(self):
+        path = self.root / "wrong.zip"
+        path.write_bytes(self.content)
+        result = audit.audit(self.inventory, [self.root])
+        self.assertFalse(result["matches"])
+        self.assertFalse(result["errors"])
+
     def test_archive_quota(self):
         path = self.write_zip([("original.webm", self.content)])
         old = audit.MAX_MEDIA

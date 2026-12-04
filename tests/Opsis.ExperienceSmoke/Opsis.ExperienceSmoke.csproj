@@ -9,6 +9,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Opsis.csproj" />
+    <!-- SDK2 feed frame tests use the same bundled contract as PluginWorkerSmoke. -->
+    <Reference Include="OpsisNewsCrawler.Plugin.Abstractions">
+      <HintPath>../../lib/OpsisNewsCrawler.Plugin.Abstractions.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <!-- Real migration fixture uses the host's bundled native serializer types. -->
     <Reference Include="Opsis.Containers.Core">
       <HintPath>../../lib/Opsis.Containers.Core.dll</HintPath>

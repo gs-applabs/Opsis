@@ -6519,4 +6519,100 @@
     "remaining": "Live Media Suite broker and physical exclusive DSP not complete; full Rainmeter parity, SDK2 runtime E2E and Gallery acceptance remain. No actual user audio/config changed; no upstream repo changes. Original artwork missing and 1.4.6 build blocked.",
     "estimate": "42.64/52 (82% rounded) retained pending comprehensive evidence regrade, target 100%."
   }
+,
+  "u105": {
+    "date": "2026-12-04",
+    "base": "923bb8e2055a5b5460816e3d2886878c4357edff",
+    "session": "5 of maximum 8; target 100%, last U108",
+    "priorCI": {
+      "run": 47296402625,
+      "jobs": [
+        144916920033,
+        144916920631
+      ],
+      "result": "Build, shell, UI, native, weather, add-on and WebView succeeded; ExperienceSmoke CS0012 missing bundled SDK contract reference; strict UHD failed. Added reference matching existing PluginWorkerSmoke; rerun required."
+    },
+    "recovery": {
+      "artifact": 15345292444,
+      "entries": 1295,
+      "verifiedZipSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+      "media": [
+        {
+          "member": "staged/payload/ancient-rome-320/scene.webp",
+          "sha256": "9eb494d4ded4b17166a9195dd466178067e9598a197dc69c85fc483cd4aa5380",
+          "width": 1672,
+          "height": 941,
+          "status": "baseline historical artistic interpretation; not UHD"
+        },
+        {
+          "member": "preview/eu-rome/master.webp",
+          "sha256": "58656d46c3738b45b929917fd22cc203b1bb7ac3f020d4e846186289d6efa487",
+          "width": 1920,
+          "height": 1080,
+          "status": "review only; CC BY-SA 4.0, Krzysztof Golik, attribution.json retained; modern Rome, not ancient scene"
+        },
+        {
+          "member": "staged/payload/opsis-christmas-spectrum/wallpaper.webm",
+          "sha256": "8285e27ece5ed068e698dbe62d792512b9b1b85b55ca78e163e1aecb3d97e99c",
+          "width": 1920,
+          "height": 1080,
+          "codec": "vp9",
+          "fps": 60,
+          "duration": 60,
+          "status": "baseline original compact; not V6"
+        },
+        {
+          "member": "staged/payload/opsis-spectrum-water-ripples/wallpaper.webm",
+          "sha256": "a7af7c085992720fe77936465cc511b00bf3d3d885f9207fee09d5a07a678770",
+          "width": 1920,
+          "height": 1080,
+          "codec": "vp9",
+          "fps": 60,
+          "duration": 60,
+          "status": "baseline; not Spectrum R6 proof"
+        }
+      ],
+      "approval": "No recovered baseline bytes establish any missing approved version. Preserve archive intact; no promotion or production release."
+    },
+    "installer": {
+      "checked": "2026-12-04",
+      "run": 46352885800,
+      "artifact": 15346489469,
+      "bytes": 214716936,
+      "expires": "2027-02-28T04:22:49Z",
+      "metadataDigestMatches": true,
+      "downloadedAndRehashed": true,
+      "note": "U105 downloaded and independently rehashed exact Actions artifact ZIP and contained EXE; historical review only, not current host acceptance.",
+      "exeSha256": "e547dbfc510c18c5402327ddeadc93582d3a7af90d415f93a053c391a5f34e42",
+      "evidence": {
+        "host": "ee05146491ac27509461b8d561cc07eb0601dbc5",
+        "install": "pass",
+        "discovery": "pass",
+        "legacyMigration": "pass",
+        "migration144": "pass",
+        "conflictRefusal": "pass",
+        "uninstall": "pass",
+        "playback": "not verified",
+        "productionApproval": "not granted",
+        "spectrumR6": "missing"
+      }
+    },
+    "search": {
+      "branches": [
+        "9f38bee94c7622d6812cd653336954f99f686b3c",
+        "4aba6194c09eaeadaf90487d49847339d3b54ec4",
+        "3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e",
+        "e883bf6ea3f53c37bfccb76a6b152d0f25ca8c23",
+        "e72ee5877526c03ead97ce8bbdd098fe41b49838"
+      ],
+      "result": "same four undersized Athens blobs in relevant trees; no newer approved original video; MediaSuite and GearWin HEAD trees no matching media; artifact pages 20–23 inspected; existing R26/Europe review artifacts found; project/library title search zero, not proof of absence."
+    },
+    "changes": [
+      "G19/G20/G21 historical baseline payload and tested installer actually downloaded and rehashed in current session; original media member SHA256 and ffprobe/Pillow dimensions recorded. No production promotion.",
+      "G20 archive hashes separated from media identities, unsafe/duplicate ZIP members refused, two regression tests.",
+      "G11/G18 repair U104 ExperienceSmoke CS0012 using same bundled reference as existing worker smoke."
+    ],
+    "remaining": "All eleven newer required recovery identities still lack verified approved media; Rome baseline not UHD, Athens four blobs remain 3840x2143. 1.4.6 intentionally compile-blocked; no HDR or physical playback certification. No new wallpaper proposal production.",
+    "estimate": "82% retained pending full evidence regrade; target 100%."
+  }
 }

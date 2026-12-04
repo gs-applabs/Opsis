@@ -19,8 +19,21 @@
       "bytes": 214716936,
       "expires": "2027-02-28T04:22:49Z",
       "metadataDigestMatches": true,
-      "downloadedAndRehashed": false,
-      "note": "GitHub Actions metadata only; not 1.4.6 or recovered original media."
+      "downloadedAndRehashed": true,
+      "note": "U105 downloaded and independently rehashed exact Actions artifact ZIP and contained EXE; historical review only, not current host acceptance.",
+      "exeSha256": "e547dbfc510c18c5402327ddeadc93582d3a7af90d415f93a053c391a5f34e42",
+      "evidence": {
+        "host": "ee05146491ac27509461b8d561cc07eb0601dbc5",
+        "install": "pass",
+        "discovery": "pass",
+        "legacyMigration": "pass",
+        "migration144": "pass",
+        "conflictRefusal": "pass",
+        "uninstall": "pass",
+        "playback": "not verified",
+        "productionApproval": "not granted",
+        "spectrumR6": "missing"
+      }
     }
   },
   "referenceSource": "194be61215aa558602e3a8db88c56e8031652400",
@@ -112,6 +125,18 @@
     {
       "name": "OPSIS-Europe-Assets-Batch-42.zip",
       "status": "historical production report only; reconcile against installed 49 city previews, do not overwrite without geography/license review"
+    },
+    {
+      "name": "OPSIS-1.4.5-baseline-payload.zip",
+      "sha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+      "artifact": 15345292444,
+      "status": "verified historical baseline; no new approvals"
+    },
+    {
+      "name": "OPSIS-1.4.5-REVIEW-tested.zip",
+      "sha256": "3986d8d318cbfc6b96aaea78e75713e4e2e7a8e426becba6279e044ef64eb34c",
+      "artifact": 15346489469,
+      "status": "verified historical installer archive; no new approvals"
     }
   ],
   "exclude": [
@@ -195,6 +220,49 @@
     "migrationSource": "next-migration-review.iss",
     "migrationInclude": "legacy-addon-migration.iss",
     "recoveryAudit": "audit-next-installer-inputs.py",
-    "compileGate": "Intentionally compile-disabled pending verified staging and Windows acceptance; do not remove guard to distribute incomplete installer."
+    "compileGate": "Intentionally compile-disabled pending verified staging and Windows acceptance; do not remove guard to distribute incomplete installer.",
+    "baselinePayloadRecovered": true
+  },
+  "u105RecoveredBaseline": {
+    "artifact": 15345292444,
+    "entries": 1295,
+    "verifiedZipSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+    "media": [
+      {
+        "member": "staged/payload/ancient-rome-320/scene.webp",
+        "sha256": "9eb494d4ded4b17166a9195dd466178067e9598a197dc69c85fc483cd4aa5380",
+        "width": 1672,
+        "height": 941,
+        "status": "baseline historical artistic interpretation; not UHD"
+      },
+      {
+        "member": "preview/eu-rome/master.webp",
+        "sha256": "58656d46c3738b45b929917fd22cc203b1bb7ac3f020d4e846186289d6efa487",
+        "width": 1920,
+        "height": 1080,
+        "status": "review only; CC BY-SA 4.0, Krzysztof Golik, attribution.json retained; modern Rome, not ancient scene"
+      },
+      {
+        "member": "staged/payload/opsis-christmas-spectrum/wallpaper.webm",
+        "sha256": "8285e27ece5ed068e698dbe62d792512b9b1b85b55ca78e163e1aecb3d97e99c",
+        "width": 1920,
+        "height": 1080,
+        "codec": "vp9",
+        "fps": 60,
+        "duration": 60,
+        "status": "baseline original compact; not V6"
+      },
+      {
+        "member": "staged/payload/opsis-spectrum-water-ripples/wallpaper.webm",
+        "sha256": "a7af7c085992720fe77936465cc511b00bf3d3d885f9207fee09d5a07a678770",
+        "width": 1920,
+        "height": 1080,
+        "codec": "vp9",
+        "fps": 60,
+        "duration": 60,
+        "status": "baseline; not Spectrum R6 proof"
+      }
+    ],
+    "approval": "No recovered baseline bytes establish any missing approved version. Preserve archive intact; no promotion or production release."
   }
 }

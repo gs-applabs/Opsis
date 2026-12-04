@@ -24,14 +24,23 @@ def scan_zip(path, known_media, media_names):
         if len(entries) > MAX_MEMBERS:
             raise ValueError("archive exceeds member count")
         total = 0
+        seen = set()
         for entry in entries:
+            name = PurePosixPath(entry.filename)
+            raw = entry.filename.rstrip("/") if entry.is_dir() else entry.filename
+            parts = raw.split("/")
+            if name.is_absolute() or "\\" in raw or ":" in raw or any(
+                not p or p in {".", ".."} or p.endswith((".", " ")) or any(ord(c) < 32 for c in p)
+                for p in parts):
+                raise ValueError("unsafe archive member path")
+            if stat.S_ISLNK(entry.external_attr >> 16) or entry.external_attr & 0x400:
+                raise ValueError("linked archive member")
+            key = raw.casefold()
+            if key in seen:
+                raise ValueError("duplicate archive member path")
+            seen.add(key)
             if entry.is_dir():
                 continue
-            name = PurePosixPath(entry.filename)
-            if name.is_absolute() or ".." in name.parts or "\\" in entry.filename or ":" in entry.filename:
-                raise ValueError("unsafe archive member path")
-            if stat.S_ISLNK(entry.external_attr >> 16):
-                raise ValueError("linked archive member")
             if name.suffix.lower() not in {".webm", ".webp"}:
                 continue
             total += entry.file_size
@@ -61,8 +70,8 @@ def digest(path):
 
 def audit(inventory, roots, scan_all_zips=False):
     known = {}
-    for entry in inventory["requiredRecovery"] + inventory["archives"]:
-        expected = entry.get("mediaSha256") or entry.get("sha256")
+    for entry in inventory["archives"]:
+        expected = entry.get("sha256")
         if expected and re.fullmatch(r"[a-f0-9]{64}", expected):
             known.setdefault(expected, []).append(entry["name"])
     archive_names = {x["name"].casefold() for x in inventory["archives"]}
