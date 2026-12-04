@@ -1132,6 +1132,32 @@ try
         !AutomationService.HasTrigger(new AutomationRule { Profile = "Gaming", Enabled = false }) &&
         !AutomationService.HasTrigger(new AutomationRule { Profile = "Gaming" }),
         "P0 profile automation requires an enabled actionable rule");
+    byte[] u110Rules(string json) => System.Text.Encoding.UTF8.GetBytes(json);
+    bool u110Reject(string json)
+    {
+        try { AutomationService.ParseRules(u110Rules(json)); return false; }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException) { return true; }
+    }
+    Check(AutomationService.ParseRules(u110Rules("""[{"Profile":"Gaming","TriggerProcess":"game"}]""")).Single().Enabled &&
+        AutomationService.ParseRules(u110Rules("""[{"Enabled":false,"Profile":"","PowerCondition":"legacy"}]""")).Count == 1,
+        "G12 U110 valid legacy rules and disabled drafts retained");
+    Check(u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","PowerCondition":"unknown"}]""") &&
+        u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","BatteryBelowPercent":101}]""") &&
+        u110Reject("""[{"Profile":"Gaming","TriggerProcess":null}]"""),
+        "G12 U110 invalid enabled triggers fail closed");
+    Check(u110Reject("""[{"Profile":"Gaming","TriggerProcess":"game","Enabled":false,"enabled":true}]""") &&
+        u110Reject("[null]") && u110Reject("{}") && u110Reject(new string(' ', 1024 * 1024 + 1)),
+        "G12 U110 duplicate fields malformed rows and oversized configuration refused");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.MatchesExpectedIdentity(0,0,10,20) &&
+        MotionDesk.Widgets.TaskbarWindowPreview.MatchesExpectedIdentity(10,20,10,20) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.MatchesExpectedIdentity(0,20,10,20) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.MatchesExpectedIdentity(10,0,10,20) &&
+        !MotionDesk.Widgets.TaskbarWindowPreview.MatchesExpectedIdentity(0,0,0,20),
+        "G03 G09 U110 partial expected identity never bypasses preview check");
+    Check(MotionDesk.Widgets.DeskFlipOverlay.TitleForDisplay("fixture-private",true,true) == "fixture-private" &&
+        !MotionDesk.Widgets.DeskFlipOverlay.TitleForDisplay("fixture-private",false,true).Contains("fixture-private") &&
+        !MotionDesk.Widgets.DeskFlipOverlay.TitleForDisplay("fixture-private",true,false).Contains("fixture-private"),
+        "G03 G06 U110 stale or hidden window title is not rendered");
     Check(AutomationService.MayRun(true,true,true,false,false) &&
         !AutomationService.MayRun(false,true,true,false,false) &&
         !AutomationService.MayRun(true,false,true,false,false) &&

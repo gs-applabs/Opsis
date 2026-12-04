@@ -265,6 +265,11 @@ public sealed class DeskFlipOverlay : Form
     internal static bool MayRetainSnapshot(bool motionEnabled, bool sameWindow, bool captureAllowed) =>
         motionEnabled && sameWindow && captureAllowed;
 
+    internal static string TitleForDisplay(string title, bool sameWindow, bool visible) =>
+        sameWindow && visible ? title : "Window unavailable / Μη διαθέσιμο παράθυρο";
+
+    private static string CurrentTitle(Entry entry) => TitleForDisplay(entry.Title, MatchesWindow(entry), IsWindowVisible(entry.Handle));
+
     private void DiscardIneligibleSnapshots()
     {
         bool motionEnabled = Opsis.UI.OpsisMotion.Enabled;
@@ -345,7 +350,7 @@ public sealed class DeskFlipOverlay : Form
             graphics.DrawImage(image, new Rectangle(box.X + (box.Width - w) / 2, box.Y + 4, w, h));
         }
         var label = _style == "Compact list" ? box : new Rectangle(box.X, box.Bottom - labelHeight, box.Width, labelHeight);
-        TextRenderer.DrawText(graphics, entry.Title, SystemFonts.MessageBoxFont, label, hc ? (active ? SystemColors.HighlightText : SystemColors.WindowText) : Color.White,
+        TextRenderer.DrawText(graphics, CurrentTitle(entry), SystemFonts.MessageBoxFont, label, hc ? (active ? SystemColors.HighlightText : SystemColors.WindowText) : Color.White,
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
     }
 
@@ -377,7 +382,7 @@ public sealed class DeskFlipOverlay : Form
         {
             var left = (int)p[0].X + 14;
             var top = (int)p[0].Y + 14;
-            TextRenderer.DrawText(graphics, entry.Title, SystemFonts.MessageBoxFont,
+            TextRenderer.DrawText(graphics, CurrentTitle(entry), SystemFonts.MessageBoxFont,
                 new Rectangle(left, top, Math.Max(16, (int)p[1].X - left - 20), 32),
                 Color.White, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }

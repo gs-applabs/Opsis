@@ -59,7 +59,8 @@ public sealed class AutomationService : IDisposable
     public static AutomationService Instance => _instance ??= new AutomationService();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 10000 };
     private static bool _hostReady;
-    private bool _disposed;
+    private bool _disposed, _evaluating, _configurationValid;
+    private const int MaxRulesBytes = 1024 * 1024;
     private readonly HashSet<AutomationRule> _wasRunning = new();
     private readonly string _path = Path.Combine(AppPaths.AppDataFolder, "automation.json");
     public event EventHandler<string>? StatusChanged;
@@ -68,11 +69,12 @@ public sealed class AutomationService : IDisposable
     private AutomationService() { Load(); _timer.Tick += (_, _) => Evaluate(); }
 
     internal static bool HasTrigger(AutomationRule rule) => rule.Enabled &&
-        !string.IsNullOrWhiteSpace(rule.Profile) &&
+        rule.PowerCondition is ("Any" or "Battery" or "AC") && rule.BatteryBelowPercent is >= 0 and <= 100 &&
+        rule.TriggerProcess != null && !string.IsNullOrWhiteSpace(rule.Profile) &&
         (!string.IsNullOrWhiteSpace(rule.TriggerProcess) || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
-    internal static bool HasEnabledRules => _instance?.Rules.Any(HasTrigger) == true;
+    internal static bool HasEnabledRules => _instance is { _configurationValid: true } service && service.Rules.Any(HasTrigger);
     internal static void StartForHost()
     {
         _hostReady = true;
@@ -91,7 +93,7 @@ public sealed class AutomationService : IDisposable
     }
     internal static void SuspendIfCreated() => _instance?._timer.Stop();
     internal static void StopForHost() { _hostReady = false; _instance?.Dispose(); _instance = null; }
-    private bool Admission => !_disposed && MayRun(_hostReady, Rules.Any(HasTrigger),
+    private bool Admission => !_disposed && _configurationValid && MayRun(_hostReady, Rules.Any(HasTrigger),
         RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ScheduledAutomations),
         WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold);
     private void Reconcile()
@@ -100,32 +102,78 @@ public sealed class AutomationService : IDisposable
         _wasRunning.RemoveWhere(rule => !Rules.Contains(rule) || !HasTrigger(rule));
         if (Admission) _timer.Start(); else _timer.Stop();
     }
+    // Bounded reader for the existing legacy profile-rules schema.
+    internal static List<AutomationRule> ParseRules(byte[] bytes)
+    {
+        if (bytes.Length is <= 0 or > MaxRulesBytes) throw new InvalidDataException("Profile rules exceed quota.");
+        // Accept an existing UTF-8 BOM, as File.ReadAllText did.
+        ReadOnlyMemory<byte> json = bytes;
+        if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf)
+            json = json.Slice(3);
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() > MaximumRules)
+            throw new InvalidDataException("Invalid profile rules.");
+        foreach (var item in doc.RootElement.EnumerateArray())
+            PluginCapabilityManifest.RequireUniqueFields(item);
+        var next = doc.RootElement.Deserialize<List<AutomationRule>>() ?? throw new InvalidDataException("Invalid profile rules.");
+        ValidateSavedRules(next);
+        return next;
+    }
+
+    private static void ValidateSavedRules(List<AutomationRule> rules)
+    {
+        if (rules.Count > MaximumRules || rules.Any(rule => rule == null))
+            throw new InvalidDataException("Invalid profile rule.");
+        // Disabled drafts retain their legacy incomplete values. Enabled rules
+        // must never interpret malformed power fields as an unrestricted trigger.
+        foreach (var rule in rules.Where(r => r.Enabled))
+            if (!HasTrigger(rule))
+                throw new InvalidDataException("Invalid enabled profile rule.");
+    }
+
+    private static byte[] ReadRulesBytes(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > MaxRulesBytes) throw new InvalidDataException("Profile rules exceed quota.");
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new InvalidDataException("Profile rules changed during read.");
+        return bytes;
+    }
+
     public void Load()
     {
         List<AutomationRule> next;
         try
         {
-            if (File.Exists(_path))
-            {
-                if (new FileInfo(_path).Length > 1024 * 1024) throw new InvalidDataException("Profile rules exceed quota.");
-                next = JsonSerializer.Deserialize<List<AutomationRule>>(File.ReadAllText(_path)) ?? new();
-                if (next.Count > MaximumRules || next.Any(rule => rule == null)) throw new InvalidDataException("Invalid profile rule.");
-            }
-            else next = new();
+            next = File.Exists(_path) ? ParseRules(ReadRulesBytes(_path)) : new();
         }
-        catch (Exception ex) { RotatingLogger.Write("Profile rules load: " + ex.GetType().Name); return; }
+        catch (Exception ex)
+        {
+            // Keep the last editable in-memory rules and disk bytes, but suspend
+            // execution until a valid load or explicit successful save.
+            _configurationValid = false;
+            _timer.Stop();
+            RotatingLogger.Write("Profile rules load: " + ex.GetType().Name);
+            return;
+        }
         if (next.Count == 0) next.Add(new AutomationRule { Name = "Gaming Mode", TriggerProcess = "steamwebhelper", Profile = "Gaming", Enabled = false });
-        // Replace rather than append on repeated Load; preserve the on-disk schema.
         Rules.Clear(); Rules.AddRange(next);
+        _configurationValid = true;
         Reconcile();
     }
+
     public void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        if (Rules.Count > MaximumRules) throw new InvalidDataException("Automation rule quota reached.");
+        ValidateSavedRules(Rules);
         var json = JsonSerializer.Serialize(Rules, new JsonSerializerOptions { WriteIndented = true });
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > 1024 * 1024) throw new InvalidDataException("Automation rules exceed quota.");
-        if (!File.Exists(_path) || File.ReadAllText(_path) != json) AtomicFile.WriteAllText(_path, json);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        if (bytes.Length > MaxRulesBytes) throw new InvalidDataException("Automation rules exceed quota.");
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        // Do not read an unbounded old file or overwrite it implicitly on load.
+        if (!File.Exists(_path) || !ReadRulesBytes(_path).AsSpan().SequenceEqual(bytes))
+            AtomicFile.WriteAllText(_path, json);
+        _configurationValid = true;
         Reconcile();
     }
 
@@ -134,7 +182,15 @@ public sealed class AutomationService : IDisposable
     // τα widgets/containers (flicker) και έσβηνε τις χειροκίνητες αλλαγές του χρήστη.
     private void Evaluate()
     {
+        if (_evaluating) return;
         if (!Admission) { _timer.Stop(); return; }
+        _evaluating = true;
+        try { EvaluateCore(); }
+        finally { _evaluating = false; }
+    }
+
+    private void EvaluateCore()
+    {
         _wasRunning.RemoveWhere(rule => !Rules.Contains(rule) || !HasTrigger(rule));
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
         AutomationRule? winner = null;
@@ -144,7 +200,8 @@ public sealed class AutomationService : IDisposable
             {
                 "Battery" => power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline,
                 "AC" => power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online,
-                _ => true
+                "Any" => true,
+                _ => false
             };
             if (r.BatteryBelowPercent > 0)
                 powerMatches &= power.BatteryLifePercent is >= 0 and <= 1 &&

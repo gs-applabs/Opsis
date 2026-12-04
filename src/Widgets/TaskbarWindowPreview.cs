@@ -25,6 +25,9 @@ internal sealed class TaskbarWindowPreview : Form
 
     internal static bool MatchesIdentity(uint pid, uint thread, uint actualPid, uint actualThread) =>
         pid != 0 && thread != 0 && pid == actualPid && thread == actualThread;
+    internal static bool MatchesExpectedIdentity(uint expectedPid, uint expectedThread, uint actualPid, uint actualThread) =>
+        expectedPid == 0 && expectedThread == 0 ? actualPid != 0 && actualThread != 0 :
+            MatchesIdentity(expectedPid, expectedThread, actualPid, actualThread);
     internal static (uint Pid, uint Thread) Identity(IntPtr source)
     {
         uint thread = GetWindowThreadProcessId(source, out uint pid);
@@ -70,16 +73,20 @@ internal sealed class TaskbarWindowPreview : Form
         if (source == IntPtr.Zero || !IsWindow(source) || style is not ("Compact" or "Large") ||
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
         var identity=Identity(source);
-        if (!MatchesIdentity(identity.Pid,identity.Thread,identity.Pid,identity.Thread) ||
-            expectedPid!=0 && !MatchesIdentity(expectedPid,expectedThread,identity.Pid,identity.Thread)) return;
+        if (!MatchesExpectedIdentity(expectedPid,expectedThread,identity.Pid,identity.Thread)) return;
         if (!MayShowSource(source, true)) return;
         if (hover && _current != null) return; // never replace an explicit preview
         CloseCurrent();
         var window = _current = new TaskbarWindowPreview(source, title, style,anchor,hover,identity.Pid,identity.Thread);
-        var work = Screen.FromRectangle(anchor).WorkingArea;
-        OpsisVolumeFlyout.CloseCurrent();
-        window.Location = PopupPlacement.NearBar(anchor, work, window.Size);
-        window.Show();
+        try
+        {
+            var work = Screen.FromRectangle(anchor).WorkingArea;
+            OpsisVolumeFlyout.CloseCurrent();
+            window.Location = PopupPlacement.NearBar(anchor, work, window.Size);
+            if (!window.SourceStillAdmitted) { window.Dispose(); return; }
+            window.Show();
+        }
+        catch { window.Dispose(); throw; }
     }
 
     private TaskbarWindowPreview(IntPtr source, string title, string style,Rectangle anchor,bool hover,uint pid,uint thread)
@@ -134,13 +141,14 @@ internal sealed class TaskbarWindowPreview : Form
 
     private void Attach()
     {
-        if (!SourceStillAdmitted || DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
+        if (!SourceStillAdmitted) { Close(); return; }
+        if (DwmRegisterThumbnail(Handle, _source, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; _status.Text = "Live thumbnail unavailable"; return; }
         UpdateThumbnail();
     }
     private void UpdateThumbnail()
     {
         if (_thumbnail == IntPtr.Zero) return;
-        if (!SourceStillAdmitted) { Release(); _status.Text = "Live thumbnail unavailable"; return; }
+        if (!SourceStillAdmitted) { Release(); Close(); return; }
         if (DwmQueryThumbnailSourceSize(_thumbnail, out var size) != 0 || size.Width <= 0 || size.Height <= 0)
         { Release(); _status.Text = "Live thumbnail unavailable"; return; }
         var available = new Rectangle(8, 36, Math.Max(1, ClientSize.Width - 16), Math.Max(1, ClientSize.Height - 76));
