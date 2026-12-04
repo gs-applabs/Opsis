@@ -258,6 +258,12 @@ public sealed class DeskFlipOverlay : Form
     {
         if (!DeskFlipEngine.CanOpen()) { RevokeAndClose(); return; }
         if (_entries.Count == 0 || AvailableCount == 0) { RevokeAndClose(); return; }
+        // A disappearing selection must never leave the visible highlight
+        // pointing at an unavailable target in the ordinary fallback overlay.
+        // Alt release still refuses stale activation rather than switching
+        // to an unexpected window.
+        if (!_altSession && !IsAvailable(_entries[_selection]))
+            SelectIndex(_selection);
         if (_altSession)
         {
             bool foreground = GetForegroundWindow() == Handle;
@@ -603,6 +609,8 @@ public static class DeskFlipEngine
     private static Control? _altOwner;
     public static bool AltTabEnabled => _altKeys != null;
     internal static string LastAltTabAttempt { get; private set; } = "not-attempted";
+    internal static bool IsAltTabConflict(string attempt) =>
+        attempt is "forward-win32-1409" or "reverse-win32-1409";
     private const string ModuleId = "desktop.window-switcher";
     public static bool IsValidStyle(string style) => style is "Flip 3D" or "Thumbnail grid" or "Compact list";
     public static string Style

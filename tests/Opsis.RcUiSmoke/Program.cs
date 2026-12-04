@@ -10,6 +10,10 @@ using MotionDesk.UI;
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -88,6 +92,10 @@ internal static class Program
                         "G06 U115 owner disposal releases native registrations");
                 }
             }
+            Verify(MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("forward-win32-1409") &&
+                MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("reverse-win32-1409") &&
+                !MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("session-policy"),
+                "G06 U118 already-registered diagnostic distinguished from policy denial");
             // Use only owned fixture windows; no user input, no private desktop capture.
             using (var firstFlip = new Form { Text = "DeskFlip U116 first", StartPosition = FormStartPosition.Manual, Location = new Point(40,40), Size = new Size(240,160) })
             using (var secondFlip = new Form { Text = "DeskFlip U116 second", StartPosition = FormStartPosition.Manual, Location = new Point(310,40), Size = new Size(240,160) })
@@ -95,12 +103,32 @@ internal static class Program
                 firstFlip.Show(); secondFlip.Show(); Application.DoEvents();
                 var handles = new[] { firstFlip.Handle, secondFlip.Handle };
                 Verify(handles.All(MotionDesk.Widgets.DeskFlipOverlay.IsEligibleWindow), "G06 U116 actual fixture windows eligible");
+                // WDA_MONITOR on a window owned by this test process only.
+                if (SetWindowDisplayAffinity(handles[0], 1))
+                {
+                    try
+                    {
+                        Verify(!MotionDesk.Widgets.DeskFlipOverlay.AllowsWindowSnapshot(handles[0]),
+                            "G06 U118 actual protected fixture refuses thumbnail admission");
+                    }
+                    finally
+                    {
+                        Verify(SetWindowDisplayAffinity(handles[0], 0), "G06 U118 fixture affinity restored");
+                    }
+                }
+                else Console.WriteLine("SKIP G06 U118 native affinity unsupported: " +
+                    System.Runtime.InteropServices.Marshal.GetLastWin32Error());
                 if (MotionDesk.Widgets.DeskFlipEngine.CanOpen())
                 {
                     foreach (var flipStyle in new[] { "Flip 3D", "Thumbnail grid", "Compact list" })
                     {
                         using var overlay = new MotionDesk.Widgets.DeskFlipOverlay(flipStyle, fixtureWindows:handles);
                         Verify(overlay.AvailableCount==2, "G06 U116 real candidate identities: "+flipStyle);
+                        int beforeReverse = overlay.SelectedIndex;
+                        overlay.MoveSelection(-1);
+                        Verify(overlay.SelectedIndex != beforeReverse, "G06 U118 reverse cycles real candidates: "+flipStyle);
+                        overlay.MoveSelection(1);
+                        Verify(overlay.SelectedIndex == beforeReverse, "G06 U118 forward restores original selection: "+flipStyle);
                         using var rendered = new Bitmap(640,480);
                         overlay.Size = rendered.Size;
                         overlay.DrawToBitmap(rendered, new Rectangle(Point.Empty,rendered.Size));
