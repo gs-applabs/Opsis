@@ -1,0 +1,59 @@
+name: Isolated OPSIS Command Palette UI
+
+on:
+  push:
+    branches: [ci/dormant-opsis-palette-windows]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: PR 58 Command Palette on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    env:
+      CANDIDATE_SHA: cc87a1641a8f1e3f63b96870fc0c9563e771fd23
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Confirm exact source commit
+        run: |
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:CANDIDATE_SHA) {
+            throw "Unexpected source revision: $actual"
+          }
+          Write-Host "Candidate SHA: $actual"
+      - name: Run existing Windows RC UI smoke and check Command Palette assertions
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -p:OpsisAppVersion=3.0.0.3600 -- evidence/ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content -Raw -LiteralPath 'evidence/ui/ui-smoke-report.json' | ConvertFrom-Json
+          if (!$report.passed) { throw 'RC UI smoke did not pass.' }
+          $expected = @(
+            'command palette executes the selected command when captions match',
+            'command palette uses the selected row identity for navigation and history'
+          )
+          foreach ($check in $expected) {
+            if (!($report.checks | Where-Object { $_.check -eq $check -and $_.passed })) {
+              throw "Expected check missing: $check"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palette-ui-report-${{ matrix.os }}
+          path: evidence/ui/ui-smoke-report.json
+          if-no-files-found: warn
