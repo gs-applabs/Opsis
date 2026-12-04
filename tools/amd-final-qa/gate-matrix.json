@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "version": "3.0.0.3600",
+  "preparedAgainst": "4d2d52472c49ca11a20524b4244e5daaf4c23f48",
+  "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance.",
+  "cases": [
+    {
+      "id": "G01-01",
+      "group": "G01",
+      "mode": "PHYSICAL",
+      "description": "Icon refresh, static cursor, animated ANI, role selection and original appearance restored; use test profile only; no change if restoration unavailable."
+    },
+    {
+      "id": "G01-02",
+      "group": "G01",
+      "mode": "VM_ONLY",
+      "description": "All 17 roles, native refresh/readback, failure and rollback; original shell values restored."
+    },
+    {
+      "id": "G02-01",
+      "group": "G02",
+      "mode": "HOLD",
+      "description": "Final shared UI: duplicate command captions, all secondary dialogs, 14 locales, 100/150/200 DPI, keyboard/accessibility; RC UI smoke and actual physical observations."
+    },
+    {
+      "id": "G03-01",
+      "group": "G03",
+      "mode": "PHYSICAL",
+      "description": "Use synthetic Notepad data only: protected window exclusion, presentation mode, focus loss, stale identity, preview close, no private screenshot or text."
+    },
+    {
+      "id": "G03-02",
+      "group": "G03",
+      "mode": "PHYSICAL",
+      "description": "Quick Look: local text/image, large input refusal, one window, no preview in presentation; no network paths or private files."
+    },
+    {
+      "id": "G04-01",
+      "group": "G04",
+      "mode": "VM_ONLY",
+      "description": "Self/family update: altered URL, duplicate metadata, declared size, ADS, corrupt hash, cancellation, unsigned/invalid publisher, explicit confirmation; no live installer on physical PC."
+    },
+    {
+      "id": "G04-02",
+      "group": "G04",
+      "mode": "VM_ONLY",
+      "description": "Authenticode publisher chain, timestamp, release hashes and trust status using actual release candidate; unsigned remains NOT_TESTED for signed delivery."
+    },
+    {
+      "id": "G05-01",
+      "group": "G05",
+      "mode": "PHYSICAL",
+      "description": "Measure idle and active known candidate CPU/RAM/handles and AMD driver; compare same workload/build with baseline, record time and workload; no fabricated GPU result."
+    },
+    {
+      "id": "G05-02",
+      "group": "G05",
+      "mode": "PHYSICAL",
+      "description": "Repeat container open/close, taskbar/dock, Explorer navigation and DeskFlip 50 toggles; sample before/after; verify no retained visible windows."
+    },
+    {
+      "id": "G05-03",
+      "group": "G05",
+      "mode": "VM_ONLY",
+      "description": "Resource comparison workflow and 1h stress; 24h only separately approved; retain logs and exact version."
+    },
+    {
+      "id": "G06-01",
+      "group": "G06",
+      "mode": "PHYSICAL",
+      "description": "Ctrl+Alt+F, Ctrl+Alt+Shift+J, three styles, keyboard/mouse navigation, target selection/cancel; Ctrl+Alt+Shift+F still Containers."
+    },
+    {
+      "id": "G06-02",
+      "group": "G06",
+      "mode": "PHYSICAL",
+      "description": "Native Alt/Win pair registration or safe refusal; reverse-only Win+Shift+Tab; record actual chord outcome, not registration alone."
+    },
+    {
+      "id": "G06-03",
+      "group": "G06",
+      "mode": "PHYSICAL",
+      "description": "Explicit experimental remap: Alt release, Win Enter, Escape; ordinary typing, AltGr, other Win chords, no unexpected Start; restore pairs independently and on exit."
+    },
+    {
+      "id": "G06-04",
+      "group": "G06",
+      "mode": "PHYSICAL",
+      "description": "Multi-monitor, protected windows, presentation, reduced motion/high contrast, stale target, normal Windows shortcuts after restore. See existing full 17-check recorder."
+    },
+    {
+      "id": "G07-01",
+      "group": "G07",
+      "mode": "PHYSICAL",
+      "description": "Candidate startup full/custom/containers-only, three suspend/restore cycles, saved settings preserved; no duplicated optional owners; exit returns to baseline."
+    },
+    {
+      "id": "G07-02",
+      "group": "G07",
+      "mode": "VM_ONLY",
+      "description": "Published startup VM fixtures, retry failed owners, repeated exact startup/exit 20 cycles, no crash-counter corruption."
+    },
+    {
+      "id": "G08-01",
+      "group": "G08",
+      "mode": "PHYSICAL",
+      "description": "Isolated synthetic folders only: create, rename, arrange, collapse, group, sort, portal, layout snapshot, restore, peek; verify order and layout after restart."
+    },
+    {
+      "id": "G08-02",
+      "group": "G08",
+      "mode": "VM_ONLY",
+      "description": "Native recovery gate: 100 edit/readbacks, locked-file recovery, legacy import, migration conflict, dnd, z-order, shell restart and safe deletion; snapshot first."
+    },
+    {
+      "id": "G09-01",
+      "group": "G09",
+      "mode": "PHYSICAL",
+      "description": "Companion Start pin/search, taskbar and DeskStrip all edges, preview/activation, tray, calendar, Explorer named sessions; check actual actions with synthetic folders."
+    },
+    {
+      "id": "G09-02",
+      "group": "G09",
+      "mode": "PHYSICAL",
+      "description": "Dock/undock or second monitor, negative coordinates, DPI, unavailable monitor, window rule identity and geometry, restore; mark NOT_TESTED if hardware unavailable."
+    },
+    {
+      "id": "G10-01",
+      "group": "G10",
+      "mode": "PHYSICAL",
+      "description": "Data-only Rainmeter import on test profile: String, Bar, Histogram, Shape, HEX/RGBA, valid legacy variables; reject active commands; no remote skins."
+    },
+    {
+      "id": "G10-02",
+      "group": "G10",
+      "mode": "VM_ONLY",
+      "description": "Native layout roundtrip, malformed INI, duplicate sections, traversal/alias/reparse, oversized source; ExperienceSmoke."
+    },
+    {
+      "id": "G11-01",
+      "group": "G11",
+      "mode": "VM_ONLY",
+      "description": "SDK2 contract/version range/dependency DAG, cycle refusal, worker recovery, provider feed/schema, bidirectional installed development providers; no API secrets."
+    },
+    {
+      "id": "G11-02",
+      "group": "G11",
+      "mode": "HOLD",
+      "description": "Exact new Opsis.UI DLL identity and compatible consumers when package gate completes; version, MVID, hash, load context."
+    },
+    {
+      "id": "G12-01",
+      "group": "G12",
+      "mode": "PHYSICAL",
+      "description": "Independent automation: create benign test profile, dotted process trigger, power condition, one rising-edge action, stop/restart, explicit disable and restore; no audio/OS changes."
+    },
+    {
+      "id": "G12-02",
+      "group": "G12",
+      "mode": "VM_ONLY",
+      "description": "Invalid/failed rule save, unavailable process enumeration, malformed profile, scheduler failure/reentry, exact profile admission; verify no unintended action."
+    },
+    {
+      "id": "G12-03",
+      "group": "G12",
+      "mode": "HOLD",
+      "description": "Media Suite 3.0.0 cross-app controls, actual endpoint routing and EQ confirmation; do not install APO or change live endpoints on primary PC."
+    },
+    {
+      "id": "G13-01",
+      "group": "G13",
+      "mode": "HOLD",
+      "description": "Shared themes, dialogs, responsive layout, contrast, all DPI and locales after Opsis.UI candidate certification."
+    },
+    {
+      "id": "G14-01",
+      "group": "G14",
+      "mode": "VM_ONLY",
+      "description": "Atomic crash harness, backup/restore, readback, rollback hash/size/metadata, wrong digest, original-user standard token; no destructive test on primary PC."
+    },
+    {
+      "id": "G14-02",
+      "group": "G14",
+      "mode": "PHYSICAL",
+      "description": "Read-only recovery hub review and verify backup availability using test data; do not apply recovery to actual user profile."
+    },
+    {
+      "id": "G15-01",
+      "group": "G15",
+      "mode": "PHYSICAL",
+      "description": "Screensaver configure, embedded preview and normal fullscreen exit, restore previous visual state; avoid real lock-screen/UAC changes."
+    },
+    {
+      "id": "G15-02",
+      "group": "G15",
+      "mode": "VM_ONLY",
+      "description": "Lockscreen policy, elevation refusal/consent, system settings backup/readback/restore; only disposable VM."
+    },
+    {
+      "id": "G16-01",
+      "group": "G16",
+      "mode": "PHYSICAL",
+      "description": "Explorer native view reading, named sessions and explicitly reversible supported view operations on synthetic folders; do not claim native replacement from companion features."
+    },
+    {
+      "id": "G16-02",
+      "group": "G16",
+      "mode": "VM_ONLY",
+      "description": "Native Start/Explorer/taskbar shell transactions, conflict rollback, auto-hide, missing values, lock screen and unsupported native styling; VM only."
+    },
+    {
+      "id": "G17-01",
+      "group": "G17",
+      "mode": "PHYSICAL",
+      "description": "Local data-only Gallery non-wallpaper entries, duplicate identity, widget/layout/theme preview without applying OS settings, disabled automation import; isolated test profile."
+    },
+    {
+      "id": "G17-02",
+      "group": "G17",
+      "mode": "HOLD",
+      "description": "Wallpaper catalog, online source and approved package integration after hold; provenance and duplicates."
+    },
+    {
+      "id": "G18-01",
+      "group": "G18",
+      "mode": "VM_ONLY",
+      "description": "Plugin SDK2 worker, IPC admission, timeouts, permission denial, quarantine, dependency resolution, restart; no untrusted plugins on host."
+    },
+    {
+      "id": "G18-02",
+      "group": "G18",
+      "mode": "HOLD",
+      "description": "Actual Crawler/Chronikologio and other compatible sibling builds plus exact shared UI load diagnostic."
+    },
+    {
+      "id": "G19-01",
+      "group": "G19",
+      "mode": "HOLD",
+      "description": "AMD real WebView2 HDR/SDR, multi-monitor weather, Athens actual UHD originals, geography, occlusion, display quality; no fabricated 4K."
+    },
+    {
+      "id": "G20-01",
+      "group": "G20",
+      "mode": "HOLD",
+      "description": "Approved static original hashes, deduplicated IDs, native gallery and add-on inventory, legal provenance and exact UHD."
+    },
+    {
+      "id": "G21-01",
+      "group": "G21",
+      "mode": "HOLD",
+      "description": "Approved original video/intro hashes, VP9 WebM playback, seamless loops, AMD decoding, correct audio/visual and fallback; new production technology separately certified."
+    },
+    {
+      "id": "G22-01",
+      "group": "G22",
+      "mode": "PHYSICAL",
+      "description": "Exact binary identity, AMD preflight, actual headless selftest report, short resource samples, physical observation evidence; no blanket PASS."
+    },
+    {
+      "id": "G22-02",
+      "group": "G22",
+      "mode": "VM_ONLY",
+      "description": "Full RC audit Windows 2022/2025, mixed DPI, 20 startup/exits, 50 toggles, 100 native edits, 1h stress, installer+plugin matrix."
+    },
+    {
+      "id": "G22-03",
+      "group": "G22",
+      "mode": "HOLD",
+      "description": "Final full integration after all held work completed; independent mandatory gates and exact SHA evidence."
+    },
+    {
+      "id": "G23-01",
+      "group": "G23",
+      "mode": "VM_ONLY",
+      "description": "Verified original-user legacy backup, migration/upgrade from supported 2.4.6+, clean install, interrupted upgrade rollback, uninstall, reject downgrade; never production on primary PC."
+    },
+    {
+      "id": "G23-02",
+      "group": "G23",
+      "mode": "HOLD",
+      "description": "Final signed/published installer, add-on 1.4.6 approved sources and exact final package, documentation and release authorization. No production release during hold."
+    }
+  ]
+}
