@@ -140,6 +140,37 @@ internal static class Program
                 MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("reverse-win32-1409") &&
                 !MotionDesk.Widgets.DeskFlipEngine.IsAltTabConflict("session-policy"),
                 "G06 U118 already-registered diagnostic distinguished from policy denial");
+            // Test only chord classification and installation/teardown, not real input.
+            Verify(MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(true,false,false,false,true,true)==1 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(true,false,false,true,true,true)==-1 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(false,true,false,false,true,true)==2 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(false,true,false,true,true,true)==-2,
+                "G06 U124 four reserved chord classifications");
+            Verify(MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(true,false,true,false,true,true)==0 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(true,true,false,false,true,true)==0 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(false,true,false,false,true,false)==0 &&
+                MotionDesk.Widgets.DeskFlipReservedShortcuts.Classify(false,false,false,false,true,true)==0,
+                "G06 U124 unrelated and disabled chords pass through");
+            using (var reservedOwner = new Form())
+            {
+                _ = reservedOwner.Handle;
+                bool altRemap = false, winRemap = false;
+                try
+                {
+                    altRemap = MotionDesk.Widgets.DeskFlipEngine.TryEnableReservedTab(reservedOwner, false);
+                    winRemap = MotionDesk.Widgets.DeskFlipEngine.TryEnableReservedTab(reservedOwner, true);
+                    Verify(altRemap == MotionDesk.Widgets.DeskFlipEngine.ReservedAltEnabled &&
+                        winRemap == MotionDesk.Widgets.DeskFlipEngine.ReservedWinEnabled,
+                        "G06 U124 optional remap admission: Alt="+altRemap+" Win="+winRemap);
+                    MotionDesk.Widgets.DeskFlipEngine.DisableAltTab();
+                    Verify(!MotionDesk.Widgets.DeskFlipEngine.ReservedAltEnabled &&
+                        MotionDesk.Widgets.DeskFlipEngine.ReservedWinEnabled == winRemap,
+                        "G06 U124 independent remap restore");
+                }
+                finally { MotionDesk.Widgets.DeskFlipEngine.RestoreWindowsShortcuts(); }
+                Verify(!MotionDesk.Widgets.DeskFlipEngine.AltTabEnabled && !MotionDesk.Widgets.DeskFlipEngine.WinTabEnabled,
+                    "G06 U124 remap restored; physical input not tested");
+            }
             // Check the alternate chord with the existing native owner, no synthetic input.
             Verify(MotionDesk.Widgets.DeskFlipEngine.ReverseShortcutKey != Keys.F,
                 "G06 U119 reverse chord preserves Native Containers focus chord");

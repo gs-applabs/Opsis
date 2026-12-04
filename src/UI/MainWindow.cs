@@ -3503,6 +3503,15 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         bool enabled = DeskFlipEngine.TryEnableWinTab(this, reverseOnly: true);
                         MessageBox.Show(this, (enabled ? StudioText("Win+Shift+Tab registered; Win+Tab unchanged. Enter selects, Esc cancels.", "Το Win+Shift+Tab καταχωρίστηκε· το Win+Tab παραμένει αμετάβλητο. Enter για επιλογή, Esc για ακύρωση.") : StudioText("Reverse-only registration not enabled.", "Η αντίστροφη συντόμευση δεν ενεργοποιήθηκε.")) + Environment.NewLine + DeskFlipEngine.LastWinTabAttempt + Environment.NewLine + DeskFlipEngine.LastWinPairDetail, "DeskFlip");
                     }));
+                foreach (bool winReserved in new[] { false, true })
+                {
+                    AddButtonGrid(flipCard, (winReserved ? StudioText("Experimental reserved Win+Tab", "Πειραματικό δεσμευμένο Win+Tab") : StudioText("Experimental reserved Alt+Tab", "Πειραματικό δεσμευμένο Alt+Tab"), (_, _) =>
+                    {
+                        if (MessageBox.Show(this, StudioText("Session-only remapping of the selected Tab chords using a Windows keyboard callback. No typing is recorded. Restore the current mode first. Other keys remain unchanged. Experimental: actual keyboard behaviour is not yet certified. Enable?", "Προσωρινή αντιστοίχιση των επιλεγμένων συντομεύσεων Tab μέσω μηχανισμού πληκτρολογίου Windows. Δεν καταγράφεται πληκτρολόγηση. Επαναφέρετε πρώτα την τρέχουσα λειτουργία. Τα υπόλοιπα πλήκτρα παραμένουν αμετάβλητα. Πειραματική λειτουργία: δεν έχει πιστοποιηθεί με πραγματικό πληκτρολόγιο. Ενεργοποίηση;"), "DeskFlip", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        bool installed = DeskFlipEngine.TryEnableReservedTab(this, winReserved);
+                        MessageBox.Show(this, installed ? StudioText("Optional remap installed for this session; test the chord and restore if necessary.", "Ο προαιρετικός μηχανισμός ενεργοποιήθηκε για τη συνεδρία· δοκιμάστε τη συντόμευση και επαναφέρετε αν χρειάζεται.") : StudioText("Remap unavailable or another mode is active.", "Ο μηχανισμός δεν είναι διαθέσιμος ή υπάρχει άλλη ενεργή λειτουργία."), "DeskFlip");
+                    }));
+                }
                 AddButtonGrid(flipCard,
                     (StudioText("Restore all Windows shortcuts", "Επαναφορά όλων των συντομεύσεων Windows"), (_, _) => DeskFlipEngine.RestoreWindowsShortcuts()),
                     (StudioText("Open Windows Task View", "Άνοιγμα προβολής εργασιών Windows"), (_, _) => VirtualWorkspaces.OpenTaskView()));

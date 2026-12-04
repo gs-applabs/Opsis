@@ -70,6 +70,9 @@ $flipChecks = [ordered]@{
     'G06-12' = 'Alt and Win pair styles independent; restoring one does not remove the other; restore all and app exit restore Windows'
     'G06-13' = 'Open Windows Task View restores Win pair first and virtual desktops remain available; safe refusal leaves Windows unchanged'
     'G06-14' = 'Explicit Win+Shift+Tab only mode opens DeskFlip reverse while Win+Tab opens native Task View; restore all releases the reverse shortcut'
+    'G06-15' = 'Experimental Alt remap: Alt+Tab and Alt+Shift+Tab navigate and Alt release selects; Esc cancels; other chords and ordinary typing unchanged; restore returns Windows'
+    'G06-16' = 'Experimental Win remap: Win+Tab and Win+Shift+Tab navigate, Enter selects, Esc cancels; no unwanted Start activation; other Win chords unchanged; restore returns Task View'
+    'G06-17' = 'Experimental modes restore on app exit, session policy hold and focus refusal; independent restoration works; no input logging or permanent settings'
 }
 if ($Scope -eq 'UI') { $checks = $uiChecks }
 elseif ($Scope -eq 'DeskFlip') { $checks = $flipChecks }

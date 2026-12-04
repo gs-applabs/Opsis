@@ -274,6 +274,7 @@ public sealed class DeskFlipOverlay : Form
         // Alt release still refuses stale activation rather than switching
         // to an unexpected window.
         if (!_altSession && !RepairSelection()) return;
+        if (_winSession && GetForegroundWindow() != Handle) { RevokeAndClose(); return; }
         if (_altSession)
         {
             bool foreground = GetForegroundWindow() == Handle;
@@ -628,12 +629,15 @@ public static class DeskFlipEngine
     private static Control? _altOwner;
     private static HotkeyManager? _winKeys;
     private static Control? _winOwner;
-    public static bool WinTabEnabled => _winKeys != null;
+    private static DeskFlipReservedShortcuts? _reserved;
+    internal static bool ReservedAltEnabled => _reserved?.AltEnabled == true;
+    internal static bool ReservedWinEnabled => _reserved?.WinEnabled == true;
+    public static bool WinTabEnabled => _winKeys != null || ReservedWinEnabled;
     internal static bool WinTabReverseOnly { get; private set; }
     internal static string LastWinTabAttempt { get; private set; } = "not-attempted";
     internal static string LastAltPairDetail { get; private set; } = "not-attempted";
     internal static string LastWinPairDetail { get; private set; } = "not-attempted";
-    public static bool AltTabEnabled => _altKeys != null;
+    public static bool AltTabEnabled => _altKeys != null || ReservedAltEnabled;
     internal static string LastAltTabAttempt { get; private set; } = "not-attempted";
     internal static bool IsAltTabConflict(string attempt) =>
         attempt is "forward-win32-1409" or "reverse-win32-1409";
@@ -686,13 +690,14 @@ public static class DeskFlipEngine
     internal static void CloseOverlay() => _overlay?.Close();
 
     // Session-only opt-in. If either native registration fails, release both.
-    // Never install a keyboard hook or modify Windows shell configuration.
+    // This native registration path never installs a hook or modifies Windows shell configuration.
     internal static bool TryEnableAltTab(Control owner)
     {
         if (!AltTabEnabled) LastAltPairDetail = "not-attempted";
         if (!CanOpen()) { LastAltTabAttempt = "session-policy"; return false; }
         if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
         { LastAltTabAttempt = "invalid-owner"; return false; }
+        if (ReservedAltEnabled) { LastAltTabAttempt = "restore-before-changing-mode"; return false; }
         if (AltTabEnabled)
         {
             bool sameOwner = ReferenceEquals(owner, _altOwner);
@@ -745,6 +750,8 @@ public static class DeskFlipEngine
     internal static void DisableAltTab()
     {
         var keys = _altKeys; _altKeys = null;
+        if (_reserved != null) _reserved.AltEnabled = false;
+        ReleaseReservedIfIdle();
         var owner = _altOwner; _altOwner = null;
         if (owner != null)
         {
@@ -759,6 +766,7 @@ public static class DeskFlipEngine
 
     internal static bool TryEnableWinTab(Control owner, bool reverseOnly = false)
     {
+        if (ReservedWinEnabled) { LastWinTabAttempt = "restore-before-changing-mode"; return false; }
         if (WinTabEnabled)
         {
             bool same = ReferenceEquals(owner, _winOwner) && reverseOnly == WinTabReverseOnly;
@@ -814,6 +822,8 @@ public static class DeskFlipEngine
     internal static void DisableWinTab()
     {
         var keys = _winKeys; _winKeys = null; WinTabReverseOnly = false;
+        if (_reserved != null) _reserved.WinEnabled = false;
+        ReleaseReservedIfIdle();
         var owner = _winOwner; _winOwner = null;
         if (owner != null)
         {
@@ -824,6 +834,57 @@ public static class DeskFlipEngine
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnWinDisplayChanged;
         keys?.Dispose();
         if (_overlay is { IsWinSession: true }) CloseOverlay();
+    }
+    internal static bool TryEnableReservedTab(Control owner, bool win)
+    {
+        if (!CanOpen() || owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired) return false;
+        if (win ? WinTabEnabled : AltTabEnabled) return false; // explicit restore first
+        try
+        {
+            _reserved ??= new DeskFlipReservedShortcuts((isWin, direction) =>
+            {
+                if (!CanOpen()) { RestoreWindowsShortcuts(); return; }
+                ShowCore(!isWin, direction, isWin);
+            });
+            if (win)
+            {
+                _winOwner = owner;
+                owner.Disposed += OnWinOwnerDisposed;
+                owner.HandleDestroyed += OnWinOwnerDisposed;
+                AppSettings.SettingsSaved += ReconcileWinTab;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnWinDisplayChanged;
+                _reserved.WinEnabled = true;
+                LastWinTabAttempt = "experimental-remap-installed";
+                LastWinPairDetail = "not-native-registration";
+            }
+            else
+            {
+                _altOwner = owner;
+                owner.Disposed += OnAltOwnerDisposed;
+                owner.HandleDestroyed += OnAltOwnerDisposed;
+                AppSettings.SettingsSaved += ReconcileAltTab;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnAltDisplayChanged;
+                _reserved.AltEnabled = true;
+                LastAltTabAttempt = "experimental-remap-installed";
+                LastAltPairDetail = "not-native-registration";
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            RotatingLogger.Write("DeskFlip optional remap installation failed: " + ex.GetType().Name);
+            if (win) DisableWinTab(); else DisableAltTab();
+            return false;
+        }
+    }
+
+    private static void ReleaseReservedIfIdle()
+    {
+        if (_reserved is { AltEnabled: false, WinEnabled: false } old)
+        {
+            _reserved = null;
+            old.Dispose();
+        }
     }
     internal static void RestoreWindowsShortcuts()
     {
