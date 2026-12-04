@@ -14,6 +14,9 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
     private readonly HookProc _callback;
     private readonly Action<bool, int> _dispatch;
     private IntPtr _hook;
+    // If native unhook unexpectedly fails, keep the pass-through delegate rooted
+    // for the process lifetime and refuse a second installation.
+    private static DeskFlipReservedShortcuts? _failedUnhook;
     private bool _tabConsumed, _queued, _disposed;
     internal bool AltEnabled { get; set; }
     internal bool WinEnabled { get; set; }
@@ -23,6 +26,7 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
     {
         _dispatch = dispatch;
         _callback = Callback;
+        if (_failedUnhook != null) throw new InvalidOperationException("Restart Opsis before retrying the optional remap.");
         try
         {
             CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
@@ -99,7 +103,8 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
         _disposed = true;
         AltEnabled = WinEnabled = false;
         var hook = _hook; _hook = IntPtr.Zero;
-        if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+        if (hook != IntPtr.Zero && !UnhookWindowsHookEx(hook) && Marshal.GetLastWin32Error() != 1404)
+            _failedUnhook = this; // disposed callback passes input through; no second hook
         if (Handle != IntPtr.Zero) DestroyHandle();
         GC.KeepAlive(_callback);
     }
@@ -107,7 +112,7 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
     private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(int type, HookProc callback, IntPtr module, uint threadId);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
