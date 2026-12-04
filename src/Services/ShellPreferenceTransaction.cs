@@ -8,6 +8,8 @@ internal static class ShellPreferenceTransaction
         Func<string, T> read, Action<string, T> write, Action checkWritable)
     {
         var equals = EqualityComparer<T>.Default;
+        // Validate the full plan before changing any registry value.
+        if (changes.Keys.Any(id => !before.ContainsKey(id))) throw new ArgumentException("Missing original shell preference.");
         var attempted = new List<string>();
         try
         {
@@ -22,6 +24,11 @@ internal static class ShellPreferenceTransaction
                 if (!equals.Equals(read(pair.Key), pair.Value))
                     throw new IOException("Shell preference could not be verified: " + pair.Key);
             }
+            // A later native write may have changed an earlier preference.
+            // Detect this before reporting success; rollback preserves external edits.
+            foreach (var id in attempted)
+                if (!equals.Equals(read(id), changes[id]))
+                    throw new IOException("Shell final readback changed: " + id);
         }
         catch (Exception failure)
         {

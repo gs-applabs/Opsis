@@ -512,7 +512,7 @@ namespace MotionDesk.Widgets
         // Ζητήθηκε ρητά "να επιλέγει ο χρήστης 1 ή περισσότερα βίντεο για να αναπαράγονται" —
         // ένα βίντεο μπορεί να είναι ΦΟΡΤΩΜΕΝΟ στη βιβλιοθήκη (VideoPaths) χωρίς να συμμετέχει
         // στην ενεργή αναπαραγωγή/shuffle. Άδειο σύνολο = όλα ενεργά (προεπιλογή/παλιά συμπεριφορά).
-        public HashSet<string> DisabledVideoPaths { get; set; } = new();
+        public HashSet<string> DisabledVideoPaths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public bool Shuffle { get; set; } = false;
         public int CurrentVideoIndex { get; set; } = 0;
         // Shuffle "σακούλα": τα βίντεο που έχουν ήδη παιχτεί στον τρέχοντα κύκλο. Αποθηκεύεται στο JSON
@@ -612,7 +612,10 @@ namespace MotionDesk.Widgets
                     if (loaded != null)
                     {
                         loaded.Mode = NormalizeMode(loaded.Mode);
+                        loaded.Schedule ??= new();
+                        loaded.Schedule.RemoveAll(rule => rule == null);
                         foreach (var rule in loaded.Schedule) rule.Mode = NormalizeMode(rule.Mode);
+                        loaded.NormalizePlaylist();
                         loaded.MigrateLegacyVideoPath();
                         return loaded;
                     }
@@ -637,15 +640,28 @@ namespace MotionDesk.Widgets
             MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(this));
         }
 
+        internal void NormalizePlaylist()
+        {
+            VideoPaths = (VideoPaths ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            DisabledVideoPaths = new HashSet<string>((DisabledVideoPaths ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)), StringComparer.OrdinalIgnoreCase);
+            ShuffleHistory = (ShuffleHistory ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            RepeatPerVideo = Math.Clamp(RepeatPerVideo, 1, 10);
+            RepeatsDone = Math.Clamp(RepeatsDone, 0, RepeatPerVideo - 1);
+        }
+
         private void MigrateLegacyVideoPath()
         {
-            if (!string.IsNullOrEmpty(VideoPath) && !VideoPaths.Contains(VideoPath))
+            if (!string.IsNullOrEmpty(VideoPath) && !VideoPaths.Contains(VideoPath, StringComparer.OrdinalIgnoreCase))
             {
                 VideoPaths.Insert(0, VideoPath);
             }
         }
 
-        internal List<string> PlayableVideos() => VideoPaths.Where(p => File.Exists(p) && !DisabledVideoPaths.Contains(p)).ToList();
+        internal List<string> PlayableVideos()
+        {
+            var disabled = new HashSet<string>(DisabledVideoPaths ?? new(), StringComparer.OrdinalIgnoreCase);
+            return (VideoPaths ?? new()).Where(p => File.Exists(p) && !disabled.Contains(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
 
         public string? CurrentPlaylistFile()
         {
@@ -659,6 +675,7 @@ namespace MotionDesk.Widgets
         public void SetVideoEnabled(string path, bool enabled)
         {
             var current = CurrentPlaylistFile();
+            DisabledVideoPaths = new HashSet<string>(DisabledVideoPaths ?? new(), StringComparer.OrdinalIgnoreCase);
             if (enabled) DisabledVideoPaths.Remove(path);
             else DisabledVideoPaths.Add(path);
             KeepCurrentVideo(current);
@@ -680,6 +697,7 @@ namespace MotionDesk.Widgets
             var playable = PlayableVideos();
             var idx = current == null ? -1 : playable.FindIndex(p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
             CurrentVideoIndex = idx >= 0 ? idx : 0;
+            if (idx < 0) RepeatsDone = 0;
         }
 
         /// <summary>2.6.0: one step BACK in the playlist (the "Previous" button). Keeps the shuffle history consistent and resets the repeat counter.</summary>
@@ -689,7 +707,8 @@ namespace MotionDesk.Widgets
             if (playable.Count == 0) { CurrentVideoIndex = 0; return; }
             RepeatsDone = 0;
             ShuffleHistory.Clear();
-            CurrentVideoIndex = ((CurrentVideoIndex - 1) % playable.Count + playable.Count) % playable.Count;
+            if (CurrentVideoIndex < 0 || CurrentVideoIndex >= playable.Count) CurrentVideoIndex = 0;
+            CurrentVideoIndex = (CurrentVideoIndex + playable.Count - 1) % playable.Count;
         }
 
         public void AdvancePlaylist()
@@ -697,8 +716,10 @@ namespace MotionDesk.Widgets
             var playable = PlayableVideos();
             if (playable.Count == 0) { CurrentVideoIndex = 0; ShuffleHistory.Clear(); RepeatsDone = 0; return; }
 
+            if (CurrentVideoIndex < 0 || CurrentVideoIndex >= playable.Count) { CurrentVideoIndex = 0; RepeatsDone = 0; }
             // "Play each video N times": stay on the same file until the repeat counter is used up
-            if (RepeatPerVideo > 1 && RepeatsDone + 1 < RepeatPerVideo) { RepeatsDone++; return; }
+            int repeat = Math.Clamp(RepeatPerVideo, 1, 10);
+            if (RepeatsDone >= 0 && RepeatsDone < repeat - 1) { RepeatsDone++; return; }
             RepeatsDone = 0;
 
             if (Shuffle && playable.Count > 1)
@@ -728,7 +749,7 @@ namespace MotionDesk.Widgets
         {
             foreach (var p in paths)
             {
-                if (SupportedVideoExtensions.Contains(Path.GetExtension(p).ToLowerInvariant()) && !VideoPaths.Contains(p))
+                if (!string.IsNullOrWhiteSpace(p) && SupportedVideoExtensions.Contains(Path.GetExtension(p).ToLowerInvariant()) && !VideoPaths.Contains(p, StringComparer.OrdinalIgnoreCase))
                     VideoPaths.Add(p);
             }
         }
@@ -751,8 +772,9 @@ namespace MotionDesk.Widgets
                 .Where(f => SupportedVideoExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                 .ToList();
 
+            int before = VideoPaths.Count;
             AddVideoFiles(found);
-            return found.Count;
+            return VideoPaths.Count - before;
         }
     }
 
@@ -1183,10 +1205,13 @@ namespace MotionDesk.Widgets
         // reads the cursor (position on THIS screen, buttons, and whether it is over the empty desktop) and sends it as messages.
         private System.Windows.Forms.Timer? _pointerTimer;
         private int _lastPx = -1, _lastPy = -1, _lastBtn = -1;
+        private bool _lastOverDesktop;
+        internal static (int X, int Y, int Buttons) DesktopPointerSample(bool overDesktop, int x, int y, int buttons) =>
+            overDesktop ? (x, y, buttons) : (0, 0, 0);
         private void UpdatePointerTimer()
         {
             bool on = !_paused && Visible && _bridge is { WantsPointer: true, ApiActive: true };
-            if (!on) { _pointerTimer?.Stop(); return; }
+            if (!on) { _pointerTimer?.Stop(); _lastPx = _lastPy = _lastBtn = -1; _lastOverDesktop = false; return; }
             _pointerTimer ??= new System.Windows.Forms.Timer { Interval = 33 };
             _pointerTimer.Tick -= PointerTick; _pointerTimer.Tick += PointerTick;
             _pointerTimer.Start();
@@ -1196,12 +1221,13 @@ namespace MotionDesk.Widgets
             var core = _webView?.CoreWebView2;
             if (core == null || _paused || !Visible || !GetCursorPos(out var pt)) return;
             var b = TargetScreen.Bounds;
-            if (!b.Contains(pt.X, pt.Y)) return;
-            int px = (pt.X - b.X) * 10000 / Math.Max(1, b.Width), py = (pt.Y - b.Y) * 10000 / Math.Max(1, b.Height);
-            int btn = ((GetAsyncKeyState(0x01) & 0x8000) != 0 ? 1 : 0) | ((GetAsyncKeyState(0x02) & 0x8000) != 0 ? 2 : 0);
-            if (px == _lastPx && py == _lastPy && btn == _lastBtn) return;
-            _lastPx = px; _lastPy = py; _lastBtn = btn;
-            bool overDesktop = IsDesktopSurface(WindowFromPoint(pt));
+            bool overDesktop = b.Contains(pt.X, pt.Y) && IsDesktopSurface(WindowFromPoint(pt)) && !MonitorTopologyService.IsPresentationDisplay();
+            int px = overDesktop ? (pt.X - b.X) * 10000 / Math.Max(1, b.Width) : 0;
+            int py = overDesktop ? (pt.Y - b.Y) * 10000 / Math.Max(1, b.Height) : 0;
+            int btn = overDesktop ? (((GetAsyncKeyState(0x01) & 0x8000) != 0 ? 1 : 0) | ((GetAsyncKeyState(0x02) & 0x8000) != 0 ? 2 : 0)) : 0;
+            (px, py, btn) = DesktopPointerSample(overDesktop, px, py, btn);
+            if (px == _lastPx && py == _lastPy && btn == _lastBtn && overDesktop == _lastOverDesktop) return;
+            _lastPx = px; _lastPy = py; _lastBtn = btn; _lastOverDesktop = overDesktop;
             _ = core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'pointer',x:" + (px / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
                 + ",y:" + (py / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + ",left:" + ((btn & 1) != 0 ? "true" : "false")
                 + ",right:" + ((btn & 2) != 0 ? "true" : "false") + ",overDesktop:" + (overDesktop ? "true" : "false") + "})");

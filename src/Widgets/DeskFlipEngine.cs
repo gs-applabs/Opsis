@@ -201,6 +201,7 @@ public sealed class DeskFlipOverlay : Form
 
     private void Animate()
     {
+        if (!DeskFlipEngine.CanOpen()) { _timer.Stop(); Close(); return; }
         var progress = !Opsis.UI.OpsisMotion.Enabled || SystemInformation.HighContrast ? 1f : Math.Clamp((Environment.TickCount64 - _transitionStarted) / 195f, 0, 1);
         var ease = 1 - MathF.Pow(1 - progress, 3);
         _position = _transitionFrom + (_target - _transitionFrom) * ease;
@@ -558,7 +559,8 @@ public static class DeskFlipEngine
         var overlay = new DeskFlipOverlay();
         if (!overlay.HasWindows) { overlay.Dispose(); return; }
         _overlay = overlay;
-        overlay.FormClosed += (_, _) => _overlay = null;
-        overlay.Show();
+        overlay.FormClosed += (_, _) => { if (ReferenceEquals(_overlay, overlay)) _overlay = null; };
+        try { overlay.Show(); }
+        catch { if (ReferenceEquals(_overlay, overlay)) _overlay = null; overlay.Dispose(); throw; }
     }
 }

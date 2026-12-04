@@ -500,6 +500,47 @@ try
     catch(AggregateException) { shellConflict=true; }
     Check(shellConflict && shellState["first"]==null && shellState["second"]==2,
         "Shared shell rollback reports uncertain external state without overwriting it");
+    var u113Before = new Dictionary<string,int> { ["a"]=0, ["b"]=0 };
+    var u113Changes = new Dictionary<string,int> { ["a"]=1, ["b"]=1 };
+    var u113State = new Dictionary<string,int>(u113Before);
+    bool u113Conflict = false;
+    try
+    {
+        ShellPreferenceTransaction.Apply(u113Before,u113Changes,k=>u113State[k],(k,v)=>
+        {
+            u113State[k]=v;
+            if(k=="b" && v==1) u113State["a"]=2;
+        },()=>{});
+    }
+    catch(AggregateException) { u113Conflict=true; }
+    Check(u113Conflict && u113State["a"]==2 && u113State["b"]==0,
+        "G16 U113 final shell readback preserves conflicting external edit");
+    int u113Writes = 0;
+    bool u113Incomplete = false;
+    try { ShellPreferenceTransaction.Apply(u113Before,new Dictionary<string,int>{{"a",1},{"c",1}},k=>u113State[k],(k,v)=>u113Writes++,()=>{}); }
+    catch(ArgumentException) { u113Incomplete=true; }
+    Check(u113Incomplete && u113Writes==0,"G16 U113 incomplete shell rollback plan refused before writes");
+    string u113Video = Path.Combine(folder,"u113-video.webm");
+    string u113Other = Path.Combine(folder,"u113-other.webm");
+    File.WriteAllText(u113Video,"fixture"); File.WriteAllText(u113Other,"fixture");
+    var u113Playlist = new MotionDesk.Widgets.WallpaperSettings { VideoPaths = new(){u113Video,u113Video.ToUpperInvariant(),u113Other},
+        DisabledVideoPaths = new(){u113Video.ToUpperInvariant()}, Shuffle=true };
+    u113Playlist.NormalizePlaylist();
+    Check(u113Playlist.VideoPaths.Count==2 && u113Playlist.PlayableVideos().SequenceEqual(new[]{u113Other}),
+        "G20 G21 U113 duplicate Windows video path and disabled identity normalized");
+    u113Playlist.SetVideoEnabled(u113Video,true);
+    u113Playlist.AddVideoFiles(new[]{u113Other.ToUpperInvariant()});
+    Check(u113Playlist.PlayableVideos().Count==2 && u113Playlist.VideoPaths.Count==2,
+        "G21 U113 enabling a case variant does not duplicate the video");
+    u113Playlist.CurrentVideoIndex=0;
+    u113Playlist.AdvancePlaylist();
+    Check(u113Playlist.CurrentPlaylistFile()==u113Other,"G21 U113 shuffle selects distinct next video");
+    u113Playlist.RepeatsDone=4; u113Playlist.SetVideoEnabled(u113Other,false);
+    Check(u113Playlist.CurrentPlaylistFile()==u113Video && u113Playlist.RepeatsDone==0,
+        "G21 U113 removing active video resets stale repeat count");
+    Check(MotionDesk.Widgets.WallpaperWindow.DesktopPointerSample(false,100,200,3)==(0,0,0) &&
+        MotionDesk.Widgets.WallpaperWindow.DesktopPointerSample(true,100,200,3)==(100,200,3),
+        "G03 G21 U113 pointer payload redacted outside admitted desktop");
     var popupWork = new System.Drawing.Rectangle(-1920,0,1920,1080);
     var popupSize = new System.Drawing.Size(300,200);
     var topPopup = MotionDesk.Widgets.PopupPlacement.NearBar(new System.Drawing.Rectangle(-1920,0,1920,48),popupWork,popupSize);
