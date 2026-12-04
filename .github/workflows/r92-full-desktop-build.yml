@@ -8,6 +8,8 @@ on:
       - 'Opsis.csproj'
       - 'global.json'
       - 'Version.props'
+      - 'tests/WallpaperWebViewSmoke/**'
+      - '.github/scripts/install-ffmpeg-windows.ps1'
       - '.github/workflows/r92-full-desktop-build.yml'
   workflow_dispatch:
 permissions:
@@ -44,3 +46,31 @@ jobs:
           Get-FileHash (Join-Path $root 'Opsis.dll') -Algorithm SHA256
       - run: dotnet run --configuration Release --project tests/WallpaperUpgradeTrialHarness/WallpaperUpgradeTrialHarness.csproj
       - run: node --test tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs tests/WallpaperIdle.test.cjs
+
+  native-webview:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          global-json-file: global.json
+      - name: Provision existing or verified FFmpeg on GitHub VM
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE/.github/scripts/install-ffmpeg-windows.ps1"'
+      - name: Actual WebView2 playback and failure recovery
+        shell: pwsh
+        run: |
+          ffmpeg -v error -n -f lavfi -i "testsrc2=size=192x108:rate=12" -t 8 -an -c:v libvpx-vp9 -pix_fmt yuv420p -threads 2 fixture.webm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project tests/WallpaperWebViewSmoke/WallpaperWebViewSmoke.csproj -c Release -- "$pwd/src/Widgets/wallpaper/index.html" "$pwd/fixture.webm" "$pwd/r92-webview-report.json"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r92-native-webview-report
+          path: r92-webview-report.json
+          if-no-files-found: warn
