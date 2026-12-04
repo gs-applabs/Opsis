@@ -669,7 +669,8 @@ function updateWeatherInfo() {
     const ancientAthens = cfg.mode === 'Ancient Athens';
     const card = cfg.signatureWeatherCard === true;
     box.classList.toggle('signature-card', card);
-    const i = WeatherWallpaper.info();
+    // Historical landscape and the actual configured PC location must not share an observation.
+    const i = ancientAthens ? (localAthensOverlayWeather || {}) : WeatherWallpaper.info();
     // 1.7.8: 14 γλώσσες (ίδιες με το GearWin) - το cfg.lang είναι ο κωδικός της εφαρμογής (el/en/de/fr/...).
     const LOCALES = { el: 'el-GR', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', ko: 'ko-KR', zh: 'zh-CN', it: 'it-IT',
                       ru: 'ru-RU', ja: 'ja-JP', pt: 'pt-PT', tr: 'tr-TR', ar: 'ar-SA', hi: 'hi-IN' };
@@ -677,12 +678,10 @@ function updateWeatherInfo() {
     document.documentElement.lang = LOCALES[cfg.lang] ? cfg.lang : 'en';   // σωστά κεφαλαία στα ελληνικά (χωρίς τόνους) στο text-transform
     const t = ancientAthens ? new Date() : new Date(2000, 0, 1, i.h, i.m);
     document.getElementById('wxTime').textContent = t.toLocaleTimeString(lang, {
-        hour: '2-digit', minute: '2-digit', hour12: cfg.lang === 'el' ? false : undefined,
-        ...(ancientAthens ? { timeZone: 'Europe/Athens' } : {})
+        hour: '2-digit', minute: '2-digit', hour12: cfg.lang === 'el' ? false : undefined
     });
     document.getElementById('wxDate').textContent = (ancientAthens ? t : i.date).toLocaleDateString(lang, {
-        weekday: 'long', day: 'numeric', month: 'long',
-        ...(ancientAthens ? { timeZone: 'Europe/Athens' } : {})
+        weekday: 'long', day: 'numeric', month: 'long'
     });
     const condId = ({ 0: 'Clear', 1: 'PartlyCloudy', 2: 'PartlyCloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog', 51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 56: 'Drizzle', 57: 'Drizzle',
         61: 'Rain', 63: 'Rain', 66: 'Rain', 67: 'Rain', 80: 'Rain', 81: 'Rain', 65: 'HeavyRain', 82: 'HeavyRain', 71: 'Snow', 73: 'Snow', 75: 'Snow', 77: 'Snow', 85: 'Snow', 86: 'Snow',
@@ -701,8 +700,7 @@ function updateWeatherInfo() {
     const windText = typeof i.windKmh === 'number' ? `${i.windKmh} km/h` : '';
     document.getElementById('wxTemp').textContent = card ? tempText : [tempText, windText, cond].filter(Boolean).join('  ·  ');
     document.getElementById('wxWind').textContent = card ? [cond,windText].filter(Boolean).join('  ·  ') : '';
-    document.getElementById('wxCity').textContent = ancientAthens
-        ? (cfg.lang === 'el' ? 'ΑΡΧΑΙΑ ΑΘΗΝΑ' : 'ANCIENT ATHENS') : (cfg.weatherCity || '');
+    document.getElementById('wxCity').textContent = cfg.weatherCity || '';
     document.getElementById('wxSource').textContent = window.OpsisWeatherFreshness
         ? window.OpsisWeatherFreshness.format(i, Date.now(), cfg.lang) : '';
     box.style.fontFamily = '"' + String(cfg.infoFont || 'Segoe UI Light').replace(/["\\]/g, '') + '", "Segoe UI", system-ui, sans-serif';
@@ -723,6 +721,7 @@ let weatherTimer = null;
 let rotationTimer = null; // εναλλαγή βίντεο ανά N λεπτά (Video mode)
 let weatherPollHandles = [];
 let weatherRevision = 0;
+let localAthensOverlayWeather = null;
 async function pollWeatherOnce(revision) {
     const b = bridge();
     if (!b || !window.WeatherWallpaper) return false;
@@ -731,8 +730,22 @@ async function pollWeatherOnce(revision) {
             ? b.GetAncientAthensWeatherJson() : b.GetWeatherJson()));
         if (revision !== weatherRevision || isPaused) return false;
         WeatherWallpaper.setWeather(data);
+        let localReady = true;
+        if (cfg.mode === 'Ancient Athens' && cfg.weatherInfo) {
+            // Keep the landscape's fixed Athens atmosphere. Use the existing configured
+            // location and cache for the separate information card, without new geolocation.
+            localReady = false;
+            try {
+                const local = JSON.parse(await b.GetWeatherJson());
+                if (revision !== weatherRevision || isPaused) return false;
+                if (local.ok === true) {
+                    localAthensOverlayWeather = {...local, windKmh: typeof local.wind === 'number' ? Math.round(local.wind) : null};
+                    localReady = true;
+                }
+            } catch (_) { /* no local observation; do not relabel Athens weather */ }
+        }
         updateWeatherInfo();
-        return data.ok === true;
+        return data.ok === true && localReady;
     } catch (e) { return false; }   // κρατάει τα προηγούμενα δεδομένα
 }
 // Το host object δεν επιστρέφει Task: ζητάμε ανανέωση (επιστρέφει αμέσως) και διαβάζουμε την cache μετά από λίγο — με επαναλήψεις αν δεν έχει έρθει ακόμα.
@@ -742,8 +755,10 @@ async function refreshWeather() {
     weatherPollHandles.forEach(clearTimeout);
     weatherPollHandles = [];
     try {
-        if (cfg.mode === 'Ancient Athens') b.RequestAncientAthensWeatherRefresh();
-        else b.RequestWeatherRefresh();
+        if (cfg.mode === 'Ancient Athens') {
+            b.RequestAncientAthensWeatherRefresh();
+            if (cfg.weatherInfo) b.RequestWeatherRefresh();
+        } else b.RequestWeatherRefresh();
     } catch (e) { /* keep last cached observation */ }
     const revision = ++weatherRevision;
     const ok = await pollWeatherOnce(revision);
@@ -1114,7 +1129,12 @@ async function doRefresh() {
     const previousMode = cfg.mode;
     const wasAthens = previousMode === 'Ancient Athens';
     const previousScale = cfg.perf?.renderScale;
+    const previousLocation = [cfg.weatherLat, cfg.weatherLon, cfg.weatherCity].join('|');
     try { cfg = JSON.parse(await b.GetWaveConfigJson()); } catch (e) { /* keep previous cfg */ }
+    if (previousMode !== cfg.mode || previousLocation !== [cfg.weatherLat, cfg.weatherLon, cfg.weatherCity].join('|') || !cfg.weatherInfo) {
+        weatherRevision++;
+        localAthensOverlayWeather = null;
+    }
     applyReducedMotion(); sendSignaturePolicy();
     if (previousMode !== cfg.mode) studioTime = 0;
     const scaleReset = !cfg.perf?.adaptive && adaptiveScale !== 1;

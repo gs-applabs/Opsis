@@ -1361,7 +1361,25 @@ namespace MotionDesk.UI
                 ("Work", string.Format(profileFmt, "Work"), (_, _) => LoadProfileFromQuickButton("Work")),
                 ("Gaming", string.Format(profileFmt, "Gaming"), (_, _) => LoadProfileFromQuickButton("Gaming")),
                 ("Focus", string.Format(profileFmt, "Focus"), (_, _) => LoadProfileFromQuickButton("Focus")));
+            AddDashboardNewTools(panel);
             SetPage("Page.Dashboard.Title", panel);
+        }
+
+        private void AddDashboardNewTools(Control parent)
+        {
+            var card = AddCardSection(parent, StudioText("New desktop tools", "Νέα εργαλεία επιφάνειας"));
+            void OpenSection(string section)
+            {
+                _personalizationSection = section;
+                _lastPageKey = null;
+                NavigateTo("Personalization");
+            }
+            AddIconButtonGrid(card, 225,
+                ("DeskContainers", StudioText("Smart containers and file rules", "Έξυπνα containers και κανόνες αρχείων"), (_, _) => NavigateTo("DeskContainers")),
+                ("Theme", StudioText("Appearance presets", "Προφίλ εμφάνισης"), (_, _) => OpenSection("appearance")),
+                ("DeskStrip", StudioText("Start and taskbar tools", "Εργαλεία Έναρξης και Taskbar"), (_, _) => OpenSection("start-taskbar")),
+                ("Automation", StudioText("Automation and rules", "Αυτοματισμοί και κανόνες"), (_, _) => OpenSection("automation")),
+                ("Restore", StudioText("Recovery and safety", "Ανάκτηση και ασφάλεια"), (_, _) => OpenSection("recovery")));
         }
 
         private void ShowWidgets()

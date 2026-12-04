@@ -129,3 +129,27 @@ test('MacLike uses one Weather engine with cached masked foreground and isolated
     assert.equal(wx._state().TGT.rain,0);
     assert.equal(wx.info().temp,null);
 });
+
+
+test('Ancient Athens information overlay uses configured local observation separately from scene', async () => {
+    const index = fs.readFileSync(path.join(root,'index.html'),'utf8');
+    assert.match(index, /ancientAthens \? \(localAthensOverlayWeather \|\| \{\}\) : WeatherWallpaper\.info\(\)/);
+    assert.match(index, /wxCity'\)\.textContent = cfg\.weatherCity \|\| ''/);
+    const start = index.indexOf('async function pollWeatherOnce(revision)');
+    const end = index.indexOf('async function refreshWeather()', start);
+    assert.ok(start >= 0 && end > start);
+    const scene = {ok:true,temp:21,wind:4}, local = {ok:true,temp:9,wind:12.4};
+    const observed = [];
+    const sandbox = {bridge:()=>({GetAncientAthensWeatherJson:async()=>JSON.stringify(scene),GetWeatherJson:async()=>JSON.stringify(local)}),
+        cfg:{mode:'Ancient Athens',weatherInfo:true},weatherRevision:1,isPaused:false,localAthensOverlayWeather:null,
+        window:{WeatherWallpaper:true},WeatherWallpaper:{setWeather:d=>observed.push(d)},updateWeatherInfo:()=>{}};
+    vm.createContext(sandbox);
+    vm.runInContext(index.slice(start,end),sandbox);
+    assert.equal(await sandbox.pollWeatherOnce(1),true);
+    assert.equal(observed[0].temp,21);
+    assert.equal(sandbox.localAthensOverlayWeather.temp,9);
+    assert.equal(sandbox.localAthensOverlayWeather.windKmh,12);
+    sandbox.weatherRevision=2;
+    assert.equal(await sandbox.pollWeatherOnce(1),false);
+    assert.equal(observed.length,1);
+});

@@ -5975,7 +5975,7 @@
         "id": "UI94-07",
         "priority": "P1",
         "description": "Dashboard selected useful new functionality, both classic and Studio dashboards; no unavailable features.",
-        "status": "open",
+        "status": "source-change",
         "certified": false
       },
       {
@@ -5983,14 +5983,16 @@
         "priority": "P1",
         "description": "Ancient Athens and Ancient Rome source/installed pixel dimensions, native 4K where available; no upscale claims.",
         "status": "open",
-        "certified": false
+        "certified": false,
+        "evidence": "Core repository has day/night/golden/blue -4k.webp names plus JPG fallback; source loader chooses high resolution only above 1376x768 canvas threshold. Actual dimensions and installed Ancient Rome payload not verified."
       },
       {
         "id": "UI94-09",
         "priority": "P1",
         "description": "Ancient Athens wallpaper scene separate from actual PC weather location; retain consent and no mismatched city/weather.",
-        "status": "open",
-        "certified": false
+        "status": "source-change",
+        "certified": false,
+        "evidence": "Source now separates fixed historical Athens atmosphere from configured local weather overlay; does not activate new geolocation."
       },
       {
         "id": "UI94-10",
@@ -6058,12 +6060,13 @@
     ],
     "statistics": {
       "total": 18,
-      "sourceChange": 7,
+      "sourceChange": 9,
       "partialSource": 6,
-      "open": 5,
+      "open": 3,
       "certified": 0
     },
     "previousGroups": "Do not raise historic estimates; rebaseline impacted groups after retrieving prior numerical denominator and physical evidence. Existing requirements and historical results remain intact.",
-    "onHold": "Cyberpunk and all new moving wallpaper proposals remain ON HOLD."
+    "onHold": "Cyberpunk and all new moving wallpaper proposals remain ON HOLD.",
+    "ci": "Existing RC exhaustive Windows audit enabled on this QA branch, source-only validation pending; no merge or release."
   }
 }

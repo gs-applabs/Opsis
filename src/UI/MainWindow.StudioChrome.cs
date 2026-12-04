@@ -49,7 +49,8 @@ public sealed partial class MainWindow
 
     internal void SetWindowSkin(WindowSkin skin)
     {
-        if (skin == _windowSkin) return;
+        if (skin == WindowSkin.Split) skin = WindowSkin.Atlas; // migrate old selections without deleting the serialized name
+        if (skin == _windowSkin || IsDisposed || Disposing || !IsHandleCreated) return;
         BeginInvoke(() =>
         {
             if (IsDisposed || skin == _windowSkin) return;
@@ -325,6 +326,7 @@ public sealed partial class MainWindow
         AddLink("Theme", T("Home.ThemeTitle"), T("Home.ThemeDetail"));
         AddLink("DeskMusicVisualizer", "Desk Music Visualizer", T("Home.MusicDetail"));
         AddLink("Settings", T("Nav.Settings"), null);
+        AddDashboardNewTools(page);
         // what the RUNNING version brings (the notes of the current version, in the language of the app)
         var notes = T("VersionNotes." + AppVersion.Short);
         if (!string.IsNullOrWhiteSpace(notes) && !notes.StartsWith("VersionNotes.", StringComparison.Ordinal))
