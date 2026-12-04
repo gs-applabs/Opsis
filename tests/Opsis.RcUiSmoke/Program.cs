@@ -13,6 +13,8 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     [STAThread]
     private static int Main(string[] args)
@@ -103,8 +105,21 @@ internal static class Program
             {
                 bool reverseRegistered = reverseKeys.RegisterCtrlAltShift(
                     MotionDesk.Widgets.DeskFlipEngine.ReverseShortcutKey, () => { });
-                if (reverseRegistered) Console.WriteLine("PASS G06 U119 actual reverse shortcut registration");
+                if (reverseRegistered)
+                {
+                    Console.WriteLine("PASS G06 U119 actual reverse shortcut registration");
+                    // Register the independent Containers chord while the reverse chord is held.
+                    bool containerRegistered = reverseKeys.RegisterCtrlAltShift(Keys.F, () => { });
+                    if (containerRegistered) Verify(true, "G06 U121 both independent native chords coexist");
+                    else Console.WriteLine("SKIP G06 U121 Containers chord unavailable: " + reverseKeys.LastRegistrationError);
+                }
                 else Console.WriteLine("SKIP G06 U119 reverse shortcut unavailable: " + reverseKeys.LastRegistrationError);
+            }
+            using (var retryKeys = new MotionDesk.Widgets.HotkeyManager())
+            {
+                bool reRegistered = retryKeys.RegisterCtrlAltShift(MotionDesk.Widgets.DeskFlipEngine.ReverseShortcutKey, () => { });
+                if (reRegistered) Verify(true, "G06 U121 reverse shortcut reusable after owner disposal");
+                else Console.WriteLine("SKIP G06 U121 reverse re-registration unavailable: " + retryKeys.LastRegistrationError);
             }
             // Use only owned fixture windows; no user input, no private desktop capture.
             using (var firstFlip = new Form { Text = "DeskFlip U116 first", StartPosition = FormStartPosition.Manual, Location = new Point(40,40), Size = new Size(240,160) })
@@ -166,6 +181,31 @@ internal static class Program
                     }
                 }
                 else Console.WriteLine("SKIP G06 U116 overlay fixture: session policy denied");
+                if (MotionDesk.Widgets.DeskFlipEngine.CanOpen())
+                {
+                    // Compact list avoids starting a capture worker. Only owned test
+                    // windows may receive focus; no synthetic keyboard input.
+                    using (var staleOverlay = new MotionDesk.Widgets.DeskFlipOverlay("Compact list", fixtureWindows:handles))
+                    {
+                        secondFlip.Hide();
+                        Verify(!staleOverlay.SwitchTo(1), "G06 U121 stale activation explicitly refused");
+                        secondFlip.Show();
+                    }
+                    using (var focusOverlay = new MotionDesk.Widgets.DeskFlipOverlay("Compact list", fixtureWindows:handles))
+                    {
+                        focusOverlay.Show();
+                        Application.DoEvents();
+                        if (GetForegroundWindow() == focusOverlay.Handle)
+                        {
+                            bool switched = focusOverlay.SwitchTo(0);
+                            Application.DoEvents();
+                            if (switched) Verify(GetForegroundWindow() == handles[0], "G06 U121 owned fixture actually receives foreground");
+                            else Console.WriteLine("SKIP G06 U121 native foreground request refused");
+                            Verify(!focusOverlay.Visible, "G06 U121 overlay closes after foreground request");
+                        }
+                        else Console.WriteLine("SKIP G06 U121 runner denied overlay foreground");
+                    }
+                }
                 secondFlip.Hide();
                 Verify(!MotionDesk.Widgets.DeskFlipOverlay.IsEligibleWindow(handles[1]), "G06 U116 actual hidden window refused");
             }

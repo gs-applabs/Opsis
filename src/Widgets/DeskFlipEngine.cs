@@ -286,9 +286,9 @@ public sealed class DeskFlipOverlay : Form
         Invalidate();
     }
 
-    private void SwitchTo(int index)
+    internal bool SwitchTo(int index)
     {
-        if (_closing || index < 0 || index >= _entries.Count) return;
+        if (_closing || index < 0 || index >= _entries.Count) return false;
         _closing = true;
         var entry = _entries[index];
         var handle = entry.Handle;
@@ -297,16 +297,17 @@ public sealed class DeskFlipOverlay : Form
         {
             // Keep the initiating foreground overlay alive until the activation
             // request completes. Closing first can lose foreground permission.
-            if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle))) return;
+            if (!CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle))) return false;
             if (IsIconic(handle)) ShowWindow(handle, 9);
             // Restoration can change the target or trigger a session/privacy hold.
             switched = CanActivateTarget(DeskFlipEngine.CanOpen(), MatchesWindow(entry), IsEligibleWindow(handle)) &&
                 SetForegroundWindow(handle);
+            return switched;
         }
         finally
         {
-            Close();
-            if (!switched && _altSession) DeskFlipEngine.DisableAltTab();
+            try { Close(); }
+            finally { if (!switched && _altSession) DeskFlipEngine.DisableAltTab(); }
         }
     }
 
