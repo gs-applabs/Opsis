@@ -22,6 +22,12 @@ public static class OpsisModCompatibility
             "Avoid running another shell/taskbar replacement simultaneously; keep native Windows taskbar fallback."),
         ("ExplorerPatcher", "High", "Start / Taskbar / Explorer",
             "Disable competing shell replacement before activating Opsis taskbar overlays."),
+        ("Open-Shell", "Review", "Start",
+            "Use one Start menu owner; do not activate another native Start modification alongside Open-Shell."),
+        ("Classic Shell", "Review", "Start",
+            "Use one Start menu owner; check legacy Explorer integration separately."),
+        ("PowerToys.FancyZones", "Review", "Window placement",
+            "Avoid concurrent automatic placement rules; leave manually arranged windows unchanged."),
         ("Windhawk", "Review", "Per-mod shell changes",
             "Review which individual Windhawk mods are enabled; non-shell mods may safely coexist."),
         ("Rainmeter", "Low", "Desktop widgets",
@@ -64,6 +70,28 @@ public static class OpsisModCompatibility
         ["taskbar-drag-lock"] = "Taskbar",
         ["taskbar-notification-icon-spacing"] = "System tray"
     };
+
+    // A native theme command may only change one explicitly selected mod.
+    // Unknown Windhawk mods are advisory for passive inventory but are not
+    // assumed compatible with a new shell write.
+    internal static bool BlocksNativeTheme(string targetId, Finding finding)
+    {
+        if (finding.Risk == "High") return true;
+        if (!WindhawkAreas.TryGetValue(targetId, out var area)) return true;
+        if (finding.Product is "Open-Shell" or "Classic Shell") return area == "Start" || area == "Explorer";
+        if (finding.Product == "TranslucentTB") return area is "Taskbar" or "System tray";
+        if (!finding.Product.StartsWith("Windhawk: ", StringComparison.OrdinalIgnoreCase)) return false;
+        string other = finding.Product["Windhawk: ".Length..];
+        if (other.Equals(targetId, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!WindhawkAreas.TryGetValue(other, out var otherArea)) return true;
+        return area == otherArea ||
+            (area is "Taskbar" or "System tray") && (otherArea is "Taskbar" or "System tray");
+    }
+
+    internal static bool BlocksNativeTaskbarMaterial(Finding finding) =>
+        finding.Risk == "High" || finding.Product == "TranslucentTB" ||
+        (finding.Product.StartsWith("Windhawk: ", StringComparison.OrdinalIgnoreCase) &&
+         (finding.Area is "Taskbar" or "System tray" or "Unknown mod"));
 
     // Only explicit competing visual/geometry providers cause an automatic hold.
     // Other known mods remain advisory; a configured mod is not proof of injection.
@@ -262,12 +290,13 @@ public static class OpsisModCompatibility
                 { RotatingLogger.Write("Optional shell mod inventory inaccessible: " + e.Message); }
             }
         }
-        foreach (var name in new[] { "StartAllBackCfg", "ExplorerPatcher", "windhawk", "Rainmeter", "TranslucentTB" })
+        foreach (var name in new[] { "StartAllBackCfg", "ExplorerPatcher", "windhawk", "Rainmeter", "TranslucentTB",
+            "Open-Shell", "ClassicStartMenu", "PowerToys.FancyZones" })
         {
             try
             {
                 var running = Process.GetProcessesByName(name);
-                if (running.Length > 0) names.Add(name);
+                if (running.Length > 0) names.Add(name == "ClassicStartMenu" ? "Classic Shell" : name);
                 foreach (var process in running) process.Dispose();
             }
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)

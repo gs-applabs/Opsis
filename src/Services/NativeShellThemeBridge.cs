@@ -44,23 +44,32 @@ public static class NativeShellThemeBridge
             if (string.IsNullOrEmpty(root)) continue;
             var directory = Path.Combine(root, "Windhawk");
             var path = Path.Combine(directory, "windhawk-cli.exe");
-            if (File.Exists(path) && File.Exists(Path.Combine(directory, "windhawk.ini")) &&
-                (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0 &&
-                (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
-                return path;
+            try
+            {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(Path.Combine(directory, "windhawk.ini"));
+                if (File.Exists(path) && File.Exists(Path.Combine(directory, "windhawk.ini")))
+                    return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
         }
         return null;
     }
 
-    private static void EnsureWritable(string id)
+    private static async Task EnsureWritable(string id)
     {
         if (!KnownId(id)) throw new ArgumentOutOfRangeException(nameof(id));
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Windows 11 compatibility review is required.");
         if ((id == "windows-11-taskbar-styler" || id.StartsWith("taskbar-", StringComparison.Ordinal)) && AppSettings.Peek().ReplaceWindowsTaskbar)
             throw new InvalidOperationException("Turn off the Opsis replacement taskbar before using native Taskbar Styler.");
-        if (OpsisModCompatibility.ScanCached().Any(x => x.Risk == "High"))
-            throw new InvalidOperationException("A competing shell replacement is installed. Resolve it first.");
+        // A fresh inventory at the explicit write boundary, not a stale
+        // cached UI diagnostic or a new background polling service.
+        var findings = await Task.Run(OpsisModCompatibility.Scan);
+        if (findings.Any(x => OpsisModCompatibility.BlocksNativeTheme(id, x)))
+            throw new InvalidOperationException("A competing or unreviewed shell modification is present. Resolve it in the external provider first.");
+        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+            throw new InvalidOperationException("Windows 11 compatibility review is required.");
     }
 
     // Parse only the official schema-1 CLI envelope, never execute or render it.
@@ -103,10 +112,34 @@ public static class NativeShellThemeBridge
         }
     }
 
+    // Require both installed binaries to have verified Authenticode
+    // signatures from the same certificate. A missing/unsigned CLI is not
+    // a reason to run a downloaded or unverified replacement. Offline
+    // verification does not establish revocation or a certified mod version.
+    internal static void RequireSignedCliPair(string cli, string host)
+    {
+        const string verified = "Verified Authenticode signature (offline; revocation not checked)";
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(cli);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(host);
+        if (AuthenticodeVerifier.VerifyOffline(cli) != verified || AuthenticodeVerifier.VerifyOffline(host) != verified)
+            throw new InvalidOperationException("Windhawk executable signature could not be verified; use its own interface.");
+        using var a = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(cli);
+        using var b = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(host);
+        if (!a.GetRawCertData().AsSpan().SequenceEqual(b.GetRawCertData()))
+            throw new InvalidOperationException("Windhawk executable signer mismatch; use its own interface.");
+    }
+
     private static async Task<string> Run(string id, string? theme = null)
     {
         if (!KnownId(id) || (theme != null && !SafeStoredTheme(theme))) throw new ArgumentException("Invalid theme request.");
         var cli = FindCli() ?? throw new FileNotFoundException("Compatible windhawk-cli.exe was not found in the installed Windhawk folder.");
+        string host = Path.Combine(Path.GetDirectoryName(cli)!, "windhawk.exe");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(host);
+        // Keep the exact two installed executable files locked against
+        // replacement until process creation. No elevation or auto-install.
+        using var cliLock = new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var hostLock = new FileStream(host, FileMode.Open, FileAccess.Read, FileShare.Read);
+        RequireSignedCliPair(cli, host);
         var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(cli)! };
         foreach (var token in new[] { "--json", "--quiet", "mod", "settings", theme == null ? "get" : "set", id })
@@ -147,8 +180,16 @@ public static class NativeShellThemeBridge
     {
         MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
         if (!File.Exists(BackupFile)) return new();
-        if (new FileInfo(BackupFile).Length > 8192) throw new InvalidDataException("Native shell theme backup oversized.");
-        using var doc = JsonDocument.Parse(AtomicFile.ReadAllText(BackupFile));
+        using var stream = new FileStream(BackupFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
+        if (stream.Length is <= 0 or > 8192) throw new InvalidDataException("Native shell theme backup oversized or empty.");
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new InvalidDataException("Native shell theme backup changed.");
+        // Do not silently restore executable-provider settings from .bak.
+        ReadOnlyMemory<byte> json = bytes;
+        if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) json = json.Slice(3);
+        using var doc = JsonDocument.Parse(json);
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         var values = doc.RootElement.Deserialize<Dictionary<string, string>>()
             ?? throw new InvalidDataException("Invalid native theme backup.");
@@ -170,7 +211,7 @@ public static class NativeShellThemeBridge
         if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
-            EnsureWritable(id);
+            await EnsureWritable(id);
             var current = await ReadThemeCore(id);
             RequireObservedTheme(expected, current);
             if (current == theme) return current;
@@ -178,9 +219,11 @@ public static class NativeShellThemeBridge
             if (!backups.ContainsKey(id))
             {
                 backups.Add(id, current);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile + ".bak");
                 AtomicFile.WriteAllText(BackupFile, JsonSerializer.Serialize(backups));
             }
-            EnsureWritable(id);
+            await EnsureWritable(id);
             RequireObservedTheme(current, await ReadThemeCore(id));
             await Run(id, theme);
             var actual = await ReadThemeCore(id);
@@ -197,13 +240,13 @@ public static class NativeShellThemeBridge
         if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
-            EnsureWritable(id);
+            await EnsureWritable(id);
             if (!ReadBackups().TryGetValue(id, out var original)) throw new InvalidOperationException("No original theme backup for this mod.");
             var current = await ReadThemeCore(id);
             RequireObservedTheme(expected, current);
             if (current != original)
             {
-                EnsureWritable(id);
+                await EnsureWritable(id);
                 RequireObservedTheme(current, await ReadThemeCore(id));
                 await Run(id, original);
             }

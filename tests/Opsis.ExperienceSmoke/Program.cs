@@ -648,6 +648,21 @@ try
         !WindowRulesEngine.SameProcessInstance(123,124) &&
         !WindowRulesEngine.SameProcessInstance(0,0),
         "G09 G16 U139 window restoration refuses reused process identity");
+    var u143Displays = new (Rectangle Bounds,Rectangle Work)[]{
+        (new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040)),
+        (new Rectangle(0,0,2560,1440),new Rectangle(0,0,2560,1400))};
+    Check(WindowRulesEngine.FitRulePlacement(new Rectangle(-600,900,1000,700),u143Displays)
+        == new Rectangle(-1000,340,1000,700),
+        "G09 G16 U143 window rule fits requested negative-coordinate monitor work area");
+    Check(WindowRulesEngine.FitRulePlacement(new Rectangle(2000,1100,1000,700),u143Displays)
+        == new Rectangle(1560,700,1000,700),
+        "G09 G16 U143 window rule fits requested secondary work area without covering native taskbar");
+    Check(WindowRulesEngine.FitRulePlacement(new Rectangle(5000,0,1000,700),u143Displays).IsEmpty &&
+        WindowRulesEngine.FitRulePlacement(new Rectangle(-600,900,1000,700),u143Displays.Skip(1).ToArray()).IsEmpty,
+        "G09 G16 U143 absent target monitor does not redirect to primary");
+    Check(WindowRulesEngine.CanRestoreGeometry(new Rectangle(-1800,100,800,600),u143Displays.Select(x=>x.Bounds).ToArray()) &&
+        !WindowRulesEngine.CanRestoreGeometry(new Rectangle(-1800,100,800,600),u143Displays.Skip(1).Select(x=>x.Bounds).ToArray()),
+        "G09 G16 U143 undo does not send window to disconnected display");
     Check(WindowRulesEngine.NormalizeProcess("notepad.EXE")=="notepad" && WindowRulesEngine.NormalizeProcess("notepad")=="notepad",
         "Window rules normalize executable suffixes");
     Check(DockWindowRestorer.MayRestore(true,true,false,false,false) &&
@@ -3441,6 +3456,33 @@ try
         "Rainmeter widget coexistence distinguished from shell injection");
     Check(OpsisModCompatibility.Evaluate(new[] { "Notepad" }).Count == 0,
         "unknown applications are not classified as unsafe");
+    var u143Providers = OpsisModCompatibility.Evaluate(new[]{"Open-Shell","TranslucentTB","PowerToys.FancyZones"});
+    Check(u143Providers.Count == 3 && u143Providers.Any(x=>x.Product=="Open-Shell") &&
+        u143Providers.Any(x=>x.Product=="PowerToys.FancyZones"),
+        "G16 U143 recognize alternative shell and placement providers");
+    Check(u143Providers.Where(x=>x.Product=="Open-Shell").All(x=>
+        OpsisModCompatibility.BlocksNativeTheme("windows-11-start-menu-styler",x) &&
+        !OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",x)),
+        "G16 U143 Open-Shell overlap limited to Start and Explorer");
+    Check(u143Providers.Where(x=>x.Product=="TranslucentTB").All(x=>
+        OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",x) &&
+        OpsisModCompatibility.BlocksNativeTaskbarMaterial(x) &&
+        !OpsisModCompatibility.BlocksNativeTheme("windows-11-start-menu-styler",x)),
+        "G16 U143 one native taskbar material owner");
+    var u143Mods = OpsisModCompatibility.EvaluateWindhawkMods(new (string Id,bool? Disabled)[]{
+        ("windows-11-taskbar-styler",false),("taskbar-tray-system-icon-tweaks",false),
+        ("windows-11-file-explorer-styler",false),("unreviewed-mod",null)});
+    Check(!OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",u143Mods.Single(x=>x.Product.EndsWith("windows-11-taskbar-styler"))) &&
+        OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",u143Mods.Single(x=>x.Product.EndsWith("taskbar-tray-system-icon-tweaks"))) &&
+        !OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",u143Mods.Single(x=>x.Product.EndsWith("windows-11-file-explorer-styler"))) &&
+        OpsisModCompatibility.BlocksNativeTheme("windows-11-taskbar-styler",u143Mods.Single(x=>x.Product.EndsWith("unreviewed-mod"))),
+        "G16 U143 same-area and unknown provider conflicts fail closed");
+    string u143Unsigned = Path.Combine(folder,"u143-unsigned-cli.exe");
+    File.WriteAllText(u143Unsigned,"not an executable");
+    bool u143UnsignedDenied = false;
+    try { NativeShellThemeBridge.RequireSignedCliPair(u143Unsigned,u143Unsigned); }
+    catch (InvalidOperationException) { u143UnsignedDenied = true; }
+    Check(u143UnsignedDenied,"G16 U143 unsigned external CLI denied before process creation");
 
     var taskbar = OpsisTaskbarDesigner.Read();
     Check(taskbar.Style == "Classic", "new Opsis taskbar defaults to non-invasive Classic visual style");

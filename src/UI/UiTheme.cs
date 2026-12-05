@@ -379,6 +379,15 @@ namespace MotionDesk.UI
 
         public static void SetTaskbarTranslucency(bool enabled)
         {
+            // The documented Windows transparency preference remains the
+            // fallback. Do not write a foreign taskbar material when another
+            // owner is present or compatibility is held. This legacy DWM
+            // accent request is not a guaranteed native Windows API contract.
+            if (MotionDesk.Services.SafeModeService.IsSafeMode ||
+                MotionDesk.Services.WindowsUpdateGuard.RequiresReview ||
+                MotionDesk.Services.WindowsUpdateGuard.RuntimeHold ||
+                MotionDesk.Services.OpsisModCompatibility.ScanCached().Any(MotionDesk.Services.OpsisModCompatibility.BlocksNativeTaskbarMaterial))
+                return;
             foreach (var hWnd in FindTaskbarWindows())
             {
                 // AccentState 3 = ACCENT_ENABLE_BLURBEHIND (ζωγραφίζει ο ίδιος ο DWM πίσω από το

@@ -39,7 +39,9 @@ public sealed class WindowRulesEngine : IDisposable
     private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
     {
         "Opsis","explorer","dwm","winlogon","consent","lsass","taskmgr",
-        "sihost","ShellExperienceHost","StartMenuExperienceHost","System","SearchHost"
+        "sihost","ShellExperienceHost","StartMenuExperienceHost","System","SearchHost",
+        "TextInputHost","LockApp","LogonUI","CredentialUIBroker","ApplicationFrameHost",
+        "PowerToys.FancyZones","ClassicStartMenu","StartAllBackCfg","TranslucentTB","windhawk"
     };
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect { public int Left, Top, Right, Bottom; }
@@ -150,6 +152,28 @@ public sealed class WindowRulesEngine : IDisposable
         Instance.ReconcileSession();
     }
 
+    // Inspired by the per-monitor work-area fitting used by FancyZones,
+    // reusing the existing Opsis geometry helper rather than importing a
+    // second window manager. Never teleport a rule for a missing monitor
+    // to the primary display; wait until its saved origin is available.
+    internal static Rectangle FitRulePlacement(Rectangle requested,
+        IReadOnlyList<(Rectangle Bounds, Rectangle Work)> displays)
+    {
+        if (requested.Width < 300 || requested.Height < 240) return Rectangle.Empty;
+        var matches = displays.Where(d => d.Bounds.Contains(requested.Location)).Take(2).ToArray();
+        if (matches.Length != 1 || matches[0].Work.Width < 300 || matches[0].Work.Height < 240)
+            return Rectangle.Empty;
+        return DockWindowRestorer.FitPlacement(requested, matches[0].Work);
+    }
+
+    internal static bool CanRestoreGeometry(Rectangle original, IReadOnlyList<Rectangle> displayBounds) =>
+        original.Width > 0 && original.Height > 0 && displayBounds.Any(d =>
+        {
+            var visible = Rectangle.Intersect(original, d);
+            return visible.Width >= Math.Min(120, original.Width) &&
+                visible.Height >= Math.Min(90, original.Height);
+        });
+
     private void Evaluate()
     {
         if (!Admission) { Stop(); return; }
@@ -161,7 +185,7 @@ public sealed class WindowRulesEngine : IDisposable
         try
         {
             var hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return;
+            if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) return;
             uint thread = GetWindowThreadProcessId(hwnd, out var pid);
             if (thread == 0 || pid == 0 || pid == (uint)Environment.ProcessId) return;
             using var process = Process.GetProcessById((int)pid);
@@ -171,12 +195,26 @@ public sealed class WindowRulesEngine : IDisposable
                 string.Equals(NormalizeProcess(x.Process), process.ProcessName, StringComparison.OrdinalIgnoreCase));
             if (rule == null || (!rule.MoveAndResize && !rule.AlwaysOnTop) || _applied.ContainsKey(hwnd)) return;
             if (!GetWindowRect(hwnd, out var rect)) return;
+            // Do not manipulate modal/owned windows or uncaptioned popups.
+            if (GetWindow(hwnd, 4) != IntPtr.Zero) return; // GW_OWNER
+            long style = GetWindowLongPtr(hwnd, -16).ToInt64();
+            long extended = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+            if ((style & 0x40000000L) != 0 || (style & 0x00C00000L) == 0 ||
+                (extended & (0x80L | 0x1L | 0x08000000L)) != 0) return;
+            if (rule.MoveAndResize && (style & 0x00040000L) == 0) return;
+            var placement = new Rectangle(rule.X, rule.Y, rule.Width, rule.Height);
+            if (rule.MoveAndResize)
+            {
+                var displays = Screen.AllScreens.Select(s => (s.Bounds, s.WorkingArea)).ToArray();
+                placement = FitRulePlacement(placement, displays);
+                if (placement.IsEmpty) return;
+            }
             var originalTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
             var flags = SwpNoActivate | (rule.MoveAndResize ? 0 : (SwpNoMove | SwpNoSize)) |
                 (rule.AlwaysOnTop ? 0 : SwpNoZOrder);
             if (!MatchesOwner(hwnd, pid, thread, started)) return;
             if (!SetWindowPos(hwnd, rule.AlwaysOnTop ? HwndTopMost : IntPtr.Zero,
-                rule.X, rule.Y, rule.Width, rule.Height, flags)) return;
+                placement.X, placement.Y, placement.Width, placement.Height, flags)) return;
             if (!MatchesOwner(hwnd, pid, thread, started)) return;
             if (!GetWindowRect(hwnd, out var appliedRect)) appliedRect = rect;
             bool appliedTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
@@ -220,7 +258,10 @@ public sealed class WindowRulesEngine : IDisposable
             {
                 if (!MatchesOwner(state.Handle, state.ProcessId, state.ThreadId, state.ProcessStartTicks)) continue;
                 var b = state.Bounds;
-                bool geometry = RestoreOwnedField(state.Moved, GetWindowRect(state.Handle, out var current) && SameBounds(current,state.AppliedBounds));
+                var original = Rectangle.FromLTRB(b.Left,b.Top,b.Right,b.Bottom);
+                bool geometry = RestoreOwnedField(state.Moved, !IsZoomed(state.Handle) && !IsIconic(state.Handle) &&
+                    GetWindowRect(state.Handle, out var current) && SameBounds(current,state.AppliedBounds) &&
+                    CanRestoreGeometry(original, Screen.AllScreens.Select(s => s.Bounds).ToArray()));
                 bool topMost = RestoreOwnedField(state.ChangedTopMost,
                     ((GetWindowLongPtr(state.Handle,GwlExStyle).ToInt64() & WsExTopMost) != 0) == state.AppliedTopMost);
                 if (!geometry && !topMost) continue;
@@ -244,6 +285,9 @@ public sealed class WindowRulesEngine : IDisposable
     private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint command);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect bounds);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
