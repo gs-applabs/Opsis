@@ -1,7 +1,7 @@
 name: 3600 native Containers recovery gate
 on:
   push:
-    branches: [test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory]
+    branches: [test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
   pull_request:
     branches: [fix/3600-p0-container-recovery, integration/opsis-3600-unified-candidate]
   workflow_dispatch:

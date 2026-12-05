@@ -24,6 +24,7 @@ EXPECTED = (
 INSTALLER = EXPECTED[2]
 OS = ("windows-2022", "windows-2025")
 EXE = "OpsisSetup-3.0.0.3600.exe"
+UPGRADE = ("upgradeFrom2802511", "upgradeFrom3003200", "failedUpgradeRollback")
 MAX_ARCHIVE = 250 * 1024 * 1024
 MAX_EXE = 150 * 1024 * 1024
 
@@ -55,13 +56,15 @@ def validate_installer(archive, source, runner):
                 and row.get("channel") == "RC3600", "Manifest identity differs")
         require(all(row.get(k) == "pass" for k in ("install", "reinstall", "uninstall")), "Incomplete installer tests")
         require(row.get("file") == EXE and row.get("bytes") == names[EXE].file_size, "Manifest length differs")
+        require(all(row.get(k) == "pass" for k in UPGRADE), "Incomplete upgrade/rollback tests")
         with z.open(names[EXE]) as f:
             actual = sha(f)
         require(row.get("sha256") == actual, "Installer SHA256 differs")
         fields = z.read(names[EXE + ".sha256"]).decode("ascii").strip().split()
         require(fields == [actual, EXE], "Checksum sidecar differs")
         return {"sha256": actual, "bytes": row["bytes"], "runner": runner,
-                "install": "pass", "reinstall": "pass", "uninstall": "pass"}
+                "install": "pass", "reinstall": "pass", "uninstall": "pass",
+                **{k: "pass" for k in UPGRADE}}
 
 def choose_runs(rows, source):
     selected = {}
@@ -181,7 +184,7 @@ def self_test():
         digest = hashlib.sha256(payload).hexdigest()
         row = {"commit": source, "sourceHead": source, "runner": OS[0], "version": "3.0.0.3600",
                "channel": "RC3600", "install": "pass", "reinstall": "pass", "uninstall": "pass",
-               "file": EXE, "bytes": len(payload), "sha256": digest}
+               "file": EXE, "bytes": len(payload), "sha256": digest, **{k: "pass" for k in UPGRADE}}
         def write():
             with zipfile.ZipFile(p, "w") as z:
                 z.writestr(EXE, payload)
@@ -190,7 +193,8 @@ def self_test():
         write()
         require(validate_installer(p, source, OS[0])["sha256"] == digest, "Valid fixture refused")
         for key, wrong in (("commit","b"*40), ("sourceHead","b"*40), ("runner",OS[1]),
-                           ("sha256","0"*64), ("uninstall","fail"), ("bytes",0)):
+                           ("sha256","0"*64), ("uninstall","fail"), ("bytes",0),
+                           *((k, None) for k in UPGRADE)):
             previous = row[key]; row[key] = wrong; write()
             try:
                 validate_installer(p, source, OS[0])
@@ -205,7 +209,7 @@ def self_test():
             {"name":name,"id":3,"head_sha":source,"event":"pull_request"},
             {"name":name,"id":4,"head_sha":source,"event":"push"}]
     require(choose_runs(rows, source)[name]["id"] == 4, "Source/event selection failed")
-    print("PASS final evidence collector positive, six negative and exact-source fixtures")
+    print("PASS final evidence collector positive, nine negative and exact-source fixtures")
     return 0
 
 if __name__ == "__main__":

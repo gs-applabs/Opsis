@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   rc-installer:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 85
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
@@ -25,11 +25,11 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
-          if ($env:GITHUB_REF_NAME -in @('test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
+          if ($env:GITHUB_REF_NAME -in @('test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
@@ -38,7 +38,6 @@ jobs:
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
       - name: Run existing experience smoke including upgrade archive regression
-        if: github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate' || github.ref_name == 'qa/u91-wallpaper-addon-inventory'
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Upgrade archive / experience smoke failed' }
@@ -91,32 +90,30 @@ jobs:
             Write-Host "PASS installed screensaver binary and invalid preview rejection: $pass"
           }
           # Synthetic registry fixtures exercise rejection only, not real legacy migration.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
-            $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
-            $before = (Get-FileHash (Join-Path $target 'Opsis.exe')).Hash
-            $evidence = Join-Path $PWD 'Output/upgrade-evidence'
-            New-Item -ItemType Directory -Force $evidence | Out-Null
-            $fixtures = @(
-              @{version='2.4.5.9999'; reason='predates supported migration floor'; name='floor'},
-              @{version='3.0.0.3601'; reason='installed version is newer'; name='downgrade'},
-              @{version='3.0.0.10000'; reason='installed version is newer'; name='numeric-order'},
-              @{version='2.4.bad'; reason='malformed registered version'; name='malformed'},
-              @{version='2.4.6.'; reason='malformed registered version'; name='trailing-dot'}
-            )
-            try {
-              foreach ($f in $fixtures) {
-                Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $f.version
-                $log = Join-Path $evidence ('fixture-' + $f.name + '.log')
-                $p = Start-Process -FilePath $env:OPSIS_RC_INSTALLER -ArgumentList ($args + ' /LOG="' + $log + '"') -PassThru
-                if (!$p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "Fixture timed out: $($f.name)" }
-                if ($p.ExitCode -eq 0) { throw "Fixture incorrectly accepted: $($f.name)" }
-                if (!(Select-String -LiteralPath $log -Pattern $f.reason -SimpleMatch -Quiet)) { throw "Incorrect refusal reason: $($f.name)" }
-                if ((Get-FileHash (Join-Path $target 'Opsis.exe')).Hash -ne $before) { throw 'Installed executable changed on refusal' }
-                if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $f.version) { throw 'Registration changed on refusal' }
-              }
-            } finally {
-              Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3600'
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
+          $before = (Get-FileHash (Join-Path $target 'Opsis.exe')).Hash
+          $evidence = Join-Path $PWD 'Output/upgrade-evidence'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          $fixtures = @(
+            @{version='2.4.5.9999'; reason='predates supported migration floor'; name='floor'},
+            @{version='3.0.0.3601'; reason='installed version is newer'; name='downgrade'},
+            @{version='3.0.0.10000'; reason='installed version is newer'; name='numeric-order'},
+            @{version='2.4.bad'; reason='malformed registered version'; name='malformed'},
+            @{version='2.4.6.'; reason='malformed registered version'; name='trailing-dot'}
+          )
+          try {
+            foreach ($f in $fixtures) {
+              Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $f.version
+              $log = Join-Path $evidence ('fixture-' + $f.name + '.log')
+              $p = Start-Process -FilePath $env:OPSIS_RC_INSTALLER -ArgumentList ($args + ' /LOG="' + $log + '"') -PassThru
+              if (!$p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "Fixture timed out: $($f.name)" }
+              if ($p.ExitCode -eq 0) { throw "Fixture incorrectly accepted: $($f.name)" }
+              if (!(Select-String -LiteralPath $log -Pattern $f.reason -SimpleMatch -Quiet)) { throw "Incorrect refusal reason: $($f.name)" }
+              if ((Get-FileHash (Join-Path $target 'Opsis.exe')).Hash -ne $before) { throw 'Installed executable changed on refusal' }
+              if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $f.version) { throw 'Registration changed on refusal' }
             }
+          } finally {
+            Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3600'
           }
           # Real current-user uninstall selection recovery on the disposable VM.
           $desktopKey = 'HKCU:\Control Panel\Desktop'
@@ -138,8 +135,33 @@ jobs:
               (Get-ItemProperty -LiteralPath $saverBackup -ErrorAction SilentlyContinue).SelectedPath) { throw 'Screensaver uninstall recovery failed' }
           Write-Host 'PASS actual uninstall restores previous screensaver selection'
           Remove-Item -LiteralPath $saverBackup -ErrorAction SilentlyContinue
+      - name: Build the prior 3.0 installer from its frozen release candidate source
+        run: |
+          $commit = 'bfa58869cfd501d1f224fca361361984eee08c9f' # release/3.0.0.3200-rc2-r2
+          git fetch --no-tags --depth=1 origin $commit
+          if ($LASTEXITCODE -ne 0) { throw 'Prior 3.0 source fetch failed' }
+          $prior = Join-Path $env:RUNNER_TEMP 'opsis-prior-3200'
+          git worktree add --detach $prior $commit
+          if ($LASTEXITCODE -ne 0) { throw 'Prior 3.0 worktree failed' }
+          Push-Location $prior
+          try {
+            dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+            if ($LASTEXITCODE -ne 0) { throw 'Prior 3.0 publish failed' }
+            & $env:ISCC_EXE installer.iss
+            if ($LASTEXITCODE -ne 0) { throw 'Prior 3.0 installer compilation failed' }
+            $setup = (Resolve-Path 'Output/OpsisSetup-3.0.0.3200.exe').Path
+          } finally { Pop-Location }
+          "OPSIS_PRIOR30_INSTALLER=$setup" >> $env:GITHUB_ENV
+      - name: Upgrade matrix with injected failure, rollback and settings preservation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $published = Join-Path $env:RUNNER_TEMP 'OPSIS-v2.8.0.2511.exe'
+          Invoke-WebRequest -Uri 'https://github.com/gs-applabs/Opsis/releases/download/v2.8.0.2511/OpsisSetup.exe' -OutFile $published
+          if ((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne 'ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b') { throw 'Release digest mismatch: v2.8.0.2511' }
+          foreach ($baseline in @(@{version='2.8.0.2511'; setup=$published}, @{version='3.0.0.3200'; setup=$env:OPSIS_PRIOR30_INSTALLER})) {
+            & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $env:OPSIS_RC_INSTALLER -PublishDirectory publish -PreviousSetup $baseline.setup -PreviousVersion $baseline.version -EvidenceDirectory Output/upgrade-evidence
+          }
       - name: Actual release upgrade and protected legacy branch acceptance
-        if: github.ref_name == 'test/3600-container-recovery-gate' || github.ref_name == 'fix/3600-installer-transaction-policy' || github.ref_name == 'integration/opsis-3600-unified-candidate' || github.ref_name == 'qa/u91-wallpaper-addon-inventory'
         run: |
           $ErrorActionPreference = 'Stop'
           $evidence = Join-Path $PWD 'Output/upgrade-evidence'
@@ -255,23 +277,19 @@ jobs:
           # Independent target inventory: install the normal candidate in a fresh
           # location BEFORE any legacy installation. The VM-only variant uses
           # the same [Files] payload but a different guarded setup executable.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
-            $cleanTarget = Join-Path $env:RUNNER_TEMP 'Opsis-clean-target-inventory'
-            if (Test-Path -LiteralPath $cleanTarget) { throw 'Target inventory root must be fresh' }
-            Invoke-Setup $env:OPSIS_RC_INSTALLER $cleanTarget '00-clean-target-inventory' $true
-            Assert-Registration $cleanTarget
-            Write-ReleasePayloadEvidence $cleanTarget $env:OPSIS_RC_INSTALLER 'v3.0.0.3600-clean'
-            Remove-TestInstall $cleanTarget
-          }
+          $cleanTarget = Join-Path $env:RUNNER_TEMP 'Opsis-clean-target-inventory'
+          if (Test-Path -LiteralPath $cleanTarget) { throw 'Target inventory root must be fresh' }
+          Invoke-Setup $env:OPSIS_RC_INSTALLER $cleanTarget '00-clean-target-inventory' $true
+          Assert-Registration $cleanTarget
+          Write-ReleasePayloadEvidence $cleanTarget $env:OPSIS_RC_INSTALLER 'v3.0.0.3600-clean'
+          Remove-TestInstall $cleanTarget
           $old = Get-VerifiedSetup 'v2.8.0.2510' 'e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9'
           Invoke-Setup $old $base '01-real-2.8-install' $true
           Assert-Registration $base
           Write-ReleaseImageEvidence $base $old 'v2.8.0.2510'
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { Write-ReleasePayloadEvidence $base $old 'v2.8.0.2510' }
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old (Join-Path $evidence 'v2.8.0.2510-payload-evidence.json')
-            if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.8.0.2510' }
-          }
+          Write-ReleasePayloadEvidence $base $old 'v2.8.0.2510'
+          dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $base '2.8.0.2510' $old (Join-Path $evidence 'v2.8.0.2510-payload-evidence.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.8.0.2510' }
           if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '2.8.0.2510') { throw 'Unexpected baseline executable version' }
           New-Item -ItemType Directory -Force $foreign | Out-Null
           $sentinel = Join-Path $foreign 'Opsis.exe'
@@ -295,12 +313,10 @@ jobs:
           Invoke-Setup $oldLegacy $legacy '04-real-2.4.6.1-install' $true
           Assert-Registration $legacy
           Write-ReleaseImageEvidence $legacy $oldLegacy 'v2.4.6.1'
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) { Write-ReleasePayloadEvidence $legacy $oldLegacy 'v2.4.6.1' }
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json')
-            if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
-            & (Join-Path $PWD 'tests/integration/Test-OriginalUserLegacyPreparation.ps1') -PublishDirectory (Resolve-Path 'publish').Path -LegacyDirectory $legacy -PreviousSetup $oldLegacy -EvidenceDirectory $evidence
-          }
+          Write-ReleasePayloadEvidence $legacy $oldLegacy 'v2.4.6.1'
+          dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --registered-upgrade-preflight $legacy '2.4.6.1' $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Real registered upgrade preflight failed: v2.4.6.1' }
+          & (Join-Path $PWD 'tests/integration/Test-OriginalUserLegacyPreparation.ps1') -PublishDirectory (Resolve-Path 'publish').Path -LegacyDirectory $legacy -PreviousSetup $oldLegacy -EvidenceDirectory $evidence
           $oldExe = Join-Path $legacy 'Opsis.exe'
           $oldHash = (Get-FileHash -LiteralPath $oldExe).Hash
           $engines = @(Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.*' | ForEach-Object {
@@ -319,112 +335,110 @@ jobs:
           # The production RC has just refused the protected old installation.
           # A separately named VM-only installer now exercises the next phase.
           # It is never uploaded as a release artifact.
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory')) {
-            & $env:ISCC_EXE /DLegacyVmCandidate=1 installer.iss
-            if ($LASTEXITCODE -ne 0) { throw 'VM-only candidate compilation failed' }
-            $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3600.exe').Path
-            $transaction = Join-Path $env:RUNNER_TEMP 'Opsis-actual-install-phase'
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage $legacy $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $transaction
-            if ($LASTEXITCODE -ne 0) { throw 'Actual-install phase retirement staging failed' }
-            $fixture = Get-Content -LiteralPath (Join-Path $transaction 'vm-fixture.json') -Raw | ConvertFrom-Json
-            Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'previous-inno-metadata') 'previous'
-            $previousMetadataPath = Join-Path $evidence 'previous-inno-metadata.json'
-            $previousMetadataHash = (Get-FileHash -LiteralPath $previousMetadataPath -Algorithm SHA256).Hash
-            Invoke-Setup $vmSetup $legacy '07-vm-only-native-upgrade' $true
-            Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'replacement-inno-metadata') 'replacement'
-            $replacementMetadataPath = Join-Path $evidence 'replacement-inno-metadata.json'
-            $replacementMetadataHash = (Get-FileHash -LiteralPath $replacementMetadataPath -Algorithm SHA256).Hash
-            Assert-Registration $legacy
-            if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3600' -or
-                (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Actual native upgrade version mismatch' }
-            if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.*') { throw 'Old engine remains in active install' }
-            if (!(Test-Path -LiteralPath $fixture.archive) -or
-                (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
-                (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
-                (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'User source or installed personal file changed' }
-            $report = Join-Path $evidence 'actual-installed-native-migration.txt'
-            Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
-            $exe = Join-Path $legacy 'Opsis.exe'
-            $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-migration "' + $report + '"') -PassThru
-            if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Installed native migration timed out' }
-            if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
-            if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
-                !(Select-String -LiteralPath $report -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Actual installed native migration failed' }
-            if ((Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Original legacy layout changed' }
-            # Compare actual upgraded files against the separately clean-installed
-            # target inventory, not against a scan used to authorize itself.
-            $cleanManifest = Get-Content -LiteralPath (Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json') -Raw | ConvertFrom-Json
-            $oldManifest = Get-Content -LiteralPath (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') -Raw | ConvertFrom-Json
-            $targetNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-            foreach ($item in $cleanManifest.files) {
-              if (!$targetNames.Add($item.relativePath)) { throw 'Duplicate target payload path' }
-              $path = Join-Path $legacy $item.relativePath
-              $actual = Get-Item -LiteralPath $path -ErrorAction Stop
-              if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                  $actual.Length -ne $item.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $item.sha256) {
-                throw "Upgraded target payload differs from clean installation: $($item.relativePath)"
-              }
+          & $env:ISCC_EXE /DLegacyVmCandidate=1 installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'VM-only candidate compilation failed' }
+          $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3600.exe').Path
+          $transaction = Join-Path $env:RUNNER_TEMP 'Opsis-actual-install-phase'
+          dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage $legacy $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $transaction
+          if ($LASTEXITCODE -ne 0) { throw 'Actual-install phase retirement staging failed' }
+          $fixture = Get-Content -LiteralPath (Join-Path $transaction 'vm-fixture.json') -Raw | ConvertFrom-Json
+          Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'previous-inno-metadata') 'previous'
+          $previousMetadataPath = Join-Path $evidence 'previous-inno-metadata.json'
+          $previousMetadataHash = (Get-FileHash -LiteralPath $previousMetadataPath -Algorithm SHA256).Hash
+          Invoke-Setup $vmSetup $legacy '07-vm-only-native-upgrade' $true
+          Save-InnoMetadataEvidence $legacy (Join-Path $transaction 'replacement-inno-metadata') 'replacement'
+          $replacementMetadataPath = Join-Path $evidence 'replacement-inno-metadata.json'
+          $replacementMetadataHash = (Get-FileHash -LiteralPath $replacementMetadataPath -Algorithm SHA256).Hash
+          Assert-Registration $legacy
+          if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3600' -or
+              (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Actual native upgrade version mismatch' }
+          if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.*') { throw 'Old engine remains in active install' }
+          if (!(Test-Path -LiteralPath $fixture.archive) -or
+              (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
+              (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
+              (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'User source or installed personal file changed' }
+          $report = Join-Path $evidence 'actual-installed-native-migration.txt'
+          Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
+          $exe = Join-Path $legacy 'Opsis.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-migration "' + $report + '"') -PassThru
+          if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Installed native migration timed out' }
+          if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
+          if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
+              !(Select-String -LiteralPath $report -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Actual installed native migration failed' }
+          if ((Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Original legacy layout changed' }
+          # Compare actual upgraded files against the separately clean-installed
+          # target inventory, not against a scan used to authorize itself.
+          $cleanManifest = Get-Content -LiteralPath (Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json') -Raw | ConvertFrom-Json
+          $oldManifest = Get-Content -LiteralPath (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') -Raw | ConvertFrom-Json
+          $targetNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          foreach ($item in $cleanManifest.files) {
+            if (!$targetNames.Add($item.relativePath)) { throw 'Duplicate target payload path' }
+            $path = Join-Path $legacy $item.relativePath
+            $actual = Get-Item -LiteralPath $path -ErrorAction Stop
+            if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                $actual.Length -ne $item.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $item.sha256) {
+              throw "Upgraded target payload differs from clean installation: $($item.relativePath)"
             }
-            $residual = @(foreach ($item in $oldManifest.files) {
-              if ($targetNames.Contains($item.relativePath)) { continue }
-              $path = Join-Path $legacy $item.relativePath
-              if (Test-Path -LiteralPath $path) {
-                $actual = Get-Item -LiteralPath $path
-                if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                  throw 'Unexpected legacy residual type'
-                }
-                [pscustomobject]@{ relativePath = $item.relativePath; unchangedOldBytes = ($actual.Length -eq $item.bytes -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $item.sha256) }
-              }
-            })
-            [pscustomobject]@{ source = (git rev-parse HEAD).Trim(); targetFilesVerified = $targetNames.Count; normalInstallerSha256 = $cleanManifest.installerSha256; vmInstallerSha256 = (Get-FileHash -LiteralPath $vmSetup -Algorithm SHA256).Hash.ToLowerInvariant(); legacyOnlyResidual = $residual; scope = 'independent same-run clean installation comparison; not production deletion authority' } |
-              ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-target-payload-comparison.json') -Encoding utf8
-            Write-Host "PASS independent clean target payload comparison: $($targetNames.Count) files; legacy-only residual: $($residual.Count)"
-            # Retire only old-only files whose original release hashes match.
-            # Use the same native staging owner as the initial Containers pass.
-            foreach ($item in $residual) {
-              if (!$item.unchangedOldBytes) { throw "Unrecognized residual bytes: $($item.relativePath)" }
-              Write-Host "VERIFIED OLD-ONLY RESIDUAL: $($item.relativePath)"
-            }
-            $cleanPath = Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json'
-            $cleanHash = (Get-FileHash -LiteralPath $cleanPath -Algorithm SHA256).Hash
-            $residualStage = Join-Path $transaction 'residual-retirement'
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage-residuals $legacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $residualStage $cleanHash
-            if ($LASTEXITCODE -ne 0) { throw 'Residual retirement failed' }
-            foreach ($item in $residual) {
-              $live = Join-Path $legacy $item.relativePath
-              $held = Join-Path $residualStage ($item.relativePath + '.retired')
-              $prior = @($oldManifest.files | Where-Object relativePath -eq $item.relativePath)
-              if ($prior.Count -ne 1 -or (Test-Path -LiteralPath $live) -or
-                  !(Test-Path -LiteralPath $held -PathType Leaf) -or (Get-FileHash -LiteralPath $held -Algorithm SHA256).Hash -ne $prior[0].sha256) {
-                throw 'Residual was not retired byte-for-byte'
-              }
-            }
-            if ((Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
-                (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Residual retirement altered user files' }
-            $reportAfter = Join-Path $evidence 'actual-installed-native-after-retirement.txt'
-            $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-restart "' + $reportAfter + '"') -PassThru
-            if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native host retest timed out' }
-            if (Test-Path -LiteralPath $reportAfter) { Get-Content -LiteralPath $reportAfter }
-            if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $reportAfter) -or
-                !(Select-String -LiteralPath $reportAfter -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Native host failed after residual retirement' }
-            [pscustomobject]@{ retired = $residual; targetFilesVerified = $targetNames.Count; originalSource = 'preserved'; nativeHost = 'pass'; quarantine = 'retained, not permanent deletion' } |
-              ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-residual-retirement.json') -Encoding utf8
-            # Deliberately roll back the completed VM upgrade; verify the exact
-            # old payload, actual generated Inno metadata and scoped registry.
-            dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-rollback-resources $legacy $transaction (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $cleanHash $previousMetadataPath $previousMetadataHash $replacementMetadataPath $replacementMetadataHash
-            if ($LASTEXITCODE -ne 0) { throw 'Actual post-install resource rollback failed' }
-            Assert-Registration $legacy
-            if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '2.4.6.1' -or
-                (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
-                (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
-                (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'Rollback registration or user sentinel differs' }
-            # Retain recovery bytes and unfinished intent. Original-user data,
-            # extra registration values, shortcuts and production elevation are not certified.
-            Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
-            [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'actual resource rollback verified; full user-data and installer state not finalized'; candidate = 'VM only, never distributed' } |
-              ConvertTo-Json | Set-Content (Join-Path $evidence 'actual-install-phase.json')
-            Remove-Item -LiteralPath $vmSetup -Force
           }
+          $residual = @(foreach ($item in $oldManifest.files) {
+            if ($targetNames.Contains($item.relativePath)) { continue }
+            $path = Join-Path $legacy $item.relativePath
+            if (Test-Path -LiteralPath $path) {
+              $actual = Get-Item -LiteralPath $path
+              if ($actual.PSIsContainer -or ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unexpected legacy residual type'
+              }
+              [pscustomobject]@{ relativePath = $item.relativePath; unchangedOldBytes = ($actual.Length -eq $item.bytes -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $item.sha256) }
+            }
+          })
+          [pscustomobject]@{ source = (git rev-parse HEAD).Trim(); targetFilesVerified = $targetNames.Count; normalInstallerSha256 = $cleanManifest.installerSha256; vmInstallerSha256 = (Get-FileHash -LiteralPath $vmSetup -Algorithm SHA256).Hash.ToLowerInvariant(); legacyOnlyResidual = $residual; scope = 'independent same-run clean installation comparison; not production deletion authority' } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-target-payload-comparison.json') -Encoding utf8
+          Write-Host "PASS independent clean target payload comparison: $($targetNames.Count) files; legacy-only residual: $($residual.Count)"
+          # Retire only old-only files whose original release hashes match.
+          # Use the same native staging owner as the initial Containers pass.
+          foreach ($item in $residual) {
+            if (!$item.unchangedOldBytes) { throw "Unrecognized residual bytes: $($item.relativePath)" }
+            Write-Host "VERIFIED OLD-ONLY RESIDUAL: $($item.relativePath)"
+          }
+          $cleanPath = Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json'
+          $cleanHash = (Get-FileHash -LiteralPath $cleanPath -Algorithm SHA256).Hash
+          $residualStage = Join-Path $transaction 'residual-retirement'
+          dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage-residuals $legacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $residualStage $cleanHash
+          if ($LASTEXITCODE -ne 0) { throw 'Residual retirement failed' }
+          foreach ($item in $residual) {
+            $live = Join-Path $legacy $item.relativePath
+            $held = Join-Path $residualStage ($item.relativePath + '.retired')
+            $prior = @($oldManifest.files | Where-Object relativePath -eq $item.relativePath)
+            if ($prior.Count -ne 1 -or (Test-Path -LiteralPath $live) -or
+                !(Test-Path -LiteralPath $held -PathType Leaf) -or (Get-FileHash -LiteralPath $held -Algorithm SHA256).Hash -ne $prior[0].sha256) {
+              throw 'Residual was not retired byte-for-byte'
+            }
+          }
+          if ((Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
+              (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Residual retirement altered user files' }
+          $reportAfter = Join-Path $evidence 'actual-installed-native-after-retirement.txt'
+          $p = Start-Process -FilePath $exe -ArgumentList ('--test-legacy-vm-restart "' + $reportAfter + '"') -PassThru
+          if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native host retest timed out' }
+          if (Test-Path -LiteralPath $reportAfter) { Get-Content -LiteralPath $reportAfter }
+          if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $reportAfter) -or
+              !(Select-String -LiteralPath $reportAfter -Pattern 'PASS actual installed Opsis 3.0' -SimpleMatch -Quiet)) { throw 'Native host failed after residual retirement' }
+          [pscustomobject]@{ retired = $residual; targetFilesVerified = $targetNames.Count; originalSource = 'preserved'; nativeHost = 'pass'; quarantine = 'retained, not permanent deletion' } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence 'actual-residual-retirement.json') -Encoding utf8
+          # Deliberately roll back the completed VM upgrade; verify the exact
+          # old payload, actual generated Inno metadata and scoped registry.
+          dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-rollback-resources $legacy $transaction (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $cleanHash $previousMetadataPath $previousMetadataHash $replacementMetadataPath $replacementMetadataHash
+          if ($LASTEXITCODE -ne 0) { throw 'Actual post-install resource rollback failed' }
+          Assert-Registration $legacy
+          if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '2.4.6.1' -or
+              (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
+              (Get-Content -LiteralPath $fixture.personal -Raw) -ne 'preserve unowned installed file' -or
+              (Get-Content -LiteralPath $fixture.reference -Raw) -ne 'legacy user reference') { throw 'Rollback registration or user sentinel differs' }
+          # Retain recovery bytes and unfinished intent. Original-user data,
+          # extra registration values, shortcuts and production elevation are not certified.
+          Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
+          [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'actual resource rollback verified; full user-data and installer state not finalized'; candidate = 'VM only, never distributed' } |
+            ConvertTo-Json | Set-Content (Join-Path $evidence 'actual-install-phase.json')
+          Remove-Item -LiteralPath $vmSetup -Force
           # The old installer is intentionally left intact on the disposable VM.
       - name: Package tested RC installer (not a production release)
         if: success()
@@ -432,7 +446,11 @@ jobs:
           $exe = Get-Item $env:OPSIS_RC_INSTALLER
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii ($exe.FullName + '.sha256')
-          [pscustomobject]@{ version='3.0.0.3600'; channel='RC3600'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
+          foreach ($baseline in @('2.8.0.2511','3.0.0.3200')) {
+            $m = Get-Content -LiteralPath "Output/upgrade-evidence/matrix-$baseline.json" -Raw | ConvertFrom-Json
+            if ($m.passed -ne $true -or $m.rollback -ne 'pass' -or $m.upgrade -ne 'pass' -or $m.settings -ne 'pass' -or $m.candidateSetupSha256 -ne $hash) { throw "Upgrade matrix evidence incomplete: $baseline" }
+          }
+          [pscustomobject]@{ upgradeFrom2802511='pass'; upgradeFrom3003200='pass'; failedUpgradeRollback='pass'; version='3.0.0.3600'; channel='RC3600'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
             ConvertTo-Json | Set-Content Output/rc-installer-build.json
       - name: Upload tested RC installer and checksum
         if: success()
