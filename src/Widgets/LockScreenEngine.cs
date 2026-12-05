@@ -183,6 +183,7 @@ namespace MotionDesk.Widgets
             { errorMessage = "Windows compatibility review required."; return false; }
             try
             {
+                Services.WindowsUpdateGuard.RequireNativeWrite();
                 string exePath = Environment.ProcessPath!;
                 // ArgumentList, όχι interpolated string — ειδικά εδώ που η επανεκκίνηση γίνεται elevated
                 // (Verb=runas): μια διαδρομή με " θα μπορούσε αλλιώς να σπάσει/αλλάξει τα ορίσματα της

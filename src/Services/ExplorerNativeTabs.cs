@@ -364,9 +364,7 @@ public static class ExplorerNativeTabs
 
     private static void RequireWrite(Stopwatch clock, Window owner)
     {
-        WindowsUpdateGuard.RequireNativeWrite();
-        if (OpsisModCompatibility.Scan().Any(x=>OpsisModCompatibility.BlocksNativeTheme("windows-11-file-explorer-styler",x)))
-            throw new InvalidOperationException("Competing Explorer modification detected.");
+        OpsisModCompatibility.RequireDirectNativeWrite("Explorer");
         CheckOwner(owner);
         CheckDeadline(clock);
     }

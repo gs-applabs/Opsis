@@ -73,11 +73,15 @@ internal sealed class OpsisVolumeFlyout : Form
             Link("Power / Ενέργεια", "ms-settings:powersleep");
             Link("Sound / Ήχος", "ms-settings:sound");
             Link("Notifications / Ειδοποιήσεις", "ms-settings:notifications");
+            Link("Lock screen / Spotlight", "ms-settings:lockscreen");
+            Link("Start / Έναρξη", "ms-settings:personalization-start");
+            Link("Taskbar / Γραμμή εργασιών", "ms-settings:taskbar");
             var native = new Button { Text = "Windows Quick Settings", AutoSize = true };
             native.Click += (_, _) =>
             {
                 if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-                Close(); VirtualWorkspaces.OpenQuickSettings();
+                try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenQuickSettings(); }
+                catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
             };
             shortcuts.Controls.Add(native);
             Controls.Add(shortcuts);
@@ -119,7 +123,12 @@ internal sealed class OpsisVolumeFlyout : Form
     }
 
     internal static bool HasAudioConflict(float originalVolume, bool originalMute, float currentVolume, bool currentMute, bool editVolume, bool editMute) =>
-        (editVolume && Math.Abs(originalVolume - currentVolume) > .005f) || (editMute && originalMute != currentMute);
+        (editVolume && (!float.IsFinite(originalVolume) || !float.IsFinite(currentVolume) ||
+            Math.Abs(originalVolume - currentVolume) > .005f)) || (editMute && originalMute != currentMute);
+
+    internal static bool AudioReadback(float requested, float actual) =>
+        float.IsFinite(requested) && float.IsFinite(actual) && requested >= 0f && requested <= 1f &&
+        actual >= 0f && actual <= 1f && Math.Abs(requested-actual)<=.005f;
 
     private void ApplyVolume()
     {
@@ -139,10 +148,40 @@ internal sealed class OpsisVolumeFlyout : Form
                 _status.Text = "Audio changed elsewhere; review refreshed values / Ο ήχος άλλαξε εξωτερικά.";
                 return;
             }
-            if (editVolume) endpoint.MasterVolumeLevelScalar = _volume.Value / 100f;
-            if (editMute) endpoint.Mute = _mute.Checked;
+            // Revalidate the actual default endpoint before each explicit write.
+            // A partial/uncertain result is surfaced; never replay or overwrite a
+            // concurrent external change to force an apparent success.
+            void CheckDefault()
+            {
+                WindowsUpdateGuard.RequireNativeWrite();
+                using var active=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
+                if (!string.Equals(active.ID,_deviceId,StringComparison.Ordinal))
+                    throw new InvalidOperationException("Default audio endpoint changed; refresh.");
+            }
+            float requested=_volume.Value/100f;
+            bool requestedMute=_mute.Checked;
+            if(editVolume)
+            {
+                CheckDefault();
+                if(HasAudioConflict(_originalVolume,_originalMute,endpoint.MasterVolumeLevelScalar,endpoint.Mute,true,false))
+                    throw new InvalidOperationException("Volume changed externally; refresh.");
+                endpoint.MasterVolumeLevelScalar=requested;
+                if(!AudioReadback(requested,endpoint.MasterVolumeLevelScalar))
+                    throw new InvalidOperationException("Volume readback differs; refresh.");
+            }
+            if(editMute)
+            {
+                CheckDefault();
+                if(endpoint.Mute!=_originalMute) throw new InvalidOperationException("Mute changed externally; refresh.");
+                endpoint.Mute=requestedMute;
+                if(endpoint.Mute!=requestedMute) throw new InvalidOperationException("Mute readback differs; refresh.");
+            }
+            CheckDefault();
+            if ((editVolume && !AudioReadback(requested,endpoint.MasterVolumeLevelScalar)) ||
+                (editMute && endpoint.Mute!=requestedMute))
+                throw new InvalidOperationException("Audio final readback differs; refresh.");
             Reload();
         }
-        catch (Exception ex) { _status.Text = "Audio unavailable: " + ex.Message; }
+        catch (Exception ex) { Reload(); _status.Text = "Audio result may be partial / Ελέγξτε ξανά: " + ex.Message; }
     }
 }

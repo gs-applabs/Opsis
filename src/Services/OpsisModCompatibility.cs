@@ -88,6 +88,28 @@ public static class OpsisModCompatibility
             (area is "Taskbar" or "System tray") && (otherArea is "Taskbar" or "System tray");
     }
 
+    // Direct native writes do not own any Windhawk mod, even the one
+    // targeting this exact area. Unknown configured mods are not assumed safe.
+    internal static bool BlocksDirectNativeWrite(string area, Finding finding)
+    {
+        if (area is not ("Start" or "Taskbar" or "Explorer" or "Notification center")) return true;
+        if (finding.Risk=="High") return true;
+        if (finding.Product is "Open-Shell" or "Classic Shell") return area is "Start" or "Explorer";
+        if (finding.Product=="TranslucentTB") return area=="Taskbar";
+        if (!finding.Product.StartsWith("Windhawk: ",StringComparison.OrdinalIgnoreCase)) return false;
+        string mod=finding.Product["Windhawk: ".Length..];
+        if (!WindhawkAreas.TryGetValue(mod,out var other)) return true;
+        return area==other || (area=="Taskbar" && other=="System tray");
+    }
+
+    internal static void RequireDirectNativeWrite(string area)
+    {
+        WindowsUpdateGuard.RequireNativeWrite();
+        var conflict=Scan().FirstOrDefault(f=>BlocksDirectNativeWrite(area,f));
+        if(conflict!=null) throw new InvalidOperationException("Competing native "+area+" customization: "+conflict.Product);
+        WindowsUpdateGuard.RequireNativeWrite();
+    }
+
     internal static bool BlocksNativeTaskbarMaterial(Finding finding) =>
         finding.Risk == "High" || finding.Product == "TranslucentTB" ||
         (finding.Product.StartsWith("Windhawk: ", StringComparison.OrdinalIgnoreCase) &&

@@ -167,10 +167,7 @@ namespace MotionDesk.Services
         private static void CheckWritable()
         {
             if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
-            WindowsUpdateGuard.RequireNativeWrite();
-            foreach (var mod in OpsisModCompatibility.ScanCached())
-                if (mod.Risk == "High" || mod.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && mod.Area == "Taskbar")
-                    throw new InvalidOperationException("Competing Taskbar customization detected: " + mod.Product);
+            OpsisModCompatibility.RequireDirectNativeWrite("Taskbar");
         }
 
         private static List<SavedValue> ReadBackup()

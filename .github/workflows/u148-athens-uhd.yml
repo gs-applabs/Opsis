@@ -1,0 +1,44 @@
+name: U148 exact approved Athens UHD normalization
+on:
+  push:
+    branches: [qa/u91-wallpaper-addon-inventory]
+    paths:
+      - tools/normalize-u148-athens-uhd.py
+      - .github/workflows/u148-athens-uhd.yml
+permissions:
+  contents: write
+jobs:
+  normalize:
+    if: github.repository == 'gs-applabs/Opsis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build-only image codec
+        run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+      - name: Normalize exact source and verify every decoded pixel
+        run: python tools/normalize-u148-athens-uhd.py
+      - name: Publish pixel-exact evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: u148-athens-pixel-proof
+          path: docs/U148-ATHENS-UHD-PROVENANCE.json
+          if-no-files-found: error
+      - name: Commit only verified derivatives on unchanged QA branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=qa/u91-wallpaper-addon-inventory
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git add -- src/Widgets/wallpaper/ancient-athens/{day,golden,blue,night}-4k.webp docs/U148-ATHENS-UHD-PROVENANCE.json
+          test "$(git diff --cached --name-only | wc -l)" -eq 5
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "U148: lossless UHD canvas completion of four approved Athens images"
+          git push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD

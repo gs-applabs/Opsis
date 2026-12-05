@@ -680,6 +680,19 @@ try
     Check(!ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
         Owner=u145Owner with { Started=11 },Tabs=[u145First with { Selected=false },u145Second,u145Third] }),
         "G16 U147 new-tab readback rejects restarted Explorer owner");
+    var u148DirectMods=OpsisModCompatibility.EvaluateWindhawkMods(new[] {
+        ("windows-11-file-explorer-styler",(bool?)false),("windows-11-start-menu-styler",(bool?)false),
+        ("taskbar-tray-system-icon-tweaks",(bool?)false),("unreviewed-mod",(bool?)false) });
+    Check(OpsisModCompatibility.BlocksDirectNativeWrite("Explorer",u148DirectMods.Single(x=>x.Product.EndsWith("windows-11-file-explorer-styler"))) &&
+        !OpsisModCompatibility.BlocksDirectNativeWrite("Start",u148DirectMods.Single(x=>x.Product.EndsWith("windows-11-file-explorer-styler"))) &&
+        OpsisModCompatibility.BlocksDirectNativeWrite("Taskbar",u148DirectMods.Single(x=>x.Product.EndsWith("taskbar-tray-system-icon-tweaks"))) &&
+        OpsisModCompatibility.BlocksDirectNativeWrite("Start",u148DirectMods.Single(x=>x.Product.EndsWith("unreviewed-mod"))),
+        "G16 U148 direct native writes exclude same-area and unknown mod, unlike theme owner");
+    Check(MotionDesk.Widgets.OpsisVolumeFlyout.AudioReadback(.5f,.503f) &&
+        !MotionDesk.Widgets.OpsisVolumeFlyout.AudioReadback(.5f,.6f) &&
+        !MotionDesk.Widgets.OpsisVolumeFlyout.AudioReadback(.5f,float.NaN) &&
+        MotionDesk.Widgets.OpsisVolumeFlyout.HasAudioConflict(.5f,false,float.NaN,false,true,false),
+        "G16 U148 audio readback tolerance and nonfinite refusal");
     var u147View=new ExplorerNativeTabs.CommandMenu("v","ViewButton","View",false);
     var u147Sort=new ExplorerNativeTabs.CommandMenu("s","SortButton","Sort",false);
     var u147Commands=new ExplorerNativeTabs.CommandSnapshot(u145Owner,"bar",[u147View,u147Sort]);

@@ -8314,5 +8314,44 @@
       "Family-wide policy: shared UI consumers require >=0.6.1 and individually certified upgrades; standalone non-consumers do not receive an artificial runtime dependency."
     ],
     "remaining": "New exact host commit CI, installer, rights, SDK2, native and physical release gates. Composition and wallpaper tracks untouched. Preserve prior scope hold; explicit user instruction authorizes this UI integration only."
+  },
+  "u148": {
+    "date": "2026-12-05",
+    "base": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+    "session": 4,
+    "maxSessions": 5,
+    "target": "Fix U147 SDK2 C++ compilation, preserve approved Athens pixels via exact UHD derivative, reconcile actual native Shell ownership.",
+    "priorExactCi": {
+      "success": [
+        47539816477,
+        47539816393,
+        47539816402,
+        47539816369,
+        47539816364
+      ],
+      "failure": [
+        47539816371,
+        47539816447,
+        47539816368
+      ],
+      "sdk2Installer": "C2065 SEE_MASK_UNICODE undeclared; both worker jobs passed.",
+      "integration": "Both VM jobs passed; provider absence NOT_TESTED for new-tab and Command Bar menu patterns.",
+      "assets": "All four 3840x2143; audit unchanged."
+    },
+    "changes": [
+      "Include shellapi.h before shlobj in existing C++ extension and fixture for SDK macro definitions.",
+      "Direct native Start/Taskbar/Explorer writes now reuse a fresh common compatibility scan, including exact same-area enabled mod, unknown mod, and taskbar/tray overlap; optional settings-only Windhawk owner remains separate.",
+      "Volume writes revalidate the default endpoint and Windows guard, check edited fields, verify readback and report partial results; explicit settings links for Start/Taskbar/Lock screen Spotlight; existing native Quick Settings entrypoint retained. Lock screen apply rechecks live guard before elevation, recovery reset remains allowed.",
+      "Two regression checks. No new resident worker, timer, registry owner, or automatic mod install.",
+      "One-shot Actions UHD normalization is confined to the QA branch and four exact original Git blobs; lossless 8 top/9 bottom edge-row extension preserves every decoded source pixel and source metadata, verified before non-force commit. Original bytes remain in U147 history. No upscaling or gate relaxation; result pending."
+    ],
+    "remaining": "Native tab order/group/session restoration, command bar arbitrary styling, actual native Start/Taskbar replacements, direct native notification/Quick Settings/Spotlight customization and exact client provider tests remain open. Settings links and companion UI do not count as native visual parity. No final release or approval; AMD/HDR, all prior mandatory criteria retained. U148 source CI and subsequent asset commit exact CI pending.",
+    "estimate": {
+      "percent": 87.94,
+      "g16": 83,
+      "method": "Preserve prior estimate until exact-source U148 and asset evidence; U147 full integration passed but mandatory asset and SDK2 installer failures remain."
+    },
+    "integrationParent": "f6538489cfc201c011d6a7311681fadfcdde2e8c",
+    "parallelIntegration": "Preserved independent certified Opsis.UI 0.6.1 integration from f6538489; no overlapping source paths except canonical roadmap."
   }
 }
