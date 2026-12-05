@@ -19,6 +19,7 @@ string exe=Path.GetFullPath(args[0]), fixture=Path.GetFullPath(args[1]), report=
 string root=Path.Combine(Path.GetTempPath(),"opsis-worker-vm-"+Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 var results=new List<object>();
+object? admissionIdle=null; // outside the 11 workflow-counted worker scenarios; any failure fails the run
 try
 {
     foreach(string mode in new[]{"normal","crash","hang"})
@@ -247,7 +248,50 @@ try
         dependencyWorker.Stop();
         results.Add(new {mode="verified-dependency",pid,hostPid=Environment.ProcessId,tamperRejected=true,passed=true});
     }
-    File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
+    // Real admission path: nothing is loaded before approval, an approved but
+    // disabled package stays idle, and changed bytes need a new approval.
+    if(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
+        throw new Exception("Admission scenario requires an isolated OPSIS_APPDATA.");
+    string admitFolder=Path.Combine(root,"admission"); Directory.CreateDirectory(admitFolder);
+    string admitEntry=Path.Combine(admitFolder,"Opsis.WorkerFixturePlugin.dll");
+    File.Copy(fixture,admitEntry);
+    File.Copy(Path.Combine(root,"normal","opsis-sdk.json"),Path.Combine(admitFolder,"opsis-sdk.json"));
+    File.WriteAllText(Path.Combine(admitFolder,"mode.txt"),"normal");
+    string started=Path.Combine(admitFolder,"started.txt");
+    bool Idle(PluginHost candidate) => !candidate.IsPluginActive("fixture.sdk2") && !File.Exists(started) &&
+        candidate.Plugins.OfType<IsolatedPluginWorker>().All(w=>w.WorkerPid==0) &&
+        !AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Opsis.WorkerFixturePlugin");
+    var trust=new PluginTrust.Store(Path.Combine(root,"admission-trust.json"));
+    var settings=AppSettings.Load();
+    PluginHost.SetDisabledId(settings.DisabledPluginIds,"fixture.sdk2",true);
+    settings.Save();
+    var admitHost=new PluginHost { TrustStoreOverride=trust };
+    if(admitHost.ConsiderFolder(admitFolder,false) || admitHost.Plugins.Count!=0 ||
+        admitHost.PendingApprovals.Count!=1 || !Idle(admitHost))
+        throw new Exception("Unapproved SDK2 package was not held for approval.");
+    if(admitHost.ResolvePending(_=>true)!=1 || admitHost.Plugins.SingleOrDefault() is not IsolatedPluginWorker admitted)
+        throw new Exception("Approved SDK2 package was not admitted as an isolated proxy.");
+    await Task.Delay(1000);
+    if(!Idle(admitHost)) throw new Exception("Disabled SDK2 package was loaded or started while idle.");
+    admitHost.SetPluginEnabled(admitted.Id,true);
+    if(!SpinWait.SpinUntil(()=>admitHost.IsPluginActive(admitted.Id),15000))
+        throw new Exception("Enabled SDK2 package did not start.");
+    int admittedPid=admitted.WorkerPid;
+    using(var child=Process.GetProcessById(admittedPid))
+    {
+        admitHost.SetPluginEnabled(admitted.Id,false);
+        if(!child.WaitForExit(10000) || !SpinWait.SpinUntil(()=>admitted.WorkerPid==0,5000))
+            throw new Exception("Disabled SDK2 worker did not exit.");
+    }
+    admitHost.StopAll();
+    File.Delete(started);
+    File.AppendAllText(admitEntry,"tamper");
+    var changedHost=new PluginHost { TrustStoreOverride=trust };
+    if(changedHost.ConsiderFolder(admitFolder,false) || changedHost.Plugins.Count!=0 ||
+        changedHost.PendingApprovals.Count!=1 || !Idle(changedHost))
+        throw new Exception("Changed SDK2 package kept its earlier approval.");
+    admissionIdle=new {pid=admittedPid,hostPid=Environment.ProcessId,passed=true};
+    File.WriteAllText(report,JsonSerializer.Serialize(new {passed=true,results,admissionIdle},new JsonSerializerOptions{WriteIndented=true}));
     return 0;
 }
 catch(Exception ex)
