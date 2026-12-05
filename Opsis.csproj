@@ -79,4 +79,6 @@
     <EmbeddedResource Include="src/Music/suite-visualizers.js" LogicalName="OpsisMusicOverlay.suite-visualizers.js" />
     <EmbeddedResource Include="src/Music/wallpaper-music.js" LogicalName="OpsisMusicOverlay.wallpaper-music.js" />
   </ItemGroup>
+  <!-- user-approved installer intro (Spectrum V2 Footer R5, Opsis edition) -->
+  <Import Project="tools/intro/r5/IntroR5.targets" />
 </Project>
