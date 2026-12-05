@@ -8301,5 +8301,60 @@
       "scope": "Exact certified WinForms DLL, current host pin 9406ade, Crawler Pass 61, Chronikologio 2.0 genealogy branch plugin and core tests plus separate WPF build; no rights clearance or Composition approval."
     },
     "next": "Inspect new current gate; reconcile WPF vendor diff and latest Media/GearWin independent gates using existing owners. Preserve active scope hold and all original requirements; no duplicated roadmap, no automatic merge of concurrent development."
+  },
+  "ecosystem_wpf_reconciliation_20261205": {
+    "date": "2026-12-05",
+    "owners": [
+      "G11",
+      "G22",
+      "G23"
+    ],
+    "officialGreekName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
+    "previousGate": {
+      "run": 47510811185,
+      "crawler": 112,
+      "calendarPlugin": 95,
+      "calendarCore": 373,
+      "passedTests": 580,
+      "blocked": "CS0119 GenealogyGraphView.cs:98; WPF runtime and host smoke not reached"
+    },
+    "calendar": {
+      "source": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+      "branch": "giga3/genealogy-graph",
+      "version": "2.0.0-alpha.3",
+      "fix": "Qualify System.Windows.Controls.Button.ClickEvent; reconcile only upstream ThemeScope reattachment and toggle content alignment; keep local Heritage themes and all extra styles. Existing WPF smoke extended; Windows result pending.",
+      "upstream": "5acb62db99bb1a9d756fee62abefea2fcfd309d4"
+    },
+    "ui": {
+      "source": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
+      "run": 47510974721,
+      "artifact": 15928438864,
+      "sha256": "73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095",
+      "bytes": 222208,
+      "gitBlob": "f29fad8de13bcf795c19b5bd747e6d68837e115e",
+      "status": "Main CI success; distinct bytes from earlier certified package; local artifact hash verified; retention branch requested, not yet confirmed.",
+      "retentionBranch": "evidence/ui061-main-841bd9a"
+    },
+    "host": {
+      "current": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+      "revision": "U147",
+      "note": "Parallel native-shell branch preserved; active lib/Opsis.UI.dll not yet replaced."
+    },
+    "gates": [
+      {
+        "source": "62d24d508752b29f66448b28e028fd534323f28b",
+        "run": 47539866345,
+        "host": "1116ab45a1c4fcc576edad82558fc85c790f3a02",
+        "status": "in_progress"
+      },
+      {
+        "source": "899589ee870e2b447c73f69caf66c74d0365045d",
+        "run": 47540057480,
+        "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+        "status": "queued",
+        "scope": "Exact merged-main binary, same ABI, current U147 + Crawler + calendar plugin and core, existing WPF smoke, separate narrow evidence retention."
+      }
+    ],
+    "remaining": "Check exact run conclusions and retained blob, integrate exact verified DLL into latest host only with branch-head lease and revalidation; retain full WPF installer/rights/Composition gates; no release approval."
   }
 }
