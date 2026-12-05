@@ -635,11 +635,19 @@ try
     try { IsolatedPluginWorker.ParseFeedSnapshot(System.Text.Encoding.UTF8.GetBytes("""[{"Text":"First","TEXT":"Second"}]""")); }
     catch (InvalidDataException) { duplicateFeedRefused = true; }
     Check(duplicateFeedRefused, "G11 G18 U104 ambiguous SDK2 feed fields refused");
+    Check(!IsolatedPluginWorker.CommandExpired(TimeSpan.FromMilliseconds(5999)) &&
+        IsolatedPluginWorker.CommandExpired(TimeSpan.FromSeconds(6)) &&
+        IsolatedPluginWorker.CommandExpired(TimeSpan.FromMilliseconds(-1)),
+        "G11 G18 U139 worker admission rejects expired and invalid command age");
     Check(MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Compact list")==30 &&
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Thumbnail grid")==20 &&
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Flip 3D")==12,"DeskFlip style-specific bounded window capacity");
     Check(WindowRulesEngine.RestoreOwnedField(true,true) && !WindowRulesEngine.RestoreOwnedField(true,false) &&
         !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
+    Check(WindowRulesEngine.SameProcessInstance(123,123) &&
+        !WindowRulesEngine.SameProcessInstance(123,124) &&
+        !WindowRulesEngine.SameProcessInstance(0,0),
+        "G09 G16 U139 window restoration refuses reused process identity");
     Check(WindowRulesEngine.NormalizeProcess("notepad.EXE")=="notepad" && WindowRulesEngine.NormalizeProcess("notepad")=="notepad",
         "Window rules normalize executable suffixes");
     Check(DockWindowRestorer.MayRestore(true,true,false,false,false) &&
@@ -1264,6 +1272,21 @@ try
         !AutomationService.HasTrigger(new AutomationRule { Profile = "Gaming", Enabled = false }) &&
         !AutomationService.HasTrigger(new AutomationRule { Profile = "Gaming" }),
         "P0 profile automation requires an enabled actionable rule");
+    var u139Edited = new AutomationRule { Name="Test", Profile="Gaming", TriggerProcess="game" };
+    var u139Committed = AutomationService.SnapshotRules(new[]{u139Edited}, Array.Empty<AutomationRule>());
+    u139Edited.Profile = "Work";
+    Check(u139Committed[0].Profile == "Gaming" && !ReferenceEquals(u139Edited,u139Committed[0]),
+        "G12 U139 unsaved editor mutation cannot alter committed rule");
+    var u139Changed = AutomationService.SnapshotRules(new[]{u139Edited}, u139Committed);
+    Check(u139Changed[0].Profile == "Work" && !ReferenceEquals(u139Changed[0],u139Committed[0]),
+        "G12 U139 changed committed activation receives a fresh identity");
+    var u139Unchanged = AutomationService.SnapshotRules(new[]{u139Edited}, u139Changed);
+    Check(ReferenceEquals(u139Unchanged[0],u139Changed[0]),
+        "G12 U139 unchanged committed rule retains rising-edge identity");
+    var u139Duplicates = AutomationService.SnapshotRules(new[]{u139Edited,u139Edited}, u139Unchanged);
+    Check(ReferenceEquals(u139Duplicates[0],u139Unchanged[0]) &&
+        !ReferenceEquals(u139Duplicates[0],u139Duplicates[1]),
+        "G12 U139 identical saved rows still retain distinct latch identities");
     byte[] u110Rules(string json) => System.Text.Encoding.UTF8.GetBytes(json);
     bool u110Reject(string json)
     {
@@ -1618,6 +1641,29 @@ try
         catch (IOException) { linkRefused = true; }
         Check(linkRefused && !File.Exists(profileGateStore.Path) && File.ReadAllText(externalSentinel) == "untouched",
             "Actual linked legacy profile refused before importer; external data preserved");
+        // Reuse the disposable junction for real transfer safety and
+        // normal copy/undo controls. The recycle callback only deletes our
+        // known synthetic copied file.
+        var u139TransferFolder = Path.Combine(migrationDir,"u139-transfer");
+        Directory.CreateDirectory(u139TransferFolder);
+        var u139Journal = new MotionDesk.Containers.FileTransferJournal();
+        var u139LinkedSource = u139Journal.TransferAsync(new[]{Path.Combine(profileLink,"sentinel.txt")},u139TransferFolder,true).GetAwaiter().GetResult();
+        var u139LinkedTarget = u139Journal.TransferAsync(new[]{externalSentinel},profileLink,false).GetAwaiter().GetResult();
+        Check(u139LinkedSource.Completed == 0 && u139LinkedSource.Warnings.Length > 0 &&
+            u139LinkedTarget.Completed == 0 && u139LinkedTarget.Warnings.Length > 0 &&
+            File.ReadAllText(externalSentinel) == "untouched" && !Directory.EnumerateFileSystemEntries(u139TransferFolder).Any(),
+            "G08 U139 actual linked source ancestor and destination refused without mutation");
+        var u139Copied = u139Journal.TransferAsync(new[]{externalSentinel},u139TransferFolder,false).GetAwaiter().GetResult();
+        string u139Copy = Path.Combine(u139TransferFolder,"sentinel.txt");
+        Check(u139Copied.Completed == 1 && u139Copied.WithoutUndo == 0 && File.ReadAllText(u139Copy) == "untouched",
+            "G08 U139 normal unlinked copy remains journalled");
+        var u139Undo = u139Journal.UndoAsync((p,isDirectory) =>
+        {
+            if (isDirectory || p != u139Copy) throw new IOException("Unexpected undo fixture");
+            File.Delete(p);
+        }).GetAwaiter().GetResult();
+        Check(u139Undo.Completed == 1 && !File.Exists(u139Copy) && File.ReadAllText(externalSentinel) == "untouched",
+            "G08 U139 actual copy undo removes only the owned synthetic target");
         // Reuse the disposable real junction; no executable is launched.
         string digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(externalSentinel)));
         using (var verified = UpdateInstallerService.OpenVerified(externalSentinel, digest))

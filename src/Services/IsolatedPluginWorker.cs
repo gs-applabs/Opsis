@@ -216,6 +216,8 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
         return Array.AsReadOnly(items ?? throw new InvalidDataException("Missing worker feed response."));
     }
 
+    internal static bool CommandExpired(TimeSpan age) => age < TimeSpan.Zero || age >= TimeSpan.FromSeconds(6);
+
     private Task QueueAsync(byte command,byte[]? payload,Action<PluginFeedItem[]>? response=null)
     {
         lock (_queueGate)
@@ -233,7 +235,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                 try
                 {
                     try { await previous.ConfigureAwait(false); } catch { /* each caller observes its own result */ }
-                    if (Stopwatch.GetElapsedTime(submitted)>TimeSpan.FromSeconds(6))
+                    if (CommandExpired(Stopwatch.GetElapsedTime(submitted)))
                         throw new TimeoutException("Worker command expired before execution.");
                     using var queueDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
                     try { await _gate.WaitAsync(queueDeadline.Token).ConfigureAwait(false); }
@@ -243,6 +245,10 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                     {
                         if (_process==null || Volatile.Read(ref _acceptCommands)==0 || generation!=Volatile.Read(ref _generation))
                             throw new InvalidOperationException("Worker session ended before command execution.");
+                        // The command may have expired while waiting for the
+                        // lifecycle gate. Do not execute it or kill a healthy worker.
+                        if (CommandExpired(Stopwatch.GetElapsedTime(submitted)))
+                            throw new TimeoutException("Worker command expired while awaiting admission.");
                         try
                         {
                             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));

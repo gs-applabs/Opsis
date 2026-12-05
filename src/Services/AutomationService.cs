@@ -61,6 +61,9 @@ public sealed class AutomationService : IDisposable
     private static bool _hostReady;
     private bool _disposed, _evaluating, _configurationValid;
     private const int MaxRulesBytes = 1024 * 1024;
+    // Editor objects are mutable. Only a successfully persisted snapshot
+    // may participate in timer admission or trigger evaluation.
+    private readonly List<AutomationRule> _committed = new();
     private readonly HashSet<AutomationRule> _wasRunning = new();
     private readonly string _path = Path.Combine(AppPaths.AppDataFolder, "automation.json");
     public event EventHandler<string>? StatusChanged;
@@ -92,7 +95,7 @@ public sealed class AutomationService : IDisposable
         (process.Length > 0 || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
-    internal static bool HasEnabledRules => _instance is { _configurationValid: true } service && service.Rules.Any(HasTrigger);
+    internal static bool HasEnabledRules => _instance is { _configurationValid: true } service && service._committed.Any(HasTrigger);
     internal static void StartForHost()
     {
         _hostReady = true;
@@ -112,13 +115,13 @@ public sealed class AutomationService : IDisposable
     internal static bool TimerActiveIfCreated => _instance?._timer.Enabled == true;
     internal static void SuspendIfCreated() => _instance?._timer.Stop();
     internal static void StopForHost() { _hostReady = false; _instance?.Dispose(); _instance = null; }
-    private bool Admission => !_disposed && _configurationValid && MayRun(_hostReady, Rules.Any(HasTrigger),
+    private bool Admission => !_disposed && _configurationValid && MayRun(_hostReady, _committed.Any(HasTrigger),
         RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ScheduledAutomations),
         WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold);
     private void Reconcile()
     {
         if (_disposed) return;
-        _wasRunning.RemoveWhere(rule => !Rules.Contains(rule) || !HasTrigger(rule));
+        _wasRunning.RemoveWhere(rule => !_committed.Contains(rule) || !HasTrigger(rule));
         if (Admission) _timer.Start(); else _timer.Stop();
     }
     // Bounded reader for the existing legacy profile-rules schema.
@@ -148,6 +151,38 @@ public sealed class AutomationService : IDisposable
         foreach (var rule in rules.Where(r => r.Enabled))
             if (!HasTrigger(rule))
                 throw new InvalidDataException("Invalid enabled profile rule.");
+    }
+
+    // Retain the identity of unchanged committed rules so a successful
+    // no-op save or reorder cannot re-fire a rising edge. Match each prior
+    // object once, and clone changed/new rows rather than sharing UI objects.
+    internal static List<AutomationRule> SnapshotRules(IEnumerable<AutomationRule> edited,
+        IEnumerable<AutomationRule> previous)
+    {
+        var unused = previous.ToList();
+        var result = new List<AutomationRule>();
+        foreach (var row in edited)
+        {
+            int index = unused.FindIndex(old => old.Name == row.Name && old.TriggerProcess == row.TriggerProcess &&
+                old.Profile == row.Profile && old.Enabled == row.Enabled && old.PowerCondition == row.PowerCondition &&
+                old.BatteryBelowPercent == row.BatteryBelowPercent);
+            if (index >= 0)
+            {
+                result.Add(unused[index]);
+                unused.RemoveAt(index);
+            }
+            else result.Add(new AutomationRule { Name = row.Name, TriggerProcess = row.TriggerProcess,
+                Profile = row.Profile, Enabled = row.Enabled, PowerCondition = row.PowerCondition,
+                BatteryBelowPercent = row.BatteryBelowPercent });
+        }
+        return result;
+    }
+
+    private void CommitRules(IEnumerable<AutomationRule> rows)
+    {
+        var next = SnapshotRules(rows, _committed);
+        _committed.Clear();
+        _committed.AddRange(next);
     }
 
     private static byte[] ReadRulesBytes(string path)
@@ -181,6 +216,7 @@ public sealed class AutomationService : IDisposable
         }
         if (next.Count == 0) next.Add(new AutomationRule { Name = "Gaming Mode", TriggerProcess = "steamwebhelper", Profile = "Gaming", Enabled = false });
         Rules.Clear(); Rules.AddRange(next);
+        CommitRules(next);
         _configurationValid = true;
         Reconcile();
     }
@@ -201,6 +237,11 @@ public sealed class AutomationService : IDisposable
         // Do not read an unbounded old file or overwrite it implicitly on load.
         if (!File.Exists(_path) || !ReadRulesBytes(_path).AsSpan().SequenceEqual(bytes))
             AtomicFile.WriteAllText(_path, json);
+        // Parse the exact bytes that passed validation and were committed;
+        // never admit a later mutation of a row held by an editor.
+        if (!ReadRulesBytes(_path).AsSpan().SequenceEqual(bytes))
+            throw new IOException("Automation rule readback differs.");
+        CommitRules(ParseRules(bytes));
         _configurationValid = true;
         Reconcile();
     }
@@ -219,8 +260,8 @@ public sealed class AutomationService : IDisposable
 
     private void EvaluateCore()
     {
-        _wasRunning.RemoveWhere(rule => !Rules.Contains(rule) || !HasTrigger(rule));
-        var active = Rules.Where(HasTrigger).ToList();
+        _wasRunning.RemoveWhere(rule => !_committed.Contains(rule) || !HasTrigger(rule));
+        var active = _committed.Where(HasTrigger).ToList();
         IReadOnlySet<string>? processNames = null;
         if (active.Any(r => r.TriggerProcess.Length != 0))
         {
@@ -265,6 +306,6 @@ public sealed class AutomationService : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _timer.Stop(); _timer.Dispose(); _wasRunning.Clear();
+        _disposed = true; _timer.Stop(); _timer.Dispose(); _wasRunning.Clear(); _committed.Clear();
     }
 }

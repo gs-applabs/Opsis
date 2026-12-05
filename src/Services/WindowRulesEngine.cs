@@ -27,7 +27,7 @@ public sealed class WindowRulesEngine : IDisposable
         public int Height { get; set; } = 640;
         public bool AlwaysOnTop { get; set; }
     }
-    private sealed record WindowState(IntPtr Handle, uint ProcessId, uint ThreadId, NativeRect Bounds, bool WasTopMost,
+    private sealed record WindowState(IntPtr Handle, uint ProcessId, uint ThreadId, long ProcessStartTicks, NativeRect Bounds, bool WasTopMost,
         NativeRect AppliedBounds, bool AppliedTopMost, bool Moved, bool ChangedTopMost);
     private const int SwpNoActivate = 0x0010;
     private const int SwpNoSize = 0x0001;
@@ -163,9 +163,10 @@ public sealed class WindowRulesEngine : IDisposable
             var hwnd = GetForegroundWindow();
             if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return;
             uint thread = GetWindowThreadProcessId(hwnd, out var pid);
-            if (thread == 0 || pid == 0) return;
+            if (thread == 0 || pid == 0 || pid == (uint)Environment.ProcessId) return;
             using var process = Process.GetProcessById((int)pid);
             if (Protected.Contains(process.ProcessName)) return;
+            long started = process.StartTime.ToUniversalTime().Ticks;
             var rule = Read().FirstOrDefault(x => x.Enabled &&
                 string.Equals(NormalizeProcess(x.Process), process.ProcessName, StringComparison.OrdinalIgnoreCase));
             if (rule == null || (!rule.MoveAndResize && !rule.AlwaysOnTop) || _applied.ContainsKey(hwnd)) return;
@@ -173,12 +174,13 @@ public sealed class WindowRulesEngine : IDisposable
             var originalTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
             var flags = SwpNoActivate | (rule.MoveAndResize ? 0 : (SwpNoMove | SwpNoSize)) |
                 (rule.AlwaysOnTop ? 0 : SwpNoZOrder);
+            if (!MatchesOwner(hwnd, pid, thread, started)) return;
             if (!SetWindowPos(hwnd, rule.AlwaysOnTop ? HwndTopMost : IntPtr.Zero,
                 rule.X, rule.Y, rule.Width, rule.Height, flags)) return;
-            if (GetWindowThreadProcessId(hwnd, out var currentPid) != thread || currentPid != pid) return;
+            if (!MatchesOwner(hwnd, pid, thread, started)) return;
             if (!GetWindowRect(hwnd, out var appliedRect)) appliedRect = rect;
             bool appliedTopMost = (GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & WsExTopMost) != 0;
-            _applied[hwnd] = new WindowState(hwnd, pid, thread, rect, originalTopMost, appliedRect, appliedTopMost,
+            _applied[hwnd] = new WindowState(hwnd, pid, thread, started, rect, originalTopMost, appliedRect, appliedTopMost,
                 rule.MoveAndResize && !SameBounds(rect, appliedRect), rule.AlwaysOnTop && originalTopMost != appliedTopMost);
         }
         catch (Exception e) when (e is InvalidDataException or JsonException)
@@ -195,6 +197,20 @@ public sealed class WindowRulesEngine : IDisposable
     private static bool SameBounds(NativeRect a, NativeRect b) =>
         a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
     internal static bool RestoreOwnedField(bool changed, bool stillApplied) => changed && stillApplied;
+    internal static bool SameProcessInstance(long expected, long observed) => expected > 0 && expected == observed;
+
+    private static bool MatchesOwner(IntPtr hwnd, uint pid, uint thread, long startTicks)
+    {
+        if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, out var currentPid) != thread || currentPid != pid) return false;
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return SameProcessInstance(startTicks, process.StartTime.ToUniversalTime().Ticks) &&
+                GetWindowThreadProcessId(hwnd, out currentPid) == thread && currentPid == pid;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { return false; }
+    }
 
     public void Restore()
     {
@@ -202,14 +218,14 @@ public sealed class WindowRulesEngine : IDisposable
         {
             try
             {
-                if (!IsWindow(state.Handle) || GetWindowThreadProcessId(state.Handle, out var pid) != state.ThreadId ||
-                    pid != state.ProcessId) continue;
+                if (!MatchesOwner(state.Handle, state.ProcessId, state.ThreadId, state.ProcessStartTicks)) continue;
                 var b = state.Bounds;
                 bool geometry = RestoreOwnedField(state.Moved, GetWindowRect(state.Handle, out var current) && SameBounds(current,state.AppliedBounds));
                 bool topMost = RestoreOwnedField(state.ChangedTopMost,
                     ((GetWindowLongPtr(state.Handle,GwlExStyle).ToInt64() & WsExTopMost) != 0) == state.AppliedTopMost);
                 if (!geometry && !topMost) continue;
                 int flags = SwpNoActivate | (geometry ? 0 : SwpNoMove | SwpNoSize) | (topMost ? 0 : SwpNoZOrder);
+                if (!MatchesOwner(state.Handle, state.ProcessId, state.ThreadId, state.ProcessStartTicks)) continue;
                 if (!SetWindowPos(state.Handle, state.WasTopMost ? HwndTopMost : HwndNotTopMost,
                     b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top, flags))
                     RotatingLogger.Write("Window restore request failed: " + Marshal.GetLastWin32Error());

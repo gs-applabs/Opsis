@@ -38,18 +38,23 @@ internal sealed class FileTransferJournal
         var warnings = new List<string>();
         int completed = 0;
         folder = Path.GetFullPath(folder);
+        NativeMigration.RejectReparsePath(folder);
         if (!Directory.Exists(folder)) return new(0, 0, [folder]);
         foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             try
             {
                 var original = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+                NativeMigration.RejectReparsePath(original);
+                NativeMigration.RejectReparsePath(folder);
                 string name = Path.GetFileName(original);
                 bool directory = Directory.Exists(original);
                 if (name.Length == 0 || (!directory && !File.Exists(original))) continue;
                 if (SamePath(original, Path.Combine(folder, name)) || directory && IsWithin(original, folder)) continue;
                 string target = AvailablePath(folder, name, directory);
                 string? before = TryFingerprint(original, directory);
+                NativeMigration.RejectReparsePath(original);
+                NativeMigration.RejectReparsePath(target);
                 if (move) Move(original, target, directory);
                 else Copy(original, target, directory);
 
@@ -81,6 +86,8 @@ internal sealed class FileTransferJournal
         {
             try
             {
+                NativeMigration.RejectReparsePath(item.Target);
+                if (item.Move) NativeMigration.RejectReparsePath(item.Source);
                 if (TryFingerprint(item.Target, item.Directory) != item.Stamp)
                 {
                     warnings.Add(Path.GetFileName(item.Target));
@@ -94,9 +101,15 @@ internal sealed class FileTransferJournal
                         warnings.Add(item.Source);
                         continue;
                     }
+                    NativeMigration.RejectReparsePath(item.Target);
+                    NativeMigration.RejectReparsePath(item.Source);
                     Move(item.Target, item.Source, item.Directory);
                 }
-                else recycle(item.Target, item.Directory);
+                else
+                {
+                    NativeMigration.RejectReparsePath(item.Target);
+                    recycle(item.Target, item.Directory);
+                }
                 if (File.Exists(item.Target) || Directory.Exists(item.Target))
                 {
                     warnings.Add(item.Target);
@@ -149,21 +162,22 @@ internal sealed class FileTransferJournal
         var stage = Path.Combine(Path.GetDirectoryName(target)!, ".opsis-transfer-" + Guid.NewGuid().ToString("N"));
         try
         {
-            CopyTree(new DirectoryInfo(source), stage);
+            CopyTree(new DirectoryInfo(source), stage, 0);
             Directory.Move(stage, target);
         }
         finally { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
     }
 
-    private static void CopyTree(DirectoryInfo source, string target)
+    private static void CopyTree(DirectoryInfo source, string target, int depth)
     {
+        if (depth > FingerprintDepthLimit) throw new IOException("Directory nesting exceeds the safe transfer depth; use Explorer.");
         RejectLink(source);
         Directory.CreateDirectory(target);
         foreach (var entry in source.EnumerateFileSystemInfos())
         {
             RejectLink(entry);
             var destination = Path.Combine(target, entry.Name);
-            if (entry is DirectoryInfo directory) CopyTree(directory, destination);
+            if (entry is DirectoryInfo directory) CopyTree(directory, destination, depth + 1);
             else File.Copy(entry.FullName, destination, overwrite: false);
         }
     }
