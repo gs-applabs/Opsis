@@ -1,0 +1,106 @@
+{
+  "method": "lossless edge-row extension; no resampling of original",
+  "sourceCommit": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+  "images": [
+    {
+      "asset": "src/Widgets/wallpaper/ancient-athens/day-4k.webp",
+      "originalGitBlob": "f6d839c1c2448f47ed9906be74bf0302a4b598fb",
+      "originalSHA256": "229dd64628ad2ea743311a6517dea16c511e38d93298bbe50094b211f8b24845",
+      "originalDecodedRGBA_SHA256": "7f238ec4ab9287b4e16a160ed8675394385aa87e010abda3d5d7da88a618e968",
+      "derivativeGitBlob": "9a1ff8a8e5c0963d0c7dc112442938dc59c4b5b9",
+      "derivativeSHA256": "3ad8e23e5acb4767bcb23b986e6ebd570385065834d47b8d8ce8a9449202c25d",
+      "originalSize": [
+        3840,
+        2143
+      ],
+      "derivativeSize": [
+        3840,
+        2160
+      ],
+      "originalPixelOffset": [
+        0,
+        8
+      ],
+      "edgeRows": [
+        8,
+        9
+      ],
+      "originalPixelsExact": true
+    },
+    {
+      "asset": "src/Widgets/wallpaper/ancient-athens/golden-4k.webp",
+      "originalGitBlob": "71641afe172b42b20fdede7c932d4ae5b24302f5",
+      "originalSHA256": "7f6730ab0374895f20d838b200066e0741786e91a02630f8e29699022fd33fd2",
+      "originalDecodedRGBA_SHA256": "11ddd1d85d2436153bf4ef9c7db789ab2b2fc8b3efe0e2de94ba60306e3a1916",
+      "derivativeGitBlob": "93f6260eed26da49b8eda4228bbcb52064f61d34",
+      "derivativeSHA256": "c6e38ba82bda9777fd4ee96f40b4790f13a8cf35a17f8a89645e446b563a9bc0",
+      "originalSize": [
+        3840,
+        2143
+      ],
+      "derivativeSize": [
+        3840,
+        2160
+      ],
+      "originalPixelOffset": [
+        0,
+        8
+      ],
+      "edgeRows": [
+        8,
+        9
+      ],
+      "originalPixelsExact": true
+    },
+    {
+      "asset": "src/Widgets/wallpaper/ancient-athens/blue-4k.webp",
+      "originalGitBlob": "9499361bd2bca7c87f3e11326d4d8198c58dedbd",
+      "originalSHA256": "ea9637a701a076e57a4c5046a4e98e971a78fdd7e751f30805362f9a77a9f56e",
+      "originalDecodedRGBA_SHA256": "ec58118b05d264679c0ae860ffa5ff945bca9ddd8954bdefca089e304ffac714",
+      "derivativeGitBlob": "19a83b666907e43755da56b5f26bdedc099ac281",
+      "derivativeSHA256": "ccbcc463bddda9f6fce8ed4e8d5f69e9976996bf697616e2d1ee26596d12760e",
+      "originalSize": [
+        3840,
+        2143
+      ],
+      "derivativeSize": [
+        3840,
+        2160
+      ],
+      "originalPixelOffset": [
+        0,
+        8
+      ],
+      "edgeRows": [
+        8,
+        9
+      ],
+      "originalPixelsExact": true
+    },
+    {
+      "asset": "src/Widgets/wallpaper/ancient-athens/night-4k.webp",
+      "originalGitBlob": "b43cb208eeb54a8080da78f1168d46fea2f9d96f",
+      "originalSHA256": "d436647cb9d3584e304d1078e53d6537bffa1b0a4b5e0dab6ad651bd3725ba04",
+      "originalDecodedRGBA_SHA256": "7a1b5cd0ff3877fb07b34150877dffac8fe719613481eb4c22af5b1429642c75",
+      "derivativeGitBlob": "687b3e5d511aee2819f19ebfcfaae03b9a92e370",
+      "derivativeSHA256": "c74c3ca137fc84388aef30ae711a2f24b03598bc639ed56087be16c39adc88c5",
+      "originalSize": [
+        3840,
+        2143
+      ],
+      "derivativeSize": [
+        3840,
+        2160
+      ],
+      "originalPixelOffset": [
+        0,
+        8
+      ],
+      "edgeRows": [
+        8,
+        9
+      ],
+      "originalPixelsExact": true
+    }
+  ]
+}
