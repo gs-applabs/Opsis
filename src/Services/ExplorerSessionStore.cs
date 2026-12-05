@@ -156,7 +156,7 @@ public static class ExplorerSessionStore
     internal static bool CaptureBusy => System.Threading.Volatile.Read(ref _captureBusy) != 0;
 
     /// <summary>Captures the open Explorer folders on a dedicated, short-lived STA thread bounded by <see cref="CaptureTimeoutMs"/>.</summary>
-    public static string[] Capture() => Capture(CaptureCore, CaptureTimeoutMs);
+    public static string[] Capture() => Capture(()=>CaptureCore(), CaptureTimeoutMs);
 
     /// <summary>Runs <paramref name="work"/> on a background STA thread and gives up after <paramref name="timeoutMs"/> (the thread is abandoned, never joined for ever).</summary>
     public static string[] Capture(Func<string[]> work, int timeoutMs) =>
@@ -514,7 +514,12 @@ public static class ExplorerSessionStore
         }, CaptureTimeoutMs);
     }
 
-    private static string[] CaptureCore()
+    internal static bool MatchesCapturedFolder(string expected, string actual) =>
+        IsLocalFolderSyntax(expected) && IsLocalFolderSyntax(actual) &&
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(expected)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(actual)),StringComparison.OrdinalIgnoreCase);
+
+    private static string[] CaptureCore(string? exactFolder = null)
     {
         var type = Type.GetTypeFromProgID("Shell.Application") ?? throw new PlatformNotSupportedException("Shell automation unavailable.");
         object? shell = null, windows = null;
@@ -523,7 +528,10 @@ public static class ExplorerSessionStore
         {
             shell = Activator.CreateInstance(type) ?? throw new InvalidOperationException("Cannot open Shell automation.");
             windows = ((dynamic)shell).Windows();
-            int count = Math.Min(MaximumFolders * 4, (int)((dynamic)windows!).Count);
+            int reportedCount = (int)((dynamic)windows!).Count;
+            if (reportedCount < 0 || (exactFolder != null && reportedCount > MaximumFolders * 4))
+                throw new InvalidOperationException("Explorer inventory incomplete; cannot verify folder presence.");
+            int count = Math.Min(MaximumFolders * 4, reportedCount);
             for (int i = 0; i < count; i++)
             {
                 object? window = null;
@@ -534,10 +542,28 @@ public static class ExplorerSessionStore
                     string executable = (string)((dynamic)window).FullName;
                     if (!IsExpectedExplorerImage(executable, ExpectedExplorerPath)) continue;
                     string address = (string)((dynamic)window).LocationURL;
-                    if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile && !uri.IsUnc)
-                        locations.Add(uri.LocalPath);
+                    if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || !uri.IsFile || uri.IsUnc ||
+                        !IsLocalFolderSyntax(uri.LocalPath)) continue;
+                    if (exactFolder != null && !MatchesCapturedFolder(exactFolder,uri.LocalPath)) continue;
+                    // A Shell COM string alone does not establish a live Explorer view.
+                    var before = ReadOwner(window);
+                    string afterAddress = (string)((dynamic)window).LocationURL;
+                    var after = ReadOwner(window);
+                    if (before != after || !string.Equals(address,afterAddress,StringComparison.Ordinal))
+                        throw new InvalidOperationException("Explorer folder changed during observation.");
+                    locations.Add(uri.LocalPath);
+                    if (exactFolder != null) break;
                 }
-                catch (Exception e) when (e is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+                catch (Exception e) when (exactFolder == null && (e is COMException or InvalidCastException or
+                    Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidOperationException or
+                    System.ComponentModel.Win32Exception or ArgumentException or UnauthorizedAccessException)) { }
+                catch (Exception e) when (exactFolder != null && (e is COMException or InvalidCastException or
+                    Microsoft.CSharp.RuntimeBinder.RuntimeBinderException))
+                {
+                    // Unknown provider entry can make absence uncertain. Do not
+                    // open a possible duplicate on an incomplete observation.
+                    throw new InvalidOperationException("Explorer folder presence could not be established.",e);
+                }
                 finally { Release(window); }
             }
         }
@@ -594,12 +620,40 @@ public static class ExplorerSessionStore
     public static int Restore(IEnumerable<string> paths, System.Threading.CancellationToken token) =>
         RestoreDetailed(paths, token).Opened;
 
-    public sealed record RestoreResult(int Opened, int Skipped, int Failed, int Remaining, bool Interrupted);
+    public sealed record RestoreResult(int Opened, int Skipped, int Failed, int Remaining, bool Interrupted)
+    {
+        // Opened retains the legacy launch-request count. Verified and
+        // Unverified distinguish observed native presence from dispatch.
+        public int Verified { get; init; }
+        public int AlreadyOpen { get; init; }
+        public int Unverified { get; init; }
+    }
+
+    private static bool ReadFolderPresence(string folder, int timeoutMs = CaptureTimeoutMs) =>
+        RunShellOperation(()=>CaptureCore(folder).Any(p=>MatchesCapturedFolder(folder,p)),timeoutMs);
+
+    private static bool ConfirmFolderPresence(string folder, CancellationToken token)
+    {
+        var clock=Stopwatch.StartNew();
+        while (!token.IsCancellationRequested)
+        {
+            int remaining=CaptureTimeoutMs-(int)clock.ElapsedMilliseconds;
+            if(remaining<=0) return false;
+            if(ReadFolderPresence(folder,remaining)) return true;
+            remaining=CaptureTimeoutMs-(int)clock.ElapsedMilliseconds;
+            if(remaining<=0 || token.WaitHandle.WaitOne(Math.Min(150,remaining))) return false;
+        }
+        return false;
+    }
 
     internal static RestoreResult RunRestoreBatch(IReadOnlyList<string> folders,
-        Func<string, bool> available, Func<string, bool> launch, Func<bool> interrupted)
+        Func<string, bool> available, Func<string, bool> launch, Func<bool> interrupted,
+        Func<string,bool>? alreadyOpen = null, Func<string,bool>? confirm = null)
     {
-        int opened = 0, skipped = 0, failed = 0, processed = 0;
+        int opened = 0, skipped = 0, failed = 0, processed = 0, verified = 0, existing = 0, unverified = 0;
+        static bool ObservationFailure(Exception ex) => ex is IOException or UnauthorizedAccessException or
+            ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException or
+            TimeoutException or COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException;
         foreach (var folder in folders)
         {
             if (interrupted()) break;
@@ -607,18 +661,36 @@ public static class ExplorerSessionStore
             {
                 if (!available(folder)) skipped++;
                 else if (interrupted()) break;
-                else if (launch(folder)) opened++;
+                else if (alreadyOpen?.Invoke(folder)==true) existing++;
+                else if (interrupted()) break;
+                else if (launch(folder))
+                {
+                    opened++;
+                    if (confirm != null)
+                    {
+                        try
+                        {
+                            if (!interrupted() && confirm(folder)) verified++;
+                            else unverified++;
+                        }
+                        catch (Exception ex) when (ObservationFailure(ex))
+                        {
+                            unverified++;
+                            RotatingLogger.Write("Explorer folder readback: " + ex.GetType().Name);
+                        }
+                    }
+                }
                 else failed++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
-                System.ComponentModel.Win32Exception or InvalidOperationException)
+            catch (Exception ex) when (ObservationFailure(ex))
             {
                 failed++;
                 RotatingLogger.Write("Explorer folder restore: " + ex.GetType().Name);
             }
             processed++;
         }
-        return new RestoreResult(opened, skipped, failed, folders.Count - processed, processed < folders.Count);
+        return new RestoreResult(opened, skipped, failed, folders.Count - processed, processed < folders.Count)
+        { Verified=verified, AlreadyOpen=existing, Unverified=unverified };
     }
 
     public static RestoreResult RestoreDetailed(IEnumerable<string> paths, CancellationToken token)
@@ -645,7 +717,9 @@ public static class ExplorerSessionStore
                     return process != null;
                 },
                 () => token.IsCancellationRequested || SafeModeService.IsSafeMode ||
-                    WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
+                    WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
+                alreadyOpen: folder=>ReadFolderPresence(folder),
+                confirm: folder=>ConfirmFolderPresence(folder,token));
         }
         finally { System.Threading.Volatile.Write(ref _restoreBusy, 0); }
     }

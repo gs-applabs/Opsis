@@ -8477,5 +8477,13 @@
       "g16": 83,
       "method": "Historical estimate only, not verified completion; no denominator change."
     }
+  },
+  "u149VerifiedRestore": {
+    "base": "e930c9f1bd17daea5fcb72d9fbe77a90ddd167fb",
+    "changes": [
+      "Actual native folder session restore now checks existing live Explorer owner and exact path before launch, verifies open folder after single dispatch with bounded readback, exposes already open/verified/unverified counts, refuses launch if presence observation incomplete. No tab placement claim. Three regression assertions."
+    ],
+    "ci": "U149 eight workflows queued at review; no terminal results yet. No duplicate workflow or new report.",
+    "remaining": "Exact tab ordering/grouping/placement and provider/hardware certification remain open; all mandatory release blockers retained."
   }
 }

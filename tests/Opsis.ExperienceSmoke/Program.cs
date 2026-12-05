@@ -3001,6 +3001,23 @@ try
     var interruptedReport = ExplorerSessionStore.RunRestoreBatch(new[]{"one","two"},_=>true,_=>{requestedFolders++;return true;},()=>requestedFolders>0);
     Check(interruptedReport.Opened==1 && interruptedReport.Remaining==1 && interruptedReport.Interrupted,
         "Explorer restore interruption prevents subsequent launch requests");
+    int u149Requests=0;
+    var u149Verified=ExplorerSessionStore.RunRestoreBatch(new[]{"existing","verified","uncertain","read-error"},
+        _=>true,_=>{u149Requests++;return true;},()=>false,
+        alreadyOpen:p=>p=="existing",
+        confirm:p=>p=="read-error"?throw new TimeoutException():p=="verified");
+    Check(u149Verified.AlreadyOpen==1 && u149Verified.Opened==3 && u149Verified.Verified==1 &&
+        u149Verified.Unverified==2 && u149Verified.Failed==0 && u149Requests==3,
+        "G09 G16 U149 verified restore never reopens existing folder or retries uncertain launch");
+    int u149BlockedRequests=0;
+    var u149Blocked=ExplorerSessionStore.RunRestoreBatch(new[]{"unknown"},_=>true,
+        _=>{u149BlockedRequests++;return true;},()=>false,alreadyOpen:_=>throw new TimeoutException(),confirm:_=>true);
+    Check(u149Blocked.Failed==1 && u149BlockedRequests==0,
+        "G09 G16 U149 incomplete presence read refuses duplicate launch");
+    Check(ExplorerSessionStore.MatchesCapturedFolder(@"C:\Work\",@"c:\work") &&
+        !ExplorerSessionStore.MatchesCapturedFolder(@"C:\Work",@"C:\Work2") &&
+        !ExplorerSessionStore.MatchesCapturedFolder(@"C:\Work",@"C:\Work\..\Work"),
+        "G09 G16 U149 verified restore exact local folder identity");
     {
         int nativeModeFixture = 4;
         Check(ExplorerSessionStore.ValidNativeViewMode(1) && ExplorerSessionStore.ValidNativeViewMode(8) &&

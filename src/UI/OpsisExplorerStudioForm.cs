@@ -202,7 +202,7 @@ public sealed class OpsisExplorerStudioForm : Form
                     {
                         var result = await Task.Run(() => ExplorerSessionStore.RestoreDetailed(selected, restoreCancellation.Token));
                         if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
-                            MessageBox.Show(dialog, $"Requested / Αιτήματα: {result.Opened}\nSkipped / Παραλείφθηκαν: {result.Skipped}\nFailed / Απέτυχαν: {result.Failed}\nRemaining / Απομένουν: {result.Remaining}" +
+                            MessageBox.Show(dialog, $"Verified open / Επιβεβαιωμένα: {result.Verified}\nAlready open / Ήδη ανοικτά: {result.AlreadyOpen}\nUnverified requests / Μη επιβεβαιωμένα: {result.Unverified}\nSkipped / Παραλείφθηκαν: {result.Skipped}\nFailed / Απέτυχαν: {result.Failed}\nRemaining / Απομένουν: {result.Remaining}" +
                                 (result.Interrupted ? "\nInterrupted / Διακόπηκε." : ""), "Opsis");
                     }
                     finally
