@@ -166,8 +166,8 @@ namespace MotionDesk.Services
 
         private static void CheckWritable()
         {
-            if (!IsWindows11 || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-                throw new InvalidOperationException("Windows compatibility review required.");
+            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
+            WindowsUpdateGuard.RequireNativeWrite();
             foreach (var mod in OpsisModCompatibility.ScanCached())
                 if (mod.Risk == "High" || mod.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && mod.Area == "Taskbar")
                     throw new InvalidOperationException("Competing Taskbar customization detected: " + mod.Product);
@@ -276,6 +276,7 @@ namespace MotionDesk.Services
 
         private static void SetAutoHide(int value)
         {
+            WindowsUpdateGuard.RequireNativeWrite();
             var data = AppBar();
             // ABM_SETSTATE requires the HWND. Windows 7+ always-on-top is
             // implicit and ABM_GETSTATE no longer returns its bit.

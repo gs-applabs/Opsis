@@ -16,6 +16,8 @@ public static class WindowsUpdateGuard
         public int Schema { get; set; } = 1;
         public string LastApprovedFingerprint { get; set; } = "";
         public string PendingFingerprint { get; set; } = "";
+        public string LastApprovedShellStamp { get; set; } = "";
+        public string PendingShellStamp { get; set; } = "";
         public DateTime? DetectedUtc { get; set; }
         public string LastSnapshotId { get; set; } = "";
     }
@@ -30,11 +32,24 @@ public static class WindowsUpdateGuard
     {
         lock (Gate)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(StateFile);
             if (!File.Exists(StateFile)) return new State();
-            if (new FileInfo(StateFile).Length > 32 * 1024)
-                throw new InvalidDataException("Update Guard state too large.");
-            var saved = JsonSerializer.Deserialize<State>(File.ReadAllText(StateFile))
+            using var stream = new FileStream(StateFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(StateFile);
+            if (stream.Length is <= 0 or > 32 * 1024)
+                throw new InvalidDataException("Update Guard state oversized or empty.");
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            if (stream.ReadByte() != -1) throw new InvalidDataException("Update Guard state changed during read.");
+            ReadOnlyMemory<byte> json = bytes;
+            if (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) json = json.Slice(3);
+            using var doc = JsonDocument.Parse(json);
+            PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+            var saved = doc.RootElement.Deserialize<State>()
                 ?? throw new InvalidDataException("Invalid Update Guard state.");
+            if (!string.IsNullOrEmpty(saved.LastApprovedShellStamp) && !ValidStamp(saved.LastApprovedShellStamp) ||
+                !string.IsNullOrEmpty(saved.PendingShellStamp) && !ValidStamp(saved.PendingShellStamp))
+                throw new InvalidDataException("Invalid Windows shell stamp.");
             if (saved.Schema != 1) throw new InvalidDataException("Unknown Update Guard schema.");
             return saved;
         }
@@ -42,6 +57,8 @@ public static class WindowsUpdateGuard
 
     private static void Save(State state)
     {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(StateFile);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(StateFile + ".bak");
         Directory.CreateDirectory(OpsisRecoveryHub.Root);
         AtomicFile.WriteAllText(StateFile, JsonSerializer.Serialize(state));
     }
@@ -54,7 +71,7 @@ public static class WindowsUpdateGuard
             try
             {
                 var s = Read();
-                return !string.IsNullOrWhiteSpace(s.PendingFingerprint);
+                return HasPending(s);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or System.Security.SecurityException)
             {
@@ -98,6 +115,17 @@ public static class WindowsUpdateGuard
         }
     }
 
+    internal static bool ValidStamp(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    private static bool HasPending(State state) =>
+        !string.IsNullOrEmpty(state.PendingFingerprint) || !string.IsNullOrEmpty(state.PendingShellStamp);
+
+    internal static void RequireNativeWrite()
+    {
+        if (SafeModeService.IsSafeMode || EvaluateStartup() || RequiresReview || RuntimeHold)
+            throw new InvalidOperationException("Windows shell compatibility review required.");
+    }
+
     private static bool EvaluateFingerprint()
     {
         lock (Gate)
@@ -110,16 +138,21 @@ public static class WindowsUpdateGuard
                 _runtimeHold = true;
                 return true;
             }
-            if (string.IsNullOrWhiteSpace(state.LastApprovedFingerprint))
+            var stamp = OpsisRecoveryHub.ReadShellCompatibilityStamp();
+            if (!HasPending(state) && (string.IsNullOrWhiteSpace(state.LastApprovedFingerprint) ||
+                state.LastApprovedFingerprint == fingerprint && string.IsNullOrEmpty(state.LastApprovedShellStamp)))
             {
                 state.LastApprovedFingerprint = fingerprint;
+                state.LastApprovedShellStamp = stamp;
                 Save(state);
                 ScheduleShellInventory();
                 return false;
             }
-            if (state.LastApprovedFingerprint == fingerprint && string.IsNullOrEmpty(state.PendingFingerprint))
+            if (!HasPending(state) && state.LastApprovedFingerprint == fingerprint &&
+                string.Equals(state.LastApprovedShellStamp, stamp, StringComparison.OrdinalIgnoreCase))
                 return false;
-            if (state.PendingFingerprint == fingerprint)
+            if (state.PendingFingerprint == fingerprint &&
+                string.Equals(state.PendingShellStamp, stamp, StringComparison.OrdinalIgnoreCase))
             {
                 _runtimeHold = true;
                 return true;
@@ -131,6 +164,7 @@ public static class WindowsUpdateGuard
             { RotatingLogger.Write("Update guard backup warning: " + e.Message); }
             _runtimeHold = true; // latch before any disk write can fail
             state.PendingFingerprint = fingerprint;
+            state.PendingShellStamp = stamp;
             state.DetectedUtc = DateTime.UtcNow;
             Save(state);
             ScheduleShellInventory();
@@ -155,8 +189,12 @@ public static class WindowsUpdateGuard
             var state = Read();
             var fingerprint = OpsisRecoveryHub.WindowsFingerprint();
             if (!IsUsableFingerprint(fingerprint)) throw new InvalidDataException("Windows build could not be identified.");
+            string stamp = OpsisRecoveryHub.ReadShellCompatibilityStamp();
+            if (HasPending(state)) _runtimeHold = true;
             state.LastApprovedFingerprint = fingerprint;
+            state.LastApprovedShellStamp = stamp;
             state.PendingFingerprint = "";
+            state.PendingShellStamp = "";
             state.DetectedUtc = null;
             Save(state);
             // The approval is persisted, but plugins and shell replacements may already have been held (or partly started) in this process:

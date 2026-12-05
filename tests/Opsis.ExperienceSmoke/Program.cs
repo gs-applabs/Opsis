@@ -644,6 +644,17 @@ try
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Flip 3D")==12,"DeskFlip style-specific bounded window capacity");
     Check(WindowRulesEngine.RestoreOwnedField(true,true) && !WindowRulesEngine.RestoreOwnedField(true,false) &&
         !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
+    Check(ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,40) &&
+        !ExplorerSessionStore.SameExplorerOwner(10,11,20,20,30,30,40,40) &&
+        !ExplorerSessionStore.SameExplorerOwner(10,10,20,21,30,30,40,40) &&
+        !ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,31,40,40) &&
+        !ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,41),
+        "G16 U144 Explorer identity rejects restarted process or reused window");
+    string u144Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+    Check(ExplorerSessionStore.IsExpectedExplorerImage(u144Explorer,u144Explorer) &&
+        !ExplorerSessionStore.IsExpectedExplorerImage(Path.Combine(folder,"explorer.exe"),u144Explorer) &&
+        !ExplorerSessionStore.IsExpectedExplorerImage("explorer.exe",u144Explorer),
+        "G16 U144 Explorer must match the real Windows path, not filename alone");
     Check(WindowRulesEngine.SameProcessInstance(123,123) &&
         !WindowRulesEngine.SameProcessInstance(123,124) &&
         !WindowRulesEngine.SameProcessInstance(0,0),
@@ -2617,6 +2628,41 @@ try
     Check(WindowsUpdateGuard.RequiresReview && WindowsUpdateGuard.RestartRequired, "explicit approval after a repaired state still waits for a restart");
     WindowsUpdateGuard.ResetProcessLatchForTests();
     Check(!WindowsUpdateGuard.RequiresReview, "restart clears the latch once the state is valid");
+    string u144Stamp = OpsisRecoveryHub.ReadShellCompatibilityStamp();
+    Check(WindowsUpdateGuard.ValidStamp(u144Stamp) &&
+        WindowsUpdateGuard.Read().LastApprovedShellStamp == u144Stamp,
+        "G16 U144 explicit approval records real monitored shell metadata identity");
+    var u144Guard = WindowsUpdateGuard.Read();
+    u144Guard.LastApprovedShellStamp = new string(u144Stamp[0] == '0' ? '1' : '0',64);
+    File.WriteAllText(stateFile,JsonSerializer.Serialize(u144Guard));
+    bool u144SameBuildDenied = false;
+    try { WindowsUpdateGuard.RequireNativeWrite(); }
+    catch (InvalidOperationException) { u144SameBuildDenied = true; }
+    var u144Pending = WindowsUpdateGuard.Read();
+    Check(u144SameBuildDenied && WindowsUpdateGuard.RuntimeHold &&
+        u144Pending.PendingFingerprint == OpsisRecoveryHub.WindowsFingerprint() &&
+        u144Pending.PendingShellStamp == u144Stamp,
+        "G16 U144 same-build shell component change blocks a native write immediately");
+    WindowsUpdateGuard.ApproveCurrentBuild();
+    Check(WindowsUpdateGuard.RuntimeHold && WindowsUpdateGuard.RestartRequired &&
+        WindowsUpdateGuard.Read().PendingShellStamp == "",
+        "G16 U144 shell stamp approval remains held until restart");
+    WindowsUpdateGuard.ResetProcessLatchForTests();
+    Check(!WindowsUpdateGuard.EvaluateStartup() && WindowsUpdateGuard.Read().LastApprovedShellStamp == u144Stamp,
+        "G16 U144 approved shell stamp admitted after restart");
+    var u144Legacy = WindowsUpdateGuard.Read();
+    u144Legacy.LastApprovedShellStamp = "";
+    File.WriteAllText(stateFile,JsonSerializer.Serialize(u144Legacy));
+    Check(!WindowsUpdateGuard.EvaluateStartup() && WindowsUpdateGuard.Read().LastApprovedShellStamp == u144Stamp,
+        "G16 U144 legacy approved same-build state migrates without removing policy");
+    var u144Unknown = WindowsUpdateGuard.Read();
+    u144Unknown.LastApprovedShellStamp = "invalid";
+    File.WriteAllText(stateFile,JsonSerializer.Serialize(u144Unknown));
+    Check(WindowsUpdateGuard.EvaluateStartup() && WindowsUpdateGuard.RuntimeHold,
+        "G16 U144 malformed shell stamp fails closed");
+    File.WriteAllText(stateFile,JsonSerializer.Serialize(u144Legacy));
+    WindowsUpdateGuard.ApproveCurrentBuild();
+    WindowsUpdateGuard.ResetProcessLatchForTests();
 
     var windowsInventory = OpsisRecoveryHub.InspectWindowsShell();
     Check(windowsInventory.Files.Count == 6, "Windows shell file inventory includes six monitored binaries");

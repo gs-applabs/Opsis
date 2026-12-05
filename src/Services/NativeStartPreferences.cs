@@ -33,8 +33,7 @@ public static class NativeStartPreferences
     private static void CheckWritable()
     {
         if (!IsSupported) throw new PlatformNotSupportedException("Windows 11 is required.");
-        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-            throw new InvalidOperationException("Windows compatibility review required.");
+        WindowsUpdateGuard.RequireNativeWrite();
         var mods = OpsisModCompatibility.ScanCached();
         if (mods.Any(x => x.Risk == "High" ||
             (x.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && x.Area == "Start")))

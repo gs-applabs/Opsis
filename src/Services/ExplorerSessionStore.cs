@@ -207,15 +207,15 @@ public static class ExplorerSessionStore
             throw new ArgumentOutOfRangeException(nameof(requested));
         return NativeViewOperation(folder, (document, checkTarget, check) =>
             ChangeNativeViewMode(expected, requested, () => ReadMode(document, checkTarget),
-                value => { checkTarget(); ((dynamic)document).CurrentViewMode = (uint)value; }, check));
+                value => { WindowsUpdateGuard.RequireNativeWrite(); checkTarget(); ((dynamic)document).CurrentViewMode = (uint)value; }, check));
     }
 
     private static void CheckNativeViewWritable()
     {
-        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-            throw new InvalidOperationException("Windows compatibility review required.");
+        WindowsUpdateGuard.RequireNativeWrite();
         if (OpsisModCompatibility.ScanCached().Any(x => x.Risk == "High" ||
-            (x.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && x.Area == "Explorer")))
+            x.Product is "Open-Shell" or "Classic Shell" ||
+            (x.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && (x.Area is "Explorer" or "Unknown mod"))))
             throw new InvalidOperationException("Competing Explorer customization detected.");
     }
 
@@ -302,6 +302,7 @@ public static class ExplorerSessionStore
         return NativeViewOperation(folder, (document, checkTarget, check) =>
             ChangeNativeDetail(property, expected, requested, () => ReadDetail(document, property, checkTarget), value =>
             {
+                WindowsUpdateGuard.RequireNativeWrite();
                 checkTarget();
                 switch (property)
                 {
@@ -382,6 +383,8 @@ public static class ExplorerSessionStore
                     !before.SequenceEqual(ReadNativeSelectionCore(document,folder,checkTarget),StringComparer.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Selection or child changed before applying.");
                 // SVSI_SELECT + ENSUREVISIBLE, or SVSI_DESELECT; never deselect others.
+                WindowsUpdateGuard.RequireNativeWrite();
+                checkTarget();
                 ((dynamic)document).SelectItem((dynamic)item, selected ? 9 : 0);
                 var actual = ReadNativeSelectionCore(document,folder,checkTarget);
                 var expected = (selected ? before.Append(childName) : before.Where(n => !string.Equals(n,childName,StringComparison.OrdinalIgnoreCase)))
@@ -392,6 +395,53 @@ public static class ExplorerSessionStore
             }
             finally { Release(item); Release(shellFolder); }
         });
+    }
+
+    private sealed record ExplorerOwner(IntPtr Handle, uint Pid, uint Thread, long StartedUtcTicks);
+
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+
+    internal static bool SameExplorerOwner(long expectedStart, long actualStart, long expectedHandle, long actualHandle,
+        uint expectedPid, uint actualPid, uint expectedThread, uint actualThread) =>
+        expectedStart > 0 && expectedStart == actualStart && expectedHandle != 0 && expectedHandle == actualHandle &&
+        expectedPid != 0 && expectedPid == actualPid && expectedThread != 0 && expectedThread == actualThread;
+
+    private static string ExpectedExplorerPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
+    internal static bool IsExpectedExplorerImage(string? observed, string expected) =>
+        !string.IsNullOrWhiteSpace(observed) && Path.IsPathFullyQualified(observed) &&
+        string.Equals(Path.GetFullPath(observed), Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase);
+
+    private static ExplorerOwner ReadOwner(object window)
+    {
+        var handle = new IntPtr(Convert.ToInt64(((dynamic)window).HWND));
+        uint thread = GetWindowThreadProcessId(handle, out uint pid);
+        if (handle == IntPtr.Zero || thread == 0 || pid == 0) throw new InvalidOperationException("Explorer owner disappeared.");
+        using var process = Process.GetProcessById((int)pid);
+        if (!IsExpectedExplorerImage(process.MainModule?.FileName, ExpectedExplorerPath))
+            throw new InvalidOperationException("Unexpected Explorer process image.");
+        long started = process.StartTime.ToUniversalTime().Ticks;
+        if (GetWindowThreadProcessId(handle, out uint actualPid) != thread || actualPid != pid)
+            throw new InvalidOperationException("Explorer owner changed during inspection.");
+        return new ExplorerOwner(handle,pid,thread,started);
+    }
+
+    private static bool SameDocument(object a, object b)
+    {
+        if (ReferenceEquals(a,b)) return true;
+        if (!Marshal.IsComObject(a) || !Marshal.IsComObject(b)) return false;
+        IntPtr x = IntPtr.Zero, y = IntPtr.Zero;
+        try
+        {
+            x = Marshal.GetIUnknownForObject(a);
+            y = Marshal.GetIUnknownForObject(b);
+            return x == y;
+        }
+        finally
+        {
+            if (y != IntPtr.Zero) Marshal.Release(y);
+            if (x != IntPtr.Zero) Marshal.Release(x);
+        }
     }
 
     private static T NativeViewOperation<T>(string folder, Func<object,Action,Action,T> operation)
@@ -407,7 +457,7 @@ public static class ExplorerSessionStore
             bool SameFolder(object window)
             {
                 string executable = (string)((dynamic)window).FullName;
-                if (!string.Equals(Path.GetFileName(executable), "explorer.exe", StringComparison.OrdinalIgnoreCase)) return false;
+                if (!IsExpectedExplorerImage(executable, ExpectedExplorerPath)) return false;
                 string address = (string)((dynamic)window).LocationURL;
                 return Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile && !uri.IsUnc &&
                     string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(uri.LocalPath)), target, StringComparison.OrdinalIgnoreCase);
@@ -433,11 +483,25 @@ public static class ExplorerSessionStore
                     finally { Release(window); }
                 }
                 if (selected == null) throw new InvalidOperationException("Open the folder in Explorer before reading or editing its native view.");
+                var owner = ReadOwner(selected);
                 document = ((dynamic)selected).Document;
                 if (document == null) throw new InvalidOperationException("Native folder view unavailable.");
                 void CheckTarget()
                 {
-                    if (!SameFolder(selected)) throw new InvalidOperationException("Explorer navigated away; operation refused.");
+                    if (!SameFolder(selected) || !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(target)!, target))
+                        throw new InvalidOperationException("Explorer navigated away or the folder changed; operation refused.");
+                    var current = ReadOwner(selected);
+                    if (!SameExplorerOwner(owner.StartedUtcTicks,current.StartedUtcTicks,owner.Handle.ToInt64(),current.Handle.ToInt64(),
+                        owner.Pid,current.Pid,owner.Thread,current.Thread))
+                        throw new InvalidOperationException("Explorer restarted or the window identity changed; operation refused.");
+                    object? active = null;
+                    try
+                    {
+                        active = ((dynamic)selected).Document;
+                        if (active == null || !SameDocument(document,active))
+                            throw new InvalidOperationException("Explorer view or tab changed; refresh before retrying.");
+                    }
+                    finally { Release(active); }
                 }
                 void Check()
                 {
@@ -446,6 +510,7 @@ public static class ExplorerSessionStore
                         throw new TimeoutException("Explorer operation expired before writing.");
                     CheckTarget();
                 }
+                CheckTarget();
                 return operation(document, CheckTarget, Check);
             }
             finally { Release(document); Release(selected); Release(windows); Release(shell); }
@@ -470,7 +535,7 @@ public static class ExplorerSessionStore
                     window = ((dynamic)windows!).Item(i);
                     if (window == null) continue;
                     string executable = (string)((dynamic)window).FullName;
-                    if (!string.Equals(Path.GetFileName(executable), "explorer.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!IsExpectedExplorerImage(executable, ExpectedExplorerPath)) continue;
                     string address = (string)((dynamic)window).LocationURL;
                     if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile && !uri.IsUnc)
                         locations.Add(uri.LocalPath);
@@ -576,7 +641,8 @@ public static class ExplorerSessionStore
                     PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder),
                 folder =>
                 {
-                    var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+                    WindowsUpdateGuard.RequireNativeWrite();
+                    var start = new ProcessStartInfo(ExpectedExplorerPath) { UseShellExecute = false };
                     start.ArgumentList.Add(folder);
                     using var process = Process.Start(start);
                     return process != null;

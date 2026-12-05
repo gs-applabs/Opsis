@@ -2011,6 +2011,31 @@ public static class OpsisRecoveryHub
         "windows.storage.dll", "user32.dll", "uxtheme.dll"
     };
 
+    // Metadata identity for the same six monitored shell files. Full SHA256
+    // inventory remains asynchronous; no content hash on each native write.
+    internal static string ReadShellCompatibilityStamp()
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var rows = new List<string>();
+        foreach (var name in MonitoredNames)
+        {
+            var info = new FileInfo(Path.Combine(name == "explorer.exe" ? windows : system, name));
+            if (!info.Exists)
+            {
+                if (name is "explorer.exe" or "shell32.dll")
+                    throw new IOException("Required shell component unavailable: " + name);
+                rows.Add(name + ":missing");
+                continue;
+            }
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0 || info.Length <= 0)
+                throw new IOException("Unexpected shell component: " + name);
+            rows.Add(name + ":" + info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                info.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", rows))));
+    }
+
     /// <summary>
     /// Archive a bounded selection of original Windows shell binaries for forensics.
     /// Do NOT restore these copies over protected system files: use DISM/SFC/System

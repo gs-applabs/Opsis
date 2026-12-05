@@ -149,7 +149,7 @@ namespace MotionDesk.Services
 
         private static void CheckWritable()
         {
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) throw new InvalidOperationException("Windows compatibility review required.");
+            WindowsUpdateGuard.RequireNativeWrite();
             foreach (var mod in OpsisModCompatibility.ScanCached())
                 if (mod.Risk == "High" || mod.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && mod.Area == "Explorer")
                     throw new InvalidOperationException("Competing Explorer customization detected: " + mod.Product);

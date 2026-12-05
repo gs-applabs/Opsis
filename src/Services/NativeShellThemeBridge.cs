@@ -68,8 +68,7 @@ public static class NativeShellThemeBridge
         var findings = await Task.Run(OpsisModCompatibility.Scan);
         if (findings.Any(x => OpsisModCompatibility.BlocksNativeTheme(id, x)))
             throw new InvalidOperationException("A competing or unreviewed shell modification is present. Resolve it in the external provider first.");
-        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-            throw new InvalidOperationException("Windows 11 compatibility review is required.");
+        await Task.Run(WindowsUpdateGuard.RequireNativeWrite);
     }
 
     // Parse only the official schema-1 CLI envelope, never execute or render it.
@@ -140,6 +139,7 @@ public static class NativeShellThemeBridge
         using var cliLock = new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var hostLock = new FileStream(host, FileMode.Open, FileAccess.Read, FileShare.Read);
         RequireSignedCliPair(cli, host);
+        if (theme != null) await Task.Run(WindowsUpdateGuard.RequireNativeWrite);
         var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(cli)! };
         foreach (var token in new[] { "--json", "--quiet", "mod", "settings", theme == null ? "get" : "set", id })
