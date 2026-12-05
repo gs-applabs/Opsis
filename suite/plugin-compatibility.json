@@ -30,8 +30,9 @@
       "validation": "Pinned release 0.30.1; 3600 actual host load and shipped installer validation pending",
       "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89",
       "development": {
-        "sourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
-        "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate"
+        "sourceCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
+        "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate; new tracked binary and guard commit pending exact CI",
+        "certifiedSourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b"
       }
     },
     {
@@ -45,9 +46,10 @@
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
       "validation": "Published plugin ZIP pinned; actual 3600 validation pending",
       "development": {
-        "sourceCommit": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+        "sourceCommit": "5b66e93338daa75a050948645de95089c65a2e7b",
         "standaloneVersion": "2.0.0-alpha.3",
-        "validation": "U147 actual host load, 95/95 plugin tests, 373/373 core tests, separate WPF build and smoke PASS; installer and rights gates separate"
+        "validation": "U147 actual host load, 95/95 plugin tests, 373/373 core tests, separate WPF build and smoke PASS; installer and rights gates separate; new tracked binary and guard commit pending exact CI",
+        "certifiedSourceCommit": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
       }
     },
     {

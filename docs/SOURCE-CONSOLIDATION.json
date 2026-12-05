@@ -8353,5 +8353,31 @@
     },
     "integrationParent": "f6538489cfc201c011d6a7311681fadfcdde2e8c",
     "parallelIntegration": "Preserved independent certified Opsis.UI 0.6.1 integration from f6538489; no overlapping source paths except canonical roadmap."
+  },
+  "ecosystem_ui061_family_policy_20261205": {
+    "date": "2026-12-05",
+    "base": "096451a9f04d880c2227aaefb1ac67ab27a227cb",
+    "owners": [
+      "G11",
+      "G22",
+      "G23"
+    ],
+    "scope": "User requests same minimum Opsis.UI 0.6.1 policy for all applications. Current direct consumers now track exact common DLL; WPF calendar additionally checks existing vendored project version. Independent apps use other frameworks, so no artificial dependency.",
+    "actualCommits": {
+      "hostIntegration": "f6538489cfc201c011d6a7311681fadfcdde2e8c",
+      "crawler": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
+      "chronikologio": "5b66e93338daa75a050948645de95089c65a2e7b"
+    },
+    "audit": {
+      "gearwin": "8cee145d460084e627a5cafdfce30fae2b5dc35d",
+      "kombos": "97e72bc984f8e15ec344b5089818802623d8e88b",
+      "enfiapro": "3836df19630a627ad65479c97f09a18fb249b8ae",
+      "hellenika": "15715227848f5506403892a914d7aa01fd482e4b",
+      "pagkosmiaLogotechnia": "9b91f99076cc4d9107987da481618ce718212191",
+      "mediasuite": "ff662f4ac07ad516b0235bfa73aa6fbc49d65eff",
+      "scope": "Enumerated trees and inspected primary application project references, no shared UI found. Historical branches unchanged."
+    },
+    "ci": "Existing host compatibility gate now validates committed DLL bytes instead of overwriting them, builds actual pinned WPF source and executes existing smoke; new exact CI pending.",
+    "productionApproval": false
   }
 }

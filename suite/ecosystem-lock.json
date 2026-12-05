@@ -120,25 +120,40 @@
     "productionApproval": false,
     "sharedUiMinimumForNewConsumers": "0.6.1",
     "requireCertifiedCompatibleUi": true,
-    "independentApps": "No artificial UI DLL dependency for apps not using the shared library; enforce minimum on adoption."
+    "independentApps": "No artificial UI DLL dependency for apps not using the shared library; enforce minimum on adoption.",
+    "applicability": {
+      "opsis": "WinForms >=0.6.1 from 3.0; exact certified SHA256",
+      "newscrawler": "WinForms >=0.6.1 on current development line",
+      "chronikologio": "WinForms >=0.6.1 and WPF >=0.6.1; preserve local Heritage extensions",
+      "mediasuite": "Independent Electron; bridge references contract ABI 1.0.0.0, not shared UI",
+      "gearwin": "Independent WPF-UI 4.3.0, not Opsis.UI.Wpf",
+      "kombos": "Independent WPF/WinForms, no shared UI reference",
+      "enfiapro": "Independent WPF, no shared UI reference",
+      "hellenika": "Independent WPF, no shared UI reference",
+      "pagkosmiaLogotechnia": "Independent WPF, no shared UI reference",
+      "future": "Any adoption of Opsis.UI or Opsis.UI.Wpf must require minimum 0.6.1, with compatibility certification; do not introduce redundant dependencies."
+    }
   },
   "developmentCompatibility": {
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
+      "source": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
       "productVersion": "0.30.1",
-      "pluginTests": 112
+      "pluginTests": 112,
+      "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b"
     },
     "chronikologio": {
-      "source": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+      "source": "5b66e93338daa75a050948645de95089c65a2e7b",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "pluginProductVersion": "1.2.1",
       "standaloneWpfVersion": "2.0.0-alpha.3",
       "pluginTests": 95,
       "coreTests": 373,
-      "wpfSmoke": "PASS"
+      "wpfSmoke": "PASS",
+      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
     },
-    "note": "Development pins separate from published installers; no release promotion."
+    "note": "Development pins separate from published installers; no release promotion.",
+    "status": "New exact committed binaries and build guards pending CI; prior 47540057480 tested certifiedSource pins."
   }
 }
