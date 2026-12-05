@@ -30,8 +30,8 @@
       "validation": "Pinned release 0.30.1; 3600 actual host load and shipped installer validation pending",
       "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89",
       "development": {
-        "sourceCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
-        "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate; new tracked binary and guard commit pending exact CI",
+        "sourceCommit": "c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2",
+        "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate; new tracked binary and guard commit pending exact CI; release script exact 0.6.1 fix pending installer CI",
         "certifiedSourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b"
       }
     },

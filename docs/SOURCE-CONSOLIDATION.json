@@ -8395,5 +8395,16 @@
       "687b3e5d511aee2819f19ebfcfaae03b9a92e370"
     ],
     "remaining": "Source asset publication and exact-head CI pending. Native parity and hardware holds unchanged."
+  },
+  "ecosystem_ui061_family_policy_repair_20261205": {
+    "date": "2026-12-05",
+    "base": "73b774f69fe611429286e547c2112a3dbb5e87f7",
+    "scope": "Fix own workflow replacement bug and Crawler installer hardcoded UI 0.6.0; preserve exact SHA256 gate and actual tracked dependency.",
+    "failedHostWorkflow": 47555569630,
+    "hostYamlRepair": "690305803c8a3ef7b4c96152df97c263960671c7",
+    "crawlerPluginPass": 47555378256,
+    "crawlerInstallerFailure": 47555378276,
+    "crawlerInstallerRepair": "c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2",
+    "status": "New exact CI required, no release approval."
   }
 }
