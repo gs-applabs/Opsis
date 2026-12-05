@@ -644,6 +644,24 @@ try
         MotionDesk.Widgets.DeskFlipOverlay.WindowLimit("Flip 3D")==12,"DeskFlip style-specific bounded window capacity");
     Check(WindowRulesEngine.RestoreOwnedField(true,true) && !WindowRulesEngine.RestoreOwnedField(true,false) &&
         !WindowRulesEngine.RestoreOwnedField(false,true),"Window rules restore only fields still owned by the rule");
+    var u145Owner = new ExplorerNativeTabs.Window(20,30,40,10,"Explorer");
+    var u145First = new ExplorerNativeTabs.Tab("1","same name",true,true);
+    var u145Second = new ExplorerNativeTabs.Tab("2","same name",false,true);
+    var u145Before = new ExplorerNativeTabs.Snapshot(u145Owner,"group",[u145First,u145Second],"new");
+    Check(ExplorerNativeTabs.SameObservation(u145Before,u145Before with { Tabs=[u145First,u145Second] }) &&
+        !ExplorerNativeTabs.SameObservation(u145Before,u145Before with { Tabs=[u145Second,u145First] }) &&
+        !ExplorerNativeTabs.SameObservation(u145Before,u145Before with { Owner=u145Owner with { Started=11 } }),
+        "G16 U145 native tab exact ordered runtime IDs and process identity, duplicate names allowed");
+    Check(!ExplorerNativeTabs.SameObservation(u145Before,u145Before with {
+        Tabs=[u145First with { Selected=false },u145Second with { Selected=true }] }),
+        "G16 U145 stale active-tab observation refused");
+    var u145Third = new ExplorerNativeTabs.Tab("3","new",true,true);
+    Check(ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
+        Tabs=[u145First with { Selected=false },u145Second,u145Third] }) &&
+        !ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with { Tabs=[u145First,u145Second,u145Third] }) &&
+        !ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
+            Tabs=[u145Second,u145First with { Selected=false },u145Third] }),
+        "G16 U145 new-tab verification requires one new active identity and preserved old order");
     Check(ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,11,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,10,20,21,30,30,40,40) &&

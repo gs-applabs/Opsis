@@ -84,6 +84,9 @@ public sealed class OpsisExplorerStudioForm : Form
         var nativeSelection = new Button { AutoSize = true, Text = "Native Explorer selection / Επιλογή αρχείων" };
         nativeSelection.Click += (_, _) => ShowNativeSelection();
         options.Controls.Add(nativeSelection);
+        var nativeTabs = new Button { AutoSize = true, Text = "Native Explorer tabs / Καρτέλες Explorer" };
+        nativeTabs.Click += (_, _) => ShowNativeTabs();
+        options.Controls.Add(nativeTabs);
         var session = new Button { Text = "Explorer session / Συνεδρία φακέλων", AutoSize = true };
         session.Click += (_, _) =>
         {
@@ -290,6 +293,85 @@ public sealed class OpsisExplorerStudioForm : Form
         };
         LoadValues();
     }
+    private void ShowNativeTabs()
+    {
+        using var dialog = new Form { Text = "Native Explorer tabs / Καρτέλες Explorer",
+            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(690,440),
+            MinimumSize = new Size(590,380), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
+        dialog.Controls.Add(panel);
+        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(610,0),
+            Text = "Actual Windows Explorer tabs via UI Automation. Unknown or changed layouts are refused. / Πραγματικές καρτέλες Explorer, χωρίς επέμβαση σε αρχεία συστήματος." });
+        var windows = new ComboBox { Width = 600, DropDownStyle = ComboBoxStyle.DropDownList };
+        var tabs = new ListBox { Width = 600, Height = 190, HorizontalScrollbar = true };
+        var bar = new FlowLayoutPanel { Width = 610, AutoSize = true, WrapContents = true };
+        var refresh = new Button { Text = "Refresh windows / Παράθυρα", AutoSize = true };
+        var read = new Button { Text = "Read tabs / Ανάγνωση", AutoSize = true };
+        var activate = new Button { Text = "Activate / Ενεργοποίηση", AutoSize = true };
+        var create = new Button { Text = "New tab / Νέα καρτέλα", AutoSize = true };
+        var status = new Label { AutoSize = true, MaximumSize = new Size(610,0) };
+        bar.Controls.AddRange([refresh,read,activate,create]);
+        panel.Controls.Add(windows); panel.Controls.Add(tabs); panel.Controls.Add(bar); panel.Controls.Add(status);
+        ExplorerNativeTabs.Snapshot? observed = null;
+        bool busy = false;
+        void Enable()
+        {
+            windows.Enabled = tabs.Enabled = refresh.Enabled = !busy;
+            read.Enabled = !busy && windows.SelectedItem is ExplorerNativeTabs.Window;
+            activate.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab t && t.Enabled && !t.Selected;
+            create.Enabled = !busy && observed?.NewButtonId != null;
+        }
+        void Clear() { observed=null; tabs.Items.Clear(); Enable(); }
+        void Display(ExplorerNativeTabs.Snapshot value)
+        {
+            observed=value; tabs.Items.Clear(); tabs.Items.AddRange(value.Tabs.Cast<object>().ToArray());
+            tabs.SelectedIndex=Array.FindIndex(value.Tabs,t=>t.Selected);
+            status.Text = "Verified native tabs / Καρτέλες: " + value.Tabs.Length +
+                (value.NewButtonId == null ? " — new-tab command not exposed." : "");
+        }
+        async Task Run(Func<Task> action)
+        {
+            if (busy) return;
+            busy=true; Enable();
+            try { await action(); }
+            catch(Exception err) { if (!dialog.IsDisposed) { Clear(); status.Text = err.Message; } }
+            finally { busy=false; if (!dialog.IsDisposed) Enable(); }
+        }
+        async Task RefreshWindows()
+        {
+            Clear(); var rows=await Task.Run(ExplorerNativeTabs.ListWindows);
+            if (dialog.IsDisposed) return;
+            windows.Items.Clear(); windows.Items.AddRange(rows.Cast<object>().ToArray());
+            if (rows.Length>0) windows.SelectedIndex=0;
+            status.Text = "Choose an open Explorer window and read its tabs.";
+        }
+        windows.SelectedIndexChanged += (_,_)=>Clear();
+        tabs.SelectedIndexChanged += (_,_)=>Enable();
+        refresh.Click += async (_,_)=>await Run(RefreshWindows);
+        read.Click += async (_,_)=>await Run(async()=>
+        {
+            var owner=(ExplorerNativeTabs.Window)windows.SelectedItem!;
+            Clear(); var value=await Task.Run(()=>ExplorerNativeTabs.Read(owner));
+            if(!dialog.IsDisposed) Display(value);
+        });
+        activate.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!; var id=((ExplorerNativeTabs.Tab)tabs.SelectedItem!).Id;
+            var value=await Task.Run(()=>ExplorerNativeTabs.Activate(before,id));
+            if(!dialog.IsDisposed) Display(value);
+        });
+        create.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            var value=await Task.Run(()=>ExplorerNativeTabs.Create(before));
+            if(!dialog.IsDisposed) Display(value);
+        });
+        dialog.FormClosing += (_,e)=>{ if(busy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
+        dialog.Shown += async (_,_)=>await Run(RefreshWindows);
+        Enable(); dialog.ShowDialog(this);
+    }
+
     private void ShowNativeSelection()
     {
         using var dialog = new Form { Text = "Native Explorer selection / Επιλογή αρχείων", StartPosition = FormStartPosition.CenterParent,

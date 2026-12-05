@@ -8089,5 +8089,123 @@
       "g16": 0.83,
       "method": "Small scoped credit for exact U143 integration success; no credit for unrun U144 changes."
     }
+  },
+  "u145": {
+    "date": "2026-12-05",
+    "base": "9406ade6df9b50dd61dabdc34e619f80eb09765c",
+    "session": 1,
+    "maxSessions": 5,
+    "target": "Five-session Native Shell closure, actual Explorer modifications, no system file replacement, no extra local tests, no substitute companion credited as native.",
+    "sessions": [
+      {
+        "number": 1,
+        "scope": "Actual Explorer tabs: inventory, selection, new tab using guarded out-of-process UI Automation; reconcile U144",
+        "status": "implemented, exact CI pending"
+      },
+      {
+        "number": 2,
+        "scope": "Actual tab close/order/group/session restoration where the real provider exposes safe verifiable operations; use exact CI to correct provider gaps",
+        "status": "pending"
+      },
+      {
+        "number": 3,
+        "scope": "Native Explorer Command Bar/context actions and appearance; supported extension paths and reversible per-build capability checks",
+        "status": "pending"
+      },
+      {
+        "number": 4,
+        "scope": "Native Start/Taskbar, volume, notification/quick settings and lock screen/Spotlight; proven independent integrations only",
+        "status": "pending"
+      },
+      {
+        "number": 5,
+        "scope": "Exact-source cross-build regression, failure isolation and final scope reconciliation; report blockers, no false certification",
+        "status": "pending"
+      }
+    ],
+    "priorExactCi": {
+      "u144": [
+        {
+          "name": "3600 native Containers recovery gate",
+          "id": 47510016721,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Opsis 2.8 versus 3.0 RC resource comparison",
+          "id": 47510016723,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "U142 exact-source final delivery evidence",
+          "id": 47510016737,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "SDK2 worker and Windows VM certification candidate",
+          "id": 47510016722,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Opsis RC plugin compatibility",
+          "id": 47510016752,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Opsis 3.0 RC installer Windows VM E2E",
+          "id": 47510016749,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Opsis 3.0 RC exhaustive Windows VM audit",
+          "id": 47510016762,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Opsis 3.0.0.3600 pre-release full integration validation",
+          "id": 47510016730,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "fullIntegrationJobs": [
+        {
+          "id": 145642907751,
+          "name": "experience-windows (windows-2022)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 145642908034,
+          "name": "experience-windows (windows-2025)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "changes": [
+      "Actual native Explorer window enumeration validates CabinetWClass, real Windows explorer.exe process path, HWND PID/thread/start time. No foreign window targeting by caption alone.",
+      "Explicit UI Automation worker reuses existing bounded single-flight shell gate with MTA apartment, existing Windows desktop framework UIAutomationClient, no third-party package or new timer.",
+      "Read one exact known TabView accessibility group; bounded walk, unique runtime IDs, one selected tab, available SelectionItem and Invoke patterns, stale observation refusal. Explicit select or invoke unique exposed NewTabButton once; require post-action actual selection and ordered IDs; no keyboard simulation, private window messages, injection, system file changes or force-close.",
+      "Bilingual native tabs dialog in existing Explorer Studio, with window and tab selection, refresh, activate and create controls. Unsupported UI tree disables/refuses operation. Three deterministic assertions; existing disposable native ShellSmoke attempts genuine tab inventory, creation and reselection where provider permits, logs NOT_TESTED for unavailable provider. New tab retained only in disposable fixture; no closing logic yet."
+    ],
+    "references": [
+      "https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-threading",
+      "https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.treewalker?view=windowsdesktop-11.0",
+      "https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-obtainingelements",
+      "https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/ui-automation"
+    ],
+    "limitations": "TabView/NewTabButton are provider-exposed identifiers, not guaranteed stable APIs. Unknown or ambiguous layouts are refused; not all tab operations or builds supported. UIA provider can block after dispatch, result then uncertain; no automatic retry. No actual Windows client live result yet. No arbitrary native command-bar/XAML parity, full tab order/group restore, physical AMD/HDR, or final release authorization. No automatic sixth session. All G01-G23 and parallel holds remain.",
+    "estimate": {
+      "percent": 87.94,
+      "g16": 83,
+      "method": "Preserve previous scoped estimate; no additional credit pending U144 detailed log and exact U145 CI."
+    }
   }
 }

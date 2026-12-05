@@ -157,6 +157,42 @@ try
             else if (actual != originalView.Value) throw new InvalidOperationException("Native detail test mode changed externally.");
         }
     }
+    // Native tab probe only on the already opened disposable VM fixture.
+    // Unknown accessibility layouts are explicitly NOT_TESTED, not PASS.
+    if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1" &&
+        Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+    {
+        var nativeWindows = ExplorerNativeTabs.ListWindows().Where(w=>
+            w.Title.Contains("native-explorer-view",StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (nativeWindows.Length != 1)
+            Console.WriteLine("NOT_TESTED G16 U145 native tab fixture window not uniquely exposed");
+        else
+        {
+            ExplorerNativeTabs.Snapshot? observed = null;
+            try { observed = ExplorerNativeTabs.Read(nativeWindows[0]); }
+            catch (Exception ex) when (ex is NotSupportedException or TimeoutException)
+            { Console.WriteLine("NOT_TESTED G16 U145 native tab provider: " + ex.GetType().Name); }
+            if (observed != null)
+            {
+                Check(observed.Tabs.Length > 0 && observed.Tabs.Count(t=>t.Selected)==1,
+                    "G16 U145 actual native Explorer accessibility tab inventory");
+                var original = observed.Tabs.Single(t=>t.Selected);
+                if (observed.NewButtonId == null)
+                    Console.WriteLine("NOT_TESTED G16 U145 native new-tab command not exposed");
+                else
+                {
+                    var added = ExplorerNativeTabs.Create(observed);
+                    Check(added.Tabs.Length == observed.Tabs.Length+1,
+                        "G16 U145 actual native new-tab invocation and readback");
+                    var restored = ExplorerNativeTabs.Activate(added,original.Id);
+                    Check(restored.Tabs.Single(t=>t.Selected).Id==original.Id,
+                        "G16 U145 actual native original tab reselected");
+                    // Only the disposable fixture retains its newly opened tab.
+                    // No automatic close or cross-window input is implemented.
+                }
+            }
+        }
+    }
     // Independent real HKCU readback, not visual shell certification.
     if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1" && NativeStartPreferences.IsSupported)
     {

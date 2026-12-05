@@ -164,7 +164,8 @@ public static class ExplorerSessionStore
 
     // Same STA admission gate for capture and live view operations. Keep the
     // gate held until the actual COM worker exits, even after a UI timeout.
-    private static T RunShellOperation<T>(Func<T> work, int timeoutMs)
+    internal static T RunShellOperation<T>(Func<T> work, int timeoutMs,
+        System.Threading.ApartmentState apartment = System.Threading.ApartmentState.STA)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Compatibility review required.");
@@ -181,7 +182,7 @@ public static class ExplorerSessionStore
         }) { IsBackground = true, Name = "Opsis Explorer capture" };
         try
         {
-            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.SetApartmentState(apartment);
             thread.Start();
         }
         catch
