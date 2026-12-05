@@ -662,6 +662,21 @@ try
         !ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
             Tabs=[u145Second,u145First with { Selected=false },u145Third] }),
         "G16 U145 new-tab verification requires one new active identity and preserved old order");
+    var u146Closeable = u145Before with { Tabs=[u145First with { CloseButtonId="c1" },u145Second with { CloseButtonId="c2" }] };
+    var u146Remaining = u146Closeable with { Tabs=[u146Closeable.Tabs[0]] };
+    Check(ExplorerNativeTabs.CanClose(u146Closeable,"2") &&
+        !ExplorerNativeTabs.CanClose(u145Before,"2") &&
+        !ExplorerNativeTabs.CanClose(u146Remaining,"1"),
+        "G16 U146 close requires exact exposed enabled button and never closes last tab");
+    Check(ExplorerNativeTabs.CloseObserved(u146Closeable,u146Remaining,"2") &&
+        !ExplorerNativeTabs.CloseObserved(u146Closeable,u146Remaining,"1") &&
+        !ExplorerNativeTabs.CloseObserved(u146Closeable,u146Remaining with { Owner=u145Owner with { Started=11 } },"2") &&
+        !ExplorerNativeTabs.CloseObserved(u146Closeable,u146Remaining with { GroupId="other" },"2"),
+        "G16 U146 close readback rejects wrong tab, owner or group");
+    var u146Three = u146Closeable with { Tabs=[..u146Closeable.Tabs,u145Third with { Selected=false,CloseButtonId="c3" }] };
+    Check(!ExplorerNativeTabs.CloseObserved(u146Three,u146Three with { Tabs=[u146Three.Tabs[1] with { Selected=true },u146Three.Tabs[0] with { Selected=false }] },"3") &&
+        ExplorerNativeTabs.CloseObserved(u146Closeable,u146Closeable with { Tabs=[u146Closeable.Tabs[1] with { Selected=true }] },"1"),
+        "G16 U146 surviving order and active selection verified");
     Check(ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,11,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,10,20,21,30,30,40,40) &&

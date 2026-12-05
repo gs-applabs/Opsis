@@ -184,11 +184,25 @@ try
                     var added = ExplorerNativeTabs.Create(observed);
                     Check(added.Tabs.Length == observed.Tabs.Length+1,
                         "G16 U145 actual native new-tab invocation and readback");
+                    var created = added.Tabs.Single(t=>t.Selected);
                     var restored = ExplorerNativeTabs.Activate(added,original.Id);
                     Check(restored.Tabs.Single(t=>t.Selected).Id==original.Id,
                         "G16 U145 actual native original tab reselected");
-                    // Only the disposable fixture retains its newly opened tab.
-                    // No automatic close or cross-window input is implemented.
+                    // Close ONLY the tab created by this disposable VM fixture.
+                    // If the provider exposes close only on the active tab,
+                    // activate that known fixture tab explicitly first.
+                    if (!ExplorerNativeTabs.CanClose(restored,created.Id))
+                        restored = ExplorerNativeTabs.Activate(restored,created.Id);
+                    if (ExplorerNativeTabs.CanClose(restored,created.Id))
+                    {
+                        var closed = ExplorerNativeTabs.Close(restored,created.Id);
+                        Check(closed.Tabs.Select(t=>t.Id).SequenceEqual(observed.Tabs.Select(t=>t.Id)),
+                            "G16 U146 actual native fixture tab close and preserved original order");
+                        var selected = ExplorerNativeTabs.Activate(closed,original.Id);
+                        Check(selected.Tabs.Single(t=>t.Selected).Id==original.Id,
+                            "G16 U146 native original tab reselected after close");
+                    }
+                    else Console.WriteLine("NOT_TESTED G16 U146 native tab close button not exposed");
                 }
             }
         }

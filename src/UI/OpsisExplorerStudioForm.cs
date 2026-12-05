@@ -310,8 +310,9 @@ public sealed class OpsisExplorerStudioForm : Form
         var read = new Button { Text = "Read tabs / Ανάγνωση", AutoSize = true };
         var activate = new Button { Text = "Activate / Ενεργοποίηση", AutoSize = true };
         var create = new Button { Text = "New tab / Νέα καρτέλα", AutoSize = true };
+        var closeTab = new Button { Text = "Close tab / Κλείσιμο καρτέλας", AutoSize = true };
         var status = new Label { AutoSize = true, MaximumSize = new Size(610,0) };
-        bar.Controls.AddRange([refresh,read,activate,create]);
+        bar.Controls.AddRange([refresh,read,activate,create,closeTab]);
         panel.Controls.Add(windows); panel.Controls.Add(tabs); panel.Controls.Add(bar); panel.Controls.Add(status);
         ExplorerNativeTabs.Snapshot? observed = null;
         bool busy = false;
@@ -321,6 +322,7 @@ public sealed class OpsisExplorerStudioForm : Form
             read.Enabled = !busy && windows.SelectedItem is ExplorerNativeTabs.Window;
             activate.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab t && t.Enabled && !t.Selected;
             create.Enabled = !busy && observed?.NewButtonId != null;
+            closeTab.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab target && ExplorerNativeTabs.CanClose(observed,target.Id);
         }
         void Clear() { observed=null; tabs.Items.Clear(); Enable(); }
         void Display(ExplorerNativeTabs.Snapshot value)
@@ -365,6 +367,15 @@ public sealed class OpsisExplorerStudioForm : Form
         {
             var before=observed!;
             var value=await Task.Run(()=>ExplorerNativeTabs.Create(before));
+            if(!dialog.IsDisposed) Display(value);
+        });
+        closeTab.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            var target=(ExplorerNativeTabs.Tab)tabs.SelectedItem!;
+            if (MessageBox.Show(dialog,"Close this actual Explorer tab? / Κλείσιμο της πραγματικής καρτέλας;\n"+target.Name,
+                "OPSIS — Explorer",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            var value=await Task.Run(()=>ExplorerNativeTabs.Close(before,target.Id));
             if(!dialog.IsDisposed) Display(value);
         });
         dialog.FormClosing += (_,e)=>{ if(busy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };

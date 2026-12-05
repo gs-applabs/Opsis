@@ -8207,5 +8207,34 @@
       "g16": 83,
       "method": "Preserve previous scoped estimate; no additional credit pending U144 detailed log and exact U145 CI."
     }
+  },
+  "u146": {
+    "date": "2026-12-05",
+    "base": "6f9635fdd62b4cb9424004246609703ae68758b0",
+    "session": 2,
+    "maxSessions": 5,
+    "target": "Actual native Explorer tab closure and fail-closed provider admission; repair U145 build regression before advancing.",
+    "priorExactCi": {
+      "integration": 47510691749,
+      "windows2022": 145645025173,
+      "windows2025": 145645024978,
+      "conclusion": "failure",
+      "errors": "15 distinct compiler diagnostics per job: 9 CS0104 file-dialog ambiguities and 6 CS1503 related lambda tuple diagnostics; exact rebuild pending.",
+      "resource": 47510691765,
+      "plugin": 47510691803,
+      "nativeRecovery": 47510691819
+    },
+    "changes": [
+      "MainWindow explicitly aliases WinForms OpenFileDialog/SaveFileDialog to resolve WPF framework ambiguity without changing existing dialog behavior.",
+      "Existing native tab observation now admits only an enabled, visible, unique provider InvokePattern close button inside the exact tab; bounded walk, identity overlap refusal, stale snapshot refusal, protected last tab, existing native guard and single-flight worker reused.",
+      "Explicit bilingual close UI with confirmation default No; one invoke only, verified surviving IDs/order and active selection, uncertain results never retried automatically.",
+      "Three deterministic regression assertions and existing disposable ShellSmoke extended to close only its own newly created fixture tab; provider absence is NOT_TESTED."
+    ],
+    "remaining": "Native tab reorder/group and exact folder-to-tab session restore remain unsupported without a verified provider operation. No input simulation, patching or substitute companion credit. Sessions 3–5 remain as U145; all prior gates unchanged. Exact U146 build/live tests pending; physical AMD/HDR, native parity, final approval remain open.",
+    "estimate": {
+      "percent": 87.94,
+      "g16": 83,
+      "method": "Unchanged historical estimate; U145 failed compile and U146 not executed. No new completion credit."
+    }
   }
 }

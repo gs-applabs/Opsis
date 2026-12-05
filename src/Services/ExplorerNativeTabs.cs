@@ -16,12 +16,12 @@ public static class ExplorerNativeTabs
     {
         public override string ToString() => Title + " [0x" + Handle.ToString("X") + "]";
     }
-    public sealed record Tab(string Id, string Name, bool Selected, bool Enabled)
+    public sealed record Tab(string Id, string Name, bool Selected, bool Enabled, string? CloseButtonId = null)
     {
         public override string ToString() => (Selected ? "● " : "○ ") + Name;
     }
     public sealed record Snapshot(Window Owner, string GroupId, Tab[] Tabs, string? NewButtonId);
-    private sealed record Observed(Snapshot Snapshot, Dictionary<string, SelectionItemPattern> Selection, InvokePattern? NewButton);
+    private sealed record Observed(Snapshot Snapshot, Dictionary<string, SelectionItemPattern> Selection, InvokePattern? NewButton, Dictionary<string, InvokePattern> Close);
     private const int TimeoutMs = ExplorerSessionStore.CaptureTimeoutMs;
     private const int Limit = 160;
     private static string ExplorerPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
@@ -124,6 +124,43 @@ public static class ExplorerNativeTabs
         return result;
     }
 
+    // Only an explicit, unique close button inside the exact observed tab is
+    // admitted. Names are provider IDs, never translated captions or coordinates.
+    private static (string? Id, InvokePattern? Pattern) FindClose(AutomationElement tab, uint pid, Stopwatch clock)
+    {
+        var walker = TreeWalker.ControlViewWalker;
+        var queue = new Queue<(AutomationElement Element, int Depth)>();
+        queue.Enqueue((tab, 0));
+        AutomationElement? match = null;
+        int seen = 0;
+        while (queue.TryDequeue(out var entry))
+        {
+            CheckDeadline(clock);
+            if (++seen > 32) return (null, null);
+            var current = entry.Element.Current;
+            if (current.ProcessId != (int)pid) continue;
+            if (entry.Depth > 0 && current.ControlType == ControlType.Button &&
+                current.AutomationId is "CloseButton" or "CloseTabButton")
+            {
+                if (match != null) return (null, null);
+                match = entry.Element;
+                continue;
+            }
+            if (entry.Depth >= 3 || (entry.Depth > 0 &&
+                (current.ControlType == ControlType.TabItem || current.ControlType == ControlType.ListItem ||
+                 current.ControlType == ControlType.Document || current.ControlType == ControlType.Tree))) continue;
+            for (var child = walker.GetFirstChild(entry.Element); child != null; child = walker.GetNextSibling(child))
+            {
+                CheckDeadline(clock);
+                if (seen + queue.Count >= 32) return (null, null);
+                queue.Enqueue((child, entry.Depth + 1));
+            }
+        }
+        if (match == null || !match.Current.IsEnabled || match.Current.IsOffscreen ||
+            !match.TryGetCurrentPattern(InvokePattern.Pattern, out object pattern)) return (null, null);
+        return (Id(match), (InvokePattern)pattern);
+    }
+
     private static Observed Observe(Window owner, Stopwatch clock)
     {
         CheckDeadline(clock);
@@ -137,6 +174,8 @@ public static class ExplorerNativeTabs
         var group = groups[0];
         var tabs = new List<Tab>();
         var patterns = new Dictionary<string, SelectionItemPattern>(StringComparer.Ordinal);
+        var closePatterns = new Dictionary<string, InvokePattern>(StringComparer.Ordinal);
+        var closeIds = new HashSet<string>(StringComparer.Ordinal);
         InvokePattern? newButton = null;
         string? buttonId = null;
         bool multipleButtons = false;
@@ -159,13 +198,22 @@ public static class ExplorerNativeTabs
             string name = current.Name ?? "";
             if (name.Length > 512 || name.Any(char.IsControl) || !patterns.TryAdd(id,selection) || tabs.Count >= 64)
                 throw new InvalidOperationException("Ambiguous native tab identity.");
-            tabs.Add(new Tab(id,name,selection.Current.IsSelected,current.IsEnabled && !current.IsOffscreen));
+            var close = FindClose(e, owner.Pid, clock);
+            if (close.Id != null && close.Pattern != null)
+            {
+                if (close.Id == id || !closeIds.Add(close.Id))
+                    throw new InvalidOperationException("Ambiguous native tab close identity.");
+                closePatterns.Add(id, close.Pattern);
+            }
+            tabs.Add(new Tab(id,name,selection.Current.IsSelected,current.IsEnabled && !current.IsOffscreen,close.Id));
         }
         if (tabs.Count == 0 || tabs.Count(t=>t.Selected) != 1)
             throw new NotSupportedException("Native tab selection cannot be verified.");
         if (multipleButtons || newButton == null) { newButton=null; buttonId=null; }
         CheckOwner(owner);
-        return new Observed(new Snapshot(owner,Id(group),tabs.ToArray(),buttonId),patterns,newButton);
+        if (tabs.Any(t => closeIds.Contains(t.Id)) || (buttonId != null && closeIds.Contains(buttonId)))
+            throw new InvalidOperationException("Overlapping native control identities.");
+        return new Observed(new Snapshot(owner,Id(group),tabs.ToArray(),buttonId),patterns,newButton,closePatterns);
     }
 
     // Exact ordered identity and active selection. Duplicate captions are
@@ -181,6 +229,23 @@ public static class ExplorerNativeTabs
         after.Tabs.Select(t=>t.Id).Distinct(StringComparer.Ordinal).Count() == after.Tabs.Length &&
         before.Tabs.Select(t=>t.Id).SequenceEqual(after.Tabs.Where(t=>before.Tabs.Any(b=>b.Id==t.Id)).Select(t=>t.Id)) &&
         after.Tabs.Count(t=>t.Selected) == 1 && after.Tabs.Any(t=>t.Selected && !before.Tabs.Any(b=>b.Id==t.Id));
+
+    internal static bool CanClose(Snapshot snapshot, string tabId) =>
+        snapshot.Tabs.Length > 1 && snapshot.Tabs.Count(t=>t.Selected) == 1 &&
+        snapshot.Tabs.Count(t=>t.Id==tabId && t.Enabled && t.CloseButtonId!=null) == 1;
+
+    internal static bool CloseObserved(Snapshot before, Snapshot after, string tabId)
+    {
+        if (before.Owner.Handle != after.Owner.Handle || before.Owner.Pid != after.Owner.Pid ||
+            before.Owner.Thread != after.Owner.Thread || before.Owner.Started != after.Owner.Started ||
+            before.GroupId != after.GroupId || !CanClose(before,tabId) ||
+            after.Tabs.Length != before.Tabs.Length - 1 ||
+            after.Tabs.Count(t=>t.Selected) != 1 ||
+            !before.Tabs.Where(t=>t.Id!=tabId).Select(t=>t.Id).SequenceEqual(after.Tabs.Select(t=>t.Id)))
+            return false;
+        var original = before.Tabs.Single(t=>t.Selected);
+        return original.Id == tabId || after.Tabs.Any(t=>t.Id==original.Id && t.Selected);
+    }
 
     public static Snapshot Read(Window owner) => Run(clock=>Observe(owner,clock).Snapshot);
 
@@ -212,6 +277,32 @@ public static class ExplorerNativeTabs
             !after.Tabs.Any(t=>t.Id==tabId && t.Selected))
             throw new InvalidOperationException("Tab selection outcome uncertain; refresh (no automatic retry).");
         return after;
+    });
+
+    public static Snapshot Close(Snapshot expected, string tabId) => Run(clock =>
+    {
+        if (!CanClose(expected,tabId))
+            throw new InvalidOperationException("Close requires an exposed tab button; the last tab is protected.");
+        RequireWrite(clock,expected.Owner);
+        var current = Observe(expected.Owner,clock);
+        if (!SameObservation(expected,current.Snapshot) || !CanClose(current.Snapshot,tabId) ||
+            !current.Close.TryGetValue(tabId,out var close))
+            throw new InvalidOperationException("Native close command unavailable or stale.");
+        WindowsUpdateGuard.RequireNativeWrite();
+        CheckOwner(expected.Owner); CheckDeadline(clock);
+        close.Invoke();
+        // One dispatch only. Never close a window, confirm a provider dialog,
+        // simulate a shortcut or retry an uncertain operation.
+        while (true)
+        {
+            CheckDeadline(clock);
+            var after = Observe(expected.Owner,clock).Snapshot;
+            if (CloseObserved(expected,after,tabId)) return after;
+            if (after.GroupId != expected.GroupId ||
+                !after.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id)))
+                throw new InvalidOperationException("Native close result differs; refresh before retrying.");
+            Thread.Sleep(150);
+        }
     });
 
     public static Snapshot Create(Snapshot expected) => Run(clock =>
