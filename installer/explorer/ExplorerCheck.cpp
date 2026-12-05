@@ -40,6 +40,19 @@ int wmain()
     wchar_t label[96]{};
     VERIFY(GetMenuStringW(opsis, 1, label, ARRAYSIZE(label), MF_BYPOSITION) && wcscmp(label, L"Κινούμενο wallpaper") == 0);
     for (UINT i = 0; i < 4; ++i) VERIFY(GetMenuItemID(wallpaper, i) == 101 + i);
+    char ansiVerb[40]{};
+    VERIFY(SUCCEEDED(legacy->GetCommandString(0, GCS_VERBA, nullptr, ansiVerb, ARRAYSIZE(ansiVerb))) &&
+        lstrcmpA(ansiVerb, "new-container") == 0);
+    VERIFY(SUCCEEDED(legacy->GetCommandString(0, GCS_VALIDATEW, nullptr, nullptr, 0)));
+    VERIFY(legacy->GetCommandString(99, GCS_VALIDATEW, nullptr, nullptr, 0) == E_INVALIDARG);
+    CMINVOKECOMMANDINFOEX bad{};
+    bad.cbSize = sizeof(bad); bad.fMask = CMIC_MASK_UNICODE;
+    bad.lpVerb = MAKEINTRESOURCEA(0); bad.lpVerbW = L"unknown-opsis-command";
+    VERIFY(legacy->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&bad)) == E_INVALIDARG);
+    bad.lpVerbW = MAKEINTRESOURCEW(1);
+    VERIFY(legacy->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&bad)) == E_INVALIDARG);
+    bad.cbSize = 0;
+    VERIFY(legacy->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&bad)) == E_INVALIDARG);
     VERIFY(DestroyMenu(popup));
     legacy->Release();
     factory->Release();

@@ -240,6 +240,21 @@ namespace
         HRESULT STDMETHODCALLTYPE InvokeCommand(CMINVOKECOMMANDINFO* info) override
         {
             if (!info) return E_POINTER;
+            if (info->cbSize < sizeof(CMINVOKECOMMANDINFO)) return E_INVALIDARG;
+            if (info->cbSize >= sizeof(CMINVOKECOMMANDINFOEX) && (info->fMask & CMIC_MASK_UNICODE))
+            {
+                const auto extended = reinterpret_cast<const CMINVOKECOMMANDINFOEX*>(info);
+                if (!IS_INTRESOURCE(extended->lpVerbW))
+                {
+                    for (int i = NewContainer; i <= Stop; ++i)
+                        if (CompareStringOrdinal(extended->lpVerbW, -1, labels[i].verb, -1, TRUE) == CSTR_EQUAL)
+                            return InvokeAction(static_cast<Command>(i));
+                    return E_INVALIDARG;
+                }
+                // A Unicode numeric verb must agree with the base numeric verb.
+                if (!IS_INTRESOURCE(info->lpVerb) || extended->lpVerbW != reinterpret_cast<LPCWSTR>(info->lpVerb))
+                    return E_INVALIDARG;
+            }
             if (IS_INTRESOURCE(info->lpVerb))
                 return InvokeAction(static_cast<Command>(LOWORD(reinterpret_cast<ULONG_PTR>(info->lpVerb))));
             for (int i = NewContainer; i <= Stop; i++)
@@ -253,8 +268,16 @@ namespace
         HRESULT STDMETHODCALLTYPE GetCommandString(UINT_PTR id, UINT type, UINT*, LPSTR buffer, UINT size) override
         {
             if (id > Stop) return E_INVALIDARG;
+            if (type == GCS_VALIDATEA || type == GCS_VALIDATEW) return S_OK;
             if (type == GCS_VERBW && buffer && size)
                 return StringCchCopyW(reinterpret_cast<LPWSTR>(buffer), size, labels[id].verb);
+            if (type == GCS_VERBA && buffer && size)
+            {
+                char verb[40]{};
+                if (!WideCharToMultiByte(CP_UTF8, 0, labels[id].verb, -1, verb, ARRAYSIZE(verb), nullptr, nullptr))
+                    return HRESULT_FROM_WIN32(GetLastError());
+                return StringCchCopyA(buffer, size, verb);
+            }
             return E_NOTIMPL;
         }
     };

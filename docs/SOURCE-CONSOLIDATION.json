@@ -8236,5 +8236,48 @@
       "g16": 83,
       "method": "Unchanged historical estimate; U145 failed compile and U146 not executed. No new completion credit."
     }
+  },
+  "u147": {
+    "date": "2026-12-05",
+    "base": "1116ab45a1c4fcc576edad82558fc85c790f3a02",
+    "session": 3,
+    "maxSessions": 5,
+    "target": "Fix exact U146 shell test compilation, extend existing native Command Bar capability owner and classic context menu correctness without OS file patching.",
+    "priorExactCi": {
+      "success": [
+        47511196754,
+        47511196745,
+        47511196752,
+        47511196802,
+        47511196749
+      ],
+      "failure": [
+        47511196744,
+        47511196738,
+        47511196756
+      ],
+      "integrationJobs": [
+        145646612261,
+        145646612419
+      ],
+      "evidence": "Both VM builds and six deterministic U145/U146 tab checks passed. ShellSmoke failed CS0117 because internal CanClose was not visible. Audit also fails on four original 3840x2143 Ancient Athens WebP files; do not rename, relax quality gate, or replace approved art silently."
+    },
+    "changes": [
+      "Grant existing Opsis.ShellSmoke test assembly internal visibility, not public API expansion.",
+      "Reject restarted owner on new-tab readback and changed group/order while waiting; no re-dispatch.",
+      "Existing bounded UIA owner now probes one known Command Bar for exact View/Sort IDs and ExpandCollapsePattern; explicit bilingual UI, only state transition, no arbitrary menu item action, stale/readback refusal.",
+      "Existing classic IContextMenu handles ANSI verb and validation queries, checks structure size, rejects mismatched or unknown Unicode verb instead of falling back to ANSI; no additional COM handler or registration. Native fixture adds six checks.",
+      "Four deterministic managed assertions, existing live ShellSmoke read-only Command Bar probe; no fake PASS for missing provider or untested popup mutation."
+    ],
+    "references": [
+      "https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-implementingexpandcollapse",
+      "https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer"
+    ],
+    "remaining": "Tab reorder/group/exact session restore, arbitrary native command-bar layout/appearance and folder context registration are not implemented. Existing desktop-background IExplorerCommand unchanged. Provider IDs not contract; real Explorer client coverage and actual menu expand/collapse unverified. Ancient Athens UHD source gate remains open (all four 3840x2143; approved original pixels preserved). No production release, physical AMD/HDR, all prior mandatory gates retained. U148/U149 planned, no claim of completion.",
+    "estimate": {
+      "percent": 87.94,
+      "g16": 83,
+      "method": "Preserve prior estimate until exact U147 results; five U146 workflows pass but full integration and audit remain failed."
+    }
   }
 }

@@ -87,6 +87,9 @@ public sealed class OpsisExplorerStudioForm : Form
         var nativeTabs = new Button { AutoSize = true, Text = "Native Explorer tabs / Καρτέλες Explorer" };
         nativeTabs.Click += (_, _) => ShowNativeTabs();
         options.Controls.Add(nativeTabs);
+        var nativeCommands = new Button { AutoSize=true, Text="Native Command Bar / Γραμμή εντολών" };
+        nativeCommands.Click += (_,_)=>ShowNativeCommands();
+        options.Controls.Add(nativeCommands);
         var session = new Button { Text = "Explorer session / Συνεδρία φακέλων", AutoSize = true };
         session.Click += (_, _) =>
         {
@@ -293,6 +296,80 @@ public sealed class OpsisExplorerStudioForm : Form
         };
         LoadValues();
     }
+    private void ShowNativeCommands()
+    {
+        using var dialog = new Form { Text="Native Explorer Command Bar / Γραμμή εντολών",
+            StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(680,370),
+            BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
+        var panel=new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown,
+            WrapContents=false, AutoScroll=true, Padding=new Padding(12) };
+        dialog.Controls.Add(panel);
+        panel.Controls.Add(new Label { AutoSize=true, MaximumSize=new Size(610,0),
+            Text="Read actual View/Sort menu capabilities. No file operations or arbitrary command execution. / Μόνο εγγενή μενού προβολής και ταξινόμησης." });
+        var windows=new ComboBox { Width=610, DropDownStyle=ComboBoxStyle.DropDownList };
+        var menus=new ListBox { Width=610, Height=130 };
+        var bar=new FlowLayoutPanel { Width=610, AutoSize=true };
+        var refresh=new Button { AutoSize=true, Text="Refresh / Ανανέωση" };
+        var read=new Button { AutoSize=true, Text="Read / Ανάγνωση" };
+        var open=new Button { AutoSize=true, Text="Expand / Άνοιγμα" };
+        var close=new Button { AutoSize=true, Text="Collapse / Κλείσιμο" };
+        var status=new Label { AutoSize=true, MaximumSize=new Size(610,0) };
+        bar.Controls.AddRange([refresh,read,open,close]);
+        panel.Controls.Add(windows); panel.Controls.Add(menus); panel.Controls.Add(bar); panel.Controls.Add(status);
+        ExplorerNativeTabs.CommandSnapshot? observed=null;
+        bool busy=false;
+        void Enable()
+        {
+            windows.Enabled=menus.Enabled=refresh.Enabled=!busy;
+            read.Enabled=!busy && windows.SelectedItem is ExplorerNativeTabs.Window;
+            var menu=menus.SelectedItem as ExplorerNativeTabs.CommandMenu;
+            open.Enabled=!busy && observed!=null && menu!=null && !menu.Expanded;
+            close.Enabled=!busy && observed!=null && menu!=null && menu.Expanded;
+        }
+        void Clear() { observed=null; menus.Items.Clear(); Enable(); }
+        void Display(ExplorerNativeTabs.CommandSnapshot value)
+        {
+            observed=value; menus.Items.Clear(); menus.Items.AddRange(value.Menus.Cast<object>().ToArray());
+            if(menus.Items.Count>0) menus.SelectedIndex=0;
+            status.Text=value.Menus.Length==0?"No supported View/Sort menu pattern exposed.":"Verified native menus: "+value.Menus.Length;
+        }
+        async Task Run(Func<Task> action)
+        {
+            if(busy)return;
+            busy=true; Enable();
+            try { await action(); }
+            catch(Exception ex) { if(!dialog.IsDisposed){Clear();status.Text=ex.Message;} }
+            finally { busy=false;if(!dialog.IsDisposed)Enable(); }
+        }
+        async Task Refresh()
+        {
+            Clear(); var rows=await Task.Run(ExplorerNativeTabs.ListWindows);
+            if(dialog.IsDisposed)return;
+            windows.Items.Clear();windows.Items.AddRange(rows.Cast<object>().ToArray());
+            if(rows.Length>0)windows.SelectedIndex=0;
+        }
+        async Task Change(bool expand)
+        {
+            var before=observed!; var id=((ExplorerNativeTabs.CommandMenu)menus.SelectedItem!).Id;
+            var value=await Task.Run(()=>ExplorerNativeTabs.SetCommandMenu(before,id,expand));
+            if(!dialog.IsDisposed)Display(value);
+        }
+        windows.SelectedIndexChanged+=(_,_)=>Clear();
+        menus.SelectedIndexChanged+=(_,_)=>Enable();
+        refresh.Click+=async(_,_)=>await Run(Refresh);
+        read.Click+=async(_,_)=>await Run(async()=>
+        {
+            var owner=(ExplorerNativeTabs.Window)windows.SelectedItem!;
+            Clear();var value=await Task.Run(()=>ExplorerNativeTabs.ReadCommands(owner));
+            if(!dialog.IsDisposed)Display(value);
+        });
+        open.Click+=async(_,_)=>await Run(()=>Change(true));
+        close.Click+=async(_,_)=>await Run(()=>Change(false));
+        dialog.FormClosing+=(_,e)=>{if(busy && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+        dialog.Shown+=async(_,_)=>await Run(Refresh);
+        Enable();dialog.ShowDialog(this);
+    }
+
     private void ShowNativeTabs()
     {
         using var dialog = new Form { Text = "Native Explorer tabs / Καρτέλες Explorer",

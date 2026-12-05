@@ -36,6 +36,7 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <Using Include="Opsis.UI" />
     <InternalsVisibleTo Include="Opsis.ExperienceSmoke" />
+    <InternalsVisibleTo Include="Opsis.ShellSmoke" />
     <InternalsVisibleTo Include="Opsis.RcUiSmoke" />
     <InternalsVisibleTo Include="Opsis.TaskbarVmSmoke" />
     <InternalsVisibleTo Include="Opsis.PluginWorkerSmoke" />

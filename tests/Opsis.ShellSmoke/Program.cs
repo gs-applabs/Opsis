@@ -168,6 +168,20 @@ try
             Console.WriteLine("NOT_TESTED G16 U145 native tab fixture window not uniquely exposed");
         else
         {
+            try
+            {
+                var commands=ExplorerNativeTabs.ReadCommands(nativeWindows[0]);
+                if(commands.Menus.Length==0) Console.WriteLine("NOT_TESTED G16 U147 native Command Bar menu pattern absent");
+                else
+                {
+                    Check(commands.Menus.Select(m=>m.Id).Distinct().Count()==commands.Menus.Length,
+                        "G16 U147 actual native Command Bar capability inventory");
+                    // Read-only probe: transient menu focus on VM not certified here.
+                    Console.WriteLine("NOT_TESTED G16 U147 actual menu expansion/collapse not exercised");
+                }
+            }
+            catch(Exception ex) when(ex is NotSupportedException or TimeoutException)
+            { Console.WriteLine("NOT_TESTED G16 U147 native Command Bar provider: "+ex.GetType().Name); }
             ExplorerNativeTabs.Snapshot? observed = null;
             try { observed = ExplorerNativeTabs.Read(nativeWindows[0]); }
             catch (Exception ex) when (ex is NotSupportedException or TimeoutException)

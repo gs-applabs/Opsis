@@ -677,6 +677,23 @@ try
     Check(!ExplorerNativeTabs.CloseObserved(u146Three,u146Three with { Tabs=[u146Three.Tabs[1] with { Selected=true },u146Three.Tabs[0] with { Selected=false }] },"3") &&
         ExplorerNativeTabs.CloseObserved(u146Closeable,u146Closeable with { Tabs=[u146Closeable.Tabs[1] with { Selected=true }] },"1"),
         "G16 U146 surviving order and active selection verified");
+    Check(!ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
+        Owner=u145Owner with { Started=11 },Tabs=[u145First with { Selected=false },u145Second,u145Third] }),
+        "G16 U147 new-tab readback rejects restarted Explorer owner");
+    var u147View=new ExplorerNativeTabs.CommandMenu("v","ViewButton","View",false);
+    var u147Sort=new ExplorerNativeTabs.CommandMenu("s","SortButton","Sort",false);
+    var u147Commands=new ExplorerNativeTabs.CommandSnapshot(u145Owner,"bar",[u147View,u147Sort]);
+    Check(ExplorerNativeTabs.AllowedCommandMenu("ViewButton") && ExplorerNativeTabs.AllowedCommandMenu("SortMenuButton") &&
+        !ExplorerNativeTabs.AllowedCommandMenu("DeleteButton") && !ExplorerNativeTabs.AllowedCommandMenu("RenameButton") &&
+        !ExplorerNativeTabs.AllowedCommandMenu("viewbutton"),
+        "G16 U147 exact non-destructive Command Bar allowlist");
+    Check(ExplorerNativeTabs.SameCommands(u147Commands,u147Commands with { Menus=[u147View,u147Sort] }) &&
+        !ExplorerNativeTabs.SameCommands(u147Commands,u147Commands with { Menus=[u147View with { Expanded=true },u147Sort] }),
+        "G16 U147 stale native Command Bar state rejected");
+    Check(ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with { Menus=[u147View with { Expanded=true },u147Sort] },"v",true) &&
+        !ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with { Menus=[u147View,u147Sort with { Expanded=true }] },"v",true) &&
+        !ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with { BarId="other",Menus=[u147View with { Expanded=true },u147Sort] },"v",true),
+        "G16 U147 actual menu state, identity and order required");
     Check(ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,11,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,10,20,21,30,30,40,40) &&
