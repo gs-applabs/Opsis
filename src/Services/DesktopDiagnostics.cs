@@ -1269,12 +1269,14 @@ namespace MotionDesk.Services
             if (Environment.GetEnvironmentVariable("OPSIS_E2E") != "1" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_APPDATA")))
             { File.WriteAllText(Path.Combine(folder, "plugin-widget.txt"), "refused: needs OPSIS_E2E=1 and OPSIS_APPDATA"); return 2; }
             void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
-            PluginHost.Instance.StartAll();
-            PluginHost.Instance.ResolvePending(_ => true);          // the test mode answers the approval question "yes"
+            try
+            {
+                PluginHost.Instance.StartAll();
+                PluginHost.Instance.ResolvePending(_ => true);          // the test mode answers the approval question "yes"
             Pump(1500);
             var replacement = PluginHost.Instance.FindWidgetReplacing("calendar");
             var sc = Screen.PrimaryScreen ?? Screen.AllScreens[0];
-            var w = new WidgetWindow("calendar", sc.Bounds.X + 200, sc.Bounds.Y + 200, 420, 340);
+            using var w = new WidgetWindow("calendar", sc.Bounds.X + 200, sc.Bounds.Y + 200, 420, 340);
             w.Show();
             Pump(3500);
             using (var shot = new Bitmap(w.Width, w.Height))          // only the widget, never the whole screen
@@ -1289,8 +1291,38 @@ namespace MotionDesk.Services
                 $"versions={string.Join(",", PluginHost.Instance.Plugins.Select(p => p.Id + "@" + p.Version))} " +
                 $"pluginDlls={string.Join(",", PluginHost.Instance.Plugins.Select(p => p.Id + "@" + (p.GetType().Assembly.GetName().Version?.ToString(4) ?? "unknown")))} " +
                 $"feeds={string.Join(",", OpsisNewsCrawler.Plugin.Abstractions.PluginFeeds.All().Select(f => f.Key))}");
-            PluginHost.Instance.StopAll();
-            return replacement != null ? 0 : 1;
+            // Existing PR #59: observe the assembly that is actually in use,
+            // not merely the DLL that was copied to the output directory.
+            var loadedUi = typeof(Opsis.UI.FlatButton).Assembly;
+            var uiName = loadedUi.GetName();
+            var uiLocation = loadedUi.Location;
+            string? uiSha256 = null;
+            string? uiFileVersion = null;
+            if (!string.IsNullOrEmpty(uiLocation))
+            {
+                using var uiFile = File.OpenRead(uiLocation);
+                uiSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(uiFile));
+                uiFileVersion = FileVersionInfo.GetVersionInfo(uiLocation).FileVersion;
+            }
+            var sameName = AppDomain.CurrentDomain.GetAssemblies().Where(assembly =>
+                string.Equals(assembly.GetName().Name, uiName.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            bool defaultContext = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(loadedUi) ==
+                System.Runtime.Loader.AssemblyLoadContext.Default;
+            File.WriteAllText(Path.Combine(folder, "loaded-ui.json"), System.Text.Json.JsonSerializer.Serialize(new
+            {
+                schema = 1,
+                assemblyName = uiName.Name,
+                assemblyVersion = uiName.Version?.ToString(),
+                fileVersion = uiFileVersion,
+                location = uiLocation,
+                sha256 = uiSha256,
+                mvid = loadedUi.ManifestModule.ModuleVersionId,
+                isDefaultLoadContext = defaultContext,
+                loadedAssemblyCount = sameName.Length
+            }));
+            return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
+            }
+            finally { PluginHost.Instance.StopAll(); }
         }
 
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);

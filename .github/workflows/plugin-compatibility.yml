@@ -159,6 +159,41 @@ jobs:
             Copy-Item $log compat-results/plugins.log
             if (Select-String $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) { throw 'Plugin log contains a host compatibility error' }
           } else { throw 'No plugin trust/load log was produced' }
+      - name: Verify the single shared UI DLL actually loaded by host and plugins
+        shell: pwsh
+        run: |
+          $evidencePath = 'compat-results/loaded-ui.json'
+          if (!(Test-Path -LiteralPath $evidencePath)) { throw 'Missing runtime shared UI evidence' }
+          $loaded = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+          $hostUi = (Resolve-Path 'publish/Opsis.UI.dll').Path
+          $hash = (Get-FileHash -LiteralPath $hostUi -Algorithm SHA256).Hash
+          $mvid = [guid]::Empty
+          if ($loaded.schema -ne 1 -or $loaded.assemblyName -cne 'Opsis.UI' -or
+              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne '0.6.0.0' -or
+              $loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -isnot [bool] -or
+              -not $loaded.isDefaultLoadContext -or $loaded.sha256 -ne $hash -or
+              -not [guid]::TryParse([string]$loaded.mvid, [ref]$mvid) -or $mvid -eq [guid]::Empty -or
+              [IO.Path]::GetFullPath([string]$loaded.location) -ne $hostUi) {
+            throw 'The real host did not load exactly the expected shared UI in the default context'
+          }
+          $ap = Join-Path $env:RUNNER_TEMP 'opsis-compat-appdata'
+          foreach ($file in @('lib/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll',
+              (Join-Path $ap 'plugins/Crawler/Opsis.UI.dll'),(Join-Path $ap 'plugins/Chronikologio/Opsis.UI.dll'))) {
+            if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash) {
+              throw "Post-load shared UI identity changed: $file"
+            }
+          }
+          [ordered]@{
+            schema = 1
+            passed = $true
+            source = (git rev-parse HEAD).Trim()
+            uiFileVersion = $loaded.fileVersion
+            uiSha256 = $hash
+            uiMvid = $mvid.ToString()
+            evidenceSha256 = (Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash
+            scope = 'existing 0.6.0.0 UI loaded in real OPSIS host with both pinned plugins; not a 0.6.1 package gate'
+          } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
+          Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
       - name: Upload compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4
