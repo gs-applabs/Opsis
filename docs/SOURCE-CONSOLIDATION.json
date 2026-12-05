@@ -8207,5 +8207,99 @@
       "g16": 83,
       "method": "Preserve previous scoped estimate; no additional credit pending U144 detailed log and exact U145 CI."
     }
+  },
+  "ecosystem_current_development_20261205": {
+    "date": "2026-12-05",
+    "scope": "Account-wide inventory of 16 repos and 368 branch refs at snapshot; open PR metadata and recent CI inspected, targeted source and ABI checks, not exhaustive line-by-line audit or blanket release approval.",
+    "owners": [
+      "G11",
+      "G22",
+      "G23"
+    ],
+    "host": {
+      "auditPin": "9406ade6df9b50dd61dabdc34e619f80eb09765c",
+      "latestObserved": "6f9635fdd62b4cb9424004246609703ae68758b0",
+      "branch": "qa/u91-wallpaper-addon-inventory",
+      "note": "U145 advanced during audit; retain U144 pin in current CI, compare U145 before promotion. U144 installer and legacy plugin CI PASS; exhaustive VM audit failed; no overall release approval."
+    },
+    "ui": {
+      "publicMergedSource": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
+      "candidate": "f4f65a03d09f7dbe7b281b54b4ca30fdb1fc1a76",
+      "candidatePassRuns": [
+        47510279644,
+        47510276023
+      ],
+      "exactBinarySource": "461de4f7ba93cb5ed02c4798125c29614f5838b0",
+      "binarySha256": "2f1f34b79ccc87e89e880484a9b8e21dc0fe9dba80a774fe08f50caaaf797122",
+      "artifact": 15928687249,
+      "packageSha256": "69ef41ff0c86092a617506c7cf2e02aa472500881b3c12631420e67551101716",
+      "runtimePassRuns": [
+        47510262817,
+        47510267324
+      ],
+      "libraryTests": 221,
+      "hosts": [
+        "7442a545f13f219c19ba58da0b0f02859d894b48",
+        "0f60017c82ffa9c77da855ddceaa8f3f8f49d8cf"
+      ],
+      "calendarLegacy": "ae42073fbcec0a76afea2eea706b0031fbc92f66",
+      "note": "The exact public DLL is a distinct older certified build; do not identify it with bytes built from merged source. WinForms only. Active host still has 0.6.0 DLL; no replacement or public tag claim."
+    },
+    "calendar": {
+      "development": "f14961362b12ccc134b94f2adcc1f02f944e570e",
+      "wpfVersion": "2.0.0-alpha.3",
+      "pluginProduct": "1.2.1",
+      "pluginAssemblyVersion": "1.0.0.0",
+      "note": "Latest genealogy development has its own Fill-based date header and persisted-dark audit, plus invariant Gregorian date serialization. Do not copy older regression fixes over it. WPF standalone builds separately, plugin remains WinForms. Rights gates unchanged.",
+      "wpfUpstream": "5acb62db99bb1a9d756fee62abefea2fcfd309d4",
+      "vendorComparison": {
+        "matching": 1,
+        "total": 3,
+        "differing": [
+          "ThemeScope.cs",
+          "Themes/Controls.xaml"
+        ]
+      },
+      "wpfNote": "Review differences with existing owner before updating vendored controls; no private code published."
+    },
+    "crawler": {
+      "source": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
+      "product": "0.30.1",
+      "pluginAbi": "1.0.0.0",
+      "run": 47361410828
+    },
+    "media": {
+      "source": "d19d64a28b4214b116291e1b112f6e16efc58b02",
+      "product": "3.0.0",
+      "electron": "45.5.0",
+      "note": "Advanced A2 candidate distinct from tested A1; existing host bridge, independent Electron player; no second player or blanket certification."
+    },
+    "gearwin": {
+      "source": "c77972810d417e723c5360de992cbaabfabd3668",
+      "branch": "release/7.1.0-final",
+      "actualProjectVersion": "7.1.0-rc.1",
+      "note": "Branch label is not product release identity. Focused tests PASS; no full installer claim."
+    },
+    "otherApps": {
+      "Kombos": "4.9.9 .NET 11 WPF/WinForms; previous installer gate failure",
+      "EnfiaPro": "3.1.0 .NET 11 WPF",
+      "HELLENIKA": "1.1.2-beta .NET 11 WPF; standalone build PASS at pin, translation installer run cancelled",
+      "PagkosmiaLogotechniaApp": "0.8.0-beta .NET 11 WPF; corpus materialization CI failures tracked separately",
+      "archived": [
+        "OpsisAppearance",
+        "OpsisMediaPlayerPro"
+      ],
+      "note": "No direct Opsis.UI project/DLL reference found in inspected project trees of these independent apps; don't force library adoption or introduce second loaders."
+    },
+    "sharedAbiGitBlob": "7beb06349daef31ae4c80f2a47a32c7477f1e50d",
+    "newCurrentGate": {
+      "repo": "gs-applabs/Opsis.UI-public",
+      "branch": "integration/ecosystem-current-3600",
+      "source": "3191ecbf0c09a747bae7a81f439505cd4a2cd93d",
+      "run": 47510811185,
+      "statusAtInspection": "in_progress",
+      "scope": "Exact certified WinForms DLL, current host pin 9406ade, Crawler Pass 61, Chronikologio 2.0 genealogy branch plugin and core tests plus separate WPF build; no rights clearance or Composition approval."
+    },
+    "next": "Inspect new current gate; reconcile WPF vendor diff and latest Media/GearWin independent gates using existing owners. Preserve active scope hold and all original requirements; no duplicated roadmap, no automatic merge of concurrent development."
   }
 }
