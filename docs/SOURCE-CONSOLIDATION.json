@@ -8406,5 +8406,76 @@
     "crawlerInstallerFailure": 47555378276,
     "crawlerInstallerRepair": "c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2",
     "status": "New exact CI required, no release approval."
+  },
+  "u149": {
+    "date": "2026-12-05",
+    "base": "c6526cac14231522ff01505e056e6f2c2e366d59",
+    "session": 5,
+    "maxSessions": 5,
+    "scope": "Final scheduled pass, not production release. Preserve active scope hold and all original requirements.",
+    "priorExactCi": {
+      "u148Source": "096451a9f04d880c2227aaefb1ac67ab27a227cb",
+      "success": [
+        47555363361,
+        47555363342,
+        47555363327,
+        47555363302
+      ],
+      "failure": [
+        47555363293,
+        47555362120
+      ],
+      "assetNormalization": 47555771390,
+      "assetPublication": "c6526cac14231522ff01505e056e6f2c2e366d59",
+      "assetEvidence": "All four derivative Git blobs match retained pixel-exact provenance; audit on earlier source failed dimensions only, before derivative publication.",
+      "latestBasePush": "No push workflows on Actions bot asset commit; fresh user-authorized U149 push required.",
+      "parallel": "Retain ecosystem UI 0.6.1 family policy, Crawler installer fix and single valid plugin YAML; no duplicate implementation."
+    },
+    "changes": [
+      "Strengthen existing asset audit to require exact four approved derivative Git blobs, source provenance and published exact bytes; no gate relaxation.",
+      "Reconcile current release blocker ledger instead of stale U142 entries; collector still refuses production approval and only resolves scoped source holds after exact-source corresponding CI success.",
+      "Unify actual Explorer folder view and selection write guard with direct native ownership checks; no duplicate engine.",
+      "Reject unrelated native Command Bar expansion during readback; permit legitimate collapse of an existing peer menu; add regression."
+    ],
+    "releaseBlockers": [
+      {
+        "id": "UI061",
+        "status": "PENDING_EXACT_CI",
+        "requiredWorkflow": "Opsis RC plugin compatibility",
+        "detail": "Certified library 0.6.1.0 vendored exact blob f29fad8de13bcf795c19b5bd747e6d68837e115e; family policy and parallel YAML fixes retained. Exact current host+plugins CI required."
+      },
+      {
+        "id": "ASSETS",
+        "status": "PENDING_EXACT_CI",
+        "requiredWorkflow": "Opsis 3.0 RC exhaustive Windows VM audit",
+        "detail": "Four approved derivatives committed c6526cac; 3840x2160; exact original decoded pixels preserved, build/published bytes and approved derivative hashes now mandatory."
+      },
+      {
+        "id": "WALLPAPER_ADDON",
+        "status": "BLOCKED",
+        "detail": "Eleven approved versioned media inputs in addons/opsis-100/authoring/NEXT-INSTALLER-INVENTORY.json missing exact accessible bytes; recovery searches returned no matching approved complete payloads. Retain 1.4.6 compile guard and parallel production hold."
+      },
+      {
+        "id": "PHYSICAL",
+        "status": "NOT_TESTED",
+        "detail": "Existing R2 four self-tests and 64s resource observation only; GPU counters unavailable; physical AMD/HDR, native physical input/hotplug and continuous same-process 24h acceptance not certified. Operator requested no further local tests. VM evidence not equivalent."
+      },
+      {
+        "id": "NATIVE_AND_UPGRADE",
+        "status": "OPEN",
+        "detail": "Remaining G01-G23 parity and production original-user transactional upgrade/retirement acceptance, all supported legacy versions, publisher chain, no approved final installer. Existing disposable VM rollback is scoped, not production authority."
+      },
+      {
+        "id": "FINAL_APPROVAL",
+        "status": "NOT_GRANTED",
+        "detail": "No production release or automatic distribution; active_scope_hold and original mandatory acceptance remain unchanged."
+      }
+    ],
+    "remaining": "Native tab reorder/group and exact restore, full native visual parity, approved addon assets, real client provider tests, physical AMD/HDR, all remaining original acceptance criteria, release approval. No unsupported shell injection or substituted assets. Exact U149 build and audit pending.",
+    "estimate": {
+      "percent": 87.94,
+      "g16": 83,
+      "method": "Historical estimate only, not verified completion; no denominator change."
+    }
   }
 }

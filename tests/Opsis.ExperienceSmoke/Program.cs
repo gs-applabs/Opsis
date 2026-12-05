@@ -707,6 +707,11 @@ try
         !ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with { Menus=[u147View,u147Sort with { Expanded=true }] },"v",true) &&
         !ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with { BarId="other",Menus=[u147View with { Expanded=true },u147Sort] },"v",true),
         "G16 U147 actual menu state, identity and order required");
+    Check(!ExplorerNativeTabs.CommandResult(u147Commands,u147Commands with {
+        Menus=[u147View with { Expanded=true },u147Sort with { Expanded=true }] },"v",true) &&
+        ExplorerNativeTabs.CommandResult(u147Commands with { Menus=[u147View,u147Sort with { Expanded=true }] },
+        u147Commands with { Menus=[u147View with { Expanded=true },u147Sort] },"v",true),
+        "G16 U149 native command readback rejects unrelated menu opening but allows native peer collapse");
     Check(ExplorerSessionStore.SameExplorerOwner(10,10,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,11,20,20,30,30,40,40) &&
         !ExplorerSessionStore.SameExplorerOwner(10,10,20,21,30,30,40,40) &&

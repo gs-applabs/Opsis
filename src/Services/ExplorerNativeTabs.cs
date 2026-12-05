@@ -335,7 +335,12 @@ public static class ExplorerNativeTabs
         if (!SameOwner(before.Owner,after.Owner) || before.BarId!=after.BarId ||
             before.Menus.Count(x=>x.Id==id)!=1 || after.Menus.Count(x=>x.Id==id)!=1) return false;
         return before.Menus.Select(x=>x with { Expanded=false }).SequenceEqual(after.Menus.Select(x=>x with { Expanded=false })) &&
-            after.Menus.Single(x=>x.Id==id).Expanded==expanded;
+            after.Menus.Single(x=>x.Id==id).Expanded==expanded &&
+            // Expanding a menu may collapse another native menu; it must
+            // never open an unrelated menu. Collapsing must preserve peers.
+            after.Menus.Where(x=>x.Id!=id).All(x=>
+                x.Expanded==before.Menus.Single(y=>y.Id==x.Id).Expanded ||
+                (expanded && !x.Expanded));
     }
 
     public static CommandSnapshot ReadCommands(Window owner) => Run(clock=>ObserveCommands(owner,clock).Snapshot);

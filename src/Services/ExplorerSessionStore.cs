@@ -213,11 +213,7 @@ public static class ExplorerSessionStore
 
     private static void CheckNativeViewWritable()
     {
-        WindowsUpdateGuard.RequireNativeWrite();
-        if (OpsisModCompatibility.ScanCached().Any(x => x.Risk == "High" ||
-            x.Product is "Open-Shell" or "Classic Shell" ||
-            (x.Product.StartsWith("Windhawk: ", StringComparison.Ordinal) && (x.Area is "Explorer" or "Unknown mod"))))
-            throw new InvalidOperationException("Competing Explorer customization detected.");
+        OpsisModCompatibility.RequireDirectNativeWrite("Explorer");
     }
 
     internal static int ChangeNativeViewMode(int expected, int requested, Func<int> read, Action<int> write, Action check)

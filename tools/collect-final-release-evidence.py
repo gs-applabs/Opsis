@@ -90,7 +90,10 @@ def collect():
     require(repo == "gs-applabs/Opsis" and re.fullmatch(r"[a-f0-9]{40}", source), "Unexpected repository or commit")
     output = Path("final-evidence/FINAL-RELEASE-STATUS.json")
     road = json.loads(Path("docs/SOURCE-CONSOLIDATION.json").read_text(encoding="utf-8-sig"))
-    holds = road["u142"]["releaseBlockers"]
+    # Retain U142 historical evidence; use the current explicit blocker ledger
+    # when the consolidated source contains U149.
+    ledger = road.get("u149", road["u142"])
+    holds = ledger["releaseBlockers"]
     require(isinstance(holds, list) and holds, "Explicit release blocker list missing")
     report = {"schema": 1, "source": source, "repository": repo, "version": "3.0.0.3600",
               "status": "INCOMPLETE", "releaseAuthorized": False, "finalCertification": False,
@@ -148,6 +151,17 @@ def collect():
         report["allSevenCiPassed"] = (set(report["workflows"]) == set(EXPECTED) and
              all(r["status"] == "completed" and r["conclusion"] == "success" for r in report["workflows"].values()))
         report["bothRcInstallersVerified"] = len(report["installerArtifacts"]) == 2
+        report["automatedEvidenceComplete"] = report["allSevenCiPassed"] and report["bothRcInstallersVerified"]
+        # Explicit source-resolution records are not a substitute for exact-head
+        # integration and asset publishing. Resolve only these conditional holds
+        # when the corresponding exact-source workflow passed.
+        for hold in report["blockers"]:
+            if hold.get("status") != "PENDING_EXACT_CI":
+                continue
+            gate = hold.get("requiredWorkflow")
+            if gate in EXPECTED and report["workflows"].get(gate, {}).get("conclusion") == "success":
+                hold["status"] = "RESOLVED_SCOPED"
+        report["openBlockerIds"] = [h["id"] for h in report["blockers"] if h.get("status") != "RESOLVED_SCOPED"]
         # RC integrity is not full product approval. Keep explicit holds even
         # when every feasible automated check succeeds; no automatic release.
         report["status"] = "BLOCKED" if not report["errors"] else "INCOMPLETE"
