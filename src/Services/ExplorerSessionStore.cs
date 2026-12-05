@@ -474,8 +474,10 @@ public static class ExplorerSessionStore
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(IntPtr hwnd);
 
-    private sealed record VisibleFolder(IntPtr View, string Path);
-    private static VisibleFolder? ReadVisibleFolder(object browser, ExplorerOwner owner)
+    private sealed record VisibleFolder(IntPtr View, string? Path);
+    // allowVirtual: a visible view without a filesystem location (Home, This PC)
+    // is reported with a null path; it is never converted into a path.
+    private static VisibleFolder? ReadVisibleFolder(object browser, ExplorerOwner owner, bool allowVirtual=false)
     {
         IntPtr unknown=IntPtr.Zero, nativeBrowser=IntPtr.Zero, nativeView=IntPtr.Zero,
             nativeFolder=IntPtr.Zero, pidl=IntPtr.Zero, pathBuffer=IntPtr.Zero;
@@ -497,17 +499,20 @@ public static class ExplorerSessionStore
             if(!IsChild(owner.Handle,hwnd) || !IsWindowVisible(hwnd))return null;
             if(GetWindowThreadProcessId(hwnd,out uint pid)==0 || pid!=owner.Pid)
                 throw new InvalidOperationException("Unexpected native folder view owner.");
+            VisibleFolder? Virtual() => allowVirtual && view.GetWindow(out var same)>=0 && same==hwnd &&
+                IsWindowVisible(hwnd) && IsChild(owner.Handle,hwnd) && ReadOwner(browser)==owner
+                ? new VisibleFolder(hwnd,null) : null;
             if(viewObject is not IFolderViewPrefix folderView)
-                throw new NotSupportedException("Native folder view interface unavailable.");
+                return Virtual() ?? throw new NotSupportedException("Native folder view interface unavailable.");
             Guid persistId=typeof(IPersistFolder2Prefix).GUID;
             if(folderView.GetFolder(ref persistId,out nativeFolder)<0 || nativeFolder==IntPtr.Zero)
-                throw new NotSupportedException("Current Shell folder identity not exposed.");
+                return Virtual() ?? throw new NotSupportedException("Current Shell folder identity not exposed.");
             folderObject=Marshal.GetObjectForIUnknown(nativeFolder);
             if(((IPersistFolder2Prefix)folderObject).GetCurFolder(out pidl)<0 || pidl==IntPtr.Zero)
                 throw new NotSupportedException("Current Shell folder PIDL not exposed.");
             // SIGDN_FILESYSPATH: virtual and non-filesystem folders are refused.
             if(SHGetNameFromIDList(pidl,0x80058000u,out pathBuffer)<0 || pathBuffer==IntPtr.Zero)
-                throw new NotSupportedException("Active tab is not a filesystem folder.");
+                return Virtual() ?? throw new NotSupportedException("Active tab is not a filesystem folder.");
             string? path=Marshal.PtrToStringUni(pathBuffer);
             if(!IsLocalFolderPath(path) || !Directory.Exists(path!) ||
                 !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(path!)!,path!))
@@ -528,47 +533,131 @@ public static class ExplorerSessionStore
         }
     }
 
+    // Retry window for read-only discovery while a tab is switching or appearing.
+    private const int VisibleTabSettleMs = 3000;
+
     internal static string ReadActiveNativeFolder(ExplorerNativeTabs.Window expected) =>
+        WithVisibleTab(expected,false,(browser,target,visible,clock)=>visible.Path!);
+
+    /// <summary>Filesystem location of the selected tab, or null when it shows a virtual folder.</summary>
+    internal static string? ReadSelectedTabLocation(ExplorerNativeTabs.Window expected) =>
+        WithVisibleTab(expected,true,(browser,target,visible,clock)=>visible.Path);
+
+    // Navigates only the browser object that owns the visible view of this window,
+    // i.e. the selected tab. expectedSource null means "a virtual folder".
+    internal static string NavigateSelectedTab(ExplorerNativeTabs.Window expected, string? expectedSource, string destinationFolder)
+    {
+        string destination=RequireNavigationFolder(destinationFolder);
+        return WithVisibleTab(expected,true,(browser,target,visible,clock)=>
+            NavigateTabVerified(expectedSource,destination,visible.Path,
+                ()=>
+                {
+                    try
+                    {
+                        var now=ReadVisibleFolder(browser,target,true);
+                        return now==null ? (false,null) : (true,now.Path);
+                    }
+                    // The view is being replaced: not an observation, keep reading.
+                    catch(Exception e) when(e is COMException or NotSupportedException) { return (false,null); }
+                },
+                ()=>
+                {
+                    RequireNavigationFolder(destination);
+                    CheckNativeViewWritable();
+                    if(ReadOwner(browser)!=target || clock.ElapsedMilliseconds>=CaptureTimeoutMs-750)
+                        throw new InvalidOperationException("Explorer tab changed or expired before navigation.");
+                    ((dynamic)browser).Navigate2(destination);
+                },
+                ()=>
+                {
+                    if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-400)return false;
+                    Thread.Sleep(100);
+                    return true;
+                }));
+    }
+
+    internal static string NavigateTabVerified(string? source,string destination,string? before,
+        Func<(bool Observed,string? Path)> read,Action dispatch,Func<bool> wait)
+    {
+        bool Same(string? expected,string? actual) => expected==null ? actual==null :
+            actual!=null && MatchesCapturedFolder(expected,actual);
+        if(!Same(source,before))throw new InvalidOperationException("Explorer tab location changed; refresh before navigating.");
+        if(before!=null && MatchesCapturedFolder(destination,before))return before;
+        dispatch();
+        do
+        {
+            var now=read();
+            if(!now.Observed)continue;
+            if(now.Path!=null && MatchesCapturedFolder(destination,now.Path))return now.Path;
+            if(!Same(source,now.Path))
+                throw new InvalidOperationException("Explorer tab navigated elsewhere; no automatic retry.");
+        }while(wait());
+        throw new TimeoutException("Explorer tab navigation not verified; refresh, do not replay automatically.");
+    }
+
+    private static T WithVisibleTab<T>(ExplorerNativeTabs.Window expected,bool allowVirtual,
+        Func<object,ExplorerOwner,VisibleFolder,Stopwatch,T> work) =>
         RunShellOperation(()=>
         {
             var clock=Stopwatch.StartNew();
             var target=new ExplorerOwner(new IntPtr(expected.Handle),expected.Pid,expected.Thread,expected.Started);
-            object? shell=null, windows=null;
-            VisibleFolder? result=null;
+            object? shell=null, windows=null, selected=null;
             try
             {
                 var type=Type.GetTypeFromProgID("Shell.Application") ??
                     throw new PlatformNotSupportedException("Shell automation unavailable.");
                 shell=Activator.CreateInstance(type) ?? throw new InvalidOperationException("Shell automation unavailable.");
-                windows=((dynamic)shell).Windows();
-                int count=(int)((dynamic)windows!).Count;
-                if(count<0 || count>MaximumFolders*4)throw new InvalidOperationException("Shell inventory incomplete.");
-                for(int i=0;i<count;i++)
+                VisibleFolder? result=null;
+                while(result==null)
                 {
-                    if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-250)throw new TimeoutException("Active folder observation expired.");
-                    object? browser=null;
                     try
                     {
-                        browser=((dynamic)windows!).Item(i);
-                        if(browser==null || Convert.ToInt64(((dynamic)browser).HWND)!=expected.Handle)continue;
-                        if(ReadOwner(browser)!=target ||
-                            !IsExpectedExplorerImage((string)((dynamic)browser).FullName,ExpectedExplorerPath))
-                            throw new InvalidOperationException("Explorer owner changed.");
-                        var first=ReadVisibleFolder(browser,target);
-                        if(first==null)continue;
-                        var second=ReadVisibleFolder(browser,target);
-                        if(second==null || first.View!=second.View || !MatchesCapturedFolder(first.Path,second.Path))
-                            throw new InvalidOperationException("Active folder changed; refresh.");
-                        if(result!=null && (result.View!=second.View || !MatchesCapturedFolder(result.Path,second.Path)))
-                            throw new InvalidOperationException("More than one visible Shell folder view; cannot identify selected tab.");
-                        result=second;
+                        windows=((dynamic)shell).Windows();
+                        int count=(int)((dynamic)windows!).Count;
+                        if(count<0 || count>MaximumFolders*4)throw new InvalidOperationException("Shell inventory incomplete.");
+                        for(int i=0;i<count;i++)
+                        {
+                            if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-750)throw new TimeoutException("Active folder observation expired.");
+                            object? browser=null;
+                            try
+                            {
+                                browser=((dynamic)windows!).Item(i);
+                                if(browser==null || Convert.ToInt64(((dynamic)browser).HWND)!=expected.Handle)continue;
+                                if(ReadOwner(browser)!=target ||
+                                    !IsExpectedExplorerImage((string)((dynamic)browser).FullName,ExpectedExplorerPath))
+                                    throw new InvalidOperationException("Explorer owner changed.");
+                                var first=ReadVisibleFolder(browser,target,allowVirtual);
+                                if(first==null)continue;
+                                var second=ReadVisibleFolder(browser,target,allowVirtual);
+                                if(second==null || first.View!=second.View || !SameLocation(first.Path,second.Path))
+                                    throw new InvalidOperationException("Active folder changed; refresh.");
+                                if(result!=null && (result.View!=second.View || !SameLocation(result.Path,second.Path)))
+                                    throw new InvalidOperationException("More than one visible Shell folder view; cannot identify selected tab.");
+                                result=second;
+                                if(selected==null){ selected=browser; browser=null; }
+                            }
+                            finally { Release(browser); }
+                        }
+                        if(result==null)throw new NotSupportedException("No visible native Shell folder view for this window.");
                     }
-                    finally { Release(browser); }
+                    catch(Exception e) when(e is NotSupportedException or InvalidOperationException or COMException)
+                    {
+                        result=null; Release(selected); selected=null;
+                        if(clock.ElapsedMilliseconds>=VisibleTabSettleMs)
+                        {
+                            if(e is COMException)throw new NotSupportedException("Native Shell view not exposed.",e);
+                            throw;
+                        }
+                        Thread.Sleep(150);
+                    }
+                    finally { Release(windows); windows=null; }
                 }
-                return result?.Path ?? throw new NotSupportedException("No visible native local Shell folder for this window.");
+                return work(selected!,target,result,clock);
             }
-            finally { Release(windows);Release(shell); }
+            finally { Release(selected);Release(windows);Release(shell); }
         },CaptureTimeoutMs);
+
+    private static bool SameLocation(string? a,string? b) => a==null ? b==null : b!=null && MatchesCapturedFolder(a,b);
 
     private static bool SameDocument(object a, object b)
     {

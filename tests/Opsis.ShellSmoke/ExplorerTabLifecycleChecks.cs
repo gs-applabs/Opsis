@@ -1,0 +1,279 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using MotionDesk.Services;
+using Snapshot = MotionDesk.Services.ExplorerNativeTabs.Snapshot;
+using Tab = MotionDesk.Services.ExplorerNativeTabs.Tab;
+
+/// <summary>Deterministic checks of the multi-step tab operations against an
+/// in-memory strip, and the same operations against a real Explorer window on a
+/// disposable GitHub-hosted runner.</summary>
+internal static class ExplorerTabLifecycleChecks
+{
+    private sealed class Strip
+    {
+        public List<(string Id, string? Folder)> Tabs = new();
+        public string Selected = "1";
+        public int Next = 100, Navigations, Closes;
+        public bool InsertAfterSelected;
+        public Func<int, bool>? FailNavigation;
+        public Action<int>? AfterNavigation;
+        public readonly ExplorerNativeTabs.Window Owner = new(20, 30, 40, 10, "Explorer");
+
+        public Strip(params string?[] folders)
+        {
+            for (int i = 0; i < folders.Length; i++) Tabs.Add(((i + 1).ToString(), folders[i]));
+        }
+
+        public Snapshot Snapshot() => new(Owner, "group",
+            Tabs.Select(t => new Tab(t.Id, t.Folder ?? "Home", t.Id == Selected, true, "close" + t.Id)).ToArray(), "new");
+
+        public string?[] Folders => Tabs.Select(t => t.Folder).ToArray();
+
+        public ExplorerNativeTabs.TabDriver Driver() => new(
+            _ => Snapshot(),
+            _ =>
+            {
+                string id = (Next++).ToString();
+                int at = InsertAfterSelected ? Tabs.FindIndex(t => t.Id == Selected) + 1 : Tabs.Count;
+                Tabs.Insert(at, (id, null));
+                Selected = id;
+                return Snapshot();
+            },
+            (_, id) => { Selected = id; return Snapshot(); },
+            (_, id) =>
+            {
+                int at = Tabs.FindIndex(t => t.Id == id);
+                Tabs.RemoveAt(at);
+                if (Selected == id) Selected = Tabs[Math.Min(at, Tabs.Count - 1)].Id;
+                Closes++;
+                return Snapshot();
+            },
+            _ => Tabs.Single(t => t.Id == Selected).Folder,
+            (_, source, destination) =>
+            {
+                int at = Tabs.FindIndex(t => t.Id == Selected);
+                if (Tabs[at].Folder != source) throw new InvalidOperationException("stale source");
+                int n = ++Navigations;
+                if (FailNavigation?.Invoke(n) == true) throw new TimeoutException("navigation not verified");
+                Tabs[at] = (Tabs[at].Id, destination);
+                AfterNavigation?.Invoke(n);
+            },
+            folder => { if (folder.EndsWith("missing")) throw new InvalidOperationException("missing"); });
+    }
+
+    private static T? Catch<T>(Action work) where T : Exception
+    {
+        try { work(); return null; }
+        catch (T e) { return e; }
+    }
+
+    public static void RunDeterministic(Action<bool, string> check)
+    {
+        var none = CancellationToken.None;
+        var s = new Strip(@"C:\Start", @"C:\Second");
+        var done = ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A", @"C:\B"], s.Driver(), none);
+        check(s.Folders.SequenceEqual(new[] { @"C:\Start", @"C:\Second", @"C:\A", @"C:\B" }) && s.Selected == "1" &&
+            done.Changed.Select(c => c.Folder).SequenceEqual(new[] { @"C:\A", @"C:\B" }) && s.Closes == 0,
+            "G16 tab restore appends exact ordered folders and keeps the original selection");
+
+        s = new Strip(@"C:\Start") { FailNavigation = n => n == 2 };
+        var failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A", @"C:\B", @"C:\C"], s.Driver(), none));
+        check(failed is { RolledBack: true } && s.Folders.SequenceEqual(new[] { @"C:\Start" }) && s.Selected == "1" &&
+            s.Closes == 2 && s.Navigations == 2, "G16 tab restore failure closes only its own tabs without replay");
+
+        s = new Strip(@"C:\Start");
+        s.AfterNavigation = _ => s.Tabs.Add(("user", @"C:\Mine"));
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A", @"C:\B"], s.Driver(), none));
+        check(failed is { RolledBack: false } && s.Closes == 0 && s.Tabs.Any(t => t.Id == "user"),
+            "G16 tab restore race with an external tab stops and closes nothing");
+
+        s = new Strip(@"C:\Start", @"C:\Second");
+        s.AfterNavigation = _ => s.Selected = "2";
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A"], s.Driver(), none));
+        check(failed is { RolledBack: false } && s.Closes == 0 && s.Selected == "2",
+            "G16 tab restore race with an external selection is not overwritten");
+
+        s = new Strip(@"C:\Start", @"C:\Second") { InsertAfterSelected = true };
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A"], s.Driver(), none));
+        check(failed is { RolledBack: true } && s.Folders.SequenceEqual(new[] { @"C:\Start", @"C:\Second" }) && s.Navigations == 0,
+            "G16 tab restore refuses a build that cannot append in order");
+
+        s = new Strip(@"C:\Start");
+        var observed = s.Snapshot();
+        check(Catch<InvalidOperationException>(() => ExplorerNativeTabs.RestoreTabsCore(observed, [@"C:\A", @"C:\missing"], s.Driver(), none)) != null &&
+            Catch<ArgumentException>(() => ExplorerNativeTabs.RestoreTabsCore(observed, [@"C:\A", @"c:\a\"], s.Driver(), none)) != null &&
+            Catch<ArgumentException>(() => ExplorerNativeTabs.RestoreTabsCore(observed, [@"\\server\share"], s.Driver(), none)) != null &&
+            Catch<NotSupportedException>(() => ExplorerNativeTabs.RestoreTabsCore(observed with { NewButtonId = null }, [@"C:\A"], s.Driver(), none)) != null &&
+            s.Tabs.Count == 1 && s.Navigations == 0,
+            "G16 tab restore refuses unavailable, duplicate, network or unsupported requests before any write");
+
+        using (var cancel = new CancellationTokenSource())
+        {
+            s = new Strip(@"C:\Start");
+            s.AfterNavigation = _ => cancel.Cancel();
+            failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+                ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A", @"C:\B"], s.Driver(), cancel.Token));
+            check(failed is { RolledBack: true, InnerException: OperationCanceledException } && s.Tabs.Count == 1,
+                "G16 tab restore cancellation unwinds verified tabs");
+        }
+
+        s = new Strip(@"C:\A", @"C:\B", @"C:\C") { Selected = "2" };
+        done = ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [2, 0, 1], s.Driver(), none);
+        check(s.Folders.SequenceEqual(new[] { @"C:\C", @"C:\A", @"C:\B" }) && s.Selected == "3" &&
+            s.Tabs.Select(t => t.Id).SequenceEqual(new[] { "1", "2", "3" }) && done.Changed.Length == 3,
+            "G16 folder reorder verifies exact order and selection follows the folder");
+
+        s = new Strip(@"C:\A", @"C:\B", @"C:\C") { FailNavigation = n => n == 3 };
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [2, 0, 1], s.Driver(), none));
+        check(failed is { RolledBack: true } && s.Folders.SequenceEqual(new[] { @"C:\A", @"C:\B", @"C:\C" }) && s.Selected == "1",
+            "G16 folder reorder failure restores every original folder and selection");
+
+        s = new Strip(@"C:\A", @"C:\B");
+        s.AfterNavigation = n => { if (n == 1) s.Tabs[0] = ("1", @"C:\User"); };
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [1, 0], s.Driver(), none));
+        check(failed is { RolledBack: false } && s.Folders[0] == @"C:\User",
+            "G16 folder reorder never overwrites an unrelated user navigation");
+
+        s = new Strip(@"C:\A", null) { Selected = "1" };
+        var virtualTab = Catch<NotSupportedException>(() => ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [1, 0], s.Driver(), none));
+        check(virtualTab != null && s.Navigations == 0 && s.Selected == "1" &&
+            Catch<ArgumentException>(() => ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [0, 0], s.Driver(), none)) != null,
+            "G16 folder reorder refuses virtual tabs and non-permutations before navigation");
+
+        check(ExplorerNativeTabs.AdjacentByParentOrder([@"C:\x\1", @"C:\y\1", @"C:\x\2", @"C:\y\2"]).SequenceEqual(new[] { 0, 2, 1, 3 }),
+            "G16 group-by-parent is a stable adjacency order");
+
+        int dispatches = 0;
+        var reads = new Queue<(bool, string?)>([(false, null), (true, null), (true, @"C:\Target")]);
+        check(ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", null, () => reads.Dequeue(), () => dispatches++, () => true) == @"C:\Target" &&
+            dispatches == 1 &&
+            Catch<InvalidOperationException>(() => ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", @"C:\Other", () => (true, null), () => dispatches++, () => false)) != null &&
+            Catch<InvalidOperationException>(() => ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", null, () => (true, @"C:\Other"), () => dispatches++, () => false)) != null &&
+            Catch<TimeoutException>(() => ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", null, () => (false, null), () => dispatches++, () => false)) != null &&
+            dispatches == 3, "G16 virtual-tab navigation dispatches once and rejects stale, unrelated or unobserved results");
+        check(ExplorerNativeTabs.IsNewTabButton("AddButton") && !ExplorerNativeTabs.IsNewTabButton("CloseButton"),
+            "G16 new-tab provider identity allowlist");
+    }
+
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+
+    private static void Dump(AutomationElement element, int depth, ref int seen)
+    {
+        if (seen >= 260 || depth > 11) return;
+        seen++;
+        var c = element.Current;
+        Console.WriteLine($"UIA {new string(' ', depth * 2)}{c.ControlType.ProgrammaticName.Replace("ControlType.", "")} id='{c.AutomationId}' class='{c.ClassName}' name='{c.Name}' off={c.IsOffscreen} [{string.Join(",", element.GetSupportedPatterns().Select(p => p.ProgrammaticName.Replace("PatternIdentifiers.Pattern", "")))}]");
+        if (c.ControlType == ControlType.Tree || c.ControlType == ControlType.DataGrid || c.ControlType == ControlType.List && c.AutomationId != "TabListView") return;
+        var walker = TreeWalker.ControlViewWalker;
+        for (var child = walker.GetFirstChild(element); child != null; child = walker.GetNextSibling(child))
+            Dump(child, depth + 1, ref seen);
+    }
+
+    // Only a disposable GitHub-hosted runner: opens its own fixture window, never
+    // touches another window. A build without tabs is NOT_TESTED, never PASS.
+    public static void RunNative(string root, Action<bool, string> check)
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+        {
+            Console.WriteLine("NOT_TESTED G16 native tab lifecycle: requires a disposable GitHub-hosted runner");
+            return;
+        }
+        Console.WriteLine("Native tab lifecycle OS build " + Environment.OSVersion.Version);
+        string Make(string name) { string p = Path.Combine(root, name); Directory.CreateDirectory(p); return p; }
+        string first = Make("opsis-tab-lifecycle"), second = Make("opsis-tab-two"), third = Make("opsis-tab-three");
+        var launch = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+        launch.ArgumentList.Add(first);
+        using var request = Process.Start(launch);
+        ExplorerNativeTabs.Window? window = null;
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < TimeSpan.FromSeconds(40) && window == null)
+        {
+            Thread.Sleep(1000);
+            window = ExplorerNativeTabs.ListWindows().SingleOrDefault(w => w.Title.Contains("opsis-tab-lifecycle", StringComparison.OrdinalIgnoreCase));
+        }
+        if (window == null) { Console.WriteLine("NOT_TESTED G16 native tab lifecycle: fixture window not exposed"); return; }
+        Thread.Sleep(6000);
+        try
+        {
+            Snapshot observed;
+            try { observed = ExplorerNativeTabs.Read(window); }
+            catch (NotSupportedException ex)
+            {
+                Console.WriteLine("NOT_TESTED G16 native tab lifecycle: provider refused on this build (fail closed): " + ex.Message);
+                return;
+            }
+            if (observed.NewButtonId == null)
+            {
+                int seen = 0;
+                Dump(AutomationElement.FromHandle(new IntPtr(window.Handle)), 0, ref seen);
+                Console.WriteLine("NOT_TESTED G16 native tab lifecycle: new-tab command not exposed on this build");
+                return;
+            }
+            check(observed.Tabs.Length == 1, "G16 native fixture window starts with one tab");
+            try
+            {
+                var restored = ExplorerNativeTabs.RestoreTabs(observed, [second, third]);
+                check(restored.Final.Tabs.Length == 3 && restored.Changed.Length == 2, "G16 native ordered tab restore into the actual window");
+                var paths = ExplorerNativeTabs.CaptureOrderedFolders(ExplorerNativeTabs.Read(window));
+                check(Same(paths, first, second, third), "G16 native restored tab paths and order independently captured");
+
+                bool stale = false;
+                try { ExplorerNativeTabs.RestoreTabs(observed, [second]); }
+                catch (InvalidOperationException) { stale = true; }
+                check(stale && ExplorerNativeTabs.Read(window).Tabs.Length == 3, "G16 native stale tab observation refused without writes");
+
+                var reordered = ExplorerNativeTabs.ReorderFolders(ExplorerNativeTabs.Read(window), [2, 0, 1]);
+                check(reordered.Changed.Length == 3, "G16 native folder reorder verified");
+                paths = ExplorerNativeTabs.CaptureOrderedFolders(ExplorerNativeTabs.Read(window));
+                check(Same(paths, third, first, second), "G16 native reordered paths independently captured");
+
+                // Real rollback: the second navigation of an actual reorder is refused
+                // before dispatch, and the live window must return to its previous state.
+                var live = ExplorerNativeTabs.Live;
+                int navigations = 0;
+                var faulty = live with
+                {
+                    Navigate = (snapshot, source, destination) =>
+                    {
+                        if (++navigations == 2) throw new TimeoutException("injected navigation refusal");
+                        live.Navigate(snapshot, source, destination);
+                    }
+                };
+                var before = ExplorerNativeTabs.Read(window);
+                bool rolledBack = false;
+                try { ExplorerNativeTabs.ReorderFoldersCore(before, [1, 2, 0], faulty, CancellationToken.None); }
+                catch (ExplorerNativeTabs.TabLifecycleException ex) { Console.WriteLine(ex.Message); rolledBack = ex.RolledBack; }
+                paths = ExplorerNativeTabs.CaptureOrderedFolders(ExplorerNativeTabs.Read(window));
+                check(rolledBack && Same(paths, third, first, second), "G16 native failed reorder rolled back to exact paths");
+
+                navigations = 0;
+                before = ExplorerNativeTabs.Read(window);
+                string fourth = Make("opsis-tab-four"), fifth = Make("opsis-tab-five");
+                rolledBack = false;
+                try { ExplorerNativeTabs.RestoreTabsCore(before, [fourth, fifth], faulty, CancellationToken.None); }
+                catch (ExplorerNativeTabs.TabLifecycleException ex) { Console.WriteLine(ex.Message); rolledBack = ex.RolledBack; }
+                var after = ExplorerNativeTabs.Read(window);
+                check(rolledBack && ExplorerNativeTabs.SameState(before, after), "G16 native failed restore closed only its own tabs");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Native tab lifecycle failure: " + ex);
+                int seen = 0;
+                Dump(AutomationElement.FromHandle(new IntPtr(window.Handle)), 0, ref seen);
+                throw;
+            }
+        }
+        finally { PostMessage(new IntPtr(window.Handle), 0x0010, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(2000); }
+    }
+
+    private static bool Same(string[] actual, params string[] expected) =>
+        actual.Length == expected.Length && actual.Zip(expected).All(p => ExplorerSessionStore.MatchesCapturedFolder(p.Second, p.First));
+}

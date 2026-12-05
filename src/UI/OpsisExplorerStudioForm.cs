@@ -391,7 +391,13 @@ public sealed class OpsisExplorerStudioForm : Form
         var status = new Label { AutoSize = true, MaximumSize = new Size(610,0) };
         var readFolder = new Button { Text = "Read folder / Διαδρομή", AutoSize = true };
         var capture = new Button { Text = "Capture tab folders / Αποθήκευση φακέλων καρτελών", AutoSize = true };
-        bar.Controls.AddRange([refresh,read,activate,create,closeTab,readFolder,capture]);
+        var restoreTabs = new Button { Text = "Open saved folders as tabs / Επαναφορά σε καρτέλες", AutoSize = true };
+        var moveLeft = new Button { Text = "Folder left / Φάκελος αριστερά", AutoSize = true };
+        var moveRight = new Button { Text = "Folder right / Φάκελος δεξιά", AutoSize = true };
+        var group = new Button { Text = "Group by parent / Ομαδοποίηση ανά γονικό", AutoSize = true };
+        var cancelTabs = new Button { Text = "Cancel / Ακύρωση", AutoSize = true, Enabled = false };
+        System.Threading.CancellationTokenSource? lifecycle = null;
+        bar.Controls.AddRange([refresh,read,activate,create,closeTab,readFolder,capture,restoreTabs,moveLeft,moveRight,group,cancelTabs]);
         panel.Controls.Add(windows); panel.Controls.Add(tabs); panel.Controls.Add(bar); panel.Controls.Add(status);
         ExplorerNativeTabs.Snapshot? observed = null;
         bool busy = false;
@@ -404,6 +410,12 @@ public sealed class OpsisExplorerStudioForm : Form
             closeTab.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab target && ExplorerNativeTabs.CanClose(observed,target.Id);
             readFolder.Enabled=!busy && observed!=null;
             capture.Enabled=!busy && observed!=null && observed.Tabs.Length<=16 && observed.Tabs.All(t=>t.Enabled);
+            restoreTabs.Enabled=!busy && observed?.NewButtonId!=null;
+            bool movable=!busy && observed!=null && observed.Tabs.Length is >=2 and <=16 && observed.Tabs.All(t=>t.Enabled);
+            group.Enabled=movable;
+            moveLeft.Enabled=movable && tabs.SelectedIndex>0;
+            moveRight.Enabled=movable && tabs.SelectedIndex>=0 && tabs.SelectedIndex<tabs.Items.Count-1;
+            cancelTabs.Enabled=busy && lifecycle!=null;
         }
         void Clear() { observed=null; tabs.Items.Clear(); Enable(); }
         void Display(ExplorerNativeTabs.Snapshot value)
@@ -489,6 +501,53 @@ public sealed class OpsisExplorerStudioForm : Form
             ExplorerSessionStore.Save(paths);
             status.Text="Saved verified folder order / Αποθηκεύτηκαν "+paths.Length+" φάκελοι. Restore uses folder requests, not exact tabs.";
         });
+        bool Confirm(string text) => MessageBox.Show(dialog,text,"OPSIS — Explorer",
+            MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+        async Task Lifecycle(Func<System.Threading.CancellationToken,ExplorerNativeTabs.LifecycleResult> work)
+        {
+            using var source=new System.Threading.CancellationTokenSource();
+            lifecycle=source; Enable();
+            try
+            {
+                var result=await Task.Run(()=>work(source.Token));
+                if(dialog.IsDisposed)return;
+                Display(result.Final);
+                status.Text="Verified tab order and folders / Επιβεβαιώθηκαν: "+result.Changed.Length;
+            }
+            finally { lifecycle=null; }
+        }
+        async Task Reorder(Func<string[],int[]> choose,string question)
+        {
+            var before=observed!;
+            if(!Confirm(question))return;
+            var paths=await Task.Run(()=>ExplorerNativeTabs.CaptureOrderedFolders(before));
+            var current=await Task.Run(()=>ExplorerNativeTabs.Read(before.Owner));
+            var order=choose(paths);
+            await Lifecycle(token=>ExplorerNativeTabs.ReorderFolders(current,order,token));
+        }
+        Task Move(int direction)
+        {
+            int from=tabs.SelectedIndex, to=from+direction;
+            return Reorder(paths=>
+            {
+                var order=Enumerable.Range(0,paths.Length).ToArray();
+                (order[from],order[to])=(order[to],order[from]);
+                return order;
+            },"Swap the folders of two tabs? Tabs and their history stay in place. / Ανταλλαγή φακέλων δύο καρτελών;");
+        }
+        moveLeft.Click += async (_,_)=>await Run(()=>Move(-1));
+        moveRight.Click += async (_,_)=>await Run(()=>Move(1));
+        group.Click += async (_,_)=>await Run(()=>Reorder(ExplorerNativeTabs.AdjacentByParentOrder,
+            "Move folders so those with the same parent are adjacent? Windows has no native tab groups. / Οι φάκελοι με κοινό γονικό θα μπουν δίπλα δίπλα· τα Windows δεν έχουν εγγενείς ομάδες καρτελών."));
+        restoreTabs.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            var paths=ExplorerSessionStore.Read();
+            if(paths.Length==0)throw new InvalidOperationException("No saved folder session / Δεν υπάρχει αποθηκευμένη συνεδρία.");
+            if(!Confirm("Append "+paths.Length+" saved folders as new tabs of this window? / Προσθήκη των αποθηκευμένων φακέλων ως νέες καρτέλες;\n"+string.Join("\n",paths.Take(ExplorerNativeTabs.MaximumLifecycleTabs))))return;
+            await Lifecycle(token=>ExplorerNativeTabs.RestoreTabs(before,paths,token));
+        });
+        cancelTabs.Click += (_,_)=>lifecycle?.Cancel();
         dialog.FormClosing += (_,e)=>{ if(busy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
         dialog.Shown += async (_,_)=>await Run(RefreshWindows);
         Enable(); dialog.ShowDialog(this);

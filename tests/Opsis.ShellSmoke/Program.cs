@@ -18,6 +18,8 @@ int originalLaunch = ExplorerViewProfiles.ReadOption("LaunchTo");
 int originalAlignment = TaskbarViewProfiles.IsWindows11 ? TaskbarViewProfiles.ReadOption("TaskbarAl") : 1;
 try
 {
+    ExplorerTabLifecycleChecks.RunDeterministic(Check);
+    ExplorerTabLifecycleChecks.RunNative(root, Check);
     // Real Shell automation on an isolated local folder, only in disposable CI.
     if (Environment.GetEnvironmentVariable("OPSIS_NATIVE_EXPLORER_VM") == "1")
     {
