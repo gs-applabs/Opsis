@@ -199,6 +199,21 @@ try
                 Check(observed.Tabs.Length > 0 && observed.Tabs.Count(t=>t.Selected)==1,
                     "G16 U145 actual native Explorer accessibility tab inventory");
                 var original = observed.Tabs.Single(t=>t.Selected);
+                try
+                {
+                    string location=ExplorerNativeTabs.ReadSelectedFolder(observed);
+                    Check(ExplorerSessionStore.MatchesCapturedFolder(Path.Combine(root,"native-explorer-view"),location),
+                        "G16 U151 actual selected native tab filesystem PIDL verified");
+                    if(observed.Tabs.Length==1)
+                    {
+                        var captured=ExplorerNativeTabs.CaptureOrderedFolders(observed);
+                        Check(captured.Length==1 && ExplorerSessionStore.MatchesCapturedFolder(location,captured[0]),
+                            "G16 U151 actual native tab ordered folder capture");
+                    }
+                    else Console.WriteLine("NOT_TESTED G16 U151 multiple-tab capture fixture not isolated");
+                }
+                catch(NotSupportedException ex)
+                { Console.WriteLine("NOT_TESTED G16 U151 native selected folder provider: "+ex.Message); }
                 if (observed.NewButtonId == null)
                     Console.WriteLine("NOT_TESTED G16 U145 native new-tab command not exposed");
                 else

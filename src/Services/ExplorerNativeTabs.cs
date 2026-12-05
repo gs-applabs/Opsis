@@ -364,6 +364,73 @@ public static class ExplorerNativeTabs
 
     public static Snapshot Read(Window owner) => Run(clock=>Observe(owner,clock).Snapshot);
 
+    internal static bool SameTabLayout(Snapshot before, Snapshot after) =>
+        SameOwner(before.Owner,after.Owner) && before.GroupId==after.GroupId &&
+        before.Tabs.Select(t=>(t.Id,t.Name)).SequenceEqual(after.Tabs.Select(t=>(t.Id,t.Name))) &&
+        after.Tabs.Count(t=>t.Selected)==1;
+
+    public static string ReadSelectedFolder(Snapshot expected)
+    {
+        if(!SameObservation(expected,Read(expected.Owner)))
+            throw new InvalidOperationException("Native tabs changed before reading the folder.");
+        string folder=ExplorerSessionStore.ReadActiveNativeFolder(expected.Owner);
+        if(!SameObservation(expected,Read(expected.Owner)))
+            throw new InvalidOperationException("Native tabs changed during folder observation.");
+        return folder;
+    }
+
+    // Existing named/single folder session store has unique local paths.
+    // Refuse duplicate paths rather than silently losing distinct native tabs.
+    public static string[] CaptureOrderedFolders(Snapshot expected) =>
+        CaptureOrderedFoldersCore(expected,()=>Read(expected.Owner),Activate,ReadSelectedFolder);
+
+    internal static string[] CaptureOrderedFoldersCore(Snapshot expected,Func<Snapshot> read,
+        Func<Snapshot,string,Snapshot> activate,Func<Snapshot,string> readFolder)
+    {
+        if(expected.Tabs.Length is <1 or >16 || expected.Tabs.Count(t=>t.Selected)!=1 ||
+            expected.Tabs.Select(t=>t.Id).Distinct(StringComparer.Ordinal).Count()!=expected.Tabs.Length ||
+            expected.Tabs.Any(t=>!t.Enabled))
+            throw new NotSupportedException("Capture requires 1–16 distinct enabled native tabs.");
+        var current=read();
+        if(!SameObservation(expected,current))throw new InvalidOperationException("Tabs changed; refresh.");
+        string original=expected.Tabs.Single(t=>t.Selected).Id;
+        var folders=new List<string>();
+        try
+        {
+            foreach(var tab in expected.Tabs)
+            {
+                if(!SameObservation(current,read()))
+                    throw new InvalidOperationException("Tabs changed during capture; no session saved.");
+                if(current.Tabs.Single(t=>t.Selected).Id!=tab.Id)
+                    current=activate(current,tab.Id);
+                if(!SameTabLayout(expected,current) || current.Tabs.Single(t=>t.Selected).Id!=tab.Id)
+                    throw new InvalidOperationException("Tab selection or order changed; no session saved.");
+                string folder=readFolder(current);
+                if(!ExplorerSessionStore.IsLocalFolderSyntax(folder) ||
+                    folders.Any(p=>ExplorerSessionStore.MatchesCapturedFolder(p,folder)))
+                    throw new NotSupportedException("Virtual or duplicate folder tabs cannot be saved in the current folder-session format.");
+                folders.Add(folder);
+            }
+            if(!SameObservation(current,read()))
+                throw new InvalidOperationException("Tabs changed during capture; no session saved.");
+        }
+        finally
+        {
+            // Restore only a still-identical observation. Never overwrite an
+            // independent selection or try to repair an uncertain dispatch.
+            if(current.Tabs.Single(t=>t.Selected).Id!=original && SameTabLayout(expected,current))
+            {
+                if(!SameObservation(current,read()))
+                    throw new InvalidOperationException("Tab state changed; original selection not automatically restored.");
+                current=activate(current,original);
+                if(!SameTabLayout(expected,current) || current.Tabs.Single(t=>t.Selected).Id!=original ||
+                    !SameObservation(current,read()))
+                    throw new InvalidOperationException("Original tab selection not verified; no session saved.");
+            }
+        }
+        return folders.ToArray();
+    }
+
     private static T Run<T>(Func<Stopwatch,T> work) =>
         ExplorerSessionStore.RunShellOperation(()=>work(Stopwatch.StartNew()),TimeoutMs,System.Threading.ApartmentState.MTA);
 

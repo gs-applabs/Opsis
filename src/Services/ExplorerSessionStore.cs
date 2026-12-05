@@ -423,6 +423,153 @@ public static class ExplorerSessionStore
         return new ExplorerOwner(handle,pid,thread,started);
     }
 
+    // Documented Shell interfaces; only the declared read-only methods are
+    // called. The preceding slots preserve the SDK COM interface layout.
+    [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellBrowserPrefix
+    {
+        [PreserveSig] int GetWindow(out IntPtr hwnd);
+        [PreserveSig] int ContextSensitiveHelp(int enterMode);
+        [PreserveSig] int InsertMenusSB(IntPtr menu, IntPtr widths);
+        [PreserveSig] int SetMenuSB(IntPtr menu, IntPtr oleMenu, IntPtr active);
+        [PreserveSig] int RemoveMenusSB(IntPtr menu);
+        [PreserveSig] int SetStatusTextSB(IntPtr text);
+        [PreserveSig] int EnableModelessSB(int enable);
+        [PreserveSig] int TranslateAcceleratorSB(IntPtr message, ushort id);
+        [PreserveSig] int BrowseObject(IntPtr pidl, uint flags);
+        [PreserveSig] int GetViewStateStream(uint mode, out IntPtr stream);
+        [PreserveSig] int GetControlWindow(uint id, out IntPtr hwnd);
+        [PreserveSig] int SendControlMsg(uint id, uint message, UIntPtr wParam, IntPtr lParam, out IntPtr result);
+        [PreserveSig] int QueryActiveShellView(out IntPtr view);
+    }
+
+    [ComImport, Guid("000214E3-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellViewPrefix
+    {
+        [PreserveSig] int GetWindow(out IntPtr hwnd);
+    }
+
+    [ComImport, Guid("CDE725B0-CCC9-4519-917E-325D72FAB4CE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFolderViewPrefix
+    {
+        [PreserveSig] int GetCurrentViewMode(out uint mode);
+        [PreserveSig] int SetCurrentViewMode(uint mode);
+        [PreserveSig] int GetFolder(ref Guid iid, out IntPtr folder);
+    }
+
+    [ComImport, Guid("1AC3D9F0-175C-11D1-95BE-00609797EA4F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPersistFolder2Prefix
+    {
+        [PreserveSig] int GetClassID(out Guid clsid);
+        [PreserveSig] int Initialize(IntPtr pidl);
+        [PreserveSig] int GetCurFolder(out IntPtr pidl);
+    }
+
+    [DllImport("shlwapi.dll", ExactSpelling=true)]
+    private static extern int IUnknown_QueryService(IntPtr unknown, ref Guid service, ref Guid iid, out IntPtr result);
+    [DllImport("shell32.dll", ExactSpelling=true)]
+    private static extern int SHGetNameFromIDList(IntPtr pidl, uint sigdn, out IntPtr name);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    private sealed record VisibleFolder(IntPtr View, string Path);
+    private static VisibleFolder? ReadVisibleFolder(object browser, ExplorerOwner owner)
+    {
+        IntPtr unknown=IntPtr.Zero, nativeBrowser=IntPtr.Zero, nativeView=IntPtr.Zero,
+            nativeFolder=IntPtr.Zero, pidl=IntPtr.Zero, pathBuffer=IntPtr.Zero;
+        object? browserObject=null, viewObject=null, folderObject=null;
+        try
+        {
+            unknown=Marshal.GetIUnknownForObject(browser);
+            Guid service=new("4C96BE40-915C-11CF-99D3-00AA004AE837"); // SID_STopLevelBrowser
+            Guid browserId=typeof(IShellBrowserPrefix).GUID;
+            if(IUnknown_QueryService(unknown,ref service,ref browserId,out nativeBrowser)<0 || nativeBrowser==IntPtr.Zero)
+                throw new NotSupportedException("Native Shell browser service not exposed.");
+            browserObject=Marshal.GetObjectForIUnknown(nativeBrowser);
+            if(((IShellBrowserPrefix)browserObject).QueryActiveShellView(out nativeView)<0 || nativeView==IntPtr.Zero)
+                throw new NotSupportedException("Active Shell view not exposed.");
+            viewObject=Marshal.GetObjectForIUnknown(nativeView);
+            var view=(IShellViewPrefix)viewObject;
+            if(view.GetWindow(out var hwnd)<0 || hwnd==IntPtr.Zero)
+                throw new NotSupportedException("Active Shell view window not exposed.");
+            if(!IsChild(owner.Handle,hwnd) || !IsWindowVisible(hwnd))return null;
+            if(GetWindowThreadProcessId(hwnd,out uint pid)==0 || pid!=owner.Pid)
+                throw new InvalidOperationException("Unexpected native folder view owner.");
+            if(viewObject is not IFolderViewPrefix folderView)
+                throw new NotSupportedException("Native folder view interface unavailable.");
+            Guid persistId=typeof(IPersistFolder2Prefix).GUID;
+            if(folderView.GetFolder(ref persistId,out nativeFolder)<0 || nativeFolder==IntPtr.Zero)
+                throw new NotSupportedException("Current Shell folder identity not exposed.");
+            folderObject=Marshal.GetObjectForIUnknown(nativeFolder);
+            if(((IPersistFolder2Prefix)folderObject).GetCurFolder(out pidl)<0 || pidl==IntPtr.Zero)
+                throw new NotSupportedException("Current Shell folder PIDL not exposed.");
+            // SIGDN_FILESYSPATH: virtual and non-filesystem folders are refused.
+            if(SHGetNameFromIDList(pidl,0x80058000u,out pathBuffer)<0 || pathBuffer==IntPtr.Zero)
+                throw new NotSupportedException("Active tab is not a filesystem folder.");
+            string? path=Marshal.PtrToStringUni(pathBuffer);
+            if(!IsLocalFolderPath(path) || !Directory.Exists(path!) ||
+                !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(path!)!,path!))
+                throw new NotSupportedException("Active tab is not an existing unlinked local folder.");
+            if(view.GetWindow(out var after)<0 || after!=hwnd || !IsWindowVisible(hwnd) ||
+                !IsChild(owner.Handle,hwnd) || ReadOwner(browser)!=owner)
+                throw new InvalidOperationException("Active Shell view changed during inspection.");
+            return new VisibleFolder(hwnd,Path.TrimEndingDirectorySeparator(Path.GetFullPath(path!)));
+        }
+        finally
+        {
+            if(pathBuffer!=IntPtr.Zero)Marshal.FreeCoTaskMem(pathBuffer);
+            if(pidl!=IntPtr.Zero)Marshal.FreeCoTaskMem(pidl);
+            Release(folderObject); if(nativeFolder!=IntPtr.Zero)Marshal.Release(nativeFolder);
+            Release(viewObject); if(nativeView!=IntPtr.Zero)Marshal.Release(nativeView);
+            Release(browserObject); if(nativeBrowser!=IntPtr.Zero)Marshal.Release(nativeBrowser);
+            if(unknown!=IntPtr.Zero)Marshal.Release(unknown);
+        }
+    }
+
+    internal static string ReadActiveNativeFolder(ExplorerNativeTabs.Window expected) =>
+        RunShellOperation(()=>
+        {
+            var clock=Stopwatch.StartNew();
+            var target=new ExplorerOwner(new IntPtr(expected.Handle),expected.Pid,expected.Thread,expected.Started);
+            object? shell=null, windows=null;
+            VisibleFolder? result=null;
+            try
+            {
+                var type=Type.GetTypeFromProgID("Shell.Application") ??
+                    throw new PlatformNotSupportedException("Shell automation unavailable.");
+                shell=Activator.CreateInstance(type) ?? throw new InvalidOperationException("Shell automation unavailable.");
+                windows=((dynamic)shell).Windows();
+                int count=(int)((dynamic)windows!).Count;
+                if(count<0 || count>MaximumFolders*4)throw new InvalidOperationException("Shell inventory incomplete.");
+                for(int i=0;i<count;i++)
+                {
+                    if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-250)throw new TimeoutException("Active folder observation expired.");
+                    object? browser=null;
+                    try
+                    {
+                        browser=((dynamic)windows!).Item(i);
+                        if(browser==null || Convert.ToInt64(((dynamic)browser).HWND)!=expected.Handle)continue;
+                        if(ReadOwner(browser)!=target ||
+                            !IsExpectedExplorerImage((string)((dynamic)browser).FullName,ExpectedExplorerPath))
+                            throw new InvalidOperationException("Explorer owner changed.");
+                        var first=ReadVisibleFolder(browser,target);
+                        if(first==null)continue;
+                        var second=ReadVisibleFolder(browser,target);
+                        if(second==null || first.View!=second.View || !MatchesCapturedFolder(first.Path,second.Path))
+                            throw new InvalidOperationException("Active folder changed; refresh.");
+                        if(result!=null && (result.View!=second.View || !MatchesCapturedFolder(result.Path,second.Path)))
+                            throw new InvalidOperationException("More than one visible Shell folder view; cannot identify selected tab.");
+                        result=second;
+                    }
+                    finally { Release(browser); }
+                }
+                return result?.Path ?? throw new NotSupportedException("No visible native local Shell folder for this window.");
+            }
+            finally { Release(windows);Release(shell); }
+        },CaptureTimeoutMs);
+
     private static bool SameDocument(object a, object b)
     {
         if (ReferenceEquals(a,b)) return true;

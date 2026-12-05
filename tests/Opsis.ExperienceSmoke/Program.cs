@@ -655,6 +655,29 @@ try
     Check(!ExplorerNativeTabs.SameObservation(u145Before,u145Before with {
         Tabs=[u145First with { Selected=false },u145Second with { Selected=true }] }),
         "G16 U145 stale active-tab observation refused");
+    var u151Current=u145Before;
+    int u151Switches=0;
+    ExplorerNativeTabs.Snapshot U151Activate(ExplorerNativeTabs.Snapshot before,string id)
+    {
+        u151Switches++;
+        u151Current=before with { Tabs=before.Tabs.Select(t=>t with { Selected=t.Id==id }).ToArray() };
+        return u151Current;
+    }
+    var u151Folders=ExplorerNativeTabs.CaptureOrderedFoldersCore(u145Before,()=>u151Current,U151Activate,
+        s=>s.Tabs.Single(t=>t.Selected).Id=="1"?@"C:\First":@"C:\Second");
+    Check(u151Folders.SequenceEqual(new[]{@"C:\First",@"C:\Second"}) && u151Switches==2 &&
+        ExplorerNativeTabs.SameObservation(u145Before,u151Current),
+        "G16 U151 native tab capture preserves order and restores selected tab");
+    bool u151Duplicate=false;
+    try { ExplorerNativeTabs.CaptureOrderedFoldersCore(u145Before,()=>u151Current,U151Activate,_=>@"C:\Same"); }
+    catch(NotSupportedException) { u151Duplicate=true; }
+    Check(u151Duplicate && ExplorerNativeTabs.SameObservation(u145Before,u151Current),
+        "G16 U151 duplicate folder capture refused and original selection restored");
+    bool u151Changed=false;
+    try { ExplorerNativeTabs.CaptureOrderedFoldersCore(u145Before,
+        ()=>u145Before with { Tabs=[u145Second,u145First] },U151Activate,_=>@"C:\First"); }
+    catch(InvalidOperationException) { u151Changed=true; }
+    Check(u151Changed,"G16 U151 stale tab order refused before capture");
     var u145Third = new ExplorerNativeTabs.Tab("3","new",true,true);
     Check(ExplorerNativeTabs.NewTabObserved(u145Before,u145Before with {
         Tabs=[u145First with { Selected=false },u145Second,u145Third] }) &&

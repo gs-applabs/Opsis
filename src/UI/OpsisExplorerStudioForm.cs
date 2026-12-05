@@ -389,7 +389,9 @@ public sealed class OpsisExplorerStudioForm : Form
         var create = new Button { Text = "New tab / Νέα καρτέλα", AutoSize = true };
         var closeTab = new Button { Text = "Close tab / Κλείσιμο καρτέλας", AutoSize = true };
         var status = new Label { AutoSize = true, MaximumSize = new Size(610,0) };
-        bar.Controls.AddRange([refresh,read,activate,create,closeTab]);
+        var readFolder = new Button { Text = "Read folder / Διαδρομή", AutoSize = true };
+        var capture = new Button { Text = "Capture tab folders / Αποθήκευση φακέλων καρτελών", AutoSize = true };
+        bar.Controls.AddRange([refresh,read,activate,create,closeTab,readFolder,capture]);
         panel.Controls.Add(windows); panel.Controls.Add(tabs); panel.Controls.Add(bar); panel.Controls.Add(status);
         ExplorerNativeTabs.Snapshot? observed = null;
         bool busy = false;
@@ -400,6 +402,8 @@ public sealed class OpsisExplorerStudioForm : Form
             activate.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab t && t.Enabled && !t.Selected;
             create.Enabled = !busy && observed?.NewButtonId != null;
             closeTab.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab target && ExplorerNativeTabs.CanClose(observed,target.Id);
+            readFolder.Enabled=!busy && observed!=null;
+            capture.Enabled=!busy && observed!=null && observed.Tabs.Length<=16 && observed.Tabs.All(t=>t.Enabled);
         }
         void Clear() { observed=null; tabs.Items.Clear(); Enable(); }
         void Display(ExplorerNativeTabs.Snapshot value)
@@ -454,6 +458,36 @@ public sealed class OpsisExplorerStudioForm : Form
                 "OPSIS — Explorer",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             var value=await Task.Run(()=>ExplorerNativeTabs.Close(before,target.Id));
             if(!dialog.IsDisposed) Display(value);
+        });
+        readFolder.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            string folder=await Task.Run(()=>ExplorerNativeTabs.ReadSelectedFolder(before));
+            if(!dialog.IsDisposed)status.Text="Actual selected tab folder / Πραγματικός φάκελος: "+folder;
+        });
+        capture.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            if(MessageBox.Show(dialog,"Read each native tab in order, temporarily selecting it? Only unique local folders can be saved. / Ανάγνωση των καρτελών με προσωρινή εναλλαγή;",
+                "Opsis",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            var paths=await Task.Run(()=>ExplorerNativeTabs.CaptureOrderedFolders(before));
+            var after=await Task.Run(()=>ExplorerNativeTabs.Read(before.Owner));
+            if(dialog.IsDisposed)return;
+            Display(after);
+            if(!ExplorerNativeTabs.SameTabLayout(before,after) ||
+                before.Tabs.Single(t=>t.Selected).Id!=after.Tabs.Single(t=>t.Selected).Id)
+                throw new InvalidOperationException("Tab state changed; no folder session saved.");
+            using var review=new Form { Text="Review folder session / Έλεγχος συνεδρίας", StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new Size(650,350), MinimizeBox=false, MaximizeBox=false };
+            var list=new ListBox { Dock=DockStyle.Fill, HorizontalScrollbar=true };
+            list.Items.AddRange(paths.Cast<object>().ToArray());
+            var save=new Button { Text="Replace saved folder session / Αποθήκευση", Dock=DockStyle.Bottom, Height=36, DialogResult=DialogResult.OK };
+            var cancel=new Button { Text="Cancel / Ακύρωση", Dock=DockStyle.Bottom, Height=32, DialogResult=DialogResult.Cancel };
+            review.Controls.Add(list); review.Controls.Add(save); review.Controls.Add(cancel);
+            review.CancelButton=cancel;
+            if(review.ShowDialog(dialog)!=DialogResult.OK)return;
+            ExplorerSessionStore.Save(paths);
+            status.Text="Saved verified folder order / Αποθηκεύτηκαν "+paths.Length+" φάκελοι. Restore uses folder requests, not exact tabs.";
         });
         dialog.FormClosing += (_,e)=>{ if(busy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
         dialog.Shown += async (_,_)=>await Run(RefreshWindows);

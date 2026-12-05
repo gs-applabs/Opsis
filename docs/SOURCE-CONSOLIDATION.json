@@ -8493,5 +8493,13 @@
     ],
     "ci": "Exact 0d0966c eight gates queued at inspection; no observed failures to repair. Exact U150 Windows validation pending.",
     "remaining": "Not a guarantee of tab ownership, ordering/grouping or exact multi-tab restoration; no unsupported input simulation. All prior physical, addon and release approval gates retained."
+  },
+  "u151": {
+    "base": "df4878f0083a02a923aa2a2212d742a8f2be1a7b",
+    "changes": [
+      "Read actual active native Shell view through documented IShellBrowser.QueryActiveShellView, IFolderView.GetFolder and IPersistFolder2.GetCurFolder; accept only visible child HWND of exact Explorer owner and existing unlinked local path. UIA selection readback brackets COM observation. Capture ordered native tab folders using existing UIA activation and single-session metadata owner, restore original selection only if still verified; refuse duplicate/virtual folders rather than collapse them. Existing UI dialog adds read location and capture/review/save. Three deterministic regressions and actual VM provider tests."
+    ],
+    "ci": "U150 and 0d0966c exact workflows still queued at start; no terminal failures to repair. U151 Windows validation pending.",
+    "remaining": "Capture limited to 16 unique local tabs on supported provider; no guarantee of exact restoration or tab reordering/grouping. Native UIA Drag is read-only. No new reports, runtime workers, hooks, protected-file changes or duplicate session engine. Retain all existing release gates."
   }
 }
