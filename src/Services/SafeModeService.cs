@@ -26,28 +26,53 @@ namespace MotionDesk.Services
             TriggeredByShift = IsShiftHeld();
             ConsecutiveFailedStartups = ReadCounter();
             IsSafeMode = TriggeredByShift || ConsecutiveFailedStartups >= 2;
-            WriteCounter(ConsecutiveFailedStartups + 1);
+            // If persistence fails, do not admit optional desktop services in
+            // this session. A corrupt or inaccessible counter is not a clean boot.
+            if (!TryWriteCounter(NextCounter(ConsecutiveFailedStartups))) IsSafeMode = true;
         }
 
-        public static void MarkStartupHealthy() => WriteCounter(0);
+        public static void MarkStartupHealthy() => TryWriteCounter(0);
 
         // A clean deliberate exit before the 30-second healthy milestone is not
         // a new startup failure, but must not erase earlier real failures either.
         internal static int CounterAfterCleanEarlyExit(int previousFailures) => Math.Max(0, previousFailures);
-        internal static void MarkCleanEarlyExit() => WriteCounter(CounterAfterCleanEarlyExit(ConsecutiveFailedStartups));
+        internal static void MarkCleanEarlyExit() => TryWriteCounter(CounterAfterCleanEarlyExit(ConsecutiveFailedStartups));
+
+        internal static int NextCounter(int previousFailures) =>
+            previousFailures == int.MaxValue ? int.MaxValue : Math.Max(0, previousFailures) + 1;
+
+        internal static int ParseCounter(string text) =>
+            int.TryParse(text.Trim(), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : 2;
 
         private static bool IsShiftHeld() => (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
         private static int ReadCounter()
         {
-            try { return int.TryParse(File.ReadAllText(CounterPath).Trim(), out var n) ? n : 0; }
-            catch (Exception) { return 0; }
+            try
+            {
+                using var stream = new FileStream(CounterPath, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                char[] buffer = new char[65];
+                int count = reader.ReadBlock(buffer, 0, buffer.Length);
+                return count == buffer.Length ? 2 : ParseCounter(new string(buffer, 0, count));
+            }
+            catch (FileNotFoundException) { return 0; } // genuine first launch
+            catch (Exception) { return 2; } // unknown history: conservative recovery
         }
 
-        private static void WriteCounter(int n)
+        private static bool TryWriteCounter(int n)
         {
-            try { Directory.CreateDirectory(AppPaths.AppDataFolder); File.WriteAllText(CounterPath, n.ToString()); }
-            catch (Exception) { }
+            try
+            {
+                Directory.CreateDirectory(AppPaths.AppDataFolder);
+                // Reuse the existing flushed atomic writer. Do not recover a
+                // stale backup as a healthy startup counter on a failed read.
+                AtomicFile.WriteAllText(CounterPath, n.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            }
+            catch (Exception) { return false; }
         }
 
         private const int VK_SHIFT = 0x10;

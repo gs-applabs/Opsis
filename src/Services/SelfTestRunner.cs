@@ -163,7 +163,21 @@ namespace MotionDesk.Services
             if (File.ReadAllText(path).Trim() != "2")
                 return "clean early exit lost prior failure count";
             SafeModeService.MarkStartupHealthy();
-            return File.ReadAllText(path).Trim() == "0" ? null : "healthy counter reset did not persist";
+            if (File.ReadAllText(path).Trim() != "0") return "healthy counter reset did not persist";
+
+            File.WriteAllText(path, "corrupt-counter");
+            SafeModeService.EvaluateAtStartup();
+            if (!SafeModeService.IsSafeMode || SafeModeService.ConsecutiveFailedStartups != 2 ||
+                File.ReadAllText(path).Trim() != "3")
+                return "corrupt counter did not trigger conservative recovery";
+
+            File.WriteAllText(path, "2147483647");
+            SafeModeService.EvaluateAtStartup();
+            if (!SafeModeService.IsSafeMode || SafeModeService.ConsecutiveFailedStartups != int.MaxValue ||
+                File.ReadAllText(path).Trim() != "2147483647")
+                return "startup counter overflowed";
+            SafeModeService.MarkStartupHealthy();
+            return File.ReadAllText(path).Trim() == "0" ? null : "healthy reset after saturation failed";
         }
 
         private sealed class SelfTestReport

@@ -1844,6 +1844,15 @@ try
         "R109 reduced startup changes admission only");
     Check(SafeModeService.CounterAfterCleanEarlyExit(0)==0 && SafeModeService.CounterAfterCleanEarlyExit(1)==1 &&
         SafeModeService.CounterAfterCleanEarlyExit(2)==2, "Clean early exit preserves prior real startup failure count");
+    Check(SafeModeService.ParseCounter("0") == 0 && SafeModeService.ParseCounter(" 1\r\n") == 1 &&
+        SafeModeService.ParseCounter("2147483647") == int.MaxValue,
+        "G07 U138 startup counter preserves valid legacy decimal format");
+    Check(SafeModeService.ParseCounter("") == 2 && SafeModeService.ParseCounter("-1") == 2 &&
+        SafeModeService.ParseCounter("2147483648") == 2 && SafeModeService.ParseCounter("corrupt") == 2,
+        "G07 U138 corrupt negative or overflowed startup counter conservatively requests safe mode");
+    Check(SafeModeService.NextCounter(0) == 1 && SafeModeService.NextCounter(2) == 3 &&
+        SafeModeService.NextCounter(int.MaxValue) == int.MaxValue,
+        "G07 U138 startup counter saturates without integer wraparound");
     Check(MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, true, false, false) &&
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(RuntimeSessionPolicy.StartupMask(true), true, false, false) &&
         !MotionDesk.Widgets.DesktopIconVisibilityEngine.CanRunQuickHide(SessionBackgroundService.All, false, false, false) &&

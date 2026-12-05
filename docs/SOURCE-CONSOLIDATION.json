@@ -7629,5 +7629,73 @@
       "percent": 86.56,
       "reason": "Preserve last recorded engineering estimate; record new scoped VM and R2 evidence independently, pending formal group review and exact U137 CI."
     }
+  },
+  "u138": {
+    "date": "2026-12-05",
+    "base": "14d8a336d48f5103adbbeb9f228cec0f9578e347",
+    "session": 1,
+    "maxSessions": 5,
+    "target": "Accelerated completion, no further local user QA",
+    "scope": "Existing cumulative branch; preserve all G01-G23 and mandatory gates. No dependency upgrade, release publication, or simulated physical PASS.",
+    "priorExactCi": {
+      "resource": 47501336363,
+      "sdk2": 47501336361,
+      "successful": [
+        "resource comparison",
+        "SDK2"
+      ],
+      "remainingAtInspection": [
+        47501336420,
+        47501336406,
+        47501336424,
+        47501336426,
+        47501336411
+      ]
+    },
+    "changes": [
+      "G07/G14: existing startup counter uses flushed atomic writer, invalid or unreadable value conservatively enters safe mode, failed persistence blocks optional startup, increment saturates at Int32.MaxValue. Genuine missing file remains first launch. No new service or timer.",
+      "Existing published selftest adds corrupt-counter and saturation roundtrips in its disposable profile; retains four named results and caller evidence contract.",
+      "ExperienceSmoke adds three deterministic assertions; RC UI extends existing two owned DeskFlip fixtures with 50 compact overlay lifecycle cycles and actual handle teardown. Visible/foreground delivery scoped, not physical shortcut or GPU acceptance."
+    ],
+    "sessions": [
+      {
+        "number": 1,
+        "scope": "Core recovery, DeskFlip lifecycle and U137 evidence",
+        "status": "implemented; exact U138 Windows CI pending"
+      },
+      {
+        "number": 2,
+        "scope": "Native shell, Containers, automation and SDK/plugin independent gaps; consume exact prior CI",
+        "status": "pending"
+      },
+      {
+        "number": 3,
+        "scope": "Reconcile compatible Opsis.UI 0.6.x/.NET 11, sibling integrations and approved media only if parallel gate passes",
+        "status": "dependency gated"
+      },
+      {
+        "number": 4,
+        "scope": "Exact installer, migration, assets, release blocker and full regression reconciliation",
+        "status": "pending"
+      },
+      {
+        "number": 5,
+        "scope": "One integrated final candidate and verified delivery; report any unresolved mandatory gate rather than waive it",
+        "status": "pending"
+      }
+    ],
+    "dependencyEvidence": {
+      "opsisUiPR": 13,
+      "head": "1766a00d63e887a96fb4fbe2ebb63d2df2f3601d",
+      "state": "open and not merged at inspection",
+      "assetGate": "last exhaustive U135 audit failed ASSETS; approved UHD provenance and parallel media hold retained"
+    },
+    "remaining": "No operator-side tests requested. VM does not establish physical RX 7900 GRE rendering/HDR or real hardware input/hotplug. 24h cumulative previously passed, not continuous. Five-session target is work batching, not a guarantee of external approval or unrun test outcomes.",
+    "estimate": {
+      "weightedPoints": 45.01,
+      "maximum": 52,
+      "percent": 86.56,
+      "reason": "No new numerical credit until exact U138 results and group evidence reconciliation."
+    }
   }
 }

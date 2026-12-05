@@ -279,6 +279,34 @@ internal static class Program
                         else Console.WriteLine("SKIP G06 U121 runner denied overlay foreground");
                     }
                 }
+                // The compact style does not spawn a thumbnail capture worker.
+                // Exercise actual WinForms ownership and teardown repeatedly on
+                // the same two synthetic windows, not the user's desktop.
+                if (MotionDesk.Widgets.DeskFlipEngine.CanOpen())
+                {
+                    int visibleCycles = 0;
+                    for (int cycle = 0; cycle < 50; cycle++)
+                    {
+                        using var repeated = new MotionDesk.Widgets.DeskFlipOverlay("Compact list", fixtureWindows:handles);
+                        Verify(repeated.AvailableCount == 2, "G06 U138 fixture admission cycle " + (cycle + 1));
+                        repeated.Show();
+                        Application.DoEvents();
+                        if (!repeated.IsDisposed && repeated.Visible)
+                        {
+                            visibleCycles++;
+                            int selection = repeated.SelectedIndex;
+                            repeated.MoveSelection(1);
+                            Verify(repeated.SelectedIndex != selection, "G06 U138 actual overlay selection cycle " + (cycle + 1));
+                        }
+                        if (!repeated.IsDisposed) repeated.Close();
+                        Application.DoEvents();
+                        Verify(repeated.IsDisposed && !repeated.IsHandleCreated,
+                            "G06 U138 overlay handle released cycle " + (cycle + 1));
+                    }
+                    Verify(visibleCycles > 0, "G06 U138 VM allowed actual visible DeskFlip overlay");
+                    Console.WriteLine("G06 U138 DeskFlip lifetime cycles=50; visible=" + visibleCycles + "; physical chord delivery not tested");
+                }
+                else Console.WriteLine("SKIP G06 U138 overlay lifetime fixture: session policy denied");
                 secondFlip.Hide();
                 Verify(!MotionDesk.Widgets.DeskFlipOverlay.IsEligibleWindow(handles[1]), "G06 U116 actual hidden window refused");
             }
