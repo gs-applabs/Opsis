@@ -192,8 +192,9 @@ internal static class ExplorerTabLifecycleChecks
         if (seen >= 260 || depth > 11) return;
         seen++;
         var c = element.Current;
-        Console.WriteLine($"UIA {new string(' ', depth * 2)}{c.ControlType?.ProgrammaticName} id='{c.AutomationId}' class='{c.ClassName}' name='{c.Name}'");
+        Console.WriteLine($"UIA {new string(' ', depth * 2)}{c.ControlType?.ProgrammaticName} id='{c.AutomationId}' class='{c.ClassName}' name='{c.Name}' [{string.Join(",", element.GetSupportedPatterns().Where(p => p != null).Select(p => p.ProgrammaticName?.Replace("PatternIdentifiers.Pattern", "")))}]");
         if (c.ControlType == ControlType.Tree || c.ControlType == ControlType.DataGrid || c.ControlType == ControlType.List && c.AutomationId != "TabListView") return;
+        if (depth > 0 && c.ClassName == "ShellTabWindowClass") return;
         var walker = TreeWalker.ControlViewWalker;
         for (var child = walker.GetFirstChild(element); child != null; child = walker.GetNextSibling(child))
             Dump(child, depth + 1, ref seen);
@@ -241,6 +242,18 @@ internal static class ExplorerTabLifecycleChecks
                 return;
             }
             check(observed.Tabs.Length == 1, "G16 native fixture window starts with one tab");
+            try
+            {
+                var commands = ExplorerNativeTabs.ReadCommands(window);
+                Console.WriteLine("Command Bar menus: " + string.Join(", ", commands.Menus.Select(m => m.AutomationId)));
+                if (commands.Menus.Length == 0)
+                {
+                    int nodes = 0;
+                    Dump(AutomationElement.FromHandle(new IntPtr(window.Handle)), 0, ref nodes);
+                }
+            }
+            catch (Exception ex) when (ex is NotSupportedException or TimeoutException)
+            { Console.WriteLine("NOT_TESTED G16 native Command Bar provider: " + ex.Message); }
             try
             {
                 var restored = ExplorerNativeTabs.RestoreTabs(observed, [second, third]);

@@ -578,8 +578,10 @@ public static class ExplorerSessionStore
                         var now=ReadVisibleFolder(browser,target,true);
                         return now==null ? (false,null) : (true,now.Path);
                     }
-                    // The view is being replaced: not an observation, keep reading.
-                    catch(Exception e) when(e is COMException or NotSupportedException) { return (false,null); }
+                    // The view is being replaced ("changed during inspection"): not an
+                    // observation. Keep reading; an unverified result still times out.
+                    catch(Exception e) when(e is COMException or NotSupportedException or InvalidOperationException)
+                    { return (false,null); }
                 },
                 ()=>
                 {
