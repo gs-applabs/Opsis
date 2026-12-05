@@ -13,7 +13,40 @@ namespace MotionDesk.Services
     // JSON report στο %AppData%\Opsis\selftest-report.json.
     public static class SelfTestRunner
     {
+        // This is a process-entry CLI, before the desktop host starts. Keep
+        // the report destination contract but never run mutating checks in it.
         public static int Run()
+        {
+            string? requested = Environment.GetEnvironmentVariable("OPSIS_APPDATA");
+            string? forcedTier = Environment.GetEnvironmentVariable("OPSIS_FORCE_TIER");
+            string? scratch = null;
+            try
+            {
+                string reportFolder = Path.GetFullPath(string.IsNullOrWhiteSpace(requested)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Opsis")
+                    : requested);
+                scratch = Directory.CreateTempSubdirectory("OpsisSelfTest-").FullName;
+                Environment.SetEnvironmentVariable("OPSIS_APPDATA", scratch);
+                Environment.SetEnvironmentVariable("OPSIS_FORCE_TIER", null);
+                if (!string.Equals(Path.GetFullPath(AppPaths.AppDataFolder), Path.GetFullPath(scratch), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Self-test profile was already initialized outside the disposable directory.");
+                return RunChecks(reportFolder);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Self-test setup or evidence write failed: " + ex.GetType().Name);
+                return 1;
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("OPSIS_APPDATA", requested);
+                Environment.SetEnvironmentVariable("OPSIS_FORCE_TIER", forcedTier);
+                if (scratch != null)
+                    try { Directory.Delete(scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        private static int RunChecks(string reportFolder)
         {
             var results = new List<(string Name, bool Passed, string Detail)>();
 
@@ -23,7 +56,7 @@ namespace MotionDesk.Services
             results.Add(RunCheck("WallpaperPackages.PreflightAndTransactionalImport", CheckWallpaperPackageSecurity));
 
             bool allPassed = results.TrueForAll(r => r.Passed);
-            WriteReport(results, allPassed);
+            WriteReport(reportFolder, results, allPassed);
             foreach (var r in results)
                 Console.WriteLine($"[{(r.Passed ? "PASS" : "FAIL")}] {r.Name}{(r.Detail.Length > 0 ? " - " + r.Detail : "")}");
             Console.WriteLine(allPassed ? "[+] Self-test passed" : "[-] Self-test FAILED");
@@ -47,12 +80,15 @@ namespace MotionDesk.Services
             try
             {
                 HardwareProfileService.SetOverride(HardwareTier.Low);
-                if (HardwareProfileService.CurrentTier != HardwareTier.Low) return "override to Low did not take effect";
+                if (HardwareProfileService.CurrentTier != HardwareTier.Low || HardwareProfileService.GetOverride() != HardwareTier.Low)
+                    return "override to Low did not take effect or persist";
 
                 HardwareProfileService.SetOverride(HardwareTier.High);
-                if (HardwareProfileService.CurrentTier != HardwareTier.High) return "override to High did not take effect";
+                if (HardwareProfileService.CurrentTier != HardwareTier.High || HardwareProfileService.GetOverride() != HardwareTier.High)
+                    return "override to High did not take effect or persist";
 
                 HardwareProfileService.SetOverride(null);
+                if (HardwareProfileService.GetOverride() != null) return "auto override reset did not persist";
                 var auto = HardwareProfileService.CurrentTier;
                 if (auto != HardwareTier.Low && auto != HardwareTier.Balanced && auto != HardwareTier.High)
                     return "auto-detect returned an invalid tier";
@@ -72,7 +108,8 @@ namespace MotionDesk.Services
                 AtomicFile.WriteAllText(path, "{\"a\":2}"); // second write creates the .bak from the first
                 File.WriteAllText(path, "{ this is not valid json"); // simulate corruption (crash mid-write)
                 string recovered = AtomicFile.ReadAllText(path);
-                if (!recovered.Contains("\"a\":1")) return $"expected recovery from .bak, got: {recovered}";
+                if (recovered != "{\"a\":1}" || File.ReadAllText(path) != recovered)
+                    return "backup contents or restored on-disk contents differ";
                 return null;
             }
             finally { try { Directory.Delete(dir, recursive: true); } catch (Exception) { } }
@@ -114,10 +151,19 @@ namespace MotionDesk.Services
 
         private static string? CheckSafeModeCounter()
         {
-            // Δεν αγγίζει το πραγματικό startup_counter.txt — ελέγχει μόνο ότι οι public μέθοδοι
-            // δεν πετάνε exception (το ίδιο το αρχείο είναι private στο SafeModeService).
+            // The profile is disposable. Seed two prior failures, then verify
+            // real startup admission, counter persistence, clean exit and recovery.
+            string path = Path.Combine(AppPaths.AppDataFolder, "startup_counter.txt");
+            File.WriteAllText(path, "2");
+            SafeModeService.EvaluateAtStartup();
+            if (!SafeModeService.IsSafeMode || SafeModeService.ConsecutiveFailedStartups != 2 ||
+                File.ReadAllText(path).Trim() != "3")
+                return "safe-mode admission or increment did not persist";
+            SafeModeService.MarkCleanEarlyExit();
+            if (File.ReadAllText(path).Trim() != "2")
+                return "clean early exit lost prior failure count";
             SafeModeService.MarkStartupHealthy();
-            return null;
+            return File.ReadAllText(path).Trim() == "0" ? null : "healthy counter reset did not persist";
         }
 
         private sealed class SelfTestReport
@@ -134,18 +180,17 @@ namespace MotionDesk.Services
             public string Detail { get; set; } = "";
         }
 
-        private static void WriteReport(List<(string Name, bool Passed, string Detail)> results, bool allPassed)
+        private static void WriteReport(string reportFolder, List<(string Name, bool Passed, string Detail)> results, bool allPassed)
         {
-            try
-            {
-                var report = new SelfTestReport { RanAtUtc = DateTime.UtcNow, Passed = allPassed };
-                foreach (var (name, passed, detail) in results)
-                    report.Checks.Add(new SelfTestItem { Name = name, Passed = passed, Detail = detail });
-                string path = Path.Combine(AppPaths.AppDataFolder, "selftest-report.json");
-                Directory.CreateDirectory(AppPaths.AppDataFolder);
-                File.WriteAllText(path, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (Exception) { }
+            var report = new SelfTestReport { RanAtUtc = DateTime.UtcNow, Passed = allPassed };
+            foreach (var (name, passed, detail) in results)
+                report.Checks.Add(new SelfTestItem { Name = name, Passed = passed, Detail = detail });
+            Directory.CreateDirectory(reportFolder);
+            string path = Path.Combine(reportFolder, "selftest-report.json");
+            string json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+            AtomicFile.WriteAllText(path, json);
+            if (!string.Equals(File.ReadAllText(path), json, StringComparison.Ordinal))
+                throw new IOException("Self-test report readback failed.");
         }
     }
 }

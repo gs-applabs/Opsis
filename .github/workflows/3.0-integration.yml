@@ -108,18 +108,52 @@ jobs:
             }
           }
           Compress-Archive -Path publish/* -DestinationPath "Opsis-Integration-Preview-$env:RUNNER_OS.zip" -Force
-      - name: Run actual portable Opsis self-test
+      - name: Run actual portable Opsis self-test ten times and prove caller profile isolation
         run: |
           $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-Experience-SelfTest'
           New-Item -ItemType Directory -Path $env:OPSIS_APPDATA -Force | Out-Null
           $exe = (Resolve-Path 'publish/Opsis.exe').Path
-          $proc = Start-Process -FilePath $exe -ArgumentList '--run-selftest' -PassThru -Wait
-          if ($proc.ExitCode -ne 0) { throw "Opsis.exe self-test failed with exit code $($proc.ExitCode)" }
+          $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
+          $counter = Join-Path $env:OPSIS_APPDATA 'startup_counter.txt'
+          '{"schemaVersion":2,"HardwareProfileOverride":"High","ThemeMode":"Dark"}' | Set-Content -LiteralPath $settings -Encoding utf8
+          '7' | Set-Content -LiteralPath $counter -Encoding utf8
+          $settingsHash = (Get-FileHash $settings).Hash
+          $counterHash = (Get-FileHash $counter).Hash
           $reportPath = Join-Path $env:OPSIS_APPDATA 'selftest-report.json'
-          if (!(Test-Path $reportPath)) { throw 'Opsis self-test report is missing' }
-          $report = Get-Content $reportPath -Raw | ConvertFrom-Json
-          if (!$report.Passed -or $report.Checks.Count -lt 4) { throw 'Opsis executable reported failed/incomplete self-test' }
-          Write-Host "PASS actual published Opsis.exe: $($report.Checks.Count) self-test checks"
+          $required = @('HardwareProfile.DetectAndOverrideRoundTrip','AtomicFile.CorruptedFileRecovery','SafeMode.CounterRoundTrip','WallpaperPackages.PreflightAndTransactionalImport')
+          $evidence = @()
+          foreach ($i in 1..10) {
+            Remove-Item -LiteralPath $reportPath -ErrorAction SilentlyContinue
+            $p = Start-Process -FilePath $exe -ArgumentList '--run-selftest' -PassThru
+            try {
+              if (!$p.WaitForExit(180000)) { throw "Self-test timeout on pass $i" }
+              if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $reportPath)) { throw "Self-test failed on pass $i" }
+              $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+              if ($report.Passed -ne $true -or @($report.Checks).Count -ne 4) { throw 'Self-test report incomplete' }
+              foreach ($name in $required) {
+                if (@($report.Checks | Where-Object { $_.Name -ceq $name -and $_.Passed -eq $true }).Count -ne 1) { throw "Missing passing check: $name" }
+              }
+              if ((Get-FileHash $settings).Hash -ne $settingsHash -or (Get-FileHash $counter).Hash -ne $counterHash) { throw 'Self-test mutated caller settings or crash counter' }
+              $evidence += @{cycle=$i;checks=$report.Checks;callerProfileUnchanged=$true;exitCode=$p.ExitCode}
+              Write-Host "PASS actual published Opsis.exe: 4 checks, caller profile unchanged, cycle $i/10"
+            } finally { if (!$p.HasExited) { $p.Kill(); $null=$p.WaitForExit(15000) }; $p.Dispose() }
+          }
+          $blocked = Join-Path $env:RUNNER_TEMP 'Opsis-SelfTest-Blocked-Report'
+          'not a directory' | Set-Content -LiteralPath $blocked
+          $env:OPSIS_APPDATA = $blocked
+          $p = Start-Process -FilePath $exe -ArgumentList '--run-selftest' -PassThru
+          try {
+            if (!$p.WaitForExit(180000) -or $p.ExitCode -eq 0) { throw 'Self-test falsely reported success when evidence could not be written' }
+            $negative = @{exitCode=$p.ExitCode;result='PASS'}
+          } finally { if (!$p.HasExited) { $p.Kill(); $null=$p.WaitForExit(15000) }; $p.Dispose(); Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue }
+          @{source=$env:GITHUB_SHA;exeSha256=(Get-FileHash $exe).Hash;cycles=$evidence;blockedReport=$negative} | ConvertTo-Json -Depth 10 | Set-Content selftest-isolation-evidence.json
+          Write-Host 'PASS self-test refuses success on unwritable report destination'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-isolation-${{ matrix.os }}
+          path: selftest-isolation-evidence.json
+          if-no-files-found: warn
       - name: Run actual published native-only startup and graceful exit
         run: |
           $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-NativeOnly-Vm'

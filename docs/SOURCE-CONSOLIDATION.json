@@ -7564,5 +7564,70 @@
       "maximum": 52,
       "percent": 86.56
     }
+  },
+  "u137": {
+    "date": "2026-12-05",
+    "base": "85fdf63c5164737845596ea9ef55524279f7a0b0",
+    "target": "Complete all further feasible automated testing in GitVM; no more operator-side test requests; preserve explicit physical and parallel dependency gates",
+    "physicalR2": {
+      "createdUtc": "2026-12-05T02:57:43.4485309Z",
+      "reportZipSha256": "c3ad4669acb90176916c1daba36d0ed6fadb1d632952c44ebcf1f197efc3e5a0",
+      "duplicateUpload": true,
+      "testedCommit": "dc7eed9b53b94b867b403d33ebe9fd1ee0a805c4",
+      "exeSha256": "8a6e12edeeb8d3abd3e95ba581b5682bc3893eef568d01cd179bd30765ab039d",
+      "reportedVerifiedPublishedFiles": 362,
+      "headlessChecksPassed": 4,
+      "exitCode": 0,
+      "samples": 12,
+      "elapsedSeconds": 64.37,
+      "maxCpuPercentOfMachine": 0.05,
+      "workingSetMiB": [
+        77.51,
+        77.53
+      ],
+      "privateMiB": [
+        27.82,
+        27.82
+      ],
+      "handles": [
+        401,
+        401
+      ],
+      "gpuCounter": null,
+      "scope": "existing candidate, uncontrolled workload; no AMD rendering claim; no raw report or user paths uploaded"
+    },
+    "vm": {
+      "workflowCommit": "8ba6415111082265a245581e8acc04429f73e16d",
+      "testedCommit": "dc7eed9b53b94b867b403d33ebe9fd1ee0a805c4",
+      "run": 47471806699,
+      "aggregateJob": 145589058962,
+      "aggregateArtifact": 15921536276,
+      "activeRegressionJob": 145521894464,
+      "activeArtifact": 15915350189,
+      "allEightJobs": "success",
+      "acceptedHours": 24.007226389805556,
+      "continuous24h": false,
+      "shardJobs": [
+        145521894655,
+        145521894663,
+        145521894768,
+        145521894772,
+        145521894780,
+        145521894785
+      ],
+      "scope": "six independent 4h host observation sessions across Windows 2022 and 2025 in full/reduced/containers modes; one-hour active native Containers gate, native host/window/dnd/zorder/budget/shell; source-built Experience/Shell/Taskbar/RC UI; 50 actual theme toggles and 80-cycle Start Studio/GDI stress logged; no physical AMD/continuous 24h claim"
+    },
+    "changes": [
+      "SelfTestRunner executes in its own fresh temporary profile, preserves the existing report destination contract, verifies actual persisted hardware override and startup failure counter, restores previous failure count on clean exit and verifies healthy reset.",
+      "Actual atomic recovery must equal expected content and on-disk readback. Report now uses existing atomic writer and validates readback; write failure returns nonzero.",
+      "Integration workflow executes ten real published selftests per Windows image, requires exactly four named passing checks, checks caller settings/crash-counter hashes remain unchanged and rejects a blocked report destination. New exact candidate CI pending."
+    ],
+    "remaining": "No further operator QA requested. Run all feasible automated acceptance via GitVM; real AMD/HDR, native physical input/hotplug and continuous 24h same-process evidence are not interchangeable with VM evidence. Existing ASSETS gate and parallel Opsis.UI/wallpaper/new technology hold remain; actual final installer/release approval pending. No new release or waiver.",
+    "estimate": {
+      "weightedPoints": 45.01,
+      "maximum": 52,
+      "percent": 86.56,
+      "reason": "Preserve last recorded engineering estimate; record new scoped VM and R2 evidence independently, pending formal group review and exact U137 CI."
+    }
   }
 }
