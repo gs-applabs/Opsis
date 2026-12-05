@@ -542,10 +542,11 @@ public sealed class OpsisExplorerStudioForm : Form
         var read = new Button { AutoSize = true, Text = "Read native value" };
         var apply = new Button { AutoSize = true, Text = "Apply selected value" };
         var undo = new Button { AutoSize = true, Text = "Undo original value" };
+        var navigate = new Button { AutoSize = true, Text = "Navigate folder / Μετάβαση" };
         var status = new Label { AutoSize = true, MaximumSize = new Size(570,0), Text = "Select an open folder and read its actual view." };
         panel.Controls.Add(folders); panel.Controls.Add(properties); panel.Controls.Add(values);
         var actions = new FlowLayoutPanel { AutoSize = true, Width = 570, WrapContents = true };
-        actions.Controls.AddRange([refresh, read, apply, undo]); panel.Controls.Add(actions); panel.Controls.Add(status);
+        actions.Controls.AddRange([refresh, read, apply, undo, navigate]); panel.Controls.Add(actions); panel.Controls.Add(status);
         bool busy = false; string? observed = null;
         var originals = new Dictionary<(string Folder, string Property), string>();
         string Property() => properties.SelectedIndex switch { 0 => "Mode", 1 => "IconSize", 2 => "SortColumns", 3 => "GroupBy", _ => "" };
@@ -555,6 +556,7 @@ public sealed class OpsisExplorerStudioForm : Form
         {
             folders.Enabled = properties.Enabled = values.Enabled = refresh.Enabled = !busy;
             read.Enabled = !busy && folders.SelectedItem is string && properties.SelectedIndex >= 0;
+            navigate.Enabled = !busy && folders.SelectedItem is string;
             apply.Enabled = !busy && observed != null && Valid(observed) && values.SelectedItem is KeyValuePair<string,string> choice && Valid(choice.Key);
             undo.Enabled = !busy && observed != null && Valid(observed) && Original() is string original && Valid(original) && original != observed;
         }
@@ -619,6 +621,25 @@ public sealed class OpsisExplorerStudioForm : Form
         }
         apply.Click += async (_, _) => await Run(() => Change(((KeyValuePair<string,string>)values.SelectedItem!).Key));
         undo.Click += async (_, _) => await Run(() => Change(Original()!));
+        navigate.Click += async (_,_) =>
+        {
+            string source=(string)folders.SelectedItem!;
+            using var picker=new FolderBrowserDialog { Description="Choose target local folder / Επιλέξτε φάκελο", SelectedPath=source };
+            if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
+            string destination=picker.SelectedPath;
+            if(MessageBox.Show(dialog,"Navigate the actual Explorer folder view? / Μετάβαση στον πραγματικό Explorer;\n"+source+" → "+destination,
+                "Opsis",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            await Run(async()=>
+            {
+                string actual=await Task.Run(()=>ExplorerSessionStore.NavigateNativeFolder(source,destination));
+                observed=null; values.SelectedIndex=-1;
+                await ReadFolders();
+                for(int k=0;k<folders.Items.Count;k++)
+                    if(folders.Items[k] is string path && ExplorerSessionStore.MatchesCapturedFolder(actual,path))
+                    { folders.SelectedIndex=k; break; }
+                status.Text="Verified actual Explorer location / Επιβεβαιωμένη διαδρομή: "+actual;
+            });
+        };
         dialog.FormClosing += (_, e) => { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
         dialog.Shown += async (_, _) => await Run(ReadFolders);
         properties.SelectedIndex=0;

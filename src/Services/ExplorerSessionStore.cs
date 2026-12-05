@@ -441,7 +441,12 @@ public static class ExplorerSessionStore
         }
     }
 
-    private static T NativeViewOperation<T>(string folder, Func<object,Action,Action,T> operation)
+    private static T NativeViewOperation<T>(string folder, Func<object,Action,Action,T> operation) =>
+        NativeFolderOperation(folder,(browser,document,checkTarget,check,checkOwner,clock)=>
+            operation(document,checkTarget,check));
+
+    private static T NativeFolderOperation<T>(string folder,
+        Func<object,object,Action,Action,Action,Stopwatch,T> operation, bool strictInventory=false)
     {
         if (!IsLocalFolderPath(folder) || !Directory.Exists(folder) ||
             !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!, folder))
@@ -476,21 +481,25 @@ public static class ExplorerSessionStore
                         if (selected != null) throw new InvalidOperationException("More than one Explorer view matches this folder. Close duplicate views first.");
                         selected = window; window = null;
                     }
-                    catch (Exception ex) when (ex is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+                    catch (Exception ex) when (!strictInventory && (ex is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)) { }
                     finally { Release(window); }
                 }
                 if (selected == null) throw new InvalidOperationException("Open the folder in Explorer before reading or editing its native view.");
                 var owner = ReadOwner(selected);
                 document = ((dynamic)selected).Document;
                 if (document == null) throw new InvalidOperationException("Native folder view unavailable.");
-                void CheckTarget()
+                void CheckOwner()
                 {
-                    if (!SameFolder(selected) || !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(target)!, target))
-                        throw new InvalidOperationException("Explorer navigated away or the folder changed; operation refused.");
                     var current = ReadOwner(selected);
                     if (!SameExplorerOwner(owner.StartedUtcTicks,current.StartedUtcTicks,owner.Handle.ToInt64(),current.Handle.ToInt64(),
                         owner.Pid,current.Pid,owner.Thread,current.Thread))
                         throw new InvalidOperationException("Explorer restarted or the window identity changed; operation refused.");
+                }
+                void CheckTarget()
+                {
+                    CheckOwner();
+                    if (!SameFolder(selected) || !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(target)!, target))
+                        throw new InvalidOperationException("Explorer navigated away or the folder changed; operation refused.");
                     object? active = null;
                     try
                     {
@@ -508,10 +517,88 @@ public static class ExplorerSessionStore
                     CheckTarget();
                 }
                 CheckTarget();
-                return operation(document, CheckTarget, Check);
+                return operation(selected, document, CheckTarget, Check, CheckOwner, elapsed);
             }
             finally { Release(document); Release(selected); Release(windows); Release(shell); }
         }, CaptureTimeoutMs);
+    }
+
+    private static string RequireNavigationFolder(string folder)
+    {
+        if (!IsLocalFolderPath(folder) || !Directory.Exists(folder) ||
+            !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(folder)!,folder))
+            throw new ArgumentException("Choose an existing unlinked local folder.");
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+    }
+
+    // Only the identified Shell browser object is navigated; never invoke
+    // input shortcuts, create a new window, or infer inactive tab ownership.
+    public static string NavigateNativeFolder(string sourceFolder, string destinationFolder)
+    {
+        string source=RequireNavigationFolder(sourceFolder), destination=RequireNavigationFolder(destinationFolder);
+        return NativeFolderOperation(source,(browser,document,checkTarget,check,checkOwner,clock)=>
+        {
+            string? ReadLocation()
+            {
+                checkOwner();
+                string address=(string)((dynamic)browser).LocationURL;
+                if (!Uri.TryCreate(address,UriKind.Absolute,out var uri) || !uri.IsFile || uri.IsUnc ||
+                    !IsLocalFolderSyntax(uri.LocalPath)) return null;
+                object? view=null, folder=null, item=null;
+                try
+                {
+                    view=((dynamic)browser).Document;
+                    if(view==null)return null;
+                    folder=((dynamic)view).Folder;
+                    if(folder==null)return null;
+                    item=((dynamic)folder).Self;
+                    if(item==null)return null;
+                    string path=(string)((dynamic)item).Path;
+                    checkOwner();
+                    if(!string.Equals(address,(string)((dynamic)browser).LocationURL,StringComparison.Ordinal) ||
+                        !MatchesCapturedFolder(uri.LocalPath,path)) return null;
+                    return path;
+                }
+                finally { Release(item); Release(folder); Release(view); }
+            }
+            return NavigateVerified(source,destination,ReadLocation,()=>
+            {
+                RequireNavigationFolder(destination);
+                check();
+                if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-250)
+                    throw new TimeoutException("Explorer navigation expired before dispatch.");
+                // IWebBrowser2.Navigate2 accepts a fully qualified local path.
+                // No flags requesting new windows, network URLs or shell verbs.
+                ((dynamic)browser).Navigate2(destination);
+            },()=>
+            {
+                checkOwner();
+                if(clock.ElapsedMilliseconds>=CaptureTimeoutMs-250)return false;
+                Thread.Sleep(100);
+                return clock.ElapsedMilliseconds<CaptureTimeoutMs-250;
+            });
+        },strictInventory:true);
+    }
+
+    internal static string NavigateVerified(string source,string destination,Func<string?> read,
+        Action dispatch,Func<bool> wait)
+    {
+        string? before=read();
+        if(before==null || !MatchesCapturedFolder(source,before))
+            throw new InvalidOperationException("Explorer location changed; refresh before navigating.");
+        if(MatchesCapturedFolder(source,destination))return before;
+        dispatch();
+        do
+        {
+            string? actual=read();
+            if(actual!=null)
+            {
+                if(MatchesCapturedFolder(destination,actual))return actual;
+                if(!MatchesCapturedFolder(source,actual))
+                    throw new InvalidOperationException("Explorer navigated elsewhere; no automatic retry.");
+            }
+        }while(wait());
+        throw new TimeoutException("Explorer navigation not verified; refresh, do not replay automatically.");
     }
 
     internal static bool MatchesCapturedFolder(string expected, string actual) =>

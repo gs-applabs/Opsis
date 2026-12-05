@@ -156,6 +156,14 @@ try
             if (actual == 4) ExplorerSessionStore.ApplyNativeViewMode(viewFolder, 4, originalView.Value);
             else if (actual != originalView.Value) throw new InvalidOperationException("Native detail test mode changed externally.");
         }
+        string navigationFolder=Path.Combine(root,"native-explorer-navigation-target");
+        Directory.CreateDirectory(navigationFolder);
+        Check(ExplorerSessionStore.MatchesCapturedFolder(navigationFolder,
+            ExplorerSessionStore.NavigateNativeFolder(viewFolder,navigationFolder)),
+            "G16 U150 actual Explorer navigation verified");
+        Check(ExplorerSessionStore.MatchesCapturedFolder(viewFolder,
+            ExplorerSessionStore.NavigateNativeFolder(navigationFolder,viewFolder)),
+            "G16 U150 actual Explorer navigation restored fixture location");
     }
     // Native tab probe only on the already opened disposable VM fixture.
     // Unknown accessibility layouts are explicitly NOT_TESTED, not PASS.

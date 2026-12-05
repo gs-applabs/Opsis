@@ -3018,6 +3018,24 @@ try
         !ExplorerSessionStore.MatchesCapturedFolder(@"C:\Work",@"C:\Work2") &&
         !ExplorerSessionStore.MatchesCapturedFolder(@"C:\Work",@"C:\Work\..\Work"),
         "G09 G16 U149 verified restore exact local folder identity");
+    int u150Dispatches=0,u150Reads=0;
+    string u150Location=ExplorerSessionStore.NavigateVerified(@"C:\Work",@"C:\Target",
+        ()=>++u150Reads<3?@"C:\Work":@"C:\Target",()=>u150Dispatches++,()=>true);
+    Check(u150Location==@"C:\Target" && u150Dispatches==1,
+        "G16 U150 navigation single dispatch and verified target");
+    bool u150Stale=false;
+    try { ExplorerSessionStore.NavigateVerified(@"C:\Work",@"C:\Target",()=>@"C:\Other",()=>u150Dispatches++,()=>false); }
+    catch(InvalidOperationException) { u150Stale=true; }
+    Check(u150Stale && u150Dispatches==1,"G16 U150 navigation stale source refuses dispatch");
+    bool u150Timeout=false;
+    try { ExplorerSessionStore.NavigateVerified(@"C:\Work",@"C:\Target",()=>@"C:\Work",()=>u150Dispatches++,()=>false); }
+    catch(TimeoutException) { u150Timeout=true; }
+    Check(u150Timeout && u150Dispatches==2,"G16 U150 navigation uncertain result never redispatched");
+    int u150ExternalReads=0; bool u150External=false;
+    try { ExplorerSessionStore.NavigateVerified(@"C:\Work",@"C:\Target",
+        ()=>++u150ExternalReads==1?@"C:\Work":@"C:\Other",()=>u150Dispatches++,()=>false); }
+    catch(InvalidOperationException) { u150External=true; }
+    Check(u150External && u150Dispatches==3,"G16 U150 navigation rejects unrelated location");
     {
         int nativeModeFixture = 4;
         Check(ExplorerSessionStore.ValidNativeViewMode(1) && ExplorerSessionStore.ValidNativeViewMode(8) &&

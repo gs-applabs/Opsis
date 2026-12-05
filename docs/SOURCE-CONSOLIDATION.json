@@ -8485,5 +8485,13 @@
     ],
     "ci": "U149 eight workflows queued at review; no terminal results yet. No duplicate workflow or new report.",
     "remaining": "Exact tab ordering/grouping/placement and provider/hardware certification remain open; all mandatory release blockers retained."
+  },
+  "u150": {
+    "base": "0d0966c9c96a0a0437c854e81a2bfcf36213edf3",
+    "changes": [
+      "Actual native Explorer view navigation via documented IWebBrowser2.Navigate2 using existing STA Shell operation and direct native compatibility guard. Local unlinked folders only, single COM dispatch, strict inventory, owner and both LocationURL/document folder readback, no automatic retry. Integrated into existing native folder view dialog. Four deterministic checks and two real disposable VM roundtrip checks."
+    ],
+    "ci": "Exact 0d0966c eight gates queued at inspection; no observed failures to repair. Exact U150 Windows validation pending.",
+    "remaining": "Not a guarantee of tab ownership, ordering/grouping or exact multi-tab restoration; no unsupported input simulation. All prior physical, addon and release approval gates retained."
   }
 }
