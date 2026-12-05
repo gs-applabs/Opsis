@@ -377,10 +377,20 @@ public static partial class ExplorerNativeTabs
     {
         if(!SameObservation(expected,Read(expected.Owner)))
             throw new InvalidOperationException("Native tabs changed before reading the folder.");
-        string folder=ExplorerSessionStore.ReadActiveNativeFolder(expected.Owner);
+        var folder=ExplorerSessionStore.ReadActiveNativeFolder(expected.Owner);
         if(!SameObservation(expected,Read(expected.Owner)))
             throw new InvalidOperationException("Native tabs changed during folder observation.");
-        return folder;
+        RequireCaption(expected,folder.Name);
+        return folder.Path!;
+    }
+
+    // Independent cross-check of the Shell view against the accessibility strip:
+    // the selected tab must be captioned with the folder that was read.
+    internal static void RequireCaption(Snapshot snapshot, string? folderName)
+    {
+        if(!string.IsNullOrEmpty(folderName) &&
+            !snapshot.Tabs.Single(t=>t.Selected).Name.Contains(folderName,StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("The folder view does not match the selected tab; refused.");
     }
 
     // Existing named/single folder session store has unique local paths.

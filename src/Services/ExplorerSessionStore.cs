@@ -474,13 +474,28 @@ public static class ExplorerSessionStore
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(IntPtr hwnd);
 
-    private sealed record VisibleFolder(IntPtr View, string? Path);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
+
+    // Tabbed Explorer keeps every tab's host window "visible"; the selected tab's
+    // host is the first one in child Z order. Zero on builds without tab hosts.
+    // The caller additionally matches the folder name against the selected tab.
+    internal static IntPtr ActiveTabHost(IntPtr window) => FindWindowEx(window,IntPtr.Zero,"ShellTabWindowClass",null);
+
+    private static bool InActiveTab(IntPtr window, IntPtr view)
+    {
+        if(!IsChild(window,view) || !IsWindowVisible(view))return false;
+        var host=ActiveTabHost(window);
+        return host==IntPtr.Zero || IsChild(host,view);
+    }
+
+    private sealed record VisibleFolder(IntPtr View, string? Path, string? Name);
     // allowVirtual: a visible view without a filesystem location (Home, This PC)
     // is reported with a null path; it is never converted into a path.
     private static VisibleFolder? ReadVisibleFolder(object browser, ExplorerOwner owner, bool allowVirtual=false)
     {
         IntPtr unknown=IntPtr.Zero, nativeBrowser=IntPtr.Zero, nativeView=IntPtr.Zero,
-            nativeFolder=IntPtr.Zero, pidl=IntPtr.Zero, pathBuffer=IntPtr.Zero;
+            nativeFolder=IntPtr.Zero, pidl=IntPtr.Zero, pathBuffer=IntPtr.Zero, nameBuffer=IntPtr.Zero;
         object? browserObject=null, viewObject=null, folderObject=null;
         try
         {
@@ -496,12 +511,13 @@ public static class ExplorerSessionStore
             var view=(IShellViewPrefix)viewObject;
             if(view.GetWindow(out var hwnd)<0 || hwnd==IntPtr.Zero)
                 throw new NotSupportedException("Active Shell view window not exposed.");
-            if(!IsChild(owner.Handle,hwnd) || !IsWindowVisible(hwnd))return null;
+            if(!InActiveTab(owner.Handle,hwnd))return null;
             if(GetWindowThreadProcessId(hwnd,out uint pid)==0 || pid!=owner.Pid)
                 throw new InvalidOperationException("Unexpected native folder view owner.");
+            string? displayName=null;
             VisibleFolder? Virtual() => allowVirtual && view.GetWindow(out var same)>=0 && same==hwnd &&
-                IsWindowVisible(hwnd) && IsChild(owner.Handle,hwnd) && ReadOwner(browser)==owner
-                ? new VisibleFolder(hwnd,null) : null;
+                InActiveTab(owner.Handle,hwnd) && ReadOwner(browser)==owner
+                ? new VisibleFolder(hwnd,null,displayName) : null;
             if(viewObject is not IFolderViewPrefix folderView)
                 return Virtual() ?? throw new NotSupportedException("Native folder view interface unavailable.");
             Guid persistId=typeof(IPersistFolder2Prefix).GUID;
@@ -510,6 +526,8 @@ public static class ExplorerSessionStore
             folderObject=Marshal.GetObjectForIUnknown(nativeFolder);
             if(((IPersistFolder2Prefix)folderObject).GetCurFolder(out pidl)<0 || pidl==IntPtr.Zero)
                 throw new NotSupportedException("Current Shell folder PIDL not exposed.");
+            if(SHGetNameFromIDList(pidl,0,out nameBuffer)>=0 && nameBuffer!=IntPtr.Zero) // SIGDN_NORMALDISPLAY
+                displayName=Marshal.PtrToStringUni(nameBuffer);
             // SIGDN_FILESYSPATH: virtual and non-filesystem folders are refused.
             if(SHGetNameFromIDList(pidl,0x80058000u,out pathBuffer)<0 || pathBuffer==IntPtr.Zero)
                 return Virtual() ?? throw new NotSupportedException("Active tab is not a filesystem folder.");
@@ -517,14 +535,15 @@ public static class ExplorerSessionStore
             if(!IsLocalFolderPath(path) || !Directory.Exists(path!) ||
                 !PackagePaths.IsExistingUnlinkedPath(Path.GetPathRoot(path!)!,path!))
                 throw new NotSupportedException("Active tab is not an existing unlinked local folder.");
-            if(view.GetWindow(out var after)<0 || after!=hwnd || !IsWindowVisible(hwnd) ||
-                !IsChild(owner.Handle,hwnd) || ReadOwner(browser)!=owner)
+            if(view.GetWindow(out var after)<0 || after!=hwnd || !InActiveTab(owner.Handle,hwnd) ||
+                ReadOwner(browser)!=owner)
                 throw new InvalidOperationException("Active Shell view changed during inspection.");
-            return new VisibleFolder(hwnd,Path.TrimEndingDirectorySeparator(Path.GetFullPath(path!)));
+            return new VisibleFolder(hwnd,Path.TrimEndingDirectorySeparator(Path.GetFullPath(path!)),displayName);
         }
         finally
         {
             if(pathBuffer!=IntPtr.Zero)Marshal.FreeCoTaskMem(pathBuffer);
+            if(nameBuffer!=IntPtr.Zero)Marshal.FreeCoTaskMem(nameBuffer);
             if(pidl!=IntPtr.Zero)Marshal.FreeCoTaskMem(pidl);
             Release(folderObject); if(nativeFolder!=IntPtr.Zero)Marshal.Release(nativeFolder);
             Release(viewObject); if(nativeView!=IntPtr.Zero)Marshal.Release(nativeView);
@@ -536,12 +555,14 @@ public static class ExplorerSessionStore
     // Retry window for read-only discovery while a tab is switching or appearing.
     private const int VisibleTabSettleMs = 3000;
 
-    internal static string ReadActiveNativeFolder(ExplorerNativeTabs.Window expected) =>
-        WithVisibleTab(expected,false,(browser,target,visible,clock)=>visible.Path!);
+    /// <summary>Filesystem location (null for a virtual folder) and Shell display name of the selected tab.</summary>
+    internal readonly record struct TabLocation(string? Path, string? Name);
 
-    /// <summary>Filesystem location of the selected tab, or null when it shows a virtual folder.</summary>
-    internal static string? ReadSelectedTabLocation(ExplorerNativeTabs.Window expected) =>
-        WithVisibleTab(expected,true,(browser,target,visible,clock)=>visible.Path);
+    internal static TabLocation ReadActiveNativeFolder(ExplorerNativeTabs.Window expected) =>
+        WithVisibleTab(expected,false,(browser,target,visible,clock)=>new TabLocation(visible.Path,visible.Name));
+
+    internal static TabLocation ReadSelectedTabLocation(ExplorerNativeTabs.Window expected) =>
+        WithVisibleTab(expected,true,(browser,target,visible,clock)=>new TabLocation(visible.Path,visible.Name));
 
     // Navigates only the browser object that owns the visible view of this window,
     // i.e. the selected tab. expectedSource null means "a virtual folder".

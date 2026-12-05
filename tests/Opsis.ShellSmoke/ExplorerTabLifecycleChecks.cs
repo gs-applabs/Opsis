@@ -163,13 +163,36 @@ internal static class ExplorerTabLifecycleChecks
     }
 
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int capacity);
+
+    // Evidence for the build: tab host windows in child Z order after each selection.
+    private static void TraceHosts(ExplorerNativeTabs.Window window)
+    {
+        var strip = ExplorerNativeTabs.Read(window);
+        foreach (var tab in strip.Tabs)
+        {
+            strip = ExplorerNativeTabs.Activate(ExplorerNativeTabs.Read(window), tab.Id);
+            Thread.Sleep(700);
+            var rows = new List<string>();
+            IntPtr host = IntPtr.Zero;
+            while ((host = FindWindowEx(new IntPtr(window.Handle), host, "ShellTabWindowClass", null)) != IntPtr.Zero && rows.Count < 8)
+            {
+                var text = new System.Text.StringBuilder(260);
+                GetWindowText(host, text, text.Capacity);
+                rows.Add($"{text}(visible={IsWindowVisible(host)})");
+            }
+            Console.WriteLine($"TAB HOSTS selected='{tab.Name}': {string.Join(" > ", rows)}");
+        }
+    }
 
     private static void Dump(AutomationElement element, int depth, ref int seen)
     {
         if (seen >= 260 || depth > 11) return;
         seen++;
         var c = element.Current;
-        Console.WriteLine($"UIA {new string(' ', depth * 2)}{c.ControlType.ProgrammaticName.Replace("ControlType.", "")} id='{c.AutomationId}' class='{c.ClassName}' name='{c.Name}' off={c.IsOffscreen} [{string.Join(",", element.GetSupportedPatterns().Select(p => p.ProgrammaticName.Replace("PatternIdentifiers.Pattern", "")))}]");
+        Console.WriteLine($"UIA {new string(' ', depth * 2)}{c.ControlType?.ProgrammaticName} id='{c.AutomationId}' class='{c.ClassName}' name='{c.Name}'");
         if (c.ControlType == ControlType.Tree || c.ControlType == ControlType.DataGrid || c.ControlType == ControlType.List && c.AutomationId != "TabListView") return;
         var walker = TreeWalker.ControlViewWalker;
         for (var child = walker.GetFirstChild(element); child != null; child = walker.GetNextSibling(child))
@@ -222,6 +245,7 @@ internal static class ExplorerTabLifecycleChecks
             {
                 var restored = ExplorerNativeTabs.RestoreTabs(observed, [second, third]);
                 check(restored.Final.Tabs.Length == 3 && restored.Changed.Length == 2, "G16 native ordered tab restore into the actual window");
+                TraceHosts(window);
                 var paths = ExplorerNativeTabs.CaptureOrderedFolders(ExplorerNativeTabs.Read(window));
                 check(Same(paths, first, second, third), "G16 native restored tab paths and order independently captured");
 

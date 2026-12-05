@@ -306,9 +306,9 @@ public static partial class ExplorerNativeTabs
         known=>
         {
             Fresh(known);
-            string? location=ExplorerSessionStore.ReadSelectedTabLocation(known.Owner);
-            Fresh(known);
-            return location;
+            var location=ExplorerSessionStore.ReadSelectedTabLocation(known.Owner);
+            RequireCaption(Fresh(known),location.Name);
+            return location.Path;
         },
         (known,source,destination)=>
         {
