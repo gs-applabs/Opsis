@@ -127,3 +127,21 @@ test('Executable paths never contain DLLs; bridge metadata separate',()=>{
  for(const a of catalog.apps) assert.ok(a.paths.every(p=>/\.exe$/i.test(p)),a.id);
  for(const id of ['newscrawler','chronikologio','mediasuite']) assert.match(catalog.apps.find(a=>a.id===id).pluginDll,/Plugin\.dll$/i);
 });
+
+test('OPSIS 3+ requires certified UI 0.6.1 and current development pins', () => {
+  const lock = JSON.parse(source('suite/ecosystem-lock.json'));
+  const compat = JSON.parse(source('suite/plugin-compatibility.json'));
+  const bytes = fs.readFileSync(path.join(root, 'lib/Opsis.UI.dll'));
+  const digest = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+  assert.equal(lock.shared.minimumUiFileVersionForHost3Plus, '0.6.1.0');
+  assert.equal(compat.sharedUi.fileVersion, lock.shared.uiFileVersion);
+  assert.equal(bytes.length, lock.shared.uiEvidence.bytes);
+  assert.equal(digest, lock.shared.uiEvidence.sha256);
+  assert.equal(compat.sharedUi.sha256, digest);
+  assert.ok(source('Opsis.csproj').includes('<OpsisCertifiedUiSha256>' + digest.toUpperCase() + '</OpsisCertifiedUiSha256>'));
+  for (const [provider, input] of [['crawler','crawler_ref'], ['chronikologio','chronikologio_ref']]) {
+    const pin = lock.developmentCompatibility[provider].source;
+    assert.ok(source('.github/workflows/plugin-compatibility.yml').includes("inputs." + input + " || '" + pin + "'"));
+  }
+  assert.equal(lock.policy.productionApproval, false);
+});

@@ -8279,5 +8279,40 @@
       "g16": 83,
       "method": "Preserve prior estimate until exact U147 results; five U146 workflows pass but full integration and audit remain failed."
     }
+  },
+  "ecosystem_ui061_integration_20261205": {
+    "date": "2026-12-05",
+    "owners": [
+      "G11",
+      "G22",
+      "G23"
+    ],
+    "officialGreekName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
+    "base": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+    "certification": {
+      "source": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
+      "libraryRun": 47510974721,
+      "artifact": 15928438864,
+      "retainedCommit": "96727521eaa6a441decd561ab895bd7f11a674d4",
+      "gitBlob": "f29fad8de13bcf795c19b5bd747e6d68837e115e",
+      "sha256": "73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095",
+      "bytes": 222208,
+      "certifiedHost": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+      "compatibilityRun": 47540057480,
+      "compatibilityArtifact": 15940404291
+    },
+    "results": {
+      "crawlerPlugin": "112/112",
+      "calendarPlugin": "95/95",
+      "calendarCore": "373/373",
+      "standaloneWpf": "PASS",
+      "realHostPlugins": "PASS",
+      "sharedLoadedAssemblyCount": 1
+    },
+    "changes": [
+      "Actual certified DLL replacement; build hash gate for OPSIS 3.0+ and corresponding pinned consumer sources.",
+      "Family-wide policy: shared UI consumers require >=0.6.1 and individually certified upgrades; standalone non-consumers do not receive an artificial runtime dependency."
+    ],
+    "remaining": "New exact host commit CI, installer, rights, SDK2, native and physical release gates. Composition and wallpaper tracks untouched. Preserve prior scope hold; explicit user instruction authorizes this UI integration only."
   }
 }

@@ -10,12 +10,12 @@ on:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: 'a20704bd3f6110be2fe7b831c4b4c001a9aefeeb'
+        default: '76ba628c7f5894af282adaf9fca43e65ba3bfc9b'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: 'da439bed3751024483e945ecd129c845f123c194'
+        default: 'e4b25db1369765a238bf2fd24a4556c52559ecb4'
         type: string
   pull_request:
     paths:
@@ -42,13 +42,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || 'a20704bd3f6110be2fe7b831c4b4c001a9aefeeb' }}
+          ref: ${{ inputs.crawler_ref || '76ba628c7f5894af282adaf9fca43e65ba3bfc9b' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || 'da439bed3751024483e945ecd129c845f123c194' }}
+          ref: ${{ inputs.chronikologio_ref || 'e4b25db1369765a238bf2fd24a4556c52559ecb4' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -130,8 +130,10 @@ jobs:
               }
             }
           }
-          $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
-          if ($uiVersion -ne '0.6.0.0') { throw "Expected Opsis.UI 0.6.0.0, found $uiVersion" }
+          $lock = Get-Content suite/ecosystem-lock.json -Raw | ConvertFrom-Json
+          $lockedHash = $lock.shared.uiEvidence.sha256
+          if ($lockedHash -notmatch '^[a-fA-F0-9]{64}
+          if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
       - name: Load both plugins inside Opsis and verify calendar + feeds
         shell: pwsh
         run: |
@@ -169,7 +171,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $hostUi -Algorithm SHA256).Hash
           $mvid = [guid]::Empty
           if ($loaded.schema -ne 1 -or $loaded.assemblyName -cne 'Opsis.UI' -or
-              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne '0.6.0.0' -or
+              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne '0.6.1.0' -or
               $loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -isnot [bool] -or
               -not $loaded.isDefaultLoadContext -or $loaded.sha256 -ne $hash -or
               -not [guid]::TryParse([string]$loaded.mvid, [ref]$mvid) -or $mvid -eq [guid]::Empty -or
@@ -191,7 +193,127 @@ jobs:
             uiSha256 = $hash
             uiMvid = $mvid.ToString()
             evidenceSha256 = (Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash
-            scope = 'existing 0.6.0.0 UI loaded in real OPSIS host with both pinned plugins; not a 0.6.1 package gate'
+            scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
+          } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
+          Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
+      - name: Upload compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opsis-rc-real-plugin-compatibility
+          path: compat-results/
+          if-no-files-found: warn
+          retention-days: 14
+  media-suite:
+    name: Electron Media Suite integration
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: 'a1562d77c11021cd5f576814397a7e0c5cb9ce1f'
+          path: _compat/media-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assert Media Suite is catalogued as a separate application
+        shell: pwsh
+        run: |
+          $apps = Get-Content suite/apps.json -Raw | ConvertFrom-Json
+          $media = $apps.apps | Where-Object id -eq mediasuite
+          if (-not $media -or $media.repo -ne 'OpsisMediaSuite') { throw 'Opsis family catalogue lost Media Suite' }
+          if (-not ($media.paths -match 'Opsis Media Suite.exe')) { throw 'Missing Media Suite executable path' }
+          $chronikologio = $apps.apps | Where-Object id -eq chronikologio
+          if (-not $chronikologio -or $chronikologio.repo -ne 'san-shmera') { throw 'Chronikologio is absent from the family catalogue' }
+      - name: Install required FFmpeg and Media Suite test dependencies
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Execute Media Suite security, unit and renderer tests
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite tests failed' }
+          npm run selftest
+          if ($LASTEXITCODE -ne 0) { throw 'Electron integration self-test failed' }
+ -or
+              (Get-FileHash -LiteralPath 'lib/Opsis.UI.dll' -Algorithm SHA256).Hash -ne $lockedHash -or
+              (Get-FileHash -LiteralPath 'publish/Opsis.UI.dll' -Algorithm SHA256).Hash -ne $lockedHash) {
+            throw 'Host shared UI differs from the certified ecosystem lock'
+          }
+          $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
+          if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
+      - name: Load both plugins inside Opsis and verify calendar + feeds
+        shell: pwsh
+        run: |
+          $ap = Join-Path $env:RUNNER_TEMP 'opsis-compat-appdata'
+          $env:OPSIS_APPDATA = $ap
+          $env:OPSIS_E2E = '1'
+          $c = Join-Path $ap 'plugins/Crawler'; $h = Join-Path $ap 'plugins/Chronikologio'
+          New-Item -ItemType Directory -Force $c,$h,'compat-results' | Out-Null
+          Copy-Item plugin-crawler/* $c -Force -Recurse
+          Copy-Item plugin-chronikologio/* $h -Force -Recurse
+          # Both assemblies implement the real host contract; no mocking of the loader.
+          $p = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',((Resolve-Path 'compat-results').Path) -PassThru
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Real plugin smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Plugin host exited $($p.ExitCode)" }
+          $summary = Get-Content compat-results/plugin-widget.txt -Raw
+          Write-Host $summary
+          if ($summary -notmatch 'replaced=True') { throw 'Chronikologio did not replace the calendar widget' }
+          if ($summary -notmatch 'chronikologio') { throw 'Chronikologio plugin was not loaded' }
+          if ($summary -notmatch 'giorstergiopoulos.opsisnewscrawler') { throw 'Crawler plugin was not loaded' }
+          if ($summary -notmatch 'san-simera') { throw 'Chronikologio did not register the On this day feed' }
+          if ($summary -notmatch 'pluginDlls=.*giorstergiopoulos\.opsisnewscrawler@1\.0\.0\.0') { throw 'Crawler plugin did not load DLL version 1.0.0.0' }
+          if ($summary -notmatch 'pluginDlls=.*chronikologio@1\.0\.0\.0') { throw 'Chronikologio plugin did not load DLL version 1.0.0.0' }
+          $log = Join-Path $ap 'plugins.log'
+          if (Test-Path $log) {
+            Copy-Item $log compat-results/plugins.log
+            if (Select-String $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) { throw 'Plugin log contains a host compatibility error' }
+          } else { throw 'No plugin trust/load log was produced' }
+      - name: Verify the single shared UI DLL actually loaded by host and plugins
+        shell: pwsh
+        run: |
+          $evidencePath = 'compat-results/loaded-ui.json'
+          if (!(Test-Path -LiteralPath $evidencePath)) { throw 'Missing runtime shared UI evidence' }
+          $loaded = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+          $hostUi = (Resolve-Path 'publish/Opsis.UI.dll').Path
+          $hash = (Get-FileHash -LiteralPath $hostUi -Algorithm SHA256).Hash
+          $mvid = [guid]::Empty
+          if ($loaded.schema -ne 1 -or $loaded.assemblyName -cne 'Opsis.UI' -or
+              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne '0.6.1.0' -or
+              $loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -isnot [bool] -or
+              -not $loaded.isDefaultLoadContext -or $loaded.sha256 -ne $hash -or
+              -not [guid]::TryParse([string]$loaded.mvid, [ref]$mvid) -or $mvid -eq [guid]::Empty -or
+              [IO.Path]::GetFullPath([string]$loaded.location) -ne $hostUi) {
+            throw 'The real host did not load exactly the expected shared UI in the default context'
+          }
+          $ap = Join-Path $env:RUNNER_TEMP 'opsis-compat-appdata'
+          foreach ($file in @('lib/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll',
+              (Join-Path $ap 'plugins/Crawler/Opsis.UI.dll'),(Join-Path $ap 'plugins/Chronikologio/Opsis.UI.dll'))) {
+            if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash) {
+              throw "Post-load shared UI identity changed: $file"
+            }
+          }
+          [ordered]@{
+            schema = 1
+            passed = $true
+            source = (git rev-parse HEAD).Trim()
+            uiFileVersion = $loaded.fileVersion
+            uiSha256 = $hash
+            uiMvid = $mvid.ToString()
+            evidenceSha256 = (Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash
+            scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
           } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
           Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
       - name: Upload compatibility evidence

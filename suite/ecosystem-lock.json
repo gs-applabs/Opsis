@@ -1,11 +1,24 @@
 {
   "schema": 1,
   "host": "3.0.0.3600",
-  "checked": "2026-11-30",
+  "checked": "2026-12-05",
   "shared": {
     "contractAssembly": "1.0.0.0",
     "uiAssembly": "0.1.0.0",
-    "uiFileVersion": "0.6.0.0"
+    "uiFileVersion": "0.6.1.0",
+    "minimumUiFileVersionForHost3Plus": "0.6.1.0",
+    "uiEvidence": {
+      "source": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
+      "libraryRun": 47510974721,
+      "artifact": 15928438864,
+      "retainedCommit": "96727521eaa6a441decd561ab895bd7f11a674d4",
+      "gitBlob": "f29fad8de13bcf795c19b5bd747e6d68837e115e",
+      "sha256": "73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095",
+      "bytes": 222208,
+      "certifiedHost": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+      "compatibilityRun": 47540057480,
+      "compatibilityArtifact": 15940404291
+    }
   },
   "providers": [
     {
@@ -104,6 +117,28 @@
     "noDuplicateExclusiveOwner": true,
     "keepIndependentPlayback": true,
     "unknownProviders": "not certified",
-    "productionApproval": false
+    "productionApproval": false,
+    "sharedUiMinimumForNewConsumers": "0.6.1",
+    "requireCertifiedCompatibleUi": true,
+    "independentApps": "No artificial UI DLL dependency for apps not using the shared library; enforce minimum on adoption."
+  },
+  "developmentCompatibility": {
+    "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
+    "run": 47540057480,
+    "crawler": {
+      "source": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
+      "productVersion": "0.30.1",
+      "pluginTests": 112
+    },
+    "chronikologio": {
+      "source": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+      "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
+      "pluginProductVersion": "1.2.1",
+      "standaloneWpfVersion": "2.0.0-alpha.3",
+      "pluginTests": 95,
+      "coreTests": 373,
+      "wpfSmoke": "PASS"
+    },
+    "note": "Development pins separate from published installers; no release promotion."
   }
 }

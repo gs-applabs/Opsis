@@ -17,6 +17,21 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <!-- OPSIS 3+ requires UI 0.6.1 or a newer individually certified compatible version. -->
+  <PropertyGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(OpsisAppVersion)', '3.0.0.0'))">
+    <OpsisMinimumUiFileVersion>0.6.1.0</OpsisMinimumUiFileVersion>
+    <OpsisCertifiedUiSha256>73348D684F16F508402CD488F56E71F5779A9E33E325A2518B7924D647231095</OpsisCertifiedUiSha256>
+  </PropertyGroup>
+  <Target Name="ValidateCertifiedSharedUi" BeforeTargets="PrepareForBuild"
+          Condition="'$(OpsisMinimumUiFileVersion)' != '' And '$(EnableSignatureComposition)' != 'true'">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/lib/Opsis.UI.dll')"
+           Text="OPSIS 3.0+ requires Opsis.UI $(OpsisMinimumUiFileVersion) or a newer certified compatible build." />
+    <GetFileHash Files="$(MSBuildProjectDirectory)/lib/Opsis.UI.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_OpsisActualUiSha256" />
+    </GetFileHash>
+    <Error Condition="'$(_OpsisActualUiSha256)' != '$(OpsisCertifiedUiSha256)'"
+           Text="Uncertified Opsis.UI binary. Restore the certified dependency or certify and repin a newer build." />
+  </Target>
   <!-- Opt-in preview only: published builds keep their existing DLLs. -->
   <PropertyGroup Condition="'$(EnableSignatureComposition)' == 'true'">
     <DefineConstants>$(DefineConstants);SIGNATURE_COMPOSITION_PREVIEW</DefineConstants>

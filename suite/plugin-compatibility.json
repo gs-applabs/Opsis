@@ -6,7 +6,12 @@
     "assemblyVersion": "0.1.0.0",
     "repository": "gs-applabs/Opsis.UI",
     "requiredToShareHostLoadContext": true,
-    "fileVersion": "0.6.0.0"
+    "fileVersion": "0.6.1.0",
+    "minimumFileVersionForHost3Plus": "0.6.1.0",
+    "binaryRepository": "gs-applabs/Opsis.UI-public",
+    "binarySource": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
+    "sha256": "73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095",
+    "compatibilityRun": 47540057480
   },
   "sharedContract": {
     "name": "OpsisNewsCrawler.Plugin.Abstractions",
@@ -23,10 +28,14 @@
       "productVersion": "0.30.1",
       "installation": "%AppData%\\Opsis\\plugins\\; <Opsis>\\plugins\\",
       "validation": "Pinned release 0.30.1; 3600 actual host load and shipped installer validation pending",
-      "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89"
+      "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89",
+      "development": {
+        "sourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
+        "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate"
+      }
     },
     {
-      "name": "Χρονικολόγιο",
+      "name": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "repository": "gs-applabs/san-shmera",
       "integration": "in-process DLL plugin",
       "branch": "v1.2.1",
@@ -34,7 +43,12 @@
       "assemblyVersion": "1.0.0.0",
       "productVersion": "1.2.1",
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
-      "validation": "Published plugin ZIP pinned; actual 3600 validation pending"
+      "validation": "Published plugin ZIP pinned; actual 3600 validation pending",
+      "development": {
+        "sourceCommit": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+        "standaloneVersion": "2.0.0-alpha.3",
+        "validation": "U147 actual host load, 95/95 plugin tests, 373/373 core tests, separate WPF build and smoke PASS; installer and rights gates separate"
+      }
     },
     {
       "name": "Opsis Appearance",
