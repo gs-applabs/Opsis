@@ -79,11 +79,13 @@ namespace MotionDesk.Services
                 }
                 // Only now archive the previous verified setup; failures before
                 // publication leave the previous installer and unrelated files intact.
-                if ((File.Exists(path) && PackagePaths.IsLink(path)) ||
-                    (File.Exists(path + ".sha256") && PackagePaths.IsLink(path + ".sha256")))
-                    throw new IOException("linked-update-destination");
+                ValidateLocalFileDestination(path);
+                ValidateLocalFileDestination(path + ".sha256");
                 ct.ThrowIfCancellationRequested();
                 VerifiedRollbackService.ArchiveCurrentInstallerBeforeUpdate();
+                ct.ThrowIfCancellationRequested();
+                ValidateLocalFileDestination(path);
+                ValidateLocalFileDestination(path + ".sha256");
                 File.Move(stage, path, overwrite: true);
                 // If interrupted between renames, the mismatching digest fails closed.
                 File.Move(digestStage, path + ".sha256", overwrite: true);
@@ -209,16 +211,37 @@ namespace MotionDesk.Services
         /// <summary>The setup arguments plus <c>/LOG</c>: a silent installer that stops (declined UAC, a locked file, the app still running) leaves no other trace.</summary>
         internal static string BuildArguments(string logPath) => SetupArguments + " \"/LOG=" + logPath + "\"";
 
+        // A setup/log/metadata destination must be local and must not
+        // traverse a reparse point, including in an ancestor directory.
+        internal static void ValidateLocalFileDestination(string path)
+        {
+            if (!OpsisRecoveryHub.IsLocalPreparationPath(path)) throw new IOException("non-local-update-destination");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            if (Directory.Exists(path)) throw new IOException("directory-update-destination");
+        }
+
         public static void LaunchAfterExit(string setupPath, string sha256)
         {
             using var locked = OpenVerified(setupPath, sha256, maxBytes: MaxSetupBytes);
-            try { File.WriteAllText(Path.Combine(UpdateDir, "last-update-started.txt"), DateTime.Now.ToString("o") + "\nsetup=" + setupPath + "\nfrom=" + UpdateCheckService.CurrentVersion + "\n"); } catch (Exception) { }
-            Process.Start(new ProcessStartInfo(setupPath)
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(UpdateDir);
+            Directory.CreateDirectory(UpdateDir);
+            ValidateLocalFileDestination(LastUpdateLog);
+            // Null or a refused UAC/process creation must not be reported
+            // as a successful launch to a caller that is about to exit.
+            using var started = Process.Start(new ProcessStartInfo(setupPath)
             {
                 Arguments = BuildArguments(LastUpdateLog),
                 UseShellExecute = true,                       // lets the installer's manifest ask for elevation (UAC)
                 WorkingDirectory = Path.GetDirectoryName(setupPath)!
-            });
+            }) ?? throw new InvalidOperationException("Installer did not start.");
+            try
+            {
+                string marker = Path.Combine(UpdateDir, "last-update-started.txt");
+                ValidateLocalFileDestination(marker);
+                File.WriteAllText(marker, DateTime.Now.ToString("o") + "\nsetup=" + setupPath + "\nfrom=" + UpdateCheckService.CurrentVersion + "\n");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            { RotatingLogger.Write("Update launch marker unavailable: " + ex.GetType().Name); }
         }
     }
 }

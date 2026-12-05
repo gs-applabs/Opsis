@@ -1678,6 +1678,41 @@ try
         try { using var denied = UpdateInstallerService.OpenVerified("sentinel.txt", digest); }
         catch (IOException ex) { relativePayloadDenied = ex.Message == "non-local-setup-path"; }
         Check(relativePayloadDenied, "G14 verified payload refuses relative paths before file access");
+        // U141: both the primary rollback metadata and its backup are
+        // preflighted; an existing junction is never followed for updates.
+        bool u141LinkedLogDenied = false;
+        try { UpdateInstallerService.ValidateLocalFileDestination(Path.Combine(profileLink,"last-update.log")); }
+        catch (IOException) { u141LinkedLogDenied = true; }
+        Check(u141LinkedLogDenied && !File.Exists(Path.Combine(externalProfile,"last-update.log")),
+            "G04 G14 U141 installer log destination refuses linked ancestor");
+        bool u141LinkedReadDenied = false;
+        try { VerifiedRollbackService.ReadBoundedMetadata(Path.Combine(profileLink,"sentinel.txt"),128); }
+        catch (IOException) { u141LinkedReadDenied = true; }
+        Check(u141LinkedReadDenied && File.ReadAllText(externalSentinel) == "untouched",
+            "G14 U141 rollback metadata read refuses linked ancestor");
+        string u141Metadata = Path.Combine(migrationDir,"u141-metadata.json");
+        File.WriteAllText(u141Metadata,"{}");
+        VerifiedRollbackService.ValidateMetadataDestination(u141Metadata,128);
+        Check(VerifiedRollbackService.ReadBoundedMetadata(u141Metadata,128).SequenceEqual(File.ReadAllBytes(u141Metadata)),
+            "G14 U141 bounded metadata reader preserves exact valid bytes");
+        File.WriteAllBytes(u141Metadata + ".bak",new byte[129]);
+        bool u141BackupDenied = false;
+        try { VerifiedRollbackService.ValidateMetadataDestination(u141Metadata,128); }
+        catch (InvalidDataException) { u141BackupDenied = true; }
+        Check(u141BackupDenied && new FileInfo(u141Metadata + ".bak").Length == 129 && File.ReadAllText(u141Metadata) == "{}",
+            "G14 U141 oversized existing backup refused without changing either file");
+        bool u141SizeDenied = false;
+        try { VerifiedRollbackService.ReadBoundedMetadata(u141Metadata + ".bak",128); }
+        catch (InvalidDataException) { u141SizeDenied = true; }
+        Check(u141SizeDenied && new FileInfo(u141Metadata + ".bak").Length == 129,
+            "G14 U141 open-handle metadata quota refuses oversized input");
+        string u141Directory = Path.Combine(migrationDir,"u141-directory-destination");
+        Directory.CreateDirectory(u141Directory);
+        bool u141DirectoryDenied = false;
+        try { UpdateInstallerService.ValidateLocalFileDestination(u141Directory); }
+        catch (IOException) { u141DirectoryDenied = true; }
+        Check(u141DirectoryDenied && Directory.Exists(u141Directory),
+            "G04 U141 installer file destination refuses existing directory");
     }
     finally { Directory.Delete(profileLink); }
     // Direct upgrade from the original custom engine, without starting or

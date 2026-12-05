@@ -20,7 +20,50 @@ internal static class VerifiedRollbackService
 
     internal static bool ValidDigest(string? digest) => digest is { Length: 64 } && digest.All(Uri.IsHexDigit);
     internal static string ArchiveName(string version, string digest) => "OpsisSetup-" + version + "-" + digest.ToLowerInvariant() + ".exe";
-    private static bool SafeExisting(string path) => File.Exists(path) && PackagePaths.IsExistingUnlinkedPath(Root, path);
+    private static bool SafeExisting(string path)
+    {
+        try
+        {
+            UpdateInstallerService.ValidateLocalFileDestination(path);
+            return File.Exists(path) && PackagePaths.IsExistingUnlinkedPath(Root, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        { return false; }
+    }
+
+    // Use the same handle for the byte quota and read; never recover
+    // executable authority from a backup or staging file.
+    internal static byte[] ReadBoundedMetadata(string path, int maximum)
+    {
+        if (maximum is <= 0 or > 4096) throw new ArgumentOutOfRangeException(nameof(maximum));
+        UpdateInstallerService.ValidateLocalFileDestination(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        UpdateInstallerService.ValidateLocalFileDestination(path);
+        long length = stream.Length;
+        if (length <= 0 || length > maximum) throw new InvalidDataException("Rollback metadata exceeds quota.");
+        var bytes = new byte[(int)length];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new InvalidDataException("Rollback metadata changed during read.");
+        return bytes;
+    }
+
+    private static string ReadBoundedText(string path, int maximum)
+    {
+        using var bytes = new MemoryStream(ReadBoundedMetadata(path, maximum), writable: false);
+        using var reader = new StreamReader(bytes, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    internal static void ValidateMetadataDestination(string path, int maximum)
+    {
+        if (maximum is <= 0 or > 4096) throw new ArgumentOutOfRangeException(nameof(maximum));
+        foreach (var destination in new[] { path, path + ".bak" })
+        {
+            UpdateInstallerService.ValidateLocalFileDestination(destination);
+            if (File.Exists(destination) && new FileInfo(destination).Length > maximum)
+                throw new InvalidDataException("Rollback metadata destination exceeds quota; existing bytes retained.");
+        }
+    }
     private static bool ValidArchiveName(string version, string digest, string? name) =>
         name == ArchiveName(version, digest) || name == "OpsisSetup-" + version + ".exe"; // read legacy metadata only
 
@@ -33,30 +76,34 @@ internal static class VerifiedRollbackService
             if (!File.Exists(source) || !File.Exists(shaFile) ||
                 !PackagePaths.IsExistingUnlinkedPath(UpdateInstallerService.UpdateDir, source) ||
                 !PackagePaths.IsExistingUnlinkedPath(UpdateInstallerService.UpdateDir, shaFile) || new FileInfo(shaFile).Length > 4096) return;
-            var version = FileVersionInfo.GetVersionInfo(source).ProductVersion;
-            if (!string.Equals(version, AppVersion.Short, StringComparison.Ordinal)) return;
             if (new FileInfo(source).Length is <= 0 or > MaxBytes) return;
-            var digest = File.ReadAllText(shaFile).Trim();
+            var digest = ReadBoundedText(shaFile, 4096).Trim();
             if (!ValidDigest(digest)) return;
             using var stream = UpdateInstallerService.OpenVerified(source, digest, maxBytes: MaxBytes);
+            var version = FileVersionInfo.GetVersionInfo(source).ProductVersion;
+            if (!string.Equals(version, AppVersion.Short, StringComparison.Ordinal)) return;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             Directory.CreateDirectory(Root);
-            if (PackagePaths.IsLink(Root) || (File.Exists(Metadata) && !SafeExisting(Metadata))) return;
+            ValidateMetadataDestination(Metadata, 4096);
             var fileName = ArchiveName(AppVersion.Short, digest);
             var dest = Path.Combine(Root, fileName);
             var stage = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".part");
             try
             {
+                UpdateInstallerService.ValidateLocalFileDestination(dest);
                 if (!File.Exists(dest))
                 {
                     using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     { stream.CopyTo(output); output.Flush(flushToDisk: true); }
                     using (UpdateInstallerService.OpenVerified(stage, digest, maxBytes: MaxBytes)) { }
+                    UpdateInstallerService.ValidateLocalFileDestination(dest);
                     File.Move(stage, dest, overwrite: false);
                 }
                 if (!SafeExisting(dest)) return;
                 using (UpdateInstallerService.OpenVerified(dest, digest, maxBytes: MaxBytes)) { }
                 // Content-addressed archive first, metadata last. Never overwrite
                 // a previously recorded candidate before its replacement is complete.
+                ValidateMetadataDestination(Metadata, 4096);
                 AtomicFile.WriteAllText(Metadata, JsonSerializer.Serialize(new Candidate(AppVersion.Short, digest, fileName)));
             }
             finally { try { File.Delete(stage); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
@@ -71,11 +118,12 @@ internal static class VerifiedRollbackService
         try
         {
             if (!TryGetVerifiedCandidate(out _, out _)) return;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             Directory.CreateDirectory(Root);
-            if (PackagePaths.IsLink(Root) || (File.Exists(FailedProfile) && !SafeExisting(FailedProfile))) return;
+            ValidateMetadataDestination(FailedProfile, 128);
             AtomicFile.WriteAllText(FailedProfile, AppVersion.Short);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
         { RotatingLogger.Write("Profile rollback marker unavailable: " + ex.GetType().Name); }
     }
 
@@ -85,11 +133,12 @@ internal static class VerifiedRollbackService
         try
         {
             if (!SafeExisting(FailedProfile) || new FileInfo(FailedProfile).Length > 128) return false;
-            var failedAt = File.ReadAllText(FailedProfile).Trim();
+            var failedAt = ReadBoundedText(FailedProfile, 128).Trim();
+            UpdateInstallerService.ValidateLocalFileDestination(FailedProfile);
             File.Delete(FailedProfile); // prompt once; no repeating on every startup
             return failedAt == AppVersion.Short && TryGetVerifiedCandidate(out setupPath, out sha256);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException) { return false; }
     }
 
     private static Candidate? ParseCandidate(byte[] bytes)
@@ -109,12 +158,7 @@ internal static class VerifiedRollbackService
         {
             if (!SafeExisting(Metadata) || new FileInfo(Metadata).Length > 4096) return false;
             // Do not recover executable authority from an arbitrary .bak or .tmp.
-            using var metadataStream = new FileStream(Metadata, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (metadataStream.Length is <= 0 or > 4096) return false;
-            var bytes = new byte[(int)metadataStream.Length];
-            metadataStream.ReadExactly(bytes);
-            if (metadataStream.ReadByte() != -1) return false;
-            var row = ParseCandidate(bytes);
+            var row = ParseCandidate(ReadBoundedMetadata(Metadata, 4096));
             if (row == null || row.Version == AppVersion.Short ||
                 !Version.TryParse(row.Version, out var prior) || prior >= AppVersion.Number ||
                 !ValidDigest(row.Sha256) || !ValidArchiveName(row.Version, row.Sha256, row.FileName)) return false;
