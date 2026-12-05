@@ -158,6 +158,12 @@ internal static class ExplorerTabLifecycleChecks
             Catch<InvalidOperationException>(() => ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", null, () => (true, @"C:\Other"), () => dispatches++, () => false)) != null &&
             Catch<TimeoutException>(() => ExplorerSessionStore.NavigateTabVerified(null, @"C:\Target", null, () => (false, null), () => dispatches++, () => false)) != null &&
             dispatches == 3, "G16 virtual-tab navigation dispatches once and rejects stale, unrelated or unobserved results");
+        check(ExplorerNativeTabs.AllowedCommandMenu("SortAndGroupButton") && !ExplorerNativeTabs.AllowedCommandMenu("MoreButton"),
+            "G16 observed build 26100 sort menu identity allowlisted, other commands refused");
+        var strip = new Strip(@"C:\Fixture").Snapshot();
+        ExplorerNativeTabs.RequireCaption(strip, "Fixture");
+        check(Catch<NotSupportedException>(() => ExplorerNativeTabs.RequireCaption(strip, "Elsewhere")) != null,
+            "G16 folder view that does not match the selected tab caption is refused");
         check(ExplorerNativeTabs.IsNewTabButton("AddButton") && !ExplorerNativeTabs.IsNewTabButton("CloseButton"),
             "G16 new-tab provider identity allowlist");
     }
@@ -247,12 +253,18 @@ internal static class ExplorerTabLifecycleChecks
                 var commands = ExplorerNativeTabs.ReadCommands(window);
                 Console.WriteLine("Command Bar menus: " + string.Join(", ", commands.Menus.Select(m => m.AutomationId)));
                 if (commands.Menus.Length == 0)
+                    Console.WriteLine("NOT_TESTED G16 native Command Bar: no allowlisted menu exposed");
+                else
                 {
-                    int nodes = 0;
-                    Dump(AutomationElement.FromHandle(new IntPtr(window.Handle)), 0, ref nodes);
+                    var menu = commands.Menus[0];
+                    var opened = ExplorerNativeTabs.SetCommandMenu(commands, menu.Id, true);
+                    check(opened.Menus.Single(m => m.Id == menu.Id).Expanded, "G16 native Command Bar Sort menu expanded and read back");
+                    var closed = ExplorerNativeTabs.SetCommandMenu(opened, menu.Id, false);
+                    check(!closed.Menus.Single(m => m.Id == menu.Id).Expanded, "G16 native Command Bar Sort menu collapsed and read back");
                 }
             }
-            catch (Exception ex) when (ex is NotSupportedException or TimeoutException)
+            // A transient flyout that cannot be read back is reported, never passed.
+            catch (Exception ex) when (ex is NotSupportedException or TimeoutException or InvalidOperationException)
             { Console.WriteLine("NOT_TESTED G16 native Command Bar provider: " + ex.Message); }
             try
             {

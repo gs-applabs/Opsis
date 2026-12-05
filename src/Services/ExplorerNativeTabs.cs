@@ -263,7 +263,9 @@ public static partial class ExplorerNativeTabs
     // The following provider IDs are capability probes, not a Windows contract.
     // Never invoke arbitrary toolbar commands (delete, rename, share, etc.).
     internal static bool AllowedCommandMenu(string id) =>
-        id is "ViewButton" or "ViewMenuButton" or "SortButton" or "SortMenuButton";
+        // "SortAndGroupButton" is what build 26100 actually exposes; its View button
+        // has no provider ID and stays refused rather than matched by caption.
+        id is "ViewButton" or "ViewMenuButton" or "SortButton" or "SortMenuButton" or "SortAndGroupButton";
 
     private static List<AutomationElement> FindCommandElements(AutomationElement root, uint pid, Stopwatch clock, bool findBar)
     {
