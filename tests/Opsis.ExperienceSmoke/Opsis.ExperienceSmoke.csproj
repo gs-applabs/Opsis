@@ -14,6 +14,11 @@
       <HintPath>../../lib/OpsisNewsCrawler.Plugin.Abstractions.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- Upgrade matrix reads settings with the shipped certified settings store. -->
+    <Reference Include="Opsis.UI">
+      <HintPath>../../lib/Opsis.UI.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <!-- Real migration fixture uses the host's bundled native serializer types. -->
     <Reference Include="Opsis.Containers.Core">
       <HintPath>../../lib/Opsis.Containers.Core.dll</HintPath>

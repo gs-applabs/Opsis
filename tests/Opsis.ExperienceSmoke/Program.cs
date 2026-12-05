@@ -1,6 +1,28 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Installer upgrade matrix: every value saved before an upgrade must still be in
+// the file the new release wrote, and must survive another load/save of it.
+if (args.Length == 3 && args[0] == "--verify-upgraded-settings")
+{
+    var seeded = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(args[1]))!.AsObject();
+    var upgradedCopy = Path.Combine(Path.GetTempPath(), "opsis-upgraded-settings-" + Guid.NewGuid().ToString("N") + ".json");
+    File.Copy(args[2], upgradedCopy);
+    try
+    {
+        var upgradedStore = AppSettings.NewStore(upgradedCopy);
+        upgradedStore.Save(upgradedStore.Load());
+        var written = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(args[2]))!.AsObject();
+        var resaved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(upgradedCopy))!.AsObject();
+        var lost = seeded.Where(p => !System.Text.Json.Nodes.JsonNode.DeepEquals(p.Value, written[p.Key]) ||
+                                     !System.Text.Json.Nodes.JsonNode.DeepEquals(p.Value, resaved[p.Key])).Select(p => p.Key).ToArray();
+        if (lost.Length > 0) throw new InvalidOperationException("Saved settings changed by upgrade: " + string.Join(", ", lost));
+        Console.WriteLine($"PASS upgraded settings keep all {seeded.Count} seeded values after the new release load/save");
+    }
+    finally { File.Delete(upgradedCopy); }
+    return;
+}
+
 // Real post-install file/registration rollback, restricted to the disposable
 // runner. Same-run target evidence and generated Inno metadata are diagnostic,
 // not a production trust or elevation boundary.

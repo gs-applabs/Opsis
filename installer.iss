@@ -156,6 +156,10 @@ english.InstallLocationConflict=An Opsis installation is registered at a differe
 greek.InstallLocationConflict=Υπάρχει καταχωρισμένη εγκατάσταση Opsis σε διαφορετικό ή άγνωστο φάκελο. Δεν επιτρέπεται δεύτερη εγκατάσταση με την ίδια ταυτότητα προϊόντος.
 english.LegacyEngineConflict=The new Opsis uses Native Containers only. This legacy installation is not eligible for in-place replacement. Verify an original-user recovery archive, uninstall the old release with user data retained, then install into a clean folder. Do not delete the old folder manually.
 greek.LegacyEngineConflict=Το νέο Opsis χρησιμοποιεί αποκλειστικά Native Containers. Δεν επιτρέπεται επιτόπια αντικατάσταση αυτής της παλιάς εγκατάστασης. Επαληθεύστε αντίγραφο ασφαλείας του αρχικού χρήστη, απεγκαταστήστε την παλιά έκδοση με διατήρηση δεδομένων και εγκαταστήστε σε καθαρό φάκελο. Μη διαγράψετε χειροκίνητα τον παλιό φάκελο.
+english.SnapshotFailed=Setup could not create a verified recovery copy of the installed Opsis files (%1). Nothing has been changed. Close Opsis and try again.
+greek.SnapshotFailed=Το πρόγραμμα εγκατάστασης δεν μπόρεσε να δημιουργήσει επαληθευμένο αντίγραφο ανάκτησης των αρχείων του Opsis (%1). Δεν έγινε καμία αλλαγή. Κλείστε το Opsis και δοκιμάστε ξανά.
+english.RollbackIncomplete=The update failed and %1 previous Opsis file(s) could not be restored. Run the setup of your previous version again before starting Opsis.
+greek.RollbackIncomplete=Η ενημέρωση απέτυχε και %1 αρχεία της προηγούμενης έκδοσης του Opsis δεν αποκαταστάθηκαν. Εκτελέστε ξανά την εγκατάσταση της προηγούμενης έκδοσης πριν ανοίξετε το Opsis.
 greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
 english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
@@ -168,11 +172,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace
-Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
 #ifdef CrawlerSetup
 Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: deleteafterinstall
 #else
@@ -198,12 +202,127 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 [Code]
 var
   CrawlerInstallFailed: Boolean;
+  { In-place upgrade transaction. Inno's own rollback removes newly added files
+    but does not bring back files it already overwritten, so a failed update
+    would otherwise leave a mix of two releases. }
+  UpgradeRoot, UpgradeCopy: String;
+  SnapshotFiles, TouchedTargets: TStringList;
+  SnapshotReady, InstallStarted, InstallSucceeded: Boolean;
+
+procedure NoteInstallTarget();
+var
+  Target: String;
+begin
+  if not SnapshotReady then Exit;
+  Target := ExpandConstant(CurrentFileName);
+  if Pos('\\?\', Target) = 1 then Delete(Target, 1, 4);
+  TouchedTargets.Add(Target);
+end;
+
+function SnapshotTree(Relative: String; var Failed: String): Boolean;
+var
+  Entry: TFindRec;
+  Name, Source, Backup: String;
+begin
+  Result := True;
+  if not FindFirst(UpgradeRoot + Relative + '*', Entry) then Exit;
+  try
+    repeat
+      if (Entry.Name = '.') or (Entry.Name = '..') then Continue;
+      Name := Relative + Entry.Name;
+      { Links are never followed: setup does not own what they point to. }
+      if (Entry.Attributes and $400) <> 0 then Continue;
+      if (Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        Result := SnapshotTree(Name + '\', Failed)
+      else
+      begin
+        Source := UpgradeRoot + Name;
+        Backup := UpgradeCopy + Name;
+        Result := False;
+        Failed := Name;
+        if (SnapshotFiles.Count < 30000) and ForceDirectories(ExtractFileDir(Backup)) and
+           FileCopy(Source, Backup, False) then
+        try
+          Result := CompareText(GetSHA256OfFile(Source), GetSHA256OfFile(Backup)) = 0;
+        except
+          Log(GetExceptionMessage);
+        end;
+        if Result then SnapshotFiles.Add(Name);
+      end;
+    until not Result or not FindNext(Entry);
+  finally
+    FindClose(Entry);
+  end;
+end;
+
+function SnapshotInstalledFiles(Target: String; var Failed: String): Boolean;
+begin
+  SnapshotReady := False;
+  UpgradeRoot := AddBackslash(Target);
+  UpgradeCopy := ExpandConstant('{tmp}\opsis-upgrade-copy\');
+  if SnapshotFiles = nil then SnapshotFiles := TStringList.Create;
+  if TouchedTargets = nil then TouchedTargets := TStringList.Create;
+  SnapshotFiles.Clear;
+  TouchedTargets.Clear;
+  Result := SnapshotTree('', Failed);
+  SnapshotReady := Result;
+  if Result then Log(Format('OPSIS upgrade recovery copy verified: %d files.', [SnapshotFiles.Count]));
+end;
+
+function SameFileBytes(Left, Right: String): Boolean;
+begin
+  Result := False;
+  if not FileExists(Left) then Exit;
+  try
+    Result := CompareText(GetSHA256OfFile(Left), GetSHA256OfFile(Right)) = 0;
+  except
+    Log(GetExceptionMessage);
+  end;
+end;
+
+procedure RestoreInstalledFiles();
+var
+  I, Restored, Failed: Integer;
+  Name, Target, Backup: String;
+begin
+  Restored := 0;
+  Failed := 0;
+  for I := 0 to SnapshotFiles.Count - 1 do
+  begin
+    Name := SnapshotFiles[I];
+    Target := UpgradeRoot + Name;
+    Backup := UpgradeCopy + Name;
+    { Only paths this run tried to write, plus Inno's own uninstall records.
+      Anything else in the folder belongs to the user or a plugin. }
+    if (TouchedTargets.IndexOf(Target) < 0) and (Pos('unins', Lowercase(Name)) <> 1) then Continue;
+    if SameFileBytes(Target, Backup) then Continue;
+    if ForceDirectories(ExtractFileDir(Target)) and FileCopy(Backup, Target, False) and
+       SameFileBytes(Target, Backup) then
+      Restored := Restored + 1
+    else
+    begin
+      Failed := Failed + 1;
+      Log('OPSIS rollback could not restore: ' + Name);
+    end;
+  end;
+  Log(Format('OPSIS rollback restored %d previous files; %d failures.', [Restored, Failed]));
+  if Failed > 0 then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('RollbackIncomplete'), [IntToStr(Failed)]), mbCriticalError, MB_OK, IDOK);
+end;
+
+procedure DeinitializeSetup();
+begin
+  if SnapshotReady and InstallStarted and not InstallSucceeded then
+    RestoreInstalledFiles();
+end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
   Params, MessageText: String;
 begin
+  if CurStep = ssInstall then InstallStarted := True;
+  if CurStep = ssPostInstall then InstallSucceeded := True;
   if (CurStep <> ssPostInstall) or not WizardIsTaskSelected('installcrawler') then Exit;
   Params := '/MODE=integrated /PLUGINROOT="' + ExpandConstant('{app}\plugins') +
     '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none';
@@ -325,7 +444,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  PreviousVersion, RegisteredDir, TargetDir, UninstallKey: String;
+  PreviousVersion, RegisteredDir, TargetDir, UninstallKey, SnapshotFailure: String;
   Registered: Boolean;
   VersionOrder: Integer;
 begin
@@ -423,4 +542,13 @@ begin
       Exit;
     end;
   DepsInstallSelected();
+  { Last step before files are written: no verified recovery copy, no update. }
+  SnapshotReady := False;
+  InstallStarted := False;
+  if Registered and FileExists(AddBackslash(TargetDir) + 'Opsis.exe') then
+    if not SnapshotInstalledFiles(TargetDir, SnapshotFailure) then
+    begin
+      Log('OPSIS upgrade blocked: recovery copy failed at ' + SnapshotFailure);
+      Result := FmtMessage(CustomMessage('SnapshotFailed'), [SnapshotFailure]);
+    end;
 end;
