@@ -29,16 +29,37 @@ jobs:
           name: u148-athens-pixel-proof
           path: docs/U148-ATHENS-UHD-PROVENANCE.json
           if-no-files-found: error
-      - name: Commit only verified derivatives on unchanged QA branch
+      - name: Commit only verified derivatives, preserving concurrent QA changes
         shell: bash
         run: |
           set -euo pipefail
           branch=qa/u91-wallpaper-addon-inventory
-          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
-          git add -- src/Widgets/wallpaper/ancient-athens/{day,golden,blue,night}-4k.webp docs/U148-ATHENS-UHD-PROVENANCE.json
+          paths=(src/Widgets/wallpaper/ancient-athens/{day,golden,blue,night}-4k.webp docs/U148-ATHENS-UHD-PROVENANCE.json)
+          git add -- "${paths[@]}"
           test "$(git diff --cached --name-only | wc -l)" -eq 5
+          patch="$RUNNER_TEMP/u148-athens.patch"
+          git diff --cached --binary > "$patch"
+          git reset --hard "$GITHUB_SHA"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "U148: lossless UHD canvas completion of four approved Athens images"
-          git push origin "HEAD:refs/heads/$branch"
-          git rev-parse HEAD
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin "refs/heads/$branch"
+            latest=$(git rev-parse FETCH_HEAD)
+            for path in "${paths[@]:0:4}" tools/normalize-u148-athens-uhd.py; do
+              test "$(git rev-parse "$latest:$path")" = "$(git rev-parse "$GITHUB_SHA:$path")"
+            done
+            if git cat-file -e "$latest:docs/U148-ATHENS-UHD-PROVENANCE.json" 2>/dev/null; then
+              echo 'Existing asset provenance; refusing duplicate or overwrite'
+              exit 1
+            fi
+            git checkout --detach "$latest"
+            git apply --index "$patch"
+            test "$(git diff --cached --name-only | wc -l)" -eq 5
+            git commit -m "U148: lossless UHD canvas completion of four approved Athens images"
+            if git push origin "HEAD:refs/heads/$branch"; then
+              git rev-parse HEAD
+              exit 0
+            fi
+            git reset --hard "$latest"
+          done
+          exit 1

@@ -145,3 +145,11 @@ test('OPSIS 3+ requires certified UI 0.6.1 and current development pins', () => 
   }
   assert.equal(lock.policy.productionApproval, false);
 });
+
+test('compatibility workflow retains exactly one provider gate and complete certified hash check', () => {
+  const workflow = source('.github/workflows/plugin-compatibility.yml');
+  assert.equal((workflow.match(/^  media-suite:/gm) || []).length, 1);
+  assert.equal((workflow.match(/name: Load both plugins inside Opsis and verify calendar \+ feeds/g) || []).length, 1);
+  assert.ok(workflow.includes("$lockedHash -notmatch '^[a-fA-F0-9]{64}$' -or"));
+  assert.ok(workflow.includes("throw 'Host shared UI differs from the certified ecosystem lock'"));
+});

@@ -84,6 +84,13 @@ internal sealed class OpsisVolumeFlyout : Form
                 catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
             };
             shortcuts.Controls.Add(native);
+            var notifications = new Button { Text = "Windows Notifications / Ειδοποιήσεις Windows", AutoSize = true };
+            notifications.Click += (_, _) =>
+            {
+                try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenNotifications(); }
+                catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
+            };
+            shortcuts.Controls.Add(notifications);
             Controls.Add(shortcuts);
             Shown += (_, _) => RefreshPower();
             reload.Click += (_, _) => RefreshPower();

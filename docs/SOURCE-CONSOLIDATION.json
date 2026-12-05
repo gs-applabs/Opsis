@@ -8379,5 +8379,21 @@
     },
     "ci": "Existing host compatibility gate now validates committed DLL bytes instead of overwriting them, builds actual pinned WPF source and executes existing smoke; new exact CI pending.",
     "productionApproval": false
+  },
+  "u148Followup": {
+    "date": "2026-12-05",
+    "base": "690305803c8a3ef7b4c96152df97c263960671c7",
+    "changes": [
+      "Preserve parallel plugin YAML repair 6903058, add structural regression only.",
+      "First asset run 47555363368 generated and verified all four lossless UHD derivatives, originalPixelsExact=true, but branch changed before push. Allow subsequent workflow to follow concurrent QA commits only if four original blobs and normalizer are unchanged, provenance absent, and five-file binary patch applies cleanly; non-force push only, three bounded attempts.",
+      "Add explicit Windows Notifications entrypoint through existing VirtualWorkspaces service in existing quick settings flyout. No new native rendering claim."
+    ],
+    "verifiedDerivativeBlobs": [
+      "9a1ff8a8e5c0963d0c7dc112442938dc59c4b5b9",
+      "93f6260eed26da49b8eda4228bbcb52064f61d34",
+      "19a83b666907e43755da56b5f26bdedc099ac281",
+      "687b3e5d511aee2819f19ebfcfaae03b9a92e370"
+    ],
+    "remaining": "Source asset publication and exact-head CI pending. Native parity and hardware holds unchanged."
   }
 }
