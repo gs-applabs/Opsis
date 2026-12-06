@@ -30,7 +30,7 @@
       "validation": "Pinned release 0.31.0 (Opsis.UI 0.6.1 exact bytes); 3600 actual host load and shipped installer validation pending",
       "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89",
       "development": {
-        "sourceCommit": "db8384e8a1b444773184050a3a35dedfbce880b4",
+        "sourceCommit": "920affa2ec68b73f008da816a7991dc28c37dd0d",
         "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate; new tracked binary and guard commit pending exact CI; release script exact 0.6.1 fix pending installer CI",
         "certifiedSourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b"
       }
