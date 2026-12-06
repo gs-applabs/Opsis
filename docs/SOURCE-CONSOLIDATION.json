@@ -8513,5 +8513,69 @@
     ],
     "ci": "p1-p2 run 47576655021 success: windows-2025 build 26100 real Explorer 44 assertions; windows-2022 build 20348 refuses tab provider (NOT_TESTED, fail closed), 31 assertions. Family run 47576657515: build and ExperienceSmoke step success, later released-Crawler coexistence step failure.",
     "remaining": "No supported native tab move or tab group API: tabs keep identity and history, only folder locations move. Virtual or duplicate folder tabs refused. Windows 11 client build, localized shell, physical UI and dialog buttons not certified. View menu has no provider ID and stays refused. No score change; all release gates retained."
+  },
+  "integration3600Lanes": {
+    "date": "2026-12-06",
+    "branch": "feat/3600-claude-integration",
+    "base": "2a7073567153d7edaeed3b57848b6f830ed90b77",
+    "lanes": {
+      "sdk2": {
+        "branch": "feat/3600-claude-sdk2",
+        "commit": "e0b07d19",
+        "merge": "c5c063a4",
+        "note": "worker smoke proves the real admission path"
+      },
+      "native": {
+        "branch": "feat/3600-claude-native",
+        "commit": "c900ba90",
+        "merge": "0b85bbae",
+        "note": "G16 tab lifecycle, see u152NativeShell"
+      },
+      "addonRecovery": {
+        "branch": "feat/3600-claude-addon-recovery",
+        "commit": "e958a04e",
+        "merge": "59b6c51b",
+        "note": "11 missing approved wallpapers: 2 exact, 1 candidate, 8 missing; no substitute counted as approved"
+      },
+      "upgrade": {
+        "branch": "feat/3600-claude-upgrade",
+        "commit": "fbccc06b",
+        "note": "installer transaction with rollback and the upgrade matrix, integrated before 445c9550"
+      }
+    },
+    "pins": {
+      "chronikologio": {
+        "source": "c102382a66faf79b918bfbe2624c132374256783",
+        "commit": "8b175142",
+        "run": 47597498560,
+        "note": "name-day card keeps its height; PASS on host 445c9550"
+      },
+      "newsCrawler": {
+        "source": "920affa2ec68b73f008da816a7991dc28c37dd0d",
+        "version": "0.31.0",
+        "uiLibrary": "0.6.1 exact bytes",
+        "commit": "436371f3",
+        "installerSha256": "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"
+      },
+      "mediaSuite": {
+        "source": "52c49db046a74c55edb046fc8df4b12d12cadce3",
+        "branch": "integration/collage-advanced-a3",
+        "commit": "116ad157"
+      },
+      "pluginCompatNativeDsp": "f63ebcfb"
+    },
+    "openItems": {
+      "branch": "feat/3600-claude-open-items",
+      "commits": [
+        "38dee052",
+        "2960808d"
+      ],
+      "installer": "Durable recovery copy and journal in the installation folder; a killed setup (CI proof: process tree killed mid copy) is recovered by the next setup before upgrading; RC E2E builds OpsisExplorer.dll into the publish folder and setup treats it as mandatory payload. Details docs/INSTALLER-UPGRADE-3600.md.",
+      "installerCi": "run 47616000295 success on windows-2022 and windows-2025: failed-update rollback, killed-setup recovery (folder byte-identical to previous release), upgrade, uninstall for 2.8.0.2511 and 3.0.0.3200 baselines",
+      "legacy2461": "In-place upgrade stays refused by design (external Containers engine, unattended-unsafe legacy uninstaller); reasons and the certified clean-folder path documented; an in-place path needs an owner decision to let setup retire the 14 legacy engine files after a verified archive.",
+      "nativeShell": "Menu identity only from provider ID (MenuSemantic); Greek folder names and culture-invariant caption checks, deterministic and on real Explorer (second and third fixture tabs Greek-named).",
+      "nativeShellCi": "run 47616002983 success on windows-2022 (tab provider refused, NOT_TESTED, fail closed) and windows-2025 (build 26100, real Explorer lifecycle PASS).",
+      "remaining": "Windows 11 client build and a Greek-language OS (known-folder localized names via MUI resources) are not available on GitHub runners: not certified. Native tab move and tab group have no supported API: documented limits. View menu has no provider ID: refused. Physical UI, release authorization and all prior gates retained; no score change."
+    }
   }
 }
