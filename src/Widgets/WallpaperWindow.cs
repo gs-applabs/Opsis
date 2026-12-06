@@ -254,7 +254,7 @@ namespace MotionDesk.Widgets
                 weatherSim = settings.WeatherSimulation,
                 timeSim = settings.TimeSimulation,
                 weatherGlass = settings.WeatherGlass,
-                signatureWeatherCard = AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast,
+                signatureWeatherCard = settings.WeatherInfoCard && !SystemInformation.HighContrast,
                 weatherSpatialMode = settings.WeatherSpatialMode is "2.5D" or "3D"
                     ? settings.WeatherSpatialMode : "Off",
                 rainLandscapeIntensity = Math.Clamp(settings.RainLandscapeIntensity, 0, 200) / 100.0,
@@ -558,6 +558,7 @@ namespace MotionDesk.Widgets
         public int WeatherInfoY { get; set; } = 34;
         public int WeatherInfoScale { get; set; } = 100;  // % of the default size
         public bool WeatherFahrenheit { get; set; } = false;
+        public bool WeatherInfoCard { get; set; } = false;   // show the clock/weather block as a glass card instead of plain letters (position/size sliders apply to both)
 
         // Playlist behaviour
         public bool IncludeSubfolders { get; set; } = false;   // "Add folder" also scans sub-folders
@@ -2265,6 +2266,15 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
             settings.WeatherInfoY = Math.Clamp(y, 0, 100);
             settings.WeatherInfoScale = Math.Clamp(scale, 40, 250);
             settings.WeatherFahrenheit = fahrenheit;
+            settings.Save();
+            UpdateOverlayOnly();
+            _ = RefreshAllAsync();
+        }
+
+        public void SetInfoCard(bool card)
+        {
+            var settings = WallpaperSettings.Load();
+            settings.WeatherInfoCard = card;
             settings.Save();
             UpdateOverlayOnly();
             _ = RefreshAllAsync();

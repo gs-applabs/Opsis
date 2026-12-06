@@ -2378,6 +2378,9 @@ namespace MotionDesk.UI
             host.Controls.Add(infoShow);
             host.Controls.Add(infoAll);
             host.Controls.Add(infoF);
+            var infoCard = new FlatToggle { RowWidth = 700, Text = StudioText("Show as a glass card instead of letters", "Εμφάνιση ως πλαίσιο glass αντί για γράμματα"), Checked = settings.WeatherInfoCard, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 6) };
+            infoCard.CheckedChanged += (_, _) => WallpaperHostEngine.Instance.SetInfoCard(infoCard.Checked);
+            host.Controls.Add(infoCard);
             // ---- font of the overlay: common Windows fonts that are installed, plus "More…" for any other installed font
             var fontRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
             fontRow.Controls.Add(new Label { Text = LocalizationManager.T("Wallpaper.InfoFont"), AutoSize = false, Width = 150, Height = 28, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
