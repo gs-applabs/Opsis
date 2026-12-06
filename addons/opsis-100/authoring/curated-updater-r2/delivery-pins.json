@@ -1,0 +1,11 @@
+{
+  "status": "REVIEW_ONLY",
+  "originalInoxSha256": "2f58fa17b2b811958ee3b9273a1e77f765d3342b062dd31b5c44d45d8809570f",
+  "derivedInoxSha256": "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16",
+  "package": "OPSIS-1.4.6-Four-WebM-Upgrade-REVIEW.zip",
+  "bytes": 179950340,
+  "sha256": "fccf31beaf07c8f961ca259df56744dc6e83f8e0bd827b899f4a2f77082cc519",
+  "encoding": "ffmpeg libvpx-vp9 -deadline realtime -cpu-used 7 -row-mt 1 -threads 4 -crf 18 -b:v 0 -pix_fmt yuv420p; 3600 decoded frames FHD 60 fps",
+  "mediaBytesPersisted": false,
+  "actualHostPlaybackVerified": false
+}

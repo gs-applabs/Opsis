@@ -1,0 +1,28 @@
+name: Curated all-WebM 1.4.6 updater Windows transaction tests
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/curated-updater-r2/**'
+      - '.github/workflows/opsis-curated-webm-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transaction:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse exact PowerShell source
+        shell: powershell
+        run: |
+          Get-ChildItem addons/opsis-100/authoring/curated-updater-r2 -Filter *.ps1 | ForEach-Object {
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)|Out-Null
+            if ($errors.Count -gt 0) { $errors|Format-List; throw "Parse failed: $_" }
+          }
+      - name: Test transaction with synthetic media and all 100 prototype IDs
+        shell: powershell
+        run: |
+          & addons/opsis-100/authoring/curated-updater-r2/Test-Transaction.ps1
