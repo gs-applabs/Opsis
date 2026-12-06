@@ -1,6 +1,9 @@
 # Disposable GitHub Windows runner only. One real previous installation is
 # upgraded by the candidate setup: first with an injected file failure that must
-# roll back to the previous release, then successfully. No previous uninstaller
+# roll back to the previous release, then with a setup process killed in the middle
+# of the file copy (no code of setup runs afterwards, as after a power loss: the
+# next setup has to recover the previous release from the durable recovery copy),
+# then successfully. No previous uninstaller
 # is executed; only the uninstaller written by the candidate removes the result.
 [CmdletBinding()]
 param(
@@ -64,6 +67,38 @@ function Invoke-Setup([string]$file, [string]$name, [string]$extra, [bool]$succe
     return $log
 }
 
+function Read-SharedText([string]$path) {
+    if (!(Test-Path -LiteralPath $path)) { return '' }
+    try {
+        $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+        try { return (New-Object IO.StreamReader($fs)).ReadToEnd() } finally { $fs.Dispose() }
+    } catch { return '' }
+}
+# Starts the candidate setup and kills the whole process tree as soon as the log
+# shows that the payload copy has begun (Opsis.exe and Opsis.scr are replaced,
+# Opsis.dll is being written). Nothing of setup runs after that.
+function Invoke-KilledSetup([string]$file, [string]$name) {
+    $log = Join-Path $evidence "matrix-$tag-$name.log"
+    $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=english /DIR="' + $target + '" /LOG="' + $log + '" /NOCLOSEAPPLICATIONS'
+    $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+    $deadline = (Get-Date).AddMinutes(8)
+    $reached = $false
+    while ((Get-Date) -lt $deadline) {
+        if ($p.HasExited) { break }
+        if ((Read-SharedText $log) -match '(?m)Dest filename:\s+.*\\Opsis\.dll\s*$') { $reached = $true; break }
+        Start-Sleep -Milliseconds 15
+    }
+    if (!$reached) { throw "Setup ended (exited=$($p.HasExited)) before the kill point was reached: $name" }
+    & taskkill.exe /F /T /PID $p.Id | Out-Null
+    # The extracted setup process is a child; make sure nothing of this setup is left.
+    Get-CimInstance Win32_Process -Filter "Name LIKE '%.tmp' OR Name LIKE 'OpsisSetup%'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*$name*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    $null = $p.WaitForExit(30000)
+    Start-Sleep -Seconds 2
+    Write-Host "Setup $tag $name killed in the middle of the file copy"
+    return $log
+}
+
 if (Test-Path -LiteralPath $key) { throw 'Unexpected pre-existing installation registration' }
 if (Test-Path -LiteralPath $target) { throw 'Matrix target must be fresh' }
 foreach ($pair in @(@($roaming, 'roaming'), @($local, 'local'))) {
@@ -119,10 +154,43 @@ try {
     if ((Get-Registration) -ne $registration -or (Get-RunValue) -ne $runValue -or !(Test-Path -LiteralPath $shortcut)) { throw 'Registration, startup choice or shortcut changed by a failed update' }
     Write-Host "PASS failed update from $PreviousVersion restored $restored files; installation, registration and user data identical"
 
+    # Killed setup: the folder is left half updated and nothing of setup can run.
+    $killedLog = Invoke-KilledSetup $CandidateSetup '02b-killed-mid-copy'
+    $mid = Get-Tree $target
+    $publishTree = Get-Tree $publish
+    $replacedNow = @($publishTree.Keys | Where-Object { $mid.ContainsKey($_) -and $mid[$_] -eq $publishTree[$_] -and $installed[$_] -ne $publishTree[$_] })
+    $stillOld = @($publishTree.Keys | Where-Object { $installed.ContainsKey($_) -and $mid[$_] -eq $installed[$_] -and $installed[$_] -ne $publishTree[$_] })
+    if ($replacedNow.Count -lt 1 -or $stillOld.Count -lt 1) { throw "The kill did not leave a mixed installation (replaced $($replacedNow.Count), still previous $($stillOld.Count))" }
+    $journal = Join-Path $target 'upgrade-recovery\journal.txt'
+    if (!(Test-Path -LiteralPath $journal) -or !(Test-Path -LiteralPath (Join-Path $target 'upgrade-recovery\touched.txt'))) { throw 'A killed setup left no committed recovery journal' }
+    if ((Get-Registration) -ne $registration) { throw 'A killed setup changed the registration' }
+    Assert-SameTree $roamingBefore (Get-Tree $roaming) 'Roaming user data after the killed setup'
+    Assert-SameTree $localBefore (Get-Tree $local) 'Local user data after the killed setup'
+    Write-Host "Killed setup left a mixed folder: $($replacedNow.Count) new files, $($stillOld.Count) previous files"
+
+    # The next setup recovers the previous release first. A failing update (same
+    # injected lock) then proves that the folder is byte-identical to the
+    # previous release: recovery restored every replaced file and removed
+    # every file the killed run had created.
+    $stream = [IO.File]::Open((Join-Path $target $lockName), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try { $recoveryLog = Invoke-Setup $CandidateSetup '02c-recover-then-fail' '/NOCLOSEAPPLICATIONS' $false }
+    finally { $stream.Dispose() }
+    $rec = Select-String -LiteralPath $recoveryLog -Pattern 'OPSIS interrupted upgrade recovery: restored (\d+) previous files; (\d+) failures; (\d+) new files removed' | Select-Object -Last 1
+    if (!$rec -or [int]$rec.Matches[0].Groups[1].Value -lt 1 -or [int]$rec.Matches[0].Groups[2].Value -ne 0) { Get-Content -LiteralPath $recoveryLog -Tail 60 | Write-Host; throw 'The interrupted update was not recovered' }
+    $recoveredFiles = [int]$rec.Matches[0].Groups[1].Value
+    $recoveredRemoved = [int]$rec.Matches[0].Groups[3].Value
+    Assert-SameTree $installed (Get-Tree $target) 'Installation folder after recovery of a killed setup'
+    if (Test-Path -LiteralPath (Join-Path $target 'upgrade-recovery')) { throw 'Recovery area left behind after recovery and rollback' }
+    Assert-SameTree $roamingBefore (Get-Tree $roaming) 'Roaming user data after recovery'
+    Assert-SameTree $localBefore (Get-Tree $local) 'Local user data after recovery'
+    if ((Get-Registration) -ne $registration -or (Get-RunValue) -ne $runValue -or !(Test-Path -LiteralPath $shortcut)) { throw 'Registration, startup choice or shortcut changed by recovery' }
+    Write-Host "PASS killed setup from $PreviousVersion recovered $recoveredFiles files, removed $recoveredRemoved new files; installation byte-identical to the previous release"
+
     # The same update, retried without the external lock. No /TASKS: the
     # previous choices have to be reused.
     $upgradeLog = Invoke-Setup $CandidateSetup '03-upgrade' '' $true
     if (Select-String -LiteralPath $upgradeLog -Pattern 'OPSIS rollback' -SimpleMatch -Quiet) { throw 'Successful update ran rollback' }
+    if (Test-Path -LiteralPath (Join-Path $target 'upgrade-recovery')) { throw 'Recovery area left behind after a successful update' }
     $record = Get-ItemProperty -LiteralPath $key
     if ($record.DisplayVersion -ne $version -or (Get-Item (Join-Path $target 'Opsis.exe')).VersionInfo.FileVersion -ne $version -or
         [IO.Path]::GetFullPath($record.InstallLocation).TrimEnd('\') -ne $target) { throw 'Upgraded identity mismatch' }
@@ -173,9 +241,9 @@ try {
         passed = $true; previousVersion = $PreviousVersion; candidateVersion = $version
         previousSetupSha256 = (Get-FileHash -LiteralPath $PreviousSetup -Algorithm SHA256).Hash.ToLowerInvariant()
         candidateSetupSha256 = (Get-FileHash -LiteralPath $CandidateSetup -Algorithm SHA256).Hash.ToLowerInvariant()
-        injectedFailure = $lockName; restoredFiles = $restored; rollback = 'pass'; upgrade = 'pass'; settings = 'pass'; intro = 'pass'; uninstall = 'pass'
+        injectedFailure = $lockName; restoredFiles = $restored; rollback = 'pass'; killedSetupRecovery = 'pass'; recoveredFiles = $recoveredFiles; recoveredNewFilesRemoved = $recoveredRemoved; explorerDll = $(if ($payload.ContainsKey('OpsisExplorer.dll')) { $payload['OpsisExplorer.dll'].ToLowerInvariant() } else { 'classic-menu build: not shipped' }); upgrade = 'pass'; settings = 'pass'; intro = 'pass'; uninstall = 'pass'
         previousOnlyFilesLeftInPlace = $previousOnly
-        scope = 'setup failure rollback on a disposable runner; power loss or a killed setup process is not covered'
+        scope = 'setup failure rollback and recovery after a setup process killed in the middle of the file copy, on a disposable runner. A real power loss is not simulated: it differs by unflushed file data, which the next setup detects through the SHA-256 manifest of the recovery copy and refuses (fail closed) instead of restoring unverified bytes'
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence "matrix-$tag.json") -Encoding utf8
     Write-Host "PASS upgrade matrix $PreviousVersion -> $version; previous-only files left: $($previousOnly -join ', ')"
 }

@@ -158,6 +158,8 @@ english.LegacyEngineConflict=The new Opsis uses Native Containers only. This leg
 greek.LegacyEngineConflict=Το νέο Opsis χρησιμοποιεί αποκλειστικά Native Containers. Δεν επιτρέπεται επιτόπια αντικατάσταση αυτής της παλιάς εγκατάστασης. Επαληθεύστε αντίγραφο ασφαλείας του αρχικού χρήστη, απεγκαταστήστε την παλιά έκδοση με διατήρηση δεδομένων και εγκαταστήστε σε καθαρό φάκελο. Μη διαγράψετε χειροκίνητα τον παλιό φάκελο.
 english.SnapshotFailed=Setup could not create a verified recovery copy of the installed Opsis files (%1). Nothing has been changed. Close Opsis and try again.
 greek.SnapshotFailed=Το πρόγραμμα εγκατάστασης δεν μπόρεσε να δημιουργήσει επαληθευμένο αντίγραφο ανάκτησης των αρχείων του Opsis (%1). Δεν έγινε καμία αλλαγή. Κλείστε το Opsis και δοκιμάστε ξανά.
+english.RecoveredInterrupted=A previous Opsis update was interrupted. The previous release has been restored and verified before this update continues.
+greek.RecoveredInterrupted=Μια προηγούμενη ενημέρωση του Opsis διακόπηκε. Η προηγούμενη έκδοση αποκαταστάθηκε και επαληθεύτηκε πριν συνεχιστεί αυτή η ενημέρωση.
 english.RollbackIncomplete=The update failed and %1 previous Opsis file(s) could not be restored. Run the setup of your previous version again before starting Opsis.
 greek.RollbackIncomplete=Η ενημέρωση απέτυχε και %1 αρχεία της προηγούμενης έκδοσης του Opsis δεν αποκαταστάθηκαν. Εκτελέστε ξανά την εγκατάσταση της προηγούμενης έκδοσης πριν ανοίξετε το Opsis.
 greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.31.0 ως πρόσθετου του Opsis
@@ -175,7 +177,11 @@ Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:Sta
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
-Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist; BeforeInstall: NoteInstallTarget
+#if FileExists(PublishDir + "\OpsisExplorer.dll")
+Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+#else
+  #pragma message "OpsisExplorer.dll is not in PublishDir: this setup ships the classic Explorer menu and leaves any installed OpsisExplorer.dll unchanged. Run installer\build.ps1 (or installer\explorer\Build-Explorer.ps1) before ISCC for a release."
+#endif
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
 #ifdef CrawlerSetup
 Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"; Flags: deleteafterinstall
@@ -204,10 +210,23 @@ var
   CrawlerInstallFailed: Boolean;
   { In-place upgrade transaction. Inno's own rollback removes newly added files
     but does not bring back files it already overwritten, so a failed update
-    would otherwise leave a mix of two releases. }
-  UpgradeRoot, UpgradeCopy: String;
-  SnapshotFiles, TouchedTargets: TStringList;
+    would otherwise leave a mix of two releases.
+    The recovery copy is DURABLE: it lives in the installation folder, subfolder upgrade-recovery (writable
+    only by administrators, so restoring from it is never a privilege
+    escalation) and is committed by a journal file before the first file is
+    written. If setup is killed or the machine loses power in the middle of the
+    update, no code runs; the next setup run finds the journal and restores the
+    previous release from the hash-checked copy before it upgrades again.
+    journal.txt present = copy complete and verified; absent = nothing was
+    changed yet. touched.txt is appended before every payload file is written. }
+  UpgradeRoot, UpgradeCopy, RecoveryRoot: String;
+  SnapshotFiles, SnapshotHashes, TouchedTargets: TStringList;
   SnapshotReady, InstallStarted, InstallSucceeded: Boolean;
+
+function RecoveryPath(Name: String): String;
+begin
+  Result := RecoveryRoot + Name;
+end;
 
 procedure NoteInstallTarget();
 var
@@ -217,12 +236,21 @@ begin
   Target := ExpandConstant(CurrentFileName);
   if Pos('\\?\', Target) = 1 then Delete(Target, 1, 4);
   TouchedTargets.Add(Target);
+  { Durable, per file, before the write: a killed setup leaves the exact list. }
+  SaveStringToFile(RecoveryPath('touched.txt'), Target + #13#10, True);
+end;
+
+procedure DiscardRecovery();
+begin
+  { The journal goes first: a half-deleted copy must never look committed. }
+  DeleteFile(RecoveryPath('journal.txt'));
+  DelTree(RecoveryRoot, True, True, True);
 end;
 
 function SnapshotTree(Relative: String; var Failed: String): Boolean;
 var
   Entry: TFindRec;
-  Name, Source, Backup: String;
+  Name, Source, Backup, Hash: String;
 begin
   Result := True;
   if not FindFirst(UpgradeRoot + Relative + '*', Entry) then Exit;
@@ -232,6 +260,8 @@ begin
       Name := Relative + Entry.Name;
       { Links are never followed: setup does not own what they point to. }
       if (Entry.Attributes and $400) <> 0 then Continue;
+      { The recovery area itself is not part of the installed release. }
+      if (Relative = '') and (CompareText(Entry.Name, 'upgrade-recovery') = 0) then Continue;
       if (Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
         Result := SnapshotTree(Name + '\', Failed)
       else
@@ -240,14 +270,20 @@ begin
         Backup := UpgradeCopy + Name;
         Result := False;
         Failed := Name;
+        Hash := '';
         if (SnapshotFiles.Count < 30000) and ForceDirectories(ExtractFileDir(Backup)) and
            FileCopy(Source, Backup, False) then
         try
-          Result := CompareText(GetSHA256OfFile(Source), GetSHA256OfFile(Backup)) = 0;
+          Hash := GetSHA256OfFile(Source);
+          Result := CompareText(Hash, GetSHA256OfFile(Backup)) = 0;
         except
           Log(GetExceptionMessage);
         end;
-        if Result then SnapshotFiles.Add(Name);
+        if Result then
+        begin
+          SnapshotFiles.Add(Name);
+          SnapshotHashes.Add(Hash);
+        end;
       end;
     until not Result or not FindNext(Entry);
   finally
@@ -255,18 +291,62 @@ begin
   end;
 end;
 
-function SnapshotInstalledFiles(Target: String; var Failed: String): Boolean;
+function CommitJournal(FromVersion: String; var Failed: String): Boolean;
+var
+  Manifest, Journal: TStringList;
+  I: Integer;
+begin
+  Result := False;
+  Failed := 'journal';
+  Manifest := TStringList.Create;
+  Journal := TStringList.Create;
+  try
+    try
+      for I := 0 to SnapshotFiles.Count - 1 do
+        Manifest.Add(SnapshotHashes[I] + '|' + SnapshotFiles[I]);
+      Manifest.SaveToFile(RecoveryPath('manifest.txt'));
+      Journal.Add('OPSIS-UPGRADE-JOURNAL 1');
+      Journal.Add('from=' + FromVersion);
+      Journal.Add('to={#MyAppVersion}');
+      Journal.Add('files=' + IntToStr(SnapshotFiles.Count));
+      Journal.Add('manifest=' + GetSHA256OfFile(RecoveryPath('manifest.txt')));
+      Journal.SaveToFile(RecoveryPath('journal.tmp'));
+      { The rename is the commit point. }
+      Result := RenameFile(RecoveryPath('journal.tmp'), RecoveryPath('journal.txt'));
+    except
+      Log(GetExceptionMessage);
+    end;
+  finally
+    Manifest.Free;
+    Journal.Free;
+  end;
+end;
+
+function SnapshotInstalledFiles(Target, FromVersion: String; var Failed: String): Boolean;
 begin
   SnapshotReady := False;
   UpgradeRoot := AddBackslash(Target);
-  UpgradeCopy := ExpandConstant('{tmp}\opsis-upgrade-copy\');
+  RecoveryRoot := UpgradeRoot + 'upgrade-recovery\';
+  UpgradeCopy := RecoveryRoot + 'files\';
   if SnapshotFiles = nil then SnapshotFiles := TStringList.Create;
+  if SnapshotHashes = nil then SnapshotHashes := TStringList.Create;
   if TouchedTargets = nil then TouchedTargets := TStringList.Create;
   SnapshotFiles.Clear;
+  SnapshotHashes.Clear;
   TouchedTargets.Clear;
-  Result := SnapshotTree('', Failed);
+  DiscardRecovery();
+  Result := ForceDirectories(UpgradeCopy);
+  if not Result then Failed := 'upgrade-recovery';
+  if Result then Result := SnapshotTree('', Failed);
+  if Result then
+  begin
+    Result := SaveStringToFile(RecoveryPath('touched.txt'), '', False);
+    if not Result then Failed := 'touched.txt';
+  end;
+  if Result then Result := CommitJournal(FromVersion, Failed);
   SnapshotReady := Result;
-  if Result then Log(Format('OPSIS upgrade recovery copy verified: %d files.', [SnapshotFiles.Count]));
+  if Result then Log(Format('OPSIS upgrade recovery copy verified: %d files.', [SnapshotFiles.Count]))
+  else DiscardRecovery();
 end;
 
 function SameFileBytes(Left, Right: String): Boolean;
@@ -275,6 +355,17 @@ begin
   if not FileExists(Left) then Exit;
   try
     Result := CompareText(GetSHA256OfFile(Left), GetSHA256OfFile(Right)) = 0;
+  except
+    Log(GetExceptionMessage);
+  end;
+end;
+
+function SameFileHash(Path, Hash: String): Boolean;
+begin
+  Result := False;
+  if not FileExists(Path) then Exit;
+  try
+    Result := CompareText(GetSHA256OfFile(Path), Hash) = 0;
   except
     Log(GetExceptionMessage);
   end;
@@ -307,12 +398,154 @@ begin
   end;
   Log(Format('OPSIS rollback restored %d previous files; %d failures.', [Restored, Failed]));
   if Failed > 0 then
-    SuppressibleMsgBox(FmtMessage(CustomMessage('RollbackIncomplete'), [IntToStr(Failed)]), mbCriticalError, MB_OK, IDOK);
+    SuppressibleMsgBox(FmtMessage(CustomMessage('RollbackIncomplete'), [IntToStr(Failed)]), mbCriticalError, MB_OK, IDOK)
+  else
+    DiscardRecovery();
+end;
+
+{ Inno writes each file under a temporary name (is-*.tmp) in its folder and then
+  renames it; a killed setup can leave one. Only in a folder the run wrote to,
+  and only names that were not part of the previous release. }
+function RemoveStrayTemps(Dir: String; Names: TStringList): Integer;
+var
+  Entry: TFindRec;
+  Rel: String;
+begin
+  Result := 0;
+  if not FindFirst(Dir + 'is-*.tmp', Entry) then Exit;
+  try
+    repeat
+      if (Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then Continue;
+      Rel := Copy(Dir + Entry.Name, Length(UpgradeRoot) + 1, 1000);
+      if Names.IndexOf(Rel) >= 0 then Continue;
+      if DeleteFile(Dir + Entry.Name) then Result := Result + 1;
+    until not FindNext(Entry);
+  finally
+    FindClose(Entry);
+  end;
+end;
+
+{ Next setup run after a killed setup or a power loss. Returns '' when there is
+  nothing to do or the previous release has been restored and verified. }
+function RecoverInterruptedUpgrade(Target, RegisteredVersion: String): String;
+var
+  Journal, Manifest, Names, Touched, StrictDirs: TStringList;
+  I, Bar, Restored, Failed, Removed: Integer;
+  FromV, ToV, Line, Hash, Name, Live, Backup: String;
+begin
+  Result := '';
+  UpgradeRoot := AddBackslash(Target);
+  RecoveryRoot := UpgradeRoot + 'upgrade-recovery\';
+  UpgradeCopy := RecoveryRoot + 'files\';
+  if not DirExists(RecoveryRoot) then Exit;
+  if not FileExists(RecoveryPath('journal.txt')) then
+  begin
+    { Killed while the copy was being made: nothing had been written yet. }
+    Log('OPSIS leftover uncommitted recovery copy discarded.');
+    DiscardRecovery();
+    Exit;
+  end;
+  Journal := TStringList.Create;
+  Manifest := TStringList.Create;
+  Names := TStringList.Create;
+  Touched := TStringList.Create;
+  StrictDirs := TStringList.Create;
+  StrictDirs.CaseSensitive := False;
+  try
+    Journal.LoadFromFile(RecoveryPath('journal.txt'));
+    FromV := '';
+    ToV := '';
+    for I := 0 to Journal.Count - 1 do
+    begin
+      if Pos('from=', Journal[I]) = 1 then FromV := Copy(Journal[I], 6, 100);
+      if Pos('to=', Journal[I]) = 1 then ToV := Copy(Journal[I], 4, 100);
+    end;
+    if (Journal.Count < 5) or (Journal[0] <> 'OPSIS-UPGRADE-JOURNAL 1') or (FromV = '') or
+       not SameFileHash(RecoveryPath('manifest.txt'), Copy(Journal[4], 10, 100)) then
+    begin
+      Log('OPSIS upgrade recovery journal is damaged.');
+      Result := FmtMessage(CustomMessage('RollbackIncomplete'), ['?']);
+      Exit;
+    end;
+    if (CompareText(RegisteredVersion, ToV) = 0) and (CompareText(FromV, ToV) <> 0) then
+    begin
+      { The registration is the last thing an update writes: the files were complete. }
+      Log('OPSIS recovery journal is stale (the update had completed); discarded.');
+      DiscardRecovery();
+      Exit;
+    end;
+    if CompareText(RegisteredVersion, FromV) <> 0 then
+    begin
+      Log('OPSIS recovery journal does not match the registered version: ' + FromV + ' / ' + RegisteredVersion);
+      Result := FmtMessage(CustomMessage('RollbackIncomplete'), ['?']);
+      Exit;
+    end;
+    Manifest.LoadFromFile(RecoveryPath('manifest.txt'));
+    Names.CaseSensitive := False;
+    Restored := 0;
+    Failed := 0;
+    Removed := 0;
+    for I := 0 to Manifest.Count - 1 do
+    begin
+      Line := Manifest[I];
+      Bar := Pos('|', Line);
+      if Bar < 2 then Continue;
+      Hash := Copy(Line, 1, Bar - 1);
+      Name := Copy(Line, Bar + 1, Length(Line));
+      Names.Add(Name);
+      Live := UpgradeRoot + Name;
+      Backup := UpgradeCopy + Name;
+      if SameFileHash(Live, Hash) then Continue;
+      if SameFileHash(Backup, Hash) and ForceDirectories(ExtractFileDir(Live)) and
+         FileCopy(Backup, Live, False) and SameFileHash(Live, Hash) then
+        Restored := Restored + 1
+      else
+      begin
+        Failed := Failed + 1;
+        Log('OPSIS recovery could not restore: ' + Name);
+      end;
+    end;
+    { Files the interrupted run created: written paths that were not installed before. }
+    if FileExists(RecoveryPath('touched.txt')) then
+    begin
+      Touched.LoadFromFile(RecoveryPath('touched.txt'));
+      for I := 0 to Touched.Count - 1 do
+      begin
+        Line := Touched[I];
+        if (CompareText(Copy(Line, 1, Length(UpgradeRoot)), UpgradeRoot) <> 0) or not FileExists(Line) then Continue;
+        Name := Copy(Line, Length(UpgradeRoot) + 1, Length(Line));
+        if (Names.IndexOf(Name) >= 0) or (Pos('upgrade-recovery\', Lowercase(Name)) = 1) then Continue;
+        if DeleteFile(Line) then Removed := Removed + 1;
+      end;
+      for I := 0 to Touched.Count - 1 do
+      begin
+        Line := ExtractFilePath(Touched[I]);
+        if (CompareText(Copy(Line, 1, Length(UpgradeRoot)), UpgradeRoot) = 0) and DirExists(Line) and
+           (StrictDirs.IndexOf(Line) < 0) then
+        begin
+          StrictDirs.Add(Line);
+          Removed := Removed + RemoveStrayTemps(Line, Names);
+        end;
+      end;
+    end;
+    Log(Format('OPSIS interrupted upgrade recovery: restored %d previous files; %d failures; %d new files removed.', [Restored, Failed, Removed]));
+    if Failed > 0 then
+      Result := FmtMessage(CustomMessage('RollbackIncomplete'), [IntToStr(Failed)])
+    else
+      DiscardRecovery();
+  finally
+    Journal.Free;
+    Manifest.Free;
+    Names.Free;
+    Touched.Free;
+    StrictDirs.Free;
+  end;
 end;
 
 procedure DeinitializeSetup();
 begin
-  if SnapshotReady and InstallStarted and not InstallSucceeded then
+  if SnapshotReady and not InstallStarted then DiscardRecovery()
+  else if SnapshotReady and InstallStarted and not InstallSucceeded then
     RestoreInstalledFiles();
 end;
 
@@ -322,7 +555,12 @@ var
   Params, MessageText: String;
 begin
   if CurStep = ssInstall then InstallStarted := True;
-  if CurStep = ssPostInstall then InstallSucceeded := True;
+  if CurStep = ssPostInstall then
+  begin
+    InstallSucceeded := True;
+    { Files and registration are complete: the recovery copy is no longer needed. }
+    if SnapshotReady then DiscardRecovery();
+  end;
   if (CurStep <> ssPostInstall) or not WizardIsTaskSelected('installcrawler') then Exit;
   Params := '/MODE=integrated /PLUGINROOT="' + ExpandConstant('{app}\plugins') +
     '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none';
@@ -542,11 +780,18 @@ begin
       Exit;
     end;
   DepsInstallSelected();
+  { A killed setup or a power loss left a committed recovery copy: bring the
+    previous release back first, so the folder is never a mix of two releases. }
+  if Registered and FileExists(AddBackslash(TargetDir) + 'upgrade-recovery\journal.txt') then
+  begin
+    Result := RecoverInterruptedUpgrade(TargetDir, PreviousVersion);
+    if Result <> '' then Exit;
+  end;
   { Last step before files are written: no verified recovery copy, no update. }
   SnapshotReady := False;
   InstallStarted := False;
   if Registered and FileExists(AddBackslash(TargetDir) + 'Opsis.exe') then
-    if not SnapshotInstalledFiles(TargetDir, SnapshotFailure) then
+    if not SnapshotInstalledFiles(TargetDir, PreviousVersion, SnapshotFailure) then
     begin
       Log('OPSIS upgrade blocked: recovery copy failed at ' + SnapshotFailure);
       Result := FmtMessage(CustomMessage('SnapshotFailed'), [SnapshotFailure]);

@@ -1,0 +1,22 @@
+# Installer upgrade, recovery and legacy 2.4.6.1 (3.0.0.3600)
+
+## Transaction (installer.iss)
+1. `PrepareToInstall` (registered install in the same folder only) copies every installed file to `<install>\upgrade-recovery\files\`, verifies each copy by SHA-256, writes `manifest.txt` (hash|path) and commits `journal.txt` (from/to version, manifest hash) by rename. No journal = nothing was changed yet.
+2. `BeforeInstall` appends every payload path to `touched.txt` before it is written.
+3. Success (`ssPostInstall`): the recovery area is deleted. Failure inside setup (`DeinitializeSetup`): touched files are restored from the verified copy, then the area is deleted; if a file cannot be restored the area is kept and the user is told.
+4. **Killed setup / power loss** (no setup code runs): the next setup run finds `journal.txt`, and before anything else (a) discards it when the registration already shows the target version (registration is written last, files were complete), (b) otherwise requires registered version == journal `from`, restores every manifest file whose bytes differ (hash-checked source), deletes files listed in `touched.txt` that were not in the previous release and stray `is-*.tmp` in written folders, and only then takes a new snapshot and upgrades. A damaged journal, a version mismatch or an unrestorable file stops setup (fail closed) with the `RollbackIncomplete` message.
+5. The recovery area is inside the installation folder (administrator-writable), so restoring from it is not a privilege escalation. Reparse points are never followed. User data in AppData is never touched.
+
+Limits (stated, not hidden): until the next setup run the folder stays mixed (nothing can run after a kill); that next run can be any 3.0.0.3600 setup of the same install. Real power loss is not reproducible on a CI runner: the CI proof kills the setup process tree in the middle of the copy. Unflushed data after a real power loss is detected by the SHA-256 manifest and refused, never restored unverified. Free disk space for a second copy of the installation is required (setup refuses without it).
+
+CI proof: `tests/integration/Test-InstallerUpgradeMatrix.ps1` (workflow *Opsis 3.0 RC installer Windows VM E2E*): step 02 injected failure + rollback, step 02b kill mid-copy (asserts mixed folder, committed journal, registration unchanged), step 02c recovery then failing update (asserts folder byte-identical to the previous release, user data identical), step 03 successful upgrade, uninstall.
+
+## OpsisExplorer.dll
+`installer.iss` includes `OpsisExplorer.dll` as a mandatory payload when it exists in `PublishDir` (no `skipifsourcedoesntexist`), and prints a compile-time message when it is absent (classic menu build, any installed DLL is then left unchanged). `installer/build.ps1` already builds it. The RC E2E workflow now runs `installer/explorer/Build-Explorer.ps1` into `publish` before ISCC; the matrix compares every `publish` file (including the DLL) with the upgraded installation and records its SHA-256 in `matrix-<version>.json` (`explorerDll`).
+
+## Legacy 2.4.6.1 in-place upgrade: stays refused (decision)
+Setup refuses an in-place upgrade over 2.4.6.1 (`LegacyEngineConflict`). Reasons, from the evidence in `docs/SOURCE-CONSOLIDATION.json` and the workflow:
+- 2.4.6.1 ships the external WPF Containers engine (`OpsisContainers.exe`, 14 pinned legacy files). 3.0 runs Native Containers only and must neither start nor silently delete that engine; the engine files and the user layout are the only copy of the user's container data until the first native import.
+- Its uninstaller uses `taskkill` by image name and asks whether to delete all Opsis and MotionDeskStudio roaming data: it can neither be run unattended by setup nor trusted to retain data.
+- The same AppId means setup would have to retire the engine itself: it would delete files the 3.0 setup did not install, with no prior verified archive of the user's originals. The only certified path is therefore the documented one (`docs/NATIVE-CONTAINERS-CLEAN-INSTALL-EL.md`: verified archive via `tools/legacy-clean-install`, official uninstaller by the user with data retained, clean-folder install, native import on first start), plus the VM-only candidate that proves the mechanics after the harness retired the engine.
+A supported in-place path needs an explicit owner decision to let setup remove the 14 legacy engine files after a hash-verified archive; it is not implemented.
