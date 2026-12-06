@@ -429,6 +429,22 @@ internal sealed class HelpForm : OpsisWindow
         _instructions.ForeColor = _license.ForeColor = _notes.ForeColor = _versionPicker.ForeColor = theme.Text;
         foreach (var reader in new Control[] { _instructions, _license, _notes, _versionPicker })
             GlassBlur.ApplyScrollbarTheme(reader, ThemeManager.Current.IsDark);
+        // Labels, the search row and the layout panels were left on the system defaults: the search hint and the
+        // licence text were dark on the dark Opsis background (unreadable).
+        _search.BackColor = theme.Surface;
+        _search.ForeColor = theme.Text;
+        _tabs.BackColor = theme.Background;
+        PaintChildren(this, theme.Text, theme.Background);
         _tabs.Invalidate();
+    }
+
+    private static void PaintChildren(Control parent, Color text, Color background)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is Label label) label.ForeColor = text;
+            else if (child is TableLayoutPanel or FlowLayoutPanel) child.BackColor = background;
+            PaintChildren(child, text, background);
+        }
     }
 }
