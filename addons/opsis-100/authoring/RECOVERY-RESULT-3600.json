@@ -4,7 +4,7 @@
   "checked": "2026-12-06",
   "scope": {
     "git": "Mirror clones (all refs) of gs-applabs/Opsis, Opsis.UI, Opsis.UI-public: path history including deletions; no LFS configuration found. Local Opsis object database scanned for large blobs.",
-    "github": "Release assets and Actions artifact listings of the three repositories; small evidence artifacts downloaded and read.",
+    "github": "Release assets and Actions artifact listings of the three repositories; small evidence artifacts downloaded and read. See deepSearch for the second pass.",
     "local": "User Downloads, Documents and C:\\w: file names, sizes, SHA-256 of all .webm and name-matched video/archive files, entry listing of name-matched zips. .7z/.rar contents not listed."
   },
   "summary": {
@@ -17,7 +17,11 @@
       "name": "Spectrum Original",
       "version": "R6",
       "status": "MISSING",
-      "note": "OPSIS-Spectrum-R6-Part-A.zip, Part-B.zip and Seasonal-Source.zip not found."
+      "note": "OPSIS-Spectrum-R6-Part-A.zip, Part-B.zip and Seasonal-Source.zip not found.",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Inox Rails",
@@ -43,37 +47,65 @@
           "sha256": "5d20e4123474d251ceaf778977fa353901250e7e70e329a3f3da00ec02cf8d3c",
           "probe": "h264 1920x1080 60fps 60.0s"
         }
-      ]
+      ],
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Autumn Spectrum",
       "version": "V5",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Carnival Spectrum",
       "version": "V3",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Summer Spectrum",
       "version": "V5",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Spring Spectrum",
       "version": "V4",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Winter Spectrum",
       "version": "V1",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Easter Spectrum",
       "version": "V2",
-      "status": "MISSING"
+      "status": "MISSING",
+      "reproducibility": {
+        "sourceInGit": false,
+        "assessment": "No generator script, seed, source plate or validation digest found in the history of the scanned gs-applabs repositories (only inventory/handoff mentions). Not reproducible from git."
+      }
     },
     {
       "name": "Christmas Spectrum",
@@ -84,7 +116,10 @@
       "sha256": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e",
       "matchesRecordedIdentity": true,
       "identitySource": "NEXT-INSTALLER-INVENTORY.json mediaSha256; stage-christmas-v6.py EXPECTED",
-      "probe": "vp9 1920x1080 60fps 59.998s"
+      "probe": "vp9 1920x1080 60fps 59.998s",
+      "reproducibility": {
+        "note": "Exact file already found. Git holds retouch-christmas-ornaments.py, which takes the 9fa1f9e0 source video and a pinned logo; it was not run, and it is not shown that it produced V6."
+      }
     },
     {
       "name": "Volos Lantern Spectrum",
@@ -96,14 +131,26 @@
       "matchesRecordedIdentity": true,
       "identitySource": "addons/opsis-100/authoring/cinematic-engine-r9/Install-Wallpapers-review.ps1 payload\\opsis-volos-lantern-spectrum\\wallpaper.webm (branch recovery/wallpapers-addon-1.3.0); same file name as inventory. The inventory itself records no digest.",
       "probe": "vp9 1920x1080 30fps 30.0s",
-      "note": "Pack poster.webp, index.html and opsis-wallpaper.json matching the recorded digests were not found."
+      "note": "Pack poster.webp, index.html and opsis-wallpaper.json matching the recorded digests were not found.",
+      "reproducibility": {
+        "sourceInGit": false,
+        "note": "Exact media already found. No Volos generator or source plate found in git."
+      }
     },
     {
       "name": "Mechanical Time",
       "version": "R2",
       "status": "MISSING",
       "recordedSha256": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",
-      "note": "Media not found. Generator source and validation metadata exist in git (recovery/wallpapers-addon-1.3.0, commit 5bbe5f6f, cinematic-engine-r3..r9). Source is not the approved bytes; nothing was rendered."
+      "note": "Media not found. Generator source and validation metadata exist in git (recovery/wallpapers-addon-1.3.0, commit 5bbe5f6f, cinematic-engine-r3..r9). Source is not the approved bytes; nothing was rendered.",
+      "reproducibility": {
+        "sourceInGit": true,
+        "files": [
+          "Opsis 5bbe5f6f addons/opsis-100/authoring/cinematic-engine-r3/{mechanical.py,materials.py,engine.py,render_parallel.py,mechanical-validation.json,mechanical-wallpaper.json,requirements.txt}",
+          "Opsis.UI tools/cinematic-engine/{mechanical.py,mechanical-approval-r10.json,mechanical-admission-r10.json}"
+        ],
+        "assessment": "Procedural scene with fixed seeds; no external plate seen in mechanical.py. A re-render looks possible. Byte-identical output is not guaranteed and was not tested: dependencies are unpinned (numpy>=1.26, opencv-python>=4.8), the committed requirements do not pin FFmpeg/libvpx, and numeric/encoder output can differ between builds and machines. Only an exact SHA-256 match to the recorded digest would make a regenerated file the approved one. Nothing was rendered."
+      }
     }
   ],
   "relatedFound": [
@@ -123,5 +170,37 @@
     "OPSIS-Spectrum-R6-Seasonal-Source.zip",
     "OPSIS-Europe-Assets-Batch-42.zip"
   ],
-  "releaseGate": "WALLPAPER_ADDON remains BLOCKED. No add-on, compile guard or media change."
+  "releaseGate": "WALLPAPER_ADDON remains BLOCKED. No add-on, compile guard or media change.",
+  "deepSearch": {
+    "date": "2026-12-06",
+    "git": "Full mirror clones of 16 gs-applabs repositories (all refs, history including deletions). Blobs over 1 MB, media/archive/chunk blobs and text blobs under 2 MB searched; no LFS pointers. Split parts seen: intro video parts, HELLENIKA offline data (zip listing, no video), small literature base64 transfers, a 4.8 KB legacy payload. No missing wallpaper found.",
+    "artifacts": "51 Opsis Actions artifacts (about 19.0 GB: wallpaper recovery, add-on review/migration builds 1.3.1-1.4.5, compact payload, Europe sets, unified R27, latest full-source bundles) downloaded, all digests verified, entries listed, nested installers decompressed.",
+    "releases": "All 34 exe/zip release assets of gs-applabs/Opsis downloaded, digests verified, scanned. Only the add-on 1.3.0 installer carries wallpaper video.",
+    "method": "Inno Setup payloads were read without execution by decompressing LZMA2 data chunks and carving WebM/MP4 by container length. File names inside installers are not recovered by this method; identity is by digest and name strings in payload bytes. A second marker that fails to decompress in the large installers appears to be a false positive (first chunk already covers the payload).",
+    "videosInAddonBuilds": [
+      {
+        "sha256": "567b2e206bd8ce8c2761cb1e5fa4f3e3ab1342d7d0f1b2753aed03de52fd02a1",
+        "bytes": 113495148,
+        "what": "MP4 in add-on 1.3.0-1.4.0/1.4.2 line (carved)"
+      },
+      {
+        "sha256": "83ad824326501cca2e89e948d1ce1679f2b295851c46064f2a6aec10b4c13ded",
+        "bytes": 72324834,
+        "what": "Water Ripples MP4"
+      },
+      {
+        "sha256": "8285e27ece5ed068e698dbe62d792512b9b1b85b55ca78e163e1aecb3d97e99c",
+        "bytes": 36066474,
+        "what": "baseline compact Christmas WebM, not V6"
+      },
+      {
+        "sha256": "a7af7c085992720fe77936465cc511b00bf3d3d885f9207fee09d5a07a678770",
+        "bytes": 11516321,
+        "what": "baseline Water Ripples WebM"
+      }
+    ],
+    "installedFolders": "Program Files Opsis add-on folder absent; Opsis/MotionDesk folders under Program Files, ProgramData, LocalAppData and AppData contain no video files and no opsis-100 packs.",
+    "localInstallers": "Opsis, OpsisMediaSuite and add-on setup executables found under Downloads, Documents and C:/w were scanned; none holds a missing wallpaper. OpsisMediaSuite-2.4.2.exe under C:/w/waveframe/release is NSIS, listed with the already installed 7-Zip, app.asar carved; no missing wallpaper.",
+    "notDownloaded": "Other application and host build artifacts of the gs-applabs repositories whose names do not suggest wallpapers, authoring sources or add-on payloads; older duplicate runs of host builds; release assets of repositories other than Opsis (listed by name only)."
+  }
 }
