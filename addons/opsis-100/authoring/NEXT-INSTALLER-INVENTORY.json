@@ -47,7 +47,13 @@
     {
       "name": "Inox Rails",
       "version": "V4",
-      "status": "historically approved; exact bytes not accessible"
+      "status": "recovered original media in locally verified curated REVIEW payload; Windows/host installation not certified; repository binary persistence pending",
+      "recovered": {
+        "format": "mp4",
+        "sha256": "2f58fa17b2b811958ee3b9273a1e77f765d3342b062dd31b5c44d45d8809570f",
+        "identity": "historical file name/manifest and size; historical hash absent",
+        "id": "opsis-spectrum-inox-rails"
+      }
     },
     {
       "name": "Autumn Spectrum",
@@ -84,14 +90,26 @@
       "name": "Christmas Spectrum",
       "version": "V6",
       "operation": "replace previous animated Christmas ID, preserve separate static Christmas ID",
-      "status": "historically approved; exact bytes not accessible",
-      "mediaSha256": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e"
+      "status": "recovered original media in locally verified curated REVIEW payload; Windows/host installation not certified; repository binary persistence pending",
+      "mediaSha256": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e",
+      "recovered": {
+        "format": "webm",
+        "sha256": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e",
+        "identity": "matches recorded approved hash",
+        "id": "opsis-christmas-spectrum"
+      }
     },
     {
       "name": "Volos Lantern Spectrum",
       "version": "V7",
       "file": "OPSIS-Volos-Lantern-Spectrum-V7-FHD-30sec.webm",
-      "status": "historically approved; exact bytes not accessible"
+      "status": "recovered original media in locally verified curated REVIEW payload; Windows/host installation not certified; repository binary persistence pending",
+      "recovered": {
+        "format": "webm",
+        "sha256": "01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775",
+        "identity": "recovered historical V7 file; historical hash absent",
+        "id": "opsis-volos-lantern-spectrum"
+      }
     },
     {
       "name": "Mechanical Time",
@@ -99,7 +117,13 @@
       "id": "opsis-cinematic-mechanical-time",
       "file": "OPSIS-Mechanical-Time-R2-FHD-30s.webm",
       "mediaSha256": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",
-      "status": "approved review overlay metadata present; exact bytes not accessible"
+      "status": "recovered original media in locally verified curated REVIEW payload; Windows/host installation not certified; repository binary persistence pending",
+      "recovered": {
+        "format": "webm",
+        "sha256": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",
+        "identity": "matches recorded approved hash",
+        "id": "opsis-cinematic-mechanical-time"
+      }
     }
   ],
   "archives": [
@@ -285,5 +309,137 @@
       "OPSIS-Spectrum-R6-Part-B.zip",
       "OPSIS-Spectrum-R6-Seasonal-Source.zip"
     ]
+  },
+  "curatedQualityGate": {
+    "status": "REVIEW_ONLY",
+    "date": "2026-12-06",
+    "reason": "Owner reports all 100 old procedural 3D prototypes are not good. Archive exact known IDs, preserve their source and rebuild individually before admission; no installed files removed by staging.",
+    "prototypeIds": [
+      "opsis-100-001",
+      "opsis-100-002",
+      "opsis-100-003",
+      "opsis-100-004",
+      "opsis-100-005",
+      "opsis-100-006",
+      "opsis-100-007",
+      "opsis-100-008",
+      "opsis-100-009",
+      "opsis-100-010",
+      "opsis-100-011",
+      "opsis-100-012",
+      "opsis-100-013",
+      "opsis-100-014",
+      "opsis-100-015",
+      "opsis-100-016",
+      "opsis-100-017",
+      "opsis-100-018",
+      "opsis-100-019",
+      "opsis-100-020",
+      "opsis-100-021",
+      "opsis-100-022",
+      "opsis-100-023",
+      "opsis-100-024",
+      "opsis-100-025",
+      "opsis-100-026",
+      "opsis-100-027",
+      "opsis-100-028",
+      "opsis-100-029",
+      "opsis-100-030",
+      "opsis-100-031",
+      "opsis-100-032",
+      "opsis-100-033",
+      "opsis-100-034",
+      "opsis-100-035",
+      "opsis-100-036",
+      "opsis-100-037",
+      "opsis-100-038",
+      "opsis-100-039",
+      "opsis-100-040",
+      "opsis-100-041",
+      "opsis-100-042",
+      "opsis-100-043",
+      "opsis-100-044",
+      "opsis-100-045",
+      "opsis-100-046",
+      "opsis-100-047",
+      "opsis-100-048",
+      "opsis-100-049",
+      "opsis-100-050",
+      "opsis-100-051",
+      "opsis-100-052",
+      "opsis-100-053",
+      "opsis-100-054",
+      "opsis-100-055",
+      "opsis-100-056",
+      "opsis-100-057",
+      "opsis-100-058",
+      "opsis-100-059",
+      "opsis-100-060",
+      "opsis-100-061",
+      "opsis-100-062",
+      "opsis-100-063",
+      "opsis-100-064",
+      "opsis-100-065",
+      "opsis-100-066",
+      "opsis-100-067",
+      "opsis-100-068",
+      "opsis-100-069",
+      "opsis-100-070",
+      "opsis-100-071",
+      "opsis-100-072",
+      "opsis-100-073",
+      "opsis-100-074",
+      "opsis-100-075",
+      "opsis-100-076",
+      "opsis-100-077",
+      "opsis-100-078",
+      "opsis-100-079",
+      "opsis-100-080",
+      "opsis-100-081",
+      "opsis-100-082",
+      "opsis-100-083",
+      "opsis-100-084",
+      "opsis-100-085",
+      "opsis-100-086",
+      "opsis-100-087",
+      "opsis-100-088",
+      "opsis-100-089",
+      "opsis-100-090",
+      "opsis-100-091",
+      "opsis-100-092",
+      "opsis-100-093",
+      "opsis-100-094",
+      "opsis-100-095",
+      "opsis-100-096",
+      "opsis-100-097",
+      "opsis-100-098",
+      "opsis-100-099",
+      "opsis-100-100"
+    ],
+    "baselineGalleryCount": 112,
+    "curatedGalleryCount": 15,
+    "unchangedEuropePreviewCount": 49,
+    "activeProductionAdmission": false,
+    "baselineSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+    "recoveredOriginalsZipSha256": "86476f09d018ade35bb60c1d4f88ed9bbe669cf69da2e8665e325bd25ffe7f91",
+    "stagedOutputs": [
+      {
+        "name": "OPSIS-1.4.6-Curated-Core-REVIEW.zip",
+        "bytes": 325447782,
+        "sha256": "cfada06da623a98aa9e08a4bea566374cfdfeac9df63610462fbfa84e6a0bcc5"
+      },
+      {
+        "name": "OPSIS-100-Legacy-Prototypes-ARCHIVE.zip",
+        "bytes": 3381451,
+        "sha256": "329eb77b4222044806749d07a4d9ba680d30343ff16af5ba32ddf931a85fdbf4"
+      },
+      {
+        "name": "OPSIS-1.4.6-Europe-Preview-Unchanged.zip",
+        "bytes": 139557261,
+        "sha256": "f05be9c8d084cc7ec5c9d8e925687ea4725e5c3d16dd184b4170143f7300a75e"
+      }
+    ],
+    "staticChristmas": "Not present in pinned 1.4.5 staged payload. Preserve any separate existing host entry; never delete unknown folders.",
+    "windowsAcceptance": "pending"
   }
 }

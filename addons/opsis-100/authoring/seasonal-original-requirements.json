@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "source": "Prior user instructions dated 2026-11-26, recovered from conversation; exact image bytes and old generator not recovered",
+  "status": "BLOCKED_ORIGINAL_PLATES",
+  "technical": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "seconds": 60,
+    "codec": "VP9",
+    "container": "WebM",
+    "loop": "seamless",
+    "sphere": "Original transparent iridescent Spectrum without text",
+    "camera": "Preserve original framing; no substitute scene"
+  },
+  "rules": [
+    "Use original plate and original scene-specific masks where available. Do not silently substitute external photos, use alternate terrain, or promote rejected R7.",
+    "Reconstruction is not byte-identity and requires visual acceptance. Unknown original details must not be invented as verified instructions.",
+    "Preserve rocks, bridge, buildings and static objects; use separate masked motion fields and occlusions."
+  ],
+  "scenes": [
+    {
+      "name": "Autumn",
+      "version": "V5",
+      "scene": "Stone bridge in Epirus/Zagori over a river; autumn foliage",
+      "motion": [
+        "Slow roll across entire stone bridge",
+        "Fall into river from opposite bank with splash",
+        "Water and leaves independent; preserve stone structure"
+      ],
+      "referenceFiles": [
+        "Χρυσό Φθινόπωρο στη Γέφυρα του Ζαγορίου.png",
+        "Ιριδίζουσα Μπίλια στη Γέφυρα του Φθινοπώρου.png",
+        "autumn5-storyboard.jpg"
+      ],
+      "missing": "Exact approved image and timing/source"
+    },
+    {
+      "name": "Carnival",
+      "version": "V3",
+      "scene": "Patras carnival square with fountain",
+      "motion": [
+        "One sphere only; no inscription",
+        "Smooth bounces from depth, rolling toward foreground and exiting view",
+        "Independent natural fountain water and confetti; lion mane stationary"
+      ],
+      "referenceFiles": [
+        "Πατρινό Καρναβάλι στο Ηλιοβασίλεμα.png",
+        "Αποκριάτικη Πλατεία με το Λογότυπο OPSIS.png",
+        "Carnival-v2-1250.jpg"
+      ],
+      "missing": "Exact approved image and timing/source"
+    },
+    {
+      "name": "Summer",
+      "version": "V5",
+      "scene": "Aegean Greek coastal scene with church/bell tower",
+      "motion": [
+        "Smooth transparent sphere, deeper in scene/water as requested",
+        "Boat, leaves, birds",
+        "Larger and improved birds with correct occlusion behind bell tower"
+      ],
+      "referenceFiles": [
+        "Ιριδίζουσα Σφαίρα στον Ελληνικό Κόλπο.png",
+        "Μαγική Αιγαιοπελαγίτικη Σφαίρα OPSIS.png",
+        "Summer-v2-780.jpg"
+      ],
+      "missing": "Exact approved image and timing/source"
+    },
+    {
+      "name": "Spring",
+      "version": "V4",
+      "scene": "Greek countryside, blossoming almond/olive trees, stone house, bridge, stream",
+      "motion": [
+        "Sphere rolls down stone path and enters water, disappears beneath surface",
+        "Downward water flow, gentle local ripples, reflections and foam only within water",
+        "Rocks and bridge completely stationary",
+        "Petals/butterflies from initial scene; reproduce only where documented in approved plate"
+      ],
+      "referenceFiles": [
+        "Ανοιξιάτικη ελληνική αυλή με φωτεινή σφαίρα.png",
+        "Μεσογειακό Μονοπάτι με Μαγικό Όρμπις.png"
+      ],
+      "missing": "Exact approved image and timing/source"
+    },
+    {
+      "name": "Winter",
+      "version": "V1",
+      "scene": "Greek mountain village, frozen lake, snowy stone houses",
+      "motion": [
+        "Sphere slides/rotates across ice",
+        "Snowfall and reflections; preserve original full spectrum"
+      ],
+      "referenceFiles": [
+        "Χιονισμένο χωριό δίπλα στη λίμνη.png"
+      ],
+      "missing": "Exact approved image and timing/source"
+    },
+    {
+      "name": "Easter",
+      "version": "V2",
+      "scene": "Original Greek Easter courtyard with lantern/candle",
+      "motion": [
+        "Only flames flicker",
+        "Candle and lantern must be fixed; all other scene objects stationary",
+        "No invented rolling sphere or petals in final V2"
+      ],
+      "referenceFiles": [
+        "Πασχαλινή Αυλή με Πρίσμα «OPSIS».png",
+        "Πασχαλινή Αυλή με Θέα στο Αιγαίο.png"
+      ],
+      "missing": "Exact approved image and flame masks"
+    }
+  ]
+}
