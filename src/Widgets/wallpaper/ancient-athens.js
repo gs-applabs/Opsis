@@ -90,7 +90,7 @@
         const painter = overlay.getContext('2d');
         if (!painter) { darkAcropolis = null; return null; }
         painter.imageSmoothingEnabled = true; painter.imageSmoothingQuality = 'high';
-        painter.filter = 'brightness(0.17) saturate(0.44) contrast(0.91)';
+        painter.filter = 'brightness(0.34) saturate(0.55) contrast(0.95) sepia(0.15) hue-rotate(185deg)';
         painter.drawImage(dayImage,b.x-x,b.y-y,b.w,b.h);
         painter.filter = 'none';
         const mask = document.createElement('canvas');
