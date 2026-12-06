@@ -142,7 +142,8 @@
   "exclude": [
     "ancient-athens (core)",
     "cinematic-03 (Aurora Borealis; rejected overlap)",
-    "cinematic-11 (Saturn — Beyond the Rings; rejected overlap)"
+    "cinematic-11 (Saturn — Beyond the Rings; rejected overlap)",
+    "All six Seasonal Spectrum R7 photographic review substitutes (owner rejected; preserve as historical review evidence only)"
   ],
   "proposedNotApproved": [
     {
@@ -264,5 +265,25 @@
       }
     ],
     "approval": "No recovered baseline bytes establish any missing approved version. Preserve archive intact; no promotion or production release."
+  },
+  "seasonalOriginalIdentityGate": {
+    "status": "BLOCKED",
+    "decisionDate": "2026-12-06",
+    "productionAdmission": false,
+    "requiredVersions": [
+      "Autumn V5",
+      "Carnival V3",
+      "Summer V5",
+      "Spring V4",
+      "Winter V1",
+      "Easter V2"
+    ],
+    "excludedReviewSource": "f0665fc424f5819cc18368bc5ef1fee4202aef6d",
+    "reason": "Owner explicitly rejects alternate photography and motion; CI format success is not original identity or visual approval. Recover original approved bytes or original generator and reference assets; no alternative scene substitution.",
+    "originalArchives": [
+      "OPSIS-Spectrum-R6-Part-A.zip",
+      "OPSIS-Spectrum-R6-Part-B.zip",
+      "OPSIS-Spectrum-R6-Seasonal-Source.zip"
+    ]
   }
 }

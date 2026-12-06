@@ -1,5 +1,5 @@
 {
-  "status": "REVIEW_ONLY",
+  "status": "REJECTED_FOR_ORIGINAL_IDENTITY",
   "historicalOriginalsRecovered": false,
   "sourceRenderCommit": "f0665fc424f5819cc18368bc5ef1fee4202aef6d",
   "sourceRun": 47614606480,
@@ -34,5 +34,8 @@
       "id": 15972079517,
       "digest": "1334ea22280db7f192b6edf7340d8df2caeecd3244d7c3e80319aa0a265e9e50"
     }
-  ]
+  ],
+  "productionAdmission": false,
+  "ownerDecisionDate": "2026-12-06",
+  "ownerRequirement": "All six seasonal wallpapers must be exactly the previously approved scenes and motion, not alternative photographs or R7 substitutes. Preserve R7 only as historical review evidence."
 }
