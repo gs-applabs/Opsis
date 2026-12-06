@@ -1,0 +1,74 @@
+name: mechanical-r2-repro
+# Re-render "Mechanical Time R2" from commit 5bbe5f6f and compare with the approved digest.
+# Only an exact SHA-256 match is uploaded as MATCH; everything else is NOT-APPROVED-candidate.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/3600-claude-mechanical-r2]
+    paths: ['.github/workflows/mechanical-r2-repro.yml']
+permissions:
+  contents: read
+env:
+  TARGET: b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: A-parallel3-ubuntu, os: ubuntu-24.04, mode: parallel, workers: 3, np: "numpy>=1.26", cv: "opencv-python>=4.8"}
+          - {id: B-single-encode-ubuntu, os: ubuntu-24.04, mode: single, workers: 1, np: "numpy>=1.26", cv: "opencv-python>=4.8"}
+          - {id: C-parallel1-minpins-ubuntu, os: ubuntu-24.04, mode: parallel, workers: 1, np: "numpy==1.26.4", cv: "opencv-python==4.8.1.78"}
+          - {id: D-parallel3-windows, os: windows-2025, mode: parallel, workers: 3, np: "numpy>=1.26", cv: "opencv-python>=4.8"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: 5bbe5f6f, fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: ffmpeg (ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: ffmpeg (windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: deps
+        shell: bash
+        run: |
+          python -m pip install "${{ matrix.np }}" "${{ matrix.cv }}" "trimesh>=4.0"
+          python -c "import numpy,cv2;print('numpy',numpy.__version__,'cv2',cv2.__version__)"
+          ffmpeg -version | head -3
+      - name: render
+        shell: bash
+        working-directory: addons/opsis-100/authoring/cinematic-engine-r3
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ "${{ matrix.mode }}" = parallel ]; then
+            python render_parallel.py --scene 14-mechanical-time-r2 --output "$RUNNER_TEMP/out/Mechanical-Time-R2.webm" --workers ${{ matrix.workers }}
+          else
+            python -c "
+          from scenes import SCENES
+          from engine import encode
+          import json
+          print(json.dumps(encode(SCENES['14-mechanical-time-r2'](1920,1080,30),'$RUNNER_TEMP/out/Mechanical-Time-R2.webm'),indent=1))
+          "
+          fi
+      - name: compare
+        id: cmp
+        shell: bash
+        run: |
+          f="$RUNNER_TEMP/out/Mechanical-Time-R2.webm"
+          h=$(python -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$f")
+          echo "SHA256 $h"; echo "TARGET $TARGET"
+          mkdir -p upload
+          if [ "$h" = "$TARGET" ]; then echo "MATCH"; echo "label=MATCH" >> $GITHUB_OUTPUT; cp "$f" upload/Mechanical-Time-R2.webm
+          else echo "NOT APPROVED (digest differs)"; echo "label=NOT-APPROVED-candidate" >> $GITHUB_OUTPUT; cp "$f" upload/NOT-APPROVED-candidate.webm; fi
+          printf '{"variant":"%s","sha256":"%s","target":"%s","label":"%s"}\n' "${{ matrix.id }}" "$h" "$TARGET" "$([ "$h" = "$TARGET" ] && echo MATCH || echo NOT-APPROVED-candidate)" > upload/result.json
+          cat upload/result.json
+          cp "$RUNNER_TEMP/out/Mechanical-Time-R2.json" upload/technical-report.json 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cmp.outputs.label }}-${{ matrix.id }}
+          path: upload
+          retention-days: 14
