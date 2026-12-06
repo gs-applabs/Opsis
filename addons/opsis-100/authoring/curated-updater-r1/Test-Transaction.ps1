@@ -88,7 +88,7 @@ try{
         }
     }
     RunUpdate 0 $false
-    Require ((Get-ChildItem -LiteralPath (Join-Path $hostDir 'wallpaper-addon-backups') -Directory).Count -eq 1) 'Rerun created another backup'
+    Require (@(Get-ChildItem -LiteralPath (Join-Path $hostDir 'wallpaper-addon-backups') -Directory).Count -eq 1) 'Rerun created another backup'
     Write-Host 'PASS: static absent dry run; modified prototype refusal; 100 archived; static/custom preserved; Christmas replaced; three added; idempotent. SYNTHETIC FILE FIXTURE, NOT HOST PLAYBACK.'
 }finally{
     if(Test-Path -LiteralPath $key){Remove-Item -LiteralPath $key -Recurse -Force}
