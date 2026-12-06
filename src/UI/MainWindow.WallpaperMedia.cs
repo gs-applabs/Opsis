@@ -314,6 +314,14 @@ namespace MotionDesk.UI
             AddText(panel, L("Choose which pieces of the widgets are drawn on the wallpaper, on the left or the right edge of the screen. They work over every wallpaper mode and stop with it when it pauses.",
                              "Διάλεξε ποια κομμάτια των widgets θα εμφανίζονται πάνω στο wallpaper, στην αριστερή ή στη δεξιά πλευρά της οθόνης. Δουλεύουν πάνω από κάθε τρόπο wallpaper και σταματούν όταν σταματά το wallpaper."));
 
+            // the weather block (clock / date / temperature / wind): letters or a glass card; its position and size are in the Weather page of the wallpaper
+            var wxShow = new FlatToggle { RowWidth = 440, Text = L("Weather block (time, date, temperature)", "Μπλοκ καιρού (ώρα, ημερομηνία, θερμοκρασία)"), Checked = settings.WeatherShowInfo, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 4, 8, 0) };
+            var wxCard = new FlatToggle { RowWidth = 440, Text = L("Weather block as a glass card instead of letters", "Μπλοκ καιρού ως πλαίσιο glass αντί για γράμματα"), Checked = settings.WeatherInfoCard, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 4, 8, 6) };
+            wxShow.CheckedChanged += (_, _) => WallpaperHostEngine.Instance.SetWeatherBlock(wxShow.Checked, wxCard.Checked);
+            wxCard.CheckedChanged += (_, _) => WallpaperHostEngine.Instance.SetWeatherBlock(wxShow.Checked, wxCard.Checked);
+            panel.Controls.Add(wxShow);
+            panel.Controls.Add(wxCard);
+
             // one debounce for all sliders: save the whole list, then redraw only the elements (the wallpaper itself is not restarted)
             var debounce = new System.Windows.Forms.Timer { Interval = 150 };
             Action? pending = null;

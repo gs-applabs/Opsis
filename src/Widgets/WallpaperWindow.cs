@@ -2271,6 +2271,17 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
             _ = RefreshAllAsync();
         }
 
+        public void SetWeatherBlock(bool show, bool card)
+        {
+            var settings = WallpaperSettings.Load();
+            settings.WeatherShowInfo = show;
+            settings.WeatherInfoCard = card;
+            if (show) settings.InfoOnAllModes = true;   // as a wallpaper element it must also show over videos, images and the other modes
+            settings.Save();
+            UpdateOverlayOnly();
+            _ = RefreshAllAsync();
+        }
+
         public void SetInfoCard(bool card)
         {
             var settings = WallpaperSettings.Load();

@@ -47,6 +47,8 @@
     const cache = new Map();
     let lastFrame, blended, blendedContext, darkAcropolis, darkAcropolisKey = '', lastDrawAt = 0;
     let skyMask, skyMaskKey = '', foreground, foregroundKey = '';
+    // Sky outline of the bundled day photograph (512 columns, rows from the top; measured on the image, 2 rows of margin). The automatic detector cannot follow this deep-blue gradient sky, so without it only a strip of sky was removed and the clouds/stars/birds never showed.
+    const SKY_OUTLINE = { width: 512, height: 286, rows: [64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,65,65,65,65,65,66,66,66,66,66,66,66,65,65,65,65,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,65,65,65,65,65,65,66,66,66,66,67,67,67,67,67,67,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,68,69,69,69,69,69,69,70,70,70,70,71,71,71,71,71,71,71,71,71,71,71,71,72,72,73,73,73,73,73,73,73,73,73,73,74,74,74,73,73,73,73,72,72,72,72,72,72,72,72,72,72,72,72,72,72,73,73,73,73,73,74,74,74,74,74,74,75,75,75,75,75,75,75,75,75,74,74,74,74,73,73,73,73,73,73,73,73,73,73,73,73,73,74,74,74,74,74,74,75,75,75,75,75,75,75,75,75,74,74,74,74,75,75,75,75,74,74,74,74,74,74,74,74,74,74,74,73,73,73,73,73,74,74,74,74,74,75,75,75,75,75,75,75,75,76,76,76,76,73,73,73,76,76,76,77,77,77,77,78,78,78,78,78,78,78,74,74,74,74,74,74,73,73,73,72,72,72,72,71,71,71,70,70,70,67,67,67,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,68,68,68,71,71,72,72,72,73,73,73,73,74,74,74,74,74,75,75,77,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,77,77,77,76,76,76,76,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,76,76,76,76,76,76,75,75,75,75,74,74,74,73,73,73,73,73,72,72,72,72,72,71,71,71,71,71,71,71,71,71,71,71,71,71,72,72,72,72,71,71,71,71,72,72,72,72,72,72,72,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,73,72,72,72,72,71,71,71,70,70,70,70,70,69,69,69,69,69,69,69,69,69,69,69,69,69,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,69,69,69,69,68,68,68,68,68,67,67,67,67,67] };
     const atlas = (image, width, height) => {
         const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
         const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
@@ -202,7 +204,7 @@
             if (skyMaskKey !== reference.src) {
                 skyMaskKey = reference.src; skyMask = null; foregroundKey = '';
                 try {
-                    const coarse = window.OpsisSkyMask.detect(reference, reference.src);
+                    const coarse = window.OpsisSkyMask.detect(reference, reference.src, SKY_OUTLINE);
                     skyMask = coarse && (window.OpsisSkyMask.refinePhotoSky?.(reference, coarse) || coarse);
                 } catch { /* an invalid mask must not erase the monument */ }
             }
