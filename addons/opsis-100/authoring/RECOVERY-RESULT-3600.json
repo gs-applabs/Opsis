@@ -149,12 +149,13 @@
           "Opsis 5bbe5f6f addons/opsis-100/authoring/cinematic-engine-r3/{mechanical.py,materials.py,engine.py,render_parallel.py,mechanical-validation.json,mechanical-wallpaper.json,requirements.txt}",
           "Opsis.UI tools/cinematic-engine/{mechanical.py,mechanical-approval-r10.json,mechanical-admission-r10.json}"
         ],
-        "assessment": "Procedural scene with fixed seeds; no external plate seen in mechanical.py. A re-render looks possible. Byte-identical output is not guaranteed and was not tested: dependencies are unpinned (numpy>=1.26, opencv-python>=4.8), the committed requirements do not pin FFmpeg/libvpx, and numeric/encoder output can differ between builds and machines. Only an exact SHA-256 match to the recorded digest would make a regenerated file the approved one. Nothing was rendered."
+        "assessment": "Procedural scene with fixed seeds; no external plate seen in mechanical.py. A re-render looks possible. Byte-identical output is not guaranteed and was not tested: dependencies are unpinned (numpy>=1.26, opencv-python>=4.8), the committed requirements do not pin FFmpeg/libvpx, and numeric/encoder output can differ between builds and machines. Only an exact SHA-256 match to the recorded digest would make a regenerated file the approved one. Nothing was rendered.",
+        "seasonalGeneratorsCheck": "Re-checked 2026-12-06 across 12 mirrored repos: no renderer/seed for Autumn V5, Carnival V3, Summer V5, Spring V4, Winter V1, Easter V2, Christmas, Spectrum R6 - only staging/pack/import scripts (stage-christmas-*.py, retouch-christmas-ornaments.py, pack_r5.py, import_spectrum_r5.py). Not reproducible."
       },
       "rerenderAttempt": {
         "date": "2026-12-06",
         "authorization": "user, single item, 2026-12-06",
-        "outcome": "NOT RENDERED - BLOCKED (missing dependencies); no file produced, nothing approved",
+        "outcome": "NOT MATCHED - 4 CI renders (GitHub Actions run 47615912962, branch feat/3600-claude-mechanical-r2, workflow mechanical-r2-repro); all NOT APPROVED",
         "recordedParameters": {
           "scene": "14-mechanical-time-r2",
           "entry": "render_parallel.py --scene 14-mechanical-time-r2 --workers 3",
@@ -172,16 +173,46 @@
           "opencv": "not installed",
           "trimesh": "not installed",
           "ffmpeg": "9.0.2 gyan.dev full_build (gcc 16.2.0), ffprobe present",
-          "otherPythons": "none (py -0p lists only 3.15)"
+          "otherPythons": "none (py -0p lists only 3.15)",
+          "ci": "python 3.11; ffmpeg apt (ubuntu-24.04) / choco (windows-2025); numpy 2.4.6 + opencv 5.1.0 unpinned, variant C numpy 1.26.4 + opencv 4.8.1"
         },
         "firstDifferingFactors": [
-          "numpy and opencv-python are absent; the renderer cannot run. Installing is forbidden by rules, so nothing was installed.",
-          "Original run environment unrecorded: requirements.txt is unpinned (numpy>=1.26, opencv>=4.8) and the Python/libvpx build of the 2026 original is not recorded; the current ffmpeg 9.0.2 libvpx may differ from the original, so a byte match is uncertain even with dependencies.",
-          "Chunked concat output also depends on ffmpeg muxer version (WebM container headers/timestamps, validation shows duration 29.999000)."
+          "All four digests differ from each other and from the target: output depends on numpy/opencv/ffmpeg/libvpx builds and chunking; original toolchain unrecorded.",
+          "Even the same-toolchain variants (A vs B) differ, so chunking/threading alters bytes; no tried combination reproduces b0fb3f5b."
         ],
-        "variationsTried": [],
-        "renders": [],
-        "nextStepIfPursued": "With the user's approval to use an isolated, pre-existing numpy+opencv (e.g. venv outside the repo, or a CI runner), run render_parallel.py as recorded (workers 3, low priority), compare SHA-256; try variants: workers 1/2 chunking, -threads variations, ffmpeg builds. Only an exact digest match counts as approved."
+        "variationsTried": [
+          "A",
+          "B",
+          "C",
+          "D (see renders)"
+        ],
+        "renders": [
+          {
+            "variant": "A parallel 3 workers, ubuntu",
+            "sha256": "fd00008207f8c72c2ab662735716fb5b01d4fd02063886ac036bd1ab8d10a87b",
+            "artifact": "NOT-APPROVED-candidate-A-parallel3-ubuntu",
+            "status": "NOT APPROVED"
+          },
+          {
+            "variant": "B single-process engine.encode (threads 3), ubuntu",
+            "sha256": "014f691a8f489a99fd88388ed4448689dbdd9ff45df721678b95b75b0ac6f975",
+            "artifact": "NOT-APPROVED-candidate-B-single-encode-ubuntu",
+            "status": "NOT APPROVED"
+          },
+          {
+            "variant": "C parallel 1 worker, min pins numpy 1.26.4/opencv 4.8.1, ubuntu",
+            "sha256": "5294eacd5f84c4f89df57daae83e933e65e0f1d57d052d0a25a44c2e1ba18554",
+            "artifact": "NOT-APPROVED-candidate-C-parallel1-minpins-ubuntu",
+            "status": "NOT APPROVED"
+          },
+          {
+            "variant": "D parallel 3 workers, windows-2025",
+            "sha256": "e6547d616720930609881678a9e0e313871da9c9c06f8a4dc636a171a91788f9",
+            "artifact": "NOT-APPROVED-candidate-D-parallel3-windows",
+            "status": "NOT APPROVED"
+          }
+        ],
+        "nextStepIfPursued": "Byte-identity is unlikely without the original toolchain. A visual/validation comparison (mechanical-validation.json cadence MAE values) could show equivalence but would not make a file the approved one."
       }
     }
   ],
