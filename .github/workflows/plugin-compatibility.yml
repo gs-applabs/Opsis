@@ -255,6 +255,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Build the native DSP adapter the Media Suite integration tests require (same step as its own CI)
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { throw 'native DSP configure failed' }
+          cmake --build native-dsp-build --config Release
+          if ($LASTEXITCODE) { throw 'native DSP build failed' }
+          if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
       - name: Execute Media Suite security, unit and renderer tests
         shell: pwsh
         working-directory: _compat/media-suite
