@@ -36,7 +36,10 @@ function Get-Tree([string]$root) {
     if (!(Test-Path -LiteralPath $root)) { return $map }
     $full = (Get-Item -LiteralPath $root).FullName.TrimEnd('\')
     foreach ($file in Get-ChildItem -LiteralPath $full -Recurse -File -Force) {
-        $map[$file.FullName.Substring($full.Length + 1)] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+        $name = $file.FullName.Substring($full.Length + 1)
+        # the WebView2 profile belongs to a browser process that may still hold its cache files open: record presence only
+        if ($name -match '^WebView2\\') { $map[$name] = 'volatile-webview2-profile'; continue }
+        $map[$name] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
     }
     return $map
 }
