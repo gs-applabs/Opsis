@@ -1,0 +1,43 @@
+name: OPSIS six seasonal photographic review renders R7
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/seasonal-r7/**'
+      - '.github/workflows/opsis-seasonal-r7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [autumn, carnival, summer, spring, winter, easter]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy==1.26.4 scipy==1.13.1 opencv-python-headless==4.10.0.84
+      - name: Render actual FHD60 WebM
+        run: python addons/opsis-100/authoring/seasonal-r7/render.py ${{ matrix.scene }} out/${{ matrix.scene }}
+      - name: Verify decoded video
+        shell: bash
+        run: |
+          set -euo pipefail
+          python addons/opsis-100/authoring/recovery-r7/verify_render.py out/${{ matrix.scene }}/*.webm
+          cd out/${{ matrix.scene }}
+          sha256sum *.webm *.jpg *.webp attribution.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-seasonal-${{ matrix.scene }}-R7-REVIEW
+          path: out/${{ matrix.scene }}/
+          if-no-files-found: error
+          retention-days: 90

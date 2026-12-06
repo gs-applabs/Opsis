@@ -1,0 +1,488 @@
+{
+  "autumn": {
+    "title": "Autumn Spectrum — Zagori",
+    "filename": "Agios Minas Stone Bridge and river view in Zagori.jpg",
+    "author": "Aneza Palaiou",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "anchor": 0.92,
+    "curve": [
+      [
+        0,
+        0.035,
+        0.7,
+        0.015,
+        0
+      ],
+      [
+        0.1,
+        0.035,
+        0.7,
+        0.015,
+        1
+      ],
+      [
+        0.22,
+        0.25,
+        0.65,
+        0.017,
+        1
+      ],
+      [
+        0.39,
+        0.46,
+        0.59,
+        0.018,
+        1
+      ],
+      [
+        0.53,
+        0.61,
+        0.535,
+        0.02,
+        1
+      ],
+      [
+        0.66,
+        0.745,
+        0.58,
+        0.023,
+        1
+      ],
+      [
+        0.72,
+        0.76,
+        0.61,
+        0.023,
+        1
+      ],
+      [
+        0.82,
+        0.64,
+        0.86,
+        0.026,
+        1
+      ],
+      [
+        0.88,
+        0.62,
+        0.91,
+        0.022,
+        0
+      ],
+      [
+        1,
+        0.035,
+        0.7,
+        0.015,
+        0
+      ]
+    ],
+    "water": [
+      [
+        0.515,
+        0.76
+      ],
+      [
+        0.6,
+        0.78
+      ],
+      [
+        0.68,
+        0.87
+      ],
+      [
+        0.65,
+        0.96
+      ],
+      [
+        0.46,
+        0.96
+      ],
+      [
+        0.48,
+        0.86
+      ]
+    ],
+    "effect": "leaves",
+    "legacy": "Autumn V5"
+  },
+  "carnival": {
+    "title": "Carnival Spectrum — Patras",
+    "filename": "King George square in Patra.jpg",
+    "author": "Fallacia83",
+    "license": "Attribution-only; derivative and commercial use permitted",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/File:King_George_square_in_Patra.jpg#Licensing",
+    "anchor": 1,
+    "curve": [
+      [
+        0,
+        0.07,
+        0.7,
+        0.012,
+        0
+      ],
+      [
+        0.1,
+        0.07,
+        0.7,
+        0.012,
+        1
+      ],
+      [
+        0.23,
+        0.15,
+        0.65,
+        0.016,
+        1
+      ],
+      [
+        0.32,
+        0.22,
+        0.69,
+        0.02,
+        1
+      ],
+      [
+        0.44,
+        0.17,
+        0.81,
+        0.027,
+        1
+      ],
+      [
+        0.62,
+        0.3,
+        0.89,
+        0.04,
+        1
+      ],
+      [
+        0.84,
+        0.85,
+        0.96,
+        0.058,
+        1
+      ],
+      [
+        0.96,
+        1.08,
+        0.96,
+        0.065,
+        0
+      ],
+      [
+        1,
+        0.07,
+        0.7,
+        0.012,
+        0
+      ]
+    ],
+    "water": [
+      [
+        0.06,
+        0.742
+      ],
+      [
+        0.31,
+        0.733
+      ],
+      [
+        0.31,
+        0.78
+      ],
+      [
+        0.07,
+        0.79
+      ]
+    ],
+    "effect": "confetti",
+    "legacy": "Carnival V3"
+  },
+  "summer": {
+    "title": "Summer Spectrum — Aegean",
+    "filename": "Santorini 38.jpg",
+    "author": "LBM1948",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "anchor": 0.35,
+    "curve": [
+      [
+        0,
+        0.54,
+        0.39,
+        0.027,
+        1
+      ],
+      [
+        0.25,
+        0.68,
+        0.33,
+        0.033,
+        1
+      ],
+      [
+        0.5,
+        0.76,
+        0.41,
+        0.035,
+        1
+      ],
+      [
+        0.75,
+        0.65,
+        0.46,
+        0.03,
+        1
+      ],
+      [
+        1,
+        0.54,
+        0.39,
+        0.027,
+        1
+      ]
+    ],
+    "water": [
+      [
+        0.43,
+        0.17
+      ],
+      [
+        0.91,
+        0.13
+      ],
+      [
+        0.93,
+        0.27
+      ],
+      [
+        0.78,
+        0.31
+      ],
+      [
+        0.67,
+        0.43
+      ],
+      [
+        0.46,
+        0.4
+      ]
+    ],
+    "effect": "birds",
+    "legacy": "Summer V5"
+  },
+  "spring": {
+    "title": "Spring Spectrum — Voidomatis",
+    "filename": "Voidomatis river springs.jpg",
+    "author": "Diomidis Spinellis",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "anchor": 1,
+    "curve": [
+      [
+        0,
+        0.09,
+        0.43,
+        0.018,
+        0
+      ],
+      [
+        0.1,
+        0.09,
+        0.43,
+        0.018,
+        1
+      ],
+      [
+        0.3,
+        0.25,
+        0.48,
+        0.025,
+        1
+      ],
+      [
+        0.45,
+        0.38,
+        0.55,
+        0.031,
+        1
+      ],
+      [
+        0.55,
+        0.47,
+        0.59,
+        0.034,
+        1
+      ],
+      [
+        0.65,
+        0.53,
+        0.65,
+        0.031,
+        0.75
+      ],
+      [
+        0.79,
+        0.58,
+        0.72,
+        0.027,
+        0
+      ],
+      [
+        1,
+        0.09,
+        0.43,
+        0.018,
+        0
+      ]
+    ],
+    "water": [
+      [
+        0.06,
+        0.59
+      ],
+      [
+        0.28,
+        0.59
+      ],
+      [
+        0.43,
+        0.6
+      ],
+      [
+        0.63,
+        0.6
+      ],
+      [
+        0.72,
+        0.65
+      ],
+      [
+        0.72,
+        0.75
+      ],
+      [
+        0.46,
+        0.82
+      ],
+      [
+        0.1,
+        0.78
+      ]
+    ],
+    "effect": "foam",
+    "legacy": "Spring V4"
+  },
+  "winter": {
+    "title": "Winter Spectrum — Kastoria",
+    "filename": "Frozen lake in Kastoria Greece.jpg",
+    "author": "Jolovema",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha1": "7c3266eace238aa628fea05d59dcd67e22cbd09c",
+    "anchor": 0.5,
+    "curve": [
+      [
+        0,
+        0.12,
+        0.58,
+        0.022,
+        1
+      ],
+      [
+        0.25,
+        0.36,
+        0.68,
+        0.034,
+        1
+      ],
+      [
+        0.5,
+        0.76,
+        0.75,
+        0.046,
+        1
+      ],
+      [
+        0.75,
+        0.57,
+        0.53,
+        0.025,
+        1
+      ],
+      [
+        1,
+        0.12,
+        0.58,
+        0.022,
+        1
+      ]
+    ],
+    "effect": "snow",
+    "legacy": "Winter V1"
+  },
+  "easter": {
+    "title": "Easter Spectrum — Paros",
+    "filename": "Greece (46421139164).jpg",
+    "author": "Paolo Gamba",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "sha1": "9fbae7c7fd02f6fd9404940bd1090203ff0ae306",
+    "anchor": 1,
+    "curve": [
+      [
+        0,
+        0.59,
+        0.8,
+        0.015,
+        0
+      ],
+      [
+        0.12,
+        0.59,
+        0.8,
+        0.015,
+        1
+      ],
+      [
+        0.33,
+        0.56,
+        0.84,
+        0.026,
+        1
+      ],
+      [
+        0.55,
+        0.46,
+        0.89,
+        0.038,
+        1
+      ],
+      [
+        0.76,
+        0.7,
+        0.95,
+        0.044,
+        1
+      ],
+      [
+        0.93,
+        0.85,
+        0.98,
+        0.05,
+        0
+      ],
+      [
+        1,
+        0.59,
+        0.8,
+        0.015,
+        0
+      ]
+    ],
+    "effect": "petals",
+    "legacy": "Easter V2"
+  }
+}
