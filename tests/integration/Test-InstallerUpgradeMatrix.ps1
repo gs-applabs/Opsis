@@ -159,7 +159,14 @@ try {
     foreach ($name in $roamingBefore.Keys) {
         if ((Get-FileHash -LiteralPath (Join-Path $roaming $name) -Algorithm SHA256).Hash -ne $roamingUpgraded[$name]) { throw "Uninstall altered user data: $name" }
     }
-    Assert-SameTree $localBefore (Get-Tree $local) 'Local user data after uninstall'
+    # Every local file the user had must be byte-identical. The installer-intro step above runs the real player, which creates a browser cache
+    # under WebView2\ (and its processes may still write to it): only new files there are expected; nothing else may appear.
+    $localAfter = Get-Tree $local
+    foreach ($name in $localBefore.Keys) {
+        if ($localAfter[$name] -ne $localBefore[$name]) { throw "Uninstall altered local user data: $name" }
+    }
+    $unexpectedLocal = @($localAfter.Keys | Where-Object { !$localBefore.ContainsKey($_) -and $_ -notmatch '^WebView2\\' })
+    if ($unexpectedLocal.Count -gt 0) { throw "Unexpected local files after uninstall: $(($unexpectedLocal | Select-Object -First 10) -join '; ')" }
     if ((Get-FileHash -LiteralPath (Join-Path $target 'vm-user-preserve.txt') -Algorithm SHA256).Hash -ne $installed['vm-user-preserve.txt']) { throw 'Uninstall altered an unowned file' }
 
     [ordered]@{
