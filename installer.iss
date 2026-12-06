@@ -160,8 +160,8 @@ english.SnapshotFailed=Setup could not create a verified recovery copy of the in
 greek.SnapshotFailed=Το πρόγραμμα εγκατάστασης δεν μπόρεσε να δημιουργήσει επαληθευμένο αντίγραφο ανάκτησης των αρχείων του Opsis (%1). Δεν έγινε καμία αλλαγή. Κλείστε το Opsis και δοκιμάστε ξανά.
 english.RollbackIncomplete=The update failed and %1 previous Opsis file(s) could not be restored. Run the setup of your previous version again before starting Opsis.
 greek.RollbackIncomplete=Η ενημέρωση απέτυχε και %1 αρχεία της προηγούμενης έκδοσης του Opsis δεν αποκαταστάθηκαν. Εκτελέστε ξανά την εγκατάσταση της προηγούμενης έκδοσης πριν ανοίξετε το Opsis.
-greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.30.1 ως πρόσθετου του Opsis
-english.CrawlerTask=Download and install News Crawler 0.30.1 as an Opsis plugin
+greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.31.0 ως πρόσθετου του Opsis
+english.CrawlerTask=Download and install News Crawler 0.31.0 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
 english.CrawlerInstallFailed=Opsis was installed, but the optional News Crawler installer failed (code %1). Check the prerequisites before retrying.
 
@@ -178,9 +178,9 @@ Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restar
 Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
 #ifdef CrawlerSetup
-Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: deleteafterinstall
+Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"; Flags: deleteafterinstall
 #else
-Source: "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; ExternalSize: 7857223; Hash: "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"; Flags: external download ignoreversion deleteafterinstall
+Source: "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.31.0/OpsisNewsCrawler-Setup.exe"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; ExternalSize: 13527888; Hash: "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"; Flags: external download ignoreversion deleteafterinstall
 #endif
 
 [Icons]

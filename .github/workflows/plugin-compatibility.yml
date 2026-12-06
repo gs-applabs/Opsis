@@ -10,7 +10,7 @@ on:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: 'c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2'
+        default: 'db8384e8a1b444773184050a3a35dedfbce880b4'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || 'c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2' }}
+          ref: ${{ inputs.crawler_ref || 'db8384e8a1b444773184050a3a35dedfbce880b4' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4

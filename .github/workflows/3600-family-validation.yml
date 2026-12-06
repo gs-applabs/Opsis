@@ -42,9 +42,9 @@ jobs:
           $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
           if(Test-Path $root){throw 'Unexpected existing host on disposable runner'}
           Copy-Item publish $root -Recurse
-          $crawler=Join-Path $PWD 'Crawler-0.30.1.exe'
-          Invoke-WebRequest 'https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe' -OutFile $crawler
-          if((Get-FileHash $crawler).Hash.ToLowerInvariant() -ne 'ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0'){throw 'Released Crawler hash mismatch'}
+          $crawler=Join-Path $PWD 'Crawler-0.31.0.exe'
+          Invoke-WebRequest 'https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.31.0/OpsisNewsCrawler-Setup.exe' -OutFile $crawler
+          if((Get-FileHash $crawler).Hash.ToLowerInvariant() -ne '4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3'){throw 'Released Crawler hash mismatch'}
           $a=@(Get-ChildItem addon -Filter '*.exe' -Recurse -File)
           if($a.Count -ne 1){throw 'Expected one Add-on EXE'}
           $hash=((Get-Content ($a[0].FullName+'.sha256') -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
@@ -67,7 +67,7 @@ jobs:
           }
           $before=Scan $root
           $args='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-          Setup (Resolve-Path Crawler-0.30.1.exe).Path ($args+' /MODE=integrated /PLUGINROOT="'+$plugins+'" /DEPS=none') 'crawler'
+          Setup (Resolve-Path Crawler-0.31.0.exe).Path ($args+' /MODE=integrated /PLUGINROOT="'+$plugins+'" /DEPS=none') 'crawler'
           $dir=Join-Path $plugins 'Opsis - Desktop Customization'
           $dll=Join-Path $dir 'OpsisNewsCrawler.OpsisPlugin.dll'
           if(!(Test-Path $dll) -or [Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne '1.0.0.0'){throw 'Actual installed plugin identity mismatch'}
@@ -142,7 +142,7 @@ jobs:
           '@ | Set-Content probe/Program.cs
           dotnet run --project probe/Probe.csproj -c Release -- $root
           if($LASTEXITCODE -ne 0){throw 'Actual catalog probe failed'}
-          [pscustomobject]@{host='3.0.0.3600';sha=(git -C host rev-parse HEAD);crawler='0.30.1 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio='1.2.1 actual ZIP';mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{host='3.0.0.3600';sha=(git -C host rev-parse HEAD);crawler='0.31.0 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio='1.2.1 actual ZIP';mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

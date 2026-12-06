@@ -24,12 +24,12 @@
     {
       "id": "newscrawler",
       "repo": "OpsisNewsCrawler",
-      "tag": "v0.30.1",
+      "tag": "v0.31.0",
       "role": "news provider, hosted DLL or standalone",
       "assets": [
         {
           "name": "OpsisNewsCrawler-Setup.exe",
-          "sha256": "ead8bffa467aeb3545c9a4f7c758f5173e842eb12b9480dea8321cce16c55aa0"
+          "sha256": "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"
         }
       ]
     },
@@ -138,8 +138,8 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "c1a8852b9967874d97485dc1bc8ca19bb0a6ccd2",
-      "productVersion": "0.30.1",
+      "source": "db8384e8a1b444773184050a3a35dedfbce880b4",
+      "productVersion": "0.31.0",
       "pluginTests": 112,
       "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
       "priorGuardCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
