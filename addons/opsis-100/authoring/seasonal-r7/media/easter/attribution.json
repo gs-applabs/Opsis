@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Greece_%2846421139164%29.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/5/55/Greece_%2846421139164%29.jpg",
+  "author": "Paolo Gamba",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Easter V2",
+  "sourceSha256": "4971c80b9071455ff93a8bbe4f42107af702e37483fdd96a147f5e65fe26584c",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "b66a94561e3350f470872e3c2f6ab04b9c06c7c3342c7ea3a65ff557a8f5d370",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}

@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Santorini_38.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Santorini_38.jpg",
+  "author": "LBM1948",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Summer V5",
+  "sourceSha256": "04cb086d237c7133a299d93eada009254ac70d28771bdbd9bae3da30dbc60ddb",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "fc9bcbc6afa3bd44b1451eb90ceddd804c2df0451059345f896ddb93a7a70525",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}

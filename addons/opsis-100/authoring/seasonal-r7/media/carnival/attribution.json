@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:King_George_square_in_Patra.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/2/2d/King_George_square_in_Patra.jpg",
+  "author": "Fallacia83",
+  "license": "Attribution-only; derivative and commercial use permitted",
+  "licenseUrl": "https://commons.wikimedia.org/wiki/File:King_George_square_in_Patra.jpg#Licensing",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Carnival V3",
+  "sourceSha256": "05c3ea9165c971385262180eb60c984f32873c900263abdc509a28f4beac19d3",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "4a3f97d8436f0367e34d82dd4b33798962e34c4fedda95fc48cd93bbd4882402",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}

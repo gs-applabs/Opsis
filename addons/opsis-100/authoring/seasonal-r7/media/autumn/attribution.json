@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Agios_Minas_Stone_Bridge_and_river_view_in_Zagori.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/3/36/Agios_Minas_Stone_Bridge_and_river_view_in_Zagori.jpg",
+  "author": "Aneza Palaiou",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Autumn V5",
+  "sourceSha256": "b204ec947cc11c2319a25e187d5cc2bb1675e7ea1706b785e04bafa651e7e19f",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "286c941290191ce3201ba344b2d64b0f88d4be55d6782e3f475d5c073f6eacd9",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}

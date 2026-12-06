@@ -1,0 +1,38 @@
+{
+  "status": "REVIEW_ONLY",
+  "historicalOriginalsRecovered": false,
+  "sourceRenderCommit": "f0665fc424f5819cc18368bc5ef1fee4202aef6d",
+  "sourceRun": 47614606480,
+  "artifacts": [
+    {
+      "scene": "spring",
+      "id": 15972997549,
+      "digest": "07c524f1d0c27027794a84e3e8f3103e6863b19d5d94db80e28e2219826ba29c"
+    },
+    {
+      "scene": "carnival",
+      "id": 15972917499,
+      "digest": "bf151d185273d0d46efad6bb79e93eb17254f8fcc381c56200ee629d44223d0b"
+    },
+    {
+      "scene": "autumn",
+      "id": 15972876750,
+      "digest": "9fe1fc8a287b10272f69a6010ac9a5794984a6d3c3d3ef004151d6fbbb56adbb"
+    },
+    {
+      "scene": "easter",
+      "id": 15972558497,
+      "digest": "04002ce312a12da98aab49563cfc370db2f7e31e4b187cd5a08f7eca69ff9661"
+    },
+    {
+      "scene": "winter",
+      "id": 15972329734,
+      "digest": "f3044e8f6b036cca685ea92ef7a631b8e48c0d1803ca73de295baf796ce41cc0"
+    },
+    {
+      "scene": "summer",
+      "id": 15972079517,
+      "digest": "1334ea22280db7f192b6edf7340d8df2caeecd3244d7c3e80319aa0a265e9e50"
+    }
+  ]
+}

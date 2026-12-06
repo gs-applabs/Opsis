@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Frozen_lake_in_Kastoria_Greece.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/7/75/Frozen_lake_in_Kastoria_Greece.jpg",
+  "author": "Jolovema",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Winter V1",
+  "sourceSha256": "7289c8ec9dd3a5ff4c5d7a0ed023eab7f94aab4ed8799964b74faabecf9a1d53",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "b45edf3879a5337a7373f04e3ec461eb79e31cb0ae78a2a1b9f70df169c894ca",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}

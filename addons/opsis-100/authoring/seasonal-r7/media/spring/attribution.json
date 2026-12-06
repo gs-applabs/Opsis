@@ -1,0 +1,14 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Voidomatis_river_springs.jpg",
+  "download": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Voidomatis_river_springs.jpg",
+  "author": "Diomidis Spinellis",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "modifications": "Native 16:9 crop, original OPSIS sphere composited, procedural particle/light overlays; distinct review candidate, no original-version or photorealistic simulation claim.",
+  "historicalTarget": "Spring V4",
+  "sourceSha256": "386fa419a9b2915e316877e28f115d528219dd7fc693a47a51faafac592e8b9b",
+  "sphereSha256": "d99220c274a496225523e64e0d282d36ac6edb873bfa8942c6939f097e3dad50",
+  "outputSha256": "f36abc9e770b5d131e26f0ac653208da0863484bf3d78ae4d4f60485384db282",
+  "approval": "REVIEW_ONLY",
+  "renderedFrames": 3600
+}
