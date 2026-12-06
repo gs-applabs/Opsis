@@ -166,6 +166,31 @@ internal static class ExplorerTabLifecycleChecks
             "G16 folder view that does not match the selected tab caption is refused");
         check(ExplorerNativeTabs.IsNewTabButton("AddButton") && !ExplorerNativeTabs.IsNewTabButton("CloseButton"),
             "G16 new-tab provider identity allowlist");
+        check(ExplorerNativeTabs.MenuSemantic("SortAndGroupButton") == "Sort" && ExplorerNativeTabs.MenuSemantic("ViewMenuButton") == "View" &&
+            !ExplorerNativeTabs.AllowedCommandMenu("Προβολή") && !ExplorerNativeTabs.AllowedCommandMenu("Ταξινόμηση και ομαδοποίηση"),
+            "G16 menu identity comes from the provider ID; localized (Greek) captions are never matched");
+
+        // Greek-localized shell: captions are Greek, provider IDs are not. Identity
+        // (owner, tab id, path, order) decides; a caption is only a cross-check and
+        // must hold under any thread culture (Turkish/Greek casing included).
+        var greek = new Strip(@"C:\Αρχική", @"C:\Λήψεις");
+        var greekDone = ExplorerNativeTabs.RestoreTabsCore(greek.Snapshot(), [@"C:\Έγγραφα", @"C:\Φωτογραφίες"], greek.Driver(), CancellationToken.None);
+        check(greek.Folders.SequenceEqual(new[] { @"C:\Αρχική", @"C:\Λήψεις", @"C:\Έγγραφα", @"C:\Φωτογραφίες" }) && greek.Selected == "1" &&
+            greekDone.Changed.Count() == 2, "G16 Greek folder names restore as appended tabs in exact order");
+        var greekStrip = new Strip(@"C:\Λήψεις").Snapshot();
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            foreach (var name in new[] { "el-GR", "tr-TR", "en-US" })
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(name);
+                ExplorerNativeTabs.RequireCaption(greekStrip, "Λήψεις");
+                ExplorerNativeTabs.RequireCaption(greekStrip, "ΛΉΨΕΙΣ");
+            }
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
+        check(Catch<NotSupportedException>(() => ExplorerNativeTabs.RequireCaption(greekStrip, "Έγγραφα")) != null,
+            "G16 Greek caption cross-check accepts the matching folder under el-GR, tr-TR and en-US and refuses another folder");
     }
 
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
@@ -218,7 +243,8 @@ internal static class ExplorerTabLifecycleChecks
         }
         Console.WriteLine("Native tab lifecycle OS build " + Environment.OSVersion.Version);
         string Make(string name) { string p = Path.Combine(root, name); Directory.CreateDirectory(p); return p; }
-        string first = Make("opsis-tab-lifecycle"), second = Make("opsis-tab-two"), third = Make("opsis-tab-three");
+        // Greek names: the real Explorer must capture and restore non-ASCII folders by identity and path.
+        string first = Make("opsis-tab-lifecycle"), second = Make("opsis-δεύτερος-φάκελος"), third = Make("opsis-τρίτος-φάκελος");
         var launch = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
         launch.ArgumentList.Add(first);
         using var request = Process.Start(launch);

@@ -267,6 +267,11 @@ public static partial class ExplorerNativeTabs
         // has no provider ID and stays refused rather than matched by caption.
         id is "ViewButton" or "ViewMenuButton" or "SortButton" or "SortMenuButton" or "SortAndGroupButton";
 
+    // The menu kind comes from the provider ID only, never from the caption: the
+    // caption is localized (Greek, ...) and is shown to the user, not trusted.
+    internal static string MenuSemantic(string automationId) =>
+        automationId.StartsWith("View",StringComparison.Ordinal)?"View":"Sort";
+
     private static List<AutomationElement> FindCommandElements(AutomationElement root, uint pid, Stopwatch clock, bool findBar)
     {
         var walker = TreeWalker.ControlViewWalker;
@@ -323,7 +328,7 @@ public static partial class ExplorerNativeTabs
             var state=pattern.Current.ExpandCollapseState;
             if(state!=ExpandCollapseState.Expanded && state!=ExpandCollapseState.Collapsed) continue;
             string id=Id(element), name=p.Name??"";
-            string semantic=p.AutomationId.StartsWith("View",StringComparison.Ordinal)?"View":"Sort";
+            string semantic=MenuSemantic(p.AutomationId);
             if(id==barId || !semantics.Add(semantic) || !patterns.TryAdd(id,pattern) ||
                 name.Length>512 || name.Any(char.IsControl))
                 throw new NotSupportedException("Ambiguous native Command Bar menu identity.");

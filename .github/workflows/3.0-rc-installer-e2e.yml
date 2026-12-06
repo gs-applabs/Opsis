@@ -25,11 +25,11 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','feat/3600-claude-open-items')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
-          if ($env:GITHUB_REF_NAME -in @('test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
+          if ($env:GITHUB_REF_NAME -in @('test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','feat/3600-claude-open-items') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
@@ -37,6 +37,15 @@ jobs:
           if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.*') { throw 'Legacy Containers runtime in installer input' }
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
+      - name: Build the native Explorer extension into the publish folder, as installer/build.ps1 does
+        run: |
+          # The shipped setup must contain OpsisExplorer.dll, otherwise an upgrade
+          # leaves the DLL of the previous release in place (no classic fallback here).
+          & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
+          if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'Explorer extension build failed' }
+          $dll = Get-Item publish/OpsisExplorer.dll -ErrorAction Stop
+          if ($dll.Length -lt 4096) { throw 'OpsisExplorer.dll is implausibly small' }
+          Write-Host "OpsisExplorer.dll $((Get-FileHash $dll.FullName -Algorithm SHA256).Hash)"
       - name: Run existing experience smoke including upgrade archive regression
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
