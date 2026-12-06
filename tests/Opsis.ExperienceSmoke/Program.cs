@@ -941,6 +941,17 @@ try
         }
     }
     finally { EqualizerApoService.ConfigDirOverride = oldApoOverride; }
+    {
+        // Changing the theme must never put the container material (corner radius, glass, fonts) back to the default
+        var chosen = (DesktopMaterial.Preset("Frosted") with { Radius = 27, RadiusSet = true, ItemFontSize = 13 }).Normalized();
+        DesktopMaterials.Set(DesktopSurface.Containers, chosen);
+        foreach (var mode in new[] { "Midnight", "Dawn", "Contrast", "SignatureGlass", "Follow", "Forest" })
+        {
+            MotionDesk.UI.ThemeManager.SetMode(mode);
+            var kept = DesktopMaterials.Get(DesktopSurface.Containers);
+            Check(kept.Equals(chosen), "Container material survives the theme change to " + mode + ": " + kept);
+        }
+    }
     var familyFixture = new MotionDesk.Widgets.FamilyApp("crawler", "Crawler", "OpsisNewsCrawler", "", new[]{"CrawlerPlugin.dll","Crawler.exe"}, "gs-applabs");
     Check(MotionDesk.Widgets.FamilyApp.SelectExecutablePath(familyFixture.Paths, _=>true)=="Crawler.exe", "Family never resolves DLL as executable");
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{familyFixture}, new HashSet<string>(), _=>"CrawlerPlugin.dll").Count==0, "DeskStrip never auto-pins plugin DLL");
