@@ -1,0 +1,48 @@
+name: OPSIS Inox source reproduction review
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/recovery-r7/**'
+      - '.github/workflows/opsis-inox-source-recovery-r7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce-inox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OPSIS_SPECTRUM_SOURCE: ${{ github.workspace }}/work/spectrum.webm
+      OPSIS_OUTPUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy==1.26.4 scipy==1.13.1 numba==0.60.0 opencv-python-headless==4.10.0.84
+      - name: Recover original source video from verified historical payload
+        run: |
+          mkdir -p work out
+          gh api repos/${{ github.repository }}/actions/artifacts/15345292444/zip > work/baseline.zip
+          echo 'dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6  work/baseline.zip' | sha256sum -c
+          unzip -p work/baseline.zip staged/payload/opsis-spectrum-water-ripples/wallpaper.webm > work/spectrum.webm
+          echo 'a7af7c085992720fe77936465cc511b00bf3d3d885f9207fee09d5a07a678770  work/spectrum.webm' | sha256sum -c
+      - name: Render recovered Inox geometry and rolling sphere
+        run: python addons/opsis-100/authoring/recovery-r7/inox_v4_reproduction.py
+      - name: Verify decoded video and technical contract
+        run: |
+          python addons/opsis-100/authoring/recovery-r7/verify_render.py out/OPSIS-Inox-Rails-V4-reproduction-REVIEW.webm
+          sha256sum out/*.webm > out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Inox-V4-reproduction-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
