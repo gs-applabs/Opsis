@@ -177,6 +177,50 @@ public sealed partial class MainWindow
             if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
                 ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, ink, fill);
         };
+        // the flat native frame is a bright 1 px box with a boxed arrow: repaint the frame and the arrow in the Opsis colours
+        if (!SystemInformation.HighContrast) new ComboFramePainter(combo);
+    }
+
+    private sealed class ComboFramePainter : NativeWindow
+    {
+        private const int WmPaint = 0x000F;
+        private readonly ComboBox _combo;
+
+        internal ComboFramePainter(ComboBox combo)
+        {
+            _combo = combo;
+            if (combo.IsHandleCreated) AssignHandle(combo.Handle);
+            combo.HandleCreated += (_, _) => { ReleaseHandle(); AssignHandle(combo.Handle); };
+            combo.HandleDestroyed += (_, _) => ReleaseHandle();
+            combo.MouseEnter += (_, _) => combo.Invalidate();
+            combo.MouseLeave += (_, _) => combo.Invalidate();
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WmPaint) Frame();
+        }
+
+        private void Frame()
+        {
+            if (_combo.IsDisposed || !_combo.IsHandleCreated || _combo.Width < 30 || _combo.Height < 12) return;
+            var size = _combo.ClientSize;
+            bool hot = _combo.Focused || _combo.ClientRectangle.Contains(_combo.PointToClient(Cursor.Position));
+            var back = _combo.BackColor;
+            using var g = Graphics.FromHwnd(_combo.Handle);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int arrowWidth = 24;
+            using (var brush = new SolidBrush(back)) g.FillRectangle(brush, size.Width - arrowWidth - 1, 1, arrowWidth, size.Height - 2);
+            Color ink = TextContrast.Readable(hot ? UiTheme.AccentCyan : UiTheme.TextSecondary, back);
+            using (var chevron = new Pen(ink, 1.6f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+            {
+                float cx = size.Width - arrowWidth / 2f - 1, cy = size.Height / 2f;
+                g.DrawLines(chevron, new[] { new PointF(cx - 4, cy - 2), new PointF(cx, cy + 2), new PointF(cx + 4, cy - 2) });
+            }
+            using var frame = new Pen(ActionOutline(hot ? UiTheme.AccentCyan : UiTheme.Border, back));
+            g.DrawRectangle(frame, 0, 0, size.Width - 1, size.Height - 1);
+        }
     }
 
     // Shared tab layout for the main window and native secondary dialogs.
