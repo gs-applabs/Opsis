@@ -26,7 +26,12 @@ public sealed partial class MainWindow
         {
             if (refreshing) return;
             var mode = modes[Array.IndexOf(names, name)];
-            Save(mode == "Custom" ? material with { Mode = "Custom" } : DesktopMaterial.Preset(mode), rebuild: true);
+            // a selection event that does not change the look (e.g. a rebuilt combo after a theme change) must never reset the person's settings
+            if (mode == material.Mode) return;
+            // a corner radius the person chose stays when only the material kind changes
+            var next = mode == "Custom" ? material with { Mode = "Custom" } : DesktopMaterial.Preset(mode);
+            if (material.RadiusSet) next = next with { Radius = material.Radius, RadiusSet = true };
+            Save(next, rebuild: true);
         });
         card.Controls.Add(propertyRows);
         if (target == DesktopSurface.Widgets)
