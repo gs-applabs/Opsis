@@ -8501,5 +8501,17 @@
     ],
     "ci": "U150 and 0d0966c exact workflows still queued at start; no terminal failures to repair. U151 Windows validation pending.",
     "remaining": "Capture limited to 16 unique local tabs on supported provider; no guarantee of exact restoration or tab reordering/grouping. Native UIA Drag is read-only. No new reports, runtime workers, hooks, protected-file changes or duplicate session engine. Retain all existing release gates."
+  },
+  "u152NativeShell": {
+    "date": "2026-12-06",
+    "base": "2a7073567153d7edaeed3b57848b6f830ed90b77",
+    "branch": "feat/3600-claude-native",
+    "source": "29e8d133260c58246ca6b7f81f2de3db6a5f6643",
+    "changes": [
+      "G16: restore saved folders as appended native tabs, reorder folder locations across existing tabs, group-by-parent adjacency; exact identity/order/selection/path checks, single dispatch, rollback only on an unchanged strip. Existing ExplorerNativeTabs and ExplorerSessionStore owners.",
+      "G16: fix U151 on real tabbed Explorer: every tab view reports visible (selected tab = first ShellTabWindowClass plus caption cross-check); add-button identity AddButton and sort menu identity SortAndGroupButton as observed on build 26100."
+    ],
+    "ci": "p1-p2 run 47576655021 success: windows-2025 build 26100 real Explorer 44 assertions; windows-2022 build 20348 refuses tab provider (NOT_TESTED, fail closed), 31 assertions. Family run 47576657515: build and ExperienceSmoke step success, later released-Crawler coexistence step failure.",
+    "remaining": "No supported native tab move or tab group API: tabs keep identity and history, only folder locations move. Virtual or duplicate folder tabs refused. Windows 11 client build, localized shell, physical UI and dialog buttons not certified. View menu has no provider ID and stays refused. No score change; all release gates retained."
   }
 }

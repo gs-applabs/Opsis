@@ -10,7 +10,7 @@ namespace MotionDesk.Services;
 /// No input simulation, binary patching, hooks, private messages, or polling.
 /// Unknown/multiple tab strips and stale observations are read-only/refused.
 /// </summary>
-public static class ExplorerNativeTabs
+public static partial class ExplorerNativeTabs
 {
     public sealed record Window(long Handle, uint Pid, uint Thread, long Started, string Title)
     {
@@ -116,7 +116,7 @@ public static class ExplorerNativeTabs
             }
             if (entry.Depth > 0 && !findGroup &&
                 (type == ControlType.TabItem || (type == ControlType.ListItem && current.ClassName == "ListViewItem") ||
-                 (type == ControlType.Button && current.AutomationId == "NewTabButton")))
+                 (type == ControlType.Button && IsNewTabButton(current.AutomationId))))
             {
                 result.Add(e); continue;
             }
@@ -132,6 +132,10 @@ public static class ExplorerNativeTabs
         }
         return result;
     }
+
+    // Provider IDs of the strip's own add button: "AddButton" is the WinUI TabView
+    // template part, "NewTabButton" the earlier probe. Still refused unless unique.
+    internal static bool IsNewTabButton(string id) => id is "AddButton" or "NewTabButton";
 
     // Only an explicit, unique close button inside the exact observed tab is
     // admitted. Names are provider IDs, never translated captions or coordinates.
@@ -259,7 +263,9 @@ public static class ExplorerNativeTabs
     // The following provider IDs are capability probes, not a Windows contract.
     // Never invoke arbitrary toolbar commands (delete, rename, share, etc.).
     internal static bool AllowedCommandMenu(string id) =>
-        id is "ViewButton" or "ViewMenuButton" or "SortButton" or "SortMenuButton";
+        // "SortAndGroupButton" is what build 26100 actually exposes; its View button
+        // has no provider ID and stays refused rather than matched by caption.
+        id is "ViewButton" or "ViewMenuButton" or "SortButton" or "SortMenuButton" or "SortAndGroupButton";
 
     private static List<AutomationElement> FindCommandElements(AutomationElement root, uint pid, Stopwatch clock, bool findBar)
     {
@@ -373,10 +379,20 @@ public static class ExplorerNativeTabs
     {
         if(!SameObservation(expected,Read(expected.Owner)))
             throw new InvalidOperationException("Native tabs changed before reading the folder.");
-        string folder=ExplorerSessionStore.ReadActiveNativeFolder(expected.Owner);
+        var folder=ExplorerSessionStore.ReadActiveNativeFolder(expected.Owner);
         if(!SameObservation(expected,Read(expected.Owner)))
             throw new InvalidOperationException("Native tabs changed during folder observation.");
-        return folder;
+        RequireCaption(expected,folder.Name);
+        return folder.Path!;
+    }
+
+    // Independent cross-check of the Shell view against the accessibility strip:
+    // the selected tab must be captioned with the folder that was read.
+    internal static void RequireCaption(Snapshot snapshot, string? folderName)
+    {
+        if(!string.IsNullOrEmpty(folderName) &&
+            !snapshot.Tabs.Single(t=>t.Selected).Name.Contains(folderName,StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("The folder view does not match the selected tab; refused.");
     }
 
     // Existing named/single folder session store has unique local paths.
@@ -441,6 +457,21 @@ public static class ExplorerNativeTabs
         CheckDeadline(clock);
     }
 
+    // A tab strip may expose no single selection for an instant while it animates.
+    // Retry the observation only, inside the same deadline; never the dispatch.
+    private static Snapshot Readback(Stopwatch clock, Snapshot expected, Func<Snapshot,bool> done)
+    {
+        while (true)
+        {
+            CheckDeadline(clock);
+            Snapshot? after = null;
+            try { after = Observe(expected.Owner,clock).Snapshot; }
+            catch (Exception ex) when (ex is NotSupportedException or ElementNotAvailableException) { }
+            if (after != null && done(after)) return after;
+            Thread.Sleep(150);
+        }
+    }
+
     public static Snapshot Activate(Snapshot expected, string tabId) => Run(clock =>
     {
         RequireWrite(clock,expected.Owner);
@@ -452,11 +483,13 @@ public static class ExplorerNativeTabs
         WindowsUpdateGuard.RequireNativeWrite();
         CheckOwner(expected.Owner); CheckDeadline(clock);
         current.Selection[tabId].Select();
-        var after = Observe(expected.Owner,clock).Snapshot;
-        if (after.GroupId != expected.GroupId || !after.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id)) ||
-            !after.Tabs.Any(t=>t.Id==tabId && t.Selected))
-            throw new InvalidOperationException("Tab selection outcome uncertain; refresh (no automatic retry).");
-        return after;
+        // One dispatch; only the readback is repeated while the strip settles.
+        return Readback(clock,expected,after=>
+        {
+            if (after.GroupId != expected.GroupId || !after.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id)))
+                throw new InvalidOperationException("Tab selection outcome uncertain; refresh (no automatic retry).");
+            return after.Tabs.Any(t=>t.Id==tabId && t.Selected);
+        });
     });
 
     public static Snapshot Close(Snapshot expected, string tabId) => Run(clock =>
@@ -473,16 +506,14 @@ public static class ExplorerNativeTabs
         close.Invoke();
         // One dispatch only. Never close a window, confirm a provider dialog,
         // simulate a shortcut or retry an uncertain operation.
-        while (true)
+        return Readback(clock,expected,after=>
         {
-            CheckDeadline(clock);
-            var after = Observe(expected.Owner,clock).Snapshot;
-            if (CloseObserved(expected,after,tabId)) return after;
+            if (CloseObserved(expected,after,tabId)) return true;
             if (after.GroupId != expected.GroupId ||
                 !after.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id)))
                 throw new InvalidOperationException("Native close result differs; refresh before retrying.");
-            Thread.Sleep(150);
-        }
+            return false;
+        });
     });
 
     public static Snapshot Create(Snapshot expected) => Run(clock =>
@@ -497,14 +528,12 @@ public static class ExplorerNativeTabs
         current.NewButton.Invoke();
         // One invocation only. A late/unsupported provider result is not
         // retried and no existing tab is closed to force recovery.
-        while (true)
+        return Readback(clock,expected,after=>
         {
-            CheckDeadline(clock);
-            var after = Observe(expected.Owner,clock).Snapshot;
-            if (NewTabObserved(expected,after)) return after;
+            if (NewTabObserved(expected,after)) return true;
             if (after.GroupId != expected.GroupId || !after.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id)))
                 throw new InvalidOperationException("Native new-tab result differs; refresh before retrying.");
-            Thread.Sleep(150);
-        }
+            return false;
+        });
     });
 }
