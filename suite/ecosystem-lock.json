@@ -147,7 +147,7 @@
       "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
     },
     "chronikologio": {
-      "source": "5b66e93338daa75a050948645de95089c65a2e7b",
+      "source": "c102382a66faf79b918bfbe2624c132374256783",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "pluginProductVersion": "1.2.1",
       "standaloneWpfVersion": "2.0.0-alpha.3",

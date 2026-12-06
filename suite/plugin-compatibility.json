@@ -46,9 +46,9 @@
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
       "validation": "Published plugin ZIP pinned; actual 3600 validation pending",
       "development": {
-        "sourceCommit": "5b66e93338daa75a050948645de95089c65a2e7b",
+        "sourceCommit": "c102382a66faf79b918bfbe2624c132374256783",
         "standaloneVersion": "2.0.0-alpha.3",
-        "validation": "U147 actual host load, 95/95 plugin tests, 373/373 core tests, separate WPF build and smoke PASS; installer and rights gates separate; new tracked binary and guard commit pending exact CI",
+        "validation": "U147 evidence on the earlier pin; pin moved to the name-day card height fix, run 47597498560 PASS on host 445c9550; installer and rights gates separate",
         "certifiedSourceCommit": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
       }
     },
