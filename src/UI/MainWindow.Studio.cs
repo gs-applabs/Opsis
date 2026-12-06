@@ -219,6 +219,42 @@ public sealed partial class MainWindow
             }
             e.DrawFocusRectangle();
         };
+        // The native page border of a TabControl is drawn white by Windows; paint it in the Opsis colours after every paint.
+        new TabPaneBorderPainter(tabs);
     }
 
+    private sealed class TabPaneBorderPainter : NativeWindow
+    {
+        private const int WmPaint = 0x000F;
+        private readonly TabControl _tabs;
+
+        internal TabPaneBorderPainter(TabControl tabs)
+        {
+            _tabs = tabs;
+            if (tabs.IsHandleCreated) AssignHandle(tabs.Handle);
+            tabs.HandleCreated += (_, _) => { ReleaseHandle(); AssignHandle(tabs.Handle); };
+            tabs.HandleDestroyed += (_, _) => ReleaseHandle();
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WmPaint) PaintBorder();
+        }
+
+        private void PaintBorder()
+        {
+            if (_tabs.IsDisposed || !_tabs.IsHandleCreated || _tabs.TabCount == 0) return;
+            var palette = (_tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
+            int stripBottom = 0;
+            for (int i = 0; i < _tabs.TabCount; i++) stripBottom = Math.Max(stripBottom, _tabs.GetTabRect(i).Bottom);
+            var pane = new Rectangle(0, stripBottom, _tabs.ClientSize.Width, _tabs.ClientSize.Height - stripBottom);
+            if (pane.Width < 8 || pane.Height < 8) return;
+            using var g = Graphics.FromHwnd(_tabs.Handle);
+            using var edge = new Pen(ActionOutline(palette.Border, UiTheme.PageBackground));
+            using var fill = new Pen(UiTheme.PageBackground);
+            g.DrawRectangle(edge, pane.X, pane.Y, pane.Width - 1, pane.Height - 1);
+            for (int i = 1; i <= 2; i++) g.DrawRectangle(fill, pane.X + i, pane.Y + i, pane.Width - 1 - 2 * i, pane.Height - 1 - 2 * i);
+        }
+    }
 }

@@ -34,7 +34,7 @@ namespace MotionDesk.Containers
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = false;
             MinimumSize = new Size(470, 380);
-            ClientSize = new Size(540, 490);
+            ClientSize = new Size(680, 490);
             Padding = new Padding(15);
             BackColor = MotionDesk.UI.UiTheme.PageBackground;
             ForeColor = MotionDesk.UI.UiTheme.TextPrimary;
@@ -56,6 +56,11 @@ namespace MotionDesk.Containers
             }
             Controls.Add(tabs);
             MotionDesk.UI.MainWindow.StyleStudioDialog(this);
+            // One tab width that fits the longest caption (owner-drawn fixed tabs were cut to "Εικονίδια και ετικέτ…"); extra rows when the window is narrow
+            int widest = tabs.TabPages.Cast<TabPage>().Select(p => TextRenderer.MeasureText(p.Text, tabs.Font).Width).DefaultIfEmpty(80).Max();
+            tabs.Multiline = true;
+            tabs.SizeMode = TabSizeMode.Fixed;
+            tabs.ItemSize = new Size(widest + 34, 34);
             FormClosed += (_, _) => { if (ReferenceEquals(_open, this)) _open = null; };
         }
     }
