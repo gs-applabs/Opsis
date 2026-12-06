@@ -1,0 +1,17 @@
+{
+  "status": "REVIEW_ONLY",
+  "baselineVersion": "1.4.5",
+  "baselineArtifact": 15345292444,
+  "baselineSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+  "partA": {
+    "name": "OPSIS-1.4.6-Curated-Upgrade-Part-A.zip",
+    "bytes": 112995967,
+    "sha256": "e92470eb01500748bd5afca63205bc9f9c4098a92b74eb2430484c1513946c8b"
+  },
+  "partB": {
+    "name": "OPSIS-Inox-Rails-V4-original-recovered.zip",
+    "bytes": 178189166,
+    "sha256": "7c559d8ea1b857966d13fdfe0973012e86390670e83a811984858148d7bf02e9"
+  },
+  "note": "Actual original media and full install manifest remain in verified delivered ZIPs. GitHub stores source and hash pins only. Fixture tests use synthetic bytes, not real host playback."
+}
