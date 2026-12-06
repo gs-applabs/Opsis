@@ -1,0 +1,35 @@
+name: Exact seasonal historical Git recovery
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - '.github/workflows/opsis-exact-seasonal-history.yml'
+      - 'addons/opsis-100/authoring/exact-seasonal-history.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: ["Opsis","GearWin","Kombos","OpsisMediaSuite","OpsisNewsCrawler","OpsisAppearance","OpsisMediaPlayerPro","san-shmera","-","gs-applabs","HELLENIKA","Pagkosmia-Logotechnia-App","Opsis.UI-public"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch all reachable branches and tags, including historical blobs
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          REPO: ${{ matrix.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p historical recovered
+          git clone --mirror --filter=blob:none "https://github.com/gs-applabs/$REPO.git" "historical/$REPO.git"
+          python addons/opsis-100/authoring/exact-seasonal-history.py "historical/$REPO.git" "recovered/$REPO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-seasonal-history-${{ matrix.repository }}
+          path: recovered/${{ matrix.repository }}/
+          if-no-files-found: error
+          retention-days: 90
