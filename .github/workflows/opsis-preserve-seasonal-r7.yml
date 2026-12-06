@@ -1,0 +1,41 @@
+name: Preserve verified six seasonal R7 review wallpapers
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['.github/workflows/opsis-preserve-seasonal-r7.yml', 'addons/opsis-100/authoring/preserve-seasonal-r7.py']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify and preserve exact artifacts from six successful render jobs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python addons/opsis-100/authoring/preserve-seasonal-r7.py
+      - name: Commit verified source photographs, videos, posters and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=authoring/seasonal-source-recovery-r7
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f addons/opsis-100/authoring/seasonal-r7/media/
+          git diff --cached --quiet && exit 0
+          git commit -m "Preserve six validated seasonal R7 WebM files and original photographs (review only)"
+          git push origin "HEAD:refs/heads/$branch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Seasonal-R7-Six-Wallpapers-REVIEW
+          path: seasonal-r7-delivery/OPSIS-Seasonal-R7-Six-Wallpapers-REVIEW.zip
+          if-no-files-found: error
+          retention-days: 90
