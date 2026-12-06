@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-        with: {ref: 5bbe5f6f, fetch-depth: 0}
+        with: {ref: 5bbe5f6f8ea74aa9fc241aae8d7b304b9e424a9c, fetch-depth: 0}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - name: ffmpeg (ubuntu)
