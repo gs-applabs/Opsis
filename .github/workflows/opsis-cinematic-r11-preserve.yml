@@ -1,0 +1,29 @@
+name: Preserve verified R11 review media
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/cinematic-r11/review-selection.json'
+      - '.github/workflows/opsis-cinematic-r11-preserve.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify exact review bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python addons/opsis-100/authoring/cinematic-r11/preserve.py
+      - name: Commit only review media
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f addons/opsis-100/authoring/cinematic-r11/review-media
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Archive four R11 review-only videos with provenance"
+          git push origin HEAD:authoring/seasonal-source-recovery-r7

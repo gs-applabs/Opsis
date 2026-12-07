@@ -1,0 +1,47 @@
+{
+  "status": "REVIEW_ONLY",
+  "productionAdmission": false,
+  "ownerApproved": false,
+  "hostPlaybackVerified": false,
+  "selected": [
+    {
+      "id": 32,
+      "artifact": 16028863932,
+      "archiveSha256": "b8d4f753d5fe1b03e7cc3adf7769851d7e952b6f2667173f3eabc8c59d4c5840",
+      "videoSha256": "83c46f56d17febef47e6586fa877657d379f2a948cd9316e849c5f77cf3bdf9b"
+    },
+    {
+      "id": 34,
+      "artifact": 16029740421,
+      "archiveSha256": "2d0dcfc5d175113fdcd8d460a63980ad2b04dc5ddbc52eaf0b96f1d221036304",
+      "videoSha256": "3e11e1182f7d57f89e978f71a3fdbf37420e8cdf30334dfdfcdbf176b6a1005f"
+    },
+    {
+      "id": 37,
+      "artifact": 16028074698,
+      "archiveSha256": "cc30be213afd02da18e0dec9753fa76a550ed48b657acf5290e056b1cefa5ec6",
+      "videoSha256": "64b8822359064bc0552586cac0e33ee721a26c947039a151321b651e0edad1a3"
+    },
+    {
+      "id": 40,
+      "artifact": 16029072163,
+      "archiveSha256": "c1c12568ae9d8cab646369fa42f191c4d5c5e160c60c334ca22e08da196eec8c",
+      "videoSha256": "c68d06829b6ffa08828ec8e3629f47da434ac025039fc301ca6ff980b77c8872"
+    }
+  ],
+  "method": "Five actual decoded frames per video; distinct subject and composition, not final acceptance. Scientific footage adaptations, not original OPSIS renderings.",
+  "excluded": {
+    "11": "building visible",
+    "17": "tourists and unstable camera",
+    "33": "intro logo card",
+    "38": "comet too inconspicuous",
+    "39": "logo and title overlay"
+  },
+  "pending": [
+    12
+  ],
+  "notAttempted": [
+    35,
+    36
+  ]
+}
