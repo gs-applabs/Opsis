@@ -1,0 +1,49 @@
+name: OPSIS R12 ten distinct scene repair and source qualification
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/cinematic-r12/*.py'
+      - 'addons/opsis-100/authoring/cinematic-r12/sources.json'
+      - '.github/workflows/opsis-cinematic-r12.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [11,12,13,14,17,19,33,36,38,65]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Validate source and extract twelve actual frames
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python addons/opsis-100/authoring/cinematic-r12/preflight.py ${{ matrix.id }} work/source previews
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R12-${{ matrix.id }}-source-preview
+          path: previews/
+          if-no-files-found: error
+      - name: Encode only designated clean-source review candidates
+        if: contains(fromJSON('[12,17,19,33,36]'), matrix.id)
+        run: python addons/opsis-100/authoring/cinematic-r12/adapt.py ${{ matrix.id }} work/source out
+      - uses: actions/upload-artifact@v4
+        if: contains(fromJSON('[12,17,19,33,36]'), matrix.id)
+        with:
+          name: OPSIS-Cinematic-R12-${{ matrix.id }}-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90

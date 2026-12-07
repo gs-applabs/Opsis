@@ -3,7 +3,8 @@ on:
   push:
     branches: [authoring/seasonal-source-recovery-r7]
     paths:
-      - 'addons/opsis-100/authoring/cinematic-r11/**'
+      - 'addons/opsis-100/authoring/cinematic-r11/adapt.py'
+      - 'addons/opsis-100/authoring/cinematic-r11/sources.json'
       - '.github/workflows/opsis-cinematic-r11.yml'
   workflow_dispatch:
 permissions:
