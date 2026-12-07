@@ -1,0 +1,44 @@
+name: OPSIS R11 independent scientific-source motion candidates
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/cinematic-r11/**'
+      - '.github/workflows/opsis-cinematic-r11.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adapt:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [32,34,37,39,40]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Fetch distinct source (no paid API, no fallback)
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          mkdir -p work out
+          url=$(python -c 'import json,os; print(json.load(open("addons/opsis-100/authoring/cinematic-r11/sources.json"))[os.environ["ID"]]["url"])')
+          curl -fL --retry 2 --connect-timeout 25 --max-time 600 --max-filesize 1800000000 -A "OPSIS wallpaper authoring (GS App Labs; source attribution preserved)" "$url" -o work/source
+          sha256sum work/source
+      - name: Adapt authentic animation and verify 1800 decoded frames
+        run: python addons/opsis-100/authoring/cinematic-r11/adapt.py ${{ matrix.id }} work/source out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Cinematic-R11-${{ matrix.id }}-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90

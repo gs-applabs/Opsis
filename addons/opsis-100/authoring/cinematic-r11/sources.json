@@ -1,0 +1,42 @@
+{
+  "32": {
+    "name": "Nebula Nursery",
+    "url": "https://svs.gsfc.nasa.gov/vis/a030000/a030900/a030957/orion_vis-1920x1080.mp4",
+    "page": "https://svs.gsfc.nasa.gov/30957/",
+    "credit": "NASA, ESA, F. Summers, G. Bacon, Z. Levay, J. DePasquale, L. Hustak, L. Frattare, M. Robberto, M. Gennaro (STScI), R. Hurt (Caltech/IPAC), M. Kornmesser (ESA); acknowledgement A. Fujii, R. Gendler",
+    "license": "NASA SVS public-domain policy unless otherwise noted; credit and source retained, no endorsement",
+    "mode": "crossfade"
+  },
+  "34": {
+    "name": "Asteroid Ballet",
+    "url": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004795/Bennu_spin_full_20cm_1080p30.webm",
+    "page": "https://svs.gsfc.nasa.gov/4795/",
+    "credit": "NASA Goddard Scientific Visualization Studio / Kel Elkins; OSIRIS-REx imagery and laser altimetry data, NASA/University of Arizona/CSA/York University/MDA",
+    "license": "NASA SVS public-domain policy unless otherwise noted; credit and source retained, no endorsement",
+    "mode": "native-loop"
+  },
+  "37": {
+    "name": "Binary Suns",
+    "url": "https://svs.gsfc.nasa.gov/vis/a020000/a020200/a020225/BinaryPulsar_1080p60.mp4",
+    "page": "https://svs.gsfc.nasa.gov/20225/",
+    "credit": "NASA Goddard Space Flight Center Conceptual Image Lab / Walt Feimer",
+    "license": "NASA SVS public-domain policy unless otherwise noted; credit and source retained, no endorsement",
+    "mode": "crossfade"
+  },
+  "39": {
+    "name": "Lunar Gateway",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Gateway_Lunar_Outpost_Animation_A06wDNxB9QI.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Gateway_Lunar_Outpost_Animation_A06wDNxB9QI.webm",
+    "credit": "NASA Kennedy Space Center; Wikimedia Commons upload by Eatcha",
+    "license": "Public domain NASA; Commons also records reviewed Creative Commons YouTube license. No NASA endorsement.",
+    "mode": "crossfade"
+  },
+  "40": {
+    "name": "Cosmic Web",
+    "url": "https://svs.gsfc.nasa.gov/vis/a010000/a010600/a010663/Re-Ionization-Galaxy_Evolution_wideshot-1080p.mov",
+    "page": "https://svs.gsfc.nasa.gov/10663/",
+    "credit": "NASA/Goddard Space Flight Center and Advanced Visualization Laboratory at NCSA, University of Illinois; simulation Renyue Cen and Jeremiah Ostriker",
+    "license": "NASA SVS public-domain policy unless otherwise noted; credit and source retained, no endorsement",
+    "mode": "crossfade"
+  }
+}
