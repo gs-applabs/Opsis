@@ -1,0 +1,55 @@
+{
+  "61": {
+    "name": "Thunderhead Observatory",
+    "category": "Weather",
+    "file": "Lifting of a Thunderstorm Cell timelapse - visualization.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Lifting_of_a_Thunderstorm_Cell_timelapse_-_visualization.webm",
+    "credit": "Colin Kranz",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; adaptation same license",
+    "start": 1,
+    "maxSeconds": 31.5,
+    "cycles": 1,
+    "previewOnly": false,
+    "reviewNote": "Cloud formation and rain rather than rapid flashing; verify absence of labels and shot cuts."
+  },
+  "63": {
+    "name": "Cyclone Eye",
+    "category": "Weather",
+    "file": "Hurricane Helene Moves Into the Gulf of Mexico (CIRA 2024-09-25 - nolabels).webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Hurricane_Helene_Moves_Into_the_Gulf_of_Mexico_(CIRA_2024-09-25_-_nolabels).webm",
+    "credit": "GOES imagery: CSU/CIRA & NOAA",
+    "license": "NOAA public domain according to Commons; credit retained",
+    "start": 0.1,
+    "maxSeconds": 5,
+    "cycles": 3,
+    "previewOnly": false,
+    "reviewNote": "Wide view of developing cyclone; repeated slowed satellite time-lapse; no claim of continuous native 30s."
+  },
+  "64": {
+    "name": "Rainfront Coast",
+    "category": "Weather",
+    "file": "Шторм на Черном море Storm on the Black Sea..webm",
+    "page": "https://commons.wikimedia.org/wiki/File:%D0%A8%D1%82%D0%BE%D1%80%D0%BC_%D0%BD%D0%B0_%D0%A7%D0%B5%D1%80%D0%BD%D0%BE%D0%BC_%D0%BC%D0%BE%D1%80%D0%B5_Storm_on_the_Black_Sea..webm",
+    "credit": "Евгений",
+    "license": "CC BY 3.0 https://creativecommons.org/licenses/by/3.0/; original https://www.youtube.com/watch?v=d8izqX71eXw; reviewed Commons license",
+    "start": 8,
+    "maxSeconds": 31.5,
+    "cycles": 1,
+    "previewOnly": false,
+    "sha1": "92e167496aaa75dbb645589f264dea5fddfc924e",
+    "reviewNote": "4K original downsampled; inspect camera and shot continuity."
+  },
+  "70": {
+    "name": "Dust Devil",
+    "category": "Weather",
+    "file": "Joshua Tree National Park - 27327156848.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Joshua_Tree_National_Park_-_27327156848.webm",
+    "credit": "Jeremy Thompson",
+    "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/; original https://www.flickr.com/photos/rollercoasterphilosophy/27327156848/",
+    "start": 0.1,
+    "maxSeconds": 10.5,
+    "cycles": 3,
+    "previewOnly": false,
+    "reviewNote": "Actual desert dust devil, short source; assess camera and detail."
+  }
+}

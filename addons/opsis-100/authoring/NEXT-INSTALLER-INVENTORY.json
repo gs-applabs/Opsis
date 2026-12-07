@@ -600,7 +600,23 @@
         68
       ],
       "creditInInstaller": true,
-      "hostPlaybackCertified": false
+      "hostPlaybackCertified": false,
+      "correctedArtifact": 16042435667,
+      "correctedArchiveSha256": "eac9baa96da092c73e7db265702beebd5afa828d1ec65f2ec0b92e30eda005b6",
+      "reviewPack": 16042295534
+    },
+    "r22": {
+      "status": "REVIEW_ONLY",
+      "newCandidateIds": [
+        61,
+        63,
+        64,
+        70
+      ],
+      "priorRejectedRevisionsRemainExcluded": true,
+      "baseArtifact": 16042295534,
+      "productionAdmission": false,
+      "ownerVisualApproval": false
     }
   }
 }
