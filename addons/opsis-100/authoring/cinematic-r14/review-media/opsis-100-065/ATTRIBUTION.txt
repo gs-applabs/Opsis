@@ -1,0 +1,5 @@
+Giles Laurent, gileslaurent.com
+https://commons.wikimedia.org/wiki/File:002_Northern_lights_in_the_night_sky_over_M%C3%BDvatn_in_Iceland_Video_by_Giles_Laurent.webm
+https://upload.wikimedia.org/wikipedia/commons/f/f4/002_Northern_lights_in_the_night_sky_over_M%C3%BDvatn_in_Iceland_Video_by_Giles_Laurent.webm
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; adapted media same license; visible credit required
+Modified: retiming, interpolation, looping, VP9 encoding. No endorsement.

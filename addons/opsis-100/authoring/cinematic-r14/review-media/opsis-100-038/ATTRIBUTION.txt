@@ -1,0 +1,5 @@
+ESO/M.Kornmesser
+https://www.eso.org/public/videos/cs0025d/
+https://cdn.eso.org/videos/ultra_hd/cs0025d.mp4
+ESO media use terms https://www.eso.org/public/outreach/copyright/; credit legibly retained; rights recheck before release
+Modified: retiming, interpolation, looping, VP9 encoding. No endorsement.
