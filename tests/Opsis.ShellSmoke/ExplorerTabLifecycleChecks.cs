@@ -260,7 +260,7 @@ internal static class ExplorerTabLifecycleChecks
         try
         {
             Snapshot observed;
-            try { observed = ExplorerNativeTabs.Read(window); }
+            try { observed = ReadInitialFixture(window); }
             catch (NotSupportedException ex)
             {
                 Console.WriteLine("NOT_TESTED G16 native tab lifecycle: provider refused on this build (fail closed): " + ex.Message);
@@ -346,7 +346,44 @@ internal static class ExplorerTabLifecycleChecks
                 throw;
             }
         }
-        finally { PostMessage(new IntPtr(window.Handle), 0x0010, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(2000); }
+        finally
+        {
+            // Close only the original, still verified fixture owner. Never close
+            // a reused HWND or a window while the timed-out reader is active.
+            if (!ExplorerSessionStore.CaptureBusy &&
+                ExplorerNativeTabs.ListWindows().Any(w => ExplorerNativeTabs.SameOwner(w, window)))
+            {
+                PostMessage(new IntPtr(window.Handle), 0x0010, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(2000);
+            }
+        }
+    }
+
+    // Retry only the initial read-only readiness probe. A timed-out UIA worker
+    // retains the existing shared capture gate until it really exits. Never
+    // start a second capture while it is busy and never replay a native write.
+    private static Snapshot ReadInitialFixture(ExplorerNativeTabs.Window window)
+    {
+        var clock = Stopwatch.StartNew();
+        TimeoutException? last = null;
+        for (int attempt = 1; attempt <= 3; attempt++)
+        {
+            while (ExplorerSessionStore.CaptureBusy && clock.Elapsed < TimeSpan.FromSeconds(30))
+                Thread.Sleep(100);
+            if (ExplorerSessionStore.CaptureBusy || clock.Elapsed >= TimeSpan.FromSeconds(30))
+                break;
+            var current = ExplorerNativeTabs.ListWindows().SingleOrDefault(w => ExplorerNativeTabs.SameOwner(w, window));
+            if (current == null || !current.Title.Contains("opsis-tab-lifecycle", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Native fixture owner changed during readiness probe.");
+            try { return ExplorerNativeTabs.Read(current); }
+            catch (TimeoutException ex)
+            {
+                last = ex;
+                Console.WriteLine($"Native fixture initial read attempt {attempt}/3 timed out: {ex.Message}");
+                if (attempt < 3) Thread.Sleep(500);
+            }
+        }
+        throw new TimeoutException("Native Explorer fixture did not become ready; strict VM gate remains failed.", last);
     }
 
     private static bool Same(string[] actual, params string[] expected) =>
