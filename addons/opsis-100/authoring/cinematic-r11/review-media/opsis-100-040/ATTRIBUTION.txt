@@ -1,0 +1,7 @@
+NASA/Goddard Space Flight Center and Advanced Visualization Laboratory at NCSA, University of Illinois; simulation Renyue Cen and Jeremiah Ostriker
+https://svs.gsfc.nasa.gov/10663/
+https://svs.gsfc.nasa.gov/vis/a010000/a010600/a010663/Re-Ionization-Galaxy_Evolution_wideshot-1080p.mov
+NASA SVS public-domain policy unless otherwise noted; credit and source retained, no endorsement
+NASA media guidelines: https://www.nasa.gov/nasa-brand-center/images-and-media/
+SVS use: https://svs.gsfc.nasa.gov/help/
+Modified: retimed, silent, loop-adapted, VP9 encoded. No NASA endorsement.
