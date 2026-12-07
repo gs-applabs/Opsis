@@ -5,6 +5,7 @@ No synthetic animation, texture displacement, frozen plate, reverse playback or 
 import argparse,hashlib,json,math,subprocess
 from pathlib import Path
 import cv2,numpy as np
+from scipy.optimize import linprog
 W,H=1920,1080
 URL='https://upload.wikimedia.org/wikipedia/commons/f/f3/Flowing_Lava_at_Kilauea%2C_Hawaii.webm'
 HASH='244d9151b9038258e821f5ba34f75ed65488594dd02cfaa011691d7d2a120333'
@@ -55,41 +56,29 @@ def register(p):
         M[:,2]*=2
         matrices.append(M)
     cap.release()
-    # Compute the largest fixed 16:9 crop across multiple chronological 30s excerpts.
-    # A translated crop is valid; insisting on the optical center wasted the usable
-    # intersection. No synthetic border, dynamic crop, or local motion deformation.
-    corners=np.float32([[0,0],[W-1,0],[W-1,H-1],[0,H-1]])
-    quads=[cv2.transform(corners[:,None,:],M)[:,0,:] for M in matrices]
-    count=round(30*fps);best=None
+    # Linear constraints in each original frame. Maximize one fixed 16:9 crop.
+    # This avoids numeric polygon-intersection degeneracy. Independently validate
+    # all crop corners using the inverse of each measured camera transform.
+    count=round(30*fps);best=None;ratio=H/W
     for start in range(0,len(matrices)-count+1,max(1,round(fps/2))):
-        poly=corners.copy()
-        for q in quads[start:start+count]:
-            _,inter=cv2.intersectConvexConvex(poly,q)
-            if inter is None:break
-            poly=cv2.convexHull(inter.reshape(-1,2)).reshape(-1,2)
+        A=[];B=[]
+        for m in [np.array([[1.,0,0],[0,1.,0]])]+matrices[start:start+count]:
+            inv=cv2.invertAffineTransform(m)
+            for (a,b,t),limit in zip(inv,[W,H]):
+                k=abs(a)+abs(b)*ratio
+                A.extend([[a,b,k],[-a,-b,k]]);B.extend([limit-5-t,t-4])
+        lp=linprog([0,0,-1],A_ub=np.asarray(A),b_ub=np.asarray(B),bounds=[(0,W),(0,H),(0,W/2)],method='highs')
+        if not lp.success:continue
+        cx,cy,r=lp.x
+        w=int(2*r)//2*2-4;h=int(w*ratio)//2*2;x=round(cx-w/2);y=round(cy-h/2)
+        if w<.60*W or x<0 or y<0 or x+w>W or y+h>H:continue
+        q=np.float32([[x,y],[x+w-1,y],[x+w-1,y+h-1],[x,y+h-1]])
+        for m in matrices[start:start+count]:
+            orig=cv2.transform(q[:,None,:],cv2.invertAffineTransform(m))[:,0,:]
+            if not ((orig[:,0]>=2).all() and (orig[:,0]<W-2).all() and (orig[:,1]>=2).all() and (orig[:,1]<H-2).all()):break
         else:
-            for frac in np.arange(.99,.50,-.005):
-                ww=int(W*frac)//2*2;hh=int(H*frac)//2*2
-                if best and ww*hh<best[0]:break
-                # Feasible center is intersection of four translated copies of
-                # the common source polygon (each rectangle corner constraint).
-                feasible=None
-                for dx,dy in [(-ww/2-3,-hh/2-3),(ww/2+3,-hh/2-3),(ww/2+3,hh/2+3),(-ww/2-3,hh/2+3)]:
-                    shifted=poly-np.float32([dx,dy])
-                    if feasible is None:feasible=shifted
-                    else:
-                        _,it=cv2.intersectConvexConvex(feasible,shifted)
-                        if it is None:feasible=None;break
-                        feasible=cv2.convexHull(it.reshape(-1,2)).reshape(-1,2)
-                if feasible is None:continue
-                center=feasible.mean(axis=0)
-                x=round(float(center[0])-ww/2);y=round(float(center[1])-hh/2)
-                q=[(x,y),(x+ww-1,y),(x+ww-1,y+hh-1),(x,y+hh-1)]
-                if not all(cv2.pointPolygonTest(poly,(float(a),float(b)),False)>=0 for a,b in q):continue
-                score=ww*hh
-                if best is None or score>best[0]:
-                    best=(score,start,(x,y,ww,hh))
-                break
+            score=w*h
+            if best is None or score>best[0]:best=(score,start,(x,y,w,h))
     if best is None:raise ValueError('No valid fixed crop for thirty seconds')
     _,start,crop=best
     matrices=matrices[start:start+count];res=res[start:start+count];inliers=inliers[start:start+count]
