@@ -1,0 +1,60 @@
+{
+  "status": "REVIEW_ONLY",
+  "productionAdmission": false,
+  "approvedIdsExcluded": [
+    17,
+    19,
+    32,
+    33,
+    34,
+    36,
+    37,
+    38,
+    40,
+    62,
+    65,
+    68
+  ],
+  "items": [
+    {
+      "id": 11,
+      "mode": "existing review; no rerender"
+    },
+    {
+      "id": 13,
+      "mode": "source preview; wind not verified"
+    },
+    {
+      "id": 14,
+      "mode": "source preview; ghosting unresolved"
+    },
+    {
+      "id": 15,
+      "mode": "source preview; visitors unresolved"
+    },
+    {
+      "id": 35,
+      "mode": "blocked; no matching Titan aurora source"
+    },
+    {
+      "id": 39,
+      "mode": "render candidate; visual shot verification pending"
+    },
+    {
+      "id": 61,
+      "mode": "render candidate; actual lightning source; inspect edited speed and transitions"
+    },
+    {
+      "id": 63,
+      "mode": "render candidate; 6.2s satellite footage slowed/repeated; inspect loop"
+    },
+    {
+      "id": 64,
+      "mode": "source preview; multi-shot, select clean interval"
+    },
+    {
+      "id": 69,
+      "mode": "preserve existing R16 review artifact without reencoding"
+    }
+  ]
+}

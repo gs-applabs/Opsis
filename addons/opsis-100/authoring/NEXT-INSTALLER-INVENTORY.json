@@ -446,17 +446,10 @@
     "status": "BLOCKED_VISUAL_REVIEW",
     "source": "Actual R8/R9 poster comparison and R9 renderer source inspection",
     "technicalRenderCount": 12,
-    "ownerApprovedCount": 9,
+    "ownerApprovedCount": 12,
     "redesignRequired": [
-      "opsis-100-032",
-      "opsis-100-033",
-      "opsis-100-034",
       "opsis-100-035",
-      "opsis-100-036",
-      "opsis-100-037",
-      "opsis-100-038",
-      "opsis-100-039",
-      "opsis-100-040"
+      "opsis-100-039"
     ],
     "pendingVisualReview": [
       "opsis-100-004",
@@ -508,6 +501,7 @@
     "r16": {
       "approvedIds": [
         17,
+        19,
         32,
         33,
         34,
@@ -515,22 +509,26 @@
         37,
         38,
         40,
-        65
+        62,
+        65,
+        68
       ],
       "pendingReview": [
         11,
         12,
-        19,
-        62,
-        68
+        69
       ],
       "rejected": [
         "R15 synthetic lava motion",
         "R14 forest loop ghosting",
         "R14 ice cave footage with visitors"
       ],
-      "lavaCandidate": "original moving footage, global camera registration and fixed crop, 16037065372",
+      "lavaCandidate": "Owner-approved R16 original-motion camera stabilization; exact archived bytes retained.",
       "hostPlaybackCertified": false
+    },
+    "r17": {
+      "batch": "addons/opsis-100/authoring/cinematic-r17/batch.json",
+      "status": "RENDER_REQUESTED_NOT_CERTIFIED"
     }
   }
 }

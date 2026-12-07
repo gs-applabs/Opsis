@@ -68,18 +68,30 @@
       "requirement": "No credit burned into wallpaper; author credit visibly adjacent in gallery and included in installer/credits; preserve CC BY-SA 4.0.",
       "ownerVisualApproval": true,
       "acceptedRevision": "R15"
-    }
-  ],
-  "revisionRequired": [
+    },
     {
       "id": "opsis-100-019",
       "name": "Volcanic Crater",
-      "sha256": "ff99a4c4811c4404cdb2b6a7525ba48d5fed13b50a4b4e76794f73c0c490a625",
-      "part": 2,
-      "requirement": "Stabilize camera only on original moving lava footage. Preserve natural flow, splashing, enlargement and chronology. Reject R15 synthetic texture ripple.",
-      "ownerVisualApproval": false
+      "sha256": "ad18f5283aaae14eaf01139bf992469a4b24649cc6c78fddee8f212b4b2c0cff",
+      "ownerVisualApproval": true,
+      "acceptedRevision": "R16"
+    },
+    {
+      "id": "opsis-100-062",
+      "name": "Crystal Snowstorm",
+      "sha256": "0e4350f5c8b8680af4b04b04d2b143228efee3e444a770272beaa24b8128cf0f",
+      "ownerVisualApproval": true,
+      "acceptedRevision": "R16"
+    },
+    {
+      "id": "opsis-100-068",
+      "name": "Sunrise Cloudburst",
+      "sha256": "293ca6bb1baf15d2380cda1bc6a8304192f410ad4d4c0d411330de69aa0f4a87",
+      "ownerVisualApproval": true,
+      "acceptedRevision": "R16"
     }
   ],
+  "revisionRequired": [],
   "productionAdmission": false,
   "hostPlaybackCertified": false,
   "creditPolicy": {
@@ -91,5 +103,5 @@
     "installerAttributionRequired": true,
     "actualHostGalleryCreditIntegration": "PENDING"
   },
-  "latestDecision": "2026-12-07: owner accepts Ringed Exoplanet R15 and Aurora Curtain R15; only lava needs correction. Nine immutable owner-approved videos."
+  "latestDecision": "2026-12-07: owner explicitly accepts stabilized original lava, 062 and 068; twelve immutable approved videos. Host playback and production admission remain pending."
 }
