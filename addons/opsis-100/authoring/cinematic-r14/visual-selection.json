@@ -1,0 +1,25 @@
+{
+  "status": "REVIEW_ONLY",
+  "productionAdmission": false,
+  "approvedIds": [],
+  "newVisualScreened": [
+    38,
+    65
+  ],
+  "excluded": {
+    "13": "No clearly convincing windblown desert motion; different source required",
+    "14": "Double trunk contour in R13 loop, R14 stabilization requires recheck"
+  },
+  "pending": [
+    11,
+    12,
+    14,
+    15,
+    61,
+    63,
+    64,
+    68
+  ],
+  "r13Run": 47759076767,
+  "previouslyPreservedCommit": "ba2d4258223c56bf645fae33411f0f4c7bdcc3ef"
+}

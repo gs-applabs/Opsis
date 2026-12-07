@@ -1,0 +1,85 @@
+name: OPSIS R14 ten-ID quality continuation
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths:
+      - 'addons/opsis-100/authoring/cinematic-r14/continue.py'
+      - 'addons/opsis-100/authoring/cinematic-r14/sources.json'
+      - 'addons/opsis-100/authoring/cinematic-r14/preserve-pins.json'
+      - '.github/workflows/opsis-cinematic-r14.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: 38, mode: save}
+          - {id: 65, mode: save}
+          - {id: 11, mode: adapt}
+          - {id: 12, mode: adapt}
+          - {id: 14, mode: adapt}
+          - {id: 15, mode: adapt}
+          - {id: 61, mode: adapt}
+          - {id: 63, mode: adapt}
+          - {id: 64, mode: adapt}
+          - {id: 68, mode: adapt}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+          python -m py_compile addons/opsis-100/authoring/cinematic-r14/continue.py
+      - run: python addons/opsis-100/authoring/cinematic-r14/continue.py ${{ matrix.mode }} ${{ matrix.id }} work/out
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R14-${{ matrix.id }}-REVIEW
+          path: work/out/
+          if-no-files-found: error
+          retention-days: 90
+  preserve:
+    needs: qualify
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OPSIS-R14-*-REVIEW
+          path: recovered
+      - name: Preserve only the two visually screened exact R13 WebM files
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,shutil
+          root=pathlib.Path('addons/opsis-100/authoring/cinematic-r14/review-media')
+          pins=json.loads(pathlib.Path('addons/opsis-100/authoring/cinematic-r14/preserve-pins.json').read_text())
+          for pin in pins:
+              i=pin['id']
+              p=pathlib.Path(f'recovered/OPSIS-R14-{i}-REVIEW')
+              if not (p/'wallpaper.webm').is_file(): continue
+              v=json.loads((p/'verification.json').read_text())
+              assert v['id']==f'opsis-100-{i:03d}' and v['productionAdmission']==False
+              assert hashlib.sha256((p/'wallpaper.webm').read_bytes()).hexdigest()==v['outputSha256']==pin['video']
+              assert (p/'wallpaper.webm').stat().st_size<90_000_000
+              shutil.copytree(p,root/v['id'],dirs_exist_ok=True)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d addons/opsis-100/authoring/cinematic-r14/review-media ]; then
+            git add -f addons/opsis-100/authoring/cinematic-r14/review-media
+            if ! git diff --cached --quiet; then git commit -m "Archive visually screened R13 comet and aurora without reencoding"; git push origin HEAD:authoring/seasonal-source-recovery-r7; fi
+          fi
