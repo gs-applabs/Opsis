@@ -1,0 +1,44 @@
+{
+  "revision": "R27",
+  "status": "REJECTED_ALL_PRIOR_WEATHER_REVISIONS_NEW_PILOT_ONLY",
+  "ownerDecisionDate": "2026-12-07",
+  "rejectedIds": [
+    "opsis-100-061",
+    "opsis-100-062",
+    "opsis-100-063",
+    "opsis-100-064",
+    "opsis-100-065",
+    "opsis-100-066",
+    "opsis-100-067",
+    "opsis-100-068",
+    "opsis-100-069",
+    "opsis-100-070"
+  ],
+  "rejectedRevisions": [
+    "R24",
+    "R25",
+    "R26"
+  ],
+  "reason": "Owner explicitly rejects all: unrealistic, low aesthetic quality, tiring and distracting for normal desktop work.",
+  "activeApprovedWeather": 0,
+  "productionAdmission": false,
+  "externalMediaAllowed": false,
+  "priorWeatherRevisionsAllowed": false,
+  "otherCategoriesUnchanged": true,
+  "pilot": {
+    "id": "opsis-100-066",
+    "engine": "Blender Cycles CPU",
+    "status": "SOURCE_ONLY_UNVERIFIED",
+    "approvalBeforeBatch": true
+  },
+  "requirements": [
+    "Photorealistic authored 3D with physically based materials and atmospheric lighting; avoid visibly repetitive geometric patterns.",
+    "Desktop-first composition: quiet left and upper zones, natural muted color, no harsh highlights, no broad flicker, no fast movement or camera motion.",
+    "Subtle local motion only, physically plausible evolution of weather; no looping jumps or global exposure pulsing.",
+    "No external visual assets, text, watermarks or logos.",
+    "Final delivery native 1920x1080 60fps 30s VP9 after visual acceptance; optional native 4K.",
+    "Metrics are conservative engineering heuristics, not medical comfort or visual quality certification.",
+    "Explicit owner visual approval required before batch production or installer admission."
+  ],
+  "approvedVideoHashes": []
+}

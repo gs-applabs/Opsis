@@ -174,7 +174,8 @@
     "opsis-100-064 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-070 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-066 — R19 text-bearing revision superseded pending correction",
-    "All legacy external footage versions of opsis-100-061..070, including historically accepted versions; original R24 3D review prototypes are not installer-approved."
+    "All legacy external footage versions of opsis-100-061..070, including historically accepted versions; original R24 3D review prototypes are not installer-approved.",
+    "All R24–R26 original Weather media, rejected by owner; do not restore any old Weather footage or synthetic render."
   ],
   "proposedNotApproved": [
     {
@@ -630,7 +631,7 @@
     },
     "r24": {
       "revision": "R24",
-      "status": "ORIGINAL_3D_PROTOTYPE_ONLY",
+      "status": "OWNER_REJECTED_HISTORICAL_ONLY",
       "category": "Weather",
       "ids": [
         61,
@@ -666,12 +667,13 @@
         "Actual native 1920x1080 60fps 30s WebM VP9",
         "Stable camera, no captions or logos, no unnatural ground or volume distortions",
         "Visual approval and real host playback verification"
-      ]
+      ],
+      "ownerVisualApproval": false
     },
     "activeApprovedCountExcludingSupersededWeather": 9,
     "r25": {
       "revision": "R25",
-      "status": "ORIGINAL_3D_REVIEW_ONLY",
+      "status": "OWNER_REJECTED_HISTORICAL_ONLY",
       "localPreviewCount": 10,
       "localPreviewSpec": {
         "width": 480,
@@ -716,7 +718,7 @@
     },
     "r26": {
       "revision": "R26",
-      "status": "ORIGINAL_3D_REVIEW_ONLY",
+      "status": "OWNER_REJECTED_HISTORICAL_ONLY",
       "localPreviewCount": 10,
       "localPreviewSpec": {
         "width": 480,
@@ -760,6 +762,50 @@
         "FHD 60 FPS 30 seconds not yet verified"
       ],
       "externalWeatherRevisionsRemainExcluded": true
+    },
+    "r27": {
+      "revision": "R27",
+      "status": "REJECTED_ALL_PRIOR_WEATHER_REVISIONS_NEW_PILOT_ONLY",
+      "ownerDecisionDate": "2026-12-07",
+      "rejectedIds": [
+        "opsis-100-061",
+        "opsis-100-062",
+        "opsis-100-063",
+        "opsis-100-064",
+        "opsis-100-065",
+        "opsis-100-066",
+        "opsis-100-067",
+        "opsis-100-068",
+        "opsis-100-069",
+        "opsis-100-070"
+      ],
+      "rejectedRevisions": [
+        "R24",
+        "R25",
+        "R26"
+      ],
+      "reason": "Owner explicitly rejects all: unrealistic, low aesthetic quality, tiring and distracting for normal desktop work.",
+      "activeApprovedWeather": 0,
+      "productionAdmission": false,
+      "externalMediaAllowed": false,
+      "priorWeatherRevisionsAllowed": false,
+      "otherCategoriesUnchanged": true,
+      "pilot": {
+        "id": "opsis-100-066",
+        "engine": "Blender Cycles CPU",
+        "status": "SOURCE_ONLY_UNVERIFIED",
+        "approvalBeforeBatch": true
+      },
+      "requirements": [
+        "Photorealistic authored 3D with physically based materials and atmospheric lighting; avoid visibly repetitive geometric patterns.",
+        "Desktop-first composition: quiet left and upper zones, natural muted color, no harsh highlights, no broad flicker, no fast movement or camera motion.",
+        "Subtle local motion only, physically plausible evolution of weather; no looping jumps or global exposure pulsing.",
+        "No external visual assets, text, watermarks or logos.",
+        "Final delivery native 1920x1080 60fps 30s VP9 after visual acceptance; optional native 4K.",
+        "Metrics are conservative engineering heuristics, not medical comfort or visual quality certification.",
+        "Explicit owner visual approval required before batch production or installer admission."
+      ],
+      "approvedVideoHashes": []
     }
   }
 }

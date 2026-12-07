@@ -1,0 +1,36 @@
+name: OPSIS R27 desktop-first original 3D single pilot
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r27/**','.github/workflows/opsis-cinematic-r27.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender ffmpeg
+          python -m pip install numpy
+          blender --version
+      - name: Render only one original 3D pilot
+        run: blender -b -t 4 --python addons/opsis-100/authoring/cinematic-r27/pilot.py -- render
+      - name: Encode actual frames
+        run: |
+          mkdir -p review
+          ffmpeg -y -v error -framerate 12 -i render/frame-%04d.png -c:v libvpx-vp9 -crf 20 -b:v 0 -pix_fmt yuv420p -an review/opsis-100-066.webm
+          cp render/original-valley.blend review/
+          cp render/frame-0001.png review/poster.png
+          ffmpeg -y -v error -i review/opsis-100-066.webm -vf 'fps=2,scale=480:270,tile=4x2' -frames:v 1 review/contact-sheet.jpg
+      - name: Conservative desktop motion and luminance screen
+        run: python addons/opsis-100/authoring/cinematic-r27/desktop_quality.py review/opsis-100-066.webm review/quality.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OPSIS-R27-SINGLE-PILOT-NOT-APPROVED
+          path: review/
+          if-no-files-found: warn

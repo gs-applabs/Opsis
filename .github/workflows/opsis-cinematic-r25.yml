@@ -1,8 +1,5 @@
 name: OPSIS R25 original 3D Weather native HD review
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r25/**','.github/workflows/opsis-cinematic-r25.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +10,7 @@ jobs:
       max-parallel: 5
       matrix:
         id: [61,62,63,64,65,66,67,68,69,70]
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

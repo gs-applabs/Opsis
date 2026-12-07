@@ -59,7 +59,7 @@ def pack(group):
         dest=OUT/id;dest.mkdir(parents=True,exist_ok=True)
         if group=='weather':
             entry['ownerApproved']=False
-            entry['status']='ORIGINAL_3D_REBUILD_REQUIRED'
+            entry['status']='OWNER_REJECTED_DESKTOP_QUALITY_REBUILD_REQUIRED'
             dump(dest/'entry.json',entry);continue
         try:
             # Search repository review copies first, and use only exact approved bytes if applicable.
