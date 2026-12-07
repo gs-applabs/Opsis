@@ -1,0 +1,6 @@
+Psypherium
+https://commons.wikimedia.org/wiki/File:Delaneys_Falls.webm
+https://upload.wikimedia.org/wikipedia/commons/8/8b/Delaneys_Falls.webm
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Source-specific license applies; attribution and modifications are preserved.
+Modified: retimed, silent, loop-adapted, VP9 encoded. No NASA endorsement.

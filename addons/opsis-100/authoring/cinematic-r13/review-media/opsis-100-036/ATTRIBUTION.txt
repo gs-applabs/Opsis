@@ -1,0 +1,6 @@
+NASA Goddard Space Flight Center; NASA NICER original unedited time-lapse
+https://svs.gsfc.nasa.gov/13031/
+https://svs.gsfc.nasa.gov/vis/a010000/a013000/a013031/NICER2018159.mp4
+NASA media use guidelines; no endorsement; https://www.nasa.gov/nasa-brand-center/images-and-media/
+Source-specific license applies; attribution and modifications are preserved.
+Modified: retimed, silent, loop-adapted, VP9 encoded. No NASA endorsement.
