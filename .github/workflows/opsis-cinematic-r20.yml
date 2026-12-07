@@ -1,0 +1,49 @@
+name: OPSIS R20 Nature review and camera stabilization
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r20/**','.github/workflows/opsis-cinematic-r20.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [13,14,16,20]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - run: python addons/opsis-100/authoring/cinematic-r20/render.py ${{ matrix.id }} out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R20-${{ matrix.id }}-REVIEW
+          path: out/
+          if-no-files-found: error
+  nature:
+    needs: render
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OPSIS-R20-*-REVIEW
+          path: new
+      - run: python3 addons/opsis-100/authoring/cinematic-r20/pack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R20-NATURE-10-SLOTS
+          path: out/
+          if-no-files-found: error

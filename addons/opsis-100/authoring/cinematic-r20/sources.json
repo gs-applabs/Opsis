@@ -1,0 +1,41 @@
+{
+  "13": {
+    "name": "Desert Wind",
+    "category": "Nature",
+    "file": "Blowing Sand-1012036, Dingle Peninsula, Co. Kerry, Ireland.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Blowing_Sand-1012036,_Dingle_Peninsula,_Co._Kerry,_Ireland.webm",
+    "credit": "Maoileann",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "start": 0.2,
+    "maxSeconds": 18,
+    "cycles": 2,
+    "previewOnly": true,
+    "reason": "Actual windblown sand, but coastal source not desert; no substitution without approval."
+  },
+  "16": {
+    "name": "Mangrove Moonrise",
+    "category": "Nature",
+    "file": "Ride along Mangrove Forest, Havelock Island 2 vrvbaan042k24.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Ride_along_Mangrove_Forest,_Havelock_Island_2_vrvbaan042k24.webm",
+    "credit": "Vinayaraj",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "start": 4,
+    "maxSeconds": 70,
+    "cycles": 1,
+    "previewOnly": true,
+    "reason": "Moving daytime camera; seek stationary interval or another source. No false moonrise claim."
+  },
+  "20": {
+    "name": "Savanna Dawn",
+    "category": "Nature",
+    "file": "Savanna Elephants (Loxodonta africana) female with youngs ... ....webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Savanna_Elephants_(Loxodonta_africana)_female_with_youngs_..._....webm",
+    "credit": "Bernard DUPONT",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/; derived media same license",
+    "start": 0.25,
+    "maxSeconds": 15.5,
+    "cycles": 2,
+    "previewOnly": false,
+    "reason": "Actual wildlife motion; dawn lighting and seamless transition still require visual approval."
+  }
+}

@@ -540,7 +540,31 @@
         66,
         67,
         70
-      ]
+      ],
+      "weatherActualVideoCount": 10,
+      "weatherArtifact": 16038582001
+    },
+    "r20": {
+      "status": "REVIEW_ONLY",
+      "renderCandidates": [
+        14,
+        20
+      ],
+      "sourcePreview": [
+        13,
+        16
+      ],
+      "blocked": [
+        {
+          "id": 15,
+          "reason": "No verified visitor-free moving cave footage"
+        },
+        {
+          "id": 18,
+          "reason": "Lotus time-lapse source only 960x720; no native FHD matching source"
+        }
+      ],
+      "productionAdmission": false
     }
   }
 }
