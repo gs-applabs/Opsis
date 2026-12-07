@@ -1,0 +1,32 @@
+{
+  "19": {
+    "name": "Volcanic Crater",
+    "input": "addons/opsis-100/authoring/cinematic-r13/review-media/opsis-100-019/wallpaper.webm",
+    "hash": "ff99a4c4811c4404cdb2b6a7525ba48d5fed13b50a4b4e76794f73c0c490a625",
+    "prior": "addons/opsis-100/authoring/cinematic-r13/review-media/opsis-100-019",
+    "mode": "locked-plate"
+  },
+  "33": {
+    "name": "Ringed Exoplanet",
+    "url": "https://cdn.esahubble.org/archives/videos/hd_1080p25_screen/astro_am.mp4",
+    "hash": "8c54da26a710280dc5667f7fd33f477b0b5a6017c0e068929cbd337f08dda749",
+    "prior": "addons/opsis-100/authoring/cinematic-r13/review-media/opsis-100-033",
+    "mode": "motion-compensated",
+    "start": 3.96,
+    "duration": 13.12,
+    "cycles": 1,
+    "credit": "ESA/Hubble (M. Kornmesser)"
+  },
+  "65": {
+    "name": "Aurora Curtain",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/002_Northern_lights_in_the_night_sky_over_M%C3%BDvatn_in_Iceland_Video_by_Giles_Laurent.webm",
+    "hash": "d924a4348e097e34a37d486b94f14c1da155e4b4dfb439b2bab72f19ef8b68da",
+    "prior": "addons/opsis-100/authoring/cinematic-r14/review-media/opsis-100-065",
+    "mode": "motion-compensated",
+    "start": 0.05,
+    "duration": 5,
+    "cycles": 3,
+    "credit": "",
+    "adjacentCredit": "© Giles Laurent, gileslaurent.com, License CC BY-SA"
+  }
+}
