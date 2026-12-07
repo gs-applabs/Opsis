@@ -1,0 +1,71 @@
+name: OPSIS cinematic reconstruction R10 eight original IDs
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r10/**', '.github/workflows/opsis-cinematic-r10.yml']
+  workflow_dispatch:
+permissions:
+  coneightts: read
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [1, 2, 3, 5, 6, 7, 9, 10]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Render FHD60 and verify all frames
+        run: python addons/opsis-100/authoring/cinematic-r10/render.py ${{ matrix.id }} out/${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Cinematic-R10-${{ matrix.id }}-REVIEW
+          path: out/${{ matrix.id }}/
+          if-no-files-found: error
+          reeighttion-days: 90
+  bundle:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      coneightts: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OPSIS-Cinematic-R10-*-REVIEW
+          path: delivery
+      - name: Verify eight exact IDs, package source, media and checksums
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,shutil,zipfile
+          root=pathlib.Path("delivery")
+          dirs=list(root.iterdir())
+          assert len(dirs)==8
+          ids=set()
+          for d in dirs:
+              v=json.loads((d/"verification.json").read_text())
+              ids.add(v["id"])
+              assert v["renderedFrames"]==1800 and v["status"]=="REVIEW_ONLY"
+              assert hashlib.sha256((d/"wallpaper.webm").read_bytes()).hexdigest()==v["sha256"]
+          assert ids=={f"opsis-100-{i:03d}" for i in [1,2,3,5,6,7,9,10]}
+          shutil.copy("addons/opsis-100/authoring/cinematic-r10/render.py",root/"render.py")
+          with zipfile.ZipFile("OPSIS-Cinematic-R10-Eight-Wallpapers-REVIEW.zip","w",zipfile.ZIP_STORED) as z:
+              for p in root.rglob("*"):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Cinematic-R10-Eight-Wallpapers-REVIEW
+          path: OPSIS-Cinematic-R10-Eight-Wallpapers-REVIEW.zip
+          reeighttion-days: 90
+          if-no-files-found: error
