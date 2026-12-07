@@ -37,10 +37,6 @@
       "mode": "blocked; no matching Titan aurora source"
     },
     {
-      "id": 39,
-      "mode": "render candidate; visual shot verification pending"
-    },
-    {
       "id": 61,
       "mode": "render candidate; actual lightning source; inspect edited speed and transitions"
     },
@@ -56,5 +52,8 @@
       "id": 69,
       "mode": "preserve existing R16 review artifact without reencoding"
     }
+  ],
+  "ownerRejected": [
+    39
   ]
 }

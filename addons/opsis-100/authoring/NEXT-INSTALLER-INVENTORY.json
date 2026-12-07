@@ -167,7 +167,8 @@
     "ancient-athens (core)",
     "cinematic-03 (Aurora Borealis; rejected overlap)",
     "cinematic-11 (Saturn — Beyond the Rings; rejected overlap)",
-    "All six Seasonal Spectrum R7 photographic review substitutes (owner rejected; preserve as historical review evidence only)"
+    "All six Seasonal Spectrum R7 photographic review substitutes (owner rejected; preserve as historical review evidence only)",
+    "opsis-100-039 — Lunar Gateway / Gateway Lunar Outpost, owner rejected 2026-12-07"
   ],
   "proposedNotApproved": [
     {
@@ -448,8 +449,7 @@
     "technicalRenderCount": 12,
     "ownerApprovedCount": 12,
     "redesignRequired": [
-      "opsis-100-035",
-      "opsis-100-039"
+      "opsis-100-035"
     ],
     "pendingVisualReview": [
       "opsis-100-004",
@@ -529,6 +529,18 @@
     "r17": {
       "batch": "addons/opsis-100/authoring/cinematic-r17/batch.json",
       "status": "RENDER_REQUESTED_NOT_CERTIFIED"
+    },
+    "ownerRejectedIds": [
+      "opsis-100-039"
+    ],
+    "r19": {
+      "policy": "Lunar Gateway removed from active review and installation candidates; historic artifacts retained as provenance. No replacement authorized yet; Space 9 active slots.",
+      "weatherMissing": [
+        64,
+        66,
+        67,
+        70
+      ]
     }
   }
 }

@@ -49,6 +49,7 @@ def pack(group):
     # Select the actual baseline category containing the requested anchor ID.
     anchor={'nature':'opsis-100-019','space':'opsis-100-033','weather':'opsis-100-062'}[group]
     category,items=next((k,v) for k,v in groups.items() if any(t['id']==anchor for t in v))
+    items=[t for t in items if t['id']!='opsis-100-039']
     approved={t['id']:t for t in json.loads((P/'cinematic-r16'/'owner-visual-decision.json').read_text())['approvedUnchanged']}
     pins=json.loads((ROOT/'pins.json').read_text())
     records=[]

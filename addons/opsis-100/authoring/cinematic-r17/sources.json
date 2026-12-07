@@ -46,19 +46,6 @@
     "cycles": 3,
     "previewOnly": true
   },
-  "39": {
-    "name": "Lunar Gateway",
-    "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Gateway_Lunar_Outpost_Animation_A06wDNxB9QI.webm",
-    "page": "https://commons.wikimedia.org/wiki/File:Gateway_Lunar_Outpost_Animation_A06wDNxB9QI.webm",
-    "credit": "NASA Kennedy Space Center; Wikimedia Commons upload by Eatcha",
-    "license": "Public domain NASA; Commons also records reviewed Creative Commons YouTube license. No NASA endorsement.",
-    "mode": "crossfade",
-    "category": "Space",
-    "start": 2,
-    "maxSeconds": 24,
-    "cycles": 1,
-    "previewOnly": false
-  },
   "61": {
     "name": "Thunderhead Observatory",
     "category": "Weather",
