@@ -1,13 +1,12 @@
 name: OPSIS R21 clean Fog Valley and reject four Weather revisions
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r21/**','.github/workflows/opsis-cinematic-r21.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   render:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

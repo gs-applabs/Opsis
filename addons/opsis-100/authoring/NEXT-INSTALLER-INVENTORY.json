@@ -173,7 +173,8 @@
     "opsis-100-063 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-064 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-070 — owner rejected existing R17/R19 media 2026-12-07",
-    "opsis-100-066 — R19 text-bearing revision superseded pending correction"
+    "opsis-100-066 — R19 text-bearing revision superseded pending correction",
+    "All legacy external footage versions of opsis-100-061..070, including historically accepted versions; original R24 3D review prototypes are not installer-approved."
   ],
   "proposedNotApproved": [
     {
@@ -552,7 +553,7 @@
       ],
       "weatherActualVideoCount": 10,
       "weatherArtifact": 16038582001,
-      "weatherArtifactStatus": "SUPERSEDED; must not be used for active installer or review downloads"
+      "weatherArtifactStatus": "HISTORICAL_ONLY"
     },
     "r20": {
       "status": "REVIEW_ONLY",
@@ -604,7 +605,7 @@
       "correctedArtifact": 16042435667,
       "correctedArchiveSha256": "eac9baa96da092c73e7db265702beebd5afa828d1ec65f2ec0b92e30eda005b6",
       "reviewPack": 16042295534,
-      "correctedArtifactStatus": "REJECTED by owner: speed captions remain; no distribution"
+      "correctedArtifactStatus": "HISTORICAL_ONLY"
     },
     "r22": {
       "status": "REVIEW_ONLY",
@@ -619,13 +620,54 @@
       "productionAdmission": false,
       "ownerVisualApproval": false,
       "reviewArtifact": 16041624478,
-      "reviewArtifactStatus": "Historical only: contains rejected R21 Fog Valley; individual new candidates remain review-only"
+      "reviewArtifactStatus": "HISTORICAL_ONLY"
     },
     "r23": {
-      "status": "REVIEW_ONLY",
+      "status": "HISTORICAL_ONLY",
       "id": 66,
       "requirement": "Remove all on-image instructions including Now increase speed; full-timeline text localization and visual confirmation; credit remains in installer",
       "productionAdmission": false
-    }
+    },
+    "r24": {
+      "revision": "R24",
+      "status": "ORIGINAL_3D_PROTOTYPE_ONLY",
+      "category": "Weather",
+      "ids": [
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70
+      ],
+      "ownerDirective": "Reject all current Weather footage adaptations; create original three-dimensional video scenes. No externally sourced visual footage, photographs or textures.",
+      "historicalApprovalsPreservedForAudit": true,
+      "previousWeatherMediaActiveAdmission": false,
+      "otherCategoriesUnchanged": true,
+      "productionAdmission": false,
+      "prototype": {
+        "sourceSHA256": "b9ace7004a8a506986e3f0ddd6e4471d38ca4e1d6e728424dc1ed92d80346a69",
+        "sourceLocation": "Delivered as separate local ZIP in chat; source bytes not in this commit",
+        "actualLocalPreviewCount": 10,
+        "width": 480,
+        "height": 270,
+        "fps": 12,
+        "duration": 3,
+        "photorealistic": false,
+        "nativeFhd60fpsCertified": false
+      },
+      "productionGate": [
+        "Original procedural or authored 3D only; no external visual assets",
+        "Separate ten visually distinct scenes",
+        "Actual native 1920x1080 60fps 30s WebM VP9",
+        "Stable camera, no captions or logos, no unnatural ground or volume distortions",
+        "Visual approval and real host playback verification"
+      ]
+    },
+    "activeApprovedCountExcludingSupersededWeather": 9
   }
 }

@@ -111,7 +111,7 @@
     "installerAttributionRequired": true,
     "actualHostGalleryCreditIntegration": "PENDING"
   },
-  "latestDecision": "2026-12-07: owner rejects Weather 061,063,064,070 and requests text-free 066. Preserve all twelve previous exact approvals.",
+  "latestDecision": "Owner rejects entire existing Weather footage approach; require original 3D video. Historical exact approvals retained for audit only for Weather.",
   "ownerRejectedRevisions": [
     {
       "id": "opsis-100-061",
@@ -142,5 +142,45 @@
       "decision": "REMOVED_FROM_COLLECTION",
       "allowNewDistinctCandidate": false
     }
-  ]
+  ],
+  "weatherPolicy": {
+    "revision": "R24",
+    "status": "ORIGINAL_3D_PROTOTYPE_ONLY",
+    "category": "Weather",
+    "ids": [
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70
+    ],
+    "ownerDirective": "Reject all current Weather footage adaptations; create original three-dimensional video scenes. No externally sourced visual footage, photographs or textures.",
+    "historicalApprovalsPreservedForAudit": true,
+    "previousWeatherMediaActiveAdmission": false,
+    "otherCategoriesUnchanged": true,
+    "productionAdmission": false,
+    "prototype": {
+      "sourceSHA256": "b9ace7004a8a506986e3f0ddd6e4471d38ca4e1d6e728424dc1ed92d80346a69",
+      "sourceLocation": "Delivered as separate local ZIP in chat; source bytes not in this commit",
+      "actualLocalPreviewCount": 10,
+      "width": 480,
+      "height": 270,
+      "fps": 12,
+      "duration": 3,
+      "photorealistic": false,
+      "nativeFhd60fpsCertified": false
+    },
+    "productionGate": [
+      "Original procedural or authored 3D only; no external visual assets",
+      "Separate ten visually distinct scenes",
+      "Actual native 1920x1080 60fps 30s WebM VP9",
+      "Stable camera, no captions or logos, no unnatural ground or volume distortions",
+      "Visual approval and real host playback verification"
+    ]
+  }
 }
