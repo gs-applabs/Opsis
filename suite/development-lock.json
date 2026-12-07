@@ -75,15 +75,18 @@
       "branch": "feat/wpf-shared-controls",
       "version": "WinForms 0.6.0; WPF 0.6.1",
       "role": "shared libraries; do not replace frozen host DLL"
-    },
+    }
+  ],
+  "policy": "Exact source snapshots. Build and runtime results separate from published installers. Do not silently substitute or merge providers. Preserve single owner and opt-in activation.",
+  "legacyProviders": [
     {
       "id": "appearance",
       "repo": "OpsisAppearance",
       "ref": "a32ecc281192007f83d60bb2b1fd27ccc5f8becf",
       "branch": "main",
       "version": "1.7.5",
-      "role": "legacy superseded host plugin; optional standalone"
+      "role": "Historical source reference only; retired product; native appearance owns functionality",
+      "status": "retired"
     }
-  ],
-  "policy": "Exact source snapshots. Build and runtime results separate from published installers. Do not silently substitute or merge providers. Preserve single owner and opt-in activation."
+  ]
 }

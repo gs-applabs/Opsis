@@ -153,3 +153,25 @@ test('compatibility workflow retains exactly one provider gate and complete cert
   assert.ok(workflow.includes("$lockedHash -notmatch '^[a-fA-F0-9]{64}$' -or"));
   assert.ok(workflow.includes("throw 'Host shared UI differs from the certified ecosystem lock'"));
 });
+
+
+test('retired Appearance is absent from active catalogs but its exact negative fixture remains', () => {
+  const lock=JSON.parse(source('suite/ecosystem-lock.json'));
+  const dev=JSON.parse(source('suite/development-lock.json'));
+  const compat=JSON.parse(source('suite/plugin-compatibility.json'));
+  assert.ok(!catalog.apps.some(x=>x.id==='appearance'||x.repo==='OpsisAppearance'));
+  for(const manifest of [lock,dev]) {
+    assert.ok(!manifest.providers.some(x=>x.id==='appearance'));
+    assert.equal(manifest.legacyProviders.filter(x=>x.id==='appearance'&&x.status==='retired').length,1);
+  }
+  assert.ok(!compat.plugins.some(x=>x.dll==='OpsisAppearancePlugin.dll'));
+  assert.equal(compat.legacyPlugins.filter(x=>x.dll==='OpsisAppearancePlugin.dll'&&x.status==='retired').length,1);
+  const fixture=lock.legacyProviders.find(x=>x.id==='appearance');
+  assert.equal(fixture.tag,'v1.7.5');
+  assert.match(fixture.assets.find(x=>x.name==='OpsisAppearance-Plugin-1.7.5.zip').sha256,/^[a-f0-9]{64}$/);
+  assert.match(source('src/Services/PluginHost.cs'),/ReplacedPluginDlls = \{ "OpsisAppearancePlugin\.dll" \}/);
+  assert.match(source('src/Services/PluginCompatibilityCatalog.cs'),/PluginHost\.ReplacedPluginDlls\.Any/);
+  const workflow=source('.github/workflows/3600-family-validation.yml');
+  assert.ok(workflow.includes('$lock.legacyProviders | Where-Object id -eq $spec.id'));
+  assert.ok(workflow.includes("Legacy Appearance exclusion not evidenced"));
+});

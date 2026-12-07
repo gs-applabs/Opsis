@@ -53,17 +53,6 @@
       }
     },
     {
-      "name": "Opsis Appearance",
-      "repository": "gs-applabs/OpsisAppearance",
-      "integration": "Superseded by native Opsis appearance; standalone optional; legacy plugin blocked by existing host",
-      "branch": "v1.7.5",
-      "dll": "OpsisAppearancePlugin.dll",
-      "assemblyVersion": null,
-      "productVersion": "1.7.5",
-      "installation": "<Opsis>\\plugins\\; %AppData%\\Opsis\\plugins\\",
-      "validation": "Actual DLL name matches existing host exclusion"
-    },
-    {
       "name": "Opsis Media Suite",
       "repository": "gs-applabs/OpsisMediaSuite",
       "integration": "Optional .NET launcher/card bridge to independent Electron player; no DSP or playback IPC",
@@ -106,6 +95,20 @@
       "productVersion": "4.9.9",
       "installation": "See suite/apps.json",
       "validation": "Published installer pinned; standalone install and launch integration pending"
+    }
+  ],
+  "legacyPlugins": [
+    {
+      "name": "Opsis Appearance",
+      "repository": "gs-applabs/OpsisAppearance",
+      "integration": "Retired; native Windows appearance owns functionality; legacy DLL blocked",
+      "branch": "v1.7.5",
+      "dll": "OpsisAppearancePlugin.dll",
+      "assemblyVersion": null,
+      "productVersion": "1.7.5",
+      "installation": "<Opsis>\\plugins\\; %AppData%\\Opsis\\plugins\\",
+      "validation": "Negative admission and migration only; not an active provider",
+      "status": "retired"
     }
   ]
 }

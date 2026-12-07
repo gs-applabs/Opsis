@@ -89,7 +89,9 @@ jobs:
             @{id='appearance';dll='OpsisAppearancePlugin.dll';folder='LegacyAppearance'}
           )
           foreach($spec in $specs){
-            $provider=$lock.providers | Where-Object id -eq $spec.id
+            # Retired Appearance is a negative admission fixture, never an active provider.
+            $provider=if($spec.id -eq 'appearance'){$lock.legacyProviders | Where-Object id -eq $spec.id}else{$lock.providers | Where-Object id -eq $spec.id}
+            if(!$provider){throw "Missing provider lock: $($spec.id)"}
             $asset=$provider.assets | Where-Object name -like '*Plugin*.zip' | Select-Object -First 1
             if(!$asset){throw "Missing lock asset: $($spec.id)"}
             $zip=Join-Path $env:RUNNER_TEMP $asset.name

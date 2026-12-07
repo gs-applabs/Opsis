@@ -66,22 +66,6 @@
       ]
     },
     {
-      "id": "appearance",
-      "repo": "OpsisAppearance",
-      "tag": "v1.7.5",
-      "role": "native OPSIS owner; suppress superseded hosted plugin; independent standalone optional",
-      "assets": [
-        {
-          "name": "OpsisAppearance-Plugin-1.7.5.zip",
-          "sha256": "f8095733611c6d6ce5c4a0d4608806bd7d3f2499296c6a20aca75c8e6f368d88"
-        },
-        {
-          "name": "OpsisAppearance-Setup.exe",
-          "sha256": "4a4656304d51d33ab9867c3fcefe506186679ae8d1f2c1ce8ef1dc0db78a7811"
-        }
-      ]
-    },
-    {
       "id": "gearwin",
       "repo": "GearWin",
       "tag": "v7.0.0",
@@ -132,7 +116,8 @@
       "hellenika": "Independent WPF, no shared UI reference",
       "pagkosmiaLogotechnia": "Independent WPF, no shared UI reference",
       "future": "Any adoption of Opsis.UI or Opsis.UI.Wpf must require minimum 0.6.1, with compatibility certification; do not introduce redundant dependencies."
-    }
+    },
+    "retiredProviders": "Never offer retired products for installation, launch or automatic activation; retain pinned legacy fixture for migration and exclusion tests."
   },
   "developmentCompatibility": {
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
@@ -158,5 +143,24 @@
     },
     "note": "Development pins separate from published installers; no release promotion.",
     "status": "New exact committed binaries and build guards pending CI; prior 47540057480 tested certifiedSource pins."
-  }
+  },
+  "legacyProviders": [
+    {
+      "id": "appearance",
+      "repo": "OpsisAppearance",
+      "tag": "v1.7.5",
+      "role": "Retired product; pinned historical assets for migration and negative plugin-admission testing only; never offered for install",
+      "assets": [
+        {
+          "name": "OpsisAppearance-Plugin-1.7.5.zip",
+          "sha256": "f8095733611c6d6ce5c4a0d4608806bd7d3f2499296c6a20aca75c8e6f368d88"
+        },
+        {
+          "name": "OpsisAppearance-Setup.exe",
+          "sha256": "4a4656304d51d33ab9867c3fcefe506186679ae8d1f2c1ce8ef1dc0db78a7811"
+        }
+      ],
+      "status": "retired"
+    }
+  ]
 }

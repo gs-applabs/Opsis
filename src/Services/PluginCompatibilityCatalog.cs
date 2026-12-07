@@ -80,6 +80,8 @@ internal static class PluginCompatibilityCatalog
                 if (rows.Count >= 16) break;
                 string? name = Str(item, "name");
                 if (string.IsNullOrWhiteSpace(name) || name.Length > 150) continue;
+                // Older catalogs may still list a superseded plugin: never advertise it as active.
+                if (PluginHost.ReplacedPluginDlls.Any(d => string.Equals(d, Str(item, "dll"), StringComparison.OrdinalIgnoreCase))) continue;
                 rows.Add(new Entry(name, Str(item, "repository") ?? "", Str(item, "integration") ?? "",
                     Str(item, "branch") ?? "", Str(item, "dll"), Str(item, "assemblyVersion"),
                     Str(item, "productVersion"), Str(item, "installation") ?? "", Str(item, "validation") ?? ""));
