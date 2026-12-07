@@ -1,0 +1,47 @@
+{
+  "revision": "R26",
+  "status": "ORIGINAL_3D_REVIEW_ONLY",
+  "localPreviewCount": 10,
+  "localPreviewSpec": {
+    "width": 480,
+    "height": 270,
+    "fps": 12,
+    "seconds": 3,
+    "decodedFrames": 360
+  },
+  "externalMediaInputs": 0,
+  "uniqueVideoDigests": 10,
+  "allScenesMotionMeasured": true,
+  "loopVisuallyCertified": false,
+  "localReviewArchiveSha256": "21f4a2b0fc85a10ed77445ced0ded8e913750aad46e49cc330dbd312f1f35943",
+  "sourceUpgradeArchiveSha256": "db1e2fe85f62c34c1c3f2e255138026528cf103884b0f9f7ae75701d757cb548",
+  "latestRendererSha256": "4e235f5fbdbd9c3c94caa251d9d8c296ea805a2b326bfe41dbb4a26ae571d8bb",
+  "driverSha256": "cdafca5a6fb52e6a03103380ade798bb84de473b3f9c20ac681ebd0a771f803e",
+  "sourceUpgradeArchive": "upgrade-source.zip",
+  "nativeReviewRequested": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "seconds": 4
+  },
+  "photorealistic": false,
+  "ownerVisualApproval": false,
+  "productionAdmission": false,
+  "hostPlaybackCertified": false,
+  "amdGpuCertified": false,
+  "sceneSpecificChanges": [
+    61,
+    63,
+    64,
+    66,
+    68
+  ],
+  "allTenRerendered": true,
+  "knownVisualLimits": [
+    "Synthetic-looking terrain and clouds",
+    "Not calibrated weather physics",
+    "Loop boundary measured, visual seamlessness not certified",
+    "FHD 60 FPS 30 seconds not yet verified"
+  ],
+  "externalWeatherRevisionsRemainExcluded": true
+}

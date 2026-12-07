@@ -1,0 +1,82 @@
+name: OPSIS R26 original 3D Weather native FHD review
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r26/**','.github/workflows/opsis-cinematic-r26.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        id: [61,62,63,64,65,66,67,68,69,70]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg g++
+          pip install numpy==1.26.4
+      - name: Rebuild exact original source from pinned archives
+        run: |
+          cd addons/opsis-100/authoring/cinematic-r26
+          echo '97c654b0e7808d25c6dc9780e0778d9b4a9aabcca8ff74bf63cd21154d54fb64  ../cinematic-r25/renderer-source.zip' | sha256sum -c -
+          echo 'db1e2fe85f62c34c1c3f2e255138026528cf103884b0f9f7ae75701d757cb548  upgrade-source.zip' | sha256sum -c -
+          python - <<'PY'
+          import zipfile
+          for p,names,dest in [('../cinematic-r25/renderer-source.zip',{'weather.cpp','render.py'},'base'),('upgrade-source.zip',{'upgrade.py','render.py'},'source')]:
+              with zipfile.ZipFile(p) as z:
+                  assert set(z.namelist()) == names and z.testzip() is None
+                  z.extractall(dest)
+          PY
+          echo 'f8665dc5a3d9f6be162ba68e3407c4ec5462206a64b32497b4921b4b463ecf03  base/weather.cpp' | sha256sum -c -
+          python source/upgrade.py base/weather.cpp source/weather.cpp
+          echo '4e235f5fbdbd9c3c94caa251d9d8c296ea805a2b326bfe41dbb4a26ae571d8bb  source/weather.cpp' | sha256sum -c -
+          echo 'cdafca5a6fb52e6a03103380ade798bb84de473b3f9c20ac681ebd0a771f803e  source/render.py' | sha256sum -c -
+      - name: Original native Full HD 24 fps four-second scene
+        run: |
+          python addons/opsis-100/authoring/cinematic-r26/source/render.py --ids ${{ matrix.id }} --width 1920 --height 1080 --fps 24 --seconds 4 --threads 4 --out out
+          python addons/opsis-100/authoring/cinematic-r26/verify.py out --expect 1 --output out/verification.json
+          ffmpeg -y -v error -ss 1 -i out/opsis-100-0${{ matrix.id }}.webm -frames:v 1 out/poster.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R26-${{ matrix.id }}-ORIGINAL-FHD-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
+  review-pack:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OPSIS-R26-*-ORIGINAL-FHD-REVIEW
+          path: review
+      - name: Verify ten actual independent videos and pinned metadata
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path('review');items=[]
+          for d in sorted(p.iterdir()):
+              v=json.loads((d/'verification.json').read_text())['videos']
+              assert len(v)==1
+              x=v[0];b=d/(x['id']+'.webm')
+              assert hashlib.sha256(b.read_bytes()).hexdigest()==x['sha256']
+              assert (x['width'],x['height'],x['fps'],x['seconds'],x['decodedFrames'])==(1920,1080,24,4,96)
+              assert not x['productionAdmission'] and not x['loopVisuallyCertified']
+              items.append(x)
+          assert {x['id'] for x in items}=={f'opsis-100-{i:03d}' for i in range(61,71)}
+          assert len(items)==len({x['sha256'] for x in items})==10
+          (p/'review-inventory.json').write_text(json.dumps({'revision':'R26','actualVideos':10,'decodedFrames':960,'productionAdmission':False,'visualApproval':False,'items':items},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R26-WEATHER-10-FHD-REVIEW
+          path: review/
+          if-no-files-found: error
