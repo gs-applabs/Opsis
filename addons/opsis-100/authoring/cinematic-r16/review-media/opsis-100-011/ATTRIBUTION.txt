@@ -1,0 +1,5 @@
+Amit Haware
+https://commons.wikimedia.org/wiki/File:The_Himalayan_-_Mt.Everest_Base_Camp_trek_HD_Time_Lapse.webm
+https://upload.wikimedia.org/wikipedia/commons/c/cc/The_Himalayan_-_Mt.Everest_Base_Camp_trek_HD_Time_Lapse.webm
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+Modified: retiming, interpolation, looping, optional camera stabilization, VP9 encoding. No endorsement.

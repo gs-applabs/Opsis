@@ -1,0 +1,5 @@
+Dominique Pelletier, Abigail Powell, William Roman, Liliane Carpentier (IFREMER)
+https://commons.wikimedia.org/wiki/File:First_record_of_the_species_Balistoides_viridescens_at_the_Chesterfield-Bellona_reef_complex_in_the_Coral_Sea_Marine_Park_(Ifremer_00675-78687).webm
+https://upload.wikimedia.org/wikipedia/commons/5/55/First_record_of_the_species_Balistoides_viridescens_at_the_Chesterfield-Bellona_reef_complex_in_the_Coral_Sea_Marine_Park_%28Ifremer_00675-78687%29.webm
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Modified: retiming, interpolation, looping, optional camera stabilization, VP9 encoding. No endorsement.
