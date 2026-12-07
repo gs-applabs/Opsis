@@ -1,0 +1,43 @@
+name: OPSIS R18 ten per original category
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r18/**','.github/workflows/opsis-cinematic-r18.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 addons/opsis-100/authoring/cinematic-r18/category.py catalog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R18-original-100-catalog
+          path: out/catalog.json
+          if-no-files-found: error
+  category:
+    needs: catalog
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [weather, nature, space]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: OPSIS-R18-original-100-catalog
+          path: catalog
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: python3 addons/opsis-100/authoring/cinematic-r18/category.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R18-${{ matrix.group }}-10-SLOTS-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
