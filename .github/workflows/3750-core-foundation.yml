@@ -1,0 +1,37 @@
+name: OPSIS 3750 core foundation (development only)
+on:
+  push:
+    branches: [develop/3.6.0.3750]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  headless-core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Run pure dependency graph (no UI or renderer)
+        run: |
+          dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build actual 3750 host with pinned shared UI
+        run: |
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
+          if ($version -ne '3.6.0.3750') { throw "Wrong host version: $version" }
+      - name: Exercise existing module registry integration
+        run: |
+          dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

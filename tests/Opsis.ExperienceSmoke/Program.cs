@@ -2466,6 +2466,23 @@ try
     weatherPlan.Enabled["wallpaper.weather"] = true;
     Check(OpsisModCore.Validate(weatherPlan, 22631, false).Count == 0,
         "implemented weather composer is valid once its prerequisite is enabled");
+    Check(OpsisModCore.PlanActivation(weatherPlan, 22631, false)
+            .SequenceEqual(new[]{"wallpaper.weather", "wallpaper.scene-composer"}),
+        "3750 core plan orders existing prerequisite before dependent");
+    var casePlan = new OpsisModCore.ModuleConfiguration
+    {
+        Enabled = new Dictionary<string, bool>(StringComparer.Ordinal)
+        {
+            ["WALLPAPER.WEATHER"] = true, ["wallpaper.scene-composer"] = true
+        }
+    };
+    Check(OpsisModCore.PlanActivation(casePlan, 22631, false)
+            .SequenceEqual(new[]{"wallpaper.weather", "wallpaper.scene-composer"}),
+        "3750 core plan normalizes configuration identity");
+    bool unsafePlanRefused = false;
+    try { _ = OpsisModCore.PlanActivation(weatherPlan, 22631, true); }
+    catch (InvalidOperationException) { unsafePlanRefused = true; }
+    Check(unsafePlanRefused, "3750 core plan never admits optional modules in Safe Mode");
     Check(OpsisModCore.Validate(weatherPlan, 22631, true).Count > 0,
         "safe mode blocks optional module activation");
     OpsisModCore.SetOption("widgets.opsis", "category", "Weather");

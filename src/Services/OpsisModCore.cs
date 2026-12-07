@@ -118,8 +118,13 @@ public static class OpsisModCore
     public static IReadOnlyList<string> Validate(ModuleConfiguration state, int windowsBuild, bool safeMode)
     {
         var errors = new List<string>();
+        // Validate the canonical catalog before admitting any configuration.
+        // This is a pure planning operation, not a second runtime owner.
+        try { _ = ModuleDependencyGraph.Order(Catalog.Select(m => (m.Id, m.Requires))); }
+        catch (InvalidDataException ex) { errors.Add(ex.Message); return errors; }
         var byId = Catalog.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in state.Enabled.Where(p => p.Value))
+        var enabledState = Normalize(state.Enabled);
+        foreach (var pair in enabledState.Where(p => p.Value))
         {
             if (!byId.TryGetValue(pair.Key, out var mod))
             {
@@ -129,13 +134,26 @@ public static class OpsisModCore
             if (windowsBuild < mod.MinimumBuild) errors.Add("Unsupported Windows build for " + mod.Id);
             if (safeMode) errors.Add("Safe Mode prohibits activation of " + mod.Id);
             foreach (var requirement in mod.Requires)
-                if (!state.Enabled.TryGetValue(requirement, out var enabled) || !enabled)
+                if (!enabledState.TryGetValue(requirement, out var enabled) || !enabled)
                     errors.Add(mod.Id + " requires " + requirement);
             foreach (var conflict in mod.Conflicts)
-                if (state.Enabled.TryGetValue(conflict, out var enabled) && enabled)
+                if (enabledState.TryGetValue(conflict, out var enabled) && enabled)
                     errors.Add(mod.Id + " conflicts with " + conflict);
         }
         return errors;
+    }
+
+    /// <summary>Return the validated enabled module IDs in dependency-first order.
+    /// No module is started here. The future lifecycle coordinator must use
+    /// existing runtime owners; stop order is the reverse of this plan.</summary>
+    internal static string[] PlanActivation(ModuleConfiguration state, int windowsBuild, bool safeMode)
+    {
+        var problems = Validate(state, windowsBuild, safeMode);
+        if (problems.Count != 0)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, problems));
+        var enabled = Normalize(state.Enabled);
+        return ModuleDependencyGraph.Order(Catalog.Select(m => (m.Id, m.Requires)))
+            .Where(id => enabled.TryGetValue(id, out var active) && active).ToArray();
     }
 
     /// <summary>Per-module independent preferences; no automatic OS modification.</summary>
