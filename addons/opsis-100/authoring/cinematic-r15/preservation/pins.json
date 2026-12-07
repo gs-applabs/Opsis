@@ -1,0 +1,20 @@
+[
+  {
+    "id": 19,
+    "artifact": 16035486340,
+    "archiveSha256": "2550977ec1043e7cd0f4960e3df1eacd14ce6460f8847d45d367983c859cab66",
+    "videoSha256": "ddfe9a74d38bc37b8a4747c9b5a629b47d3934208db83029569d45f9737899b0"
+  },
+  {
+    "id": 33,
+    "artifact": 16034722976,
+    "archiveSha256": "ef1123848db747b1d56e7b08312f937a5d86dbe732dabdcee78a9824d41d595d",
+    "videoSha256": "1c4f925a11c4ae8e0eda66b8759bb46b2e032bdde3aa7532d5e00ef8a3ef28a4"
+  },
+  {
+    "id": 65,
+    "artifact": 16035615140,
+    "archiveSha256": "abd22c4ab24b32762cc0edf79534aff9063bf91e8510d08195c02e194d293e0f",
+    "videoSha256": "129ed3a04f1858824ed70bf34283dfe0e24ada18809b09ef3d4280af38808004"
+  }
+]
