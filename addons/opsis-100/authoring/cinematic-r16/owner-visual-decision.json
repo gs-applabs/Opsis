@@ -94,10 +94,10 @@
   "revisionRequired": [
     {
       "id": "opsis-100-066",
-      "name": "Fog Valley",
-      "revision": "R19",
-      "ownerVisualApproval": false,
-      "requirement": "Remove burned-in letters; preserve Renepick CC BY-SA 4.0 attribution in installer and per-wallpaper credits. New revision requires visual approval."
+      "revision": "R21",
+      "decision": "REJECTED_REVISION",
+      "requirement": "Remove all captions including Now increase speed; not merely top-left credit; preserve attribution externally.",
+      "ownerVisualApproval": false
     }
   ],
   "productionAdmission": false,

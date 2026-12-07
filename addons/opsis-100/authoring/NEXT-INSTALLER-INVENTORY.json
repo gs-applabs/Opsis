@@ -603,7 +603,8 @@
       "hostPlaybackCertified": false,
       "correctedArtifact": 16042435667,
       "correctedArchiveSha256": "eac9baa96da092c73e7db265702beebd5afa828d1ec65f2ec0b92e30eda005b6",
-      "reviewPack": 16042295534
+      "reviewPack": 16042295534,
+      "correctedArtifactStatus": "REJECTED by owner: speed captions remain; no distribution"
     },
     "r22": {
       "status": "REVIEW_ONLY",
@@ -616,7 +617,15 @@
       "priorRejectedRevisionsRemainExcluded": true,
       "baseArtifact": 16042295534,
       "productionAdmission": false,
-      "ownerVisualApproval": false
+      "ownerVisualApproval": false,
+      "reviewArtifact": 16041624478,
+      "reviewArtifactStatus": "Historical only: contains rejected R21 Fog Valley; individual new candidates remain review-only"
+    },
+    "r23": {
+      "status": "REVIEW_ONLY",
+      "id": 66,
+      "requirement": "Remove all on-image instructions including Now increase speed; full-timeline text localization and visual confirmation; credit remains in installer",
+      "productionAdmission": false
     }
   }
 }
