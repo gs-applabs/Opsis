@@ -668,6 +668,43 @@
         "Visual approval and real host playback verification"
       ]
     },
-    "activeApprovedCountExcludingSupersededWeather": 9
+    "activeApprovedCountExcludingSupersededWeather": 9,
+    "r25": {
+      "revision": "R25",
+      "status": "ORIGINAL_3D_REVIEW_ONLY",
+      "localPreviewCount": 10,
+      "localPreviewSpec": {
+        "width": 480,
+        "height": 270,
+        "fps": 12,
+        "seconds": 3,
+        "decodedFrames": 360
+      },
+      "externalMediaInputs": 0,
+      "uniqueVideoDigests": 10,
+      "localReviewArchiveSha256": "baf61aa7e9847d2c9fc8297871cccde105f7878f06b68ae6001a225a7113754f",
+      "sourceArchiveSha256": "97c654b0e7808d25c6dc9780e0778d9b4a9aabcca8ff74bf63cd21154d54fb64",
+      "latestRendererSha256": "f8665dc5a3d9f6be162ba68e3407c4ec5462206a64b32497b4921b4b463ecf03",
+      "driverSha256": "8f52c51e62e851aae5897a6732d871f6d3655a5c89827ad3e5a8388fc488eb5a",
+      "sourceArchive": "renderer-source.zip",
+      "nativeReviewRequested": {
+        "width": 1280,
+        "height": 720,
+        "fps": 24,
+        "seconds": 4
+      },
+      "photorealistic": false,
+      "ownerVisualApproval": false,
+      "productionAdmission": false,
+      "hostPlaybackCertified": false,
+      "amdGpuCertified": false,
+      "knownVisualLimits": [
+        "Simplified landscape and tree geometry",
+        "Not physically exact meteorological simulations",
+        "Cloud, wave, hail, dust realism requires further work",
+        "Loop seamlessness not certified"
+      ],
+      "externalWeatherRevisionsRemainExcluded": true
+    }
   }
 }

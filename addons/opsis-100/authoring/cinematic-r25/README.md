@@ -1,0 +1,3 @@
+# R25 original Weather 3D source
+
+The exact latest locally compiled C++17/OpenMP renderer and Python streaming VP9 driver are in renderer-source.zip (SHA-256 recorded in review.json). Extract it before running. The CI validates both the archive and source hashes. No externally sourced footage, textures or photographs are allowed. The local review previews are separate from CI; their source variants and actual videos are in the user-delivered review ZIP. R25 is **review only**, not a production installer. Higher resolution cannot substitute for visual realism. CPU render only; Windows/AMD acceleration and 30 s 60 FPS Full HD remain unverified. No automatic release.
