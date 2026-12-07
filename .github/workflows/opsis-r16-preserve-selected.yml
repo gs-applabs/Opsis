@@ -1,0 +1,37 @@
+name: Preserve verified R16 lava and weather review bytes
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r16/selected-pins.json','.github/workflows/opsis-r16-preserve-selected.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import hashlib,io,json,pathlib,subprocess,zipfile
+          root=pathlib.Path('addons/opsis-100/authoring/cinematic-r16')
+          for p in json.loads((root/'selected-pins.json').read_text()):
+              b=subprocess.check_output(['gh','api','repos/gs-applabs/Opsis/actions/artifacts/'+str(p['artifact'])+'/zip'])
+              assert hashlib.sha256(b).hexdigest()==p['archive']
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  assert z.testzip() is None
+                  v=json.loads(z.read('verification.json'))
+                  assert v['id']==f"opsis-100-{p['id']:03d}" and not v['productionAdmission']
+                  assert hashlib.sha256(z.read('wallpaper.webm')).hexdigest()==p['video']==v['outputSha256']
+                  dest=root/'review-media'/v['id']
+                  dest.mkdir(parents=True,exist_ok=True)
+                  for n in z.namelist():
+                      assert pathlib.PurePosixPath(n).name==n and z.getinfo(n).file_size<95_000_000
+                      (dest/n).write_bytes(z.read(n))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f addons/opsis-100/authoring/cinematic-r16/review-media
+          if ! git diff --cached --quiet; then git commit -m "Archive original-motion stabilized lava and distinct snow and sunrise review videos"; git push origin HEAD:authoring/seasonal-source-recovery-r7; fi

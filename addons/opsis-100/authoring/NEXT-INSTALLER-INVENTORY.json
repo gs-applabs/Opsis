@@ -446,7 +446,7 @@
     "status": "BLOCKED_VISUAL_REVIEW",
     "source": "Actual R8/R9 poster comparison and R9 renderer source inspection",
     "technicalRenderCount": 12,
-    "ownerApprovedCount": 0,
+    "ownerApprovedCount": 9,
     "redesignRequired": [
       "opsis-100-032",
       "opsis-100-033",
@@ -503,6 +503,34 @@
       "Keep rejected files in authoring history, not production admission. No substitute seasonal R7."
     ],
     "productionAdmission": false,
-    "r10Status": "Workflow 47745442354 failed; no R10 video credited."
+    "r10Status": "Workflow 47745442354 failed; no R10 video credited.",
+    "latestOwnerDecision": "addons/opsis-100/authoring/cinematic-r16/owner-visual-decision.json",
+    "r16": {
+      "approvedIds": [
+        17,
+        32,
+        33,
+        34,
+        36,
+        37,
+        38,
+        40,
+        65
+      ],
+      "pendingReview": [
+        11,
+        12,
+        19,
+        62,
+        68
+      ],
+      "rejected": [
+        "R15 synthetic lava motion",
+        "R14 forest loop ghosting",
+        "R14 ice cave footage with visitors"
+      ],
+      "lavaCandidate": "original moving footage, global camera registration and fixed crop, 16037065372",
+      "hostPlaybackCertified": false
+    }
   }
 }
