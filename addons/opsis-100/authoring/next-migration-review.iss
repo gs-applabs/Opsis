@@ -35,6 +35,8 @@ UninstallDisplayName=OPSIS Wallpapers - Unified REVIEW Candidate
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
+; R21: keep creator credit outside video; this source is included in future validated installer.
+Source: "cinematic-r21\\Fog-Valley-ATTRIBUTION.txt"; DestDir: "{app}\\wallpapers\\credits"; DestName: "opsis-100-066.txt"; Flags: ignoreversion
 Source: "{#PayloadRoot}\*"; DestDir: "{app}\wallpapers\packs\opsis-100"; Flags: recursesubdirs createallsubdirs
 Source: "{#PreviewPayload}\*"; DestDir: "{app}\widgets\wallpaper\scenes\europe-preview"; Flags: recursesubdirs createallsubdirs
 [Code]

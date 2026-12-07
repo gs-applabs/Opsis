@@ -91,7 +91,15 @@
       "acceptedRevision": "R16"
     }
   ],
-  "revisionRequired": [],
+  "revisionRequired": [
+    {
+      "id": "opsis-100-066",
+      "name": "Fog Valley",
+      "revision": "R19",
+      "ownerVisualApproval": false,
+      "requirement": "Remove burned-in letters; preserve Renepick CC BY-SA 4.0 attribution in installer and per-wallpaper credits. New revision requires visual approval."
+    }
+  ],
   "productionAdmission": false,
   "hostPlaybackCertified": false,
   "creditPolicy": {
@@ -103,5 +111,36 @@
     "installerAttributionRequired": true,
     "actualHostGalleryCreditIntegration": "PENDING"
   },
-  "latestDecision": "2026-12-07: owner explicitly accepts stabilized original lava, 062 and 068; twelve immutable approved videos. Host playback and production admission remain pending."
+  "latestDecision": "2026-12-07: owner rejects Weather 061,063,064,070 and requests text-free 066. Preserve all twelve previous exact approvals.",
+  "ownerRejectedRevisions": [
+    {
+      "id": "opsis-100-061",
+      "revision": "R17",
+      "decision": "REJECTED",
+      "allowNewDistinctCandidate": true
+    },
+    {
+      "id": "opsis-100-063",
+      "revision": "R17",
+      "decision": "REJECTED",
+      "allowNewDistinctCandidate": true
+    },
+    {
+      "id": "opsis-100-064",
+      "revision": "R19",
+      "decision": "REJECTED",
+      "allowNewDistinctCandidate": true
+    },
+    {
+      "id": "opsis-100-070",
+      "revision": "R19",
+      "decision": "REJECTED",
+      "allowNewDistinctCandidate": true
+    },
+    {
+      "id": "opsis-100-039",
+      "decision": "REMOVED_FROM_COLLECTION",
+      "allowNewDistinctCandidate": false
+    }
+  ]
 }

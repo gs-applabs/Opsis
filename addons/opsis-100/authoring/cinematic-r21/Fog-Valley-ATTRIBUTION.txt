@@ -1,0 +1,8 @@
+OPSIS 100 — Fog Valley (opsis-100-066)
+Original title: Fog disappears over Koblenz (in Germany) in September 2016 (time laps).webm
+Creator: Renepick (Wikimedia Commons)
+Source: https://commons.wikimedia.org/wiki/File:Fog_disappears_over_Koblenz_(in_Germany)_in_September_2016_(time_laps).webm
+Original license: CC BY-SA 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Adaptation: OPSIS R21 fixed crop removing embedded on-image credit, scaling, retiming, interpolation, seamless-loop attempt, muted VP9 encoding.
+Adapted video and poster are distributed under CC BY-SA 4.0. No endorsement implied.

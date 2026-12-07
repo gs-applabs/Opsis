@@ -1,8 +1,6 @@
 name: OPSIS R17 distinct cinematic review
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r17/**','.github/workflows/opsis-cinematic-r17.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
@@ -11,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [13,14,15,61,63,64,69]
+        id: [13,14,15,69]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

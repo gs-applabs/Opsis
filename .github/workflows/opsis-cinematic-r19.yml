@@ -1,8 +1,6 @@
 name: OPSIS R19 Weather completion and Gateway exclusion
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r19/**','.github/workflows/opsis-cinematic-r19.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
@@ -13,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [64,66,67,70]
+        id: [67]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,7 +31,7 @@ jobs:
           if-no-files-found: error
   weather:
     needs: render
-    if: ${{ always() }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

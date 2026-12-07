@@ -1,0 +1,37 @@
+name: OPSIS R21 clean Fog Valley and reject four Weather revisions
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r21/**','.github/workflows/opsis-cinematic-r21.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - run: python addons/opsis-100/authoring/cinematic-r21/render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R21-066-CLEAN-REVIEW
+          path: out/
+          if-no-files-found: error
+      - run: python addons/opsis-100/authoring/cinematic-r21/pack.py
+        if: ${{ always() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: OPSIS-R21-WEATHER-REVIEW-WITH-REJECTIONS-EXCLUDED
+          path: pack/
+          if-no-files-found: error

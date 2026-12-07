@@ -168,7 +168,12 @@
     "cinematic-03 (Aurora Borealis; rejected overlap)",
     "cinematic-11 (Saturn — Beyond the Rings; rejected overlap)",
     "All six Seasonal Spectrum R7 photographic review substitutes (owner rejected; preserve as historical review evidence only)",
-    "opsis-100-039 — Lunar Gateway / Gateway Lunar Outpost, owner rejected 2026-12-07"
+    "opsis-100-039 — Lunar Gateway / Gateway Lunar Outpost, owner rejected 2026-12-07",
+    "opsis-100-061 — owner rejected existing R17/R19 media 2026-12-07",
+    "opsis-100-063 — owner rejected existing R17/R19 media 2026-12-07",
+    "opsis-100-064 — owner rejected existing R17/R19 media 2026-12-07",
+    "opsis-100-070 — owner rejected existing R17/R19 media 2026-12-07",
+    "opsis-100-066 — R19 text-bearing revision superseded pending correction"
   ],
   "proposedNotApproved": [
     {
@@ -531,7 +536,11 @@
       "status": "RENDER_REQUESTED_NOT_CERTIFIED"
     },
     "ownerRejectedIds": [
-      "opsis-100-039"
+      "opsis-100-039",
+      "opsis-100-061",
+      "opsis-100-063",
+      "opsis-100-064",
+      "opsis-100-070"
     ],
     "r19": {
       "policy": "Lunar Gateway removed from active review and installation candidates; historic artifacts retained as provenance. No replacement authorized yet; Space 9 active slots.",
@@ -542,7 +551,8 @@
         70
       ],
       "weatherActualVideoCount": 10,
-      "weatherArtifact": 16038582001
+      "weatherArtifact": 16038582001,
+      "weatherArtifactStatus": "SUPERSEDED; must not be used for active installer or review downloads"
     },
     "r20": {
       "status": "REVIEW_ONLY",
@@ -565,6 +575,32 @@
         }
       ],
       "productionAdmission": false
+    },
+    "r21": {
+      "status": "REVIEW_ONLY",
+      "rejectedWeather": [
+        61,
+        63,
+        64,
+        70
+      ],
+      "revisionRequired": [
+        66
+      ],
+      "retainedUnchanged": [
+        62,
+        65,
+        67,
+        68,
+        69
+      ],
+      "ownerApprovedWeather": [
+        62,
+        65,
+        68
+      ],
+      "creditInInstaller": true,
+      "hostPlaybackCertified": false
     }
   }
 }

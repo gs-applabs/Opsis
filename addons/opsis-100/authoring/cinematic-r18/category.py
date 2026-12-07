@@ -57,6 +57,9 @@ def pack(group):
     for t in sorted(items,key=lambda t:t['id']):
         id=t['id'];i=int(id[-3:]);entry=dict(t,ownerApproved=id in approved,productionAdmission=False);records.append(entry)
         dest=OUT/id;dest.mkdir(parents=True,exist_ok=True)
+        if i in (61,63,64,66,70):
+            entry['status']='REVISION_REQUIRED' if i==66 else 'OWNER_REJECTED_REVISION'
+            dump(dest/'entry.json',entry);continue
         try:
             # Search repository review copies first, and use only exact approved bytes if applicable.
             candidates=list(P.glob('cinematic-*/review-media/'+id+'/wallpaper.webm'))
