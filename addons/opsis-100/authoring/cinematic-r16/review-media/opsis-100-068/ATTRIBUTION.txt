@@ -1,0 +1,5 @@
+FreeSwissVideo
+https://commons.wikimedia.org/wiki/File:Morning_Sun_Timelapse.webm
+https://upload.wikimedia.org/wikipedia/commons/7/74/Morning_Sun_Timelapse.webm
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/; original https://www.youtube.com/watch?v=N4zDEe1W9Dk
+Modified: retiming, interpolation, looping, optional camera stabilization, VP9 encoding. No endorsement.

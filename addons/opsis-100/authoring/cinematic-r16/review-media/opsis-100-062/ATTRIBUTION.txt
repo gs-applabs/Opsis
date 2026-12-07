@@ -1,0 +1,5 @@
+Extemporalist
+https://commons.wikimedia.org/wiki/File:Snow_falls_on_evergreens_protected_by_a_rocky_outcrop.webm
+https://upload.wikimedia.org/wikipedia/commons/e/e4/Snow_falls_on_evergreens_protected_by_a_rocky_outcrop.webm
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Modified: retiming, interpolation, looping, optional camera stabilization, VP9 encoding. No endorsement.

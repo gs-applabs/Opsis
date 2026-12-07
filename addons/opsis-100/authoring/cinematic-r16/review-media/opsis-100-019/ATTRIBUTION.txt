@@ -1,0 +1,5 @@
+Christoph Strässler — Flowing Lava at Kilauea, Hawaii
+https://commons.wikimedia.org/wiki/File:Flowing_Lava_at_Kilauea%2C_Hawaii.webm
+https://upload.wikimedia.org/wikipedia/commons/f/f3/Flowing_Lava_at_Kilauea%2C_Hawaii.webm
+CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/
+Modifications: global camera stabilization, fixed crop, 30s excerpt, frame-rate conversion by repetition, silent VP9. Adapted media CC BY-SA 2.0.
