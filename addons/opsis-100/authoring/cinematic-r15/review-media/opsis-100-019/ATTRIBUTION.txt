@@ -1,0 +1,8 @@
+Christoph Strässler
+https://commons.wikimedia.org/wiki/File:Flowing_Lava_at_Kilauea%2C_Hawaii.webm
+https://upload.wikimedia.org/wikipedia/commons/f/f3/Flowing_Lava_at_Kilauea%2C_Hawaii.webm
+CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/; derived media same license
+Source-specific license applies; attribution and modifications are preserved.
+Modified: retimed, silent, loop-adapted, VP9 encoded. No NASA endorsement.
+
+R15 modification: Reference still + masked periodic lava-texture flow and heat modulation. Artistic motion reconstruction, not stabilized original moving footage.

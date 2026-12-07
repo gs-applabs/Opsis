@@ -1,0 +1,92 @@
+{
+  "technicalSpec": {
+    "index": 0,
+    "codec_name": "vp9",
+    "codec_long_name": "Google VP9",
+    "profile": "Profile 0",
+    "codec_type": "video",
+    "codec_tag_string": "[0][0][0][0]",
+    "codec_tag": "0x0000",
+    "width": 1920,
+    "height": 1080,
+    "coded_width": 1920,
+    "coded_height": 1080,
+    "has_b_frames": 0,
+    "sample_aspect_ratio": "1:1",
+    "display_aspect_ratio": "16:9",
+    "pix_fmt": "yuv420p",
+    "level": -99,
+    "color_range": "tv",
+    "field_order": "progressive",
+    "refs": 1,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "time_base": "1/1000",
+    "start_pts": 0,
+    "start_time": "0.000000",
+    "nb_read_frames": "1800",
+    "disposition": {
+      "default": 0,
+      "dub": 0,
+      "original": 0,
+      "comment": 0,
+      "lyrics": 0,
+      "karaoke": 0,
+      "forced": 0,
+      "hearing_impaired": 0,
+      "visual_impaired": 0,
+      "clean_effects": 0,
+      "attached_pic": 0,
+      "timed_thumbnails": 0,
+      "non_diegetic": 0,
+      "captions": 0,
+      "descriptions": 0,
+      "metadata": 0,
+      "dependent": 0,
+      "still_image": 0,
+      "multilayer": 0
+    },
+    "tags": {
+      "ENCODER": "Lavc62.11.100 libvpx-vp9",
+      "DURATION": "00:00:30.000000000"
+    }
+  },
+  "renderedFrames": 1800,
+  "sampleMotionMAE": [
+    3.9718775749206543,
+    3.5845062732696533,
+    3.231736183166504,
+    2.8376002311706543,
+    4.150331974029541,
+    2.8373303413391113,
+    3.574624538421631,
+    0.4070190191268921
+  ],
+  "loopBoundaryMAE": 0.4070190191268921,
+  "outputSha256": "ddfe9a74d38bc37b8a4747c9b5a629b47d3934208db83029569d45f9737899b0",
+  "id": "opsis-100-019",
+  "source": {
+    "name": "Volcanic Crater",
+    "input": "addons/opsis-100/authoring/cinematic-r13/review-media/opsis-100-019/wallpaper.webm",
+    "hash": "ff99a4c4811c4404cdb2b6a7525ba48d5fed13b50a4b4e76794f73c0c490a625",
+    "prior": "addons/opsis-100/authoring/cinematic-r13/review-media/opsis-100-019",
+    "mode": "locked-plate"
+  },
+  "sourceSha256": "ff99a4c4811c4404cdb2b6a7525ba48d5fed13b50a4b4e76794f73c0c490a625",
+  "correction": {
+    "fixedRockPixelFraction": 0.7049474344135802,
+    "unencodedFixedPixelsExact": true,
+    "motionSamples": [
+      3.409172773361206,
+      3.3486759662628174,
+      3.4115326404571533,
+      3.3502817153930664,
+      3.409776210784912
+    ],
+    "method": "Reference still + masked periodic lava-texture flow and heat modulation. Artistic motion reconstruction, not stabilized original moving footage."
+  },
+  "status": "REVIEW_ONLY",
+  "productionAdmission": false,
+  "visualApproval": false,
+  "hostPlaybackVerified": false
+}

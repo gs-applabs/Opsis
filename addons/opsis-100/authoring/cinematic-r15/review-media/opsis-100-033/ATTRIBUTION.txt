@@ -1,0 +1,8 @@
+ESA/Hubble (M. Kornmesser)
+https://esahubble.org/videos/astro_am/
+https://cdn.esahubble.org/archives/videos/hd_1080p25_screen/astro_am.mp4
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/; visible credit retained
+Source-specific license applies; attribution and modifications are preserved.
+Modified: retimed, silent, loop-adapted, VP9 encoded. No NASA endorsement.
+
+R15 modification: Bidirectional DIS motion-compensated interpolation; full-resolution warps; smoothstep loop dissolve. Mild edge restoration for 033.
