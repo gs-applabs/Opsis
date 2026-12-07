@@ -1,0 +1,56 @@
+{
+  "11": {
+    "name": "Alpine Mist",
+    "category": "Nature",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/06/Fog_covering_mountain_time_lapse.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Fog_covering_mountain_time_lapse.webm",
+    "credit": "Athulvis — Fog covering mountain time lapse",
+    "license": "CC BY-SA 4.0; adapted video and poster distributed under same license; https://creativecommons.org/licenses/by-sa/4.0/",
+    "sha1": "e872039585d59dca65ab991ccba8cad9efe36e17",
+    "mode": "crossfade"
+  },
+  "12": {
+    "name": "Coral Cathedral",
+    "category": "Nature",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/60/Video_of_a_flight_over_a_cold-water_coral_reef_%28Ifremer_00842-95365%29.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Video_of_a_flight_over_a_cold-water_coral_reef_(Ifremer_00842-95365).webm",
+    "credit": "Marie-Claire Fabri, Aurelien Arnaubec, Tim Autin, Olivier Dugornay (Ifremer), Sebastien Muzet (Pix-Factory)",
+    "license": "CC BY 4.0; https://creativecommons.org/licenses/by/4.0/",
+    "mode": "crossfade",
+    "start": 2,
+    "maxSeconds": 32
+  },
+  "17": {
+    "name": "Waterfall Gorge",
+    "category": "Nature",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Liechtensteinklamm_Gorge_in_Austria_with_a_Waterfall_and_Rainbow.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Liechtensteinklamm_Gorge_in_Austria_with_a_Waterfall_and_Rainbow.webm",
+    "credit": "Erwin Lindsen — Liechtensteinklamm Gorge in Austria with a Waterfall and Rainbow",
+    "license": "CC BY 3.0; https://creativecommons.org/licenses/by/3.0/; review any identifiable people before distribution",
+    "mode": "crossfade",
+    "start": 15,
+    "maxSeconds": 32
+  },
+  "33": {
+    "name": "Ringed Exoplanet",
+    "category": "Space",
+    "url": "https://cdn.esahubble.org/archives/videos/hd_1080p25_screen/astro_am.mp4",
+    "page": "https://esahubble.org/videos/astro_am/",
+    "credit": "ESA/Hubble (M. Kornmesser)",
+    "license": "CC BY 4.0; https://creativecommons.org/licenses/by/4.0/; visible credit per https://esahubble.org/copyright/",
+    "visibleCredit": "ESA/Hubble (M. Kornmesser)",
+    "mode": "crossfade"
+  },
+  "38": {
+    "name": "Comet Passage",
+    "category": "Space",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/NEOWISE_from_the_International_space_station.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:NEOWISE_from_the_International_space_station.webm",
+    "credit": "Image courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center; compositing and editing Ayyappadas Vijayakumar",
+    "license": "NASA public-domain image frames; credit original editing; original audio omitted",
+    "sha1": "b995f53ea67975bae7d4c936c9eadfb96dc4d716",
+    "mode": "crossfade",
+    "start": 30,
+    "maxSeconds": 45
+  }
+}
