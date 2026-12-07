@@ -1,0 +1,28 @@
+name: OPSIS R16 original lava camera stabilization
+on:
+  push:
+    branches: [authoring/seasonal-source-recovery-r7]
+    paths: ['addons/opsis-100/authoring/cinematic-r16/stabilize_lava.py','.github/workflows/opsis-r16-lava.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stabilize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - run: python addons/opsis-100/authoring/cinematic-r16/stabilize_lava.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-R16-19-STABILIZED-REVIEW
+          path: out/
+          if-no-files-found: error
+          retention-days: 90

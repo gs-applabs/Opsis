@@ -1,0 +1,95 @@
+{
+  "decisionDate": "2026-12-07",
+  "basis": "Owner reviewed R14 Part 2 and Part 3 and explicitly approved remaining seven items; all hashes independently compared against the downloaded R14 three-part inventory.",
+  "approvedUnchanged": [
+    {
+      "id": "opsis-100-017",
+      "name": "Waterfall Gorge",
+      "sha256": "e3f1a16cf100c07e8351b112cc36a345d91449e6cd8503e7c70d8f43eb353b69",
+      "part": 1,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-032",
+      "name": "Nebula Nursery",
+      "sha256": "83c46f56d17febef47e6586fa877657d379f2a948cd9316e849c5f77cf3bdf9b",
+      "part": 1,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-038",
+      "name": "Comet Passage",
+      "sha256": "743326b2b492612cd911dbdf193bb2ff7283bcc7ad6aa5ac2c21f20829405de1",
+      "part": 1,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-040",
+      "name": "Cosmic Web",
+      "sha256": "c68d06829b6ffa08828ec8e3629f47da434ac025039fc301ca6ff980b77c8872",
+      "part": 2,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-034",
+      "name": "Asteroid Ballet",
+      "sha256": "3e11e1182f7d57f89e978f71a3fdbf37420e8cdf30334dfdfcdbf176b6a1005f",
+      "part": 3,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-036",
+      "name": "Orbital Station",
+      "sha256": "3de722728a185645f59a9ced0180fb25d7efd991cdaa2da3dd81cae05adc5f8b",
+      "part": 3,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-037",
+      "name": "Binary Suns",
+      "sha256": "64b8822359064bc0552586cac0e33ee721a26c947039a151321b651e0edad1a3",
+      "part": 3,
+      "ownerVisualApproval": true
+    },
+    {
+      "id": "opsis-100-033",
+      "name": "Ringed Exoplanet",
+      "sha256": "1c4f925a11c4ae8e0eda66b8759bb46b2e032bdde3aa7532d5e00ef8a3ef28a4",
+      "part": 2,
+      "requirement": "Smoother asteroid movement and clearer image; original source, motion-compensated interpolation.",
+      "ownerVisualApproval": true,
+      "acceptedRevision": "R15"
+    },
+    {
+      "id": "opsis-100-065",
+      "name": "Aurora Curtain",
+      "sha256": "129ed3a04f1858824ed70bf34283dfe0e24ada18809b09ef3d4280af38808004",
+      "part": 3,
+      "requirement": "No credit burned into wallpaper; author credit visibly adjacent in gallery and included in installer/credits; preserve CC BY-SA 4.0.",
+      "ownerVisualApproval": true,
+      "acceptedRevision": "R15"
+    }
+  ],
+  "revisionRequired": [
+    {
+      "id": "opsis-100-019",
+      "name": "Volcanic Crater",
+      "sha256": "ff99a4c4811c4404cdb2b6a7525ba48d5fed13b50a4b4e76794f73c0c490a625",
+      "part": 2,
+      "requirement": "Stabilize camera only on original moving lava footage. Preserve natural flow, splashing, enlargement and chronology. Reject R15 synthetic texture ripple.",
+      "ownerVisualApproval": false
+    }
+  ],
+  "productionAdmission": false,
+  "hostPlaybackCertified": false,
+  "creditPolicy": {
+    "author": "Giles Laurent",
+    "source": "https://commons.wikimedia.org/wiki/File:002_Northern_lights_in_the_night_sky_over_M%C3%BDvatn_in_Iceland_Video_by_Giles_Laurent.webm",
+    "license": "CC BY-SA 4.0",
+    "adjacentCreditRequired": true,
+    "burnedInCreditRequired": false,
+    "installerAttributionRequired": true,
+    "actualHostGalleryCreditIntegration": "PENDING"
+  },
+  "latestDecision": "2026-12-07: owner accepts Ringed Exoplanet R15 and Aurora Curtain R15; only lava needs correction. Nine immutable owner-approved videos."
+}
