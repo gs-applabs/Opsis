@@ -441,5 +441,68 @@
     ],
     "staticChristmas": "Not present in pinned 1.4.5 staged payload. Preserve any separate existing host entry; never delete unknown folders.",
     "windowsAcceptance": "pending"
+  },
+  "cinematicReconstructionQualityGate": {
+    "status": "BLOCKED_VISUAL_REVIEW",
+    "source": "Actual R8/R9 poster comparison and R9 renderer source inspection",
+    "technicalRenderCount": 12,
+    "ownerApprovedCount": 0,
+    "redesignRequired": [
+      "opsis-100-032",
+      "opsis-100-033",
+      "opsis-100-034",
+      "opsis-100-035",
+      "opsis-100-036",
+      "opsis-100-037",
+      "opsis-100-038",
+      "opsis-100-039",
+      "opsis-100-040"
+    ],
+    "pendingVisualReview": [
+      "opsis-100-004",
+      "opsis-100-008",
+      "opsis-100-031"
+    ],
+    "reasons": [
+      {
+        "ids": [
+          36,
+          39
+        ],
+        "reason": "Same station_sprite geometry and Station class, planet swap does not qualify as unique scene."
+      },
+      {
+        "ids": [
+          32,
+          38,
+          40
+        ],
+        "reason": "Near-identical nebula composition; comet too small and web artificial."
+      },
+      {
+        "ids": [
+          33,
+          34,
+          37
+        ],
+        "reason": "Repeated procedural nebula background family and simplified spherical objects."
+      },
+      {
+        "ids": [
+          35
+        ],
+        "reason": "Simplistic planet and aurora representation."
+      }
+    ],
+    "rules": [
+      "Review groups of exactly ten distinct legacy IDs, excluding already approved IDs.",
+      "Inspect actual frame contact sheets at multiple time positions, not just filenames or hashes.",
+      "Compare against entire existing candidate catalog; shared subject matter is allowed but repeated scene geometry/composition is not.",
+      "Reject repeated foreground geometry and background plates, simplistic procedural substitutes and mostly static scenes.",
+      "Automated image similarity is triage only; visual approval and actual playback required.",
+      "Keep rejected files in authoring history, not production admission. No substitute seasonal R7."
+    ],
+    "productionAdmission": false,
+    "r10Status": "Workflow 47745442354 failed; no R10 video credited."
   }
 }
