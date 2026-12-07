@@ -1,6 +1,6 @@
 {
   "revision": "R27",
-  "status": "REJECTED_ALL_PRIOR_WEATHER_REVISIONS_NEW_PILOT_ONLY",
+  "status": "OWNER_REJECTED_HISTORICAL_ONLY",
   "ownerDecisionDate": "2026-12-07",
   "rejectedIds": [
     "opsis-100-061",
@@ -17,7 +17,8 @@
   "rejectedRevisions": [
     "R24",
     "R25",
-    "R26"
+    "R26",
+    "R27"
   ],
   "reason": "Owner explicitly rejects all: unrealistic, low aesthetic quality, tiring and distracting for normal desktop work.",
   "activeApprovedWeather": 0,
@@ -28,8 +29,15 @@
   "pilot": {
     "id": "opsis-100-066",
     "engine": "Blender Cycles CPU",
-    "status": "SOURCE_ONLY_UNVERIFIED",
-    "approvalBeforeBatch": true
+    "status": "OWNER_REJECTED",
+    "approvalBeforeBatch": true,
+    "artifact": 16049055525,
+    "archiveSha256": "cba933b47c846f90ef6ee93365acce6774d4eaf5e04b969fc3d37aa36b235d5e",
+    "ciRun": 47791339206,
+    "technicalScreenPass": false,
+    "failedCheck": "nonstatic",
+    "visualApproval": false,
+    "productionAdmission": false
   },
   "requirements": [
     "Photorealistic authored 3D with physically based materials and atmospheric lighting; avoid visibly repetitive geometric patterns.",
@@ -40,5 +48,11 @@
     "Metrics are conservative engineering heuristics, not medical comfort or visual quality certification.",
     "Explicit owner visual approval required before batch production or installer admission."
   ],
-  "approvedVideoHashes": []
+  "approvedVideoHashes": [],
+  "nextProduction": {
+    "status": "BLOCKED_PENDING_NEW_ART_DIRECTION",
+    "maxPilotScenes": 1,
+    "stillCompositionReviewBeforeAnimation": true,
+    "ownerApprovalBeforeBatch": true
+  }
 }

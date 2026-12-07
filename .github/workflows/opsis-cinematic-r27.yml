@@ -1,13 +1,11 @@
 name: OPSIS R27 desktop-first original 3D single pilot
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r27/**','.github/workflows/opsis-cinematic-r27.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   pilot:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
