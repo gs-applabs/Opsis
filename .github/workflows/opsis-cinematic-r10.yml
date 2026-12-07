@@ -1,11 +1,13 @@
 name: OPSIS cinematic reconstruction R10 eight original IDs
 on:
-  push:
-    branches: [authoring/seasonal-source-recovery-r7]
-    paths: ['addons/opsis-100/authoring/cinematic-r10/**', '.github/workflows/opsis-cinematic-r10.yml']
   workflow_dispatch:
+    inputs:
+      full_render:
+        description: Render full review videos only after inspection of the eight independent previews
+        type: boolean
+        default: false
 permissions:
-  coneightts: read
+  contents: read
 jobs:
   render:
     strategy:
@@ -24,20 +26,30 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           python -m pip install numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Generate actual preview for the exact ID
+        run: python addons/opsis-100/authoring/cinematic-r10/render.py ${{ matrix.id }} previews/${{ matrix.id }} --preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-Cinematic-R10-preview-${{ matrix.id }}
+          path: previews/${{ matrix.id }}/
+          if-no-files-found: error
       - name: Render FHD60 and verify all frames
+        if: inputs.full_render
         run: python addons/opsis-100/authoring/cinematic-r10/render.py ${{ matrix.id }} out/${{ matrix.id }}
       - uses: actions/upload-artifact@v4
+        if: inputs.full_render
         with:
           name: OPSIS-Cinematic-R10-${{ matrix.id }}-REVIEW
           path: out/${{ matrix.id }}/
           if-no-files-found: error
-          reeighttion-days: 90
+          retention-days: 90
   bundle:
+    if: inputs.full_render
     needs: render
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      coneightts: read
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -67,5 +79,5 @@ jobs:
         with:
           name: OPSIS-Cinematic-R10-Eight-Wallpapers-REVIEW
           path: OPSIS-Cinematic-R10-Eight-Wallpapers-REVIEW.zip
-          reeighttion-days: 90
+          retention-days: 90
           if-no-files-found: error
