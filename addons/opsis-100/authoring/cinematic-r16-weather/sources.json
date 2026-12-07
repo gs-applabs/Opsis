@@ -1,0 +1,51 @@
+{
+  "61": {
+    "name": "Thunderhead Observatory",
+    "category": "Weather",
+    "file": "Video of lightning 01.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Video_of_lightning_01.webm",
+    "credit": "Indrajit Das",
+    "license": "CC BY-SA 4.0 stated by uploader; external license review pending, preview only",
+    "start": 2,
+    "maxSeconds": 35,
+    "cycles": 1,
+    "previewOnly": true
+  },
+  "62": {
+    "name": "Crystal Snowstorm",
+    "category": "Weather",
+    "file": "Snow falls on evergreens protected by a rocky outcrop.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Snow_falls_on_evergreens_protected_by_a_rocky_outcrop.webm",
+    "credit": "Extemporalist",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "start": 0.2,
+    "maxSeconds": 14.4,
+    "cycles": 2,
+    "previewOnly": false
+  },
+  "68": {
+    "name": "Sunrise Cloudburst",
+    "category": "Weather",
+    "file": "Morning Sun Timelapse.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Morning_Sun_Timelapse.webm",
+    "credit": "FreeSwissVideo",
+    "license": "CC BY 3.0 https://creativecommons.org/licenses/by/3.0/; original https://www.youtube.com/watch?v=N4zDEe1W9Dk",
+    "start": 60,
+    "maxSeconds": 31.5,
+    "cycles": 1,
+    "previewOnly": false,
+    "sha1": "a6ee4ca029d99d436f74fa38881cac888f3dcfc2"
+  },
+  "69": {
+    "name": "Monsoon Glass",
+    "category": "Weather",
+    "file": "Radevormwald - Raindrops on a window 11 (1) ies.webm",
+    "page": "https://commons.wikimedia.org/wiki/File:Radevormwald_-_Raindrops_on_a_window_11_(1)_ies.webm",
+    "credit": "Frank Vincentz",
+    "license": "CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/; derived video under same license",
+    "start": 12,
+    "maxSeconds": 31.5,
+    "cycles": 1,
+    "previewOnly": false
+  }
+}
