@@ -168,7 +168,7 @@ namespace MotionDesk.Services
         {
             lock (Sync)
             {
-                if (_started) return;
+                if (_started || RuntimeSessionPolicy.IsTerminating) return;
                 _started = true;
                 HardwareProfileService.ProfileChanged += OnProfileChanged;
                 AppSettings.SettingsSaved += RefreshSampler;
@@ -188,6 +188,15 @@ namespace MotionDesk.Services
                 _timer?.Dispose(); _timer = null;
                 _drop = 0; _pressureSince = _calmSince = null;
             }
+        }
+
+        internal static void StopForHost()
+        {
+            Stop();
+            // The generation check makes old callbacks inert. Drain any
+            // in-flight native sample outside Sync; never wait holding its lock.
+            if (!SpinWait.SpinUntil(() => Volatile.Read(ref _sampling) == 0, TimeSpan.FromSeconds(2)))
+                throw new TimeoutException("Performance sampler did not drain within two seconds.");
         }
 
         private static void OnProfileChanged(HardwareTier _)
@@ -245,7 +254,8 @@ namespace MotionDesk.Services
                         DateTime.UtcNow, ref _pressureSince, ref _calmSince);
                     after = Lower(tier, _drop);
                 }
-                if (before != after) CoreEventDispatch.Publish(EffectiveChanged, after, ex => System.Diagnostics.Debug.WriteLine(ex));
+                if (before != after && !RuntimeSessionPolicy.IsTerminating)
+                    CoreEventDispatch.Publish(EffectiveChanged, after, ex => System.Diagnostics.Debug.WriteLine(ex));
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             finally { Volatile.Write(ref _sampling, 0); }

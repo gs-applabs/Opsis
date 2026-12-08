@@ -36,11 +36,16 @@ internal enum SessionBackgroundService
 
 internal static class RuntimeSessionPolicy
 {
+    // Admission mask and irreversible terminal bit share one atomic word:
+    // neither a queued settings write nor a racing bit update can reopen it.
+    private const int TerminalBit = unchecked((int)0x80000000);
     private static int _allowed = (int)SessionBackgroundService.All;
+    internal static bool IsTerminating => (Volatile.Read(ref _allowed) & TerminalBit) != 0;
+    internal static void BeginShutdown() => Interlocked.Exchange(ref _allowed, TerminalBit);
     internal static SessionBackgroundService StartupMask(bool reduced) => reduced ? SessionBackgroundService.None : SessionBackgroundService.All;
     internal static bool UseContainersOnly(bool requested, bool nativeEnabled, bool safeMode, bool explicitPage)
         => requested && nativeEnabled && !safeMode && !explicitPage;
-    internal static SessionBackgroundService Allowed => (SessionBackgroundService)Volatile.Read(ref _allowed);
+    internal static SessionBackgroundService Allowed => Normalize((SessionBackgroundService)Volatile.Read(ref _allowed));
 
     // Reject undefined/zero service requests rather than accidentally
     // granting a capability that has no registered owner.
@@ -69,9 +74,18 @@ internal static class RuntimeSessionPolicy
     internal static SessionBackgroundService ReconcileMask(SessionBackgroundService current, SessionBackgroundService desired, SessionBackgroundService retry) =>
         Normalize((current ^ desired) | retry);
     internal static void SetAllowed(SessionBackgroundService mask)
-        => Volatile.Write(ref _allowed, (int)Normalize(mask));
+        => Update(_ => (int)Normalize(mask));
 
-    // The only writer is the existing tray UI thread.
     internal static void SetAllowed(SessionBackgroundService service, bool allowed)
-        => SetAllowed(allowed ? Allowed | service : Allowed & ~service);
+        => Update(old => (int)Normalize((SessionBackgroundService)(allowed ? old | (int)service : old & ~(int)service)));
+
+    private static void Update(Func<int,int> change)
+    {
+        int old;
+        do
+        {
+            old = Volatile.Read(ref _allowed);
+            if ((old & TerminalBit) != 0) return;
+        } while (Interlocked.CompareExchange(ref _allowed, change(old), old) != old);
+    }
 }

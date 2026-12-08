@@ -59,6 +59,34 @@ if (args.Length == 2 && args[0] == "--splash-preview")
                 if (!immediate.IsFinished) throw new InvalidOperationException("Early cancellation leaked presentation.");
             }
             Console.WriteLine("PASS live presentation, busy startup, monotone stage, reduced motion and cancellation");
+            // Record the actual animated WinForms view from its presentation STA.
+            // Test fixture controls the timing of real milestone messages; not a
+            // claim that this is a measured cold-start duration of the full host.
+            MotionDesk.UI.ThemeManager.SetMode("Dark");
+            string frameDir = Path.Combine(output,"motion");
+            Directory.CreateDirectory(frameDir);
+            int captured=0;
+            using (var recording = MotionDesk.UI.StartupSplashPresentation.TryStart(true,CancellationToken.None,view =>
+            {
+                if (captured >= 36) return;
+                using var frame = new System.Drawing.Bitmap(view.ClientSize.Width,view.ClientSize.Height);
+                view.DrawToBitmap(frame,new System.Drawing.Rectangle(System.Drawing.Point.Empty,frame.Size));
+                frame.Save(Path.Combine(frameDir,$"frame-{captured:D3}.png"),System.Drawing.Imaging.ImageFormat.Png);
+                Interlocked.Increment(ref captured);
+            }) ?? throw new InvalidOperationException("Recording did not start."))
+            {
+                for (int stage=1;stage<=5;stage++)
+                {
+                    if (!SpinWait.SpinUntil(() => Volatile.Read(ref captured)>=stage*6,TimeSpan.FromSeconds(10)))
+                        throw new InvalidOperationException("Recording stopped before milestone.");
+                    recording.Advance((MotionDesk.UI.StartupSplash.Stage)stage);
+                }
+                if (!SpinWait.SpinUntil(() => Volatile.Read(ref captured)>=36,TimeSpan.FromSeconds(10)))
+                    throw new InvalidOperationException("Missing motion frames.");
+            }
+            if (Directory.GetFiles(frameDir,"frame-*.png").Select(p => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p)))).Distinct().Count()<10)
+                throw new InvalidOperationException("Recorded frames are not visibly changing.");
+            Console.WriteLine("PASS 36 actual animated presentation frames (nominal 50ms cadence)");
             foreach (string mode in new[]{"Dark","Light"})
             {
                 MotionDesk.UI.ThemeManager.SetMode(mode);
@@ -4986,6 +5014,16 @@ try
             ? File.GetLastWriteTimeUtc(Path.Combine(folder, x)).Ticks : 0L) == originalStamps[x]),
         "five thousand hot-path reads perform zero configuration writes");
 
+    // Terminal-only assertion is deliberately last: the latch has no reset API.
+    RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.All);
+    Parallel.Invoke(() => RuntimeSessionPolicy.BeginShutdown(),
+        () => { for(int i=0;i<10000;i++) RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.All); },
+        () => { for(int i=0;i<10000;i++) RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.Widgets,true); });
+    RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.All);
+    RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.DiscordPresence,true);
+    Check(RuntimeSessionPolicy.IsTerminating && RuntimeSessionPolicy.Allowed==SessionBackgroundService.None &&
+        !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets),
+        "terminal admission cannot reopen under racing mask or per-owner writes");
     Console.WriteLine($"COMPLETE {passed} validated assertions");
 }
 finally

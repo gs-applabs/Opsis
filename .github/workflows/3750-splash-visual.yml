@@ -1,7 +1,7 @@
 name: 3750 Spectrum and historical startup visual evidence
 on:
   push:
-    branches: [codex/3750-12-spectrum, codex/3750-13-lifecycle]
+    branches: [codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,7 @@ jobs:
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --splash-preview evidence/splash
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (@(Get-ChildItem evidence/splash -Filter '*.png').Count -ne 6) { throw 'Missing real view captures' }
+          if (@(Get-ChildItem evidence/splash/motion -Filter 'frame-*.png').Count -ne 36) { throw 'Missing real motion captures' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1400,6 +1400,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         private void RefreshOptionalServices()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             ReconcileDesktopServices();
             RefreshSessionBackgroundServices();
             BackdropContrast.Refresh();
@@ -1461,6 +1462,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         private void RefreshDesktopMenuPipe()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             try
             {
                 bool desired = NeedsDesktopMenuPipe(AppSettings.Peek().DesktopMenuEnabled, SafeModeService.IsSafeMode);
@@ -1590,7 +1592,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             ExitRequested -= PerformExit;
             OpenPage = null;
             // Revoke future session work before releasing its owners.
-            RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.None);
+            RuntimeSessionPolicy.BeginShutdown();
             _pendingSessionReconcile = SessionBackgroundService.None;
             _desktopServicesReady = false;
             // Keep UI-affine cleanup on its owning thread; do not move WinForms plugin Stop to Task.Run.
@@ -1633,6 +1635,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("profile automation", AutomationService.StopForHost);
             Step("usage alert timer", () => { _alertTimer?.Stop(); _alertTimer?.Dispose(); _alertTimer = null; });
             Step("save session", WorkspaceProfileService.SaveLastSessionOnce);
+            Step("control pipe", () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); });
             Step("appearance restore", () => MotionDesk.Appearance.AppearanceService.Instance.Stop());
             Step("optional hotkeys", StopOptionalHotkeys);
             Step("hotkeys", () => _hotkeys.Dispose());
@@ -1650,14 +1653,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 new("music", ["activity monitor", "performance governor"], StudioMusic.Stop),
                 new("wallpaper host", ["activity monitor", "performance governor"], WallpaperHostEngine.StopForExit),
                 new("activity monitor", [], AppActivity.Stop),
-                new("performance governor", [], PerformanceGovernor.Stop),
-                new("Discord presence", [], () => MotionDesk.Services.DiscordPresence.Instance.Stop()),
+                new("performance governor", [], PerformanceGovernor.StopForHost),
+                new("Discord presence", ["activity monitor", "wallpaper host"], () => MotionDesk.Services.DiscordPresence.Instance.StopForHost()),
                 new("desktop toolbar", ["activity monitor"], DesktopToolbar.Stop),
                 new("replacement taskbar", ["desk strip", "activity monitor"], ReplacementTaskbar.Stop),
                 new("virtual workspaces", ["wallpaper host"], VirtualWorkspaces.Stop),
                 new("auto tile", ["activity monitor"], AutoTileService.Stop),
                 new("desk strip", ["activity monitor"], DeskStripHostEngine.CloseForExitIfCreated),
-                new("control pipe", [], () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); }),
                 new("desktop icons restore", ["wallpaper host"], () => DesktopIconVisibilityEngine.Instance.Stop())))
                 shutdownFailed = true;
             Step("tray icon", ReleaseTrayResources);

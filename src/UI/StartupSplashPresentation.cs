@@ -14,24 +14,29 @@ internal sealed class StartupSplashPresentation : IDisposable
     private readonly Thread _thread;
     private readonly StartupSplash.Palette _palette;
     private readonly CancellationToken _startupToken;
+    private readonly Action<StartupSplash>? _capture;
     private int _requestedStage, _stop, _paintCount, _paintedStage;
     private int _finished;
     private readonly Stopwatch _lifetime = Stopwatch.StartNew();
 
-    private StartupSplashPresentation(StartupSplash.Palette palette, CancellationToken startupToken)
+    private StartupSplashPresentation(StartupSplash.Palette palette, CancellationToken startupToken, Action<StartupSplash>? capture)
     {
         _palette = palette;
         _startupToken = startupToken;
+        _capture = capture;
         _thread = new Thread(Run) { IsBackground = true, Name = "OPSIS startup presentation" };
         _thread.SetApartmentState(ApartmentState.STA);
     }
 
-    internal static StartupSplashPresentation? TryStart(bool animate, CancellationToken token)
+    internal static StartupSplashPresentation? TryStart(bool animate, CancellationToken token, Action<StartupSplash>? capture = null)
     {
         try
         {
             if (token.IsCancellationRequested) return null;
-            var owner = new StartupSplashPresentation(StartupSplash.Palette.Capture(animate), token);
+            if (capture != null && (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted"))
+                throw new InvalidOperationException("Presentation recording is restricted to hosted test VMs.");
+            var owner = new StartupSplashPresentation(StartupSplash.Palette.Capture(animate), token, capture);
             owner._thread.Start();
             return owner;
         }
@@ -76,6 +81,7 @@ internal sealed class StartupSplashPresentation : IDisposable
                     if (MustStop || view.IsDisposed || !view.Visible) { Finish(); return; }
                     view.Advance((StartupSplash.Stage)Volatile.Read(ref _requestedStage));
                     if (_palette.Animate) view.AnimateFrame();
+                    _capture?.Invoke(view);
                     Volatile.Write(ref _paintCount,view.PaintCount);
                     Volatile.Write(ref _paintedStage,view.PaintedStage);
                 }

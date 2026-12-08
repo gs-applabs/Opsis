@@ -14,6 +14,7 @@ public sealed class DiscordPresence : IDisposable
     private System.Windows.Forms.Timer? _timer;
     private Session? _session;
     private int _busy;
+    private Task? _worker;
     internal bool ActivityDemand => _timer != null;
     private readonly long _startedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -107,6 +108,17 @@ public sealed class DiscordPresence : IDisposable
         AppActivity.RequestRefresh();
     }
 
+    // Ordinary session toggles remain non-blocking. Only terminal host
+    // shutdown drains the existing asynchronous worker with a hard wait bound.
+    internal void StopForHost()
+    {
+        Stop();
+        var worker = _worker;
+        if (worker != null && !worker.Wait(TimeSpan.FromSeconds(2)))
+            throw new TimeoutException("Discord IPC did not drain within two seconds.");
+        _worker = null;
+    }
+
     private void Push()
     {
         var session = _session;
@@ -121,7 +133,7 @@ public sealed class DiscordPresence : IDisposable
             string details = MotionDesk.Widgets.WallpaperHostEngine.IsEnabledIfCreated
                 ? "Wallpaper: " + MotionDesk.Widgets.WallpaperSettings.Load().Mode : "Desktop customization";
             string state = AppActivity.IsFullscreenAppActive ? "Paused while another app is in front" : "Opsis " + AppVersion.Label;
-            _ = Task.Run(async () =>
+            _worker = Task.Run(async () =>
             {
                 try { await PushCoreAsync(session, details, state).ConfigureAwait(false); }
                 catch (Exception ex) { session.Disconnect(); System.Diagnostics.Debug.WriteLine(ex); }
