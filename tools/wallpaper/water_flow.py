@@ -33,6 +33,7 @@ class WheelDischarge:
         for h,w,a in [(96,14,.32),(384,49,.33),(1024,113,.23),(4096,256,.12)]:
             v=rng.random((h,w),dtype=np.float32);n+=a*cv.resize(v,(256,4096),interpolation=cv.INTER_LINEAR)
         self.noise=n;self.fields=[]
+        self.filaments=cv.resize(rng.random((1536,81),dtype=np.float32),(256,4096),interpolation=cv.INTER_LINEAR)
         x,y,w,h=box; yy,xx=np.indices((h,w),np.float32);self.xx=xx;self.yy=yy
         X=xx+x;Y=yy+y
         for s in streams:
@@ -46,8 +47,12 @@ class WheelDischarge:
         fx,fy,fw,fh=foam_box;fyv,fxv=np.indices((fh,fw),np.float32)
         self.fx=fxv+fx-impact[0];self.fy=fyv+fy-impact[1]
         z=np.maximum(self.fy,0);cw=15+.49*z
-        self.foam_env=np.exp(-((self.fx+.24*z)/cw)**2)*np.exp(-z/53)*np.clip((self.fy+7)/8,0,1)
-        self.impact_env=np.exp(-(self.fx/25)**2-(self.fy/6)**2)
+        self.foam_env=np.zeros_like(self.fx);self.impact_env=np.zeros_like(self.fx)
+        for stream in self.streams:
+            ix,iy=stream.position(float(stream.travel_time(stream.end_y)))
+            dx=fxv+fx-ix;dy=fyv+fy-iy;z=np.maximum(dy,0);cw=12+.55*z
+            self.foam_env=np.maximum(self.foam_env,np.exp(-((dx+.23*z)/cw)**2)*np.exp(-z/48)*np.clip((dy+5)/7,0,1))
+            self.impact_env=np.maximum(self.impact_env,np.exp(-(dx/18)**2-(dy/5)**2))
     def sample(self,u,v):
         return cv.remap(self.noise,np.mod(u,255).astype(np.float32),np.mod(v,4096).astype(np.float32),cv.INTER_LINEAR,borderMode=cv.BORDER_WRAP)
     @staticmethod
@@ -61,26 +66,27 @@ class WheelDischarge:
             v=(phase-age/self.period)*4096
             n=self.sample(cross*50+128+8*q,v)
             fine=self.sample(cross*115+91,v*3+173)
-            broad=self.sample(cross*25+124,v*.5+551)
+            filament=cv.remap(self.filaments,np.mod(cross*82+128+5*q,256).astype(np.float32),np.mod(v*2+371,4096).astype(np.float32),cv.INTER_LINEAR,borderMode=cv.BORDER_WRAP)
+            broad=self.sample(cross*25+124,v+551)
             bend=(broad-.5)*(.5+.5*q)
             z=np.abs(cross-bend)
             envelope=np.clip((1.12-z)/.50,0,1)**1.25*edge
             envelope*=np.clip((1.24-z+.32*(n-.5))/.55,0,1)
             bucket=.86+.14*np.cos(2*np.pi*12*(t-age)/self.wheel_period)
-            breakup=np.clip((n-.30)*2.25,0,1)
-            crest=np.clip((fine-.46)*3.9,0,1)**.8
-            a=envelope*(.17+.54*breakup+.30*crest)*bucket*s.strength
+            breakup=np.clip((n-.23)*2.1,0,1)
+            crest=np.clip((.65*filament+.35*fine-.30)*2.8,0,1)**.7
+            a=envelope*(.27+.41*breakup+.40*crest)*bucket*s.strength
             density=1-(1-density)*(1-np.clip(a,0,.91))
             spec=np.maximum(spec,envelope*crest*(.64+.36*n)*s.strength)
         refr=self.sample(self.xx*2.7+31,self.yy*3.1-phase*4096)
         back=cv.remap(roi,(self.xx+(refr-.5)*2.1*density).astype(np.float32),(self.yy+.8*density).astype(np.float32),cv.INTER_LINEAR,borderMode=cv.BORDER_REFLECT_101)
-        level=np.clip(.12+.88*spec,0,1)[...,None]
+        level=np.clip(.31+.95*spec,0,1)[...,None]
         tint=np.array([145,159,175],np.float32)+(np.array([244,250,255],np.float32)-np.array([145,159,175],np.float32))*level
-        rgb=back*(.30-.20*level)+tint*(.70+.20*level)
+        rgb=back*(.18-.12*level)+tint*(.82+.12*level)
         self.over(roi,rgb,density)
         drops=np.zeros((h,w),np.uint8)
         for j,(offset,side,sz,rate,spread) in enumerate(self.spray):
-            s=self.streams[j%len(self.streams)];life=float(s.travel_time(s.end_y));q=(offset+t*(.8+.4*rate))%1;age=q*life
+            s=self.streams[j%len(self.streams)];life=float(s.travel_time(s.end_y));q=(offset+(t%self.period)*round((.8+.4*rate)*self.period)/self.period)%1;age=q*life
             px,py=s.position(age);px+=(side-.5)*(s.width*2+age*32);py+=2*(spread-.5)
             px-=x;py-=y
             if 1<px<w-1 and 1<py<h-2:
@@ -91,6 +97,6 @@ class WheelDischarge:
         n=self.sample(self.fx*2.5+128,(self.fy*2.9-phase*4096*2))
         fine=self.sample(self.fx*6.1+21,self.fy*5.4-phase*4096*3)
         patches=np.clip((n-.47)*3.2,0,1)*(.35+.65*fine)
-        foam=self.foam_env*patches*.68+self.impact_env*(.47+.47*fine)
+        foam=self.foam_env*patches*.80+self.impact_env*(.49+.44*fine)
         if foam_allowed is not None:foam*=foam_allowed
         self.over(out,np.array([218,224,225],np.float32),foam)
