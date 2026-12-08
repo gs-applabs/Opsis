@@ -32,21 +32,23 @@ internal static class CoreEventDispatch
 // No worker, timer, unbounded queue or payload loss for state-refresh signals.
 internal sealed class CoreRefreshSignal
 {
+    // 0 idle, 1 queued, 2 permanently closed. Never reset a closed signal.
     private int _queued;
+    internal void Close() => Interlocked.Exchange(ref _queued, 2);
     internal void Request(SynchronizationContext context, Func<bool> enabled, Action refresh, Action<Exception> report)
     {
-        if (!enabled() || Interlocked.Exchange(ref _queued, 1) != 0) return;
+        if (!enabled() || Interlocked.CompareExchange(ref _queued, 1, 0) != 0) return;
         try
         {
             context.Post(_ =>
             {
-                Interlocked.Exchange(ref _queued, 0);
-                if (enabled()) CoreEventDispatch.Publish(refresh, report);
+                if (Interlocked.CompareExchange(ref _queued, 0, 1) == 1 &&
+                    Volatile.Read(ref _queued) != 2 && enabled()) CoreEventDispatch.Publish(refresh, report);
             }, null);
         }
         catch (Exception ex)
         {
-            Interlocked.Exchange(ref _queued, 0);
+            Interlocked.CompareExchange(ref _queued, 0, 1);
             try { report(ex); } catch { }
         }
     }

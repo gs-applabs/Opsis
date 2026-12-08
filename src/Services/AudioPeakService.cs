@@ -12,6 +12,7 @@ namespace MotionDesk.Services
         private readonly MMDeviceEnumerator? _enumerator;
         private MMDevice? _device;
         private string? _deviceId;
+        private bool _disposed;
         private System.DateTime _lastResolve = System.DateTime.MinValue;
 
         public AudioPeakService()
@@ -24,7 +25,7 @@ namespace MotionDesk.Services
         private void ResolveDevice()
         {
             _lastResolve = System.DateTime.UtcNow;
-            if (_enumerator == null) return;
+            if (_disposed || RuntimeSessionPolicy.IsTerminating || _enumerator == null) return;
             try
             {
                 var current = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
@@ -43,12 +44,17 @@ namespace MotionDesk.Services
 
         public void Dispose()
         {
-            _device?.Dispose();
-            _enumerator?.Dispose();
+            if (_disposed) return;
+            _disposed = true;
+            var device = _device;
+            _device = null; _deviceId = null;
+            try { device?.Dispose(); }
+            finally { _enumerator?.Dispose(); }
         }
 
         public float GetPeak()
         {
+            if (_disposed || RuntimeSessionPolicy.IsTerminating) return 0f;
             if (System.DateTime.UtcNow - _lastResolve > RefreshEvery) ResolveDevice();
             try
             {

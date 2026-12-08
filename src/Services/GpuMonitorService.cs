@@ -44,6 +44,8 @@ namespace MotionDesk.Services
         private readonly UpdateVisitor _visitor = new();
         private Computer? _computer;
         private bool _disposed;
+        private readonly object _shutdownGate = new();
+        private Task? _terminalCleanup;
         private int _sampling;
         private long _nextSample;
         private GpuSnapshot[]? _readings;
@@ -75,10 +77,16 @@ namespace MotionDesk.Services
 
         private GpuSnapshot[] RequestSample()
         {
+            if (RuntimeSessionPolicy.IsTerminating || Volatile.Read(ref _disposed)) return [];
             Volatile.Write(ref _lastDemand, Environment.TickCount64);
-            if (!Volatile.Read(ref _disposed) && Environment.TickCount64 >= Volatile.Read(ref _nextSample) &&
+            if (Environment.TickCount64 >= Volatile.Read(ref _nextSample) &&
                 Interlocked.CompareExchange(ref _sampling, 1, 0) == 0)
-                _ = Task.Run(ReadSensors);
+            {
+                if (RuntimeSessionPolicy.IsTerminating || Volatile.Read(ref _disposed))
+                    Volatile.Write(ref _sampling, 0);
+                else
+                    _ = Task.Run(ReadSensors);
+            }
             return Volatile.Read(ref _readings) ?? [];
         }
 
@@ -89,7 +97,7 @@ namespace MotionDesk.Services
             {
                 lock (_hardwareLock)
                 {
-                    if (_disposed) return;
+                    if (_disposed || RuntimeSessionPolicy.IsTerminating) return;
                     if (_computer == null)
                     {
                         Interlocked.Increment(ref _openAttempts);
@@ -141,7 +149,7 @@ namespace MotionDesk.Services
                 lock (_hardwareLock)
                 {
                     Volatile.Write(ref _nextSample, Environment.TickCount64 + NextProbeDelayMs(usable));
-                    if (!_disposed && usable && _computer != null)
+                    if (!_disposed && !RuntimeSessionPolicy.IsTerminating && usable && _computer != null)
                     {
                         // Idle cleanup only for actual live sensor resources.
                         _idleTimer ??= new System.Threading.Timer(_ => ReleaseIdle(), null,
@@ -189,7 +197,7 @@ namespace MotionDesk.Services
         {
             lock (_hardwareLock)
             {
-                if (_disposed || _idleTimer == null) return;
+                if (_disposed || RuntimeSessionPolicy.IsTerminating || _idleTimer == null) return;
                 long elapsed = Environment.TickCount64 - Volatile.Read(ref _lastDemand);
                 if (!ShouldReleaseIdle(elapsed, Volatile.Read(ref _sampling) != 0))
                 {
@@ -213,6 +221,26 @@ namespace MotionDesk.Services
             Interlocked.Increment(ref _closeAttempts);
             try { computer.Close(); }
             catch (Exception ex) { Interlocked.Increment(ref _closeFailures); System.Diagnostics.Debug.WriteLine(ex); }
+        }
+
+        // Close only this existing background sensor owner. Do not block the
+        // UI on a vendor driver holding _hardwareLock; a timeout is a failure.
+        internal void StopForHost()
+        {
+            Volatile.Write(ref _disposed, true);
+            Task cleanup;
+            lock (_shutdownGate)
+                cleanup = _terminalCleanup ??= Task.Run(() =>
+                {
+                    int before = Volatile.Read(ref _closeFailures);
+                    Dispose();
+                    if (!SpinWait.SpinUntil(() => Volatile.Read(ref _sampling) == 0, TimeSpan.FromSeconds(3)))
+                        throw new TimeoutException("GPU sampler did not drain.");
+                    if (Volatile.Read(ref _closeFailures) != before)
+                        throw new InvalidOperationException("GPU sensor close failed.");
+                });
+            if (!cleanup.Wait(TimeSpan.FromSeconds(3)))
+                throw new TimeoutException("GPU sensor owner did not close within three seconds.");
         }
 
         public void Dispose()

@@ -1593,6 +1593,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             OpenPage = null;
             // Revoke future session work before releasing its owners.
             RuntimeSessionPolicy.BeginShutdown();
+            _optionalRefreshSignal.Close();
             _pendingSessionReconcile = SessionBackgroundService.None;
             _desktopServicesReady = false;
             // Keep UI-affine cleanup on its owning thread; do not move WinForms plugin Stop to Task.Run.
@@ -1634,6 +1635,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("experience timer", () => { _experienceTimer.Stop(); _experienceTimer.Dispose(); });
             Step("profile automation", AutomationService.StopForHost);
             Step("usage alert timer", () => { _alertTimer?.Stop(); _alertTimer?.Dispose(); _alertTimer = null; });
+            Step("diagnostic session", DiagnosticSessionService.StopForHost);
             Step("save session", WorkspaceProfileService.SaveLastSessionOnce);
             // Close the UI consumer (including its page timers and event
             // subscriptions) before stopping the plugin/service owners it uses.
@@ -1658,7 +1660,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // during startup: overlay yields to dock; consumers precede monitors.
             if (!CoreStartupScope.StopOrdered(Step,
                 new("music", ["activity monitor", "performance governor"], StudioMusic.Stop),
-                new("wallpaper host", ["activity monitor", "performance governor"], WallpaperHostEngine.StopForExit),
+                new("wallpaper host", ["activity monitor", "performance governor", "GPU sensors"], WallpaperHostEngine.StopForExit),
+                new("GPU sensors", [], GpuMonitorService.Instance.StopForHost),
                 new("activity monitor", [], AppActivity.Stop),
                 new("performance governor", [], PerformanceGovernor.StopForHost),
                 new("Discord presence", ["activity monitor", "wallpaper host"], () => MotionDesk.Services.DiscordPresence.Instance.StopForHost()),

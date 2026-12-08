@@ -59,7 +59,7 @@ internal sealed class DiagnosticSessionService : IDisposable
         duration = TimeSpan.FromSeconds(Math.Clamp(duration.TotalSeconds, 20, 600));
         lock (StaticGate)
         {
-            if (_active != null) return false;
+            if (_active != null || RuntimeSessionPolicy.IsTerminating) return false;
             _active = new DiagnosticSessionService(null, duration, preview);
             _active.Begin();
             return true;
@@ -73,7 +73,7 @@ internal sealed class DiagnosticSessionService : IDisposable
         duration = TimeSpan.FromSeconds(Math.Clamp(duration.TotalSeconds, 20, 600));
         lock (StaticGate)
         {
-            if (_active != null) return false;
+            if (_active != null || RuntimeSessionPolicy.IsTerminating) return false;
             _active = new DiagnosticSessionService(destination, duration);
             _active.Begin();
             return true;
@@ -89,13 +89,25 @@ internal sealed class DiagnosticSessionService : IDisposable
         return true;
     }
 
+    internal static void StopForHost()
+    {
+        DiagnosticSessionService? current;
+        lock (StaticGate) current = _active;
+        if (current == null) return;
+        var cleanup = Task.Run(() => current.Complete(cancelled: true));
+        if (!cleanup.Wait(TimeSpan.FromSeconds(2)))
+            throw new TimeoutException("Diagnostic cancellation did not finish in two seconds.");
+        if (!SpinWait.SpinUntil(() => !Recording, TimeSpan.FromSeconds(1)))
+            throw new TimeoutException("Diagnostic completion did not release its owner.");
+    }
+
     private void OnActivity(string kind, string ignoredPrivateValue)
     {
         // The value can be a path, plugin name or window title, so never record it.
         if (string.IsNullOrEmpty(kind) || kind.Length > 48) return;
         if (kind.Any(c => !char.IsLetterOrDigit(c) && c is not '_' and not '-' and not '.')) return;
         lock (_gate)
-            if (!_done && _events.Count < 400) _events.Add(new Activity(Math.Round(_clock.Elapsed.TotalSeconds, 1), kind));
+            if (!_done && !RuntimeSessionPolicy.IsTerminating && _events.Count < 400) _events.Add(new Activity(Math.Round(_clock.Elapsed.TotalSeconds, 1), kind));
     }
 
     private void Tick()
@@ -103,7 +115,7 @@ internal sealed class DiagnosticSessionService : IDisposable
         bool finish = false;
         lock (_gate)
         {
-            if (_done) return;
+            if (_done || RuntimeSessionPolicy.IsTerminating) return;
             try
             {
                 _process.Refresh();
@@ -180,7 +192,7 @@ internal sealed class DiagnosticSessionService : IDisposable
                         RelatedCategory = events.LastOrDefault(e => e.ElapsedSeconds <= s.ElapsedSeconds && s.ElapsedSeconds - e.ElapsedSeconds <= 10)?.Kind
                     }).ToArray()
                 }, new JsonSerializerOptions { WriteIndented = true });
-                if (_preview != null) _preview(json);
+                if (_preview != null) { if (!RuntimeSessionPolicy.IsTerminating) _preview(json); }
                 else if (_destination != null)
                 {
                     AtomicFile.WriteAllText(_destination, json);
@@ -193,7 +205,7 @@ internal sealed class DiagnosticSessionService : IDisposable
         {
             _process.Dispose();
             lock (StaticGate) if (ReferenceEquals(_active, this)) _active = null;
-            try { Finished?.Invoke(saved, cancelled ? "cancelled" : error); }
+            try { if (!RuntimeSessionPolicy.IsTerminating) Finished?.Invoke(saved, cancelled ? "cancelled" : error); }
             catch (Exception ex) { RotatingLogger.Write("Diagnostic notification failed: " + ex.GetType().Name); }
         }
     }

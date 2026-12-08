@@ -11,10 +11,17 @@ function Write-FixtureJson {
   process { [System.IO.File]::WriteAllText($LiteralPath, $Json, [System.Text.UTF8Encoding]::new($false)) }
 }
 $measurements = @()
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class OpsisLifecycleCounters {
+    [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint flags);
+}
+'@
 function Wait-ObservedExit {
   param([System.Diagnostics.Process]$Process,[string]$Case,[int]$Pass)
   $clock = [Diagnostics.Stopwatch]::StartNew()
-  $peak = 0L; $peakHandles = 0; $cpuMs = $null
+  $peak = 0L; $peakPrivate = 0L; $peakHandles = 0; $peakGdi = 0; $peakUser = 0; $cpuMs = $null; $sampleCount = 0
   while (!$Process.HasExited) {
     if ($clock.Elapsed.TotalSeconds -ge 90) {
       Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
@@ -24,13 +31,19 @@ function Wait-ObservedExit {
       $Process.Refresh()
       $peak = [Math]::Max($peak,[long]$Process.WorkingSet64)
       $peakHandles = [Math]::Max($peakHandles,[int]$Process.HandleCount)
+      $peakPrivate = [Math]::Max($peakPrivate,[long]$Process.PrivateMemorySize64)
+      $peakGdi = [Math]::Max($peakGdi,[int][OpsisLifecycleCounters]::GetGuiResources($Process.Handle,0))
+      $peakUser = [Math]::Max($peakUser,[int][OpsisLifecycleCounters]::GetGuiResources($Process.Handle,1))
       $cpuMs = $Process.TotalProcessorTime.TotalMilliseconds
+      $sampleCount++
     } catch {}
     Start-Sleep -Milliseconds 100
   }
   $clock.Stop()
   [pscustomobject]@{ case=$Case; pass=$Pass; pid=$Process.Id; durationMs=$clock.Elapsed.TotalMilliseconds;
-    observedPeakWorkingSetBytes=$peak; observedPeakHandles=$peakHandles; lastObservedCpuMs=$cpuMs; exitCode=$Process.ExitCode }
+    observedPeakWorkingSetBytes=$peak; observedPeakPrivateBytes=$peakPrivate; observedPeakHandles=$peakHandles;
+    observedPeakGdiObjects=$peakGdi; observedPeakUserObjects=$peakUser; sampleCount=$sampleCount;
+    lastObservedCpuMs=$cpuMs; exitCode=$Process.ExitCode }
 }
 try {
 if ($Mode -in @('Native','All')) {

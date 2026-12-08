@@ -5014,6 +5014,18 @@ try
             ? File.GetLastWriteTimeUtc(Path.Combine(folder, x)).Ticks : 0L) == originalStamps[x]),
         "five thousand hot-path reads perform zero configuration writes");
 
+    // Exercise repeated real diagnostic resource ownership before the terminal latch.
+    int diagCallbacks=0;
+    for(int i=0;i<10;i++)
+    {
+        Check(DiagnosticSessionService.StartPreview(TimeSpan.FromSeconds(20), _ => Interlocked.Increment(ref diagCallbacks)),
+            "diagnostic preview admitted");
+        Check(!DiagnosticSessionService.StartPreview(TimeSpan.FromSeconds(20), _ => {}), "diagnostic duplicate owner rejected");
+        Check(DiagnosticSessionService.Cancel() && !DiagnosticSessionService.Recording, "diagnostic timer and process owner cancelled");
+    }
+    Check(diagCallbacks==0, "cancelled diagnostic does not publish preview");
+    Check(DiagnosticSessionService.StartPreview(TimeSpan.FromSeconds(20), _ => Interlocked.Increment(ref diagCallbacks)),
+        "active diagnostic admitted before terminal shutdown");
     // Terminal-only assertion is deliberately last: the latch has no reset API.
     RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.All);
     Parallel.Invoke(() => RuntimeSessionPolicy.BeginShutdown(),
@@ -5024,6 +5036,19 @@ try
     Check(RuntimeSessionPolicy.IsTerminating && RuntimeSessionPolicy.Allowed==SessionBackgroundService.None &&
         !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets),
         "terminal admission cannot reopen under racing mask or per-owner writes");
+    DiagnosticSessionService.StopForHost();
+    DiagnosticSessionService.StopForHost();
+    Check(!DiagnosticSessionService.Recording && diagCallbacks==0 &&
+        !DiagnosticSessionService.StartPreview(TimeSpan.FromSeconds(20), _ => {}),
+        "terminal diagnostic drain and no post-exit admission");
+    var gpuBeforeTerminal=GpuMonitorService.Instance.AuditState();
+    GpuMonitorService.Instance.StopForHost();
+    GpuMonitorService.Instance.StopForHost();
+    for(int i=0;i<100;i++) _=GpuMonitorService.Instance.GetSnapshot();
+    var gpuAfterTerminal=GpuMonitorService.Instance.AuditState();
+    Check(!gpuAfterTerminal.Sampling && gpuAfterTerminal.CachedAdapters==0 &&
+        gpuAfterTerminal.OpenAttempts==gpuBeforeTerminal.OpenAttempts,
+        "terminal GPU owner drained; late readers cannot reopen sensors");
     Console.WriteLine($"COMPLETE {passed} validated assertions");
 }
 finally

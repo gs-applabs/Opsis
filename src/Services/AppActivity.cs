@@ -80,7 +80,7 @@ public static class AppActivity
 
     public static void Start(Func<bool>? containerDemand = null, bool diagnostics = false)
     {
-        if (_ui != null) return;
+        if (_ui != null || RuntimeSessionPolicy.IsTerminating) return;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _containerDemand = containerDemand;
         _diagnostics = diagnostics;
@@ -94,13 +94,13 @@ public static class AppActivity
     internal static void RequestRefresh()
     {
         var ui = _ui;
-        if (ui == null || Interlocked.Exchange(ref _refreshQueued, 1) != 0) return;
+        if (RuntimeSessionPolicy.IsTerminating || ui == null || Interlocked.Exchange(ref _refreshQueued, 1) != 0) return;
         try
         {
             ui.Post(_ =>
             {
                 Interlocked.Exchange(ref _refreshQueued, 0);
-                if (ReferenceEquals(_ui, ui)) RefreshDemand();
+                if (!RuntimeSessionPolicy.IsTerminating && ReferenceEquals(_ui, ui)) RefreshDemand();
             }, null);
         }
         catch (Exception ex) { Interlocked.Exchange(ref _refreshQueued, 0); System.Diagnostics.Debug.WriteLine(ex); }
