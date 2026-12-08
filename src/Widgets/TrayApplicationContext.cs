@@ -1079,17 +1079,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             if (changed == SessionBackgroundService.None) return;
             RuntimeSessionPolicy.SetAllowed(desired);
             _pendingSessionReconcile = SessionBackgroundService.None;
-            var failures = new List<string>();
+            // Existing tray remains the sole owner of these runtime services.
+            var batch = new CoreReconcileBatch((int)changed);
             void Apply(SessionBackgroundService flag, Action reconcile)
             {
-                if ((changed & flag) == 0) return;
-                try { reconcile(); }
-                catch (Exception ex)
-                {
-                    failures.Add(flag.ToString());
-                    _pendingSessionReconcile |= flag;
-                    RotatingLogger.Write("Session preset " + flag + ": " + ex.Message);
-                }
+                batch.Apply((int)flag, flag.ToString(), reconcile, ex =>
+                    RotatingLogger.Write("Session preset " + flag + ": " + ex.Message));
+                _pendingSessionReconcile |= (SessionBackgroundService)batch.FailedMask;
             }
             bool held = _compatibilityIsolationApplied || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold;
             Apply(SessionBackgroundService.DesktopToolbar, DesktopToolbar.RefreshSettings);
@@ -1121,6 +1117,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // request; do not silently lose them after publishing admission.
             Apply(changed, RefreshExperienceCadence);
             Apply(changed, AppActivity.RequestRefresh);
+            var failures = batch.Failures;
             if (failures.Count > 0 && failOnError)
                 throw new InvalidOperationException("Session reconciliation failed: " + string.Join(", ", failures));
             if (failures.Count > 0)

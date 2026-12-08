@@ -131,7 +131,7 @@ public static class OpsisModCore
                 errors.Add("Unknown module: " + pair.Key); continue;
             }
             if (!mod.HasNativeImplementation) errors.Add("Module is not yet implemented: " + mod.Id);
-            if (windowsBuild < mod.MinimumBuild) errors.Add("Unsupported Windows build for " + mod.Id);
+            if (!WindowsPlatformCapabilities.SupportsBuild(windowsBuild, mod.MinimumBuild)) errors.Add("Unsupported Windows build for " + mod.Id);
             if (safeMode) errors.Add("Safe Mode prohibits activation of " + mod.Id);
             foreach (var requirement in mod.Requires)
                 if (!enabledState.TryGetValue(requirement, out var enabled) || !enabled)

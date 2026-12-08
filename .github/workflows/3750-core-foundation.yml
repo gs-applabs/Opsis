@@ -21,7 +21,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
-      - name: Run pure dependency graph (no UI or renderer)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run pure core policies (no UI or renderer)
         run: |
           dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -31,7 +34,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($version -ne '3.6.0.3750') { throw "Wrong host version: $version" }
+      - name: Inventory dependencies and verify existing binary pins
+        run: |
+          python tools/audit-3750-dependencies.py --publish publish --output evidence/dependencies.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise existing module registry integration
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Archive dependency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-dependencies-${{ matrix.os }}
+          path: evidence/dependencies.json
+          if-no-files-found: warn

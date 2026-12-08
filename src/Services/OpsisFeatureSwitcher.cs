@@ -39,7 +39,9 @@ public static class OpsisFeatureSwitcher
     public static void Set(string id, bool enabled)
     {
         if (!CanSwitch(id)) throw new NotSupportedException("No operational adapter is registered for: " + id);
-        if (enabled && (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold))
+        if (enabled && !WindowsPlatformCapabilities.CanRequestNativeMutation(
+            WindowsPlatformCapabilities.CurrentBuild, 19041, SafeModeService.IsSafeMode,
+            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold))
             throw new InvalidOperationException("This Windows session requires a Safe Mode/compatibility review.");
         bool previous = IsEnabled(id);
         if (previous == enabled) return;
@@ -47,7 +49,7 @@ public static class OpsisFeatureSwitcher
         // Snapshot before user changes; all adapters use their existing safe
         // settings and never patch protected Windows Shell binaries.
         OpsisRecoveryHub.Snapshot("Before Opsis feature toggle " + id);
-        OpsisModCore.SetModule(id, enabled, Environment.OSVersion.Version.Build, false);
+        OpsisModCore.SetModule(id, enabled, WindowsPlatformCapabilities.CurrentBuild, false);
         try
         {
             var s = AppSettings.Load();
@@ -80,7 +82,7 @@ public static class OpsisFeatureSwitcher
         {
             // Return the module registry to its original state if the adapter
             // could not be activated (e.g. unknown Start Menu ownership).
-            OpsisModCore.SetModule(id, previous, Environment.OSVersion.Version.Build, false);
+            OpsisModCore.SetModule(id, previous, WindowsPlatformCapabilities.CurrentBuild, false);
             throw;
         }
     }

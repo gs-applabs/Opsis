@@ -45,6 +45,7 @@ namespace MotionDesk.Services
 
         // WinGet package id για αυτόματη εγκατάσταση/ενημέρωση, ή null αν δεν υποστηρίζεται.
         public string? WingetId { get; init; }
+        public string Capability { get; init; } = "";
     }
 
     public static class DependencyManagerService
@@ -60,7 +61,8 @@ namespace MotionDesk.Services
                 Name = "Microsoft Edge WebView2 Runtime",
                 DescriptionKey = "Dependency.WebView2Desc",
                 IsInstalled = IsWebView2Installed,
-                WingetId = "Microsoft.EdgeWebView2Runtime"
+                WingetId = "Microsoft.EdgeWebView2Runtime",
+                Capability = "web-content"
             },
             new DependencyInfo
             {
@@ -68,23 +70,28 @@ namespace MotionDesk.Services
                 Name = "FFmpeg",
                 DescriptionKey = "Dependency.FfmpegDesc",
                 IsInstalled = () => WmvConversionService.IsFfmpegAvailable,
-                WingetId = "Gyan.FFmpeg"
+                WingetId = "Gyan.FFmpeg",
+                Capability = "video-conversion"
             }
         };
 
-        // Ίδιος ακριβώς έλεγχος με τη συνάρτηση IsWebView2Installed του installer.iss (Pascal
-        // script) — το ίδιο registry key που γράφει το Evergreen bootstrapper.
+        // Registration alone is not certification; reject stale keys without a valid version.
         public static bool IsWebView2Installed()
         {
-            try
+            const string keyPath = @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
+            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
             {
-                const string keyPath = @"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
-                using var hklm = Registry.LocalMachine.OpenSubKey(keyPath);
-                if (hklm != null) return true;
-                using var hkcu = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}");
-                return hkcu != null;
+                try
+                {
+                    using var root = RegistryKey.OpenBaseKey(hive, view);
+                    using var key = root.OpenSubKey(keyPath);
+                    if (DependencyAdmission.IsRegisteredVersion(key?.GetValue("pv") as string)) return true;
+                }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+                { RotatingLogger.Write("WebView2 registration probe: " + ex.Message); }
             }
-            catch (System.Security.SecurityException) { return false; }
+            return false;
         }
 
         public static bool IsWingetAvailable()
@@ -104,10 +111,14 @@ namespace MotionDesk.Services
         public static async Task<(bool Success, string Output)> InstallViaWingetAsync(string wingetId, CancellationToken cancellationToken = default)
         {
             if (cancellationToken.IsCancellationRequested) return (false, "Cancelled by user");
-            if (!await Task.Run(IsWingetAvailable, cancellationToken))
-                return (false, LocalizationManager.T("Dependency.WingetMissing"));
-            if (!All.Any(d => d.WingetId == wingetId))
-                return (false, "Unknown package identifier");
+            var dependency = All.SingleOrDefault(d => d.WingetId == wingetId);
+            if (dependency == null) return (false, "Unknown package identifier");
+            try
+            {
+                if (!await Task.Run(IsWingetAvailable, cancellationToken))
+                    return (false, LocalizationManager.T("Dependency.WingetMissing"));
+            }
+            catch (OperationCanceledException) { return (false, "Cancelled by user"); }
 
             var psi = new ProcessStartInfo("winget")
             {
@@ -132,12 +143,17 @@ namespace MotionDesk.Services
                     string stdout = await stdoutTask;
                     string stderr = await stderrTask;
                     WmvConversionService.ResetDetection();
-                    return (proc.ExitCode == 0, string.IsNullOrWhiteSpace(stderr) ? stdout : stderr);
+                    string output = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                    if (proc.ExitCode != 0) return (false, output);
+                    bool detected = await Task.Run(dependency.IsInstalled, cancellationToken);
+                    return detected ? (true, output) : (false, output + Environment.NewLine +
+                        "Installation returned success, but the dependency is not detected. Restart or verify manually.");
                 }
                 catch (OperationCanceledException)
                 {
                     try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
-                    try { await proc.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token); } catch { }
+                    using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    try { await proc.WaitForExitAsync(cleanup.Token); } catch { }
                     return (false, "Cancelled by user");
                 }
             }
