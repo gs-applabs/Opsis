@@ -37,7 +37,12 @@ function OwnedProcesses {
 }
 # Any automatic launch from this isolated historical installer is stopped.
 # No other executable or process is selected by this test.
-OwnedProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
+$previous = @(OwnedProcesses)
+foreach ($p in $previous) {
+    if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; if (!$p.WaitForExit(10000)) { throw 'Historical auto-launch did not exit' } }
+}
+& dotnet --list-runtimes | Set-Content -Encoding UTF8 (Join-Path $out.FullName 'dotnet-runtimes.txt')
+Write-Host "Verified installed executable $exe, version $($candidates[0].VersionInfo.FileVersion), session $session"
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
@@ -75,10 +80,19 @@ $observed = New-Object 'System.Collections.Generic.List[object]'
 $seen = @{}
 $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$launch = Start-Process -FilePath $exe -PassThru
+$launch = Start-Process -FilePath $exe -WorkingDirectory $install -PassThru `
+    -RedirectStandardOutput (Join-Path $out.FullName 'stdout.txt') -RedirectStandardError (Join-Path $out.FullName 'stderr.txt')
+$processSeen = @{}
 try {
     while ($clock.Elapsed.TotalSeconds -lt 18) {
-        $pids = [int[]]@(OwnedProcesses | ForEach-Object { $_.Id })
+        $running = @(OwnedProcesses)
+        foreach ($process in $running) {
+            if (!$processSeen.ContainsKey($process.Id)) {
+                $processSeen[$process.Id] = $clock.ElapsedMilliseconds
+                Write-Host "Observed historical process PID $($process.Id) at $($clock.ElapsedMilliseconds) ms"
+            }
+        }
+        $pids = [int[]]@($running | ForEach-Object { $_.Id })
         foreach($w in [OpsisHistoricalWindows]::Read($pids)) {
             $key = "$($w.ProcessId):$($w.Handle):$($w.Width):$($w.Height):$($w.Title)"
             if ($seen.ContainsKey($key)) { continue }
@@ -88,7 +102,7 @@ try {
             if ($observed.Count -lt 16 -and $w.X -ge $screen.Left -and $w.Y -ge $screen.Top -and
                 ($w.X+$w.Width) -le $screen.Right -and ($w.Y+$w.Height) -le $screen.Bottom -and $w.Width -le 4000 -and $w.Height -le 3000) {
                 try {
-                    $bitmap = New-Object System.Drawing.Bitmap($w.Width,$w.Height)
+                    $bitmap = [System.Drawing.Bitmap]::new([int]$w.Width,[int]$w.Height)
                     try {
                         $graphics = [Drawing.Graphics]::FromImage($bitmap)
                         try { $graphics.CopyFromScreen($w.X,$w.Y,0,0,$bitmap.Size) } finally { $graphics.Dispose() }
@@ -98,10 +112,17 @@ try {
                 } catch { Write-Warning "Window-region capture failed: $($_.Exception.Message)"; $image=$null }
             }
             $observed.Add([ordered]@{elapsedMs=$clock.ElapsedMilliseconds;pid=$w.ProcessId;hwnd=$w.Handle;title=$w.Title;className=$w.ClassName;width=$w.Width;height=$w.Height;foreground=$w.Foreground;regionCapture=$image})
+            Write-Host "Observed window $($w.Width)x$($w.Height), class=$($w.ClassName), title=$($w.Title)"
         }
         Start-Sleep -Milliseconds 30
     }
-    [ordered]@{tag=$Tag;installerSha256=$actual;executable=$candidates[0].Name;fileVersion=$candidates[0].VersionInfo.FileVersion;observationMs=$clock.ElapsedMilliseconds;windows=@($observed);limitation='Polling and window-region captures cannot exclude shorter-lived or obscured windows; no automatic claim of original splash absence.'} | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $out.FullName 'observation.json')
+    # Windows PowerShell 5.1 can throw "Argument types do not match" for
+    # @($genericList). Convert explicitly; retain evidence even if no HWND.
+    $launch.Refresh()
+    $exitCode = if ($launch.HasExited) { $launch.ExitCode } else { $null }
+    $windowArray = $observed.ToArray()
+    [ordered]@{tag=$Tag;installerSha256=$actual;executable=$candidates[0].Name;fileVersion=$candidates[0].VersionInfo.FileVersion;observationMs=$clock.ElapsedMilliseconds;launchPid=$launch.Id;launchExited=$launch.HasExited;launchExitCode=$exitCode;observedProcessCount=$processSeen.Count;windows=$windowArray;limitation='Polling and window-region captures cannot exclude shorter-lived or obscured windows; no automatic claim of original splash absence.'} | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $out.FullName 'observation.json')
+    Write-Host "Historical observation: launchExited=$($launch.HasExited), exitCode=$exitCode, observedProcessCount=$($processSeen.Count), windows=$($observed.Count)"
     if ($observed.Count -eq 0) { throw 'No visible historical window captured; evidence inconclusive' }
     Write-Host "Observed $($observed.Count) distinct window identities/sizes/titles for $Tag"
 } finally {

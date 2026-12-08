@@ -74,7 +74,8 @@ namespace MotionDesk.Widgets
         public TrayApplicationContext(string? desktopAction = null, bool containersOnly = false)
             : this(desktopAction, containersOnly, System.Threading.CancellationToken.None) { }
 
-        internal TrayApplicationContext(string? desktopAction, bool containersOnly, System.Threading.CancellationToken cancellation)
+        internal TrayApplicationContext(string? desktopAction, bool containersOnly, System.Threading.CancellationToken cancellation,
+            StartupSplash? intro = null)
         {
             _containersOnly = containersOnly;
             using var startup = new CoreStartupScope(cancellation,
@@ -166,9 +167,6 @@ namespace MotionDesk.Widgets
             // μετά την εκκίνηση να εξακολουθεί να μετράει.
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
-            var startupArgs = Environment.GetCommandLineArgs();
-            using var intro = StartupSplash.ShouldShow(safeMode, reducedStartup, _containersOnly, desktopAction != null, startupArgs)
-                ? StartupSplash.TryShow() : null;
             bool reviewRequired = false;
             try
             {
@@ -589,8 +587,7 @@ namespace MotionDesk.Widgets
             }
             startup.Commit();
             _startupCompleted = true;
-            intro?.Advance(StartupSplash.Stage.Ready);
-            // The using scope disposes on both successful startup and failure.
+            // Program owns the runtime splash; report Ready only after its outer scope commits.
         }
 
         // Only used by the gated published-executable VM diagnostic.

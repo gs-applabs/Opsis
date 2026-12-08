@@ -349,8 +349,6 @@ namespace MotionDesk
             // TrayApplicationContext Ξ΄ΞΉΞ±Ξ²Ξ¬Ξ¶ΞµΞΉ Ο„ΞΏ Services.SafeModeService.IsSafeMode Ο€Ξ±ΟΞ±ΞΊΞ¬Ο„Ο‰.
             Services.SafeModeService.EvaluateAtStartup();
             Services.RotatingLogger.Write($"Startup: SafeMode={Services.SafeModeService.IsSafeMode} (shift={Services.SafeModeService.TriggeredByShift}, failedStartups={Services.SafeModeService.ConsecutiveFailedStartups})");
-            Services.RotatingLogger.Write($"Hardware: tier={Services.HardwareProfileService.CurrentTier}, cores={Environment.ProcessorCount}");
-            try { Services.RotatingLogger.Write("Hardware detail: " + Services.HardwareInfo.Detect()); } catch (Exception) { }
             var startupSettings = Services.AppSettings.Peek();
             bool explicitPage = desktopAction != null || Array.Exists(args, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase) || a.Equals("--full", StringComparison.OrdinalIgnoreCase));
             bool containersOnly = Services.RuntimeSessionPolicy.UseContainersOnly(
@@ -363,6 +361,23 @@ namespace MotionDesk
             using var startup = new Services.CoreStartupScope(startupCancellation.Token,
                 (name, ex) => Services.RotatingLogger.Write("Startup rollback " + name + ": " + ex.Message),
                 onRecoveryFailure: Services.WindowsUpdateGuard.HoldForRecovery);
+            // Single runtime splash owner: after single-instance and recovery checks,
+            // before hardware enumeration and optional startup owners. The tray only
+            // reports milestones; failure/cancellation use the existing startup scope.
+            ApplicationConfiguration.Initialize();
+            MotionDesk.UI.StartupSplash? startupSplash = MotionDesk.UI.StartupSplash.ShouldShow(
+                Services.SafeModeService.IsSafeMode, startupSettings.ReducedStartup, containersOnly,
+                desktopAction != null, args) ? MotionDesk.UI.StartupSplash.TryShow() : null;
+            void ReleaseStartupSplash()
+            {
+                var view = startupSplash;
+                startupSplash = null;
+                try { view?.Dispose(); }
+                catch (Exception ex) { try { Services.RotatingLogger.Write("Optional startup splash cleanup: " + ex.GetType().Name); } catch { } }
+            }
+            startup.Own("runtime splash", ReleaseStartupSplash);
+            Services.RotatingLogger.Write($"Hardware: tier={Services.HardwareProfileService.CurrentTier}, cores={Environment.ProcessorCount}");
+            try { Services.RotatingLogger.Write("Hardware detail: " + Services.HardwareInfo.Detect()); } catch (Exception) { }
             EventHandler cancelStartup = (_, _) => startupCancellation.Cancel();
             startup.Start("startup cancellation hook",
                 () => Application.ApplicationExit += cancelStartup,
@@ -394,7 +409,6 @@ namespace MotionDesk
                 Services.WindowsUpdateGuard.CanStartNativeMutation())
                 try { MotionDesk.UI.GlassBlur.SetTaskbarTranslucency(Services.WindowsSystemSettings.GetTransparencyEffectsEnabled()); } catch (Exception) { }
 
-            ApplicationConfiguration.Initialize();
             MotionDesk.UI.SecondaryWindowStyler.Install();
             int reportArg = Array.FindIndex(args, a => a == "--containers-only-vm-report");
             string? nativeOnlyReport = null;
@@ -428,18 +442,21 @@ namespace MotionDesk
                 widgetReport = args[widgetReportArg + 1];
             }
             startupCancellation.Token.ThrowIfCancellationRequested();
-            var context = new TrayApplicationContext(desktopAction, containersOnly, startupCancellation.Token);
+            var context = new TrayApplicationContext(desktopAction, containersOnly, startupCancellation.Token, startupSplash);
             try
             {
                 Application.ApplicationExit -= cancelStartup;
                 startup.Commit();
                 startupCancellation.CancelAfter(System.Threading.Timeout.InfiniteTimeSpan);
+                startupSplash?.Advance(MotionDesk.UI.StartupSplash.Stage.Ready);
+                ReleaseStartupSplash();
                 if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
                 if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
                 Application.Run(context);
             }
             finally
             {
+                ReleaseStartupSplash();
                 Services.PerformanceGovernor.EffectiveChanged -= performanceChanged;
                 context.ShutdownFromHost();
                 // The VM reports are written before exit; independently require the real cleanup to pass.
