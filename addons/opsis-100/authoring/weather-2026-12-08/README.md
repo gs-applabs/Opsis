@@ -1,0 +1,3 @@
+# Approved Weather collection — 2026-12-08
+
+The owner accepted all ten precise revisions listed in approved-videos.json. The local offline x64 updater was packaged with those bytes, not old assets. No GitHub binary publication or Windows execution is asserted here. Preserve every non-Weather collection. On existing installations, replace only exact IDs 061–070, verify hashes before and after the transaction, and retain recovery backups outside the active Gallery. Do not revive R17–R27 or earlier Weather media. A full installer build must merge these ten exact approved payloads into a verified complete non-Weather baseline and pass actual Windows install/upgrade/playback checks. The user-delivered update does not replace the original full installer registration.

@@ -173,10 +173,11 @@
     "opsis-100-063 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-064 — owner rejected existing R17/R19 media 2026-12-07",
     "opsis-100-070 — owner rejected existing R17/R19 media 2026-12-07",
-    "opsis-100-066 — R19 text-bearing revision superseded pending correction",
+    "opsis-100-066 — R19 text-bearing revision rejected; only new exact 2026-12-08 digest allowed",
     "All legacy external footage versions of opsis-100-061..070, including historically accepted versions; original R24 3D review prototypes are not installer-approved.",
     "All R24–R26 original Weather media, rejected by owner; do not restore any old Weather footage or synthetic render.",
-    "R27 Fog Valley pilot rejected by owner; artifact retained only as historical evidence."
+    "R27 Fog Valley pilot rejected by owner; artifact retained only as historical evidence.",
+    "All legacy Weather media and intermediate versions for IDs 061–070; only exact digests in weather-2026-12-08/approved-videos.json are eligible for future packaging after Windows acceptance."
   ],
   "proposedNotApproved": [
     {
@@ -505,7 +506,7 @@
     ],
     "productionAdmission": false,
     "r10Status": "Workflow 47745442354 failed; no R10 video credited.",
-    "latestOwnerDecision": "addons/opsis-100/authoring/cinematic-r16/owner-visual-decision.json",
+    "latestOwnerDecision": "Weather 061–070 exact new SHA256 versions approved 2026-12-08. All historical Weather versions remain excluded. Windows update test pending; local binary payload not uploaded.",
     "r16": {
       "approvedIds": [
         17,
@@ -821,6 +822,142 @@
         "stillCompositionReviewBeforeAnimation": true,
         "ownerApprovalBeforeBatch": true
       }
-    }
+    },
+    "weather20261208": {
+      "revision": "WEATHER-2026-12-08",
+      "status": "OWNER_VISUALLY_APPROVED_LOCAL_UPDATE_PACKAGED_WINDOWS_TEST_PENDING",
+      "ownerApprovedCount": 10,
+      "priorWeatherRevisionsAllowed": false,
+      "otherCategoriesUnchanged": true,
+      "externalVisualFootage": false,
+      "technicalFormat": {
+        "codec": "vp9",
+        "width": 1920,
+        "height": 1080,
+        "fps": 60,
+        "seconds": 30,
+        "decodedFrames": 18000,
+        "native60fpsNotClaimed": true
+      },
+      "items": [
+        {
+          "id": "opsis-100-061",
+          "name": "New York Thunderstorm",
+          "revision": "V2",
+          "originalFilename": "OPSIS-100-061-New-York-Storm-final-v2.webm",
+          "sha256": "8a4b8df7639b3fd0def5d68e54eb7df7d9e4edee58d8a6fe01dbcf5857427847",
+          "bytes": 17956839,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-062",
+          "name": "Crystal Snowstorm",
+          "revision": "V3",
+          "originalFilename": "OPSIS-100-062-Snowfall-river-flow-v3.webm",
+          "sha256": "721bdc15f34bcd5ecb278c89cd7e41ab56a9001d066832676fc1996fc271d8d2",
+          "bytes": 72321238,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-063",
+          "name": "Cyclone Eye",
+          "revision": "V1",
+          "originalFilename": "OPSIS-100-063-Cyclone-Eye-FHD60.webm",
+          "sha256": "0d51abd90a85ddb1d22e50c099b23d49cf4702331ab896f025f6423ca500ba10",
+          "bytes": 28035257,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-064",
+          "name": "Rainfront Coast",
+          "revision": "V2",
+          "originalFilename": "OPSIS-100-064-Rainfront-Coast-final-v2.webm",
+          "sha256": "c731a83370e55f31bbc3378f3b9dfcaa3198d1b1ef7c2015f16f079086c9c687",
+          "bytes": 15437202,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-065",
+          "name": "Aurora Curtain",
+          "revision": "V4",
+          "originalFilename": "OPSIS-100-065-Aurora-Curtain-motion-v4.webm",
+          "sha256": "3f368e4fc4c207e0513ce6d0b6b70878b7fca488ef031681bdb7cc1576aa52f6",
+          "bytes": 17702371,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-066",
+          "name": "Fog Valley",
+          "revision": "V2",
+          "originalFilename": "OPSIS-100-066-Fog-Valley-motion-v2.webm",
+          "sha256": "c9f7b308829e6d923a75f4c0b32ac6c5f285873440c8bdf24aa8210ef7b9ff3a",
+          "bytes": 5207292,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-067",
+          "name": "Hailstorm",
+          "revision": "V1",
+          "originalFilename": "OPSIS-100-067-Hailstorm-FHD60.webm",
+          "sha256": "7b6a817432aa598a4e7684dbf20454b2ff7d8fdd5521dd45fa969290daa0ea61",
+          "bytes": 12234009,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-068",
+          "name": "Sunrise Above Clouds",
+          "revision": "V1",
+          "originalFilename": "OPSIS-100-068-Sunrise-Clouds-FHD60.webm",
+          "sha256": "1e0a5d1e4f8a0e5a4697a9227e906bf2e7c80beeba181abb5f749dd0cb440651",
+          "bytes": 11810263,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-069",
+          "name": "Monsoon Glass",
+          "revision": "V1",
+          "originalFilename": "OPSIS-100-069-Monsoon-Glass-FHD60.webm",
+          "sha256": "1355af94f98c86696b4dd2659d32d76a5f2b8e327c218bba03eaf25de8a971b5",
+          "bytes": 17685661,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        },
+        {
+          "id": "opsis-100-070",
+          "name": "Dust Devil",
+          "revision": "V1",
+          "originalFilename": "OPSIS-100-070-Dust-Devil-FHD60.webm",
+          "sha256": "75992cf962705c7f0713f996e8fc9d0bfc58221d87d6056e2c6263c7dc1e243a",
+          "bytes": 4890654,
+          "decodedFrames": 1800,
+          "ownerVisualApproval": true
+        }
+      ],
+      "localInstaller": {
+        "name": "OPSIS-100-Weather-Update-Setup-x64.exe",
+        "sha256": "2375a763d9571d9df05dcaa3d7122f73065d03b9dd91a6c1d4bd3c26a94f002d",
+        "bytes": 205000706,
+        "scope": "Existing add-on only, exact IDs 061–070; no full standalone baseline",
+        "windowsInstallTest": false,
+        "unsigned": true
+      },
+      "localSourceAndPayload": {
+        "name": "OPSIS-100-Weather-Update-Source-and-Payload.zip",
+        "sha256": "5177a2accdf1b87ad646617022972f9dca0afc04bb3f7dd4a1435be044485b88",
+        "bytes": 204941851
+      },
+      "binaryAssetsUploadedToGitHub": false,
+      "productionAdmission": false
+    },
+    "activeOwnerApprovedWeather": 10,
+    "activeOwnerApprovedCount": 19
   }
 }
