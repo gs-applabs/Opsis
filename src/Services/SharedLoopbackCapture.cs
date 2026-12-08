@@ -64,9 +64,9 @@ internal static class SharedLoopbackCapture
     internal static int Generation { get { lock (Sync) return _generation; } }
     private static System.Threading.Timer? _restartTimer;
 
-    public static bool HasRecentSignal { get { lock (Sync) return _lastSignalTick != 0 && Environment.TickCount64 - _lastSignalTick < 1300; } }
+    public static bool HasRecentSignal { get { lock (Sync) return !RuntimeSessionPolicy.IsTerminating && _capture != null && _lastSignalTick != 0 && Environment.TickCount64 - _lastSignalTick < 1300; } }
 
-    public static bool IsAvailable { get { lock (Sync) return _capture != null; } }
+    public static bool IsAvailable { get { lock (Sync) return !RuntimeSessionPolicy.IsTerminating && _capture != null; } }
 
     public static void Acquire()
     {
@@ -94,7 +94,7 @@ internal static class SharedLoopbackCapture
     {
         lock (Sync)
         {
-            if (_lastDataTick == 0 || Environment.TickCount64 - _lastDataTick > 250)
+            if (RuntimeSessionPolicy.IsTerminating || _refCount == 0 || _capture == null || _lastDataTick == 0 || Environment.TickCount64 - _lastDataTick > 250)
             {
                 Array.Clear(dest);
                 return false;

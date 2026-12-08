@@ -5115,6 +5115,30 @@ try
     Check(!gpuAfterTerminal.Sampling && gpuAfterTerminal.CachedAdapters==0 &&
         gpuAfterTerminal.OpenAttempts==gpuBeforeTerminal.OpenAttempts,
         "terminal GPU owner drained; late readers cannot reopen sensors");
+    using (var disposedBridge = new MotionDesk.Widgets.WallpaperBridge())
+    {
+        disposedBridge.Dispose();
+        disposedBridge.NotifyReady();
+        disposedBridge.SetSubscription(true, true, true);
+        Check(disposedBridge.GetAudioPeak()==0 && disposedBridge.GetAudioBandsJson()=="[]" &&
+            disposedBridge.AudioOwnersReleased && !disposedBridge.WantsAudio && !disposedBridge.WantsGpu && !disposedBridge.WantsPointer,
+            "disposed wallpaper bridge refuses audio admission and late subscriptions");
+    }
+    using (var terminalBridge = new MotionDesk.Widgets.WallpaperBridge())
+        Check(terminalBridge.GetAudioPeak()==0 && terminalBridge.GetAudioBandsJson()=="[]" && terminalBridge.AudioOwnersReleased,
+            "terminal wallpaper bridge cannot allocate audio owners");
+    using (var terminalDetector = new OtherAudioDetector())
+    {
+        Check(!terminalDetector.IsOtherAppPlaying() && terminalDetector.EndpointOwnerReleased,
+            "terminal auto-mute cannot open an endpoint");
+        terminalDetector.Dispose();
+        Check(!terminalDetector.IsOtherAppPlaying() && terminalDetector.EndpointOwnerReleased,
+            "disposed auto-mute cannot reopen its endpoint");
+    }
+    var sharedTerminalSamples = Enumerable.Repeat(1f, SharedLoopbackCapture.RingLength).ToArray();
+    Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples) && sharedTerminalSamples.All(v=>v==0) &&
+        !SharedLoopbackCapture.IsAvailable && !SharedLoopbackCapture.HasRecentSignal,
+        "shared audio terminal reads are silent before owner drain");
     SharedLoopbackCapture.StopForHost();
     SharedLoopbackCapture.Acquire();
     SharedLoopbackCapture.SelectInput(null);

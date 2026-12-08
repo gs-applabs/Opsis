@@ -11,16 +11,20 @@ namespace MotionDesk.Services;
 public sealed class OtherAudioDetector : IDisposable
 {
     private MMDeviceEnumerator? _enumerator;
+    private bool _disposed;
+    internal bool EndpointOwnerReleased => _enumerator == null;
     private const float AudibleThreshold = 0.002f;       // MasterPeakValue 0..1; below this the session is effectively silent
 
     public bool IsOtherAppPlaying()
     {
+        if (_disposed || RuntimeSessionPolicy.IsTerminating) return false;
         try
         {
             _enumerator ??= new MMDeviceEnumerator();
             using var device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            var sessions = device.AudioSessionManager.Sessions;
-            device.AudioSessionManager.RefreshSessions();
+            var manager = device.AudioSessionManager;
+            manager.RefreshSessions();
+            var sessions = manager.Sessions;
             HashSet<int>? ours = null;
             for (int i = 0; i < sessions.Count; i++)
             {
@@ -34,10 +38,22 @@ public sealed class OtherAudioDetector : IDisposable
         }
         catch (Exception)
         {
-            _enumerator?.Dispose(); _enumerator = null;       // the output device changed: start again next time
+            ReleaseEndpoint(); // the output device changed: start again next time
         }
         return false;
     }
 
-    public void Dispose() { _enumerator?.Dispose(); _enumerator = null; }
+    private void ReleaseEndpoint()
+    {
+        var old = _enumerator; _enumerator = null;
+        try { old?.Dispose(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        ReleaseEndpoint();
+    }
 }

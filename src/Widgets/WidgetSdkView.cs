@@ -62,6 +62,7 @@ internal static class WidgetSdkView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         { digest = string.Empty; }
         long lastSystemPush = 0;
+        bool consentPromptPending = false, consentPromptShown = false;
         void PublishSystem()
         {
             if (Closed()) return;
@@ -105,13 +106,17 @@ internal static class WidgetSdkView
                     message.RootElement.TryGetProperty("type", out var capability) &&
                     capability.ValueKind == JsonValueKind.String && capability.GetString() == "opsis:request-system")
                 {
-                    if (!WidgetConsentStore.Allowed(package.Manifest.Id, digest) && digest.Length > 0)
+                    if (consentPromptPending) return;
+                    if (!WidgetConsentStore.Allowed(package.Manifest.Id, digest) && digest.Length > 0 && !consentPromptShown)
                     {
-                        var answer = MessageBox.Show(view.FindForm(),
+                        consentPromptShown = consentPromptPending = true;
+                        DialogResult answer;
+                        try { answer = MessageBox.Show(view.FindForm(),
                             MainWindow.StudioText($"Allow '{package.Manifest.Name}' to read CPU/RAM statistics? This can be revoked from its context menu.",
                                 $"Επιτρέπεις στο '{package.Manifest.Name}' να διαβάζει CPU/RAM; Μπορείς να ανακαλέσεις τη συναίνεση από το μενού του widget."),
-                            "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-                        if (Closed()) return;
+                            "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2); }
+                        finally { consentPromptPending = false; }
+                        if (Closed() || !OwnUrl(core.Source ?? "")) return;
                         if (answer == DialogResult.Yes) WidgetConsentStore.Grant(package.Manifest.Id, digest);
                     }
                     PublishSystem();
