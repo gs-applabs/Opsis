@@ -3,6 +3,13 @@ param([ValidateSet('Native','Widgets','All')][string]$Mode = 'All')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Disposable GitHub Windows VM only' }
 if (-not (Test-Path publish/Opsis.exe)) { throw 'Published OPSIS missing' }
+# Windows PowerShell 5.1 Set-Content emits a BOM, unlike pwsh.
+# Portable widget JSON uses raw UTF-8 bytes; preserve the real parser's strict checks.
+function Write-FixtureJson {
+  param([Parameter(ValueFromPipeline=$true,Mandatory=$true)][string]$Json,
+        [Parameter(Mandatory=$true)][string]$LiteralPath)
+  process { [System.IO.File]::WriteAllText($LiteralPath, $Json, [System.Text.UTF8Encoding]::new($false)) }
+}
 try {
 if ($Mode -in @('Native','All')) {
 $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-NativeOnly-Vm'
@@ -13,7 +20,7 @@ $exe = (Resolve-Path 'publish/Opsis.exe').Path
 # startup choice, not only the command-line override.
 $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
 @{ schemaVersion = 2; ContainersOnlyStartup = $true; ReducedStartup = $false; UseNativeContainers = $true; PluginsEnabled = $true; StartWallpaperWithWindows = $true; ThemeMode = 'Dark' } |
-  ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
+  ConvertTo-Json | Write-FixtureJson -LiteralPath $settings
 foreach ($pass in 1..20) {
   Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
   $flags = if ($pass -eq 1) { '--containers-only ' } else { '' }
@@ -34,15 +41,15 @@ $designs = Join-Path $env:OPSIS_APPDATA 'widget-designs'
 New-Item -ItemType Directory -Force $designs | Out-Null
 foreach ($name in @('Startup Clock','Startup Text','Unselected')) {
   @{ Schema=1; Name=$name; Binding= $(if ($name -eq 'Startup Clock') {'Clock'} else {'Text'}); Text='Fixture'; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135 } |
-    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $designs ($name+'.json')) -Encoding utf8
+    ConvertTo-Json | Write-FixtureJson -LiteralPath (Join-Path $designs ($name+'.json'))
 }
 # Real restored visual layouts, not only the original text/clock pair.
 @{ Schema=1; Name='Startup Image'; Binding='Text'; Text=''; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135; WebpBase64='UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAdQs840s/+BiOh/AAA=' } |
-  ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Image.json') -Encoding utf8
+  ConvertTo-Json -Depth 6 | Write-FixtureJson -LiteralPath (Join-Path $designs 'Startup Image.json')
 @{ Schema=1; Name='Startup Shape'; Binding='Text'; Text=''; AccentHex='#00D2FF'; FontSize=24; Width=330; Height=135; Shapes=@(@{Kind='Rectangle';X=5;Y=5;Width=80;Height=40;Fill='#800A141E';Stroke='#FF000000';StrokeWidth=1}) } |
-  ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Shape.json') -Encoding utf8
+  ConvertTo-Json -Depth 6 | Write-FixtureJson -LiteralPath (Join-Path $designs 'Startup Shape.json')
 @{ Schema=1; Name='Startup Histogram'; Binding='RAM'; Text=''; AccentHex='#14283C'; FontSize=24; Width=330; Height=135; BarOrientation='Vertical'; HistogramStart='Left' } |
-  ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $designs 'Startup Histogram.json') -Encoding utf8
+  ConvertTo-Json -Depth 6 | Write-FixtureJson -LiteralPath (Join-Path $designs 'Startup Histogram.json')
 $settings = Join-Path $env:OPSIS_APPDATA 'settings.json'
 $report = Join-Path $env:OPSIS_APPDATA 'widget-startup-report.json'
 $exe = (Resolve-Path 'publish/Opsis.exe').Path
@@ -52,20 +59,22 @@ foreach ($pass in 1..5) {
   $nativeOnly = $pass -eq 4
   if ($pass -eq 1) {
     @{ schemaVersion=2; ContainersOnlyStartup=$false; ReducedStartup=$false; UseNativeContainers=$false; DeskContainersEnabled=$false; PluginsEnabled=$true; DeferPluginsUntilRequested=$true; RestoreLastSession=$false; StartWallpaperWithWindows=$false; UpdateCheckEnabled=$false; DesktopToolbarEnabled=$false; DesktopMenuEnabled=$false; QuickHideDoubleClickEnabled=$false; UsageAlertsEnabled=$true; StartupCustomWidgets=@('Startup Clock','startup clock','Startup Text','Startup Image','Startup Shape','Startup Histogram','Missing Design'); ThemeMode='Dark' } |
-      ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding utf8
+      ConvertTo-Json | Write-FixtureJson -LiteralPath $settings
   } elseif ($pass -ge 3) {
     $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
     $saved.ReducedStartup = $reduced
     $saved.DeferPluginsUntilRequested = !$reduced
     $saved.ContainersOnlyStartup = $nativeOnly
     $saved.UseNativeContainers = $nativeOnly
-    $saved | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $settings -Encoding utf8
+    $saved | ConvertTo-Json -Depth 20 | Write-FixtureJson -LiteralPath $settings
   }
   Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
   $p = Start-Process -FilePath $exe -ArgumentList ('--background --widgets-startup-vm-report "' + $report + '"') -PassThru
   if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Widget startup timeout' }
   if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "Widget startup diagnostic failed: $pass" }
-  $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+  $rawReport = Get-Content -LiteralPath $report -Raw
+  Write-Host "Widget lifecycle evidence pass=$pass $rawReport"
+  $result = $rawReport | ConvertFrom-Json
   $names = @($result.names)
   if ($result.containersOnly -ne $nativeOnly) { throw "Wrong native-only startup state: $pass" }
   if ($result.pluginDiscoveryStarted -or $result.pluginApprovalActive -or ($result.pluginsDeferred -ne !$nativeOnly)) { throw "Plugin discovery/approval was not deferred: $pass" }
@@ -100,6 +109,8 @@ Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
         $item = Join-Path $source $name
         if (Test-Path $item) { Copy-Item -LiteralPath $item -Destination $dest -Force }
       }
+      $log = Join-Path $source 'logs/opsis.log'
+      if (Test-Path $log) { Copy-Item -LiteralPath $log -Destination $dest -Force; Get-Content -LiteralPath $log -Tail 40 | Write-Host }
     }
   }
   Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
