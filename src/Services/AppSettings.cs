@@ -262,6 +262,8 @@ namespace MotionDesk.Services
             }
         }
 
+        internal static void InvalidateReadCache() { lock (PeekLock) _peek = null; }
+
         internal static event Action? SettingsSaved;
 
         public void Save()

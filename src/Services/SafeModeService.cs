@@ -31,12 +31,26 @@ namespace MotionDesk.Services
             if (!TryWriteCounter(NextCounter(ConsecutiveFailedStartups))) IsSafeMode = true;
         }
 
-        public static void MarkStartupHealthy() => TryWriteCounter(0);
+        private static bool _recoveryRequired;
+        internal static void MarkRecoveryRequired()
+        {
+            _recoveryRequired = true;
+            IsSafeMode = true;
+            TryWriteCounter(Math.Max(2, ConsecutiveFailedStartups));
+        }
+
+        public static void MarkStartupHealthy()
+        {
+            if (!_recoveryRequired) TryWriteCounter(0);
+        }
 
         // A clean deliberate exit before the 30-second healthy milestone is not
         // a new startup failure, but must not erase earlier real failures either.
         internal static int CounterAfterCleanEarlyExit(int previousFailures) => Math.Max(0, previousFailures);
-        internal static void MarkCleanEarlyExit() => TryWriteCounter(CounterAfterCleanEarlyExit(ConsecutiveFailedStartups));
+        internal static void MarkCleanEarlyExit()
+        {
+            if (!_recoveryRequired) TryWriteCounter(CounterAfterCleanEarlyExit(ConsecutiveFailedStartups));
+        }
 
         internal static int NextCounter(int previousFailures) =>
             previousFailures == int.MaxValue ? int.MaxValue : Math.Max(0, previousFailures) + 1;

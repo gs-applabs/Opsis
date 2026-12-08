@@ -4179,6 +4179,41 @@ try
     OpsisRecoveryHub.RestoreOwnedSettings(snapshot.Id);
     Check(File.ReadAllText(Path.Combine(folder, "module-core.json")) == before, "recovery restored original settings");
     Check(OpsisRecoveryHub.List().Count >= 2, "restore creates pre-restore safety snapshot");
+    // Real Windows sharing violation during the second replacement, after the
+    // first destination changed. Use only the isolated test profile.
+    var rollbackSnapshot = OpsisRecoveryHub.Snapshot("3750 transactional restore fixture");
+    var settingsPath3750 = Path.Combine(folder, "settings.json");
+    var modulePath3750 = Path.Combine(folder, "module-core.json");
+    var savedSettings3750 = File.ReadAllBytes(settingsPath3750);
+    var savedModule3750 = File.ReadAllBytes(modulePath3750);
+    try
+    {
+        var fixtureManifest = rollbackSnapshot;
+        fixtureManifest.Files = fixtureManifest.Files.Where(f => f.RelativePath is "settings.json" or "module-core.json")
+            .OrderBy(f => f.RelativePath == "settings.json" ? 0 : 1).ToList();
+        Check(fixtureManifest.Files.Count == 2, "restore fixture has two real destinations");
+        File.WriteAllText(Path.Combine(OpsisRecoveryHub.Root, "snapshots", fixtureManifest.Id, "manifest.json"),
+            JsonSerializer.Serialize(fixtureManifest));
+        File.WriteAllText(settingsPath3750, "{\"Language\":\"en\",\"fixture\":true}", new System.Text.UTF8Encoding(true));
+        File.WriteAllText(modulePath3750, "{}");
+        var beforeSettings3750 = File.ReadAllBytes(settingsPath3750);
+        var beforeModule3750 = File.ReadAllBytes(modulePath3750);
+        bool failedRestore3750 = false;
+        using (var locked = new FileStream(modulePath3750, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            try { OpsisRecoveryHub.RestoreOwnedSettings(fixtureManifest.Id); }
+            catch (IOException) { failedRestore3750 = true; }
+        }
+        Check(failedRestore3750 && File.ReadAllBytes(settingsPath3750).SequenceEqual(beforeSettings3750) &&
+            File.ReadAllBytes(modulePath3750).SequenceEqual(beforeModule3750),
+            "3750 real locked second destination restores exact prior bytes of first destination");
+    }
+    finally
+    {
+        File.WriteAllBytes(settingsPath3750, savedSettings3750);
+        File.WriteAllBytes(modulePath3750, savedModule3750);
+        AppSettings.InvalidateReadCache();
+    }
     var tamper = OpsisRecoveryHub.Snapshot("Tamper-detection test");
     var tamperFile = Path.Combine(OpsisRecoveryHub.Root, "snapshots", tamper.Id, "files", "module-core.json");
     File.AppendAllText(tamperFile, "tampered");

@@ -178,7 +178,7 @@ public static class OpsisRecoveryHub
                 ?? throw new InvalidDataException("Missing manifest.");
             if (manifest.Id != id || manifest.Files == null || manifest.Files.Count > 600)
                 throw new InvalidDataException("Malformed manifest.");
-            var validated = new List<(string text, string dest)>();
+            var validated = new List<(byte[] bytes, string dest)>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
             foreach (var entry in manifest.Files)
@@ -199,18 +199,92 @@ public static class OpsisRecoveryHub
                 input.ReadExactly(bytes);
                 if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Backup integrity verification failed.");
-                // Decode exactly the bytes checked above; do not reopen a mutable source.
-                using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, true);
-                validated.Add((reader.ReadToEnd(), destination));
+                // Retain exactly the verified bytes, including any original BOM.
+                validated.Add((bytes, destination));
             }
-            Snapshot("Automatic backup before settings restore");
-            foreach (var (text, dest) in validated)
+            var safety = Snapshot("Automatic backup before settings restore");
+            var safetyEntries = safety.Files.ToDictionary(e => Path.GetFullPath(SourceFor(e.RelativePath)),
+                StringComparer.OrdinalIgnoreCase);
+            var original = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (_, dest) in validated)
             {
                 MotionDesk.Containers.NativeMigration.RejectReparsePath(dest);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                AtomicFile.WriteAllText(dest, text);
+                byte[]? prior = null;
+                if (safetyEntries.TryGetValue(Path.GetFullPath(dest), out var saved))
+                {
+                    string backup = Path.Combine(SnapshotsRoot, safety.Id, "files", saved.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+                    MotionDesk.Containers.NativeMigration.RejectReparsePath(backup);
+                    prior = ReadRestoreBytes(backup);
+                    if (!Convert.ToHexString(SHA256.HashData(prior)).Equals(saved.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Pre-restore snapshot integrity failed.");
+                }
+                if (!RestoreBytesMatch(dest, prior))
+                    throw new IOException("Restore target changed after snapshot: " + dest);
+                original.Add(dest, prior);
             }
+
+            // In-process transaction across the owned files, not a filesystem-wide
+            // atomic commit. The durable safety snapshot survives process loss.
+            var completed = new Stack<(byte[] bytes, string dest)>();
+            try
+            {
+                foreach (var (bytes, dest) in validated)
+                {
+                    if (!RestoreBytesMatch(dest, original[dest]))
+                        throw new IOException("Restore target changed before replacement: " + dest);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    AtomicFile.WriteRecoveryBytes(dest, bytes);
+                    completed.Push((bytes, dest));
+                }
+            }
+            catch (Exception failure)
+            {
+                var rollbackFailures = new List<Exception>();
+                while (completed.TryPop(out var item))
+                {
+                    try
+                    {
+                        // Do not overwrite another writer's intervening change.
+                        if (!RestoreBytesMatch(item.dest, item.bytes))
+                            throw new IOException("Restore target changed during rollback: " + item.dest);
+                        var prior = original[item.dest];
+                        if (prior == null) File.Delete(item.dest);
+                        else AtomicFile.WriteRecoveryBytes(item.dest, prior);
+                        if (!RestoreBytesMatch(item.dest, prior))
+                            throw new IOException("Restore rollback verification failed: " + item.dest);
+                    }
+                    catch (Exception ex) { rollbackFailures.Add(ex); }
+                }
+                if (rollbackFailures.Count != 0)
+                {
+                    SafeModeService.MarkRecoveryRequired();
+                    WindowsUpdateGuard.HoldForRecovery();
+                    throw new AggregateException("Settings restore compensation failed; safety snapshot " + safety.Id,
+                        new[] { failure }.Concat(rollbackFailures));
+                }
+                throw;
+            }
+            finally { AppSettings.InvalidateReadCache(); }
         }
+    }
+
+    private static byte[] ReadRestoreBytes(string path)
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > 4 * 1024 * 1024) throw new InvalidDataException("Restore file quota exceeded.");
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new IOException("Restore file changed while reading.");
+        return bytes;
+    }
+
+    private static bool RestoreBytesMatch(string path, byte[]? expected)
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        try { return ReadRestoreBytes(path).AsSpan().SequenceEqual(expected) && expected != null; }
+        catch (FileNotFoundException) { return expected == null; }
+        catch (DirectoryNotFoundException) { return expected == null; }
     }
 
     // Pre-upgrade archive is intentionally separate from the small settings

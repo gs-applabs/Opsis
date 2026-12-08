@@ -26,6 +26,30 @@ internal static class AtomicFile
         lock (Sync(path)) WriteLocked(path, contents);
     }
 
+    // RecoveryHub already owns a verified pre-restore snapshot. Preserve exact
+    // bytes and leave existing .bak files untouched, including on compensation.
+    internal static void WriteRecoveryBytes(string path, byte[] bytes)
+    {
+        lock (Sync(path))
+        {
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".restore";
+            try
+            {
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes);
+                    stream.Flush(flushToDisk: true);
+                }
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                File.Move(temp, path, overwrite: true);
+            }
+            finally
+            {
+                try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
     private static void WriteLocked(string path, string contents)
     {
         // Idempotent saves should not create new SSD writes or refresh the backup.

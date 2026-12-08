@@ -120,9 +120,15 @@ public static class WindowsUpdateGuard
     private static bool HasPending(State state) =>
         !string.IsNullOrEmpty(state.PendingFingerprint) || !string.IsNullOrEmpty(state.PendingShellStamp);
 
+    internal static void HoldForRecovery() => _runtimeHold = true;
+
+    internal static bool CanStartNativeMutation() =>
+        WindowsPlatformCapabilities.IsSupportedHost && !SafeModeService.IsSafeMode &&
+        !EvaluateStartup() && !RequiresReview && !RuntimeHold;
+
     internal static void RequireNativeWrite()
     {
-        if (SafeModeService.IsSafeMode || EvaluateStartup() || RequiresReview || RuntimeHold)
+        if (!CanStartNativeMutation())
             throw new InvalidOperationException("Windows shell compatibility review required.");
     }
 

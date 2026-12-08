@@ -39,9 +39,7 @@ public static class OpsisFeatureSwitcher
     public static void Set(string id, bool enabled)
     {
         if (!CanSwitch(id)) throw new NotSupportedException("No operational adapter is registered for: " + id);
-        if (enabled && !WindowsPlatformCapabilities.CanRequestNativeMutation(
-            WindowsPlatformCapabilities.CurrentBuild, 19041, SafeModeService.IsSafeMode,
-            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold))
+        if (enabled && !WindowsUpdateGuard.CanStartNativeMutation())
             throw new InvalidOperationException("This Windows session requires a Safe Mode/compatibility review.");
         bool previous = IsEnabled(id);
         if (previous == enabled) return;

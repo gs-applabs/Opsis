@@ -59,6 +59,8 @@ namespace MotionDesk.Widgets
             if (_experienceTimer.Interval != next) _experienceTimer.Interval = next;
         }
         private bool _compatibilityIsolationApplied;
+        private bool _compatibilityIsolationComplete;
+        private readonly HashSet<string> _isolatedOwners = new(StringComparer.Ordinal);
 
         private int _exitStarted;
         private readonly int _uiThreadId = Environment.CurrentManagedThreadId;
@@ -851,12 +853,16 @@ namespace MotionDesk.Widgets
 
         private void IsolateShellForUpdate()
         {
-            if (_compatibilityIsolationApplied) return;
+            if (_compatibilityIsolationComplete) return;
             _compatibilityIsolationApplied = true;
+            bool failed = false;
             void Hold(Action action, string name)
             {
-                try { action(); }
-                catch (Exception e) { RotatingLogger.Write("Windows update isolation " + name + ": " + e.Message); }
+                if (_isolatedOwners.Contains(name)) return;
+                if (CoreStartupScope.TryCleanup(name, action,
+                    (owner, ex) => RotatingLogger.Write("Windows update isolation " + owner + ": " + ex.Message)))
+                    _isolatedOwners.Add(name);
+                else failed = true;
             }
             Hold(ReplacementTaskbar.Stop, "taskbar");
             Hold(WindowRulesEngine.Instance.Stop, "window rules");
@@ -870,7 +876,10 @@ namespace MotionDesk.Widgets
             Hold(MotionDesk.UI.OpsisCursorFx.Stop, "cursor effects");
             Hold(() => MotionDesk.Appearance.AppearanceService.Instance.Stop(), "appearance");
             Hold(PluginHost.Instance.SuspendForCompatibility, "plugins");
-            RotatingLogger.Write("Windows update isolation applied. Preferences preserved; restart after explicit approval.");
+            _compatibilityIsolationComplete = !failed;
+            RotatingLogger.Write(failed
+                ? "Windows update isolation incomplete; failed owners will be retried on the existing safety cadence."
+                : "Windows update isolation applied. Preferences preserved; restart after explicit approval.");
         }
 
         private void AskPluginApproval()
@@ -1630,7 +1639,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
                 Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
                 Step("application exit", Application.Exit);
-                if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
+                if (shutdownFailed) SafeModeService.MarkRecoveryRequired();
+            else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
             ShutdownSucceeded = !shutdownFailed;
                 ExitThread();
                 return;
@@ -1667,7 +1677,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("plugins", () => PluginHost.Instance.StopAll());
             Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
             Step("application exit", Application.Exit);
-            if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
+            if (shutdownFailed) SafeModeService.MarkRecoveryRequired();
+            else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
             ShutdownSucceeded = !shutdownFailed;
             ExitThread();
         }
