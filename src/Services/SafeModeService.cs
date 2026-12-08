@@ -23,6 +23,9 @@ namespace MotionDesk.Services
         // ΕΠΟΜΕΝΗ εκκίνηση το βλέπει.
         public static void EvaluateAtStartup()
         {
+            // Before reading startup settings or admitting any optional owners.
+            // Unresolved conflicts abort startup instead of loading a mixed profile.
+            OpsisRecoveryHub.RecoverInterruptedSettingsRestore();
             TriggeredByShift = IsShiftHeld();
             ConsecutiveFailedStartups = ReadCounter();
             IsSafeMode = TriggeredByShift || ConsecutiveFailedStartups >= 2;

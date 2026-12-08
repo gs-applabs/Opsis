@@ -14,7 +14,7 @@ namespace MotionDesk.Services;
 /// Never overwrite Windows Resource Protection files: only CBS/DISM/SFC or System Restore
 /// can repair Windows. An inventory is diagnostic, not a substitute for a restore point.
 /// </summary>
-public static class OpsisRecoveryHub
+public static partial class OpsisRecoveryHub
 {
     public sealed record FileEntry(string RelativePath, string Sha256);
     public sealed class SnapshotManifest
@@ -168,6 +168,8 @@ public static class OpsisRecoveryHub
     {
         lock (Sync)
         {
+            if (ReadSettingsRestoreJournal()?.Phase == "Pending")
+                throw new IOException("An interrupted settings restore requires startup recovery before another restore.");
             if (id.Length is < 1 or > 60 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
                 throw new ArgumentException("Invalid snapshot identifier.", nameof(id));
             var folder = Path.Combine(SnapshotsRoot, id);
@@ -178,7 +180,7 @@ public static class OpsisRecoveryHub
                 ?? throw new InvalidDataException("Missing manifest.");
             if (manifest.Id != id || manifest.Files == null || manifest.Files.Count > 600)
                 throw new InvalidDataException("Malformed manifest.");
-            var validated = new List<(byte[] bytes, string dest)>();
+            var validated = new List<(byte[] bytes, string dest, string relative)>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
             foreach (var entry in manifest.Files)
@@ -200,13 +202,13 @@ public static class OpsisRecoveryHub
                 if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Backup integrity verification failed.");
                 // Retain exactly the verified bytes, including any original BOM.
-                validated.Add((bytes, destination));
+                validated.Add((bytes, destination, entry.RelativePath));
             }
             var safety = Snapshot("Automatic backup before settings restore");
             var safetyEntries = safety.Files.ToDictionary(e => Path.GetFullPath(SourceFor(e.RelativePath)),
                 StringComparer.OrdinalIgnoreCase);
             var original = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (_, dest) in validated)
+            foreach (var (_, dest, _) in validated)
             {
                 MotionDesk.Containers.NativeMigration.RejectReparsePath(dest);
                 byte[]? prior = null;
@@ -214,6 +216,9 @@ public static class OpsisRecoveryHub
                 {
                     string backup = Path.Combine(SnapshotsRoot, safety.Id, "files", saved.RelativePath.Replace('/', Path.DirectorySeparatorChar));
                     MotionDesk.Containers.NativeMigration.RejectReparsePath(backup);
+                    // Flush the actual safety copy before durable intent can reference it.
+                    using (var durable = new FileStream(backup, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+                        durable.Flush(flushToDisk: true);
                     prior = ReadRestoreBytes(backup);
                     if (!Convert.ToHexString(SHA256.HashData(prior)).Equals(saved.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Pre-restore snapshot integrity failed.");
@@ -223,12 +228,16 @@ public static class OpsisRecoveryHub
                 original.Add(dest, prior);
             }
 
-            // In-process transaction across the owned files, not a filesystem-wide
-            // atomic commit. The durable safety snapshot survives process loss.
-            var completed = new Stack<(byte[] bytes, string dest)>();
+            // Persist the whole before/after plan before the first live mutation.
+            var intent = new SettingsRestoreJournal(1, Guid.NewGuid().ToString("N"), safety.Id, "Pending",
+                validated.Select(item => new SettingsRestoreEntry(item.relative,
+                    original[item.dest] is byte[] prior ? RestoreDigest(prior) : null,
+                    RestoreDigest(item.bytes))).ToArray());
+            WriteSettingsRestoreJournal(intent);
             try
             {
-                foreach (var (bytes, dest) in validated)
+                int replaced = 0;
+                foreach (var (bytes, dest, _) in validated)
                 {
                     if (!RestoreBytesMatch(dest, original[dest]))
                         throw new IOException("Restore target changed before replacement: " + dest);
@@ -238,36 +247,21 @@ public static class OpsisRecoveryHub
                         if (!RestoreBytesMatch(dest, original[dest]))
                             throw new IOException("Restore target changed before swap: " + dest);
                     });
-                    completed.Push((bytes, dest));
+                    if (++replaced == 1) SettingsRestoreCrashForTests("after-first-replacement");
                 }
+                foreach (var (bytes, dest, _) in validated)
+                    if (!RestoreBytesMatch(dest, bytes))
+                        throw new IOException("Restore verification failed: " + dest);
+                WriteSettingsRestoreJournal(intent with { Phase = "Committed" });
             }
             catch (Exception failure)
             {
-                var rollbackFailures = new List<Exception>();
-                while (completed.TryPop(out var item))
-                {
-                    try
-                    {
-                        // Do not overwrite another writer's intervening change.
-                        if (!RestoreBytesMatch(item.dest, item.bytes))
-                            throw new IOException("Restore target changed during rollback: " + item.dest);
-                        var prior = original[item.dest];
-                        if (prior == null) File.Delete(item.dest);
-                        else AtomicFile.WriteRecoveryBytes(item.dest, prior, () =>
-                        {
-                            if (!RestoreBytesMatch(item.dest, item.bytes))
-                                throw new IOException("Restore target changed before compensation: " + item.dest);
-                        });
-                        if (!RestoreBytesMatch(item.dest, prior))
-                            throw new IOException("Restore rollback verification failed: " + item.dest);
-                    }
-                    catch (Exception ex) { rollbackFailures.Add(ex); }
-                }
-                if (rollbackFailures.Count != 0)
+                try { RollbackSettingsRestore(intent); }
+                catch (Exception rollback)
                 {
                     WindowsUpdateGuard.HoldForRecovery();
                     throw new AggregateException("Settings restore compensation failed; safety snapshot " + safety.Id,
-                        new[] { failure }.Concat(rollbackFailures));
+                        failure, rollback);
                 }
                 throw;
             }

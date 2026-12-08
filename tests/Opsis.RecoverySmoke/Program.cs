@@ -1,0 +1,80 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using MotionDesk.Services;
+
+if (args.Length == 2 && args[0] == "--restore")
+{
+    OpsisRecoveryHub.RestoreOwnedSettings(args[1]);
+    return;
+}
+if (args.Length == 1 && args[0] == "--recover")
+{
+    SafeModeService.EvaluateAtStartup();
+    return;
+}
+string root = Path.Combine(Path.GetTempPath(), "opsis-3750-recovery-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+Environment.SetEnvironmentVariable("OPSIS_APPDATA", root);
+Environment.SetEnvironmentVariable("OPSIS_E2E", "1");
+try
+{
+    string settings = Path.Combine(root, "settings.json"), module = Path.Combine(root, "module-core.json");
+    string journal = Path.Combine(root, "RecoveryHub", "settings-restore-journal.json");
+    void Check(bool good, string description)
+    {
+        if (!good) throw new Exception(description);
+        Console.WriteLine("PASS " + description);
+    }
+    string Phase()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(journal));
+        return doc.RootElement.GetProperty("Phase").GetString()!;
+    }
+    int Child(string? crash, params string[] command)
+    {
+        var launch = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
+        if (Path.GetFileNameWithoutExtension(launch.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            launch.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()!.Location);
+        foreach (var arg in command) launch.ArgumentList.Add(arg);
+        launch.Environment.Remove("OPSIS_SETTINGS_RESTORE_CRASH_STAGE");
+        if (crash != null) launch.Environment["OPSIS_SETTINGS_RESTORE_CRASH_STAGE"] = crash;
+        using var p = Process.Start(launch) ?? throw new IOException("Child did not start.");
+        if (!p.WaitForExit(30000)) { p.Kill(true); throw new IOException("Child timed out."); }
+        return p.ExitCode;
+    }
+    File.WriteAllText(settings, "{\"target\":1}");
+    File.WriteAllText(module, "{\"target\":2}");
+    var target = OpsisRecoveryHub.Snapshot("3750 interrupted restore fixture");
+    // Make target ordering deterministic for a crash after the first replacement.
+    target.Files = target.Files.OrderBy(x => x.RelativePath == "settings.json" ? 0 : 1).ToList();
+    File.WriteAllText(Path.Combine(root,"RecoveryHub","snapshots",target.Id,"manifest.json"), JsonSerializer.Serialize(target));
+    File.WriteAllText(settings, "{\"before\":1}", new UTF8Encoding(true));
+    byte[] before = File.ReadAllBytes(settings);
+    File.Delete(module);
+    Check(Child("after-first-replacement", "--restore", target.Id) != 0 && Phase() == "Pending" &&
+        File.ReadAllText(settings) == "{\"target\":1}" && !File.Exists(module),
+        "actual process crash after first replacement leaves durable intent");
+    Check(Child("after-first-compensation", "--recover") != 0 && Phase() == "Pending" &&
+        File.ReadAllBytes(settings).SequenceEqual(before) && !File.Exists(module),
+        "actual process crash during compensation preserves retryable intent");
+    Check(Child(null, "--recover") == 0 && Phase() == "RolledBack" &&
+        File.ReadAllBytes(settings).SequenceEqual(before) && !File.Exists(module),
+        "fresh process completes rollback and preserves original BOM and absent file");
+    Check(Child(null, "--recover") == 0 && Phase() == "RolledBack", "startup recovery is idempotent");
+    Check(Child("after-first-replacement", "--restore", target.Id) != 0 && Phase() == "Pending",
+        "second isolated transaction interrupted");
+    File.WriteAllText(settings, "{\"external\":true}");
+    Check(Child(null, "--recover") != 0 && Phase() == "Pending" &&
+        File.ReadAllText(settings) == "{\"external\":true}" && !File.Exists(module),
+        "conflicting external edit blocks startup and remains untouched");
+    File.WriteAllText(settings, "{\"target\":1}");
+    Check(Child(null, "--recover") == 0 && Phase() == "RolledBack" && File.ReadAllBytes(settings).SequenceEqual(before),
+        "resolved conflict allows verified retry");
+    Check(Child(null, "--restore", target.Id) == 0 && Phase() == "Committed" &&
+        File.ReadAllText(settings) == "{\"target\":1}" && File.ReadAllText(module) == "{\"target\":2}",
+        "successful multi-file commit");
+    Check(Child(null, "--recover") == 0 && Phase() == "Committed" &&
+        File.ReadAllText(settings) == "{\"target\":1}", "committed restore is not replayed");
+}
+finally { Directory.Delete(root, true); }

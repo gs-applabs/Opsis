@@ -1,0 +1,5 @@
+# 3750-10 — durable owned-settings recovery candidate
+Base 312b7b38, exact CI 48040282152 passed Windows 2022 and 2025 including SDK2 worker scenarios. Certified changes integrated into develop by fast-forward.
+- GS3-O20/O18: extend existing OpsisRecoveryHub with one bounded write-ahead settings-restore journal, existing AtomicFile and pre-restore safety snapshot. Pending intent precedes all changes; verify before/after SHA-256, rollback in reverse, commit only after readback. Recovery before normal startup settings; conflicting live changes or corrupt intent abort startup, leave evidence and latch recovery hold. No automatic replay over third-party changes.
+- Actual process crash fixtures for replacement and rollback, retry, conflict, successful commit. CI pending; storage power-loss ordering is not physical SSD certification.
+- Existing shell generation policy remains authoritative; actual forced Explorer restart still open. No new shell owner, timer, ABI, runtime dependency, or PowerShell 7 requirement. No changes to installer intro PR or wallpapers PR. No production merge/release.
