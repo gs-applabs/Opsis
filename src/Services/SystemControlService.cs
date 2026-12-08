@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
@@ -24,6 +23,7 @@ namespace MotionDesk.Services
         // audio endpoint, το ίδιο που αλλάζει και ο μίκτης έντασης των Windows) ----
         private static MMDevice? GetDefaultRenderDevice()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return null;
             try
             {
                 using var en = new MMDeviceEnumerator();
@@ -37,6 +37,19 @@ namespace MotionDesk.Services
             using var dev = GetDefaultRenderDevice();
             try { return dev?.AudioEndpointVolume.MasterVolumeLevelScalar ?? 0f; }
             catch (Exception) { return 0f; }
+        }
+
+        // Both values from one actual default render endpoint.
+        internal static (float Volume, bool Muted, bool Available) GetVolumeSnapshot()
+        {
+            using var dev = GetDefaultRenderDevice();
+            try
+            {
+                if (dev == null) return (0f, false, false);
+                var endpoint = dev.AudioEndpointVolume;
+                return (endpoint.MasterVolumeLevelScalar, endpoint.Mute, true);
+            }
+            catch (Exception) { return (0f, false, false); }
         }
 
         public static void SetVolume(float scalar01)
@@ -69,7 +82,9 @@ namespace MotionDesk.Services
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
-                return searcher.Get().Count > 0;
+                using var results = searcher.Get();
+                foreach (ManagementObject item in results) { using (item) return true; }
+                return false;
             }
             catch (Exception) { return false; }
         }
@@ -79,8 +94,9 @@ namespace MotionDesk.Services
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
-                foreach (ManagementObject mo in searcher.Get())
-                    return Convert.ToInt32(mo["CurrentBrightness"]);
+                using var results = searcher.Get();
+                foreach (ManagementObject mo in results)
+                    using (mo) return Convert.ToInt32(mo["CurrentBrightness"]);
             }
             catch (Exception) { }
             return 50;
@@ -92,70 +108,77 @@ namespace MotionDesk.Services
             {
                 int v = Math.Clamp(percent0To100, 0, 100);
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
-                foreach (ManagementObject mo in searcher.Get())
-                    mo.InvokeMethod("WmiSetBrightness", new object[] { 0 /* timeout */, (byte)v });
+                using var results = searcher.Get();
+                foreach (ManagementObject mo in results)
+                    using (mo) mo.InvokeMethod("WmiSetBrightness", new object[] { 0 /* timeout */, (byte)v });
             }
             catch (Exception) { }
         }
 
-        // ---- Σχέδιο ενέργειας (powercfg — ήδη ορισμένα schemes, καμία ανάγκη για elevation
-        // για να ενεργοποιηθεί ένα από αυτά, μόνο για να δημιουργηθεί/διαγραφεί ένα νέο) ----
+        // Native power policy APIs: no subprocess per widget refresh, no
+        // localized console parsing or redirected pipe/process handles.
+        private const uint AccessScheme = 16, NoMoreItems = 259, MoreData = 234;
         public static List<PowerPlanInfo> GetPowerPlans()
         {
             var plans = new List<PowerPlanInfo>();
+            if (RuntimeSessionPolicy.IsTerminating) return plans;
             try
             {
-                // ΔΙΟΡΘΩΣΗ "κείμενο σαν αλαμπουρνέζικα" στα ελληνικά ονόματα σχεδίων ενέργειας
-                // ("Εξισορρόπηση" κ.λπ.): η κονσόλα των Windows (άρα και η έξοδος του powercfg)
-                // γράφει στη σελίδα κωδικών OEM του ΣΥΣΤΗΜΑΤΟΣ (π.χ. 737 για ελληνικά Windows), ΟΧΙ
-                // στην προεπιλεγμένη κωδικοποίηση που χρησιμοποιεί το .NET όταν δεν οριστεί ρητά
-                // StandardOutputEncoding. ΠΡΩΤΗ προσπάθεια διόρθωσης χρησιμοποιούσε
-                // `CultureInfo.CurrentCulture.TextInfo.OEMCodePage` — live-verified ΛΑΘΟΣ (ακόμα
-                // αλαμπουρνέζικα): το CurrentCulture ενός WinForms process δεν ταυτίζεται αξιόπιστα
-                // με το πραγματικό system locale/OEM codepage. Η πραγματική, σωστή πηγή είναι η ίδια
-                // η Win32 GetOEMCP() — επιβεβαιωμένο με χειροκίνητη δοκιμή: τα raw bytes της εξόδου
-                // του powercfg αποκωδικοποιούνται σωστά ΜΟΝΟ με codepage 737, που αυτό ακριβώς
-                // επιστρέφει η GetOEMCP() σε ελληνικά Windows, ανεξάρτητα από το .NET CurrentCulture.
-                var oemEncoding = System.Text.Encoding.GetEncoding(GetOEMCP());
-                var psi = new ProcessStartInfo("powercfg") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = oemEncoding };
-                psi.ArgumentList.Add("/list");
-                using var proc = Process.Start(psi);
-                if (proc == null) return plans;
-                string output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(3000);
-                // Παράδειγμα γραμμής: "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced) *"
-                foreach (var line in output.Split('\n'))
+                Guid? active = ReadActivePowerPlan();
+                for (uint index = 0; index < 4096; index++)
                 {
-                    int gi = line.IndexOf("GUID:", StringComparison.OrdinalIgnoreCase);
-                    if (gi < 0) continue;
-                    var rest = line[(gi + 5)..].Trim();
-                    var guidPart = rest.Split(' ', '\t')[0];
-                    if (!Guid.TryParse(guidPart, out var guid)) continue;
-                    int nameStart = rest.IndexOf('(');
-                    int nameEnd = rest.IndexOf(')');
-                    string name = (nameStart >= 0 && nameEnd > nameStart) ? rest[(nameStart + 1)..nameEnd] : guidPart;
-                    bool active = rest.TrimEnd().EndsWith("*");
-                    plans.Add(new PowerPlanInfo { Guid = guid, Name = name, IsActive = active });
+                    var bytes = new byte[16];
+                    uint length = (uint)bytes.Length;
+                    uint result = PowerEnumerate(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, AccessScheme, index, bytes, ref length);
+                    if (result == NoMoreItems) break;
+                    if (result != 0 || length != 16) break;
+                    var guid = new Guid(bytes);
+                    plans.Add(new PowerPlanInfo { Guid = guid, Name = ReadPowerPlanName(guid), IsActive = active == guid });
                 }
             }
             catch (Exception) { }
             return plans;
         }
 
-        public static void SetActivePowerPlan(Guid guid)
+        private static Guid? ReadActivePowerPlan()
         {
+            IntPtr pointer = IntPtr.Zero;
             try
             {
-                var psi = new ProcessStartInfo("powercfg") { UseShellExecute = false, CreateNoWindow = true };
-                psi.ArgumentList.Add("/setactive");
-                psi.ArgumentList.Add(guid.ToString());
-                using var proc = Process.Start(psi);
-                proc?.WaitForExit(3000);
+                return PowerGetActiveScheme(IntPtr.Zero, out pointer) == 0 && pointer != IntPtr.Zero
+                    ? Marshal.PtrToStructure<Guid>(pointer) : null;
             }
+            finally { if (pointer != IntPtr.Zero) LocalFree(pointer); }
+        }
+
+        private static string ReadPowerPlanName(Guid guid)
+        {
+            uint size = 0;
+            uint result = PowerReadFriendlyName(IntPtr.Zero, ref guid, IntPtr.Zero, IntPtr.Zero, null, ref size);
+            if ((result != 0 && result != MoreData) || size < 2 || size > 65536) return guid.ToString();
+            var bytes = new byte[(int)size];
+            result = PowerReadFriendlyName(IntPtr.Zero, ref guid, IntPtr.Zero, IntPtr.Zero, bytes, ref size);
+            if (result != 0 || size > bytes.Length || size % 2 != 0) return guid.ToString();
+            string name = System.Text.Encoding.Unicode.GetString(bytes, 0, (int)size).TrimEnd('\0');
+            return string.IsNullOrWhiteSpace(name) ? guid.ToString() : name;
+        }
+
+        public static void SetActivePowerPlan(Guid guid)
+        {
+            if (RuntimeSessionPolicy.IsTerminating) return;
+            try { _ = PowerSetActiveScheme(IntPtr.Zero, ref guid); }
             catch (Exception) { }
         }
 
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerEnumerate(IntPtr root, IntPtr scheme, IntPtr subgroup, uint access, uint index, [Out] byte[] buffer, ref uint size);
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr guid);
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerReadFriendlyName(IntPtr root, ref Guid scheme, IntPtr subgroup, IntPtr setting, [Out] byte[]? buffer, ref uint size);
+        [DllImport("powrprof.dll")]
+        private static extern uint PowerSetActiveScheme(IntPtr root, ref Guid scheme);
         [DllImport("kernel32.dll")]
-        private static extern int GetOEMCP();
+        private static extern IntPtr LocalFree(IntPtr memory);
     }
 }

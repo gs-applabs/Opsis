@@ -5007,6 +5007,15 @@ try
                     using var mainOwner = new MotionDesk.UI.MainWindow(true);
                     mainOwner.Show();
                     System.Windows.Forms.Application.DoEvents();
+                    for (int park=0;park<3;park++)
+                    {
+                        mainOwner.NavigateTo("Dashboard");
+                        mainOwner.Hide();
+                        if (!mainOwner.DashboardParked) throw new InvalidOperationException("Hidden Dashboard retained its control tree.");
+                        mainOwner.Show();
+                        System.Windows.Forms.Application.DoEvents();
+                        if (mainOwner.DashboardParked) throw new InvalidOperationException("Dashboard did not restore.");
+                    }
                     mainOwner.NavigateTo("Widgets");
                     System.Windows.Forms.Application.DoEvents();
                     if (mainOwner.RoutingHandleCount != 0 || !mainOwner.PageKeys.Contains("Widgets"))
@@ -5015,7 +5024,12 @@ try
                     if (!mainOwner.WindowOwnersReleased || !mainOwner.IsDisposed)
                         throw new InvalidOperationException("Direct main-window disposal retained owners.");
                 }
-                Console.WriteLine("PASS 3 real Studio windows: detached navigation and direct disposal");
+                Console.WriteLine("PASS 3 real Studio windows: detached navigation, 9 Dashboard park/restore cycles and direct disposal");
+                var nativePlans = SystemControlService.GetPowerPlans();
+                if (nativePlans.Count == 0 || nativePlans.Select(x=>x.Guid).Distinct().Count()!=nativePlans.Count ||
+                    nativePlans.Count(x=>x.IsActive)!=1 || nativePlans.Any(x=>string.IsNullOrWhiteSpace(x.Name)))
+                    throw new InvalidOperationException("Native power enumeration did not return valid active scheme.");
+                Console.WriteLine("PASS native power plans (read-only): " + nativePlans.Count);
             }
             finally
             {
@@ -5139,6 +5153,9 @@ try
     Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples) && sharedTerminalSamples.All(v=>v==0) &&
         !SharedLoopbackCapture.IsAvailable && !SharedLoopbackCapture.HasRecentSignal,
         "shared audio terminal reads are silent before owner drain");
+    var terminalVolume = SystemControlService.GetVolumeSnapshot();
+    Check(!terminalVolume.Available && SystemControlService.GetPowerPlans().Count==0,
+        "terminal Quick Settings cannot admit endpoint or power-plan reads");
     SharedLoopbackCapture.StopForHost();
     SharedLoopbackCapture.Acquire();
     SharedLoopbackCapture.SelectInput(null);
