@@ -95,10 +95,19 @@ internal sealed class VisualizerInputCapture : IDisposable
     {
         retry?.Dispose(); retry = null;
         if (!active || disposed || RuntimeSessionPolicy.IsTerminating) return;
-        retry = new System.Threading.Timer(_ =>
+        System.Threading.Timer? ticket = null;
+        ticket = new System.Threading.Timer(_ =>
         {
-            lock (gate) if (!disposed && active && capture == null && !RuntimeSessionPolicy.IsTerminating) StartLocked();
-        }, null, 2000, System.Threading.Timeout.Infinite);
+            lock (gate)
+            {
+                if (!ReferenceEquals(retry,ticket)) return;
+                retry = null;
+                ticket!.Dispose();
+                if (!disposed && active && capture == null && !RuntimeSessionPolicy.IsTerminating) StartLocked();
+            }
+        }, null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+        retry = ticket;
+        ticket.Change(2000,System.Threading.Timeout.Infinite);
     }
 
     private WasapiCapture? DetachLocked()

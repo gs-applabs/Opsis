@@ -33,9 +33,14 @@ internal static class SharedLoopbackCapture
     {
         try
         {
+            if (RuntimeSessionPolicy.IsTerminating) return [];
             using var devices = new MMDeviceEnumerator();
-            return devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)
-                .Select(d => (d.ID, d.FriendlyName)).ToArray();
+            var inputs = new List<(string Id, string Name)>();
+            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (device) inputs.Add((device.ID,device.FriendlyName));
+            }
+            return inputs;
         }
         catch { return Array.Empty<(string, string)>(); }
     }
@@ -180,14 +185,20 @@ internal static class SharedLoopbackCapture
     {
         _restartTimer?.Dispose(); _restartTimer = null;
         if (RuntimeSessionPolicy.IsTerminating) return;
-        _restartTimer = new System.Threading.Timer(_ =>
+        System.Threading.Timer? ticket = null;
+        ticket = new System.Threading.Timer(_ =>
         {
             lock (Sync)
             {
+                if (!ReferenceEquals(_restartTimer,ticket)) return; // stale retired retry
+                _restartTimer = null;
+                ticket!.Dispose();
                 if (RuntimeSessionPolicy.IsTerminating || _refCount == 0 || _capture != null) return;
                 StartLocked();
             }
-        }, null, 2000, System.Threading.Timeout.Infinite);
+        }, null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+        _restartTimer = ticket;
+        ticket.Change(2000,System.Threading.Timeout.Infinite);
     }
 
     // Existing shared capture only: after consumers have closed, revoke retries,

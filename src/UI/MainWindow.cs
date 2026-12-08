@@ -128,6 +128,12 @@ namespace MotionDesk.UI
         private string _currentPageKey = "Dashboard";
         private readonly HotkeyManager? _hotkeys;
         private readonly bool _hostedByTray;
+        private bool _windowOwnersReleased, _windowOwnerReleaseFailed, _standaloneZoneStarted;
+        private System.Windows.Forms.Timer? _sidebarFitTimer;
+        private bool _sidebarFitQueued;
+        internal bool WindowOwnersReleased => _windowOwnersReleased && !_windowOwnerReleaseFailed;
+        internal int RoutingHandleCount => (_nav?.IsHandleCreated == true ? 1 : 0) +
+            _navButtons.Values.Count(b => b.IsHandleCreated);
 
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -264,26 +270,16 @@ namespace MotionDesk.UI
             {
                 ZoneSnapEngine.AllowOwnWindow = h => IsHandleCreated && h == Handle;
                 ZoneSnapEngine.Start();
+                _standaloneZoneStarted = true;
             }
 
             FormClosed += (_, _) =>
             {
                 if (!_hostedByTray) { try { WorkspaceProfileService.SaveLastSessionOnce(); } catch { } }
-                AnimationsSettingChanged -= UpdateAnimationTimers;
-                WorkspaceProfileService.ProfileActivated -= AnnounceActiveProfile;
-                _studioNavTips?.Dispose();
-                ThemeManager.Changed -= OnThemeOrLanguageChanged;
-                ThemeManager.Repainted -= OnThemeRepainted;
-                LocalizationManager.Changed -= OnThemeOrLanguageChanged;
-                SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
-                if (!_hostedByTray) { ZoneSnapEngine.Stop(); ZoneSnapEngine.AllowOwnWindow = null; }
-                _statusTimer.Dispose();
-                _opacitySaveTimer.Dispose();
-                _brandPulseTimer?.Dispose();
-                _sidebarAnimTimer?.Dispose();
-                _headerWaveTimer?.Dispose();
-                _hotkeys?.Dispose();
+                ReleaseWindowOwners();
             };
+            // WinForms direct Dispose does not raise FormClosed.
+            Disposed += (_, _) => ReleaseWindowOwners();
 
             ShowDashboard();
             if (!_hostedByTray) WorkspaceProfileService.RestoreStartupSession();
@@ -514,6 +510,7 @@ namespace MotionDesk.UI
 
         private void UpdateAnimationTimers()
         {
+            if (_windowOwnersReleased || Disposing || IsDisposed) return;
             bool shown = Visible && WindowState != FormWindowState.Minimized;
             if (shown) RefreshSeasonalBranding();
             if (_statusTimer != null) _statusTimer.Enabled = shown;
@@ -528,13 +525,53 @@ namespace MotionDesk.UI
         // επόμενο άνοιγμα ξανάτρεχε όλον τον constructor (επαναφορά "Last Session" ξανά). Η ρύθμιση
         // MinimizeToTray (προεπιλογή true) υπήρχε αλλά ΔΕΝ χρησιμοποιούνταν πουθενά. Τώρα το X κρύβει
         // στο tray· η πραγματική έξοδος γίνεται μόνο από το "Έξοδος" του tray menu (CloseReason != UserClosing).
+        private void ReleaseWindowOwners()
+        {
+            if (_windowOwnersReleased) return;
+            _windowOwnersReleased = true;
+            void Release(Action release)
+            {
+                try { release(); }
+                catch (Exception ex)
+                {
+                    _windowOwnerReleaseFailed = true;
+                    try { RotatingLogger.Write("Main window owner cleanup: " + ex.GetType().Name); } catch { }
+                }
+            }
+            AnimationsSettingChanged -= UpdateAnimationTimers;
+            WorkspaceProfileService.ProfileActivated -= AnnounceActiveProfile;
+            ThemeManager.Changed -= OnThemeOrLanguageChanged;
+            ThemeManager.Repainted -= OnThemeRepainted;
+            LocalizationManager.Changed -= OnThemeOrLanguageChanged;
+            SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
+            if (_standaloneZoneStarted)
+            {
+                _standaloneZoneStarted = false;
+                Release(ZoneSnapEngine.Stop);
+                ZoneSnapEngine.AllowOwnWindow = null;
+            }
+            Release(() => _studioNavTips?.Dispose()); _studioNavTips = null;
+            Release(() => _sidebarFitTimer?.Dispose()); _sidebarFitTimer = null;
+            Release(() => _statusTimer?.Dispose());
+            Release(_opacitySaveTimer.Dispose);
+            Release(() => _brandPulseTimer?.Dispose()); _brandPulseTimer = null;
+            Release(() => _sidebarAnimTimer?.Dispose()); _sidebarAnimTimer = null;
+            Release(() => _headerWaveTimer?.Dispose()); _headerWaveTimer = null;
+            Release(() => _hotkeys?.Dispose());
+            // Studio's legacy routing controls are deliberately detached from the HWND tree.
+            if (_usesStudio) Release(() => _nav?.Dispose());
+            _navButtons.Clear();
+            _activeButton = null;
+            _studioLinks.Clear();
+        }
+
         private bool _closingForHost;
         internal void CloseForHost()
         {
             if (IsDisposed) return;
             _closingForHost = true;
             Close();
-            if (!IsDisposed) throw new InvalidOperationException("Main window did not close during host shutdown.");
+            if (!IsDisposed || !WindowOwnersReleased) throw new InvalidOperationException("Main window owners did not release during host shutdown.");
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -585,6 +622,8 @@ namespace MotionDesk.UI
 
         private void RebuildSidebarNav()
         {
+            if (_windowOwnersReleased || Disposing || IsDisposed) return;
+            if (!_usesStudio) { _studioNavTips?.Dispose(); _studioNavTips = null; }
             DisposeChildren(_nav);
             _navButtons.Clear();
             _activeButton = null;
@@ -628,7 +667,7 @@ namespace MotionDesk.UI
             if (_usesStudio || !IsHandleCreated) return;
             void Fit()
             {
-                if (_usesStudio || IsDisposed || WindowState != FormWindowState.Normal) return;
+                if (_usesStudio || _windowOwnersReleased || IsDisposed || Disposing || WindowState != FormWindowState.Normal) return;
                 PerformLayout();                       // the sizes below are only right once the layout of the sidebar has run
                 var buttons = _nav.Controls.OfType<NavButton>().ToList();
                 if (buttons.Count > 0)
@@ -659,10 +698,18 @@ namespace MotionDesk.UI
             }
             // Twice: once now, and once after the window has settled (with BOTH plugins - News Crawler and Appearance - the first pass ran before the
             // final layout, so the last tabs stayed hidden below the visible area).
-            BeginInvoke(new Action(Fit));
-            var again = new System.Windows.Forms.Timer { Interval = 600 };
-            again.Tick += (_, _) => { again.Stop(); again.Dispose(); Fit(); };
-            again.Start();
+            if (!_sidebarFitQueued)
+            {
+                _sidebarFitQueued = true;
+                BeginInvoke(new Action(() => { _sidebarFitQueued = false; Fit(); }));
+            }
+            if (_sidebarFitTimer == null)
+            {
+                _sidebarFitTimer = new System.Windows.Forms.Timer { Interval = 600 };
+                _sidebarFitTimer.Tick += (_, _) => { _sidebarFitTimer?.Stop(); Fit(); };
+            }
+            _sidebarFitTimer.Stop();
+            _sidebarFitTimer.Start();
         }
 
         private void ApplyChromeColors()
@@ -707,7 +754,14 @@ namespace MotionDesk.UI
 
         private NavButton AddNavButton(Control parent, string text, string key, Action action, string? shortcutLabel)
         {
-            var button = new NavButton(key, text, _usesStudio ? null : shortcutLabel) { Width = _usesStudio ? 164 : 184 };
+            var button = new NavButton(key, text) { Width = _usesStudio ? 164 : 184 };
+            // One tooltip owner for the active navigation, not one native
+            // tooltip per button (and none for detached Studio route controls).
+            if (!_usesStudio && shortcutLabel != null)
+            {
+                _studioNavTips ??= new ToolTip { InitialDelay = 300, AutoPopDelay = 4000 };
+                _studioNavTips.SetToolTip(button, $"{text} ({shortcutLabel})");
+            }
             button.Click += (_, _) =>
             {
                 _currentPageKey = key;
@@ -885,17 +939,15 @@ namespace MotionDesk.UI
             public bool SuppressWidth { get; set; }
             public void ApplyWidth() => Width = _collapsed ? 56 : 184;
 
-            private readonly ToolTip _tip = new() { InitialDelay = 300, AutoPopDelay = 4000 };
-            private readonly string? _shortcutHint;
+
 
             // Tooltip με τη συντόμευση πληκτρολογίου (π.χ. "Widgets (Ctrl+2)") — πάντα ορατό,
             // όχι μόνο στη συμπτυγμένη λειτουργία, ώστε οι συντομεύσεις να είναι ανακαλύψιμες
             // μέσα στο ίδιο το UI (ζητήθηκε ρητά στο roadmap).
-            public NavButton(string iconKey, string text, string? shortcutHint = null)
+            public NavButton(string iconKey, string text)
             {
                 _iconKey = iconKey;
                 Text = text;
-                _shortcutHint = shortcutHint;
                 Height = 42;
                 Margin = new Padding(0, 0, 0, 4);
                 TabStop = false;
@@ -904,8 +956,6 @@ namespace MotionDesk.UI
                 MouseEnter += (_, _) => { _hover = true; Invalidate(); };
                 MouseLeave += (_, _) => { _hover = false; Invalidate(); };
                 MouseUp += (_, e) => { if (e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location)) Click?.Invoke(this, EventArgs.Empty); };
-                Disposed += (_, _) => _tip.Dispose();
-                if (_shortcutHint != null) _tip.SetToolTip(this, $"{Text} ({_shortcutHint})");
             }
 
             public void PerformClick() => Click?.Invoke(this, EventArgs.Empty);

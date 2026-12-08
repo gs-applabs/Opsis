@@ -4966,6 +4966,38 @@ try
             }
 
             System.Windows.Forms.Application.EnableVisualStyles();
+            // The real Studio navigation must not create a second hidden HWND
+            // tree; direct Dispose must remove all window-level owners.
+            var settingsForNavigation = AppSettings.Load();
+            string previousNavigationSkin = settingsForNavigation.MainWindowSkin;
+            int previousNavigationRevision = settingsForNavigation.WindowSkinRevision;
+            try
+            {
+                settingsForNavigation.MainWindowSkin = "Studio";
+                settingsForNavigation.WindowSkinRevision = 1;
+                settingsForNavigation.Save();
+                for(int attempt=0;attempt<3;attempt++)
+                {
+                    using var mainOwner = new MotionDesk.UI.MainWindow(true);
+                    mainOwner.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    mainOwner.NavigateTo("Widgets");
+                    System.Windows.Forms.Application.DoEvents();
+                    if (mainOwner.RoutingHandleCount != 0 || !mainOwner.PageKeys.Contains("Widgets"))
+                        throw new InvalidOperationException("Studio created a duplicate native routing tree.");
+                    mainOwner.Dispose();
+                    if (!mainOwner.WindowOwnersReleased || !mainOwner.IsDisposed)
+                        throw new InvalidOperationException("Direct main-window disposal retained owners.");
+                }
+                Console.WriteLine("PASS 3 real Studio windows: detached navigation and direct disposal");
+            }
+            finally
+            {
+                var restoreNavigation = AppSettings.Load();
+                restoreNavigation.MainWindowSkin = previousNavigationSkin;
+                restoreNavigation.WindowSkinRevision = previousNavigationRevision;
+                restoreNavigation.Save();
+            }
             var widgetLayout = OpsisWidgetDesigner.Read("Clock Demo");
             using var editor = new MotionDesk.UI.OpsisWidgetVisualDesignerForm(widgetLayout);
             using var taskbarDesigner = new MotionDesk.UI.OpsisTaskbarDesignerForm();

@@ -17,6 +17,7 @@ namespace MotionDesk.Services
 
         public AudioPeakService()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             try { _enumerator = new MMDeviceEnumerator(); }
             catch (System.Runtime.InteropServices.COMException) { _enumerator = null; }
             ResolveDevice();
@@ -26,20 +27,23 @@ namespace MotionDesk.Services
         {
             _lastResolve = System.DateTime.UtcNow;
             if (_disposed || RuntimeSessionPolicy.IsTerminating || _enumerator == null) return;
+            MMDevice? current = null;
             try
             {
-                var current = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                if (current.ID == _deviceId) { current.Dispose(); return; }
-                _device?.Dispose();
-                _device = current;
-                _deviceId = current.ID;
+                current = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                string id = current.ID;
+                if (id == _deviceId) return;
+                var old = _device;
+                _device = current; _deviceId = id; current = null;
+                old?.Dispose();
             }
             catch (System.Runtime.InteropServices.COMException)
             {
-                _device?.Dispose();
-                _device = null;
-                _deviceId = null;
+                var failed = _device;
+                _device = null; _deviceId = null;
+                failed?.Dispose();
             }
+            finally { current?.Dispose(); }
         }
 
         public void Dispose()

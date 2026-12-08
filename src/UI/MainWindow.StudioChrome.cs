@@ -88,6 +88,9 @@ public sealed partial class MainWindow
                     _studioNavigation = null;
                     _studioRailRule = null;
                     _studioLinks.Clear();
+                    _sidebarFitTimer?.Stop();
+                    // The prior Studio routing panel is not in Controls.
+                    if (_usesStudio) _nav.Dispose();
                     DisposeChildren(this);
                     _navBaseHeight = null;
                     _windowPalette = null;
@@ -162,8 +165,9 @@ public sealed partial class MainWindow
         _header.Controls.SetChildIndex(_pageTitle, 0);
 
         _content = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(16, 10, 16, 8) };
+        // Legacy route objects are used for page dispatch only. Keep them
+        // detached so the hidden duplicate navigation never creates HWNDs.
         _nav = new FlowLayoutPanel { Visible = false };
-        _studioBrand.Controls.Add(_nav);
         _status = new OpsisStatusBar { Dock = DockStyle.Fill, Margin = Padding.Empty, Status = "Opsis ready" };
         _statusLabel.Bar = _status;
         if (!top)

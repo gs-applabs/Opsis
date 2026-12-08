@@ -190,16 +190,30 @@ public sealed partial class MainWindow
         {
             _combo = combo;
             if (combo.IsHandleCreated) AssignHandle(combo.Handle);
-            combo.HandleCreated += (_, _) => { ReleaseHandle(); AssignHandle(combo.Handle); };
-            combo.HandleDestroyed += (_, _) => ReleaseHandle();
-            combo.MouseEnter += (_, _) => combo.Invalidate();
-            combo.MouseLeave += (_, _) => combo.Invalidate();
+            combo.HandleCreated += OnHandleCreated;
+            combo.HandleDestroyed += OnHandleDestroyed;
+            combo.MouseEnter += OnHover;
+            combo.MouseLeave += OnHover;
+            combo.Disposed += OnDisposed;
         }
 
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
             if (m.Msg == WmPaint) Frame();
+        }
+
+        private void OnHandleCreated(object? sender, EventArgs e) { ReleaseHandle(); AssignHandle(_combo.Handle); }
+        private void OnHandleDestroyed(object? sender, EventArgs e) => ReleaseHandle();
+        private void OnHover(object? sender, EventArgs e) => _combo.Invalidate();
+        private void OnDisposed(object? sender, EventArgs e)
+        {
+            ReleaseHandle();
+            _combo.HandleCreated -= OnHandleCreated;
+            _combo.HandleDestroyed -= OnHandleDestroyed;
+            _combo.MouseEnter -= OnHover;
+            _combo.MouseLeave -= OnHover;
+            _combo.Disposed -= OnDisposed;
         }
 
         private void Frame()
@@ -276,14 +290,25 @@ public sealed partial class MainWindow
         {
             _tabs = tabs;
             if (tabs.IsHandleCreated) AssignHandle(tabs.Handle);
-            tabs.HandleCreated += (_, _) => { ReleaseHandle(); AssignHandle(tabs.Handle); };
-            tabs.HandleDestroyed += (_, _) => ReleaseHandle();
+            tabs.HandleCreated += OnHandleCreated;
+            tabs.HandleDestroyed += OnHandleDestroyed;
+            tabs.Disposed += OnDisposed;
         }
 
         protected override void WndProc(ref Message m)
         {
             base.WndProc(ref m);
             if (m.Msg == WmPaint) PaintBorder();
+        }
+
+        private void OnHandleCreated(object? sender, EventArgs e) { ReleaseHandle(); AssignHandle(_tabs.Handle); }
+        private void OnHandleDestroyed(object? sender, EventArgs e) => ReleaseHandle();
+        private void OnDisposed(object? sender, EventArgs e)
+        {
+            ReleaseHandle();
+            _tabs.HandleCreated -= OnHandleCreated;
+            _tabs.HandleDestroyed -= OnHandleDestroyed;
+            _tabs.Disposed -= OnDisposed;
         }
 
         private void PaintBorder()
