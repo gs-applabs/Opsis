@@ -57,7 +57,7 @@ namespace MotionDesk.Services
             var next = Compute();
             bool changed;
             lock (_sync) { changed = _cached != next; _cached = next; }
-            if (changed) ProfileChanged?.Invoke(next);
+            if (changed) CoreEventDispatch.Publish(ProfileChanged, next, ex => System.Diagnostics.Debug.WriteLine(ex));
         }
 
         private static HardwareTier Compute()

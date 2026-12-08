@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 namespace MotionDesk.Services;
 
 // Shared delivery policy over existing typed events, not a second event registry.
@@ -23,5 +24,30 @@ internal static class CoreEventDispatch
     {
         try { handler(); }
         catch (Exception ex) { try { report(ex); } catch { } }
+    }
+}
+
+// Existing settings-to-tray notification, coalesced on its owning context.
+// At most one outstanding callback; a request during delivery schedules one more.
+// No worker, timer, unbounded queue or payload loss for state-refresh signals.
+internal sealed class CoreRefreshSignal
+{
+    private int _queued;
+    internal void Request(SynchronizationContext context, Func<bool> enabled, Action refresh, Action<Exception> report)
+    {
+        if (!enabled() || Interlocked.Exchange(ref _queued, 1) != 0) return;
+        try
+        {
+            context.Post(_ =>
+            {
+                Interlocked.Exchange(ref _queued, 0);
+                if (enabled()) CoreEventDispatch.Publish(refresh, report);
+            }, null);
+        }
+        catch (Exception ex)
+        {
+            Interlocked.Exchange(ref _queued, 0);
+            try { report(ex); } catch { }
+        }
     }
 }

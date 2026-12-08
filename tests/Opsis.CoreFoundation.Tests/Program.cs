@@ -172,4 +172,54 @@ Check(ResourceEvidence.Evaluate(20,null,30,80,0,80,10) == ResourceEvidence.LoadS
     "disabled GPU threshold needs no additional polling");
 Check(ResourceEvidence.Evaluate(75,null,30,80,0,80,10) == ResourceEvidence.LoadState.Over,
     "resource recovery hysteresis preserved");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.StartOrdered(new("dependent", ["owner"], () => trace.Add("dependent"), () => trace.Add("undo:dependent")),
+        new("owner", [], () => trace.Add("owner"), () => trace.Add("undo:owner")));
+}
+Check(trace.SequenceEqual(new[]{"owner","dependent","undo:dependent","undo:owner"}), "real lifecycle batch follows graph and reverse compensation");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    try { scope.StartOrdered(new("A", ["B"], () => trace.Add("unexpected"), () => {}), new("B", ["A"], () => {}, () => {})); }
+    catch (InvalidDataException) { }
+    Check(scope.IsClosed && trace.Count == 0, "invalid lifecycle graph refuses all side effects");
+}
+var clock = new ManualClock();
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}, TimeSpan.FromSeconds(2), clock))
+{
+    scope.Start("first", () => {}, () => trace.Add("first"));
+    bool expired = false;
+    try { scope.StartOptional("second", () => clock.Advance(3), () => trace.Add("second")); }
+    catch (TimeoutException) { expired = true; }
+    Check(expired && scope.IsClosed && trace.SequenceEqual(new[]{"second","first"}), "global deadline rolls back optional owner and previous services");
+}
+var ctx = new ManualContext();
+var signal = new CoreRefreshSignal();
+int refreshes = 0;
+bool active = true;
+for (int n=0;n<100;n++) signal.Request(ctx, () => active, () => refreshes++, _ => {});
+Check(ctx.Pending == 1, "100 state change notifications coalesce into one pending callback");
+ctx.Drain();
+Check(refreshes == 1, "coalesced notification delivered once on owner context");
+signal.Request(ctx, () => active, () => refreshes++, _ => {});
+active = false; ctx.Drain();
+Check(refreshes == 1, "queued refresh does not run after owner exit");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
+
+sealed class ManualClock : TimeProvider
+{
+    private long _time;
+    public override long TimestampFrequency => 1;
+    public override long GetTimestamp() => _time;
+    public void Advance(long seconds) => _time += seconds;
+}
+sealed class ManualContext : SynchronizationContext
+{
+    private readonly Queue<(SendOrPostCallback, object?)> _queue = new();
+    public int Pending => _queue.Count;
+    public override void Post(SendOrPostCallback d, object? state) => _queue.Enqueue((d,state));
+    public void Drain() { while (_queue.TryDequeue(out var item)) item.Item1(item.Item2); }
+}

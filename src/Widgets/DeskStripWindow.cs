@@ -135,10 +135,16 @@ namespace MotionDesk.Widgets
 
             _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveState(); };
             _layeredTimer.Tick += (_, _) => { if (_layeredDirty) RepaintLayered(); else _layeredTimer.Stop(); };
-            _animTimer.Interval = Low ? 33 : 16;
+            _animTimer.Interval = PerformanceProfile.ForFeature(PerfFeature.DeskStrip).DeskStripAnimationMs;
             _animTimer.Tick += (_, _) => AnimateStep();
-            _pollTimer = new System.Windows.Forms.Timer { Interval = Low ? 3500 : 1500 };
-            _pollTimer.Tick += (_, _) => { PollTick(); UpdateWorkspaceLabel(); };
+            _pollTimer = new System.Windows.Forms.Timer { Interval = PerformanceProfile.ForFeature(PerfFeature.DeskStrip).DeskStripPollMs };
+            _pollTimer.Tick += (_, _) =>
+            {
+                var budget = PerformanceProfile.ForFeature(PerfFeature.DeskStrip);
+                _pollTimer.Interval = budget.DeskStripPollMs;
+                _animTimer.Interval = budget.DeskStripAnimationMs;
+                PollTick(); UpdateWorkspaceLabel();
+            };
             _hideTimer.Tick += (_, _) => AutoHideTick();
             _hoverTimer.Tick += (_, _) => { _hoverTimer.Stop(); ShowPopupForHover(); };
 

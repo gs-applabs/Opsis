@@ -357,7 +357,9 @@ namespace MotionDesk
                 startupSettings.ContainersOnlyStartup || Array.Exists(args, a => a.Equals("--containers-only", StringComparison.OrdinalIgnoreCase)),
                 startupSettings.UseNativeContainers, Services.SafeModeService.IsSafeMode, explicitPage);
             Services.RuntimeSessionPolicy.SetAllowed(Services.RuntimeSessionPolicy.StartupMask(startupSettings.ReducedStartup || containersOnly));
-            using var startupCancellation = new System.Threading.CancellationTokenSource();
+            // Cooperative total startup deadline, shared with the existing tray transaction.
+            // Blocking native calls cannot be forcibly interrupted; the next checkpoint compensates.
+            using var startupCancellation = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(75));
             using var startup = new Services.CoreStartupScope(startupCancellation.Token,
                 (name, ex) => Services.RotatingLogger.Write("Startup rollback " + name + ": " + ex.Message));
             EventHandler cancelStartup = (_, _) => startupCancellation.Cancel();
@@ -429,6 +431,7 @@ namespace MotionDesk
             {
                 Application.ApplicationExit -= cancelStartup;
                 startup.Commit();
+                startupCancellation.CancelAfter(System.Threading.Timeout.InfiniteTimeSpan);
                 if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
                 if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
                 Application.Run(context);

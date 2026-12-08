@@ -41,10 +41,11 @@ public sealed class OpsisCustomWidgetWindow : Form
             _refresh?.Dispose(); _refresh = null; return;
         }
         if (_refresh != null) return;
-        _refresh = new System.Windows.Forms.Timer { Interval = 1000 };
+        _refresh = new System.Windows.Forms.Timer { Interval = PerformanceProfile.ForFeature(PerfFeature.Widgets).CustomWidgetRefreshMs };
         _refresh.Tick += (_, _) =>
         {
             if (!Permitted) { ReconcileSession(); return; }
+            if (_refresh != null) _refresh.Interval = PerformanceProfile.ForFeature(PerfFeature.Widgets).CustomWidgetRefreshMs;
             foreach (var window in OpenWindows.ToArray())
                 if (window.Visible && !window.IsDisposed && window._dynamic) window.UpdateText();
         };

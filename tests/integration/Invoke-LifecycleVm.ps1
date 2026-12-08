@@ -10,6 +10,28 @@ function Write-FixtureJson {
         [Parameter(Mandatory=$true)][string]$LiteralPath)
   process { [System.IO.File]::WriteAllText($LiteralPath, $Json, [System.Text.UTF8Encoding]::new($false)) }
 }
+$measurements = @()
+function Wait-ObservedExit {
+  param([System.Diagnostics.Process]$Process,[string]$Case,[int]$Pass)
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $peak = 0L; $peakHandles = 0; $cpuMs = $null
+  while (!$Process.HasExited) {
+    if ($clock.Elapsed.TotalSeconds -ge 90) {
+      Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
+      throw "$Case startup timeout"
+    }
+    try {
+      $Process.Refresh()
+      $peak = [Math]::Max($peak,[long]$Process.WorkingSet64)
+      $peakHandles = [Math]::Max($peakHandles,[int]$Process.HandleCount)
+      $cpuMs = $Process.TotalProcessorTime.TotalMilliseconds
+    } catch {}
+    Start-Sleep -Milliseconds 100
+  }
+  $clock.Stop()
+  [pscustomobject]@{ case=$Case; pass=$Pass; pid=$Process.Id; durationMs=$clock.Elapsed.TotalMilliseconds;
+    observedPeakWorkingSetBytes=$peak; observedPeakHandles=$peakHandles; lastObservedCpuMs=$cpuMs; exitCode=$Process.ExitCode }
+}
 try {
 if ($Mode -in @('Native','All')) {
 $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'Opsis-NativeOnly-Vm'
@@ -25,7 +47,7 @@ foreach ($pass in 1..20) {
   Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
   $flags = if ($pass -eq 1) { '--containers-only ' } else { '' }
   $p = Start-Process -FilePath $exe -ArgumentList ($flags + '--containers-only-vm-report "' + $report + '"') -PassThru
-  if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Native-only startup timeout' }
+  $measurements += Wait-ObservedExit -Process $p -Case 'native-only' -Pass $pass
   if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or
       !(Select-String -LiteralPath $report -Pattern 'PASS actual native-only tray startup' -SimpleMatch -Quiet)) { throw "Native-only startup acceptance failed: $pass" }
   $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
@@ -70,7 +92,7 @@ foreach ($pass in 1..5) {
   }
   Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
   $p = Start-Process -FilePath $exe -ArgumentList ('--background --widgets-startup-vm-report "' + $report + '"') -PassThru
-  if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw 'Widget startup timeout' }
+  $measurements += Wait-ObservedExit -Process $p -Case 'widget-mode' -Pass $pass
   if ($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "Widget startup diagnostic failed: $pass" }
   $rawReport = Get-Content -LiteralPath $report -Raw
   Write-Host "Widget lifecycle evidence pass=$pass $rawReport"
@@ -100,6 +122,7 @@ Remove-Item Env:OPSIS_APPDATA -ErrorAction SilentlyContinue
 }
 } finally {
   New-Item -ItemType Directory -Force evidence/lifecycle | Out-Null
+  $measurements | ConvertTo-Json -Depth 5 | Write-FixtureJson -LiteralPath (Join-Path (Resolve-Path evidence/lifecycle).Path ("process-observations-" + $Mode + ".json"))
   foreach ($folder in @('Opsis-NativeOnly-Vm','Opsis-WidgetStartup-Vm')) {
     $source = Join-Path $env:RUNNER_TEMP $folder
     if (Test-Path $source) {

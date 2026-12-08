@@ -29,7 +29,7 @@ namespace MotionDesk.Widgets
         private HotkeyManager? _containerHotkeys;
         private System.Windows.Forms.Timer? _startupHealthyTimer, _pluginApprovalTimer;
         private DockWindowRestorer? _dockRestorer;
-        private int _optionalRefreshQueued;
+        private readonly CoreRefreshSignal _optionalRefreshSignal = new();
         private void NavigatePlugin(string key) => ShowMainWindow("plugin:" + key);
         private ToolStripMenuItem _wallpaperToggleItem = null!;
         private bool _wallpaperEnabled;
@@ -128,8 +128,9 @@ namespace MotionDesk.Widgets
                     WidgetSnapEngine.GridSize = Math.Clamp(saved.GridSize, 5, 100);
                     if (!review && !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode)
                     {
-                        startup.Start("activity monitor", () => AppActivity.Start(() => _nativeContainers?.HasActivityRules == true), AppActivity.Stop);
-                        startup.Start("native containers", StartNativeContainers, StopNativeContainers);
+                        startup.StartOrdered(
+                            new("native containers", ["activity monitor"], StartNativeContainers, StopNativeContainers),
+                            new("activity monitor", [], () => AppActivity.Start(() => _nativeContainers?.HasActivityRules == true), AppActivity.Stop));
                         AppActivity.RequestRefresh();
                     }
                     if (_nativeContainers != null)
@@ -209,9 +210,10 @@ namespace MotionDesk.Widgets
                     _pluginsDeferredAtStartup = startupSettings.PluginsEnabled && (startupSettings.DeferPluginsUntilRequested || reducedStartup);
                     if (!_pluginsDeferredAtStartup)
                     {
-                        startup.Start("plugins", PluginHost.Instance.StartAll, PluginHost.Instance.StopAll);
-                        startup.Start("plugin approval", SchedulePluginApproval,
-                            () => { _pluginApprovalTimer?.Stop(); _pluginApprovalTimer?.Dispose(); _pluginApprovalTimer = null; });
+                        startup.StartOrdered(
+                            new("plugin approval", ["plugins"], SchedulePluginApproval,
+                                () => { _pluginApprovalTimer?.Stop(); _pluginApprovalTimer?.Dispose(); _pluginApprovalTimer = null; }),
+                            new("plugins", [], PluginHost.Instance.StartAll, PluginHost.Instance.StopAll));
                     }
                     else RotatingLogger.Write("Plugin discovery and assembly loading deferred until explicitly requested.");
                 }
@@ -1304,24 +1306,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             return menu;
         }
 
-        private void QueueOptionalRefresh()
-        {
-            if (System.Threading.Volatile.Read(ref _exitStarted) != 0 ||
-                System.Threading.Interlocked.Exchange(ref _optionalRefreshQueued, 1) != 0) return;
-            try
-            {
-                _exitUi.Post(_ =>
-                {
-                    System.Threading.Interlocked.Exchange(ref _optionalRefreshQueued, 0);
-                    if (System.Threading.Volatile.Read(ref _exitStarted) == 0) RefreshOptionalServices();
-                }, null);
-            }
-            catch (Exception ex)
-            {
-                System.Threading.Interlocked.Exchange(ref _optionalRefreshQueued, 0);
-                System.Diagnostics.Debug.WriteLine(ex);
-            }
-        }
+        private void QueueOptionalRefresh() =>
+            _optionalRefreshSignal.Request(_exitUi,
+                () => System.Threading.Volatile.Read(ref _exitStarted) == 0,
+                RefreshOptionalServices, ex => System.Diagnostics.Debug.WriteLine(ex));
 
         private void StopOptionalHotkeys()
         {

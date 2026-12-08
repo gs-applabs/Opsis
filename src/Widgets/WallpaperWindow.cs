@@ -1932,12 +1932,7 @@ namespace MotionDesk.Widgets
             var p = MotionDesk.Services.PerformanceProfile.ForFeature(MotionDesk.Services.PerfFeature.Wallpaper);
             // Every monitor gets its own render budget; the JavaScript adaptive
             // governor lives in that monitor's dedicated WebView2 page.
-            int maxPixels = p.Tier switch
-            {
-                MotionDesk.Services.HardwareTier.Low => 1280 * 720,
-                MotionDesk.Services.HardwareTier.High => 3840 * 2160,
-                _ => 1920 * 1080
-            };
+            int maxPixels = p.WallpaperPixelBudget;
             bool reduced = MotionDesk.Services.AppSettings.Peek().Glass?.ReducedEffects == true ||
                 !System.Windows.Forms.SystemInformation.UIEffectsEnabled || System.Windows.Forms.SystemInformation.HighContrast;
             return new { adaptive = PerformanceGovernor.Enabled && !reduced && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == null,

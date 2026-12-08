@@ -41,6 +41,18 @@ namespace MotionDesk.Services
         /// <summary>Interval of a timer after the profile of its feature is applied: slower on weaker tiers, never below the base.</summary>
         public static int Interval(PerfFeature feature, int baseMs) => (int)Math.Round(baseMs * ForFeature(feature).RefreshScale);
 
+        // These are actual scheduling/render limits consumed by existing owners.
+        // They are not per-service CPU or RAM attribution estimates.
+        internal int WallpaperPixelBudget => Tier switch
+        {
+            HardwareTier.Low => 1280 * 720,
+            HardwareTier.High => 3840 * 2160,
+            _ => 1920 * 1080
+        };
+        internal int CustomWidgetRefreshMs => (int)Math.Round(1000 * RefreshScale);
+        internal int DeskStripPollMs => Tier == HardwareTier.Low ? 3500 : 1500;
+        internal int DeskStripAnimationMs => Animations ? 16 : 33;
+
         // AppSettings.Peek is the sole read cache, invalidated after each durable Save.
         public static HardwareTier? FeatureOverride(PerfFeature feature)
         {
@@ -55,10 +67,13 @@ namespace MotionDesk.Services
 
         public static void SetFeatureOverride(PerfFeature feature, HardwareTier? tier)
         {
-            var a = AppSettings.Load();
-            a.PerfFeatureTier ??= new Dictionary<string, string>();
-            if (tier == null) a.PerfFeatureTier.Remove(feature.ToString()); else a.PerfFeatureTier[feature.ToString()] = tier.Value.ToString();
-            a.Save();
+            if (!Enum.IsDefined(feature) || (tier.HasValue && !Enum.IsDefined(tier.Value)))
+                throw new ArgumentOutOfRangeException(nameof(tier));
+            AppSettings.Update(a =>
+            {
+                a.PerfFeatureTier ??= new Dictionary<string, string>();
+                if (tier == null) a.PerfFeatureTier.Remove(feature.ToString()); else a.PerfFeatureTier[feature.ToString()] = tier.Value.ToString();
+            });
             PerformanceGovernor.RaiseChanged();
         }
     }

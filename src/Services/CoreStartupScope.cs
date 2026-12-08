@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Linq;
 namespace MotionDesk.Services;
 
 // UI-thread transaction for startup steps with explicitly owned compensations.
@@ -11,8 +12,49 @@ internal sealed class CoreStartupScope : IDisposable
     private readonly Action<string, Exception> _report;
     private readonly Stack<(string Name, Action Undo)> _undo = new();
     private bool _closed;
-    internal CoreStartupScope(CancellationToken token, Action<string, Exception> report)
-    { _token = token; _report = report; }
+    private readonly TimeProvider _clock;
+    private readonly long _began;
+    private readonly TimeSpan? _budget;
+    internal CoreStartupScope(CancellationToken token, Action<string, Exception> report,
+        TimeSpan? budget = null, TimeProvider? clock = null)
+    {
+        if (budget is { } limit && limit <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(budget));
+        _token = token; _report = report;
+        _clock = clock ?? TimeProvider.System;
+        _began = _clock.GetTimestamp(); _budget = budget;
+    }
+
+    private void Checkpoint()
+    {
+        _token.ThrowIfCancellationRequested();
+        if (_budget is { } limit && _clock.GetElapsedTime(_began) >= limit)
+            throw new TimeoutException("Startup deadline expired; compensating existing owners.");
+    }
+
+    internal sealed record Step(string Name, string[] Requires, Action Start, Action Undo);
+
+    // Reuse canonical graph validation; no new runtime service registry.
+    // Validate the entire group before any side effects. Existing owners stay on UI thread.
+    internal void StartOrdered(params Step[] steps)
+    {
+        if (_closed) throw new InvalidOperationException("Startup scope closed.");
+        try
+        {
+            foreach (var step in steps)
+            {
+                ArgumentNullException.ThrowIfNull(step.Start);
+                ArgumentNullException.ThrowIfNull(step.Undo);
+            }
+            var order = ModuleDependencyGraph.Order(steps.Select(s => (s.Name, s.Requires)));
+            var map = steps.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
+            foreach (var name in order)
+            {
+                var step = map[name];
+                Start(step.Name, step.Start, step.Undo);
+            }
+        }
+        catch { Dispose(); throw; }
+    }
 
     internal bool IsClosed => _closed;
 
@@ -24,11 +66,11 @@ internal sealed class CoreStartupScope : IDisposable
         ArgumentNullException.ThrowIfNull(undo);
         try
         {
-            _token.ThrowIfCancellationRequested();
+            Checkpoint();
             // Register before invoking: a partially started owner still needs cleanup.
             _undo.Push((name, undo));
             start();
-            _token.ThrowIfCancellationRequested();
+            Checkpoint();
         }
         catch { Dispose(); throw; }
     }
@@ -52,14 +94,12 @@ internal sealed class CoreStartupScope : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(undo);
-        try { _token.ThrowIfCancellationRequested(); }
+        try { Checkpoint(); }
         catch { Dispose(); throw; }
         _undo.Push((name, undo));
         try
         {
             start();
-            _token.ThrowIfCancellationRequested();
-            return true;
         }
         catch (OperationCanceledException) { Dispose(); throw; }
         catch (Exception ex)
@@ -68,16 +108,20 @@ internal sealed class CoreStartupScope : IDisposable
             bool restored = TryCleanup(name, undo, _report);
             try { _report(name, ex); } catch { }
             if (!restored) { Dispose(); throw; }
-            try { _token.ThrowIfCancellationRequested(); }
+            try { Checkpoint(); }
             catch { Dispose(); throw; }
             return false;
         }
+        // A global deadline is never treated as an optional service failure.
+        try { Checkpoint(); }
+        catch { Dispose(); throw; }
+        return true;
     }
 
     internal void Commit()
     {
         if (_closed) throw new InvalidOperationException("Startup scope closed.");
-        try { _token.ThrowIfCancellationRequested(); }
+        try { Checkpoint(); }
         catch { Dispose(); throw; }
         _closed = true;
         _undo.Clear();
