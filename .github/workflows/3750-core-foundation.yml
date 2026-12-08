@@ -1,7 +1,7 @@
 name: OPSIS 3750 core foundation (development only)
 on:
   push:
-    branches: [develop/3.6.0.3750, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle]
+    branches: [develop/3.6.0.3750, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,10 @@ jobs:
       - name: Verify installer and runtime dependency manifest projections
         run: |
           python tools/generate-dependency-manifest.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify canonical Spectrum artwork and all ICO frames
+        run: |
+          node tools/branding/build-spectrum-icons.cjs --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run pure core policies (no UI or renderer)
         run: |

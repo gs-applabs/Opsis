@@ -4744,8 +4744,26 @@ try
     Check(MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2026) == new DateTime(2026,4,12) &&
         MotionDesk.UI.AppWindowIcon.OrthodoxEaster(2027) == new DateTime(2027,5,2),
         "Orthodox movable Easter dates");
-    Check(MotionDesk.UI.AppWindowIcon.ChristmasSpectrumSourceSize == new System.Drawing.Size(454,454),
-        "Christmas uses original embedded blue glass Spectrum artwork");
+    Check(MotionDesk.UI.AppWindowIcon.ChristmasSpectrumSourceSize == new System.Drawing.Size(384,384),
+        "Christmas and default mark share the transparent glass Spectrum derivative");
+    var canonicalSpectrum3750 = MotionDesk.UI.AppWindowIcon.SpectrumArtwork;
+    Check(canonicalSpectrum3750.GetPixel(0,0).A == 0 &&
+          canonicalSpectrum3750.GetPixel(192,192).A == 255, "canonical Spectrum transparent corners and opaque centre");
+    using (var logo3750 = new System.Drawing.Bitmap(128,128))
+    {
+        using (var g3750 = System.Drawing.Graphics.FromImage(logo3750))
+            MotionDesk.UI.OpsisBrandMark.Draw(g3750,new System.Drawing.RectangleF(0,0,128,128));
+        Check(logo3750.GetPixel(0,0).A == 0 && logo3750.GetPixel(64,64).A > 240,
+            "actual painted brand retains transparent corners");
+    }
+    Check(MotionDesk.UI.StartupSplash.ShouldShow(false,false,false,false,[]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(true,false,false,false,[]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(false,true,false,false,[]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(false,false,true,false,[]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(false,false,false,true,[]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(false,false,false,false,["--background"]) &&
+        !MotionDesk.UI.StartupSplash.ShouldShow(false,false,false,false,["--page","Settings"]),
+        "single startup splash admission preserves safe/reduced/background/native modes");
     foreach (int side in new[] { 28, 48, 96 })
     {
         var fingerprints = new HashSet<string>();

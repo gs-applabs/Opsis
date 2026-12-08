@@ -32,7 +32,7 @@ internal static class AppWindowIcon
     {
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         if (season == Season.Christmas) { DrawChristmasSpectrum(g, bounds); return; }
-        g.DrawIcon(Value, bounds);
+        OpsisBrandMark.Draw(g, bounds);
         if (season == Season.Original) return;
         var saved = g.Save();
         try
@@ -73,17 +73,18 @@ internal static class AppWindowIcon
         finally { g.Restore(saved); }
     }
 
-    // The existing intro artwork is embedded once, not copied into another
-    // asset directory. Lazy decode happens only when Christmas is displayed.
-    private static readonly Lazy<Bitmap> ChristmasSpectrum = new(() =>
+    // One embedded transparent derivative of the original glass master,
+    // shared by the default painted mark and the seasonal decorations.
+    private static readonly Lazy<Bitmap> GlassSpectrum = new(() =>
     {
-        using var stream = typeof(AppWindowIcon).Assembly.GetManifestResourceStream("opsis-spectrum-blue.png")
+        using var stream = typeof(AppWindowIcon).Assembly.GetManifestResourceStream("opsis-spectrum-glass.png")
             ?? throw new InvalidDataException("Embedded Spectrum branding artwork is missing.");
         using var image = Image.FromStream(stream);
         return new Bitmap(image);
     });
 
-    internal static Size ChristmasSpectrumSourceSize => ChristmasSpectrum.Value.Size;
+    internal static Bitmap SpectrumArtwork => GlassSpectrum.Value;
+    internal static Size ChristmasSpectrumSourceSize => SpectrumArtwork.Size;
 
     private static void DrawChristmasSpectrum(Graphics g, Rectangle bounds)
     {
@@ -96,18 +97,8 @@ internal static class AppWindowIcon
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-            // Keep the sphere round; omit the original square blue backdrop.
-            var sphere = new RectangleF(9, 16, 82, 82);
-            using (var circle = new System.Drawing.Drawing2D.GraphicsPath())
-            {
-                circle.AddEllipse(sphere);
-                var clip = g.Save();
-                g.SetClip(circle, System.Drawing.Drawing2D.CombineMode.Intersect);
-                g.DrawImage(ChristmasSpectrum.Value, sphere);
-                g.Restore(clip);
-                using var rim = new Pen(Color.FromArgb(180, 218, 237, 255), .9f);
-                g.DrawPath(rim, circle);
-            }
+            // The canonical derivative already has antialiased transparent edges.
+            OpsisBrandMark.Draw(g, new RectangleF(9, 16, 82, 82));
 
             // Curved velvet Santa hat, fitted over the glass sphere.
             using var hat = new System.Drawing.Drawing2D.GraphicsPath();

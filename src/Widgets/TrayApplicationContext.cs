@@ -167,12 +167,8 @@ namespace MotionDesk.Widgets
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
             var startupArgs = Environment.GetCommandLineArgs();
-            using var intro = !safeMode && !reducedStartup && desktopAction == null &&
-                !startupArgs.Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase) ||
-                                      a.Equals("--page", StringComparison.OrdinalIgnoreCase))
-                ? CreateStartupIntro() : null;
-            intro?.Show();
-            intro?.Refresh();
+            using var intro = StartupSplash.ShouldShow(safeMode, reducedStartup, _containersOnly, desktopAction != null, startupArgs)
+                ? StartupSplash.TryShow() : null;
             bool reviewRequired = false;
             try
             {
@@ -181,6 +177,7 @@ namespace MotionDesk.Widgets
                     RotatingLogger.Write("New Windows build detected. Opsis shell replacement held for compatibility review.");
             }
             catch (Exception e) { RotatingLogger.Write("Windows compatibility guard failed: " + e.Message); reviewRequired = true; }
+            intro?.Advance(StartupSplash.Stage.Compatibility);
             if (safeMode)
             {
                 RotatingLogger.Write("Starting in SAFE MODE - plugins/wallpaper/last-session skipped.");
@@ -232,6 +229,7 @@ namespace MotionDesk.Widgets
                     }, appearance.Stop);
                 }
             }
+            intro?.Advance(StartupSplash.Stage.Plugins);
             // Start-up before the other start-up apps: switched on ONCE after the first run when Start with Windows is on (Settings can turn it off; never repeated)
             try
             {
@@ -530,6 +528,7 @@ namespace MotionDesk.Widgets
                     new("replacement taskbar", ["desk strip"], ReplacementTaskbar.RefreshSettings, ReplacementTaskbar.Stop),
                     new("desk strip", [], () => DeskStripHostEngine.Instance.RestoreStartupSelection(), DeskStripHostEngine.CloseForExitIfCreated));
             if (!safeMode && AppSettings.Load().UseNativeContainers) startup.Start("native containers", StartNativeContainers, StopNativeContainers);
+            intro?.Advance(StartupSplash.Stage.Desktop);
             // Include the seven native-container registrations in the same conflict summary.
             var failedHotkeys = HotkeyManager.TakeFailureSummary();
             if (failedHotkeys.Length > 0)
@@ -575,6 +574,7 @@ namespace MotionDesk.Widgets
             _wallpaperToggleItem.Checked = _wallpaperEnabled;
             startup.Start("wallpaper notification", () => WallpaperHostEngine.Instance.StateChanged += OnWallpaperStateChanged,
                 () => WallpaperHostEngine.Instance.StateChanged -= OnWallpaperStateChanged);
+            intro?.Advance(StartupSplash.Stage.Workspace);
             bool launchedInBackground = desktopAction != null || Environment.GetCommandLineArgs().Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase));
             if (launchedInBackground)
             {
@@ -586,10 +586,11 @@ namespace MotionDesk.Widgets
                 var cmd = Environment.GetCommandLineArgs();
                 int pageArg = Array.FindIndex(cmd, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase));
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
-                intro?.Close();
             }
             startup.Commit();
             _startupCompleted = true;
+            intro?.Advance(StartupSplash.Stage.Ready);
+            // The using scope disposes on both successful startup and failure.
         }
 
         // Only used by the gated published-executable VM diagnostic.
@@ -755,39 +756,6 @@ namespace MotionDesk.Widgets
                 try { _nativeContainers?.Dispose(); }
                 finally { _nativeContainers = null; AppActivity.RequestRefresh(); }
             }
-        }
-
-        private static Form CreateStartupIntro()
-        {
-            var form = new Form
-            {
-                Text = $"Opsis - Desktop Customization {AppVersion.Label}",
-                StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.None,
-                AutoScaleMode = AutoScaleMode.Dpi,
-                AutoScaleDimensions = new SizeF(96, 96),
-                ClientSize = new Size(440, 150),
-                ShowInTaskbar = false, TopMost = true,
-                BackColor = UiTheme.Surface
-            };
-            var card = new Panel { Dock = DockStyle.Fill };
-            card.Paint += (_, e) =>
-            {
-                var g = e.Graphics;
-                int iconSize = Math.Max(16, card.Height * 3 / 5);
-                int top = (card.Height - iconSize) / 2;
-                using (var border = new Pen(UiTheme.Border)) g.DrawRectangle(border, 0, 0, card.Width - 1, card.Height - 1);
-                MotionDesk.UI.OpsisBrandMark.Draw(g, new RectangleF(top, top, iconSize, iconSize));
-                using var title = new Font("Segoe UI", 20, FontStyle.Bold);
-                using var sub = new Font("Segoe UI", 10);
-                int left = top * 2 + iconSize, width = Math.Max(1, card.Width - left - 12), row = iconSize / 3;
-                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-                TextRenderer.DrawText(g, "OPSIS", title, new Rectangle(left, top - 4, width, row + 8), UiTheme.TextPrimary, flags);
-                TextRenderer.DrawText(g, "Desktop Customization  •  " + AppVersion.Label, sub, new Rectangle(left, top + row + 6, width, row), UiTheme.TextSecondary, flags);
-                TextRenderer.DrawText(g, LocalizationManager.T("Splash.Opening"), sub, new Rectangle(left, top + row * 2 + 8, width, row), UiTheme.TextPrimary, flags);
-            };
-            form.Controls.Add(card);
-            return form;
         }
 
         private ContextMenuStrip? _pluginMenuHost;
@@ -1627,6 +1595,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // Revoke future session work before releasing its owners.
             RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.None);
             _pendingSessionReconcile = SessionBackgroundService.None;
+            _desktopServicesReady = false;
             // Keep UI-affine cleanup on its owning thread; do not move WinForms plugin Stop to Task.Run.
             bool earlyCleanCandidate = _startupCompleted && _startupHealthyTimer != null;
             bool shutdownFailed = false;
