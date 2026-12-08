@@ -280,14 +280,12 @@ public static class AppActivity
     {
         if (s.PauseCpuAbove <= 0 && s.PauseGpuAbove <= 0 && s.PauseRamAbove <= 0) { _highLoad = false; _loadHits = 0; return; }
         var m = SystemMonitorService.Instance.GetSnapshot();
-        double ram = m.TotalMemoryMb > 0 ? (m.TotalMemoryMb - m.AvailableMemoryMb) / m.TotalMemoryMb * 100 : 0;
-        double gpu = s.PauseGpuAbove > 0 ? GpuMonitorService.Instance.GetSnapshot().LoadPercent ?? 0 : 0;
-        int margin = _highLoad ? 10 : 0;
-        bool over = (s.PauseCpuAbove > 0 && m.CpuPercent > s.PauseCpuAbove - margin)
-                 || (s.PauseGpuAbove > 0 && gpu > s.PauseGpuAbove - margin)
-                 || (s.PauseRamAbove > 0 && ram > s.PauseRamAbove - margin);
-        if (over) { _loadHits = Math.Min(2, _loadHits + 1); if (_loadHits >= 2) _highLoad = true; }
-        else { _loadHits = 0; _highLoad = false; }
+        double? gpu = s.PauseGpuAbove > 0 ? GpuMonitorService.Instance.GetSnapshot().LoadPercent : null;
+        var evidence = ResourceEvidence.Evaluate(m.CpuValid ? m.CpuPercent : null, gpu, m.RamUsedPercent,
+            s.PauseCpuAbove, s.PauseGpuAbove, s.PauseRamAbove, _highLoad ? 10 : 0);
+        if (evidence == ResourceEvidence.LoadState.Over) { _loadHits = Math.Min(2, _loadHits + 1); if (_loadHits >= 2) _highLoad = true; }
+        else if (evidence == ResourceEvidence.LoadState.Calm) { _loadHits = 0; _highLoad = false; }
+        else { _loadHits = 0; } // unknown cannot release an existing high-load hold
     }
 
     // Keeps the PC and the display awake while the wallpaper is running and not paused. Called from the UI-thread timer only

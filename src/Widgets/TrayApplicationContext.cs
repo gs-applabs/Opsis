@@ -454,7 +454,12 @@ namespace MotionDesk.Widgets
             ThemeManager.UiContext = _exitUi;
             startup.Start("activity monitor", () => AppActivity.Start(() => _nativeContainers?.HasActivityRules == true), AppActivity.Stop);
             _desktopServicesReady = !reviewRequired;
-            ReconcileDesktopServices();
+            startup.Start("desktop service reconciliation", ReconcileDesktopServices, () =>
+            {
+                _desktopServicesReady = false;
+                CompleteCleanupSteps(_hotCorners.Stop, WindowRulesEngine.Instance.Stop, MotionDesk.UI.OpsisCursorFx.Stop,
+                    StopOptionalHotkeys, DesktopIconVisibilityEngine.Instance.Stop);
+            });
             // No background thread or I/O during idle except a once-per-minute rule check.
             // Build fingerprint is read only every 15 minutes; no Windows file hashing in the timer.
             if (!safeMode)
@@ -531,6 +536,7 @@ namespace MotionDesk.Widgets
 
             if (!safeMode && !reviewRequired)
             {
+                startup.Own("wallpaper runtime", WallpaperHostEngine.StopForExit);
                 // Reduced startup must not change the saved wallpaper selection
                 // or schedule merely because the normal host was constructed.
                 if (RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AnimatedWallpaper))
@@ -1596,6 +1602,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             _dockRestorer = null;
         }
 
+        internal bool ShutdownSucceeded { get; private set; }
         internal void ShutdownFromHost() => PerformExit();
 
         private void PerformExit()
@@ -1636,6 +1643,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
                 Step("application exit", Application.Exit);
                 if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
+            ShutdownSucceeded = !shutdownFailed;
                 ExitThread();
                 return;
             }
@@ -1672,6 +1680,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
             Step("application exit", Application.Exit);
             if (earlyCleanCandidate && !shutdownFailed) SafeModeService.MarkCleanEarlyExit();
+            ShutdownSucceeded = !shutdownFailed;
             ExitThread();
         }
 

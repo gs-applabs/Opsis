@@ -136,5 +136,6 @@ namespace MotionDesk.Services
         DateTime Timestamp)
     {
         public bool CpuValid { get; init; }
+        public double? RamUsedPercent => ResourceEvidence.RamUsed(AvailableMemoryMb, TotalMemoryMb);
     }
 }

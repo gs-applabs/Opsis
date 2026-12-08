@@ -46,6 +46,9 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Actual published executable startup and graceful shutdown
+        run: |
+          & tests/integration/Invoke-LifecycleVm.ps1 -Mode All
       - name: Compile real 3750 installer (no distribution)
         if: matrix.os == 'windows-2025'
         run: |
@@ -77,4 +80,5 @@ jobs:
           path: |
             evidence/dependencies.json
             evidence/installer-compile-sha256.json
+            evidence/lifecycle/**
           if-no-files-found: warn

@@ -41,30 +41,12 @@ namespace MotionDesk.Services
         /// <summary>Interval of a timer after the profile of its feature is applied: slower on weaker tiers, never below the base.</summary>
         public static int Interval(PerfFeature feature, int baseMs) => (int)Math.Round(baseMs * ForFeature(feature).RefreshScale);
 
-        // 2.4.6.1: cache 2 s — το FeatureOverride καλείται από timers (WidgetEngine κ.ά.) και πριν διάβαζε/parse-άρε
-        // ολόκληρο το settings.json σε κάθε κλήση.
-        private static Dictionary<string, string>? _overrideCache;
-        private static long _overrideCacheTick;
-        private static readonly object _overrideLock = new();
-
+        // AppSettings.Peek is the sole read cache, invalidated after each durable Save.
         public static HardwareTier? FeatureOverride(PerfFeature feature)
         {
-            try
-            {
-                Dictionary<string, string>? map;
-                lock (_overrideLock)
-                {
-                    if (_overrideCacheTick == 0 || Environment.TickCount64 - _overrideCacheTick > 2000)
-                    {
-                        _overrideCache = AppSettings.Peek().PerfFeatureTier;
-                        _overrideCacheTick = Math.Max(1, Environment.TickCount64);
-                    }
-                    map = _overrideCache;
-                }
-                if (map != null && map.TryGetValue(feature.ToString(), out var raw) && Enum.TryParse<HardwareTier>(raw, out var t)) return t;
-            }
-            catch (Exception) { }
-            return null;
+            var map = AppSettings.Peek().PerfFeatureTier;
+            return map != null && map.TryGetValue(feature.ToString(), out var raw) &&
+                Enum.TryParse<HardwareTier>(raw, out var tier) && Enum.IsDefined(tier) ? tier : null;
         }
 
         public static void SetFeatureOverride(PerfFeature feature, HardwareTier? tier)
@@ -73,7 +55,6 @@ namespace MotionDesk.Services
             a.PerfFeatureTier ??= new Dictionary<string, string>();
             if (tier == null) a.PerfFeatureTier.Remove(feature.ToString()); else a.PerfFeatureTier[feature.ToString()] = tier.Value.ToString();
             a.Save();
-            lock (_overrideLock) { _overrideCacheTick = 0; }
             PerformanceGovernor.RaiseChanged();
         }
     }
@@ -100,9 +81,8 @@ namespace MotionDesk.Services
         private static bool _started;
         private static int _generation, _sampling;
 
-        private static bool Valid(double? value) => value is double n && double.IsFinite(n) && n >= 0 && n <= 100;
-        private static bool Above(double? value, double limit) => Valid(value) && value!.Value > limit;
-        private static bool Below(double? value, double limit) => Valid(value) && value!.Value < limit;
+        private static bool Above(double? value, double limit) => ResourceEvidence.Valid(value) && value!.Value > limit;
+        private static bool Below(double? value, double limit) => ResourceEvidence.Valid(value) && value!.Value < limit;
 
         public static bool IsPressure(LoadSample s) =>
             Above(s.Cpu, 88) || Above(s.Gpu, 92) || Above(s.Ram, 92) || s.LowBattery;
@@ -158,10 +138,10 @@ namespace MotionDesk.Services
                 else if (SessionSamplingAllowed) _drop = Step(_drop, HardwareProfileService.CurrentTier, s, now, ref _pressureSince, ref _calmSince);
                 after = Lower(HardwareProfileService.CurrentTier, _drop);
             }
-            if (before != after) EffectiveChanged?.Invoke(after);
+            if (before != after) CoreEventDispatch.Publish(EffectiveChanged, after, ex => System.Diagnostics.Debug.WriteLine(ex));
         }
 
-        public static void RaiseChanged() => EffectiveChanged?.Invoke(EffectiveTier);
+        public static void RaiseChanged() => CoreEventDispatch.Publish(EffectiveChanged, EffectiveTier, ex => System.Diagnostics.Debug.WriteLine(ex));
 
         /// <summary>Maintain one optional, non-overlapping sampler while adaptive scaling can act.</summary>
         public static void Start()
@@ -221,7 +201,7 @@ namespace MotionDesk.Services
                     _timer = new System.Threading.Timer(_ => Sample(generation), null, 2000, 2000);
                 }
             }
-            if (changed) EffectiveChanged?.Invoke(tier);
+            if (changed) CoreEventDispatch.Publish(EffectiveChanged, tier, ex => System.Diagnostics.Debug.WriteLine(ex));
         }
 
         private static void Sample(int generation)
@@ -231,8 +211,7 @@ namespace MotionDesk.Services
             {
                 lock (Sync) { if (!_started || generation != _generation || !Enabled || !SessionSamplingAllowed) return; }
                 var m = SystemMonitorService.Instance.GetSnapshot();
-                double? ram = m.TotalMemoryMb > 0 && m.AvailableMemoryMb >= 0 && m.AvailableMemoryMb <= m.TotalMemoryMb
-                    ? (m.TotalMemoryMb - m.AvailableMemoryMb) / m.TotalMemoryMb * 100.0 : null;
+                double? ram = m.RamUsedPercent;
                 var p = System.Windows.Forms.SystemInformation.PowerStatus;
                 bool onBattery = p.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline;
                 bool low = onBattery && p.BatteryLifePercent > 0 && p.BatteryLifePercent < 0.2f;
@@ -246,7 +225,7 @@ namespace MotionDesk.Services
                         DateTime.UtcNow, ref _pressureSince, ref _calmSince);
                     after = Lower(tier, _drop);
                 }
-                if (before != after) EffectiveChanged?.Invoke(after);
+                if (before != after) CoreEventDispatch.Publish(EffectiveChanged, after, ex => System.Diagnostics.Debug.WriteLine(ex));
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             finally { Volatile.Write(ref _sampling, 0); }

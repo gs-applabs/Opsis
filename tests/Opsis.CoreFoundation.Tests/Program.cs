@@ -149,4 +149,27 @@ using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
     catch (IOException) { refused = true; }
     Check(refused && scope.IsClosed && trace.SequenceEqual(new[]{"mandatory"}), "failed optional compensation aborts startup");
 }
+var delivered = new List<int>();
+Action? listeners = () => delivered.Add(1);
+listeners += () => throw new IOException("listener failed");
+listeners += () => delivered.Add(3);
+CoreEventDispatch.Publish(listeners, _ => throw new IOException("report failed"));
+Check(delivered.SequenceEqual(new[]{1,3}), "settings listener failure cannot suppress remaining listeners");
+delivered.Clear();
+Action<int>? typed = x => delivered.Add(x);
+typed += _ => throw new IOException();
+typed += x => delivered.Add(x + 1);
+CoreEventDispatch.Publish(typed, 7, _ => {});
+Check(delivered.SequenceEqual(new[]{7,8}), "typed resource events deliver to all healthy listeners");
+CoreEventDispatch.Publish((Action?)null, _ => throw new Exception());
+Check(ResourceEvidence.RamUsed(25, 100) == 75 && ResourceEvidence.RamUsed(0, 0) == null &&
+    ResourceEvidence.RamUsed(101, 100) == null && ResourceEvidence.RamUsed(double.NaN, 100) == null, "shared RAM evidence rejects invalid samples");
+Check(ResourceEvidence.Evaluate(20,null,30,80,80,80,10) == ResourceEvidence.LoadState.Unknown,
+    "missing enabled GPU evidence cannot release resource hold");
+Check(ResourceEvidence.Evaluate(95,null,null,80,80,80,0) == ResourceEvidence.LoadState.Over,
+    "confirmed pressure wins over unknown measurements");
+Check(ResourceEvidence.Evaluate(20,null,30,80,0,80,10) == ResourceEvidence.LoadState.Calm,
+    "disabled GPU threshold needs no additional polling");
+Check(ResourceEvidence.Evaluate(75,null,30,80,0,80,10) == ResourceEvidence.LoadState.Over,
+    "resource recovery hysteresis preserved");
 Console.WriteLine($"Core foundation: {checks} checks passed.");

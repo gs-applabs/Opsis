@@ -12,5 +12,7 @@
     <Compile Include="../../src/Services/CoreReconcileBatch.cs" Link="CoreReconcileBatch.cs" />
     <Compile Include="../../src/Services/CoreStartupScope.cs" Link="CoreStartupScope.cs" />
     <Compile Include="../../src/Services/DependencyManifest.g.cs" Link="DependencyManifest.g.cs" />
+    <Compile Include="../../src/Services/CoreEventDispatch.cs" Link="CoreEventDispatch.cs" />
+    <Compile Include="../../src/Services/ResourceEvidence.cs" Link="ResourceEvidence.cs" />
   </ItemGroup>
 </Project>

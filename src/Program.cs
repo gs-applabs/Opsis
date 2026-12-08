@@ -437,6 +437,9 @@ namespace MotionDesk
             {
                 Services.PerformanceGovernor.EffectiveChanged -= performanceChanged;
                 context.ShutdownFromHost();
+                // The VM reports are written before exit; independently require the real cleanup to pass.
+                if ((nativeOnlyReport != null || widgetReport != null) && !context.ShutdownSucceeded)
+                    Environment.ExitCode = 1;
             }
         }
 

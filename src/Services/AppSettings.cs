@@ -270,8 +270,7 @@ namespace MotionDesk.Services
             lock (PeekLock) _peek = null;
             // A successful persistent write must not become a reported failure
             // merely because an optional runtime listener failed.
-            try { SettingsSaved?.Invoke(); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            CoreEventDispatch.Publish(SettingsSaved, ex => System.Diagnostics.Debug.WriteLine(ex));
         }
     }
 
