@@ -402,6 +402,39 @@ void Check(bool condition, string description)
 }
 try
 {
+    // Real settings store and existing subscribers, in the isolated test profile.
+    var originalPerf = AppSettings.Load().PerfFeatureTier;
+    int deliveredSettings = 0;
+    Action failSettings = () => throw new IOException("fixture settings listener");
+    Action observeSettings = () => deliveredSettings++;
+    AppSettings.SettingsSaved += failSettings;
+    AppSettings.SettingsSaved += observeSettings;
+    try
+    {
+        var config = AppSettings.Load();
+        config.PerfFeatureTier = new() { [PerfFeature.Wallpaper.ToString()] = HardwareTier.Low.ToString() };
+        config.Save();
+        Check(deliveredSettings == 1 && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == HardwareTier.Low,
+            "3750 settings save persists despite failing subscriber; healthy listener notified");
+        config = AppSettings.Load();
+        config.PerfFeatureTier[PerfFeature.Wallpaper.ToString()] = HardwareTier.High.ToString();
+        config.Save();
+        Check(deliveredSettings == 2 && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == HardwareTier.High,
+            "3750 performance override observes latest persisted settings without a second stale cache");
+        config = AppSettings.Load();
+        config.PerfFeatureTier[PerfFeature.Wallpaper.ToString()] = "999";
+        config.Save();
+        Check(deliveredSettings == 3 && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == null,
+            "3750 undefined hardware tier refused");
+    }
+    finally
+    {
+        AppSettings.SettingsSaved -= failSettings;
+        AppSettings.SettingsSaved -= observeSettings;
+        var restorePerf = AppSettings.Load();
+        restorePerf.PerfFeatureTier = originalPerf;
+        restorePerf.Save();
+    }
     var originalLanguage = AppSettings.Load().Language;
     try
     {

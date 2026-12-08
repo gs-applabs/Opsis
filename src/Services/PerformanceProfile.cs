@@ -44,9 +44,13 @@ namespace MotionDesk.Services
         // AppSettings.Peek is the sole read cache, invalidated after each durable Save.
         public static HardwareTier? FeatureOverride(PerfFeature feature)
         {
-            var map = AppSettings.Peek().PerfFeatureTier;
-            return map != null && map.TryGetValue(feature.ToString(), out var raw) &&
-                Enum.TryParse<HardwareTier>(raw, out var tier) && Enum.IsDefined(tier) ? tier : null;
+            try
+            {
+                var map = AppSettings.Peek().PerfFeatureTier;
+                return map != null && map.TryGetValue(feature.ToString(), out var raw) &&
+                    Enum.TryParse<HardwareTier>(raw, out var tier) && Enum.IsDefined(tier) ? tier : null;
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); return null; }
         }
 
         public static void SetFeatureOverride(PerfFeature feature, HardwareTier? tier)
