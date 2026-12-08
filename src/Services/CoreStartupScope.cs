@@ -145,6 +145,25 @@ internal sealed class CoreStartupScope : IDisposable
         catch (Exception ex) { try { _report("recovery hold", ex); } catch { } }
     }
 
+    // Stop existing owners in reverse dependency order; validate the entire
+    // group before invoking callbacks. A failed stop never skips independent cleanup.
+    internal sealed record StopStep(string Name, string[] Requires, Action Stop);
+    internal static bool StopOrdered(Action<string, Action> execute, params StopStep[] steps)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        foreach (var step in steps) ArgumentNullException.ThrowIfNull(step.Stop);
+        var order = ModuleDependencyGraph.Order(steps.Select(s => (s.Name, s.Requires)));
+        var map = steps.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
+        bool success = true;
+        foreach (var name in order.Reverse())
+        {
+            var step = map[name];
+            try { execute(step.Name, step.Stop); }
+            catch { success = false; }
+        }
+        return success;
+    }
+
     internal static bool TryCleanup(string name, Action action, Action<string, Exception> report)
     {
         try { action(); return true; }

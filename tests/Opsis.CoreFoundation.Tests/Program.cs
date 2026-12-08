@@ -94,6 +94,22 @@ using (var cancellation = new CancellationTokenSource())
     Check(refused && trace.Count == 0, "pre-cancelled startup executes nothing");
 }
 Check(!CoreStartupScope.TryCleanup("fault", () => throw new IOException(), (_, _) => throw new IOException()), "shutdown failure remains failure even if logger fails");
+var stopped3750 = new List<string>();
+bool orderedStop3750 = CoreStartupScope.StopOrdered((name, stop) => { stopped3750.Add(name); stop(); },
+    new("activity", [], () => {}),
+    new("dock", ["activity"], () => {}),
+    new("overlay", ["dock"], () => throw new IOException("injected owner failure")));
+Check(!orderedStop3750 && stopped3750.SequenceEqual(new[]{"overlay","dock","activity"}),
+    "3750 shutdown graph reverses dependencies and continues after owner failure");
+stopped3750.Clear();
+bool rejectedStop3750 = false;
+try
+{
+    CoreStartupScope.StopOrdered((name, stop) => { stopped3750.Add(name); stop(); },
+        new("a", ["b"], () => {}), new("b", ["a"], () => {}));
+}
+catch (InvalidDataException) { rejectedStop3750 = true; }
+Check(rejectedStop3750 && stopped3750.Count == 0, "3750 shutdown validates whole graph before cleanup");
 trace.Clear();
 using (var cancellation = new CancellationTokenSource())
 using (var scope = new CoreStartupScope(cancellation.Token, (_, _) => {}))

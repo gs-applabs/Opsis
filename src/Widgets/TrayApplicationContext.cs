@@ -1606,9 +1606,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             Application.ApplicationExit -= OnApplicationExit;
             AppSettings.SettingsSaved -= QueueOptionalRefresh;
-            BackdropContrast.Stop();
-            _dockRestorer?.Dispose();
+            var restorer = _dockRestorer;
             _dockRestorer = null;
+            CompleteCleanupSteps(BackdropContrast.Stop, () => restorer?.Dispose());
         }
 
         internal bool ShutdownSucceeded { get; private set; }
@@ -1624,6 +1624,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             if (System.Threading.Interlocked.Exchange(ref _exitStarted, 1) != 0) return;
             ExitRequested -= PerformExit;
             OpenPage = null;
+            // Revoke future session work before releasing its owners.
+            RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.None);
+            _pendingSessionReconcile = SessionBackgroundService.None;
             // Keep UI-affine cleanup on its owning thread; do not move WinForms plugin Stop to Task.Run.
             bool earlyCleanCandidate = _startupCompleted && _startupHealthyTimer != null;
             bool shutdownFailed = false;
@@ -1674,20 +1677,30 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("hot corners", () => _hotCorners.Dispose());
             Step("taskbar watcher", StopTaskbarWatcher);
             Step("containers and hotkeys", StopNativeContainers);
-            Step("music", StudioMusic.Stop);
-            Step("wallpaper host", WallpaperHostEngine.StopForExit);
-            Step("activity monitor", AppActivity.Stop);
-            Step("performance governor", PerformanceGovernor.Stop);
-            Step("Discord presence", () => MotionDesk.Services.DiscordPresence.Instance.Stop());
-            Step("desktop toolbar", DesktopToolbar.Stop);
-            Step("replacement taskbar", ReplacementTaskbar.Stop);
-            Step("virtual workspaces", VirtualWorkspaces.Stop);
-            Step("auto tile", AutoTileService.Stop);
-            Step("desk strip", DeskStripHostEngine.CloseForExitIfCreated);
-            Step("control pipe", () => _controlPipe?.Dispose());
-            Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
+            // Existing owners only. Dependencies are the same relationships used
+            // during startup: overlay yields to dock; consumers precede monitors.
+            if (!CoreStartupScope.StopOrdered(Step,
+                new("music", ["activity monitor", "performance governor"], StudioMusic.Stop),
+                new("wallpaper host", ["activity monitor", "performance governor"], WallpaperHostEngine.StopForExit),
+                new("activity monitor", [], AppActivity.Stop),
+                new("performance governor", [], PerformanceGovernor.Stop),
+                new("Discord presence", [], () => MotionDesk.Services.DiscordPresence.Instance.Stop()),
+                new("desktop toolbar", ["activity monitor"], DesktopToolbar.Stop),
+                new("replacement taskbar", ["desk strip", "activity monitor"], ReplacementTaskbar.Stop),
+                new("virtual workspaces", ["wallpaper host"], VirtualWorkspaces.Stop),
+                new("auto tile", ["activity monitor"], AutoTileService.Stop),
+                new("desk strip", ["activity monitor"], DeskStripHostEngine.CloseForExitIfCreated),
+                new("control pipe", [], () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); }),
+                new("desktop icons restore", ["wallpaper host"], () => DesktopIconVisibilityEngine.Instance.Stop())))
+                shutdownFailed = true;
             Step("plugins", () => PluginHost.Instance.StopAll());
-            Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
+            Step("tray icon", () =>
+            {
+                var menu = _trayIcon.ContextMenuStrip;
+                var icon = _ownedTrayIcon;
+                _ownedTrayIcon = null;
+                CompleteCleanupSteps(() => _trayIcon.Visible = false, () => menu?.Dispose(), _trayIcon.Dispose, () => icon?.Dispose());
+            });
             Step("application exit", Application.Exit);
             if (shutdownFailed) WindowsUpdateGuard.HoldForRecovery();
             else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
