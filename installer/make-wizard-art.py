@@ -1,13 +1,13 @@
 """Generate OPSIS product and installer artwork from the original Spectrum sphere."""
 
 from pathlib import Path
+import subprocess
 
 from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WIZARD = ROOT / "installer" / "wizard"
-SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
 def place_sphere(canvas, sphere, size):
@@ -28,14 +28,11 @@ def panel(width, height, sphere):
 
 
 def main():
-    with Image.open(ROOT / "tools" / "intro" / "icons" / "spectrum-blue.png") as original:
+    # The canonical generator is the sole owner of the ICO and alpha artwork.
+    # This optional wizard-only authoring script cannot overwrite the ICO.
+    subprocess.run(["node", "tools/branding/build-spectrum-icons.cjs", "--check"], cwd=ROOT, check=True)
+    with Image.open(ROOT / "tools" / "intro" / "icons" / "spectrum-glass-transparent.png") as original:
         sphere = original.convert("RGBA")
-    frames = [sphere.resize((size, size), Image.Resampling.LANCZOS) for size in SIZES]
-    frames[-1].save(
-        ROOT / "assets" / "Opsis.ico",
-        sizes=[(size, size) for size in SIZES],
-        append_images=frames[:-1],
-    )
     WIZARD.mkdir(exist_ok=True)
     for dpi in (100, 125, 150, 200):
         scale = dpi / 100

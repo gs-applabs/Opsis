@@ -102,7 +102,8 @@ internal sealed class StartupSplash : Form
             g.DrawString("OPSIS",heading,main,252,67);
             g.DrawString("Desktop Customization",subtitle,main,254,111);
             g.DrawString(AppVersion.Label,detail,muted,254,139);
-            g.DrawString(StageText(CurrentStage),detail,main,254,182);
+            using var fit = new StringFormat { FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter };
+            g.DrawString(StageText(CurrentStage),detail,main,new RectangleF(254,182,274,24),fit);
             using var track=new SolidBrush(contrast?SystemColors.GrayText:UiTheme.Border);
             for(int i=0;i<5;i++)
             {

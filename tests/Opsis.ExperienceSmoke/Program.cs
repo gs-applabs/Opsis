@@ -1,6 +1,65 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+// Capture the actual existing runtime splash view in an isolated profile.
+// This checks paint, monotone lifecycle progress and disposal; fixed client
+// dimensions exercise layout scale, not a physical monitor DPI change.
+if (args.Length == 2 && args[0] == "--splash-preview")
+{
+    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+        Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+        throw new InvalidOperationException("Splash capture requires a disposable hosted VM.");
+    string output = Path.GetFullPath(args[1]);
+    Directory.CreateDirectory(output);
+    string profile = Path.Combine(Path.GetTempPath(), "opsis-splash-preview-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(profile);
+    Environment.SetEnvironmentVariable("OPSIS_APPDATA", profile);
+    Exception? failure = null;
+    var ui = new Thread(() =>
+    {
+        try
+        {
+            System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
+            System.Windows.Forms.Application.EnableVisualStyles();
+            foreach (string mode in new[]{"Dark","Light"})
+            {
+                MotionDesk.UI.ThemeManager.SetMode(mode);
+                foreach(int percent in new[]{100,150,200})
+                {
+                    var view=MotionDesk.UI.StartupSplash.TryShow()
+                        ?? throw new InvalidOperationException("Runtime splash did not show.");
+                    using (view)
+                    {
+                        view.ClientSize = new System.Drawing.Size(560*percent/100,300*percent/100);
+                        if (!view.Visible || view.ShowInTaskbar) throw new InvalidOperationException("Invalid splash visibility.");
+                        view.Advance(MotionDesk.UI.StartupSplash.Stage.Compatibility);
+                        view.Advance(MotionDesk.UI.StartupSplash.Stage.Workspace);
+                        view.Advance(MotionDesk.UI.StartupSplash.Stage.Plugins);
+                        if (view.CurrentStage != MotionDesk.UI.StartupSplash.Stage.Workspace)
+                            throw new InvalidOperationException("Splash stage regressed.");
+                        using var bitmap = new System.Drawing.Bitmap(view.ClientSize.Width,view.ClientSize.Height);
+                        view.DrawToBitmap(bitmap,new System.Drawing.Rectangle(System.Drawing.Point.Empty,bitmap.Size));
+                        var centre = bitmap.GetPixel(128*percent/100,146*percent/100);
+                        var edge = bitmap.GetPixel(20*percent/100,20*percent/100);
+                        if (centre.ToArgb() == edge.ToArgb()) throw new InvalidOperationException("Splash logo not painted.");
+                        bitmap.Save(Path.Combine(output,$"splash-{mode}-{percent}.png"),System.Drawing.Imaging.ImageFormat.Png);
+                        view.Advance(MotionDesk.UI.StartupSplash.Stage.Ready);
+                    }
+                    if (!view.IsDisposed) throw new InvalidOperationException("Splash was not disposed.");
+                    Console.WriteLine($"PASS actual splash view {mode} at {percent}% layout scale");
+                }
+            }
+        }
+        catch(Exception ex) { failure=ex; }
+    });
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    if (!ui.Join(TimeSpan.FromSeconds(60))) throw new TimeoutException("Splash capture did not complete.");
+    if (failure != null) throw new InvalidOperationException("Splash capture failed.", failure);
+    Directory.Delete(profile,true);
+    return;
+}
+
 // Installer upgrade matrix: every value saved before an upgrade must still be in
 // the file the new release wrote, and must survive another load/save of it.
 if (args.Length == 3 && args[0] == "--verify-upgraded-settings")
