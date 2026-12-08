@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC installer Windows VM E2E
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/3600-container-recovery-gate, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, codex/3600-installer-integrity]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','codex/3600-installer-integrity')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
@@ -61,6 +61,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3600.exe')
           if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3600 RC installer' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer[0].FullName
+          if ($signature.Status -ne 'NotSigned') { throw "Expected an unsigned installer: $($signature.Status)" }
+          $candidateHash = (Get-FileHash -LiteralPath $installer[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "OPSIS_RC_INSTALLER_SHA256=$candidateHash" >> $env:GITHUB_ENV
           "OPSIS_RC_INSTALLER=$($installer[0].FullName)" >> $env:GITHUB_ENV
           Get-FileHash $installer[0].FullName -Algorithm SHA256 |
             Format-List | Out-File Output/rc-installer-sha256.txt
@@ -431,6 +435,7 @@ jobs:
         run: |
           $exe = Get-Item $env:OPSIS_RC_INSTALLER
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:OPSIS_RC_INSTALLER_SHA256) { throw "Installer bytes changed after compilation" }
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii ($exe.FullName + '.sha256')
           [pscustomobject]@{ version='3.0.0.3600'; channel='RC3600'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
             ConvertTo-Json | Set-Content Output/rc-installer-build.json
