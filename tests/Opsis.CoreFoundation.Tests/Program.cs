@@ -58,4 +58,40 @@ var group = new CoreReconcileBatch(2);
 group.Apply(3, "group", () => throw new IOException("fixture"), _ => throw new Exception("logger failed"));
 group.Apply(2, "next", () => called++, _ => {});
 Check(called == 3 && group.FailedMask == 3 && group.Failures.Count == 1, "group retry and diagnostics isolation");
+Check(DependencyManifest.DesktopRuntimeMajor == 11 && DependencyManifest.DesktopRuntimeArchitecture == "x64", "manifest runtime identity");
+Check(!DependencyAdmission.IsRegisteredVersion(" 1.2.3.4") && !DependencyAdmission.IsRegisteredVersion("1.2.3.2147483648"), "registration whitespace and overflow refused");
+var trace = new List<string>();
+using (var scope = new CoreStartupScope(CancellationToken.None, (name, ex) => trace.Add("error:" + name)))
+{
+    scope.Start("first", () => trace.Add("start:first"), () => trace.Add("undo:first"));
+    try { scope.Start("second", () => throw new IOException("partial start"), () => trace.Add("undo:second")); }
+    catch (IOException) { }
+}
+Check(trace.SequenceEqual(new[]{"start:first","undo:second","undo:first"}), "partial startup failure rolls back in reverse order exactly once");
+trace.Clear();
+using (var cancellation = new CancellationTokenSource())
+using (var scope = new CoreStartupScope(cancellation.Token, (name, ex) => trace.Add("error:" + name)))
+{
+    scope.Start("first", () => {}, () => trace.Add("undo:first"));
+    try { scope.Start("second", cancellation.Cancel, () => { trace.Add("undo:second"); throw new IOException("cleanup"); }); }
+    catch (OperationCanceledException) { trace.Add("cancelled"); }
+}
+Check(trace.SequenceEqual(new[]{"undo:second","error:second","undo:first","cancelled"}), "cancellation rolls back despite independent cleanup failure");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.Start("transferred", () => {}, () => trace.Add("unexpected"));
+    scope.Commit();
+}
+Check(trace.Count == 0, "committed startup transfers ownership without duplicate stop");
+using (var cancellation = new CancellationTokenSource())
+{
+    cancellation.Cancel();
+    using var scope = new CoreStartupScope(cancellation.Token, (_, _) => {});
+    bool refused = false;
+    try { scope.Start("not started", () => trace.Add("unexpected"), () => trace.Add("unexpected")); }
+    catch (OperationCanceledException) { refused = true; }
+    Check(refused && trace.Count == 0, "pre-cancelled startup executes nothing");
+}
+Check(!CoreStartupScope.TryCleanup("fault", () => throw new IOException(), (_, _) => throw new IOException()), "shutdown failure remains failure even if logger fails");
 Console.WriteLine($"Core foundation: {checks} checks passed.");

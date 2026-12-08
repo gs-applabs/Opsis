@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Verify installer and runtime dependency manifest projections
+        run: |
+          python tools/generate-dependency-manifest.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run pure core policies (no UI or renderer)
         run: |
           dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release

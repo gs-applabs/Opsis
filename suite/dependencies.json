@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "external": [
+    {
+      "id": "dotnet-desktop",
+      "kind": "required-runtime",
+      "major": 11,
+      "architecture": "x64",
+      "download": "https://aka.ms/dotnet/11.0/windowsdesktop-runtime-win-x64.exe"
+    },
+    {
+      "id": "webview2",
+      "kind": "optional-runtime",
+      "capability": "web-content",
+      "winget": "Microsoft.EdgeWebView2Runtime",
+      "download": "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+      "registryGuid": "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    },
+    {
+      "id": "ffmpeg",
+      "kind": "optional-runtime",
+      "capability": "video-conversion",
+      "winget": "Gyan.FFmpeg"
+    }
+  ],
+  "bundled": [
+    {
+      "file": "Opsis.UI.dll",
+      "kind": "required-bundled",
+      "pinSource": "Opsis.csproj:OpsisCertifiedUiSha256"
+    },
+    {
+      "file": "OpsisNewsCrawler.Plugin.Abstractions.dll",
+      "kind": "required-bundled",
+      "pinSource": "lib/contract.sha256"
+    }
+  ],
+  "buildOnly": [
+    ".NET 11 SDK",
+    "Windows SDK (native builds)",
+    "Inno Setup (installer)",
+    "Python (CI audit)"
+  ],
+  "note": "No new trust roots. Required-bundled denotes host build dependencies, not every feature's startup behavior."
+}

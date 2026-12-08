@@ -4,7 +4,7 @@
 name: Opsis RC plugin compatibility
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, develop/3.6.0.3750]
   workflow_dispatch:
     inputs:
       crawler_ref:
@@ -57,7 +57,7 @@ jobs:
             10.0.x
             11.0.x
       - name: Record actual host and provider source identities
-        shell: pwsh
+        shell: powershell
         run: |
           New-Item -ItemType Directory -Force compat-results | Out-Null
           $refs = [ordered]@{
@@ -70,12 +70,12 @@ jobs:
           $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
           $refs | ConvertTo-Json
       - name: Check source and test-suite consistency
-        shell: pwsh
+        shell: powershell
         run: |
           node --test
           if ($LASTEXITCODE -ne 0) { throw 'Node integration checks failed' }
       - name: Verify tracked UI copies in both plugins and check canonical contract
-        shell: pwsh
+        shell: powershell
         run: |
           $uiHash = (Get-FileHash -LiteralPath lib/Opsis.UI.dll -Algorithm SHA256).Hash
           foreach ($file in @('_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll')) {
@@ -90,14 +90,16 @@ jobs:
             }
           }
       - name: Build Opsis, both plugins, and run their tests
-        shell: pwsh
+        shell: powershell
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
           if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
-          if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Incorrect host build' }
+          $expectedHost = '3.0.0.3600'
+          if ($env:GITHUB_REF_NAME -eq 'develop/3.6.0.3750') { $expectedHost = '3.6.0.3750' }
+          if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne $expectedHost) { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-plugin" --logger "trx;LogFileName=crawler-plugin.trx"
@@ -111,7 +113,7 @@ jobs:
           dotnet publish _compat/chronikologio/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -o plugin-chronikologio -m:1 --nologo
           if ($LASTEXITCODE -ne 0) { throw 'Chronikologio plugin publish failed' }
       - name: Validate ΧΡΟΝΙΚΟΛΟΓΙΟ 2.0 WPF source and actual smoke
-        shell: pwsh
+        shell: powershell
         working-directory: _compat/chronikologio
         run: |
           dotnet build src/Chronikologio.Wpf/Chronikologio.Wpf.csproj -c Release -m:1 --nologo
@@ -120,14 +122,14 @@ jobs:
           dotnet run --no-build --project src/Chronikologio.Wpf -c Release -- --smoke (Resolve-Path data).Path
           if ($LASTEXITCODE -ne 0) { throw 'WPF smoke failed' }
       - name: Verify plugin 1.0.0.0 and host ABI identities
-        shell: pwsh
+        shell: powershell
         run: |
           # The PowerShell script throws on any incompatible identity. No native command
           # runs inside it: LASTEXITCODE can be null or stale even on success.
           $ErrorActionPreference = 'Stop'
           & ./tools/check-plugin-dll-versions.ps1 -CrawlerDir plugin-crawler -ChronikologioDir plugin-chronikologio -HostDir publish
       - name: Verify exact shared assembly identities and bytes before loading
-        shell: pwsh
+        shell: powershell
         run: |
           $groups = @(
             @{ host='publish/Opsis.UI.dll'; copies=@('_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll') },
@@ -151,7 +153,7 @@ jobs:
           $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
           if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
       - name: Load both plugins inside Opsis and verify calendar + feeds
-        shell: pwsh
+        shell: powershell
         run: |
           $ap = Join-Path $env:RUNNER_TEMP 'opsis-compat-appdata'
           $env:OPSIS_APPDATA = $ap
@@ -178,7 +180,7 @@ jobs:
             if (Select-String $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) { throw 'Plugin log contains a host compatibility error' }
           } else { throw 'No plugin trust/load log was produced' }
       - name: Verify the single shared UI DLL actually loaded by host and plugins
-        shell: pwsh
+        shell: powershell
         run: |
           $evidencePath = 'compat-results/loaded-ui.json'
           if (!(Test-Path -LiteralPath $evidencePath)) { throw 'Missing runtime shared UI evidence' }
@@ -239,7 +241,7 @@ jobs:
         with:
           node-version: '22'
       - name: Assert Media Suite is catalogued as a separate application
-        shell: pwsh
+        shell: powershell
         run: |
           $apps = Get-Content suite/apps.json -Raw | ConvertFrom-Json
           $media = $apps.apps | Where-Object id -eq mediasuite
@@ -248,7 +250,7 @@ jobs:
           $chronikologio = $apps.apps | Where-Object id -eq chronikologio
           if (-not $chronikologio -or $chronikologio.repo -ne 'san-shmera') { throw 'Chronikologio is absent from the family catalogue' }
       - name: Install required FFmpeg and Media Suite test dependencies
-        shell: pwsh
+        shell: powershell
         working-directory: _compat/media-suite
         run: |
           choco install ffmpeg -y --no-progress
@@ -256,7 +258,7 @@ jobs:
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
       - name: Build the native DSP adapter the Media Suite integration tests require (same step as its own CI)
-        shell: pwsh
+        shell: powershell
         working-directory: _compat/media-suite
         run: |
           cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
@@ -265,7 +267,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'native DSP build failed' }
           if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
       - name: Execute Media Suite security, unit and renderer tests
-        shell: pwsh
+        shell: powershell
         working-directory: _compat/media-suite
         run: |
           npm test

@@ -57,28 +57,28 @@ namespace MotionDesk.Services
         {
             new DependencyInfo
             {
-                Id = "webview2",
+                Id = DependencyManifest.WebView2Id,
                 Name = "Microsoft Edge WebView2 Runtime",
                 DescriptionKey = "Dependency.WebView2Desc",
                 IsInstalled = IsWebView2Installed,
-                WingetId = "Microsoft.EdgeWebView2Runtime",
-                Capability = "web-content"
+                WingetId = DependencyManifest.WebView2Winget,
+                Capability = DependencyManifest.WebView2Capability
             },
             new DependencyInfo
             {
-                Id = "ffmpeg",
+                Id = DependencyManifest.FfmpegId,
                 Name = "FFmpeg",
                 DescriptionKey = "Dependency.FfmpegDesc",
                 IsInstalled = () => WmvConversionService.IsFfmpegAvailable,
-                WingetId = "Gyan.FFmpeg",
-                Capability = "video-conversion"
+                WingetId = DependencyManifest.FfmpegWinget,
+                Capability = DependencyManifest.FfmpegCapability
             }
         };
 
         // Registration alone is not certification; reject stale keys without a valid version.
         public static bool IsWebView2Installed()
         {
-            const string keyPath = @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            const string keyPath = @"SOFTWARE\Microsoft\EdgeUpdate\Clients\" + DependencyManifest.WebView2Guid;
             foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
             foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
             {

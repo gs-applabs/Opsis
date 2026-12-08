@@ -1572,8 +1572,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 HangTrace.Mark("shutdown begin: " + name);
                 System.Diagnostics.Trace.WriteLine("Opsis shutdown begin: " + name);
                 try { RotatingLogger.Write("Shutdown begin: " + name); } catch { }
-                try { action(); }
-                catch (Exception ex) { shutdownFailed = true; try { RotatingLogger.Write("Shutdown error: " + name + ": " + ex.Message); } catch { } }
+                try
+                {
+                    if (!CoreStartupScope.TryCleanup(name, action,
+                        (step, ex) => RotatingLogger.Write("Shutdown error: " + step + ": " + ex.Message)))
+                        shutdownFailed = true;
+                }
                 finally { HangTrace.Mark("shutdown end: " + name); try { RotatingLogger.Write("Shutdown end: " + name); } catch { } }
             }
             Step("startup timer", () => { _startupHealthyTimer?.Stop(); _startupHealthyTimer?.Dispose(); _startupHealthyTimer = null; });

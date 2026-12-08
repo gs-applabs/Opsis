@@ -171,9 +171,12 @@ hindi.DepsNotSigned=डाउनलोड की गई फ़ाइल Microsof
 
 [Code]
 const
+  // BEGIN GENERATED DEPENDENCIES
   DotNetUrl = 'https://aka.ms/dotnet/11.0/windowsdesktop-runtime-win-x64.exe';
+  DesktopRuntimeMajor = '11';
   WebView2Url = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
   WebView2Guid = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  // END GENERATED DEPENDENCIES
 
 var
   DepsPage: TInputOptionWizardPage;
@@ -188,7 +191,7 @@ var
   FindRec: TFindRec;
 begin
   Result := False;
-  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\11.*'), FindRec) then
+  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\') + DesktopRuntimeMajor + '.*', FindRec) then
   begin
     repeat
       if FileExists(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\') + FindRec.Name + '\System.Windows.Forms.dll') then
@@ -201,15 +204,52 @@ begin
   end;
 end;
 
+// Match DependencyAdmission.IsRegisteredVersion. Check each registration independently.
+function ValidWebViewVersion(Version: String): Boolean;
+var
+  I, J, P, N: Integer;
+  Part: String;
+  Positive: Boolean;
+begin
+  Result := False;
+  Positive := False;
+  if (Length(Version) = 0) or (Length(Version) > 43) then Exit;
+  for I := 1 to 4 do
+  begin
+    P := Pos('.', Version);
+    if I < 4 then
+    begin
+      if P = 0 then Exit;
+      Part := Copy(Version, 1, P - 1);
+      Delete(Version, 1, P);
+    end
+    else
+    begin
+      if P <> 0 then Exit;
+      Part := Version;
+    end;
+    if Length(Part) = 0 then Exit;
+    for J := 1 to Length(Part) do
+      if (Part[J] < '0') or (Part[J] > '9') then Exit;
+    N := StrToIntDef(Part, -1);
+    if N < 0 then Exit;
+    if N > 0 then Positive := True;
+  end;
+  Result := Positive;
+end;
+
 function WebView2Present(): Boolean;
 var
   Version: String;
 begin
+  Result := True;
+  if RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) then
+    if ValidWebViewVersion(Version) then Exit;
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) then
+    if ValidWebViewVersion(Version) then Exit;
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) then
+    if ValidWebViewVersion(Version) then Exit;
   Result := False;
-  if RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) or
-     RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) or
-     RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\' + WebView2Guid, 'pv', Version) then
-    Result := (Version <> '') and (Version <> '0.0.0.0');
 end;
 
 procedure DepsInit(AfterPageID: Integer);

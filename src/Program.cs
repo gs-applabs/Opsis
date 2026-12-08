@@ -357,9 +357,16 @@ namespace MotionDesk
                 startupSettings.ContainersOnlyStartup || Array.Exists(args, a => a.Equals("--containers-only", StringComparison.OrdinalIgnoreCase)),
                 startupSettings.UseNativeContainers, Services.SafeModeService.IsSafeMode, explicitPage);
             Services.RuntimeSessionPolicy.SetAllowed(Services.RuntimeSessionPolicy.StartupMask(startupSettings.ReducedStartup || containersOnly));
+            using var startupCancellation = new System.Threading.CancellationTokenSource();
+            using var startup = new Services.CoreStartupScope(startupCancellation.Token,
+                (name, ex) => Services.RotatingLogger.Write("Startup rollback " + name + ": " + ex.Message));
+            EventHandler cancelStartup = (_, _) => startupCancellation.Cancel();
+            startup.Start("startup cancellation hook",
+                () => Application.ApplicationExit += cancelStartup,
+                () => Application.ApplicationExit -= cancelStartup);
             if (!containersOnly)
             {
-                Services.PerformanceGovernor.Start();
+                startup.Start("performance governor", Services.PerformanceGovernor.Start, Services.PerformanceGovernor.Stop);
                 Services.PluginUiStyle.Publish();
             }
             Services.PerformanceGovernor.EffectiveChanged += t =>
@@ -413,7 +420,11 @@ namespace MotionDesk
                 { Environment.ExitCode = 2; return; }
                 widgetReport = args[widgetReportArg + 1];
             }
+            startupCancellation.Token.ThrowIfCancellationRequested();
             var context = new TrayApplicationContext(desktopAction, containersOnly);
+            // TrayApplicationContext remains the runtime owner of normal shutdown.
+            Application.ApplicationExit -= cancelStartup;
+            startup.Commit();
             if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
             if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
             Application.Run(context);
