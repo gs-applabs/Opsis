@@ -69,6 +69,21 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
     public string Name => _manifest.Name;
     public string Version => _manifest.Version;
     public event Action<string>? NavigationRequested { add { } remove { } }
+    // Internal pipe protocol, independent of the public plugin ABI and manifest schema.
+    internal const byte ProtocolVersion = 1;
+    private const byte ProtocolHello = 8;
+    private string? _diagnosticSession;
+    internal string? DiagnosticSessionId => Volatile.Read(ref _diagnosticSession);
+
+    private static void Record(string? session, string stage, Exception? error = null)
+    {
+        if (session == null) return;
+        RotatingLogger.WritePlugin("SDK2 session=" + session + " stage=" + stage +
+            (error == null ? "" : " error=" + error.GetType().Name));
+    }
+    private void Record(string stage, Exception? error = null) =>
+        Record(DiagnosticSessionId, stage, error);
+
     private int _workerPid;
     internal int WorkerPid => Volatile.Read(ref _workerPid);
     internal IsolatedPluginWorker(string folder, PluginCapabilityManifest.WorkerDeclaration manifest, string hash, string? exe=null)
@@ -87,16 +102,36 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
         var b=new byte[1]; await stream.ReadExactlyAsync(b,token).ConfigureAwait(false); return b[0];
     }
 
+    internal static async Task NegotiateHostProtocolAsync(Stream stream, CancellationToken token)
+    {
+        await Send(stream, ProtocolHello, token).ConfigureAwait(false);
+        await Send(stream, ProtocolVersion, token).ConfigureAwait(false);
+        if (await Receive(stream, token).ConfigureAwait(false) != ProtocolVersion)
+            throw new InvalidDataException("Incompatible SDK2 worker protocol.");
+    }
+
+    internal static async Task NegotiateChildProtocolAsync(Stream stream, CancellationToken token)
+    {
+        if (await Receive(stream, token).ConfigureAwait(false) != ProtocolHello ||
+            await Receive(stream, token).ConfigureAwait(false) != ProtocolVersion)
+            throw new InvalidDataException("Incompatible SDK2 host protocol.");
+        await Send(stream, ProtocolVersion, token).ConfigureAwait(false);
+    }
+
     public void Start()
     {
         _gate.Wait();
         try
         {
             if (_process != null) throw new InvalidOperationException("Worker already exists.");
-            if (!string.Equals(PluginTrust.HashFolder(_folder),_hash,StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Approved worker package changed.");
+            Volatile.Write(ref _diagnosticSession,
+                Environment.GetEnvironmentVariable("OPSIS_SDK2_DIAGNOSTICS") == "1"
+                    ? Guid.NewGuid().ToString("N") : null);
+            Record("starting");
             try
             {
+                if (!string.Equals(PluginTrust.HashFolder(_folder),_hash,StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Approved worker package changed.");
                 string pipeName="Opsis.SDK2."+Guid.NewGuid().ToString("N");
                 _pipe=new NamedPipeServerStream(pipeName,PipeDirection.InOut,1,PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
@@ -120,6 +155,8 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                 _pipe.WaitForConnectionAsync(deadline.Token).GetAwaiter().GetResult();
                 if (!GetNamedPipeClientProcessId(_pipe.SafePipeHandle,out uint pid) || pid!=(uint)_process.Id)
                     throw new IOException("Unexpected worker pipe client.");
+                NegotiateHostProtocolAsync(_pipe, deadline.Token).GetAwaiter().GetResult();
+                Record("protocol-agreed");
                 Exchange(1,deadline.Token); // only now can the worker load plugin code
                 var child = _process;
                 int childPid = child.Id;
@@ -133,8 +170,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                 if (child.HasExited) throw new IOException("Worker exited during activation.");
                 Interlocked.Increment(ref _generation);
                 Volatile.Write(ref _acceptCommands,1);
+                Record("ready");
             }
-            catch { Release(); throw; }
+            catch (Exception ex) { Record(ex is OperationCanceledException ? "startup-timeout" : "startup-failed", ex); Release(); throw; }
         }
         finally { _gate.Release(); }
     }
@@ -142,7 +180,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
     private async Task CleanupExitedAsync(Process child)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
-        try { if (ReferenceEquals(_process,child)) Release(); }
+        try { if (ReferenceEquals(_process,child)) { Record("worker-exited"); Release(); } }
         catch (Exception ex) { RotatingLogger.Write("SDK2 exit cleanup: "+ex.GetType().Name); }
         finally { _gate.Release(); }
     }
@@ -229,6 +267,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                 return Task.FromException(new InvalidOperationException("Worker command queue is full."));
             _pendingCommands++;
             var previous=_commandTail;
+            var session=DiagnosticSessionId;
             long submitted=Stopwatch.GetTimestamp();
             var next=Task.Run(async () =>
             {
@@ -256,12 +295,18 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
                         }
                         catch (OperationCanceledException ex)
                         {
+                            Record(session, "command-response-timeout", ex);
                             Release();
                             throw new TimeoutException("Worker command response timed out.",ex);
                         }
-                        catch { Release(); throw; }
+                        catch (Exception ex) { Record(session, "command-failed", ex); Release(); throw; }
                     }
                     finally { _gate.Release(); }
+                }
+                catch (Exception ex)
+                {
+                    if (ex is TimeoutException) Record(session, "command-timeout", ex);
+                    throw;
                 }
                 finally { lock (_queueGate) _pendingCommands--; }
             });
@@ -284,7 +329,9 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
         try
         {
             if (_process==null) return;
-            try { if (!_process.HasExited) { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(2,deadline.Token); } }
+            Record("stop-requested");
+            try { if (!_process.HasExited) { using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)); Exchange(2,deadline.Token); Record("stopped"); } }
+            catch (Exception ex) { Record(ex is OperationCanceledException ? "stop-timeout" : "stop-failed", ex); throw; }
             finally { Release(); }
         }
         finally { _gate.Release(); }
@@ -304,6 +351,8 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
             catch(System.ComponentModel.Win32Exception) { }
             finally { process.Dispose(); }
         }
+        Record("released");
+        Volatile.Write(ref _diagnosticSession, null);
     }
     public void Dispose()=>Stop();
     public void Pause()=>_ = ObserveCommand(3);
@@ -334,6 +383,7 @@ internal sealed class IsolatedPluginWorker : IOpsisNewsCrawlerPlugin, IPluginPro
             using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(8)))
             {
                 pipe.ConnectAsync(timeout.Token).GetAwaiter().GetResult();
+                NegotiateChildProtocolAsync(pipe, timeout.Token).GetAwaiter().GetResult();
                 if(Receive(pipe,timeout.Token).GetAwaiter().GetResult()!=1) return 2;
             }
             // No plugin code runs before the parent confirms job attachment.

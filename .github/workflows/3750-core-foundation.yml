@@ -1,7 +1,7 @@
 name: OPSIS 3750 core foundation (development only)
 on:
   push:
-    branches: [develop/3.6.0.3750]
+    branches: [develop/3.6.0.3750, codex/3750-09-sdk2-diagnostics]
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +42,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($version -ne '3.6.0.3750') { throw "Wrong host version: $version" }
+      - name: Exercise actual SDK2 worker protocol and lifecycle
+        run: |
+          dotnet build tests/Opsis.WorkerFixture/Opsis.WorkerFixture.csproj -c Release -o worker-fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'OpsisSDK2-3750'
+          New-Item -ItemType Directory -Force $env:OPSIS_APPDATA | Out-Null
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          dotnet run --project tests/Opsis.PluginWorkerSmoke/Opsis.PluginWorkerSmoke.csproj -c Release -- publish/Opsis.exe worker-fixture/Opsis.WorkerFixturePlugin.dll evidence/sdk2-worker-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r = Get-Content evidence/sdk2-worker-report.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.results.Count -ne 11 -or @($r.results | Where-Object { !$_.passed }).Count -ne 0) { throw 'SDK2 worker evidence incomplete' }
       - name: Inventory dependencies and verify existing binary pins
         run: |
           python tools/audit-3750-dependencies.py --publish publish --output evidence/dependencies.json
@@ -85,4 +96,5 @@ jobs:
             evidence/dependencies.json
             evidence/installer-compile-sha256.json
             evidence/lifecycle/**
+            evidence/sdk2-worker-report.json
           if-no-files-found: warn

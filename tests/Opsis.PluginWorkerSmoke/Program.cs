@@ -22,6 +22,39 @@ var results=new List<object>();
 object? admissionIdle=null; // outside the 11 workflow-counted worker scenarios; any failure fails the run
 try
 {
+    // MemoryStream fixtures exercise the production negotiation code; the real
+    // worker scenarios below additionally exercise both ends over named pipes.
+    using (var host = new MemoryStream(new byte[] {0,0,IsolatedPluginWorker.ProtocolVersion}))
+    {
+        await IsolatedPluginWorker.NegotiateHostProtocolAsync(host, CancellationToken.None);
+        if (!host.ToArray().SequenceEqual(new byte[] {8,IsolatedPluginWorker.ProtocolVersion,IsolatedPluginWorker.ProtocolVersion}))
+            throw new Exception("Unexpected SDK2 host negotiation frame.");
+    }
+    using (var child = new MemoryStream(new byte[] {8,IsolatedPluginWorker.ProtocolVersion,0}))
+    {
+        await IsolatedPluginWorker.NegotiateChildProtocolAsync(child, CancellationToken.None);
+        if (child.ToArray()[2] != IsolatedPluginWorker.ProtocolVersion)
+            throw new Exception("Missing SDK2 child version acknowledgement.");
+    }
+    foreach (byte response in new byte[] {0, 2, 255})
+    {
+        using var badHost = new MemoryStream(new byte[] {0,0,response});
+        bool denied = false;
+        try { await IsolatedPluginWorker.NegotiateHostProtocolAsync(badHost, CancellationToken.None); }
+        catch (InvalidDataException) { denied = true; }
+        if (!denied) throw new Exception("Host accepted mismatched SDK2 worker protocol.");
+    }
+    foreach (var frame in new byte[][] {new byte[] {1,1,0}, new byte[] {8,2,0}, new byte[] {8,255,0}})
+    {
+        using var badChild = new MemoryStream(frame);
+        bool denied = false;
+        try { await IsolatedPluginWorker.NegotiateChildProtocolAsync(badChild, CancellationToken.None); }
+        catch (InvalidDataException) { denied = true; }
+        if (!denied || badChild.ToArray()[2] != 0)
+            throw new Exception("Child acknowledged incompatible SDK2 host protocol.");
+    }
+    Environment.SetEnvironmentVariable("OPSIS_SDK2_DIAGNOSTICS", "1");
+    var sessionIds = new HashSet<string>();
     foreach(string mode in new[]{"normal","crash","hang"})
     {
         string folder=Path.Combine(root,mode); Directory.CreateDirectory(folder);
@@ -32,6 +65,8 @@ try
         var declaration=PluginCapabilityManifest.ReadWorker(folder)!;
         using var worker=new IsolatedPluginWorker(folder,declaration,PluginTrust.HashFolder(folder),exe);
         worker.Start();
+        string session=worker.DiagnosticSessionId ?? throw new Exception("Missing SDK2 diagnostic session.");
+        if(!sessionIds.Add(session)) throw new Exception("SDK2 diagnostic session was reused.");
         int pid=worker.WorkerPid;
         if(pid==0 || pid==Environment.ProcessId || File.ReadAllText(Path.Combine(folder,"started.txt"))!=pid.ToString())
             throw new Exception("Worker did not execute in separate process.");
@@ -51,8 +86,17 @@ try
         }
         if(!child.WaitForExit(5000) || worker.WorkerPid!=0 || clock.Elapsed>TimeSpan.FromSeconds(15))
             throw new Exception("Worker did not terminate in bounded time.");
-        results.Add(new {mode,pid,hostPid=Environment.ProcessId,elapsedMs=clock.ElapsedMilliseconds,passed=true});
+        string[] entries=File.ReadAllLines(Path.Combine(AppPaths.AppDataFolder,"plugins.log"));
+        bool Stage(string stage) => entries.Any(line=>line.Contains("SDK2 session="+session+" stage="+stage, StringComparison.Ordinal));
+        if(!Stage("starting") || !Stage("protocol-agreed") || !Stage("ready") ||
+            !Stage("released") || worker.DiagnosticSessionId!=null ||
+            (mode=="normal" && (!Stage("stop-requested") || !Stage("stopped"))) ||
+            (mode=="hang" && !Stage("command-response-timeout")) ||
+            (mode=="crash" && !Stage("command-failed") && !Stage("worker-exited")))
+            throw new Exception("Incomplete correlated SDK2 lifecycle diagnostics: "+mode);
+        results.Add(new {mode,pid,hostPid=Environment.ProcessId,elapsedMs=clock.ElapsedMilliseconds,protocol=IsolatedPluginWorker.ProtocolVersion,diagnostics=true,passed=true});
     }
+    Environment.SetEnvironmentVariable("OPSIS_SDK2_DIAGNOSTICS", null);
     // Read back kernel limits on a live independent worker, without stress allocation.
     string limitsFolder=Path.Combine(root,"resource-limits"); Directory.CreateDirectory(limitsFolder);
     File.Copy(fixture,Path.Combine(limitsFolder,"Opsis.WorkerFixturePlugin.dll"));
@@ -62,6 +106,7 @@ try
     using(var limitedWorker=new IsolatedPluginWorker(limitsFolder,limitsManifest,PluginTrust.HashFolder(limitsFolder),exe))
     {
         limitedWorker.Start();
+        if(limitedWorker.DiagnosticSessionId!=null) throw new Exception("SDK2 diagnostics were not disabled by default.");
         int pid=limitedWorker.WorkerPid;
         var limits=limitedWorker.ReadJobLimits();
         if(pid==0 || (limits.Flags & 0x2108)!=0x2108 || limits.ProcessCount!=1 ||
