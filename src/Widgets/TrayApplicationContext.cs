@@ -1645,6 +1645,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 _mainWindow = null;
             });
             Step("control pipe", () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); });
+            Step("custom widgets", MotionDesk.UI.OpsisCustomWidgetWindow.CloseForHost);
+            Step("built-in widgets", WidgetHostEngine.CloseForHostIfCreated);
             Step("appearance restore", () => MotionDesk.Appearance.AppearanceService.Instance.Stop());
             Step("optional hotkeys", StopOptionalHotkeys);
             Step("hotkeys", () => _hotkeys.Dispose());
@@ -1659,9 +1661,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // Existing owners only. Dependencies are the same relationships used
             // during startup: overlay yields to dock; consumers precede monitors.
             if (!CoreStartupScope.StopOrdered(Step,
-                new("music", ["activity monitor", "performance governor"], StudioMusic.Stop),
-                new("wallpaper host", ["activity monitor", "performance governor", "GPU sensors"], WallpaperHostEngine.StopForExit),
+                new("music", ["activity monitor", "performance governor", "shared audio capture"], StudioMusic.Stop),
+                new("wallpaper host", ["activity monitor", "performance governor", "GPU sensors", "shared audio capture"], WallpaperHostEngine.StopForExit),
                 new("GPU sensors", [], GpuMonitorService.Instance.StopForHost),
+                new("shared audio capture", [], SharedLoopbackCapture.StopForHost),
                 new("activity monitor", [], AppActivity.Stop),
                 new("performance governor", [], PerformanceGovernor.StopForHost),
                 new("Discord presence", ["activity monitor", "wallpaper host"], () => MotionDesk.Services.DiscordPresence.Instance.StopForHost()),

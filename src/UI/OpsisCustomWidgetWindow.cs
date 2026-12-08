@@ -35,6 +35,24 @@ public sealed class OpsisCustomWidgetWindow : Form
         }
         SyncRefresh();
     }
+    internal static void CloseForHost()
+    {
+        // Hidden suspended windows still own controls, fonts and subscriptions.
+        var timer = _refresh;
+        _refresh = null; _refreshCursor = 0;
+        var failures = new List<Exception>();
+        try { timer?.Dispose(); } catch (Exception ex) { failures.Add(ex); }
+        foreach (var window in OpenWindows.ToArray())
+        {
+            try { if (!window.IsDisposed) window.Close(); }
+            catch (Exception ex) { failures.Add(ex); }
+            try { if (!window.IsDisposed) window.Dispose(); }
+            catch (Exception ex) { failures.Add(ex); }
+        }
+        if (OpenWindows.Count != 0 || _refresh != null)
+            failures.Add(new InvalidOperationException("Custom widget resources remain after terminal cleanup."));
+        if (failures.Count != 0) throw new AggregateException(failures);
+    }
     private static void SyncRefresh()
     {
         if (!NeedsRefresh)

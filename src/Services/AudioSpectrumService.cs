@@ -62,6 +62,7 @@ namespace MotionDesk.Services
             Array.Fill(BandGains, 1f);
             _bandBinEdges = BuildLogBandEdges(bandCount, FftLength / 2);
 
+            if (RuntimeSessionPolicy.IsTerminating) { _disposed = true; return; }
             if (string.IsNullOrWhiteSpace(privateInputDeviceId))
                 SharedLoopbackCapture.Acquire(); // shared default OUTPUT for ordinary widgets
             else
@@ -89,7 +90,7 @@ namespace MotionDesk.Services
         // — ο caller απλά βλέπει επίπεδες μπάρες, όχι crash.
         public float[] GetBands()
         {
-            if (!_acquired) return _bands;
+            if (!_acquired || RuntimeSessionPolicy.IsTerminating) { Array.Clear(_bands); return _bands; }
 
             // Bluetooth/HDMI device reconnect: fade from silence into the new live
             // FFT stream, without a flash of full-height spectrum bars.
@@ -177,7 +178,7 @@ namespace MotionDesk.Services
 
         internal void SetActive(bool active)
         {
-            if (_disposed || _acquired == active) return;
+            if (_disposed || _acquired == active || active && RuntimeSessionPolicy.IsTerminating) return;
             if (_privateInput != null) _privateInput.SetActive(active);
             else if (active) SharedLoopbackCapture.Acquire();
             else SharedLoopbackCapture.Release();
@@ -186,9 +187,9 @@ namespace MotionDesk.Services
 
         public void Dispose()
         {
-            SetActive(false);
-            _privateInput?.Dispose();
-            _disposed = true;
+            if (_disposed) return;
+            try { SetActive(false); }
+            finally { _disposed = true; _privateInput?.Dispose(); }
         }
     }
 }

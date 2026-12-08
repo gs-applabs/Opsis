@@ -2701,11 +2701,21 @@ namespace MotionDesk.Widgets
         public bool SessionSuspended => (RuntimeSessionPolicy.Allowed & SessionBackgroundService.Widgets) == 0;
         internal static void ReconcileSessionIfCreated()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             _instance?.ReconcileSession();
             MotionDesk.UI.OpsisCustomWidgetWindow.ReconcileSession();
             // Explicit admission of widgets can restore the opted-in saved designs
             // once; no extra runtime, poller or duplicate window.
             MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
+        }
+
+        // Closing live windows is not deleting saved startup selections.
+        // Called on the existing UI owner before releasing plugin/audio/sensor services.
+        internal static void CloseForHostIfCreated()
+        {
+            if (_instance == null) return;
+            _instance.CloseLiveWidgets();
+            _instance._suspendedLayout = null;
         }
 
         internal static List<WidgetSnapshot> CopyLayout(IEnumerable<WidgetSnapshot> snapshots)
@@ -2807,6 +2817,7 @@ namespace MotionDesk.Widgets
 
         public void RestoreSnapshots(IEnumerable<WidgetSnapshot> snapshots)
         {
+            if (RuntimeSessionPolicy.IsTerminating) throw new InvalidOperationException("Widget host is terminating.");
             // Materialize/validate before changing the current layout. The
             // profile service can use GetSnapshots for its existing rollback.
             var desired = CopyLayout(snapshots);
@@ -2887,6 +2898,7 @@ namespace MotionDesk.Widgets
         // cannot create a hidden live widget as a substitute for a snapshot.
         public void RequestWidget(string widgetId, int x, int y, int width, int height)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             ValidateWidgetId(widgetId);
             if (!SessionSuspended) { SpawnWidget(widgetId, x, y, width, height); return; }
             _suspendedLayout ??= CopyLayout(CaptureLiveSnapshots());

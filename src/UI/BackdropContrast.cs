@@ -31,6 +31,7 @@ namespace MotionDesk.UI
 
         public static void Refresh()
         {
+            if (RuntimeSessionPolicy.IsTerminating) { Stop(); return; }
             var settings = AppSettings.Peek();
             if (!NeedsSampling(settings.WidgetsThemeMode == "Transparent",
                 settings.WidgetsAutoContrast, WidgetHostEngine.HasVisibleWidgets))
@@ -56,6 +57,7 @@ namespace MotionDesk.UI
         {
             try
             {
+                if (RuntimeSessionPolicy.IsTerminating) { Stop(); return; }
                 var settings = AppSettings.Peek();
                 if (!NeedsSampling(settings.WidgetsThemeMode == "Transparent",
                     settings.WidgetsAutoContrast, WidgetHostEngine.HasVisibleWidgets)) { Stop(); return; }

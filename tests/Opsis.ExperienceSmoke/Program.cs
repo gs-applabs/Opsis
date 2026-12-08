@@ -5049,6 +5049,15 @@ try
     Check(!gpuAfterTerminal.Sampling && gpuAfterTerminal.CachedAdapters==0 &&
         gpuAfterTerminal.OpenAttempts==gpuBeforeTerminal.OpenAttempts,
         "terminal GPU owner drained; late readers cannot reopen sensors");
+    SharedLoopbackCapture.StopForHost();
+    SharedLoopbackCapture.Acquire();
+    SharedLoopbackCapture.SelectInput(null);
+    using(var terminalSpectrum = new AudioSpectrumService(8))
+        Check(!terminalSpectrum.IsAvailable && terminalSpectrum.GetBands().All(v=>v==0),
+            "terminal spectrum cannot reopen audio device");
+    SharedLoopbackCapture.StopForHost();
+    Check(SharedLoopbackCapture.TerminalResourcesReleased,
+        "shared audio terminal state has no capture, reference, retired capture or restart timer");
     Console.WriteLine($"COMPLETE {passed} validated assertions");
 }
 finally

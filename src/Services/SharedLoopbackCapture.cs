@@ -21,6 +21,9 @@ internal static class SharedLoopbackCapture
     private static long _lastSignalTick;
     private static readonly Guid FloatFormat = new("00000003-0000-0010-8000-00AA00389B71");
     private static int _refCount;
+    private static int _retiring;
+    private static readonly object ShutdownGate = new();
+    private static Task? _terminalCleanup;
     private static WasapiCapture? _capture;
     private static string? _inputDeviceId; // null = default OUTPUT loopback (backwards compatible)
 
@@ -42,7 +45,7 @@ internal static class SharedLoopbackCapture
         WasapiCapture? old;
         lock (Sync)
         {
-            if (string.Equals(_inputDeviceId, deviceId, StringComparison.Ordinal)) return;
+            if (RuntimeSessionPolicy.IsTerminating || string.Equals(_inputDeviceId, deviceId, StringComparison.Ordinal)) return;
             _inputDeviceId = deviceId;
             old = DetachLocked();
             Array.Clear(Ring);
@@ -64,6 +67,7 @@ internal static class SharedLoopbackCapture
     {
         lock (Sync)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (_refCount++ == 0) StartLocked();
         }
     }
@@ -99,6 +103,7 @@ internal static class SharedLoopbackCapture
 
     private static void StartLocked()
     {
+        if (RuntimeSessionPolicy.IsTerminating) return;
         WasapiCapture? capture = null;
         try
         {
@@ -137,6 +142,7 @@ internal static class SharedLoopbackCapture
         _lastSignalTick = _lastDataTick = 0;
         var c = _capture; _capture = null;
         if (c == null) return null;
+        Interlocked.Increment(ref _retiring);
         c.DataAvailable -= OnData;
         c.RecordingStopped -= OnStopped;
         return c;
@@ -145,8 +151,12 @@ internal static class SharedLoopbackCapture
     private static void CloseCapture(WasapiCapture? c)
     {
         if (c == null) return;
-        try { c.StopRecording(); } catch { }
-        c.Dispose();
+        try
+        {
+            try { c.StopRecording(); } catch { }
+            c.Dispose();
+        }
+        finally { Interlocked.Decrement(ref _retiring); }
     }
 
     // Η συσκευή άλλαξε/αφαιρέθηκε (ή σφάλμα): ξαναδοκιμάζουμε σε λίγο στη νέα προεπιλεγμένη.
@@ -159,20 +169,53 @@ internal static class SharedLoopbackCapture
             stopped = DetachLocked();
             ScheduleRestartLocked();
         }
-        stopped?.Dispose();
+        if (stopped != null)
+        {
+            try { stopped.Dispose(); }
+            finally { Interlocked.Decrement(ref _retiring); }
+        }
     }
 
     private static void ScheduleRestartLocked()
     {
-        _restartTimer?.Dispose();
+        _restartTimer?.Dispose(); _restartTimer = null;
+        if (RuntimeSessionPolicy.IsTerminating) return;
         _restartTimer = new System.Threading.Timer(_ =>
         {
             lock (Sync)
             {
-                if (_refCount == 0 || _capture != null) return;
+                if (RuntimeSessionPolicy.IsTerminating || _refCount == 0 || _capture != null) return;
                 StartLocked();
             }
         }, null, 2000, System.Threading.Timeout.Infinite);
+    }
+
+    // Existing shared capture only: after consumers have closed, revoke retries,
+    // release residual capture and wait for an already detached callback to retire.
+    internal static void StopForHost()
+    {
+        Task cleanup;
+        lock (ShutdownGate)
+            cleanup = _terminalCleanup ??= Task.Run(() =>
+            {
+                WasapiCapture? capture;
+                lock (Sync)
+                {
+                    _refCount = 0;
+                    capture = DetachLocked();
+                    Array.Clear(Ring); _ringPos = 0;
+                }
+                CloseCapture(capture);
+                if (!SpinWait.SpinUntil(() => Volatile.Read(ref _retiring)==0, TimeSpan.FromSeconds(3)))
+                    throw new TimeoutException("Retired audio capture did not drain.");
+            });
+        if (!cleanup.Wait(TimeSpan.FromSeconds(3)))
+            throw new TimeoutException("Shared audio capture did not close within three seconds.");
+    }
+
+    internal static bool TerminalResourcesReleased
+    {
+        get { lock (Sync) return _refCount==0 && _capture==null && _restartTimer==null && Volatile.Read(ref _retiring)==0; }
     }
 
     private static void OnData(object? sender, WaveInEventArgs e)
