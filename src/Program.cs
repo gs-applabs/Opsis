@@ -369,11 +369,14 @@ namespace MotionDesk
                 startup.Start("performance governor", Services.PerformanceGovernor.Start, Services.PerformanceGovernor.Stop);
                 Services.PluginUiStyle.Publish();
             }
-            Services.PerformanceGovernor.EffectiveChanged += t =>
+            Action<Services.HardwareTier> performanceChanged = t =>
             {
                 Services.RotatingLogger.Write("Performance: effective tier is now " + t);
                 try { MotionDesk.Widgets.WallpaperHostEngine.QueuePerfIfCreated(); } catch (Exception) { }
             };
+            startup.Start("performance notification",
+                () => Services.PerformanceGovernor.EffectiveChanged += performanceChanged,
+                () => Services.PerformanceGovernor.EffectiveChanged -= performanceChanged);
 
             // Ξ¤ΞΏ .NET 5+ Ξ΄ΞµΞ½ Ο€ΞµΟΞΉΞ»Ξ±ΞΌΞ²Ξ¬Ξ½ΞµΞΉ Ο€Ξ»Ξ­ΞΏΞ½ Ο„ΞΉΟ‚ legacy ΞΊΟ‰Ξ΄ΞΉΞΊΞΏΟƒΞµΞ»Ξ―Ξ΄ΞµΟ‚ (Ο€.Ο‡. 737 Ξ³ΞΉΞ± ΞµΞ»Ξ»Ξ·Ξ½ΞΉΞΊΞ¬
             // OEM/console) by default β€” Ο‡Ο‰ΟΞ―Ο‚ Ξ±Ο…Ο„Ξ® Ο„Ξ·Ξ½ ΞµΞ³Ξ³ΟΞ±Ο†Ξ®, Encoding.GetEncoding(737) Ο€ΞµΟ„Ξ¬ΞµΞΉ
@@ -427,7 +430,8 @@ namespace MotionDesk
             startup.Commit();
             if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
             if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
-            Application.Run(context);
+            try { Application.Run(context); }
+            finally { Services.PerformanceGovernor.EffectiveChanged -= performanceChanged; }
         }
 
         private static DateTime _lastErrorDialog = DateTime.MinValue;

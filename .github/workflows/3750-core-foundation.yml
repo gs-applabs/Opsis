@@ -46,10 +46,29 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile real 3750 installer (no distribution)
+        if: matrix.os == 'windows-2025'
+        run: |
+          & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
+          if (-not (Test-Path publish/OpsisExplorer.dll)) { throw 'Native Explorer extension missing' }
+          $file = Join-Path $env:RUNNER_TEMP 'inno-7.1.1.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $file
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') { throw 'Unexpected Inno Setup Authenticode signature' }
+          $dir = Join-Path $env:RUNNER_TEMP 'Inno7'
+          $proc = Start-Process -FilePath $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $dir + '"') -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Inno installer failed: $($proc.ExitCode)" }
+          & (Join-Path $dir 'ISCC.exe') installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
+          $setup = Get-Item Output/OpsisSetup-3.6.0.3750.exe -ErrorAction Stop
+          if ($setup.VersionInfo.FileVersion -ne '3.6.0.3750') { throw 'Wrong installer version' }
+          Get-FileHash $setup.FullName -Algorithm SHA256 | ConvertTo-Json | Set-Content evidence/installer-compile-sha256.json
       - name: Archive dependency evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: core-dependencies-${{ matrix.os }}
-          path: evidence/dependencies.json
+          path: |
+            evidence/dependencies.json
+            evidence/installer-compile-sha256.json
           if-no-files-found: warn

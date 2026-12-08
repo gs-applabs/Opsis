@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1]
 data = json.loads((root / "suite/dependencies.json").read_text(encoding="utf-8"))
 assert data["schema"] == 1
@@ -12,6 +13,16 @@ d, w, f = (by_id[k] for k in ("dotnet-desktop", "webview2", "ffmpeg"))
 assert d["kind"] == "required-runtime" and d["architecture"] == "x64"
 assert w["kind"] == f["kind"] == "optional-runtime"
 assert isinstance(d["major"], int) and d["major"] > 0
+project = ET.parse(root / "Opsis.csproj").getroot()
+assert project.find(".//TargetFramework").text.startswith(f"net{d['major']}.0-windows")
+assert project.find(".//RuntimeIdentifier").text == "win-" + d["architecture"]
+assert {item["file"]: item["pinSource"] for item in data["bundled"]} == {
+    "Opsis.UI.dll": "Opsis.csproj:OpsisCertifiedUiSha256",
+    "OpsisNewsCrawler.Plugin.Abstractions.dll": "lib/contract.sha256"
+}
+assert len(data["bundled"]) == 2 and all(item["kind"] == "required-bundled" for item in data["bundled"])
+assert project.find(".//OpsisCertifiedUiSha256") is not None
+assert (root / "lib/contract.sha256").is_file()
 assert all(re.fullmatch(r"[A-Za-z0-9._{}:/?=+\-]+", value) for item in (d,w,f) for value in item.values() if isinstance(value,str))
 pairs = [("DesktopRuntimeArchitecture", d["architecture"]), ("WebView2Id", w["id"]),
          ("WebView2Capability", w["capability"]), ("WebView2Winget", w["winget"]),

@@ -94,4 +94,21 @@ using (var cancellation = new CancellationTokenSource())
     Check(refused && trace.Count == 0, "pre-cancelled startup executes nothing");
 }
 Check(!CoreStartupScope.TryCleanup("fault", () => throw new IOException(), (_, _) => throw new IOException()), "shutdown failure remains failure even if logger fails");
+trace.Clear();
+using (var cancellation = new CancellationTokenSource())
+using (var scope = new CoreStartupScope(cancellation.Token, (_, _) => {}))
+{
+    scope.Start("before transfer", () => {}, () => trace.Add("undo"));
+    cancellation.Cancel();
+    bool refused = false;
+    try { scope.Commit(); } catch (OperationCanceledException) { refused = true; }
+    Check(refused && trace.SequenceEqual(new[]{"undo"}), "cancellation before ownership transfer rolls back");
+}
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.Start("first", () => {}, () => trace.Add("first"));
+    scope.Start("second", () => {}, () => trace.Add("second"));
+}
+Check(trace.SequenceEqual(new[]{"second","first"}), "uncommitted early return reverses startup");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
