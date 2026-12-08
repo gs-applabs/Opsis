@@ -2226,6 +2226,20 @@ try
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.AutoTile | SessionBackgroundService.AdaptiveSampling, SessionBackgroundService.AutoTile, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AutoTile, SessionBackgroundService.AdaptiveSampling, true, false),
         "R88 independent automatic tiling and adaptive sampling admission");
+    // Journal recovery reads actual isolated files; never alter Windows shell settings.
+    string shellJournal3750 = Path.Combine(OpsisRecoveryHub.Root, "shell-authority.json");
+    Directory.CreateDirectory(OpsisRecoveryHub.Root);
+    File.WriteAllText(shellJournal3750, JsonSerializer.Serialize(
+        new ShellAuthorityManager.Journal(1, false, true, "Pending", DateTime.UtcNow)));
+    Check(ShellAuthorityManager.ReadJournal()?.Phase == "Pending" &&
+        !ShellAuthorityManager.JournalAllowsOverlay(), "3750 interrupted shell transition blocks overlay on recovery");
+    Check(!ShellAuthorityManager.DockPermitted(true, true) && ShellAuthorityManager.DockPermitted(true, false),
+        "3750 compatibility hold blocks dock admission");
+    File.WriteAllText(shellJournal3750, "{ malformed");
+    bool badJournal3750 = false;
+    try { _ = ShellAuthorityManager.ReadJournal(); } catch (JsonException) { badJournal3750 = true; }
+    Check(badJournal3750, "3750 malformed shell journal cannot be interpreted as committed");
+    File.Delete(shellJournal3750);
     Check(MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(false, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, false, false, false) &&

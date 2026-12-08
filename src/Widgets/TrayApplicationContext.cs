@@ -509,7 +509,7 @@ namespace MotionDesk.Widgets
                 RefreshExperienceCadence();
             }
             startup.Start("desktop toolbar", DesktopToolbar.RefreshSettings, DesktopToolbar.Stop);
-            if (!reviewRequired) startup.Start("replacement taskbar", ReplacementTaskbar.RefreshSettings, ReplacementTaskbar.Stop);
+
             if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper))
                 startup.Start("virtual workspaces", VirtualWorkspaces.Start, VirtualWorkspaces.Stop);
             startup.Start("auto tile", AutoTileService.RefreshSettings, AutoTileService.Stop);
@@ -525,7 +525,10 @@ namespace MotionDesk.Widgets
                 catch (Exception ex) { RotatingLogger.Write("Desktop menu setup failed: " + ex.Message); }
             }
             if (!safeMode) startup.StartOptional("music overlay", StudioMusic.Start, StudioMusic.Stop);
-            if (!safeMode) startup.Start("desk strip", () => DeskStripHostEngine.Instance.RestoreStartupSelection(), DeskStripHostEngine.CloseForExitIfCreated);
+            if (!safeMode && !reviewRequired)
+                startup.StartOrdered(
+                    new("replacement taskbar", ["desk strip"], ReplacementTaskbar.RefreshSettings, ReplacementTaskbar.Stop),
+                    new("desk strip", [], () => DeskStripHostEngine.Instance.RestoreStartupSelection(), DeskStripHostEngine.CloseForExitIfCreated));
             if (!safeMode && AppSettings.Load().UseNativeContainers) startup.Start("native containers", StartNativeContainers, StopNativeContainers);
             // Include the seven native-container registrations in the same conflict summary.
             var failedHotkeys = HotkeyManager.TakeFailureSummary();
@@ -866,6 +869,7 @@ namespace MotionDesk.Widgets
                 else failed = true;
             }
             Hold(ReplacementTaskbar.Stop, "taskbar");
+            Hold(DeskStripHostEngine.CloseForExitIfCreated, "desk strip");
             Hold(WindowRulesEngine.Instance.Stop, "window rules");
             Hold(AutoTileService.Stop, "auto tile");
             Hold(AutomationService.SuspendIfCreated, "profile automations");

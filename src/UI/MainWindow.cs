@@ -4361,7 +4361,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 enabled => { var settings = AppSettings.Load(); settings.DesktopToolbarAllMonitors = enabled; settings.Save(); DesktopToolbar.RefreshSettings(); }));
             toolbar.Controls.Add(SettingsView.Checkbox(StudioText("Use the Opsis taskbar and Start menu", "Χρήση γραμμής εργασιών και Έναρξης Opsis"),
                 toolbarSettings.ReplaceWindowsTaskbar,
-                enabled => { var settings = AppSettings.Load(); settings.ReplaceWindowsTaskbar = enabled; settings.Save(); ReplacementTaskbar.RefreshSettings(); }));
+                enabled => ShellAuthorityManager.SetReplacementPreference(enabled)));
             toolbar.Controls.Add(StudioButton(StudioText("App launcher · Ctrl+Alt+Shift+K", "Εκκινητής · Ctrl+Alt+Shift+K"), DesktopLauncher.Open, 265));
             SetPage("Personalization.SectionDeskStrip", panel);
         }

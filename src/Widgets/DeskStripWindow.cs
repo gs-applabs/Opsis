@@ -551,7 +551,7 @@ namespace MotionDesk.Widgets
             var r = TargetBounds(DockScreen.WorkingArea);
             // Yield existing bars before any visible movement, not one tick
             // after overlap. The existing bar timer will resolve placement.
-            ReplacementTaskbar.YieldToDeskStrip(Visible ? Rectangle.Union(Bounds, r) : r);
+            ShellAuthorityManager.YieldToDock(Visible ? Rectangle.Union(Bounds, r) : r);
             Size = r.Size;
             UpdateRegion();
             if (!animate || !_shown || !IsHandleCreated || !Visible) { _slideT = 1; Location = r.Location; Invalidate(); return; }
@@ -1457,7 +1457,9 @@ namespace MotionDesk.Widgets
         private readonly Dictionary<string, DeskStripWindow> _mirrors = new(StringComparer.OrdinalIgnoreCase);
         private System.Windows.Forms.Timer? _monitorTimer;
         public bool IsEnabled => _window is { IsDisposed: false };
-        internal static bool SessionPermitted => RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DeskStrip);
+        internal static bool SessionPermitted => ShellAuthorityManager.DockPermitted(
+            RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DeskStrip),
+            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
         internal static void ReconcileSessionIfCreated() => _instance?.ReconcileSession();
         internal static void CloseForExitIfCreated() => _instance?.CloseForExit();
         private bool _resumeRequested;
@@ -1488,13 +1490,13 @@ namespace MotionDesk.Widgets
         internal void RestoreStartupSelection()
         {
             if (!GetSettings().StartEnabled) return;
-            if (!_sessionPermitted) { _resumeRequested = true; return; }
+            if (!SessionPermitted) { _resumeRequested = true; return; }
             OpenDock(persistStartup: false);
         }
 
         public void Enable()
         {
-            if (!_sessionPermitted)
+            if (!SessionPermitted)
             {
                 _resumeRequested = true;
                 UpdateSettings(settings => settings.StartEnabled = true);
@@ -1505,7 +1507,7 @@ namespace MotionDesk.Widgets
 
         private void OpenDock(bool persistStartup)
         {
-            if (IsEnabled) return;
+            if (IsEnabled || !SessionPermitted) return;
             _window = new DeskStripWindow();
             _window.SettingsChanged += OnSettingsChanged;
             var opened = _window;

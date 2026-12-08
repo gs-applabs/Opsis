@@ -12,6 +12,8 @@ internal sealed class ReplacementTaskbar : Form
     internal static bool ActivityDemand => _timer != null;
     private static HotkeyManager? _shortcut;
     private static long _windowsTrayUntil;
+    private static (IntPtr Handle, uint Pid) _shellIdentity;
+    private static long _compatibilityAt;
     private static WinApi.AppWindow[] _windows = [];
     private static IReadOnlyList<MonitorTopologyService.Display> _displayIdentities = Array.Empty<MonitorTopologyService.Display>();
     private static long _identityAt;
@@ -96,31 +98,14 @@ internal sealed class ReplacementTaskbar : Form
 
     internal static bool AllowsReplacement(bool saved, bool permitted, bool review, bool held) => saved && permitted && !review && !held;
     private static bool Admission => AllowsReplacement(AppSettings.Peek().ReplaceWindowsTaskbar,
-        RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar), WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold);
+        RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar), WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold) &&
+        ShellAuthorityManager.JournalAllowsOverlay();
 
     internal static void RefreshSettings()
     {
         if (!Admission) { Stop(); return; }
-        // A single taskbar owner is essential. StartAllBack/ExplorerPatcher can
-        // already own the Windows shell, so Opsis does NOT stack a second
-        // overlay over them. This is read-only; user/vendor files are untouched.
-        try
-        {
-            var external = OpsisModCompatibility.ScanCached();
-            if (!OpsisIntegrationAudit.TaskbarOverlayAllowed(true, external, false))
-            {
-                RotatingLogger.Write("Opsis taskbar held: competing shell replacement detected: " +
-                    string.Join(", ", external.Where(OpsisModCompatibility.BlocksTaskbarOverlay).Select(x => x.Product)));
-                Stop();
-                return;
-            }
-        }
-        catch (Exception ex)
-        {
-            RotatingLogger.Write("Opsis taskbar compatibility scan unavailable: " + ex.Message);
-            Stop(); // fail closed, leave the normal Windows taskbar running.
-            return;
-        }
+        if (!ShellAuthorityManager.CompatibilityAllowsOverlay()) { Stop(); return; }
+        _compatibilityAt = Environment.TickCount64;
         if (_timer == null)
         {
             _timer = new System.Windows.Forms.Timer { Interval = 950 };
@@ -156,6 +141,7 @@ internal sealed class ReplacementTaskbar : Form
         TaskWindowSnapshot.ClearIfIdle();
         _displayIdentities = Array.Empty<MonitorTopologyService.Display>();
         _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
+        _shellIdentity = default; _compatibilityAt = 0;
         AppActivity.RequestRefresh();
     }
 
@@ -182,6 +168,32 @@ internal sealed class ReplacementTaskbar : Form
     {
         if (!Admission) { Stop(); return; }
         if (_timer == null) return; // a stale queued callback cannot create another owner
+        var identity = ReadNativeShellIdentity();
+        if (identity != _shellIdentity)
+        {
+            // Discard all previous shell-bound windows and previews, never reuse
+            // HWND state across Explorer generations.
+            TaskbarWindowPreview.CloseCurrent();
+            OpsisVolumeFlyout.CloseCurrent();
+            foreach (var old in Bars.Values) old.Dispose();
+            Bars.Clear();
+            _windows = []; _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
+            _shellIdentity = identity;
+            if (identity.Handle != IntPtr.Zero)
+            {
+                if (!WindowsUpdateGuard.CanStartNativeMutation() ||
+                    !ShellAuthorityManager.CompatibilityAllowsOverlay()) { Stop(); return; }
+                _compatibilityAt = Environment.TickCount64;
+            }
+        }
+        // Native shell unavailable: keep only the existing low-rate timer,
+        // with no overlay. Never launch, kill or patch Explorer ourselves.
+        if (identity.Handle == IntPtr.Zero) return;
+        if (Environment.TickCount64 - _compatibilityAt >= 45000)
+        {
+            _compatibilityAt = Environment.TickCount64;
+            if (!ShellAuthorityManager.CompatibilityAllowsOverlay()) { Stop(); return; }
+        }
         TaskbarWindowPreview.ValidateCurrent();
         TaskbarWindowPreview.CloseHoverOutside(Cursor.Position);
         if (Environment.TickCount64 < _windowsTrayUntil) return;
@@ -192,7 +204,8 @@ internal sealed class ReplacementTaskbar : Form
             Bars.Remove(stale);
         }
         _windows = TaskWindowSnapshot.ReadOrRequest().ToArray();
-        var shellBounds = NativeTaskbars();
+        var shellBounds = NativeTaskbars(identity.Pid);
+        if (shellBounds.Length == 0) { foreach (var bar in Bars.Values) bar.Hide(); return; }
         var active = WinApi.GetForegroundWindow();
         var pins = DeskStripHostEngine.Instance.GetPinnedApps();
         OpsisTaskbarDesigner.Profile profile;
@@ -226,7 +239,7 @@ internal sealed class ReplacementTaskbar : Form
             var localWindows = _windows.Where(window => Screen.FromHandle(window.Handle).DeviceName == id).ToArray();
             var bounds = OpsisTaskbarDesigner.CalculateBounds(effective, screen.Bounds, screen.WorkingArea, native,
                 Math.Min(14, pins.Count) + localWindows.Length);
-            bounds = OpsisTaskbarDesigner.AvoidDeskStrip(effective, bounds, screen.WorkingArea, dockReservations);
+            bounds = ShellAuthorityManager.ResolveOverlay(effective, bounds, screen.WorkingArea, dockReservations);
             if (bounds.Width < 24 || bounds.Height < 24) { bar.Hide(); continue; }
             if (bar.Bounds != bounds) bar.Bounds = bounds;
             if (AppActivity.IsFullscreenOn(screen)) { bar.Hide(); TaskbarWindowPreview.CloseCurrent(); OpsisVolumeFlyout.CloseCurrent(); continue; }
@@ -277,8 +290,7 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add("Sound settings", null, (_, _) => OpenSettings("ms-settings:sound"));
         menu.Items.Add(MainWindow.StudioText("Restore Windows taskbar", "Επαναφορά γραμμής εργασιών Windows"), null, (_, _) =>
         {
-            var settings = AppSettings.Load(); settings.ReplaceWindowsTaskbar = false; settings.Save();
-            BeginInvoke(Stop);
+            BeginInvoke(() => ShellAuthorityManager.SetReplacementPreference(false));
         });
         ContextMenuStrip = menu;
         foreach (var surface in new Control[] { _root, _apps })
@@ -477,12 +489,19 @@ internal sealed class ReplacementTaskbar : Form
         button.FlatAppearance.MouseOverBackColor = contrast ? SystemColors.Control : UiTheme.SurfaceHover;
     }
 
-    private static Rectangle[] NativeTaskbars()
+    internal static (IntPtr Handle, uint Pid) ReadNativeShellIdentity()
+    {
+        var handle = FindWindow("Shell_TrayWnd", null);
+        if (handle == IntPtr.Zero || GetWindowThreadProcessId(handle, out uint pid) == 0 || pid == 0) return default;
+        return (handle, pid);
+    }
+
+    private static Rectangle[] NativeTaskbars(uint shellPid)
     {
         var bounds = new List<Rectangle>();
         EnumWindows((hwnd, _) =>
         {
-            if (IsTray(hwnd) && GetWindowRect(hwnd, out var rect)) bounds.Add(Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom));
+            if (IsTray(hwnd) && GetWindowThreadProcessId(hwnd, out uint pid) != 0 && pid == shellPid && GetWindowRect(hwnd, out var rect)) bounds.Add(Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom));
             return true;
         }, IntPtr.Zero);
         return bounds.ToArray();
@@ -503,6 +522,8 @@ internal sealed class ReplacementTaskbar : Form
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     private delegate bool Visitor(IntPtr hwnd, IntPtr parameter);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? windowName);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Visitor visitor, IntPtr parameter);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
