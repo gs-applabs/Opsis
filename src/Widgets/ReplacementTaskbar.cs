@@ -10,6 +10,9 @@ internal sealed class ReplacementTaskbar : Form
     private static readonly Dictionary<string, ReplacementTaskbar> Bars = new(StringComparer.OrdinalIgnoreCase);
     private static System.Windows.Forms.Timer? _timer;
     internal static bool ActivityDemand => _timer != null;
+    // Read-only observation of the existing owner for the disposable VM test.
+    internal static Form[] OverlayWindowsForTest() => Bars.Values.Cast<Form>().ToArray();
+    internal static (IntPtr Handle, uint Pid) ShellIdentityForTest => _shellIdentity;
     private static HotkeyManager? _shortcut;
     private static long _windowsTrayUntil;
     private static (IntPtr Handle, uint Pid) _shellIdentity;

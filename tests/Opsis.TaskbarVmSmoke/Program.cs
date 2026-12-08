@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 using MotionDesk.Services;
@@ -8,7 +10,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if(args.Length!=1) return 2;
+        bool restart = args.Length == 2 && args[1] == "--explorer-restart";
+        if(args.Length!=1 && !restart) return 2;
+        if (restart && (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted" ||
+            Environment.GetEnvironmentVariable("OPSIS_E2E") != "1"))
+            throw new InvalidOperationException("Explorer restart fixture is restricted to an explicitly enabled GitHub-hosted disposable VM.");
         var report=Path.GetFullPath(args[0]);
         var root=Path.Combine(Path.GetTempPath(),"opsis-taskbar-vm-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -54,6 +61,7 @@ internal static class Program
             Check(ReferenceEquals(explicitPreview,TaskbarWindowPreview.CurrentForTest),"hover preserves explicit preview");
             source.Close(); Application.DoEvents(); TaskbarWindowPreview.ValidateCurrent();
             Check(TaskbarWindowPreview.CurrentForTest==null && !explicitPreview.ThumbnailAttached,"destroyed source closes explicit preview");
+            if (restart) RunExplorerRestart(Check);
             File.WriteAllText(report,JsonSerializer.Serialize(new{passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
             return 0;
         }
@@ -63,6 +71,74 @@ internal static class Program
             File.WriteAllText(report,JsonSerializer.Serialize(new{passed=false,results,error=ex.ToString()}));
             return 1;
         }
-        finally { TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
+        finally { ReplacementTaskbar.Stop(); TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
     }
+
+    private static void RunExplorerRestart(Action<bool,string> check)
+    {
+        // The test alone restarts Explorer; production code only observes identity.
+        string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        var old = ReplacementTaskbar.ReadNativeShellIdentity();
+        check(old.Handle != IntPtr.Zero && old.Pid != 0 && IsWindowVisible(old.Handle),
+            "real visible Windows tray before restart");
+        using var shell = Process.GetProcessById(checked((int)old.Pid));
+        using var current = Process.GetCurrentProcess();
+        check(shell.SessionId == current.SessionId &&
+            string.Equals(shell.MainModule?.FileName, explorer, StringComparison.OrdinalIgnoreCase),
+            "verified native shell image and same disposable interactive session");
+        RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.ReplacementTaskbar);
+        ShellAuthorityManager.SetReplacementPreference(true);
+        var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
+        check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
+            ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
+        bool killed = false;
+        try
+        {
+            shell.Kill();
+            killed = true;
+            check(shell.WaitForExit(10000), "original Explorer process exited");
+            var clock = Stopwatch.StartNew();
+            bool launchAttempted = false;
+            (IntPtr Handle, uint Pid) next = default;
+            while(clock.Elapsed < TimeSpan.FromSeconds(45))
+            {
+                Application.DoEvents(); // existing owner timer, not a second runtime engine
+                next = ReplacementTaskbar.ReadNativeShellIdentity();
+                if (next.Handle != IntPtr.Zero && next.Pid != 0 && next.Pid != old.Pid &&
+                    ReplacementTaskbar.ShellIdentityForTest == next &&
+                    originalBars.All(x => x.IsDisposed) &&
+                    ReplacementTaskbar.OverlayWindowsForTest().Any(x => x.Visible)) break;
+                if (!launchAttempted && clock.Elapsed > TimeSpan.FromSeconds(8) && next.Handle == IntPtr.Zero)
+                {
+                    launchAttempted = true;
+                    using var restarted = Process.Start(new ProcessStartInfo(explorer) { UseShellExecute = true });
+                }
+                Thread.Sleep(100);
+            }
+            check(next.Handle != IntPtr.Zero && next.Pid != 0 && next.Pid != old.Pid &&
+                ReplacementTaskbar.ShellIdentityForTest == next, "real new Explorer generation adopted by existing timer");
+            using var newShell = Process.GetProcessById(checked((int)next.Pid));
+            check(newShell.SessionId == current.SessionId &&
+                string.Equals(newShell.MainModule?.FileName, explorer, StringComparison.OrdinalIgnoreCase),
+                "new shell verified");
+            check(originalBars.All(x => x.IsDisposed) &&
+                ReplacementTaskbar.OverlayWindowsForTest().Any(x => x.Visible), "old overlays disposed and new overlay visible");
+            ReplacementTaskbar.Stop();
+            check(ReplacementTaskbar.OverlayWindowsForTest().Length == 0 &&
+                ReplacementTaskbar.ReadNativeShellIdentity() == next && IsWindowVisible(next.Handle),
+                "owner shutdown leaves native Windows tray visible");
+        }
+        finally
+        {
+            ReplacementTaskbar.Stop();
+            if (killed && ReplacementTaskbar.ReadNativeShellIdentity().Handle == IntPtr.Zero)
+            {
+                using var restored = Process.Start(new ProcessStartInfo(explorer) { UseShellExecute = true });
+            }
+        }
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
 }
