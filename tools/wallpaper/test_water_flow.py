@@ -28,4 +28,17 @@ class DischargeTests(unittest.TestCase):
         model.apply(out,2.1,foam_allowed=np.zeros((50,130),np.float32))
         self.assertTrue(np.array_equal(out[110:160,15:145],base[110:160,15:145]))
 
+    def test_loop_periodicity(self):
+        model=WheelDischarge([Stream(80,10,110,-14,18,140,3,7)],(0,0,180,110),(0,110,180,65),(66,110))
+        a=np.full((180,180,3),40,np.uint8); b=a.copy()
+        model.apply(a,1.25); model.apply(b,31.25)
+        np.testing.assert_array_equal(a,b)
+    def test_each_stream_has_own_impact(self):
+        streams=[Stream(80,10,110,-14,18,140,3,7),Stream(120,40,115,10,20,130,3,5)]
+        model=WheelDischarge(streams,(0,0,180,110),(0,110,180,65),(66,110))
+        for stream in streams:
+            x,y=stream.position(float(stream.travel_time(stream.end_y)))
+            self.assertGreater(model.impact_env[round(y)-110,round(x)],.95)
+        self.assertLess(model.impact_env[0,97],.1)
+
 if __name__=='__main__':unittest.main()
