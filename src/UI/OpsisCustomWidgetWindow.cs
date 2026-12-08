@@ -16,6 +16,7 @@ public sealed class OpsisCustomWidgetWindow : Form
     private readonly System.Collections.Generic.List<(Label Label, OpsisWidgetDesigner.Row Row)> _rows = new();
     private static readonly HashSet<OpsisCustomWidgetWindow> OpenWindows = new();
     private static System.Windows.Forms.Timer? _refresh;
+    private static int _refreshCursor;
     private readonly bool _dynamic;
     private bool _hiddenForSession;
     private string? _savedDesignName;
@@ -38,16 +39,24 @@ public sealed class OpsisCustomWidgetWindow : Form
     {
         if (!NeedsRefresh)
         {
-            _refresh?.Dispose(); _refresh = null; return;
+            _refresh?.Dispose(); _refresh = null; _refreshCursor = 0; return;
         }
         if (_refresh != null) return;
         _refresh = new System.Windows.Forms.Timer { Interval = PerformanceProfile.ForFeature(PerfFeature.Widgets).CustomWidgetRefreshMs };
         _refresh.Tick += (_, _) =>
         {
             if (!Permitted) { ReconcileSession(); return; }
-            if (_refresh != null) _refresh.Interval = PerformanceProfile.ForFeature(PerfFeature.Widgets).CustomWidgetRefreshMs;
-            foreach (var window in OpenWindows.ToArray())
-                if (window.Visible && !window.IsDisposed && window._dynamic) window.UpdateText();
+            var budget = PerformanceProfile.ForFeature(PerfFeature.Widgets);
+            if (_refresh != null && _refresh.Interval != budget.CustomWidgetRefreshMs)
+                _refresh.Interval = budget.CustomWidgetRefreshMs;
+            var eligible = OpenWindows.Where(window => window.Visible && !window.IsDisposed && window._dynamic).ToArray();
+            ResourceEvidence.RunBudgetedBatch(eligible, ref _refreshCursor, TimeSpan.FromMilliseconds(budget.CustomWidgetWorkMs),
+                window =>
+                {
+                    if (window.IsDisposed || !window.Visible) return;
+                    try { window.UpdateText(); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+                });
         };
         _refresh.Start();
     }

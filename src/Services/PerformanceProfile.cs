@@ -50,6 +50,7 @@ namespace MotionDesk.Services
             _ => 1920 * 1080
         };
         internal int CustomWidgetRefreshMs => (int)Math.Round(1000 * RefreshScale);
+        internal int CustomWidgetWorkMs => Tier switch { HardwareTier.Low => 12, HardwareTier.High => 24, _ => 16 };
         internal int DeskStripPollMs => Tier == HardwareTier.Low ? 3500 : 1500;
         internal int DeskStripAnimationMs => Animations ? 16 : 33;
 

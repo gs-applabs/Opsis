@@ -207,6 +207,18 @@ Check(refreshes == 1, "coalesced notification delivered once on owner context");
 signal.Request(ctx, () => active, () => refreshes++, _ => {});
 active = false; ctx.Drain();
 Check(refreshes == 1, "queued refresh does not run after owner exit");
+var workClock = new ManualClock();
+var visits = new List<int>();
+int cursor = 0;
+var items = new[]{1,2,3,4};
+int RunBudget() => ResourceEvidence.RunBudgetedBatch(items, ref cursor, TimeSpan.FromSeconds(2),
+    item => { visits.Add(item); workClock.Advance(1); }, workClock);
+Check(RunBudget() == 2 && cursor == 2, "work budget yields before more items after deadline");
+Check(RunBudget() == 2 && cursor == 0 && visits.SequenceEqual(items), "work budget rotates fairly across timer ticks");
+Check(ResourceEvidence.RunBudgetedBatch(items, ref cursor, TimeSpan.FromSeconds(1),
+    item => workClock.Advance(10), workClock) == 1, "single slow item is cooperative and never forcibly interrupted");
+Check(ResourceEvidence.RunBudgetedBatch(Array.Empty<int>(), ref cursor, TimeSpan.FromSeconds(1), _ => {}, workClock) == 0 && cursor == 0,
+    "empty owner batch consumes no work");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

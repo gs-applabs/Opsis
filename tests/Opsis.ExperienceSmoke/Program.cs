@@ -403,6 +403,18 @@ void Check(bool condition, string description)
 try
 {
     // Real settings store and existing subscribers, in the isolated test profile.
+    var lowBudget = PerformanceProfile.For(HardwareTier.Low);
+    var balancedBudget = PerformanceProfile.For(HardwareTier.Balanced);
+    var highBudget = PerformanceProfile.For(HardwareTier.High);
+    Check(lowBudget.WallpaperPixelBudget == 1280*720 && balancedBudget.WallpaperPixelBudget == 1920*1080 &&
+        highBudget.WallpaperPixelBudget == 3840*2160 && lowBudget.WallpaperFps == 15 && highBudget.WallpaperFps == 60,
+        "3750 real wallpaper render limits from canonical profile");
+    Check(lowBudget.CustomWidgetRefreshMs == 2500 && balancedBudget.CustomWidgetRefreshMs == 1000 &&
+        lowBudget.CustomWidgetWorkMs < balancedBudget.CustomWidgetWorkMs && balancedBudget.CustomWidgetWorkMs < highBudget.CustomWidgetWorkMs,
+        "3750 widget cadence and cooperative work budget");
+    Check(lowBudget.DeskStripPollMs == 3500 && highBudget.DeskStripPollMs == 1500 &&
+        lowBudget.DeskStripAnimationMs == 33 && highBudget.DeskStripAnimationMs == 16,
+        "3750 DeskStrip cadence budget");
     var originalPerf = AppSettings.Load().PerfFeatureTier;
     int deliveredSettings = 0;
     Action failSettings = () => throw new IOException("fixture settings listener");
@@ -426,6 +438,11 @@ try
         config.Save();
         Check(deliveredSettings == 3 && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == null,
             "3750 undefined hardware tier refused");
+        PerformanceProfile.SetFeatureOverride(PerfFeature.Wallpaper, HardwareTier.Low);
+        PerformanceProfile.SetFeatureOverride(PerfFeature.Widgets, HardwareTier.High);
+        Check(deliveredSettings == 5 && PerformanceProfile.ForFeature(PerfFeature.Wallpaper).WallpaperPixelBudget == 1280*720 &&
+            PerformanceProfile.ForFeature(PerfFeature.Widgets).CustomWidgetWorkMs == 24,
+            "3750 atomic feature updates preserve independent overrides and notify actual owners");
     }
     finally
     {

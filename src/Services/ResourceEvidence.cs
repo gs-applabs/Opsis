@@ -1,10 +1,36 @@
 using System;
+using System.Collections.Generic;
 namespace MotionDesk.Services;
 
 // Shared validity rules, no sampling or additional resource owner.
 internal static class ResourceEvidence
 {
     internal enum LoadState { Unknown, Calm, Over }
+
+    // Cooperative elapsed-time cap: always allow one item, then yield until
+    // the next existing timer tick. A single slow synchronous item cannot
+    // be preempted safely. The rotating cursor avoids starving later items.
+    internal static int RunBudgetedBatch<T>(IReadOnlyList<T> items, ref int next,
+        TimeSpan budget, Action<T> work, TimeProvider? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(work);
+        if (budget <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(budget));
+        if (items.Count == 0) { next = 0; return 0; }
+        clock ??= TimeProvider.System;
+        long began = clock.GetTimestamp();
+        next = Math.Clamp(next, 0, items.Count - 1);
+        int processed = 0;
+        while (processed < items.Count)
+        {
+            int index = next;
+            next = (next + 1) % items.Count;
+            work(items[index]);
+            processed++;
+            if (clock.GetElapsedTime(began) >= budget) break;
+        }
+        return processed;
+    }
     internal static bool Valid(double? value) =>
         value is double n && double.IsFinite(n) && n >= 0 && n <= 100;
 
