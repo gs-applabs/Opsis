@@ -121,4 +121,32 @@ using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
     Check(refused && trace.Count == 0, "missing compensation refused before start");
 }
 Check(trace.SequenceEqual(new[]{"owner"}), "previous owner still compensated");
+trace.Clear();
+using (var cancellation = new CancellationTokenSource())
+{
+    cancellation.Cancel();
+    using var scope = new CoreStartupScope(cancellation.Token, (_, _) => {});
+    scope.Own("allocated", () => trace.Add("allocated"));
+    try { scope.Start("not started", () => trace.Add("unexpected"), () => trace.Add("unexpected undo")); }
+    catch (OperationCanceledException) { }
+}
+Check(trace.SequenceEqual(new[]{"allocated"}), "already allocated owner released after pre-cancellation");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (name, _) => trace.Add("error:" + name)))
+{
+    scope.Start("mandatory", () => {}, () => trace.Add("mandatory"));
+    bool ok = scope.StartOptional("optional", () => throw new IOException("fixture"), () => trace.Add("optional"));
+    Check(!ok && !scope.IsClosed && trace.SequenceEqual(new[]{"optional","error:optional"}), "optional partial start compensates only failed owner");
+    scope.Start("next", () => trace.Add("next"), () => trace.Add("undo:next"));
+}
+Check(trace.SequenceEqual(new[]{"optional","error:optional","next","undo:next","mandatory"}), "optional failure preserves independent owners and reverse cleanup");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.Start("mandatory", () => {}, () => trace.Add("mandatory"));
+    bool refused = false;
+    try { scope.StartOptional("unsafe", () => throw new IOException(), () => throw new IOException()); }
+    catch (IOException) { refused = true; }
+    Check(refused && scope.IsClosed && trace.SequenceEqual(new[]{"mandatory"}), "failed optional compensation aborts startup");
+}
 Console.WriteLine($"Core foundation: {checks} checks passed.");

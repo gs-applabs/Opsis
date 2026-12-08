@@ -77,11 +77,11 @@ namespace MotionDesk.Widgets
             _containersOnly = containersOnly;
             using var startup = new CoreStartupScope(cancellation,
                 (name, ex) => RotatingLogger.Write("Tray startup rollback " + name + ": " + ex.Message));
-            startup.Start("mandatory hotkeys", () => { }, _hotkeys.Dispose);
-            startup.Start("experience timer", () => { }, _experienceTimer.Dispose);
+            startup.Own("mandatory hotkeys", _hotkeys.Dispose);
+            startup.Own("experience timer", _experienceTimer.Dispose);
             void TrackTray()
             {
-                startup.Start("tray icon and menu", () => { }, () =>
+                startup.Own("tray icon and menu", () =>
                 {
                     if (_trayIcon != null)
                     {
@@ -116,7 +116,7 @@ namespace MotionDesk.Widgets
                     Visible = true
                 };
                 TrackTray();
-                startup.Start("hot corners", () => { }, _hotCorners.Dispose);
+                startup.Own("hot corners", _hotCorners.Dispose);
                 try
                 {
                     bool review = WindowsUpdateGuard.EvaluateStartup();
@@ -155,7 +155,7 @@ namespace MotionDesk.Widgets
             }
             startup.Start("navigation callback", () => OpenPage = p => { try { ShowMainWindow(p); } catch (Exception) { } }, () => OpenPage = null);
             _hotCorners = new HotCornersService(() => ShowMainWindow("Personalization"));
-            startup.Start("hot corners", () => { }, _hotCorners.Dispose);
+            startup.Own("hot corners", _hotCorners.Dispose);
             // Safe mode (v2.0 handoff, Φάση 1 §S): αν ενεργό, παραλείπονται plugins/wallpaper/
             // "Last Session" παρακάτω — μόνο το βασικό UI. Ο μετρητής crash μηδενίζεται μετά από
             // 30s επιτυχούς λειτουργίας (one-shot timer πιο κάτω), όχι αμέσως, ώστε ένα crash λίγο
@@ -216,17 +216,16 @@ namespace MotionDesk.Widgets
                     else RotatingLogger.Write("Plugin discovery and assembly loading deferred until explicitly requested.");
                 }
                 else RotatingLogger.Write("Optional plugins held until Windows build compatibility review and Opsis restart.");
-                try
+                if (!reviewRequired)
                 {
-                    if (!reviewRequired)
+                    var appearance = MotionDesk.Appearance.AppearanceService.Instance;
+                    startup.StartOptional("appearance", () =>
                     {
-                        var appearance = MotionDesk.Appearance.AppearanceService.Instance;
                         if (!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AppearanceAutomatic))
                             appearance.SetSessionAllowed(false);
                         appearance.Start();
-                    }
+                    }, appearance.Stop);
                 }
-                catch (Exception e) { RotatingLogger.Write("Appearance service: " + e.Message); }
             }
             // Start-up before the other start-up apps: switched on ONCE after the first run when Start with Windows is on (Settings can turn it off; never repeated)
             try
@@ -515,7 +514,7 @@ namespace MotionDesk.Widgets
                 }
                 catch (Exception ex) { RotatingLogger.Write("Desktop menu setup failed: " + ex.Message); }
             }
-            if (!safeMode) { try { StudioMusic.Start(); } catch (Exception ex) { RotatingLogger.Write("music overlay failed to start: " + ex.Message); } }
+            if (!safeMode) startup.StartOptional("music overlay", StudioMusic.Start, StudioMusic.Stop);
             if (!safeMode) startup.Start("desk strip", () => DeskStripHostEngine.Instance.RestoreStartupSelection(), DeskStripHostEngine.CloseForExitIfCreated);
             if (!safeMode && AppSettings.Load().UseNativeContainers) startup.Start("native containers", StartNativeContainers, StopNativeContainers);
             // Include the seven native-container registrations in the same conflict summary.
@@ -555,8 +554,7 @@ namespace MotionDesk.Widgets
             if (!safeMode && !reviewRequired && !reducedStartup) MotionDesk.UI.OpsisCustomWidgetWindow.RestoreStartupWidgets();
             if (!safeMode && !reviewRequired)
             {
-                try { AutomationService.StartForHost(); }
-                catch (Exception ex) { RotatingLogger.Write("Profile automation startup: " + ex.GetType().Name); }
+                startup.StartOptional("profile automation", AutomationService.StartForHost, AutomationService.StopForHost);
             }
             AppActivity.RequestRefresh();
             _wallpaperEnabled = WallpaperHostEngine.Instance.IsEnabled;
