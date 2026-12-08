@@ -31,8 +31,8 @@ namespace MotionDesk.Services
         private int _captureGeneration = -1;
         private float _resumeFade = 1f;
         private readonly int[] _bandBinEdges;
-        public bool IsAvailable => _acquired && (_privateInput?.IsAvailable ?? SharedLoopbackCapture.IsAvailable);
-        public bool HasRecentSignal => _acquired && (_privateInput?.HasRecentSignal ?? SharedLoopbackCapture.HasRecentSignal);
+        public bool IsAvailable => !_disposed && !RuntimeSessionPolicy.IsTerminating && _acquired && (_privateInput?.IsAvailable ?? SharedLoopbackCapture.IsAvailable);
+        public bool HasRecentSignal => !_disposed && !RuntimeSessionPolicy.IsTerminating && _acquired && (_privateInput?.HasRecentSignal ?? SharedLoopbackCapture.HasRecentSignal);
 
         // "Audio Enhancement" — ζητήθηκε ρητά, εμπνευσμένο από τη ΛΟΓΙΚΗ του FXSound (github.com/
         // fxsound2/fxsound-app), όχι αντιγραφή: το FXSound τρέχει σαν system-wide Audio Processing
@@ -90,7 +90,7 @@ namespace MotionDesk.Services
         // — ο caller απλά βλέπει επίπεδες μπάρες, όχι crash.
         public float[] GetBands()
         {
-            if (!_acquired || RuntimeSessionPolicy.IsTerminating) { Array.Clear(_bands); return _bands; }
+            if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating) { ClearFrame(); return _bands; }
 
             // Bluetooth/HDMI device reconnect: fade from silence into the new live
             // FFT stream, without a flash of full-height spectrum bars.
@@ -102,8 +102,7 @@ namespace MotionDesk.Services
             }
             if (!(_privateInput?.CopyLatest(_samples) ?? SharedLoopbackCapture.CopyLatest(_samples)))
             {
-                Array.Clear(_bands);
-                Array.Clear(_fftBuffer);
+                ClearFrame();
                 return _bands;
             }
             {
@@ -141,11 +140,23 @@ namespace MotionDesk.Services
             return _bands;
         }
 
+        private void ClearFrame()
+        {
+            Array.Clear(_bands);
+            Array.Clear(_samples);
+            Array.Clear(_fftBuffer);
+        }
+
         // Read after GetBands(), so the canvas spectrum and oscilloscope use the same captured samples.
         internal (byte[] Frequency, byte[] Waveform) GetVisualizerFrame()
         {
             var frequency = new byte[FftLength / 2];
             var waveform = new byte[256];
+            if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating)
+            {
+                Array.Fill(waveform, (byte)128);
+                return (frequency, waveform);
+            }
             for (int i = 0; i < frequency.Length; i++)
             {
                 float real = _fftBuffer[i].X, imaginary = _fftBuffer[i].Y;
@@ -183,13 +194,14 @@ namespace MotionDesk.Services
             else if (active) SharedLoopbackCapture.Acquire();
             else SharedLoopbackCapture.Release();
             _acquired = active;
+            if (!active) { ClearFrame(); _captureGeneration = -1; }
         }
 
         public void Dispose()
         {
             if (_disposed) return;
             try { SetActive(false); }
-            finally { _disposed = true; _privateInput?.Dispose(); }
+            finally { _disposed = true; _acquired = false; ClearFrame(); _privateInput?.Dispose(); }
         }
     }
 }

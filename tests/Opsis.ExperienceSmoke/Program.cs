@@ -4966,6 +4966,32 @@ try
             }
 
             System.Windows.Forms.Application.EnableVisualStyles();
+            var widgetAdmissionBefore = RuntimeSessionPolicy.Allowed;
+            try
+            {
+                RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.Widgets, true);
+                var host = MotionDesk.Widgets.WidgetHostEngine.Instance;
+                MotionDesk.Widgets.SnapOverlayWindow.ReleaseIfCreated();
+                MotionDesk.Widgets.SnapOverlayWindow.UpdateGuides(null, null);
+                if (MotionDesk.Widgets.SnapOverlayWindow.HasLiveOverlay)
+                    throw new InvalidOperationException("Empty snap created a native overlay.");
+                for (int repeat=0; repeat<3; repeat++)
+                {
+                    using var hosted = host.SpawnCore("clock",40,40,320,220,persistStartup:false);
+                    MotionDesk.Widgets.SnapOverlayWindow.UpdateGuides(40,40);
+                    if (!MotionDesk.Widgets.SnapOverlayWindow.HasLiveOverlay)
+                        throw new InvalidOperationException("Active snap guide missing.");
+                    hosted.Dispose();
+                    if (host.GetActiveWidgets().Contains(hosted) || MotionDesk.Widgets.SnapOverlayWindow.HasLiveOverlay)
+                        throw new InvalidOperationException("Direct disposal retained widget or overlay owner.");
+                }
+                Console.WriteLine("PASS 3 hosted widget cycles: direct disposal and transient guide HWND");
+            }
+            finally
+            {
+                MotionDesk.Widgets.WidgetHostEngine.CloseForHostIfCreated();
+                RuntimeSessionPolicy.SetAllowed(widgetAdmissionBefore);
+            }
             // The real Studio navigation must not create a second hidden HWND
             // tree; direct Dispose must remove all window-level owners.
             var settingsForNavigation = AppSettings.Load();
@@ -5093,8 +5119,18 @@ try
     SharedLoopbackCapture.Acquire();
     SharedLoopbackCapture.SelectInput(null);
     using(var terminalSpectrum = new AudioSpectrumService(8))
-        Check(!terminalSpectrum.IsAvailable && terminalSpectrum.GetBands().All(v=>v==0),
+    {
+        Check(!terminalSpectrum.IsAvailable && !terminalSpectrum.HasRecentSignal && terminalSpectrum.GetBands().All(v=>v==0),
             "terminal spectrum cannot reopen audio device");
+        var silentFrame = terminalSpectrum.GetVisualizerFrame();
+        Check(silentFrame.Frequency.All(v=>v==0) && silentFrame.Waveform.All(v=>v==128),
+            "terminal canvas spectrum and waveform are silent");
+        terminalSpectrum.SetActive(true);
+        terminalSpectrum.Dispose();
+        silentFrame = terminalSpectrum.GetVisualizerFrame();
+        Check(silentFrame.Frequency.All(v=>v==0) && silentFrame.Waveform.All(v=>v==128),
+            "disposed spectrum never emits a non-silent frame");
+    }
     SharedLoopbackCapture.StopForHost();
     Check(SharedLoopbackCapture.TerminalResourcesReleased,
         "shared audio terminal state has no capture, reference, retired capture or restart timer");
