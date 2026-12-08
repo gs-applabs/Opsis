@@ -78,7 +78,8 @@ namespace MotionDesk.Widgets
         {
             _containersOnly = containersOnly;
             using var startup = new CoreStartupScope(cancellation,
-                (name, ex) => RotatingLogger.Write("Tray startup rollback " + name + ": " + ex.Message));
+                (name, ex) => RotatingLogger.Write("Tray startup rollback " + name + ": " + ex.Message),
+                onRecoveryFailure: WindowsUpdateGuard.HoldForRecovery);
             startup.Own("mandatory hotkeys", _hotkeys.Dispose);
             startup.Own("experience timer", _experienceTimer.Dispose);
             void TrackTray()
@@ -1639,7 +1640,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
                 Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
                 Step("application exit", Application.Exit);
-                if (shutdownFailed) SafeModeService.MarkRecoveryRequired();
+                if (shutdownFailed) WindowsUpdateGuard.HoldForRecovery();
             else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
             ShutdownSucceeded = !shutdownFailed;
                 ExitThread();
@@ -1677,7 +1678,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("plugins", () => PluginHost.Instance.StopAll());
             Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.Dispose(); _ownedTrayIcon?.Dispose(); _ownedTrayIcon=null; });
             Step("application exit", Application.Exit);
-            if (shutdownFailed) SafeModeService.MarkRecoveryRequired();
+            if (shutdownFailed) WindowsUpdateGuard.HoldForRecovery();
             else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
             ShutdownSucceeded = !shutdownFailed;
             ExitThread();

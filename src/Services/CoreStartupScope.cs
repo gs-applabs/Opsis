@@ -15,13 +15,15 @@ internal sealed class CoreStartupScope : IDisposable
     private readonly TimeProvider _clock;
     private readonly long _began;
     private readonly TimeSpan? _budget;
+    private readonly Action? _onRecoveryFailure;
+    internal bool RecoveryFailed { get; private set; }
     internal CoreStartupScope(CancellationToken token, Action<string, Exception> report,
-        TimeSpan? budget = null, TimeProvider? clock = null)
+        TimeSpan? budget = null, TimeProvider? clock = null, Action? onRecoveryFailure = null)
     {
         if (budget is { } limit && limit <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(budget));
         _token = token; _report = report;
         _clock = clock ?? TimeProvider.System;
-        _began = _clock.GetTimestamp(); _budget = budget;
+        _began = _clock.GetTimestamp(); _budget = budget; _onRecoveryFailure = onRecoveryFailure;
     }
 
     private void Checkpoint()
@@ -107,7 +109,7 @@ internal sealed class CoreStartupScope : IDisposable
             _undo.Pop();
             bool restored = TryCleanup(name, undo, _report);
             try { _report(name, ex); } catch { }
-            if (!restored) { Dispose(); throw; }
+            if (!restored) { MarkRecoveryFailure(); Dispose(); throw; }
             try { Checkpoint(); }
             catch { Dispose(); throw; }
             return false;
@@ -132,7 +134,15 @@ internal sealed class CoreStartupScope : IDisposable
         if (_closed) return;
         _closed = true;
         while (_undo.TryPop(out var item))
-            TryCleanup(item.Name, item.Undo, _report);
+            if (!TryCleanup(item.Name, item.Undo, _report)) MarkRecoveryFailure();
+    }
+
+    private void MarkRecoveryFailure()
+    {
+        if (RecoveryFailed) return;
+        RecoveryFailed = true;
+        try { _onRecoveryFailure?.Invoke(); }
+        catch (Exception ex) { try { _report("recovery hold", ex); } catch { } }
     }
 
     internal static bool TryCleanup(string name, Action action, Action<string, Exception> report)

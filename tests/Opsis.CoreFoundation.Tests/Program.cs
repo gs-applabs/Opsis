@@ -219,6 +219,19 @@ Check(ResourceEvidence.RunBudgetedBatch(items, ref cursor, TimeSpan.FromSeconds(
     item => workClock.Advance(10), workClock) == 1, "single slow item is cooperative and never forcibly interrupted");
 Check(ResourceEvidence.RunBudgetedBatch(Array.Empty<int>(), ref cursor, TimeSpan.FromSeconds(1), _ => {}, workClock) == 0 && cursor == 0,
     "empty owner batch consumes no work");
+trace.Clear();
+int recoveryHolds = 0;
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {},
+    onRecoveryFailure: () => recoveryHolds++))
+{
+    scope.Start("first", () => {}, () => trace.Add("first"));
+    scope.Start("bad undo", () => {}, () => throw new IOException("cleanup failed"));
+    try { scope.Start("bad start", () => throw new IOException("startup failed"),
+        () => throw new IOException("cleanup failed")); }
+    catch (IOException) { }
+    Check(scope.RecoveryFailed && recoveryHolds == 1 && trace.SequenceEqual(new[]{"first"}),
+        "failed compensation latches recovery exactly once and continues cleanup");
+}
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

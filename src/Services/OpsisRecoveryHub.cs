@@ -233,7 +233,11 @@ public static class OpsisRecoveryHub
                     if (!RestoreBytesMatch(dest, original[dest]))
                         throw new IOException("Restore target changed before replacement: " + dest);
                     Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                    AtomicFile.WriteRecoveryBytes(dest, bytes);
+                    AtomicFile.WriteRecoveryBytes(dest, bytes, () =>
+                    {
+                        if (!RestoreBytesMatch(dest, original[dest]))
+                            throw new IOException("Restore target changed before swap: " + dest);
+                    });
                     completed.Push((bytes, dest));
                 }
             }
@@ -249,7 +253,11 @@ public static class OpsisRecoveryHub
                             throw new IOException("Restore target changed during rollback: " + item.dest);
                         var prior = original[item.dest];
                         if (prior == null) File.Delete(item.dest);
-                        else AtomicFile.WriteRecoveryBytes(item.dest, prior);
+                        else AtomicFile.WriteRecoveryBytes(item.dest, prior, () =>
+                        {
+                            if (!RestoreBytesMatch(item.dest, item.bytes))
+                                throw new IOException("Restore target changed before compensation: " + item.dest);
+                        });
                         if (!RestoreBytesMatch(item.dest, prior))
                             throw new IOException("Restore rollback verification failed: " + item.dest);
                     }
@@ -257,7 +265,6 @@ public static class OpsisRecoveryHub
                 }
                 if (rollbackFailures.Count != 0)
                 {
-                    SafeModeService.MarkRecoveryRequired();
                     WindowsUpdateGuard.HoldForRecovery();
                     throw new AggregateException("Settings restore compensation failed; safety snapshot " + safety.Id,
                         new[] { failure }.Concat(rollbackFailures));
@@ -282,7 +289,7 @@ public static class OpsisRecoveryHub
     private static bool RestoreBytesMatch(string path, byte[]? expected)
     {
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
-        try { return ReadRestoreBytes(path).AsSpan().SequenceEqual(expected) && expected != null; }
+        try { var actual = ReadRestoreBytes(path); return expected != null && actual.AsSpan().SequenceEqual(expected); }
         catch (FileNotFoundException) { return expected == null; }
         catch (DirectoryNotFoundException) { return expected == null; }
     }

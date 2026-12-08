@@ -28,7 +28,7 @@ internal static class AtomicFile
 
     // RecoveryHub already owns a verified pre-restore snapshot. Preserve exact
     // bytes and leave existing .bak files untouched, including on compensation.
-    internal static void WriteRecoveryBytes(string path, byte[] bytes)
+    internal static void WriteRecoveryBytes(string path, byte[] bytes, Action verifyTarget)
     {
         lock (Sync(path))
         {
@@ -40,7 +40,7 @@ internal static class AtomicFile
                     stream.Write(bytes);
                     stream.Flush(flushToDisk: true);
                 }
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                verifyTarget();
                 File.Move(temp, path, overwrite: true);
             }
             finally

@@ -120,7 +120,11 @@ public static class WindowsUpdateGuard
     private static bool HasPending(State state) =>
         !string.IsNullOrEmpty(state.PendingFingerprint) || !string.IsNullOrEmpty(state.PendingShellStamp);
 
-    internal static void HoldForRecovery() => _runtimeHold = true;
+    internal static void HoldForRecovery()
+    {
+        _runtimeHold = true;
+        SafeModeService.MarkRecoveryRequired();
+    }
 
     internal static bool CanStartNativeMutation() =>
         WindowsPlatformCapabilities.IsSupportedHost && !SafeModeService.IsSafeMode &&

@@ -361,7 +361,8 @@ namespace MotionDesk
             // Blocking native calls cannot be forcibly interrupted; the next checkpoint compensates.
             using var startupCancellation = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(75));
             using var startup = new Services.CoreStartupScope(startupCancellation.Token,
-                (name, ex) => Services.RotatingLogger.Write("Startup rollback " + name + ": " + ex.Message));
+                (name, ex) => Services.RotatingLogger.Write("Startup rollback " + name + ": " + ex.Message),
+                onRecoveryFailure: Services.WindowsUpdateGuard.HoldForRecovery);
             EventHandler cancelStartup = (_, _) => startupCancellation.Cancel();
             startup.Start("startup cancellation hook",
                 () => Application.ApplicationExit += cancelStartup,
