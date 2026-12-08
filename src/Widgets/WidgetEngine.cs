@@ -228,6 +228,14 @@ namespace MotionDesk.Widgets
         private int _timerBaseMs;
         private PerfFeature _timerFeature = PerfFeature.Widgets;
         private bool _perfHooked;
+        private bool _widgetResourcesDisposed;
+        private Action? _clockStyleSubscription, _weatherLocationSubscription;
+        private readonly CancellationTokenSource _widgetLifetime = new();
+        private bool OwnerClosed => _widgetResourcesDisposed || IsDisposed || Disposing || RuntimeSessionPolicy.IsTerminating;
+        internal bool ResourcesReleased => _widgetResourcesDisposed && !_perfHooked &&
+            _clockStyleSubscription == null && _weatherLocationSubscription == null &&
+            _themeHandler == null && _presentationPrivacyChanged == null &&
+            _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null;
         public int RefreshPercent { get; private set; } = 100;
         private int EffectiveMonitorInterval() => Math.Clamp(
             (int)(PerformanceProfile.Interval(_timerFeature, _timerBaseMs) * RefreshPercent / 100.0), 250, 3600000);
@@ -379,27 +387,40 @@ namespace MotionDesk.Widgets
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (!disposing || _widgetResourcesDisposed) { base.Dispose(disposing); return; }
+            _widgetResourcesDisposed = true;
+            var failures = new List<Exception>();
+            void Release(Action action)
             {
-                AppActivity.FullscreenChanged -= ActivityChanged;
-                if (_presentationPrivacyChanged != null) AppSettings.SettingsSaved -= _presentationPrivacyChanged;
-                _presentationPrivacyChanged = null;
-                _audioSpectrum?.Dispose();
-                _audioSpectrum = null;
-                _weatherAnimation?.Dispose();
-                _weatherAnimation = null;
-                if (_perfHooked) { PerformanceGovernor.EffectiveChanged -= OnPerfChanged; _perfHooked = false; }
-                _nativeMonitorTimer?.Stop();
-                _nativeMonitorTimer?.Dispose();
-                _nativeMonitorTimer = null;
-                _webView?.Dispose();
-                _webView = null;
-                if (_themeHandler != null) { ThemeManager.Changed -= _themeHandler; ThemeManager.Repainted -= _themeHandler; }
-                _themeHandler = null;
-                _glassPane?.Dispose();
-                _glassPane = null;
+                try { action(); } catch (Exception ex) { failures.Add(ex); }
             }
-            base.Dispose(disposing);
+            // Revoke producers and subscribers first. Close and direct Dispose
+            // take the same path; one failing resource cannot skip the rest.
+            AppActivity.FullscreenChanged -= ActivityChanged;
+            if (_presentationPrivacyChanged != null) AppSettings.SettingsSaved -= _presentationPrivacyChanged;
+            _presentationPrivacyChanged = null;
+            if (_perfHooked) { PerformanceGovernor.EffectiveChanged -= OnPerfChanged; _perfHooked = false; }
+            if (_themeHandler != null) { ThemeManager.Changed -= _themeHandler; ThemeManager.Repainted -= _themeHandler; }
+            _themeHandler = null;
+            if (_clockStyleSubscription != null) { ThemeManager.Changed -= _clockStyleSubscription; ThemeManager.Repainted -= _clockStyleSubscription; }
+            _clockStyleSubscription = null;
+            if (_weatherLocationSubscription != null) WallpaperHostEngine.WeatherLocationChanged -= _weatherLocationSubscription;
+            _weatherLocationSubscription = null;
+            _geocodeHandler = null;
+            Release(_widgetLifetime.Cancel);
+            var timer = _nativeMonitorTimer; _nativeMonitorTimer = null;
+            var weather = _weatherAnimation; _weatherAnimation = null;
+            var audio = _audioSpectrum; _audioSpectrum = null;
+            var browser = _webView; _webView = null;
+            var pane = _glassPane; _glassPane = null;
+            Release(() => timer?.Dispose());
+            Release(() => weather?.Dispose());
+            Release(() => audio?.Dispose());
+            Release(() => browser?.Dispose());
+            Release(() => pane?.Dispose());
+            Release(_widgetLifetime.Dispose);
+            try { base.Dispose(disposing); } catch (Exception ex) { failures.Add(ex); }
+            if (failures.Count != 0) throw new AggregateException("Widget owner cleanup failed.", failures);
         }
 
         // ΔΙΟΡΘΩΣΗ "το λευκό πλαίσιο widget ΔΕΝ διορθώθηκε" (ο χρήστης επιβεβαίωσε με πριν/μετά
@@ -532,12 +553,13 @@ namespace MotionDesk.Widgets
                 _webView = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent };
                 panel.Controls.Add(_webView);
                 _webView.BringToFront();
-                await WidgetSdkView.InitializeAsync(_webView, package, () => RefreshPercent);
+                await WidgetSdkView.InitializeAsync(_webView, package, () => RefreshPercent, _widgetLifetime.Token);
             }
             catch (Exception ex)
             {
-                if (IsDisposed) return;
+                if (OwnerClosed) return;
                 _webView?.Dispose();
+                _webView = null;
                 values.Visible = true;
                 values.Text = MainWindow.StudioText("Could not open the widget.", "Το widget δεν άνοιξε.");
                 RotatingLogger.Write($"Widget {WidgetId}: {ex.Message}");
@@ -551,8 +573,11 @@ namespace MotionDesk.Widgets
                 if (IsDisposed) return;
                 _webView = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Transparent };
                 Controls.Add(_webView);
-                await _webView.EnsureCoreWebView2Async(await WebView2Support.CreateEnvironmentAsync());
-                if (IsDisposed || _webView.CoreWebView2 == null) return;
+                var browser = _webView;
+                var environment = await WebView2Support.CreateEnvironmentAsync().WaitAsync(_widgetLifetime.Token);
+                if (OwnerClosed || browser.IsDisposed) return;
+                await browser.EnsureCoreWebView2Async(environment);
+                if (OwnerClosed || browser.IsDisposed || browser.CoreWebView2 == null) return;
                 string htmlPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "widgets", WidgetId, "index.html");
                 WebView2Support.Harden(_webView.CoreWebView2, htmlPath);
                 _webView.CoreWebView2.AddHostObjectToScript("motionDesk", new WidgetBridge(this));
@@ -560,7 +585,7 @@ namespace MotionDesk.Widgets
             }
             catch (Exception ex)
             {
-                if (!IsDisposed) Text = $"Opsis - {WidgetId}";
+                if (!OwnerClosed) Text = $"Opsis - {WidgetId}";
                 System.Diagnostics.Debug.WriteLine($"WebView2 widget initialization failed: {ex}");
             }
         }
@@ -838,7 +863,7 @@ namespace MotionDesk.Widgets
 
         private async System.Threading.Tasks.Task ApplyGeocodedLocationAsync(string cityName)
         {
-            if (_geocodeHandler != null) await _geocodeHandler(cityName);
+            if (!OwnerClosed && _geocodeHandler != null) await _geocodeHandler(cityName);
         }
 
         // Κοινό, θεματισμένο "κέλυφος" widget: στρογγυλεμένες γωνίες + χρώματα από το UiTheme
@@ -1049,9 +1074,9 @@ namespace MotionDesk.Widgets
                 dateLabelAnalog.ForeColor = UiTheme.TextSecondary;
                 analog.Theme = AnalogTheme;
             }
-            ThemeManager.Changed += ApplyDigitalStyle;
-            ThemeManager.Repainted += ApplyDigitalStyle;
-            FormClosed += (_, _) => { ThemeManager.Changed -= ApplyDigitalStyle; ThemeManager.Repainted -= ApplyDigitalStyle; };
+            _clockStyleSubscription = ApplyDigitalStyle;
+            ThemeManager.Changed += _clockStyleSubscription;
+            ThemeManager.Repainted += _clockStyleSubscription;
 
             void ApplyVariant()
             {
@@ -1345,6 +1370,7 @@ namespace MotionDesk.Widgets
             int updateRevision = 0;
             async void Update()
             {
+                if (OwnerClosed) return;
                 int revision = ++updateRevision;
                 bool ok = true;
                 try
@@ -1353,8 +1379,8 @@ namespace MotionDesk.Widgets
                     double lat = shared.WeatherLat, lon = shared.WeatherLon;
                     if (_titleLabelRef != null) _titleLabelRef.Text = SharedName();
                     // the same providers, fallback and 10-minute cache as the wallpaper (NWS / Open-Meteo / MET Norway)
-                    using var doc = System.Text.Json.JsonDocument.Parse(await WeatherService.GetWallpaperWeatherJsonAsync(lat, lon));
-                    if (IsDisposed || revision != updateRevision) return;
+                    using var doc = System.Text.Json.JsonDocument.Parse(await WeatherService.GetWallpaperWeatherJsonAsync(lat, lon).WaitAsync(_widgetLifetime.Token));
+                    if (OwnerClosed || revision != updateRevision) return;
                     var r = doc.RootElement;
                     if (r.TryGetProperty("ok", out var okEl) && okEl.GetBoolean())
                     {
@@ -1372,7 +1398,7 @@ namespace MotionDesk.Widgets
                     }
                     else { icon.HasObservation = false; icon.Invalidate(); values.Text = LocalizationManager.T("WidgetText.WeatherUnavailable"); ok = false; }
                 }
-                catch { if (IsDisposed || revision != updateRevision) return; icon.HasObservation = false; icon.Invalidate(); values.Text = LocalizationManager.T("WidgetText.WeatherUnavailable"); ok = false; }
+                catch { if (OwnerClosed || revision != updateRevision) return; icon.HasObservation = false; icon.Invalidate(); values.Text = LocalizationManager.T("WidgetText.WeatherUnavailable"); ok = false; }
                 // Αν ο καιρός απέτυχε (π.χ. καμία σύνδεση στην εκκίνηση), ξαναδοκιμάζουμε σε 1 λεπτό αντί να
                 // περιμένουμε 15 λεπτά με "μη διαθέσιμο"· μετά την επιτυχία επιστρέφει στο κανονικό διάστημα.
                 if (!IsDisposed && _nativeMonitorTimer != null)
@@ -1383,14 +1409,18 @@ namespace MotionDesk.Widgets
             }
             OnGeocodeRequested(async cityName =>
             {
+                if (OwnerClosed) return;
                 var result = await WeatherService.GeocodeAsync(cityName);
-                if (result.HasValue)
+                if (!OwnerClosed && result.HasValue)
                     WallpaperHostEngine.Instance.SetWeatherLocation(result.Value.Name, result.Value.Lat, result.Value.Lon, "Open-Meteo (CC BY 4.0)", result.Value.Name);   // the shared place: wallpaper and widget follow it
             });
             // the place changed anywhere (wallpaper settings, this widget): refresh now
-            Action onPlace = () => { if (!IsDisposed) BeginInvoke(new Action(Update)); };
-            WallpaperHostEngine.WeatherLocationChanged += onPlace;
-            FormClosed += (_, _) => WallpaperHostEngine.WeatherLocationChanged -= onPlace;
+            _weatherLocationSubscription = () =>
+            {
+                if (OwnerClosed || !IsHandleCreated) return;
+                try { BeginInvoke(new Action(Update)); } catch (InvalidOperationException) { }
+            };
+            WallpaperHostEngine.WeatherLocationChanged += _weatherLocationSubscription;
             _nativeMonitorTimer = MonitorTimer(900000);
             _nativeMonitorTimer.Tick += (_, _) => { Update(); };
             Update();
@@ -1557,11 +1587,12 @@ namespace MotionDesk.Widgets
 
             async System.Threading.Tasks.Task RefreshAsync()
             {
+                if (OwnerClosed) return;
                 try
                 {
                     if (HidePrivate()) return;
                     var mgr = await WinRTMediaControl.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-                    if (IsDisposed || HidePrivate()) return;
+                    if (OwnerClosed || HidePrivate()) return;
                     session = mgr.GetCurrentSession();
                     if (session == null)
                     {
@@ -1571,7 +1602,7 @@ namespace MotionDesk.Widgets
                     }
                     var current = session;
                     var props = await current.TryGetMediaPropertiesAsync();
-                    if (IsDisposed || HidePrivate() || !ReferenceEquals(current, session)) return;
+                    if (OwnerClosed || HidePrivate() || !ReferenceEquals(current, session)) return;
                     var playback = current.GetPlaybackInfo();
                     statusLabel.Visible = false; titleLabel.Visible = true; artistLabel.Visible = true; controlsRow.Visible = true;
                     titleLabel.Text = props.Title ?? "";
@@ -1596,7 +1627,7 @@ namespace MotionDesk.Widgets
             }
 
             await RefreshAsync();
-            if (IsDisposed) return;
+            if (OwnerClosed) return;
             _nativeMonitorTimer = MonitorTimer(1500);
             bool refreshPending = false;
             _nativeMonitorTimer.Tick += async (_, _) =>
@@ -1649,6 +1680,7 @@ namespace MotionDesk.Widgets
 
             async System.Threading.Tasks.Task RefreshAsync()
             {
+                if (OwnerClosed) return;
                 try
                 {
                     if (HidePrivate()) return;
@@ -1664,9 +1696,9 @@ namespace MotionDesk.Widgets
                             return;
                         }
                     }
-                    if (IsDisposed || HidePrivate()) return;
+                    if (OwnerClosed || HidePrivate()) return;
                     var notifications = await listener.GetNotificationsAsync(WinRTNotifications.NotificationKinds.Toast);
-                    if (IsDisposed || HidePrivate()) return;
+                    if (OwnerClosed || HidePrivate()) return;
                     if (notifications.Count == 0)
                     {
                         statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsEmpty");
@@ -1707,7 +1739,7 @@ namespace MotionDesk.Widgets
             }
 
             await RefreshAsync();
-            if (IsDisposed) return;
+            if (OwnerClosed) return;
             _nativeMonitorTimer = MonitorTimer(5000);
             bool refreshPending = false;
             _nativeMonitorTimer.Tick += async (_, _) =>
@@ -1738,6 +1770,7 @@ namespace MotionDesk.Widgets
 
             async System.Threading.Tasks.Task RefreshAsync()
             {
+                if (OwnerClosed) return;
                 try
                 {
                     string selector = WinRTBluetooth.BluetoothDevice.GetDeviceSelector();
@@ -1780,7 +1813,7 @@ namespace MotionDesk.Widgets
             }
 
             await RefreshAsync();
-            if (IsDisposed) return;
+            if (OwnerClosed) return;
             _nativeMonitorTimer = MonitorTimer(8000);
             bool refreshPending = false;
             _nativeMonitorTimer.Tick += async (_, _) =>
@@ -2869,6 +2902,11 @@ namespace MotionDesk.Widgets
                 if (widget.IsDisposed) continue;
                 try { widget.Close(); }
                 catch (Exception ex) { failure ??= ex; }
+                if (RuntimeSessionPolicy.IsTerminating && !widget.IsDisposed)
+                {
+                    try { widget.Dispose(); }
+                    catch (Exception ex) { failure ??= ex; }
+                }
             }
             _activeWidgets.RemoveAll(w => w.IsDisposed);
             BackdropContrast.Refresh();

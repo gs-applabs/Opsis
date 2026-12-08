@@ -8,10 +8,13 @@ namespace MotionDesk.Widgets;
 
 internal static class WidgetSdkView
 {
-    internal static async Task InitializeAsync(WebView2 view, WidgetCatalog.Package package, Func<int> refreshPercent)
+    internal static async Task InitializeAsync(WebView2 view, WidgetCatalog.Package package, Func<int> refreshPercent, CancellationToken cancellation = default)
     {
-        await view.EnsureCoreWebView2Async(await WebView2Support.CreateEnvironmentAsync());
-        if (view.IsDisposed || view.CoreWebView2 is not { } core) return;
+        bool Closed() => cancellation.IsCancellationRequested || view.IsDisposed || RuntimeSessionPolicy.IsTerminating;
+        var environment = await WebView2Support.CreateEnvironmentAsync().WaitAsync(cancellation);
+        if (Closed()) return;
+        await view.EnsureCoreWebView2Async(environment);
+        if (Closed() || view.CoreWebView2 is not { } core) return;
         var origin = "https://" + package.Manifest.Id + ".widget.opsis.invalid/";
         bool OwnUrl(string uri) => uri.StartsWith(origin, StringComparison.Ordinal);
         core.Settings.AreDevToolsEnabled = false;
@@ -61,6 +64,7 @@ internal static class WidgetSdkView
         long lastSystemPush = 0;
         void PublishSystem()
         {
+            if (Closed()) return;
             if (digest.Length == 0 || !WidgetConsentStore.Allowed(package.Manifest.Id, digest) ||
                 !OwnUrl(core.Source ?? ""))
             {
@@ -79,7 +83,7 @@ internal static class WidgetSdkView
         }
         void Publish()
         {
-            if (view.IsDisposed || !OwnUrl(core.Source ?? "")) return;
+            if (Closed() || !OwnUrl(core.Source ?? "")) return;
             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
                 type = "opsis:state", api = 1, refreshPercent = Math.Clamp(refreshPercent(), 25, 400), language = LocalizationManager.CurrentLanguage,
@@ -90,7 +94,7 @@ internal static class WidgetSdkView
         }
         core.WebMessageReceived += (_, e) =>
         {
-            if (!OwnUrl(e.Source) || e.WebMessageAsJson.Length > 512) return;
+            if (Closed() || !OwnUrl(e.Source) || e.WebMessageAsJson.Length > 512) return;
             try
             {
                 using var message = JsonDocument.Parse(e.WebMessageAsJson);
@@ -107,6 +111,7 @@ internal static class WidgetSdkView
                             MainWindow.StudioText($"Allow '{package.Manifest.Name}' to read CPU/RAM statistics? This can be revoked from its context menu.",
                                 $"Επιτρέπεις στο '{package.Manifest.Name}' να διαβάζει CPU/RAM; Μπορείς να ανακαλέσεις τη συναίνεση από το μενού του widget."),
                             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                        if (Closed()) return;
                         if (answer == DialogResult.Yes) WidgetConsentStore.Grant(package.Manifest.Id, digest);
                     }
                     PublishSystem();
@@ -123,7 +128,7 @@ internal static class WidgetSdkView
 
     internal static void NotifyRefresh(WebView2? view, int refreshPercent)
     {
-        if (view?.IsDisposed != false || view.CoreWebView2 == null) return;
+        if (RuntimeSessionPolicy.IsTerminating || view?.IsDisposed != false || view.CoreWebView2 == null) return;
         view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
         {
             type = "opsis:refresh", refreshPercent = Math.Clamp(refreshPercent, 25, 400)

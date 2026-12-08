@@ -4957,6 +4957,14 @@ try
     {
         try
         {
+            for (int repeat=0; repeat<12; repeat++)
+            {
+                using var clockOwner = new MotionDesk.Widgets.WidgetWindow("clock",40,40,320,220);
+                clockOwner.Dispose(); // no FormClosed required
+                if (!clockOwner.IsDisposed || !clockOwner.ResourcesReleased)
+                    throw new InvalidOperationException("Direct clock widget disposal retained resources.");
+            }
+
             System.Windows.Forms.Application.EnableVisualStyles();
             var widgetLayout = OpsisWidgetDesigner.Read("Clock Demo");
             using var editor = new MotionDesk.UI.OpsisWidgetVisualDesignerForm(widgetLayout);
