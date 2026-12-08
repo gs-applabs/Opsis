@@ -1468,11 +1468,10 @@ namespace MotionDesk.Widgets
         private void ReconcileSession()
         {
             bool permitted = SessionPermitted;
-            if (_sessionPermitted == permitted) return;
-            _sessionPermitted = permitted;
+            if (_sessionPermitted == permitted && (permitted || !IsEnabled)) return;
             if (!permitted)
             {
-                _resumeRequested = IsEnabled;
+                _resumeRequested |= IsEnabled;
                 CloseForExit();
                 PluginHost.Instance.NotifyCrawlerP0EnvironmentChanged();
             }
@@ -1483,6 +1482,7 @@ namespace MotionDesk.Widgets
                 OpenDock(persistStartup: false);
                 _resumeRequested = false;
             }
+            _sessionPermitted = permitted;
         }
 
         // Restoring an existing preference must not rewrite it or emit a

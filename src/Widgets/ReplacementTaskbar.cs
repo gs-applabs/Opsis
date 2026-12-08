@@ -169,7 +169,7 @@ internal sealed class ReplacementTaskbar : Form
         if (!Admission) { Stop(); return; }
         if (_timer == null) return; // a stale queued callback cannot create another owner
         var identity = ReadNativeShellIdentity();
-        if (identity != _shellIdentity)
+        if (ShellAuthorityManager.ObserveGeneration(ref _shellIdentity, identity, () =>
         {
             // Discard all previous shell-bound windows and previews, never reuse
             // HWND state across Explorer generations.
@@ -178,7 +178,8 @@ internal sealed class ReplacementTaskbar : Form
             foreach (var old in Bars.Values) old.Dispose();
             Bars.Clear();
             _windows = []; _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
-            _shellIdentity = identity;
+        }))
+        {
             if (identity.Handle != IntPtr.Zero)
             {
                 if (!WindowsUpdateGuard.CanStartNativeMutation() ||

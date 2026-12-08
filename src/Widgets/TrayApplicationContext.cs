@@ -1156,7 +1156,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Apply(SessionBackgroundService.VirtualWorkspaceWallpaper, VirtualWorkspaces.ReconcileSession);
             Apply(SessionBackgroundService.AnimatedWallpaper, WallpaperHostEngine.ReconcileSessionIfCreated);
             Apply(SessionBackgroundService.IndependentWeatherOverlay, WallpaperHostEngine.ReconcileIndependentOverlayIfCreated);
-            Apply(SessionBackgroundService.DeskStrip, DeskStripHostEngine.ReconcileSessionIfCreated);
+            Apply(SessionBackgroundService.DeskStrip | SessionBackgroundService.ReplacementTaskbar, () =>
+            {
+                // Yield first, then reconcile the dock and re-admit the overlay
+                // with updated reservations. Both existing owners retry together.
+                ReplacementTaskbar.Stop();
+                DeskStripHostEngine.ReconcileSessionIfCreated();
+                ReplacementTaskbar.RefreshSettings();
+            });
             Apply(SessionBackgroundService.Widgets, WidgetHostEngine.ReconcileSessionIfCreated);
             Apply(SessionBackgroundService.MusicVisualizer, StudioMusic.ReconcileSession);
             Apply(SessionBackgroundService.AppearanceAutomatic, () =>
@@ -1167,7 +1174,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             });
             Apply(SessionBackgroundService.AutoTile, AutoTileService.RefreshSettings);
             Apply(SessionBackgroundService.AdaptiveSampling, PerformanceGovernor.ReconcileSession);
-            Apply(SessionBackgroundService.ReplacementTaskbar, ReplacementTaskbar.RefreshSettings);
+
             Apply(SessionBackgroundService.ZoneSnap, () =>
             {
                 if (!held && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ZoneSnap)) ZoneSnapEngine.Start();

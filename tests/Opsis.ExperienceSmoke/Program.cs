@@ -2239,7 +2239,33 @@ try
     bool badJournal3750 = false;
     try { _ = ShellAuthorityManager.ReadJournal(); } catch (JsonException) { badJournal3750 = true; }
     Check(badJournal3750, "3750 malformed shell journal cannot be interpreted as committed");
-    File.Delete(shellJournal3750);
+    File.WriteAllText(shellJournal3750, JsonSerializer.Serialize(
+        new ShellAuthorityManager.Journal(1, true, false, "Pending", DateTime.UtcNow)));
+    var beforeShell3750 = AppSettings.Load().ReplaceWindowsTaskbar;
+    try
+    {
+        ShellAuthorityManager.SetReplacementPreference(false);
+        Check(!AppSettings.Load().ReplaceWindowsTaskbar && ShellAuthorityManager.ReadJournal()?.Phase == "Committed" &&
+            ShellAuthorityManager.JournalAllowsOverlay(), "3750 explicit Windows taskbar selection resolves pending journal and commits real preference");
+    }
+    finally
+    {
+        AppSettings.Update(s => s.ReplaceWindowsTaskbar = beforeShell3750);
+        File.Delete(shellJournal3750);
+    }
+    (IntPtr Handle, uint Pid) generation3750 = default;
+    int releases3750 = 0;
+    Check(ShellAuthorityManager.ObserveGeneration(ref generation3750, (new IntPtr(123), 100), () => releases3750++) &&
+        !ShellAuthorityManager.ObserveGeneration(ref generation3750, (new IntPtr(123), 100), () => releases3750++) &&
+        ShellAuthorityManager.ObserveGeneration(ref generation3750, default, () => releases3750++) &&
+        ShellAuthorityManager.ObserveGeneration(ref generation3750, (new IntPtr(123), 101), () => releases3750++) &&
+        releases3750 == 3, "3750 native shell generation loss and PID reuse invalidate previous owner exactly once");
+    bool generationFailed3750 = false;
+    try { ShellAuthorityManager.ObserveGeneration(ref generation3750, default, () => throw new IOException("release failed")); }
+    catch (IOException) { generationFailed3750 = true; }
+    Check(generationFailed3750 && generation3750.Pid == 101 &&
+        ShellAuthorityManager.ObserveGeneration(ref generation3750, default, () => releases3750++),
+        "3750 failed shell generation release stays retryable");
     Check(MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(false, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, false, false, false) &&

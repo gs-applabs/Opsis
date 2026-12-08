@@ -22,11 +22,17 @@ internal static class ShellAuthorityManager
     {
         string path = JournalPath;
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
-        if (!File.Exists(path)) return null;
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        FileStream opened;
+        try { opened = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+        using var stream = opened;
         if (stream.Length is <= 0 or > 4096) throw new InvalidDataException("Invalid shell journal size.");
         using var doc = JsonDocument.Parse(stream);
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        foreach (var required in new[] { "Schema", "Before", "Requested", "Phase", "Utc" })
+            if (!doc.RootElement.TryGetProperty(required, out _))
+                throw new InvalidDataException("Missing shell journal field: " + required);
         var value = doc.RootElement.Deserialize<Journal>() ?? throw new InvalidDataException("Invalid shell journal.");
         if (value.Schema != 1 || value.Phase is not ("Pending" or "Committed" or "RolledBack") ||
             value.Utc == default) throw new InvalidDataException("Unknown shell journal state.");
@@ -36,6 +42,8 @@ internal static class ShellAuthorityManager
     private static void WriteJournal(Journal value)
     {
         string path = JournalPath;
+        _checkedPath = path;
+        _journalClear = false; // failed persistence must never reuse a prior admission
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
         Directory.CreateDirectory(OpsisRecoveryHub.Root);
@@ -70,6 +78,17 @@ internal static class ShellAuthorityManager
 
     internal static bool DockPermitted(bool session, bool held) => session && !held;
 
+    internal static bool ObserveGeneration(ref (IntPtr Handle, uint Pid) previous,
+        (IntPtr Handle, uint Pid) current, Action releasePrevious)
+    {
+        if (current.Handle == IntPtr.Zero || current.Pid == 0) current = default;
+        if (previous == current) return false;
+        // Update only after release succeeds; a failed owner remains retryable.
+        releasePrevious();
+        previous = current;
+        return true;
+    }
+
     internal static Rectangle ResolveOverlay(OpsisTaskbarDesigner.Profile profile, Rectangle desired,
         Rectangle work, IReadOnlyList<Rectangle> reservations) =>
         OpsisTaskbarDesigner.AvoidDeskStrip(profile, desired, work, reservations);
@@ -84,10 +103,18 @@ internal static class ShellAuthorityManager
         if (_transition) throw new InvalidOperationException("Shell transition already active.");
         if (requested && !WindowsUpdateGuard.CanStartNativeMutation())
             throw new InvalidOperationException("Shell compatibility review required.");
-        _ = ReadJournal(); // refuse malformed journal; don't overwrite recovery evidence
+        try { _ = ReadJournal(); } // refuse malformed journal; don't overwrite recovery evidence
+        catch
+        {
+            _checkedPath = JournalPath; _journalClear = false;
+            ReplacementTaskbar.Stop();
+            throw;
+        }
         bool before = AppSettings.Load().ReplaceWindowsTaskbar;
         var intent = new Journal(1, before, requested, "Pending", DateTime.UtcNow);
-        WriteJournal(intent);
+        try { WriteJournal(intent); }
+        catch { ReplacementTaskbar.Stop(); throw; }
+        bool saveAttempted = false;
         _transition = true;
         try
         {
@@ -95,6 +122,7 @@ internal static class ShellAuthorityManager
             AppSettings.Update(s =>
             {
                 if (s.ReplaceWindowsTaskbar != before) throw new IOException("Taskbar preference changed outside transition.");
+                saveAttempted = true;
                 s.ReplaceWindowsTaskbar = requested;
             });
             if (AppSettings.Load().ReplaceWindowsTaskbar != requested) throw new IOException("Taskbar preference readback failed.");
@@ -106,13 +134,16 @@ internal static class ShellAuthorityManager
             try
             {
                 ReplacementTaskbar.Stop();
-                AppSettings.Update(s =>
+                if (saveAttempted)
                 {
-                    if (s.ReplaceWindowsTaskbar != requested && s.ReplaceWindowsTaskbar != before)
-                        throw new IOException("Unexpected taskbar preference.");
-                    s.ReplaceWindowsTaskbar = before;
-                });
-                if (AppSettings.Load().ReplaceWindowsTaskbar != before) throw new IOException("Taskbar preference rollback failed.");
+                    AppSettings.Update(s =>
+                    {
+                        // Only the recorded before/requested values exist for this
+                        // boolean; the serialized settings update preserves other fields.
+                        s.ReplaceWindowsTaskbar = before;
+                    });
+                    if (AppSettings.Load().ReplaceWindowsTaskbar != before) throw new IOException("Taskbar preference rollback failed.");
+                }
                 WriteJournal(intent with { Phase = "RolledBack" });
             }
             catch (Exception rollback)
