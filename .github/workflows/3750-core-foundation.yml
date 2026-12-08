@@ -94,7 +94,24 @@ jobs:
           $product = '{0}.{1}.{2}.{3}' -f $vi.ProductMajorPart,$vi.ProductMinorPart,$vi.ProductBuildPart,$vi.ProductPrivatePart
           Write-Host "Installer FileVersion=$($vi.FileVersion); fixed=$fixed; ProductVersion=$($vi.ProductVersion); fixed=$product"
           if ($fixed -ne '3.6.0.3750' -or $product -ne '3.6.0.3750') { throw 'Wrong numeric installer version' }
-          [ordered]@{sha256=(Get-FileHash $setup.FullName -Algorithm SHA256).Hash; fileVersion=$fixed; productVersion=$product; fileVersionText=$vi.FileVersion; productVersionText=$vi.ProductVersion} | ConvertTo-Json | Set-Content evidence/installer-compile-sha256.json
+          $signature = Get-AuthenticodeSignature -LiteralPath $setup.FullName
+          if ($signature.Status -ne 'NotSigned') { throw "Expected an unsigned OPSIS installer, found $($signature.Status)" }
+          $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Set-Content -LiteralPath evidence/OpsisSetup-3.6.0.3750.exe.sha256 -Encoding ascii
+          $windows = Get-CimInstance Win32_OperatingSystem
+          [ordered]@{
+            sha256 = $hash
+            fileVersion = $fixed
+            productVersion = $product
+            fileVersionText = $vi.FileVersion
+            productVersionText = $vi.ProductVersion
+            signatureStatus = $signature.Status.ToString()
+            buildEnvironment = [ordered]@{
+              windows = $windows.Caption
+              build = $windows.BuildNumber
+              architecture = $windows.OSArchitecture
+            }
+          } | ConvertTo-Json | Set-Content evidence/installer-compile-sha256.json
       - name: Archive dependency evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,6 +120,7 @@ jobs:
           path: |
             evidence/dependencies.json
             evidence/installer-compile-sha256.json
+            evidence/OpsisSetup-3.6.0.3750.exe.sha256
             evidence/lifecycle/**
             evidence/sdk2-worker-report.json
           if-no-files-found: warn
