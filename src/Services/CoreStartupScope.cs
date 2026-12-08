@@ -17,6 +17,9 @@ internal sealed class CoreStartupScope : IDisposable
     internal void Start(string name, Action start, Action undo)
     {
         if (_closed) throw new InvalidOperationException("Startup scope closed.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(start);
+        ArgumentNullException.ThrowIfNull(undo);
         try
         {
             _token.ThrowIfCancellationRequested();

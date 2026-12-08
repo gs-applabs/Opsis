@@ -111,4 +111,14 @@ using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
     scope.Start("second", () => {}, () => trace.Add("second"));
 }
 Check(trace.SequenceEqual(new[]{"second","first"}), "uncommitted early return reverses startup");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.Start("owner", () => {}, () => trace.Add("owner"));
+    bool refused = false;
+    try { scope.Start("invalid", () => trace.Add("unexpected"), null!); }
+    catch (ArgumentNullException) { refused = true; }
+    Check(refused && trace.Count == 0, "missing compensation refused before start");
+}
+Check(trace.SequenceEqual(new[]{"owner"}), "previous owner still compensated");
 Console.WriteLine($"Core foundation: {checks} checks passed.");

@@ -61,8 +61,14 @@ jobs:
           & (Join-Path $dir 'ISCC.exe') installer.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
           $setup = Get-Item Output/OpsisSetup-3.6.0.3750.exe -ErrorAction Stop
-          if ($setup.VersionInfo.FileVersion -ne '3.6.0.3750') { throw 'Wrong installer version' }
-          Get-FileHash $setup.FullName -Algorithm SHA256 | ConvertTo-Json | Set-Content evidence/installer-compile-sha256.json
+          # FileVersion text may contain formatting supplied by the compiler.
+          # Compare the actual fixed numeric PE version, not a localized string.
+          $vi = $setup.VersionInfo
+          $fixed = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
+          $product = '{0}.{1}.{2}.{3}' -f $vi.ProductMajorPart,$vi.ProductMinorPart,$vi.ProductBuildPart,$vi.ProductPrivatePart
+          Write-Host "Installer FileVersion=$($vi.FileVersion); fixed=$fixed; ProductVersion=$($vi.ProductVersion); fixed=$product"
+          if ($fixed -ne '3.6.0.3750' -or $product -ne '3.6.0.3750') { throw 'Wrong numeric installer version' }
+          [ordered]@{sha256=(Get-FileHash $setup.FullName -Algorithm SHA256).Hash; fileVersion=$fixed; productVersion=$product; fileVersionText=$vi.FileVersion; productVersionText=$vi.ProductVersion} | ConvertTo-Json | Set-Content evidence/installer-compile-sha256.json
       - name: Archive dependency evidence
         if: always()
         uses: actions/upload-artifact@v4
