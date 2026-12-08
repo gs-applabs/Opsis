@@ -5058,6 +5058,14 @@ try
     SharedLoopbackCapture.StopForHost();
     Check(SharedLoopbackCapture.TerminalResourcesReleased,
         "shared audio terminal state has no capture, reference, retired capture or restart timer");
+    using (var terminalInput = new VisualizerInputCapture("terminal-test-no-device-access"))
+    {
+        terminalInput.SetActive(true);
+        var terminalSamples = Enumerable.Repeat(1f,SharedLoopbackCapture.RingLength).ToArray();
+        Check(!terminalInput.CopyLatest(terminalSamples) && terminalSamples.All(v=>v==0) &&
+            terminalInput.TerminalResourcesReleased,
+            "private visualizer input refuses terminal admission without opening a device or retry timer");
+    }
     Console.WriteLine($"COMPLETE {passed} validated assertions");
 }
 finally

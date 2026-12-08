@@ -1,7 +1,7 @@
 name: OPSIS 3750 core foundation (development only)
 on:
   push:
-    branches: [develop/3.6.0.3750, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources]
+    branches: [develop/3.6.0.3750, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources, codex/3750-16-regression]
   workflow_dispatch:
 permissions:
   contents: read

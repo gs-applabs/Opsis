@@ -26,7 +26,7 @@ internal sealed class VisualizerInputCapture : IDisposable
     {
         if (string.IsNullOrWhiteSpace(deviceId)) throw new ArgumentException("Input device ID is required", nameof(deviceId));
         this.deviceId = deviceId;
-        lock (gate) StartLocked();
+        lock (gate) { if (RuntimeSessionPolicy.IsTerminating) { active=false; disposed=true; } else StartLocked(); }
     }
 
     internal bool IsAvailable { get { lock (gate) return capture != null; } }
@@ -38,7 +38,7 @@ internal sealed class VisualizerInputCapture : IDisposable
         if (destination.Length != ring.Length) throw new ArgumentException("Unexpected sample count", nameof(destination));
         lock (gate)
         {
-            if (lastDataTick == 0 || Environment.TickCount64 - lastDataTick > 250)
+            if (disposed || !active || RuntimeSessionPolicy.IsTerminating || lastDataTick == 0 || Environment.TickCount64 - lastDataTick > 250)
             {
                 Array.Clear(destination); return false;
             }
@@ -54,7 +54,7 @@ internal sealed class VisualizerInputCapture : IDisposable
         WasapiCapture? old = null;
         lock (gate)
         {
-            if (disposed || active == value) return;
+            if (disposed || active == value || value && RuntimeSessionPolicy.IsTerminating) return;
             active = value;
             if (value) StartLocked();
             else old = DetachLocked();
@@ -64,7 +64,7 @@ internal sealed class VisualizerInputCapture : IDisposable
 
     private void StartLocked()
     {
-        if (disposed || !active || capture != null) return;
+        if (disposed || !active || capture != null || RuntimeSessionPolicy.IsTerminating) return;
         WasapiCapture? incoming = null;
         try
         {
@@ -93,11 +93,11 @@ internal sealed class VisualizerInputCapture : IDisposable
 
     private void ScheduleRetryLocked()
     {
-        retry?.Dispose();
-        if (!active || disposed) return;
+        retry?.Dispose(); retry = null;
+        if (!active || disposed || RuntimeSessionPolicy.IsTerminating) return;
         retry = new System.Threading.Timer(_ =>
         {
-            lock (gate) if (!disposed && active && capture == null) StartLocked();
+            lock (gate) if (!disposed && active && capture == null && !RuntimeSessionPolicy.IsTerminating) StartLocked();
         }, null, 2000, System.Threading.Timeout.Infinite);
     }
 
@@ -147,7 +147,7 @@ internal sealed class VisualizerInputCapture : IDisposable
         int frames = e.BytesRecorded / stride;
         lock (gate)
         {
-            if (!ReferenceEquals(source, capture) || !active || disposed) return;
+            if (!ReferenceEquals(source, capture) || !active || disposed || RuntimeSessionPolicy.IsTerminating) return;
             lastDataTick = Environment.TickCount64;
             double energy = 0;
             for (int i = 0; i < frames; i++)
@@ -172,6 +172,11 @@ internal sealed class VisualizerInputCapture : IDisposable
             }
             if (frames > 0 && energy / (frames * channels) > .0000025) lastSignalTick = lastDataTick;
         }
+    }
+
+    internal bool TerminalResourcesReleased
+    {
+        get { lock (gate) return disposed && !active && capture == null && retry == null; }
     }
 
     public void Dispose()
