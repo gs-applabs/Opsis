@@ -1,7 +1,7 @@
 name: OPSIS 3750 paired resource regression
 on:
   push:
-    branches: [codex/3750-16-regression]
+    branches: [codex/3750-16-regression, codex/3750-17-resource-owners]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,10 +13,14 @@ jobs:
         include:
           - os: windows-2022
             order: baseline-first
+          - os: windows-2022
+            order: candidate-first
+          - os: windows-2025
+            order: baseline-first
           - os: windows-2025
             order: candidate-first
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 70
     defaults:
       run:
         shell: powershell
@@ -32,7 +36,7 @@ jobs:
           python-version: "3.12"
       - name: Run existing UiResourceAudit on both exact builds in the same VM
         run: |
-          & tests/integration/Invoke-PairedResourceAudit.ps1 -Order '${{ matrix.order }}'
+          & tests/integration/Invoke-PairedResourceAudit.ps1 -Order '${{ matrix.order }}' -Cycles 6 -SoakMinutes 8
       - name: Compare original measured evidence without inventing leak certification
         if: always()
         run: |
@@ -41,6 +45,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paired-resource-audit-${{ matrix.os }}
+          name: paired-resource-audit-${{ matrix.os }}-${{ matrix.order }}
           path: evidence/paired
           if-no-files-found: warn
