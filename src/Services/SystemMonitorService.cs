@@ -20,12 +20,14 @@ namespace MotionDesk.Services
         private ulong _lastKernel;
         private ulong _lastUser;
         private double _cpuPercent;
+        private bool _hasCpuBaseline;
         private readonly object _sync = new();
 
         private SystemMonitorService()
         {
             if (ReadSystemTimes(out var idle, out var kernel, out var user))
             {
+                _hasCpuBaseline = true;
                 _lastIdle = idle;
                 _lastKernel = kernel;
                 _lastUser = user;
@@ -38,8 +40,12 @@ namespace MotionDesk.Services
             {
                 long now = _clock.ElapsedMilliseconds;
                 if (now - _sampledAt < 500) return _cached;
+                bool cpuValid = false;
                 if (ReadSystemTimes(out var idle, out var kernel, out var user))
                 {
+                    cpuValid = _hasCpuBaseline && idle >= _lastIdle && kernel >= _lastKernel && user >= _lastUser &&
+                        (kernel > _lastKernel || user > _lastUser);
+                    _hasCpuBaseline = true;
                     _cpuPercent = CalculateCpuPercent(_lastIdle, _lastKernel, _lastUser,
                         idle, kernel, user, _cpuPercent);
 
@@ -54,7 +60,7 @@ namespace MotionDesk.Services
                     CpuPercent: Math.Round(_cpuPercent, 1),
                     AvailableMemoryMb: memory.AvailableMb,
                     TotalMemoryMb: memory.TotalMb,
-                    Timestamp: DateTime.Now);
+                    Timestamp: DateTime.Now) { CpuValid = cpuValid };
             }
         }
 
@@ -127,5 +133,8 @@ namespace MotionDesk.Services
         double CpuPercent,
         double AvailableMemoryMb,
         double TotalMemoryMb,
-        DateTime Timestamp);
+        DateTime Timestamp)
+    {
+        public bool CpuValid { get; init; }
+    }
 }

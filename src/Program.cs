@@ -424,14 +424,20 @@ namespace MotionDesk
                 widgetReport = args[widgetReportArg + 1];
             }
             startupCancellation.Token.ThrowIfCancellationRequested();
-            var context = new TrayApplicationContext(desktopAction, containersOnly);
-            // TrayApplicationContext remains the runtime owner of normal shutdown.
-            Application.ApplicationExit -= cancelStartup;
-            startup.Commit();
-            if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
-            if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
-            try { Application.Run(context); }
-            finally { Services.PerformanceGovernor.EffectiveChanged -= performanceChanged; }
+            var context = new TrayApplicationContext(desktopAction, containersOnly, startupCancellation.Token);
+            try
+            {
+                Application.ApplicationExit -= cancelStartup;
+                startup.Commit();
+                if (nativeOnlyReport != null) context.ScheduleContainersOnlyVmReport(nativeOnlyReport);
+                if (widgetReport != null) context.ScheduleWidgetStartupVmReport(widgetReport);
+                Application.Run(context);
+            }
+            finally
+            {
+                Services.PerformanceGovernor.EffectiveChanged -= performanceChanged;
+                context.ShutdownFromHost();
+            }
         }
 
         private static DateTime _lastErrorDialog = DateTime.MinValue;

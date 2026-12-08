@@ -1230,6 +1230,14 @@ try
         !MotionDesk.Widgets.TrayApplicationContext.NeedsDesktopMenuPipe(true, true) &&
         MotionDesk.Widgets.TrayApplicationContext.NeedsDesktopMenuPipe(true, false),
         "R67 optional desktop menu IPC respects selection and safe mode");
+    Check(!PerformanceGovernor.IsCalm(new LoadSample(null, null, 20, false, false)) &&
+        !PerformanceGovernor.IsCalm(new LoadSample(20, null, null, false, false)) &&
+        !PerformanceGovernor.IsCalm(new LoadSample(20, double.NaN, 20, false, false)),
+        "3750 resource governor refuses quality recovery without valid evidence");
+    Check(PerformanceGovernor.IsCalm(new LoadSample(20, null, 30, false, false)) &&
+        PerformanceGovernor.IsPressure(new LoadSample(null, 95, null, false, false)) &&
+        !PerformanceGovernor.IsPressure(new LoadSample(double.PositiveInfinity, null, -1, false, false)),
+        "3750 resource governor distinguishes missing GPU and invalid samples");
     Check(!PerformanceGovernor.NeedsSampler(false, HardwareTier.High, false) &&
         !PerformanceGovernor.NeedsSampler(true, HardwareTier.Low, false) &&
         !PerformanceGovernor.NeedsSampler(true, HardwareTier.High, true) &&

@@ -100,11 +100,17 @@ namespace MotionDesk.Services
         private static bool _started;
         private static int _generation, _sampling;
 
-        public static bool IsPressure(LoadSample s) =>
-            (s.Cpu ?? 0) > 88 || (s.Gpu ?? 0) > 92 || (s.Ram ?? 0) > 92 || s.LowBattery;
+        private static bool Valid(double? value) => value is double n && double.IsFinite(n) && n >= 0 && n <= 100;
+        private static bool Above(double? value, double limit) => Valid(value) && value!.Value > limit;
+        private static bool Below(double? value, double limit) => Valid(value) && value!.Value < limit;
 
+        public static bool IsPressure(LoadSample s) =>
+            Above(s.Cpu, 88) || Above(s.Gpu, 92) || Above(s.Ram, 92) || s.LowBattery;
+
+        // Missing CPU/RAM evidence cannot justify restoring higher rendering quality.
+        // GPU is optional for the existing lightweight system sampler.
         public static bool IsCalm(LoadSample s) =>
-            (s.Cpu ?? 0) < 60 && (s.Gpu ?? 0) < 75 && (s.Ram ?? 0) < 85 && !s.LowBattery;
+            Below(s.Cpu, 60) && Below(s.Ram, 85) && (s.Gpu == null || Below(s.Gpu, 75)) && !s.LowBattery;
 
         /// <summary>The tier after lowering <paramref name="baseTier"/> by <paramref name="drop"/> steps.</summary>
         public static HardwareTier Lower(HardwareTier baseTier, int drop) => (HardwareTier)Math.Max(0, (int)baseTier - Math.Max(0, drop));
@@ -225,7 +231,8 @@ namespace MotionDesk.Services
             {
                 lock (Sync) { if (!_started || generation != _generation || !Enabled || !SessionSamplingAllowed) return; }
                 var m = SystemMonitorService.Instance.GetSnapshot();
-                double ram = m.TotalMemoryMb > 0 ? (m.TotalMemoryMb - m.AvailableMemoryMb) / m.TotalMemoryMb * 100.0 : 0;
+                double? ram = m.TotalMemoryMb > 0 && m.AvailableMemoryMb >= 0 && m.AvailableMemoryMb <= m.TotalMemoryMb
+                    ? (m.TotalMemoryMb - m.AvailableMemoryMb) / m.TotalMemoryMb * 100.0 : null;
                 var p = System.Windows.Forms.SystemInformation.PowerStatus;
                 bool onBattery = p.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline;
                 bool low = onBattery && p.BatteryLifePercent > 0 && p.BatteryLifePercent < 0.2f;
@@ -235,7 +242,7 @@ namespace MotionDesk.Services
                     if (!_started || generation != _generation || !Enabled || !SessionSamplingAllowed) return;
                     var tier = HardwareProfileService.CurrentTier;
                     before = Lower(tier, _drop);
-                    _drop = Step(_drop, tier, new LoadSample(m.CpuPercent, null, ram, onBattery, low),
+                    _drop = Step(_drop, tier, new LoadSample(m.CpuValid ? m.CpuPercent : null, null, ram, onBattery, low),
                         DateTime.UtcNow, ref _pressureSince, ref _calmSince);
                     after = Lower(tier, _drop);
                 }

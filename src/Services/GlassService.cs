@@ -481,6 +481,11 @@ namespace MotionDesk.Services
             if (_trackPolicyDemand) GlassService.SetSurfaceDemand(this, eligible);
             if (!eligible || !GlassService.Enabled) { Remove(); return; }
 #if SIGNATURE_COMPOSITION_PREVIEW
+            // The extension's native backend supports Windows 11 x64 only.
+            // Keep the normal fallback and avoid constructing a renderer on unsupported hosts.
+            if (!WindowsPlatformCapabilities.IsSupportedHost ||
+                !WindowsPlatformCapabilities.SupportsBuild(WindowsPlatformCapabilities.CurrentBuild, 22000))
+            { Remove(); return; }
             // Reuse the existing reseat timer for policy and z-order changes;
             // no per-frame timer and no additional legacy pane for this form.
             StartReseat();

@@ -14,6 +14,8 @@ internal sealed class CoreStartupScope : IDisposable
     internal CoreStartupScope(CancellationToken token, Action<string, Exception> report)
     { _token = token; _report = report; }
 
+    internal bool IsClosed => _closed;
+
     internal void Start(string name, Action start, Action undo)
     {
         if (_closed) throw new InvalidOperationException("Startup scope closed.");
