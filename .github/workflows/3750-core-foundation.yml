@@ -32,6 +32,10 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build standalone atomic-write crash harness
+        run: |
+          dotnet build tests/AtomicWriteCrashHarness/AtomicWriteCrashHarness.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build actual 3750 host with pinned shared UI
         run: |
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish

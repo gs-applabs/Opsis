@@ -4202,7 +4202,11 @@ try
         using (var locked = new FileStream(modulePath3750, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             try { OpsisRecoveryHub.RestoreOwnedSettings(fixtureManifest.Id); }
-            catch (IOException) { failedRestore3750 = true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failedRestore3750 = true;
+                Console.WriteLine("Expected locked destination failure: " + ex.GetType().Name);
+            }
         }
         Check(failedRestore3750 && File.ReadAllBytes(settingsPath3750).SequenceEqual(beforeSettings3750) &&
             File.ReadAllBytes(modulePath3750).SequenceEqual(beforeModule3750),
