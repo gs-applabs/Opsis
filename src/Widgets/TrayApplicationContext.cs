@@ -1635,6 +1635,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("profile automation", AutomationService.StopForHost);
             Step("usage alert timer", () => { _alertTimer?.Stop(); _alertTimer?.Dispose(); _alertTimer = null; });
             Step("save session", WorkspaceProfileService.SaveLastSessionOnce);
+            // Close the UI consumer (including its page timers and event
+            // subscriptions) before stopping the plugin/service owners it uses.
+            Step("main window", () =>
+            {
+                if (_mainWindow is { IsDisposed: false } window) window.CloseForHost();
+                _mainWindow = null;
+            });
             Step("control pipe", () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); });
             Step("appearance restore", () => MotionDesk.Appearance.AppearanceService.Instance.Stop());
             Step("optional hotkeys", StopOptionalHotkeys);
@@ -1646,7 +1653,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("hot corners", () => _hotCorners.Dispose());
             Step("taskbar watcher", StopTaskbarWatcher);
             Step("containers and hotkeys", StopNativeContainers);
-            Step("plugins", () => PluginHost.Instance.StopAll());
+            Step("plugins", () => PluginHost.Instance.StopAllForHost());
             // Existing owners only. Dependencies are the same relationships used
             // during startup: overlay yields to dock; consumers precede monitors.
             if (!CoreStartupScope.StopOrdered(Step,

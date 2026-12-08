@@ -249,7 +249,11 @@ try
         if(result.Count!=1 || result[0].Text!="language:el-GR" || roundWorker.WorkerPid!=pid)
             throw new Exception("Same-session host round trip failed.");
         using var child=Process.GetProcessById(pid);
-        host.StopAll();
+        var terminalClock=Stopwatch.StartNew();
+        host.StopAllForHost();
+        if(terminalClock.ElapsedMilliseconds>9000 || roundWorker.WorkerPid!=0 || !child.HasExited)
+            throw new Exception("Terminal plugin host did not drain its worker within the bounded wait.");
+        host.StopAllForHost(); // repeated final shutdown is safe
         bool denied=false;
         try { await host.ReadIsolatedFeedAsync(roundWorker.Id); } catch(InvalidOperationException) { denied=true; }
         if(!denied || !child.WaitForExit(10000)) throw new Exception("Host did not revoke feed access at stop.");

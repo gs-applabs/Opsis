@@ -606,6 +606,31 @@ namespace MotionDesk.Services
             }
         }
 
+        // Terminal shutdown only. StopAll retains nonblocking SDK2 behavior for
+        // existing callers. UI-affine legacy Stop stays on its owning thread.
+        // Wait for isolated work outside all lifecycle locks, including a start
+        // already in progress. Never mark a timed-out owner as released.
+        internal void StopAllForHost()
+        {
+            StopAll();
+            bool Settled()
+            {
+                if (System.Threading.Volatile.Read(ref _admissionBusy) != 0) return false;
+                foreach (var p in Snap())
+                {
+                    lock (p.Lifecycle)
+                        if (p.Starting || p.Stopping) return false;
+                }
+                return true;
+            }
+            if (!System.Threading.SpinWait.SpinUntil(Settled, TimeSpan.FromSeconds(8)))
+                throw new TimeoutException("Plugin owners did not drain within eight seconds.");
+            var failures = Snap().Where(p => p.StopFailed || p.Started ||
+                p.Plugin is IsolatedPluginWorker worker && worker.WorkerPid != 0).ToArray();
+            if (failures.Length != 0)
+                throw new InvalidOperationException("Plugin shutdown left " + failures.Length + " unconfirmed owner(s).");
+        }
+
         // test hooks (InternalsVisibleTo Opsis.Tests): a host instance with plugins added by hand
         internal void AddForTest(IOpsisNewsCrawlerPlugin plugin, bool started) => AddLoaded(new Loaded { Plugin = plugin, Started = started });
         internal void StartAllForTest() { foreach (var p in Snap()) StartOwned(p, testOnly: true); }

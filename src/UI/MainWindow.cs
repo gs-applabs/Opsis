@@ -528,10 +528,19 @@ namespace MotionDesk.UI
         // επόμενο άνοιγμα ξανάτρεχε όλον τον constructor (επαναφορά "Last Session" ξανά). Η ρύθμιση
         // MinimizeToTray (προεπιλογή true) υπήρχε αλλά ΔΕΝ χρησιμοποιούνταν πουθενά. Τώρα το X κρύβει
         // στο tray· η πραγματική έξοδος γίνεται μόνο από το "Έξοδος" του tray menu (CloseReason != UserClosing).
+        private bool _closingForHost;
+        internal void CloseForHost()
+        {
+            if (IsDisposed) return;
+            _closingForHost = true;
+            Close();
+            if (!IsDisposed) throw new InvalidOperationException("Main window did not close during host shutdown.");
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             SaveWindowOpacity();
-            if (e.CloseReason == CloseReason.UserClosing && AppSettings.Load().MinimizeToTray)
+            if (!_closingForHost && e.CloseReason == CloseReason.UserClosing && AppSettings.Load().MinimizeToTray)
             {
                 e.Cancel = true;
                 // Φεύγουμε από βαριές σελίδες (live equalizer: WASAPI capture + timer 25Hz) ώστε να μην
