@@ -365,9 +365,10 @@ namespace MotionDesk
             // before hardware enumeration and optional startup owners. The tray only
             // reports milestones; failure/cancellation use the existing startup scope.
             ApplicationConfiguration.Initialize();
-            MotionDesk.UI.StartupSplash? startupSplash = MotionDesk.UI.StartupSplash.ShouldShow(
+            MotionDesk.UI.StartupSplashPresentation? startupSplash = MotionDesk.UI.StartupSplash.ShouldShow(
                 Services.SafeModeService.IsSafeMode, startupSettings.ReducedStartup, containersOnly,
-                desktopAction != null, args) ? MotionDesk.UI.StartupSplash.TryShow() : null;
+                desktopAction != null, args) ? MotionDesk.UI.StartupSplashPresentation.TryStart(
+                    startupSettings.EnableAnimations, startupCancellation.Token) : null;
             void ReleaseStartupSplash()
             {
                 var view = startupSplash;
@@ -409,7 +410,8 @@ namespace MotionDesk
                 Services.WindowsUpdateGuard.CanStartNativeMutation())
                 try { MotionDesk.UI.GlassBlur.SetTaskbarTranslucency(Services.WindowsSystemSettings.GetTransparencyEffectsEnabled()); } catch (Exception) { }
 
-            MotionDesk.UI.SecondaryWindowStyler.Install();
+            startup.Start("secondary window style filter", MotionDesk.UI.SecondaryWindowStyler.Install,
+                MotionDesk.UI.SecondaryWindowStyler.Uninstall);
             int reportArg = Array.FindIndex(args, a => a == "--containers-only-vm-report");
             string? nativeOnlyReport = null;
             if (reportArg >= 0)
@@ -458,7 +460,8 @@ namespace MotionDesk
             {
                 ReleaseStartupSplash();
                 Services.PerformanceGovernor.EffectiveChanged -= performanceChanged;
-                context.ShutdownFromHost();
+                try { context.ShutdownFromHost(); }
+                finally { MotionDesk.UI.SecondaryWindowStyler.Uninstall(); }
                 // The VM reports are written before exit; independently require the real cleanup to pass.
                 if ((nativeOnlyReport != null || widgetReport != null) && !context.ShutdownSucceeded)
                     Environment.ExitCode = 1;

@@ -62,6 +62,16 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
         // Full changes only: continuous intensity previews retain their lightweight path.
     }
 
+    internal static void Uninstall()
+    {
+        var instance = _instance;
+        if (instance == null) return;
+        _instance = null;
+        ThemeManager.Changed -= QueueRestyle;
+        Application.RemoveMessageFilter(instance);
+        _restyleQueued = false;
+    }
+
     public bool PreFilterMessage(ref Message m)
     {
         if (m.Msg is WM_PAINT or WM_NCPAINT && Control.FromHandle(m.HWnd) is Form f && ShouldStyle(f) && !Done.TryGetValue(f, out _))

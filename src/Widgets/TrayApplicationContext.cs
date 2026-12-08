@@ -75,7 +75,7 @@ namespace MotionDesk.Widgets
             : this(desktopAction, containersOnly, System.Threading.CancellationToken.None) { }
 
         internal TrayApplicationContext(string? desktopAction, bool containersOnly, System.Threading.CancellationToken cancellation,
-            StartupSplash? intro = null)
+            StartupSplashPresentation? intro = null)
         {
             _containersOnly = containersOnly;
             using var startup = new CoreStartupScope(cancellation,
@@ -1618,7 +1618,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Step("hot corners", () => _hotCorners.Dispose());
                 Step("experience timer", () => _experienceTimer.Dispose());
                 Step("desktop icons restore", () => DesktopIconVisibilityEngine.Instance.Stop());
-                Step("tray icon", () => { _trayIcon.Visible = false; _trayIcon.ContextMenuStrip?.Dispose(); _trayIcon.Dispose(); });
+                Step("tray icon", ReleaseTrayResources);
                 Step("application exit", Application.Exit);
                 if (shutdownFailed) WindowsUpdateGuard.HoldForRecovery();
             else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
@@ -1643,6 +1643,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("hot corners", () => _hotCorners.Dispose());
             Step("taskbar watcher", StopTaskbarWatcher);
             Step("containers and hotkeys", StopNativeContainers);
+            Step("plugins", () => PluginHost.Instance.StopAll());
             // Existing owners only. Dependencies are the same relationships used
             // during startup: overlay yields to dock; consumers precede monitors.
             if (!CoreStartupScope.StopOrdered(Step,
@@ -1659,19 +1660,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 new("control pipe", [], () => { var pipe = _controlPipe; _controlPipe = null; pipe?.Dispose(); }),
                 new("desktop icons restore", ["wallpaper host"], () => DesktopIconVisibilityEngine.Instance.Stop())))
                 shutdownFailed = true;
-            Step("plugins", () => PluginHost.Instance.StopAll());
-            Step("tray icon", () =>
-            {
-                var menu = _trayIcon.ContextMenuStrip;
-                var icon = _ownedTrayIcon;
-                _ownedTrayIcon = null;
-                CompleteCleanupSteps(() => _trayIcon.Visible = false, () => menu?.Dispose(), _trayIcon.Dispose, () => icon?.Dispose());
-            });
+            Step("tray icon", ReleaseTrayResources);
             Step("application exit", Application.Exit);
             if (shutdownFailed) WindowsUpdateGuard.HoldForRecovery();
             else if (earlyCleanCandidate) SafeModeService.MarkCleanEarlyExit();
             ShutdownSucceeded = !shutdownFailed;
             ExitThread();
+        }
+
+        private void ReleaseTrayResources()
+        {
+            var menu = _trayIcon.ContextMenuStrip;
+            var icon = _ownedTrayIcon;
+            _ownedTrayIcon = null;
+            CompleteCleanupSteps(() => _trayIcon.Visible = false, () => menu?.Dispose(), _trayIcon.Dispose, () => icon?.Dispose());
         }
 
         private void ApplyTrayIconStyle()

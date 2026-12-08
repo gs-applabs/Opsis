@@ -8,6 +8,9 @@ namespace MotionDesk.UI;
 internal static class OpsisBrandMark
 {
     internal static void Draw(Graphics g, RectangleF bounds, double seconds = 0, bool animate = false)
+        => DrawArtwork(g, bounds, AppWindowIcon.SpectrumArtwork, seconds, animate);
+
+    internal static void DrawArtwork(Graphics g, RectangleF bounds, Bitmap artwork, double seconds = 0, bool animate = false)
     {
         float size = Math.Min(bounds.Width, bounds.Height);
         if (size <= 0) return;
@@ -17,7 +20,7 @@ internal static class OpsisBrandMark
             var square = new RectangleF(bounds.X + (bounds.Width-size)/2, bounds.Y + (bounds.Height-size)/2, size, size);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(AppWindowIcon.SpectrumArtwork, square);
+            g.DrawImage(artwork, square);
             // Existing callers may request their existing highlight animation.
             // Keep the source artwork fixed; do not animate or redraw geometry.
             if (animate && double.IsFinite(seconds) && size >= 36)

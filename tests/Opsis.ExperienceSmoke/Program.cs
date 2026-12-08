@@ -21,6 +21,44 @@ if (args.Length == 2 && args[0] == "--splash-preview")
         {
             System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
             System.Windows.Forms.Application.EnableVisualStyles();
+            using (var animated = MotionDesk.UI.StartupSplashPresentation.TryStart(true,CancellationToken.None)
+                ?? throw new InvalidOperationException("Animated presentation failed to start."))
+            {
+                if (!SpinWait.SpinUntil(() => animated.PaintCount >= 2,TimeSpan.FromSeconds(8)))
+                    throw new InvalidOperationException("No real animation frames.");
+                int before = animated.PaintCount;
+                // Simulate the busy startup owner; no UI pump on this test thread.
+                Thread.Sleep(650);
+                if (animated.PaintCount <= before+2) throw new InvalidOperationException("Animation stalled during blocked startup.");
+                animated.Advance(MotionDesk.UI.StartupSplash.Stage.Workspace);
+                animated.Advance(MotionDesk.UI.StartupSplash.Stage.Plugins);
+                if (!SpinWait.SpinUntil(() => animated.PaintedStage == (int)MotionDesk.UI.StartupSplash.Stage.Workspace,TimeSpan.FromSeconds(5)))
+                    throw new InvalidOperationException("Presented milestone regressed or did not arrive.");
+                animated.Dispose();
+                if (!animated.IsFinished) throw new InvalidOperationException("Presentation STA leaked.");
+            }
+            using (var cancel = new CancellationTokenSource())
+            using (var still = MotionDesk.UI.StartupSplashPresentation.TryStart(false,cancel.Token)
+                ?? throw new InvalidOperationException("Static presentation failed to start."))
+            {
+                if (!SpinWait.SpinUntil(() => still.PaintCount >= 1,TimeSpan.FromSeconds(8)))
+                    throw new InvalidOperationException("Static presentation did not paint.");
+                Thread.Sleep(250);
+                int before = still.PaintCount;
+                Thread.Sleep(650);
+                if (still.PaintCount != before) throw new InvalidOperationException("Disabled motion repainted continuously.");
+                cancel.Cancel();
+                still.Dispose();
+                if (!still.IsFinished) throw new InvalidOperationException("Cancelled presentation leaked.");
+            }
+            for (int attempt=0;attempt<5;attempt++)
+            {
+                using var immediate = MotionDesk.UI.StartupSplashPresentation.TryStart(true,CancellationToken.None)
+                    ?? throw new InvalidOperationException("Immediate presentation start failed.");
+                immediate.Dispose();
+                if (!immediate.IsFinished) throw new InvalidOperationException("Early cancellation leaked presentation.");
+            }
+            Console.WriteLine("PASS live presentation, busy startup, monotone stage, reduced motion and cancellation");
             foreach (string mode in new[]{"Dark","Light"})
             {
                 MotionDesk.UI.ThemeManager.SetMode(mode);

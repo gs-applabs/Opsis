@@ -75,13 +75,14 @@ internal static class AppWindowIcon
 
     // One embedded transparent derivative of the original glass master,
     // shared by the default painted mark and the seasonal decorations.
-    private static readonly Lazy<Bitmap> GlassSpectrum = new(() =>
+    private static readonly Lazy<Bitmap> GlassSpectrum = new(LoadSpectrumArtwork);
+    internal static Bitmap LoadSpectrumArtwork()
     {
         using var stream = typeof(AppWindowIcon).Assembly.GetManifestResourceStream("opsis-spectrum-glass.png")
             ?? throw new InvalidDataException("Embedded Spectrum branding artwork is missing.");
         using var image = Image.FromStream(stream);
         return new Bitmap(image);
-    });
+    }
 
     internal static Bitmap SpectrumArtwork => GlassSpectrum.Value;
     internal static Size ChristmasSpectrumSourceSize => SpectrumArtwork.Size;

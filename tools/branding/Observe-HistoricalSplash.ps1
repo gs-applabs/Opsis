@@ -1,10 +1,12 @@
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('v1.9.10','v2.1.3','v2.4.6.1')][string]$Tag,
+    [Parameter(Mandatory=$true)][ValidateSet('v1.9.1','v1.9.2','v1.9.10','v2.1.3','v2.4.6.1')][string]$Tag,
     [Parameter(Mandatory=$true)][string]$Output
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted Windows VM only' }
 $hashes = @{
+    'v1.9.1' = '17d760f005fca8a52554e04bd573264ffda3dcb2d902e97fd46f33ce1a040d5d'
+    'v1.9.2' = '1eec3090af326e96f2102c5c4fa1562cc0131b616d134bf89b2e439306834c49'
     'v1.9.10' = 'd6b2c4ebeadbc30aedf1b956bc1cfd1dceaf39d0021fdb67b92756e4e302b346'
     'v2.1.3' = 'f456ea8c7a41070a7277b036ad5754a46e1485b342b4035cf092ca5cf2aef19b'
     'v2.4.6.1' = '44149c1ce99e85732c5425aa28c40b79565d9607e2e5b7b26414917564602599'
@@ -14,7 +16,8 @@ $base = Join-Path $env:RUNNER_TEMP ("OPSIS-historic-splash-" + $Tag)
 New-Item -ItemType Directory -Force $base | Out-Null
 $setup = Join-Path $base 'OpsisSetup.exe'
 $install = Join-Path $base 'installed'
-$url = "https://github.com/gs-applabs/Opsis/releases/download/$Tag/OpsisSetup.exe"
+$asset = if ($Tag -in @('v1.9.1','v1.9.2')) { 'MotionDeskStudioSetup.exe' } else { 'OpsisSetup.exe' }
+$url = "https://github.com/gs-applabs/Opsis/releases/download/$Tag/$asset"
 Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $setup
 $actual = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -ne $hashes[$Tag]) { throw "Historical installer hash mismatch: $Tag" }
