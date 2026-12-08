@@ -97,7 +97,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
             {
                 anchor.HandleDestroyed -= Cancel;
                 _restyleQueued = false;
-                RestyleOpen();
+                if (_instance != null) RestyleOpen();
             }));
         }
         catch (InvalidOperationException) { Cancel(anchor, EventArgs.Empty); }

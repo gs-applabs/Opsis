@@ -141,7 +141,10 @@ internal static class AppWindowIcon
         try { return new Icon(Path.Combine(AppContext.BaseDirectory, "assets", "Opsis.ico")); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return SystemIcons.Application;
+            // The executable embeds the exact same canonical ICO. Do not
+            // substitute a generic Windows mark merely because a loose asset is missing.
+            try { return Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application; }
+            catch { return SystemIcons.Application; }
         }
     }
 }

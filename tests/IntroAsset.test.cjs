@@ -22,3 +22,14 @@ test('nothing is drawn over the intro and it stays skippable', () => {
   assert.match(js, /prefers-reduced-motion/);
   new Function(js);
 });
+
+
+test('installer poster and Explorer package identity use canonical Spectrum derivatives', () => {
+  const {execFileSync}=require('node:child_process');
+  execFileSync(process.execPath,['tools/branding/build-spectrum-icons.cjs','--check'],{cwd:root,stdio:'pipe'});
+  assert.match(read('assets/intro/index.html'),/poster="poster-clean\.png"/);
+  assert.match(read('src/UI/InstallerIntro.cs'),/poster-clean\.png/);
+  assert.match(read('installer/explorer/AppxManifest.xml'),/Assets\\Tile150\.png/);
+  assert.match(read('installer.iss'),/SetupIconFile=assets\\Opsis\.ico/);
+  assert.match(read('src/Widgets/FamilyWindow.cs'),/new Bitmap\(AppWindowIcon\.SpectrumArtwork\)/);
+});

@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify canonical Spectrum artwork and all ICO frames
         run: |
-          node tools/branding/build-spectrum-icons.cjs --check
+          node --test tests/IntroAsset.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run pure core policies (no UI or renderer)
         run: |

@@ -193,7 +193,9 @@ namespace MotionDesk.Widgets
                 e.Graphics.DrawPath(pen, edge);
             };
             var image = new PictureBox { Name = $"Icon_{app.Id}", Size = new Size(54, 54), Margin = new Padding(1, 3, 8, 0), SizeMode = PictureBoxSizeMode.Zoom };
-            if (app.Id.Length > 0 && app.Id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+            if (self)
+                image.Image = new Bitmap(AppWindowIcon.SpectrumArtwork);
+            else if (app.Id.Length > 0 && app.Id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
             {
                 try
                 {
