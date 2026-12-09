@@ -1520,6 +1520,17 @@ try
         pendingStatusHost.PendingApprovals.Count == 1 &&
         pendingStatusHost.InstalledPackageState(pendingStatusFolder) == "approval",
         "Unapproved installed plugin remains visible without executing its DLL");
+    var retiredFixture = Path.Combine(folder, "retired-appearance-fixture");
+    Directory.CreateDirectory(retiredFixture);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(retiredFixture, "OpsisAppearancePlugin.dll"), true);
+    var retiredHost = new PluginHost { TrustStoreOverride = new PluginTrust.Store(Path.Combine(folder, "retired-appearance-trust.json")) };
+    int retiredLoads = 0;
+    retiredHost.FolderLoader = _ => retiredLoads++;
+    Check(PluginHost.IsReplacedByBuiltIn(retiredFixture) &&
+        !retiredHost.ConsiderFolder(retiredFixture, false) &&
+        !retiredHost.ConsiderFolder(retiredFixture, true) &&
+        retiredHost.PendingApprovals.Count == 0 && retiredLoads == 0,
+        "Retired Appearance is rejected before approval or loader invocation, even from direct admission");
     PluginCapabilityManifest.RequireCompatibleApi(sdkFixture);
     var sdkHashBefore = PluginTrust.HashFolder(sdkFixture);
     File.WriteAllText(Path.Combine(sdkFixture, "opsis-sdk.json"), "{\"schemaVersion\":1,\"minApi\":1,\"maxApi\":1,\"execution\":\"trusted-in-process\"}");
