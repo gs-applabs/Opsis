@@ -17,6 +17,7 @@ internal static class MediaSessionIntegrationProbe
         GlobalSystemMediaTransportControlsSession? target = null;
         bool passed = false;
         string? failure = null;
+        NativeReferenceEvidence? nativeReference = null;
         try
         {
             for (int i = 0; i < 80 && target == null; i++)
@@ -32,7 +33,13 @@ internal static class MediaSessionIntegrationProbe
                 }
                 if (target == null) await Task.Delay(350, token);
             }
-            if (target == null) throw new InvalidOperationException("Actual Media Suite fixture session not published.");
+            if (target == null)
+            {
+                // A separate native reference is diagnostic only. It can never satisfy
+                // the Media Suite acceptance gate or be selected as its provider.
+                nativeReference = await ObserveNativeReferenceAsync(manager, marker, folder, token);
+                throw new InvalidOperationException("Actual Media Suite fixture session not published; native reference: " + nativeReference.Status);
+            }
             string actualSource = target.SourceAppUserModelId;
             if (!MediaSuiteDetector.IsSessionSource(actualSource))
                 throw new InvalidOperationException("Actual Media Suite source identity differs from declared contract: " + actualSource);
@@ -71,9 +78,61 @@ internal static class MediaSessionIntegrationProbe
             File.WriteAllText(report, JsonSerializer.Serialize(new
             {
                 schema = 1, passed, source = target?.SourceAppUserModelId,
-                observedSources = observations, marker, failure,
+                observedSources = observations, marker, failure, nativeReference,
                 scope = "real Electron provider + production SMTC selection/reader + play/pause readback while both pinned plugins and calendar widget are loaded"
             }));
         }
     }
+    private sealed record NativeReferenceEvidence(string Status, string? Source, string? Error);
+
+    private static async Task<NativeReferenceEvidence> ObserveNativeReferenceAsync(
+        GlobalSystemMediaTransportControlsSessionManager manager, string marker, string folder, CancellationToken token)
+    {
+        // Only a short local generated fixture on the existing disposable CI runner.
+        // No endpoint, registry or system service changes; not a production player.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(TimeSpan.FromSeconds(9));
+        string title = marker + "-NATIVE-REFERENCE";
+        string wav = Path.Combine(folder, "native-reference.wav");
+        try
+        {
+            using (var writer = new BinaryWriter(File.Create(wav)))
+            {
+                const int rate = 16000, samples = rate * 12, bytes = samples * 2;
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                writer.Write(bytes + 36);
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+                writer.Write(16); writer.Write((short)1); writer.Write((short)1);
+                writer.Write(rate); writer.Write(rate * 2); writer.Write((short)2); writer.Write((short)16);
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("data")); writer.Write(bytes);
+                for (int i = 0; i < samples; i++)
+                    writer.Write((short)(100 * Math.Sin(2 * Math.PI * 440 * i / rate)));
+            }
+            using var player = new Windows.Media.Playback.MediaPlayer();
+            using var source = Windows.Media.Core.MediaSource.CreateFromUri(new Uri(wav));
+            var item = new Windows.Media.Playback.MediaPlaybackItem(source);
+            var props = item.GetDisplayProperties();
+            props.Type = Windows.Media.MediaPlaybackType.Music;
+            props.MusicProperties.Title = title;
+            item.ApplyDisplayProperties(props);
+            player.Volume = 0.05;
+            player.Source = item;
+            player.Play();
+            for (int i = 0; i < 16; i++)
+            {
+                budget.Token.ThrowIfCancellationRequested();
+                foreach (var session in manager.GetSessions())
+                {
+                    var metadata = await session.TryGetMediaPropertiesAsync().AsTask(budget.Token);
+                    if (metadata.Title == title)
+                        return new("visible", session.SourceAppUserModelId, null);
+                }
+                await Task.Delay(350, budget.Token);
+            }
+            return new("not-visible", null, null);
+        }
+        catch (Exception ex) { return new("unavailable", null, ex.GetType().Name + ": " + ex.Message); }
+        finally { try { File.Delete(wav); } catch { } }
+    }
+
 }
