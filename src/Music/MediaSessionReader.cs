@@ -52,7 +52,12 @@ internal sealed class MediaSessionReader : IDisposable
                 manager = requested;
             }
             var current = manager.GetCurrentSession();
-            Session? selected = IsPlaying(current) ? current : manager.GetSessions().FirstOrDefault(IsPlaying);
+            var sessions = manager.GetSessions();
+            var preferred = MediaSuiteDetector.PreferredSession(current, sessions, s => s.SourceAppUserModelId);
+            // Media Suite publishes its existing transport session. Do not select
+            // another player when that provider exists but is paused.
+            Session? selected = preferred != null ? (IsPlaying(preferred) ? preferred : null)
+                : IsPlaying(current) ? current : sessions.FirstOrDefault(IsPlaying);
             if (selected == null)
             {
                 Watch(null);

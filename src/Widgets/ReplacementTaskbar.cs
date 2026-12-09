@@ -211,7 +211,7 @@ internal sealed class ReplacementTaskbar : Form
         // Retain the immutable snapshot reference; do not copy it on every tick.
         _windows = TaskWindowSnapshot.ReadOrRequest();
         var shellBounds = NativeTaskbars(identity.Pid);
-        if (shellBounds.Length == 0) { foreach (var bar in Bars.Values) bar.Hide(); return; }
+        if (shellBounds.Length == 0) { foreach (var id in Bars.Keys.ToArray()) ReleaseBar(id); return; }
         var active = WinApi.GetForegroundWindow();
         var pins = DeskStripHostEngine.Instance.GetPinnedApps();
         OpsisTaskbarDesigner.Profile profile;
@@ -239,16 +239,19 @@ internal sealed class ReplacementTaskbar : Form
                 if (display != null && overrides.TryGetValue(OpsisTaskbarDesigner.MonitorKey(display, _displayIdentities), out var local))
                     effective = local;
             }
-            if (!Bars.TryGetValue(id, out var bar)) Bars[id] = bar = new ReplacementTaskbar();
+            // A suppressed monitor must not instantiate a native overlay or retain its controls.
             var native = shellBounds.FirstOrDefault(bounds => Screen.FromRectangle(bounds).DeviceName == id);
-            if (native.IsEmpty && !screen.Primary && !OpsisTaskbarDesigner.IsDetached(effective)) { bar.Hide(); continue; }
+            if (native.IsEmpty && !screen.Primary && !OpsisTaskbarDesigner.IsDetached(effective))
+            { ReleaseBar(id); continue; }
             var localWindows = _windows.Where(window => Screen.FromHandle(window.Handle).DeviceName == id).ToArray();
             var bounds = OpsisTaskbarDesigner.CalculateBounds(effective, screen.Bounds, screen.WorkingArea, native,
                 Math.Min(14, pins.Count) + localWindows.Length);
             bounds = ShellAuthorityManager.ResolveOverlay(effective, bounds, screen.WorkingArea, dockReservations);
-            if (bounds.Width < 24 || bounds.Height < 24) { bar.Hide(); continue; }
+            if (bounds.Width < 24 || bounds.Height < 24) { ReleaseBar(id); continue; }
+            if (AppActivity.IsFullscreenOn(screen))
+            { ReleaseBar(id); TaskbarWindowPreview.CloseCurrent(); OpsisVolumeFlyout.CloseCurrent(); continue; }
+            if (!Bars.TryGetValue(id, out var bar)) Bars[id] = bar = new ReplacementTaskbar();
             if (bar.Bounds != bounds) bar.Bounds = bounds;
-            if (AppActivity.IsFullscreenOn(screen)) { bar.Hide(); TaskbarWindowPreview.CloseCurrent(); OpsisVolumeFlyout.CloseCurrent(); continue; }
             if (!bar.Visible) bar.Show();
             bar.ApplyState(pins, localWindows, active, effective);
             bar.UpdateHover();
@@ -262,6 +265,11 @@ internal sealed class ReplacementTaskbar : Form
                 break;
             }
         }
+    }
+
+    private static void ReleaseBar(string id)
+    {
+        if (Bars.Remove(id, out var bar)) bar.Dispose();
     }
 
     private ReplacementTaskbar()

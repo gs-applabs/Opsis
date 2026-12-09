@@ -604,7 +604,7 @@ namespace MotionDesk.Widgets
         // ---- auto-hide --------------------------------------------------------------------------------------------
         private void AutoHideTick()
         {
-            if (!_s.AutoHide || _hiddenByFullscreen) return;
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating || !_s.AutoHide || _hiddenByFullscreen) return;
             var p = Cursor.Position;
             var area = DockScreen.WorkingArea;
             var shown = TargetBounds(area);
@@ -999,7 +999,8 @@ namespace MotionDesk.Widgets
         // ---- προεπισκόπηση / tooltip -----------------------------------------------------------------------------
         private void ShowPopupForHover()
         {
-            if (_hoverIndex < 0 || _hoverIndex >= _items.Count || _dragActive || _contextOpen) return;
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating || !Visible ||
+                _hoverIndex < 0 || _hoverIndex >= _items.Count || _dragActive || _contextOpen) return;
             var it = _items[_hoverIndex];
             _popup ??= new DockPopup(_s.LabelFontScalePercent);
             var windows = it.Windows.Take(_s.ShowPreviews && !Low ? 3 : 0).ToList();
@@ -1014,7 +1015,13 @@ namespace MotionDesk.Widgets
             return new Rectangle(PointToScreen(topLeft), size);
         }
 
-        private void HidePopup() { _hoverTimer.Stop(); _popup?.HidePopup(); }
+        private void HidePopup()
+        {
+            _hoverTimer.Stop();
+            // The popup is transient: no hidden HWND/font/DWM owner between hovers.
+            var popup = _popup; _popup = null;
+            popup?.Dispose();
+        }
 
         // ---- drag & drop ------------------------------------------------------------------------------------------
         protected override void OnDragEnter(DragEventArgs e)
