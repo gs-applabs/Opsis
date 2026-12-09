@@ -132,17 +132,21 @@
       "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
     },
     "chronikologio": {
-      "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
+      "source": "c102382a66faf79b918bfbe2624c132374256783",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "pluginProductVersion": "1.2.1",
       "standaloneWpfVersion": "2.0.0-alpha.3",
       "pluginTests": 95,
       "coreTests": 373,
       "wpfSmoke": "PASS",
-      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
+      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+      "standaloneUpdaterCandidate": {
+        "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
+        "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
+      }
     },
     "note": "Development pins separate from published installers; no release promotion.",
-    "status": "2026-12-09: current provider source pins match the compatibility workflow; new host and provider combination awaits Windows CI. Historical certifiedSource, host, run and published asset hashes remain unchanged."
+    "status": "Separate standalone calendar updater from hosted runtime/WPF candidate. Exact WinForms UI and ABI blobs match both provider sources; fresh Windows compatibility required. Historical evidence and production approval unchanged."
   },
   "legacyProviders": [
     {

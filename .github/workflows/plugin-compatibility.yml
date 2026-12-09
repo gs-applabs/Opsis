@@ -15,7 +15,7 @@ on:
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: '49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0'
+        default: 'c102382a66faf79b918bfbe2624c132374256783'
         type: string
   pull_request:
     paths:
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || '49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0' }}
+          ref: ${{ inputs.chronikologio_ref || 'c102382a66faf79b918bfbe2624c132374256783' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
