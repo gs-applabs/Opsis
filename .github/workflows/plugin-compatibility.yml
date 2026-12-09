@@ -98,7 +98,7 @@ jobs:
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
           $expectedHost = '3.0.0.3600'
-          if ($env:GITHUB_REF_NAME -eq 'develop/3.6.0.3750') { $expectedHost = '3.6.0.3750' }
+          if ($env:GITHUB_REF_NAME -eq 'develop/3.6.0.3750' -or $env:GITHUB_HEAD_REF -like 'codex/3750-*' -or $env:GITHUB_REF_NAME -like 'codex/3750-*') { $expectedHost = '3.6.0.3750' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne $expectedHost) { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
@@ -214,6 +214,29 @@ jobs:
             scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
           } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
           Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
+      - uses: actions/checkout@v4
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: '52c49db046a74c55edb046fc8df4b12d12cadce3'
+          path: _compat/media-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        with:
+          node-version: '22'
+      - name: Prepare pinned Electron provider for the live four-app test
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        working-directory: _compat/media-suite
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Real four-app coexistence and live Media Suite transport
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        run: |
+          & ./tests/integration/Invoke-LiveMediaCoexistence.ps1
       - name: Upload compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4
