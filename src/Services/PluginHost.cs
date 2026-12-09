@@ -694,6 +694,29 @@ namespace MotionDesk.Services
         /// <summary>Πληροφορίες "Σχετικά" όλων των plugin (ιδιότητες, βοήθεια, οδηγίες, ιστορικό, άδεια) για τη σελίδα About,
         /// μαζί με το Id τους (ώστε η σελίδα About να μπορεί να βάλει το σωστό κουμπί ενεργό/ανενεργό δίπλα στο καθένα).
         /// Τα δείχνει ΟΛΑ, ακόμη και τα απενεργοποιημένα — αλλιώς δεν θα υπήρχε πώς να τα ξανα-ενεργοποιήσεις.</summary>
+        // Metadata and runtime status are separate. A missing navigation tab
+        // does not imply the package was uninstalled.
+        internal string InstalledPackageState(string folder)
+        {
+            string identity = PackageIdentity(folder);
+            var settings = AppSettings.Peek();
+            if (IsPackageExcluded(identity, settings.ExcludedPluginFolders)) return "excluded";
+            if (!settings.PluginsEnabled) return "global-disabled";
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+                _globalHoldUntilRestart || _compatibilitySuspended) return "held";
+            if (PendingApprovals.Any(p => string.Equals(PackageIdentity(p.Folder), identity, StringComparison.OrdinalIgnoreCase)))
+                return "approval";
+            var loaded = Snap().FirstOrDefault(p => string.Equals(p.Folder, identity, StringComparison.OrdinalIgnoreCase));
+            if (loaded != null)
+            {
+                if (loaded.TrustRevoked) return "revoked";
+                if (PluginFailureQuarantine.IsQuarantined(loaded.Plugin.Id)) return "quarantined";
+                if (!IsPluginEnabled(loaded.Plugin.Id)) return "disabled";
+                return CanDispatch(loaded) ? "active" : "inactive";
+            }
+            return DiscoveryStarted ? "not-loaded" : "deferred";
+        }
+
         public IReadOnlyList<(string Id, PluginAboutInfo Info)> GetAboutInfos()
         {
             var infos = new List<(string, PluginAboutInfo)>();

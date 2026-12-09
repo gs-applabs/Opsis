@@ -833,7 +833,15 @@ namespace MotionDesk.Widgets
             // a hidden top-most owner so the box is never lost behind other windows (it used to appear behind the desktop at login and was never answered)
             using var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new System.Drawing.Size(1, 1), StartPosition = FormStartPosition.CenterScreen };
             owner.Show();
-            PluginHost.Instance.ResolvePending(req =>
+            ReviewPendingPlugins(owner);
+            UpdatePluginApprovalItem();
+            _mainWindow?.RefreshPluginNavigation();
+        }
+
+        // Both About and the tray use the same permission-by-permission consent.
+        internal static int ReviewPendingPlugins(IWin32Window owner)
+        {
+            return PluginHost.Instance.ResolvePending(req =>
             {
                 if (MessageBox.Show(owner,
                 string.Format(LocalizationManager.T("Plugin.TrustBody"), req.Name, req.Folder, req.Sha256.Substring(0, 16))
@@ -855,8 +863,6 @@ namespace MotionDesk.Widgets
                 }
                 return true;
             });
-            UpdatePluginApprovalItem();
-            _mainWindow?.RefreshPluginNavigation();
         }
 
         // Reuse the existing tray cadence. A single cancellable network request

@@ -1318,6 +1318,8 @@ try
         excludedHost.FolderLoader = _ => loadedExcluded = true;
         Check(!excludedHost.ConsiderFolder(sdkFixture, true) && !loadedExcluded && excludedHost.PendingApprovals.Count == 0,
             "R117 excluded protected package bypasses loading and approval");
+        Check(excludedHost.InstalledPackageState(sdkFixture) == "excluded",
+            "Installed excluded plugin remains visible with explicit reason rather than disappearing");
     }
     finally
     {
@@ -1325,6 +1327,14 @@ try
         clearExcluded.ExcludedPluginFolders.Remove(sdkFixture);
         clearExcluded.Save();
     }
+    var pendingStatusFolder = Path.Combine(folder, "pending-status-fixture");
+    Directory.CreateDirectory(pendingStatusFolder);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(pendingStatusFolder, "FixturePlugin.dll"));
+    var pendingStatusHost = new PluginHost { TrustStoreOverride = new PluginTrust.Store(Path.Combine(folder, "pending-status-trust.json")) };
+    Check(!pendingStatusHost.ConsiderFolder(pendingStatusFolder, false) &&
+        pendingStatusHost.PendingApprovals.Count == 1 &&
+        pendingStatusHost.InstalledPackageState(pendingStatusFolder) == "approval",
+        "Unapproved installed plugin remains visible without executing its DLL");
     PluginCapabilityManifest.RequireCompatibleApi(sdkFixture);
     var sdkHashBefore = PluginTrust.HashFolder(sdkFixture);
     File.WriteAllText(Path.Combine(sdkFixture, "opsis-sdk.json"), "{\"schemaVersion\":1,\"minApi\":1,\"maxApi\":1,\"execution\":\"trusted-in-process\"}");
