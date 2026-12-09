@@ -1,0 +1,87 @@
+name: OPSIS 3750 actual installer upgrade acceptance
+on:
+  push:
+    branches: [codex/3750-25-installer-acceptance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Verify and install official Inno compiler
+        run: |
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted runner required' }
+          $file = Join-Path $env:RUNNER_TEMP 'inno-7.1.1.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $file
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') { throw 'Unexpected Inno Setup Authenticode signature' }
+          $dir = Join-Path $env:RUNNER_TEMP 'Inno7'
+          $p = Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $dir + '"') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Inno install failed' }
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
+      - name: Compile exact 3750 candidate
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong candidate source' }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate publish failed' }
+          & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
+          if (!(Test-Path publish/OpsisExplorer.dll)) { throw 'Native Explorer extension missing' }
+          & $env:ISCC_EXE installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate compile failed' }
+          if (!(Test-Path Output/OpsisSetup-3.6.0.3750.exe)) { throw 'Wrong candidate installer' }
+          New-Item -ItemType Directory -Force Output/upgrade-evidence | Out-Null
+      - uses: actions/checkout@v4
+        with:
+          ref: '32892aa8909511c78320e044b257a59f21d37d02'
+          path: _compat/prior3600
+          persist-credentials: false
+      - name: Compile prior 3600 setup from exact paired-audit baseline
+        working-directory: _compat/prior3600
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne '32892aa8909511c78320e044b257a59f21d37d02') { throw 'Wrong baseline source' }
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline publish failed' }
+          & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
+          if (!(Test-Path publish/OpsisExplorer.dll)) { throw 'Baseline Explorer extension missing' }
+          & $env:ISCC_EXE installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline compile failed' }
+          if (!(Test-Path Output/OpsisSetup-3.0.0.3600.exe)) { throw 'Wrong baseline installer' }
+      - name: Actual upgrade rollback interrupted copy settings and uninstall
+        run: |
+          $candidate = (Resolve-Path Output/OpsisSetup-3.6.0.3750.exe).Path
+          $baseline = (Resolve-Path _compat/prior3600/Output/OpsisSetup-3.0.0.3600.exe).Path
+          # Use the same authored master and digest already enforced by the build.
+          [xml]$intro = Get-Content -LiteralPath tools/intro/r5/IntroR5.targets -Raw
+          $introSource = [string]$intro.Project.PropertyGroup.OpsisIntroSha256
+          if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
+          if ((Get-FileHash tools/intro/r5/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
+          if ((Get-FileHash publish/assets/intro/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
+          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3750' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
+          $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }
+          [ordered]@{
+            schema=1; source=(git rev-parse HEAD).Trim(); baselineSource=(git -C _compat/prior3600 rev-parse HEAD).Trim()
+            os=$env:RUNNER_OS; candidateVersion=$r.candidateVersion; baselineVersion=$r.previousVersion
+            scope='Exact-source VM upgrade only; intro checked against existing approved master digest; no distribution or physical AMD certification'
+          } | ConvertTo-Json | Set-Content Output/upgrade-evidence/source-identities.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-upgrade-3750-${{ matrix.os }}
+          path: Output/upgrade-evidence/**
+          if-no-files-found: warn
