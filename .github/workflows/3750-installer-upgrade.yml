@@ -65,7 +65,11 @@ jobs:
         run: |
           $candidate = (Resolve-Path Output/OpsisSetup-3.6.0.3750.exe).Path
           $baseline = (Resolve-Path _compat/prior3600/Output/OpsisSetup-3.0.0.3600.exe).Path
-          $introSource = (Get-FileHash assets/intro/intro.webm -Algorithm SHA256).Hash
+          # Use the same authored master and digest already enforced by the build.
+          [xml]$intro = Get-Content -LiteralPath tools/intro/r5/IntroR5.targets -Raw
+          $introSource = [string]$intro.Project.PropertyGroup.OpsisIntroSha256
+          if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
+          if ((Get-FileHash tools/intro/r5/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
           if ((Get-FileHash publish/assets/intro/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
           & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3750' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
           $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
@@ -73,7 +77,7 @@ jobs:
           [ordered]@{
             schema=1; source=(git rev-parse HEAD).Trim(); baselineSource=(git -C _compat/prior3600 rev-parse HEAD).Trim()
             os=$env:RUNNER_OS; candidateVersion=$r.candidateVersion; baselineVersion=$r.previousVersion
-            scope='Exact-source VM upgrade only; intro compared with source bytes not artistic approval; no distribution or physical AMD certification'
+            scope='Exact-source VM upgrade only; intro checked against existing approved master digest; no distribution or physical AMD certification'
           } | ConvertTo-Json | Set-Content Output/upgrade-evidence/source-identities.json
       - uses: actions/upload-artifact@v4
         if: always()
