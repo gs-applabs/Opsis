@@ -17,7 +17,7 @@ internal sealed class ReplacementTaskbar : Form
     private static long _windowsTrayUntil;
     private static (IntPtr Handle, uint Pid) _shellIdentity;
     private static long _compatibilityAt;
-    private static WinApi.AppWindow[] _windows = [];
+    private static IReadOnlyList<WinApi.AppWindow> _windows = Array.Empty<WinApi.AppWindow>();
     private static IReadOnlyList<MonitorTopologyService.Display> _displayIdentities = Array.Empty<MonitorTopologyService.Display>();
     private static long _identityAt;
     private static string _displaySignature = "";
@@ -181,6 +181,7 @@ internal sealed class ReplacementTaskbar : Form
             foreach (var old in Bars.Values) old.Dispose();
             Bars.Clear();
             _windows = []; _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
+            TaskWindowSnapshot.Invalidate();
         }))
         {
             if (identity.Handle != IntPtr.Zero)
@@ -207,7 +208,8 @@ internal sealed class ReplacementTaskbar : Form
             Bars[stale].Dispose();
             Bars.Remove(stale);
         }
-        _windows = TaskWindowSnapshot.ReadOrRequest().ToArray();
+        // Retain the immutable snapshot reference; do not copy it on every tick.
+        _windows = TaskWindowSnapshot.ReadOrRequest();
         var shellBounds = NativeTaskbars(identity.Pid);
         if (shellBounds.Length == 0) { foreach (var bar in Bars.Values) bar.Hide(); return; }
         var active = WinApi.GetForegroundWindow();

@@ -615,6 +615,37 @@ try
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, -1, 900) &&
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 1001, 900),
         "Shared task-window snapshots respect refresh deadline and reject missing/future timestamps");
+    MotionDesk.Widgets.TaskWindowSnapshot.Invalidate();
+    Check(!MotionDesk.Widgets.TaskWindowSnapshot.HasRetainedSnapshot,
+        "shell generation invalidation retires shared window snapshot");
+    // Real on-disk SDK assets, including a nested script and a non-code resource.
+    string consentFixture = Path.Combine(Path.GetTempPath(), "opsis-widget-consent-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(consentFixture, "assets"));
+    try
+    {
+        File.WriteAllText(Path.Combine(consentFixture, "widget.json"), "{}");
+        File.WriteAllText(Path.Combine(consentFixture, "index.html"), "<script src='assets/app.js'></script>");
+        string script = Path.Combine(consentFixture, "assets", "app.js");
+        File.WriteAllText(script, "const value = 1;");
+        File.WriteAllText(Path.Combine(consentFixture, "assets", "style.css"), "body{}");
+        var initial = WidgetConsentStore.Inspect(consentFixture, "index.html");
+        Check(initial.Resources.Count == 4 && initial.Matches("assets/app.js", File.ReadAllBytes(script)) &&
+            initial.Fingerprint == WidgetConsentStore.Fingerprint(consentFixture, "index.html"),
+            "widget package digest deterministic and covers all resources");
+        File.WriteAllText(script, "const value = 2;");
+        var changed = WidgetConsentStore.Inspect(consentFixture, "index.html");
+        Check(initial.Fingerprint != changed.Fingerprint && !initial.Matches("assets/app.js", File.ReadAllBytes(script)),
+            "changed nested widget script invalidates consent and served bytes");
+        File.Move(script, Path.Combine(consentFixture, "assets", "renamed.js"));
+        Check(changed.Fingerprint != WidgetConsentStore.Fingerprint(consentFixture, "index.html"),
+            "widget resource rename invalidates consent");
+        File.WriteAllText(Path.Combine(consentFixture, "unsupported.exe"), "invalid");
+        bool unsupportedResource = false;
+        try { _ = WidgetConsentStore.Inspect(consentFixture, "index.html"); }
+        catch (InvalidDataException) { unsupportedResource = true; }
+        Check(unsupportedResource, "unapproved resource type invalidates package inspection");
+    }
+    finally { Directory.Delete(consentFixture, true); }
     using (var duplicateDependency = JsonDocument.Parse("""{"file":"a.dll","FILE":"b.dll","assemblyVersion":"1.0.0.0"}"""))
     {
         bool duplicateRejected = false;
@@ -5143,6 +5174,10 @@ try
     Check(RuntimeSessionPolicy.IsTerminating && RuntimeSessionPolicy.Allowed==SessionBackgroundService.None &&
         !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets),
         "terminal admission cannot reopen under racing mask or per-owner writes");
+    MotionDesk.Widgets.TaskWindowSnapshot.ClearIfIdle();
+    Check(MotionDesk.Widgets.TaskWindowSnapshot.ReadOrRequest().Count == 0 &&
+        !MotionDesk.Widgets.TaskWindowSnapshot.HasRetainedSnapshot,
+        "terminal shared task snapshot refuses new enumeration and releases cache");
     var dockTerminal = MotionDesk.Widgets.DeskStripHostEngine.Instance;
     bool dockPreferenceBeforeTerminal = dockTerminal.GetSettings().StartEnabled;
     dockTerminal.Enable();

@@ -14,6 +14,7 @@ internal static class TaskWindowSnapshot
     private static long _completedAt = -1, _requestedAt = -1;
     private static bool _busy;
     private static int _generation;
+    internal static bool HasRetainedSnapshot { get { lock (Gate) return _snapshot.Length != 0; } }
 
     internal static bool IsFresh(long now, long stamp, int maxAge) =>
         stamp >= 0 && now >= stamp && now - stamp < maxAge;
@@ -22,6 +23,7 @@ internal static class TaskWindowSnapshot
     {
         lock (Gate)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return Array.Empty<WinApi.AppWindow>();
             long now = Environment.TickCount64;
             if (!_busy && !IsFresh(now, _requestedAt, RefreshMs) && !IsFresh(now, _completedAt, RefreshMs))
             {
@@ -39,10 +41,12 @@ internal static class TaskWindowSnapshot
     {
         try
         {
+            lock (Gate)
+                if (RuntimeSessionPolicy.IsTerminating || generation != _generation) return;
             var next = WinApi.EnumerateAppWindows(2048, 8192).ToArray();
             lock (Gate)
             {
-                if (generation == _generation)
+                if (generation == _generation && !RuntimeSessionPolicy.IsTerminating)
                 {
                     _snapshot = next;
                     _completedAt = Environment.TickCount64;
@@ -55,7 +59,15 @@ internal static class TaskWindowSnapshot
 
     internal static void ClearIfIdle()
     {
-        if (DeskStripHostEngine.ActivityDemand || ReplacementTaskbar.ActivityDemand) return;
+        if (!RuntimeSessionPolicy.IsTerminating &&
+            (DeskStripHostEngine.ActivityDemand || ReplacementTaskbar.ActivityDemand)) return;
+        Invalidate();
+    }
+
+    // Shell generations must invalidate the shared snapshot even if a dock
+    // remains active. A worker from the old generation may finish, not publish.
+    internal static void Invalidate()
+    {
         lock (Gate)
         {
             _generation++;
