@@ -4999,8 +4999,10 @@ try
             for (int repeat=0; repeat<12; repeat++)
             {
                 using var clockOwner = new MotionDesk.Widgets.WidgetWindow("clock",40,40,320,220);
+                if (clockOwner.PrivateFontCount == 0)
+                    throw new InvalidOperationException("Native widget private font fixture missing.");
                 clockOwner.Dispose(); // no FormClosed required
-                if (!clockOwner.IsDisposed || !clockOwner.ResourcesReleased)
+                if (!clockOwner.IsDisposed || !clockOwner.ResourcesReleased || clockOwner.PrivateFontCount != 0)
                     throw new InvalidOperationException("Direct clock widget disposal retained resources.");
             }
 

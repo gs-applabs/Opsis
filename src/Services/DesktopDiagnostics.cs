@@ -1284,6 +1284,21 @@ namespace MotionDesk.Services
                 using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(w.Location, Point.Empty, shot.Size);
                 shot.Save(Path.Combine(folder, "calendar-widget.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
+            // Optional exact-source four-app test. The existing calendar and
+            // both real plugins remain loaded while the external player is active.
+            string? mediaMarker = Environment.GetEnvironmentVariable("OPSIS_E2E_MEDIA_MARKER");
+            if (!string.IsNullOrEmpty(mediaMarker))
+            {
+                if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                    Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+                    throw new InvalidOperationException("Live media integration is restricted to disposable hosted Windows CI.");
+                using var mediaDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(55));
+                var probe = Task.Run(() => MediaSessionIntegrationProbe.VerifyAsync(mediaMarker, folder, mediaDeadline.Token));
+                var deadline = Stopwatch.StartNew();
+                while (!probe.IsCompleted && deadline.Elapsed < TimeSpan.FromSeconds(58)) Pump(50);
+                if (!probe.IsCompleted) { mediaDeadline.Cancel(); throw new TimeoutException("Live media probe exceeded its deadline."); }
+                probe.GetAwaiter().GetResult();
+            }
             w.Close();
             File.WriteAllText(Path.Combine(folder, "plugin-widget.txt"),
                 $"plugins={PluginHost.Instance.Plugins.Count} replaced={(replacement != null)} widget={replacement?.Key} " +
