@@ -1,7 +1,7 @@
 name: OPSIS 3750 actual installer upgrade acceptance
 on:
   push:
-    branches: [codex/3750-25-installer-acceptance, codex/3750-27-physical-qa, fix/3750-about-updates-20261209]
+    branches: [codex/3750-25-installer-acceptance, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, develop/3.6.0.3750, codex/3750-r3-next-12-unified]
   workflow_dispatch:
 permissions:
   contents: read

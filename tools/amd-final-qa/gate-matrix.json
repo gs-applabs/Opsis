@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "3.0.0.3600",
   "preparedAgainst": "4d2d52472c49ca11a20524b4244e5daaf4c23f48",
-  "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance.",
+  "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance. 3750 extension retains the original gate IDs and adds only version-specific physical observations.",
   "cases": [
     {
       "id": "G01-01",
@@ -279,6 +279,38 @@
       "group": "G23",
       "mode": "HOLD",
       "description": "Final signed/published installer, add-on 1.4.6 approved sources and exact final package, documentation and release authorization. No production release during hold."
+    },
+    {
+      "id": "G09-03",
+      "group": "G09",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3750"
+      ],
+      "description": "Real FLOAT and DeskStrip coexist left/right, normal fullscreen hide/restore and normal application exit; verify no overlap and native tray restored. Do not kill Explorer on the primary PC."
+    },
+    {
+      "id": "G12-04",
+      "group": "G12",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3750"
+      ],
+      "description": "With separately verified Media Suite already installed, play a synthetic local audio file, confirm the OPSIS media widget and overlay identify the correct source, Pause and Play, then close player and verify fallback or unavailable state. No changes to system endpoints or APO."
+    },
+    {
+      "id": "G18-03",
+      "group": "G18",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3750"
+      ],
+      "description": "With separately verified compatible plugins already installed, observe Crawler, Chronikologio, Media Suite and OPSIS simultaneously; record exact app versions and whether each remains responsive. No installation, account secrets, live private feeds or changes to endpoints."
     }
-  ]
+  ],
+  "supportedVersions": [
+    "3.0.0.3600",
+    "3.6.0.3750"
+  ],
+  "matrix3750Base": "265093c6d4b08f59e0103ab17666e1481adc03a8"
 }
