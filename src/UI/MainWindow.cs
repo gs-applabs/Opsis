@@ -126,6 +126,9 @@ namespace MotionDesk.UI
         private readonly System.Collections.Generic.Dictionary<string, NavButton> _navButtons = new();
         private readonly System.Collections.Generic.Dictionary<string, Action> _pageBuilders = new();
         private string _currentPageKey = "Dashboard";
+        private bool _dashboardParked;
+        private int _parkedDashboardScroll;
+        internal bool DashboardParked => _dashboardParked && _content.Controls.Count == 0;
         private readonly HotkeyManager? _hotkeys;
         private readonly bool _hostedByTray;
         private bool _windowOwnersReleased, _windowOwnerReleaseFailed, _standaloneZoneStarted;
@@ -340,7 +343,7 @@ namespace MotionDesk.UI
                     {
                         ApplyChromeColors();
                         RebuildSidebarNav();
-                        if (_pageBuilders.TryGetValue(_currentPageKey, out var builder)) builder();
+                        if (!_dashboardParked && _pageBuilders.TryGetValue(_currentPageKey, out var builder)) builder();
                     }
                     finally { ResumeLayout(true); }
                 });
@@ -609,7 +612,28 @@ namespace MotionDesk.UI
             catch (Exception ex) { RotatingLogger.Write($"WindowMemory.Capture: {ex.Message}"); }
         }
 
-        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); UpdateAnimationTimers(); }
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            UpdateAnimationTimers();
+            if (_content == null || _content.IsDisposed || Disposing || IsDisposed || _windowOwnersReleased) return;
+            // The dashboard has no editable draft. Release its actual view
+            // when hidden, leaving navigation and desktop services intact.
+            if (!Visible && _currentPageKey == "Dashboard" && _content.Controls.Count != 0)
+            {
+                _parkedDashboardScroll = _content.Controls[0] is ScrollableControl scroll ? -scroll.AutoScrollPosition.Y : 0;
+                _dashboardParked = true;
+                DisposeChildren(_content);
+            }
+            else if (Visible && _dashboardParked)
+            {
+                _dashboardParked = false;
+                if (_currentPageKey != "Dashboard") return;
+                SafeBuildPage("Dashboard", ShowDashboard);
+                if (_content.Controls.Count != 0 && _content.Controls[0] is ScrollableControl restored)
+                    restored.AutoScrollPosition = new Point(0, _parkedDashboardScroll);
+            }
+        }
         protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); UpdateAnimationTimers(); }
 
         // Controls.Clear() ΜΟΝΟ αφαιρεί — δεν κάνει Dispose. Οι σελίδες Widgets/DeskZones/DeskStrip ξαναχτίζουν
@@ -1258,6 +1282,12 @@ namespace MotionDesk.UI
 
         private void SetPageCore(Control control)
         {
+            if (_dashboardParked && !Visible && _currentPageKey == "Dashboard")
+            {
+                control.Dispose();
+                return;
+            }
+            _dashboardParked = false;
             StyleStudioInputs(control);
             ApplySkinColors(control);
             WireDisabledActionReasons(control);
@@ -1515,7 +1545,7 @@ namespace MotionDesk.UI
                     ? StudioText($"Temporary access: {remaining.Minutes}:{remaining.Seconds:00}", $"Προσωρινή πρόσβαση: {remaining.Minutes}:{remaining.Seconds:00}")
                     : StudioText("Locks are active", "Τα κλειδώματα είναι ενεργά");
             };
-            unlockTick.Start();
+            RunWhilePageVisible(panel, unlockTick);
             panel.Disposed += (_, _) => { unlockTick.Stop(); unlockTick.Dispose(); };
             unlockRow.Controls.Add(unlockButton); unlockRow.Controls.Add(endUnlock); unlockRow.Controls.Add(countdown);
             panel.Controls.Add(unlockRow);

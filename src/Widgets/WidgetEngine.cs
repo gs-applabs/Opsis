@@ -1217,9 +1217,11 @@ namespace MotionDesk.Widgets
             bool updatingVolume = false;
             void RefreshVolumeUi()
             {
-                bool muted = SystemControlService.GetMute();
+                var volume = SystemControlService.GetVolumeSnapshot();
+                bool muted = volume.Muted;
+                muteBtn.Enabled = volumeSlider.Enabled = volume.Available;
                 muteBtn.Text = muted ? "🔇" : "🔊";
-                int pct = (int)Math.Round(SystemControlService.GetVolume() * 100);
+                int pct = (int)Math.Round(volume.Volume * 100);
                 updatingVolume = true;
                 try { volumeSlider.Value = pct; }
                 finally { updatingVolume = false; }
