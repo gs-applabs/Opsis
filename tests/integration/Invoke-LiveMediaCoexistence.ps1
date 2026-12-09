@@ -64,6 +64,10 @@ try {
     if (!$hostProcess.WaitForExit(150000)) { throw 'Live four-app host timed out' }
     if ($hostProcess.ExitCode -ne 0) {
         if (Test-Path (Join-Path $results 'live-media-session.json')) { Get-Content (Join-Path $results 'live-media-session.json') -Raw }
+        Write-Host "Electron CLI exited=$($media.HasExited)"
+        foreach ($log in @($stdout,$stderr)) {
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 | Write-Host }
+        }
         throw "Live four-app host failed: $($hostProcess.ExitCode)"
     }
     $summary = Get-Content (Join-Path $results 'plugin-widget.txt') -Raw
