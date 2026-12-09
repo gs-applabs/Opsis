@@ -201,6 +201,7 @@ namespace MotionDesk.Widgets
         /// <summary>Αλλαγή ρυθμίσεων από το UI: εφαρμόζεται αμέσως και αποθηκεύεται.</summary>
         public void UpdateSettings(Action<DeskStripSettings> change)
         {
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
             var oldPos = _s.Position;
             change(_s);
             _s.IconSize = Math.Clamp(_s.IconSize, 28, 72);
@@ -305,6 +306,7 @@ namespace MotionDesk.Widgets
 
         private void PollTick()
         {
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
             // Mirrors share the primary's membership and receive its SettingsChanged event.
             // Only the primary checks the family catalogue.
             if (_screenOverride == null && _familyCheck++ % 40 == 0) AutoPinFamily();
@@ -1098,7 +1100,9 @@ namespace MotionDesk.Widgets
             _popup = null;
             try { popup?.Close(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup close: " + ex.Message); }
             try { popup?.Dispose(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup dispose: " + ex.Message); }
-            try { SaveState(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip close save: " + ex.Message); }
+            // Mirrors share primary settings; they never own durable persistence.
+            if (_screenOverride == null)
+                try { SaveState(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip close save: " + ex.Message); }
             ReleaseItemIcons();
             foreach (var bitmap in _iconCache.Values) bitmap?.Dispose();
             _iconCache.Clear();
@@ -1207,13 +1211,23 @@ namespace MotionDesk.Widgets
         private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "deskstrip", "config.json");
         private void QueueSave()
         {
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
+            QueuePersistence();
+            SettingsChanged?.Invoke(this);
+        }
+
+        // A mirror delegates persistence to the primary without re-emitting
+        // SettingsChanged and recursively re-entering monitor reconciliation.
+        internal void QueuePersistence()
+        {
+            if (_screenOverride != null || _dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
             _saveTimer.Stop();
             _saveTimer.Start();
-            SettingsChanged?.Invoke(this);
         }
 
         private void SaveState()
         {
+            if (_screenOverride != null) return;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
@@ -1442,6 +1456,8 @@ namespace MotionDesk.Widgets
         private static DeskStripHostEngine? _instance;
         public static DeskStripHostEngine Instance => _instance ??= new DeskStripHostEngine();
         internal static bool ActivityDemand => _instance?.IsEnabled == true;
+        internal DeskStripWindow? PrimaryOwner => _window;
+        internal bool OwnersReleased => _window == null && _mirrors.Count == 0 && _monitorTimer == null;
         internal static IReadOnlyList<Rectangle> TaskbarReservations() => _instance?.CollectTaskbarReservations() ?? Array.Empty<Rectangle>();
 
         private IReadOnlyList<Rectangle> CollectTaskbarReservations()
@@ -1467,6 +1483,12 @@ namespace MotionDesk.Widgets
 
         private void ReconcileSession()
         {
+            if (RuntimeSessionPolicy.IsTerminating)
+            {
+                _resumeRequested = false;
+                CloseForExit();
+                return;
+            }
             bool permitted = SessionPermitted;
             if (_sessionPermitted == permitted && (permitted || !IsEnabled)) return;
             if (!permitted)
@@ -1489,6 +1511,7 @@ namespace MotionDesk.Widgets
         // settings-change event merely because the session is suspended.
         internal void RestoreStartupSelection()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (!GetSettings().StartEnabled) return;
             if (!SessionPermitted) { _resumeRequested = true; return; }
             OpenDock(persistStartup: false);
@@ -1496,6 +1519,7 @@ namespace MotionDesk.Widgets
 
         public void Enable()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (!SessionPermitted)
             {
                 _resumeRequested = true;
@@ -1505,29 +1529,40 @@ namespace MotionDesk.Widgets
             OpenDock(persistStartup: true);
         }
 
-        private void OpenDock(bool persistStartup)
+        internal void OpenDock(bool persistStartup)
         {
             if (IsEnabled || !SessionPermitted) return;
-            _window = new DeskStripWindow();
-            _window.SettingsChanged += OnSettingsChanged;
-            var opened = _window;
-            opened.FormClosed += (_, _) =>
+            var opened = new DeskStripWindow();
+            _window = opened;
+            opened.SettingsChanged += OnSettingsChanged;
+            // Direct Dispose is just as terminal as FormClosed.
+            opened.Disposed += (_, _) =>
             {
                 if (!ReferenceEquals(_window, opened)) return;
+                opened.SettingsChanged -= OnSettingsChanged;
                 _window = null;
                 CloseForExit();
             };
-            _window.OpenDock();
-            if (persistStartup) _window.UpdateSettings(settings => settings.StartEnabled = true);
-            else ReconcileMonitors();
-            RefreshMonitorTimer();
-            AppActivity.RequestRefresh();
-            PluginHost.Instance.NotifyCrawlerP0EnvironmentChanged();
+            try
+            {
+                opened.OpenDock();
+                if (persistStartup) opened.UpdateSettings(settings => settings.StartEnabled = true);
+                else ReconcileMonitors();
+                RefreshMonitorTimer();
+                AppActivity.RequestRefresh();
+                PluginHost.Instance.NotifyCrawlerP0EnvironmentChanged();
+            }
+            catch
+            {
+                CloseForExit();
+                throw;
+            }
         }
 
         public void Disable()
         {
             _resumeRequested = false;
+            if (RuntimeSessionPolicy.IsTerminating) { CloseForExit(); return; }
             UpdateSettings(settings => settings.StartEnabled = false);
             CloseForExit();
             PluginHost.Instance.NotifyCrawlerP0EnvironmentChanged();
@@ -1535,31 +1570,35 @@ namespace MotionDesk.Widgets
 
         internal void CloseForExit()
         {
-            _monitorTimer?.Dispose();
-            _monitorTimer = null;
-            var primary = _window;
-            _window = null;
-            var mirrors = _mirrors.Values.ToArray();
-            _mirrors.Clear();
-            foreach (var mirror in mirrors)
+            var timer = _monitorTimer; _monitorTimer = null;
+            var primary = _window; _window = null;
+            var mirrors = _mirrors.Values.ToArray(); _mirrors.Clear();
+            var failures = new List<Exception>();
+            void Release(Action action)
             {
-                mirror.SettingsChanged -= OnSettingsChanged;
-                mirror.Close();
+                try { action(); } catch (Exception ex) { failures.Add(ex); }
             }
-            if (primary is { IsDisposed: false })
-            {
-                primary.SettingsChanged -= OnSettingsChanged;
-                primary.Close();
-            }
-            TaskWindowSnapshot.ClearIfIdle();
-            AppActivity.RequestRefresh();
+            Release(() => timer?.Dispose());
+            foreach (var mirror in mirrors) Release(() => ReleaseWindow(mirror));
+            if (primary != null) Release(() => ReleaseWindow(primary));
+            Release(TaskWindowSnapshot.ClearIfIdle);
+            Release(AppActivity.RequestRefresh);
+            if (failures.Count > 0) throw new AggregateException("DeskStrip owner cleanup failed.", failures);
+        }
+
+        private void ReleaseWindow(DeskStripWindow window)
+        {
+            window.SettingsChanged -= OnSettingsChanged;
+            if (window.IsDisposed) return;
+            try { window.Close(); }
+            finally { if (!window.IsDisposed) window.Dispose(); }
         }
 
         internal static bool NeedsMirrorMonitor(bool enabled, bool allMonitors) => enabled && allMonitors;
 
         private void RefreshMonitorTimer()
         {
-            if (_window is not { IsDisposed: false } primary ||
+            if (!SessionPermitted || _window is not { IsDisposed: false } primary ||
                 !NeedsMirrorMonitor(primary.Settings.StartEnabled, primary.Settings.AllMonitors))
             {
                 _monitorTimer?.Dispose(); _monitorTimer = null;
@@ -1573,15 +1612,12 @@ namespace MotionDesk.Widgets
 
         private void ReconcileMonitors()
         {
-            if (_window is not { IsDisposed: false } primary) return;
+            if (!SessionPermitted || _window is not { IsDisposed: false } primary) return;
             if (!NeedsMirrorMonitor(primary.Settings.StartEnabled, primary.Settings.AllMonitors))
             {
-                foreach (var mirror in _mirrors.Values.ToArray())
-                {
-                    mirror.SettingsChanged -= OnSettingsChanged;
-                    mirror.Close();
-                }
+                var removed = _mirrors.Values.ToArray();
                 _mirrors.Clear();
+                foreach (var mirror in removed) ReleaseWindow(mirror);
                 return;
             }
             var screens = Screen.AllScreens;
@@ -1594,8 +1630,7 @@ namespace MotionDesk.Widgets
             {
                 var mirror = _mirrors[id];
                 _mirrors.Remove(id);
-                mirror.SettingsChanged -= OnSettingsChanged;
-                mirror.Close();
+                ReleaseWindow(mirror);
             }
             foreach (var id in required)
             {
@@ -1608,22 +1643,36 @@ namespace MotionDesk.Widgets
                 var mirror = new DeskStripWindow(primary.Settings, id);
                 mirror.SettingsChanged += OnSettingsChanged;
                 _mirrors[id] = mirror;
-                mirror.OpenDock();
+                mirror.Disposed += (_, _) =>
+                {
+                    if (_mirrors.TryGetValue(id, out var current) && ReferenceEquals(current, mirror))
+                    {
+                        mirror.SettingsChanged -= OnSettingsChanged;
+                        _mirrors.Remove(id);
+                    }
+                };
+                try { mirror.OpenDock(); }
+                catch { _mirrors.Remove(id); ReleaseWindow(mirror); throw; }
             }
         }
 
         private void OnSettingsChanged(DeskStripWindow changed)
         {
+            if (!SessionPermitted || changed.IsDisposed) return;
             ReconcileMonitors();
             RefreshMonitorTimer();
             if (_window is { IsDisposed: false } primary && !ReferenceEquals(primary, changed))
+            {
+                primary.QueuePersistence();
                 primary.ApplySharedSettings();
-            foreach (var peer in _mirrors.Values)
-                if (!ReferenceEquals(peer, changed)) peer.ApplySharedSettings();
+            }
+            foreach (var peer in _mirrors.Values.ToArray())
+                if (!peer.IsDisposed && !ReferenceEquals(peer, changed)) peer.ApplySharedSettings();
         }
 
         public void PinApp(string path)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (!IsEnabled) Enable();
             if (_window != null) _window.PinApp(path);
             else if (!_sessionPermitted)
@@ -1635,6 +1684,7 @@ namespace MotionDesk.Widgets
 
         public void UnpinApp(string path)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (IsEnabled) _window?.UnpinApp(path);
             else UpdateSettings(settings => settings.Paths.RemoveAll(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase)));
         }
@@ -1656,6 +1706,7 @@ namespace MotionDesk.Widgets
 
         public void UpdateSettings(Action<DeskStripSettings> change)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             if (_window is { IsDisposed: false })
             {
                 _window.UpdateSettings(change);

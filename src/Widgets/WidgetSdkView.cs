@@ -117,7 +117,18 @@ internal static class WidgetSdkView
                             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2); }
                         finally { consentPromptPending = false; }
                         if (Closed() || !OwnUrl(core.Source ?? "")) return;
-                        if (answer == DialogResult.Yes) WidgetConsentStore.Grant(package.Manifest.Id, digest);
+                        if (answer == DialogResult.Yes)
+                        {
+                            // A package can change while the modal prompt is open.
+                            // The approved digest must still describe the live package.
+                            try
+                            {
+                                if (WidgetConsentStore.Fingerprint(package.Directory, package.Manifest.Entry) == digest)
+                                    WidgetConsentStore.Grant(package.Manifest.Id, digest);
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                            { System.Diagnostics.Debug.WriteLine(ex); }
+                        }
                     }
                     PublishSystem();
                 }

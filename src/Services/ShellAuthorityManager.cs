@@ -58,6 +58,7 @@ internal static class ShellAuthorityManager
     // are not silently rewritten and the original Windows taskbar stays usable.
     internal static bool JournalAllowsOverlay()
     {
+        if (RuntimeSessionPolicy.IsTerminating) return false;
         if (_transition) return true;
         string path = JournalPath;
         if (_checkedPath == path) return _journalClear;
@@ -100,6 +101,8 @@ internal static class ShellAuthorityManager
     // available on failure; a subsequent explicit selection can resolve Pending.
     internal static void SetReplacementPreference(bool requested)
     {
+        if (RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("Shell authority is shutting down.");
         if (_transition) throw new InvalidOperationException("Shell transition already active.");
         if (requested && !WindowsUpdateGuard.CanStartNativeMutation())
             throw new InvalidOperationException("Shell compatibility review required.");
