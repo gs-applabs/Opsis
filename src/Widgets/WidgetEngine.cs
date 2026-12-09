@@ -1595,37 +1595,45 @@ namespace MotionDesk.Widgets
             area.BringToFront();
 
             WinRTMediaControl.GlobalSystemMediaTransportControlsSession? session = null;
-            bool HidePrivate()
+            WinRTMediaControl.GlobalSystemMediaTransportControlsSessionManager? manager = null;
+            bool operationPending = false;
+            void ClearMedia(string status)
             {
-                if (!OnPresentationMonitor()) return false;
                 session = null;
                 titleLabel.Text = artistLabel.Text = "";
                 titleLabel.Visible = artistLabel.Visible = controlsRow.Visible = false;
-                statusLabel.Text = MainWindow.StudioText("Hidden on presentation display", "Κρυφό στην οθόνη παρουσίασης");
-                statusLabel.Visible = true;
+                statusLabel.Text = status; statusLabel.Visible = true;
+            }
+            bool HidePrivate()
+            {
+                if (!OnPresentationMonitor()) return false;
+                ClearMedia(MainWindow.StudioText("Hidden on presentation display", "Κρυφό στην οθόνη παρουσίασης"));
                 return true;
             }
             ObservePresentationPrivacy(() => HidePrivate());
 
-            async System.Threading.Tasks.Task RefreshAsync()
+            async System.Threading.Tasks.Task RefreshMediaCoreAsync()
             {
                 if (OwnerClosed) return;
                 try
                 {
                     if (HidePrivate()) return;
-                    var mgr = await WinRTMediaControl.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+                    manager ??= await WinRTMediaControl.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
                     if (OwnerClosed || HidePrivate()) return;
-                    session = mgr.GetCurrentSession();
+                    session = manager.GetCurrentSession();
                     if (session == null)
                     {
-                        statusLabel.Text = LocalizationManager.T("WidgetText.MediaNone");
-                        statusLabel.Visible = true; titleLabel.Visible = false; artistLabel.Visible = false; controlsRow.Visible = false;
+                        ClearMedia(LocalizationManager.T("WidgetText.MediaNone"));
                         return;
                     }
                     var current = session;
                     var props = await current.TryGetMediaPropertiesAsync();
                     if (OwnerClosed || HidePrivate() || !ReferenceEquals(current, session)) return;
                     var playback = current.GetPlaybackInfo();
+                    var capabilities = playback.Controls;
+                    prevBtn.Enabled = capabilities.IsPreviousEnabled;
+                    nextBtn.Enabled = capabilities.IsNextEnabled;
+                    playPauseBtn.Enabled = capabilities.IsPlayPauseToggleEnabled;
                     statusLabel.Visible = false; titleLabel.Visible = true; artistLabel.Visible = true; controlsRow.Visible = true;
                     titleLabel.Text = props.Title ?? "";
                     artistLabel.Text = props.Artist ?? "";
@@ -1633,15 +1641,37 @@ namespace MotionDesk.Widgets
                 }
                 catch (Exception)
                 {
-                    if (IsDisposed) return;
-                    statusLabel.Visible = true; titleLabel.Visible = false; artistLabel.Visible = false; controlsRow.Visible = false;
-                    statusLabel.Text = LocalizationManager.T("WidgetText.MediaUnsupported");
+                    if (OwnerClosed || HidePrivate()) return;
+                    manager = null;
+                    ClearMedia(LocalizationManager.T("WidgetText.MediaUnsupported"));
                 }
             }
 
-            prevBtn.Click += async (_, _) => { if (session != null) await session.TrySkipPreviousAsync(); await RefreshAsync(); };
-            nextBtn.Click += async (_, _) => { if (session != null) await session.TrySkipNextAsync(); await RefreshAsync(); };
-            playPauseBtn.Click += async (_, _) => { if (session != null) await session.TryTogglePlayPauseAsync(); await RefreshAsync(); };
+            // The existing native session fallback owns one pending read OR command.
+            // Never redirect a click to a different session after an await.
+            async Task RefreshAsync()
+            {
+                if (OwnerClosed || operationPending) return;
+                operationPending = true;
+                try { await RefreshMediaCoreAsync(); }
+                finally { operationPending = false; }
+            }
+            async Task CommandAsync(Func<WinRTMediaControl.GlobalSystemMediaTransportControlsSession, Task<bool>> command)
+            {
+                if (OwnerClosed || operationPending || HidePrivate() || session is not { } target) return;
+                operationPending = true;
+                try
+                {
+                    try { await command(target); }
+                    catch (Exception ex) { manager = null; System.Diagnostics.Debug.WriteLine(ex); }
+                    if (!OwnerClosed) await RefreshMediaCoreAsync();
+                }
+                finally { operationPending = false; }
+            }
+
+            prevBtn.Click += async (_, _) => await CommandAsync(async target => await target.TrySkipPreviousAsync());
+            nextBtn.Click += async (_, _) => await CommandAsync(async target => await target.TrySkipNextAsync());
+            playPauseBtn.Click += async (_, _) => await CommandAsync(async target => await target.TryTogglePlayPauseAsync());
             foreach (var l in new[] { prevBtn, playPauseBtn, nextBtn })
             {
                 l.MouseEnter += (_, _) => l.ForeColor = UiTheme.AccentCyan;
@@ -1651,14 +1681,7 @@ namespace MotionDesk.Widgets
             await RefreshAsync();
             if (OwnerClosed) return;
             _nativeMonitorTimer = MonitorTimer(1500);
-            bool refreshPending = false;
-            _nativeMonitorTimer.Tick += async (_, _) =>
-            {
-                if (refreshPending) return;
-                refreshPending = true;
-                try { await RefreshAsync(); }
-                finally { refreshPending = false; }
-            };
+            _nativeMonitorTimer.Tick += async (_, _) => await RefreshAsync();
             UpdateNativeTimers();
         }
 

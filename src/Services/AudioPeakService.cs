@@ -67,6 +67,9 @@ namespace MotionDesk.Services
             catch (System.Runtime.InteropServices.COMException)
             {
                 // Η συσκευή αφαιρέθηκε/άλλαξε — ξαναδοκιμάζουμε στο επόμενο poll.
+                var failed = _device;
+                _device = null; _deviceId = null; // same endpoint ID may now require a fresh COM wrapper
+                try { failed?.Dispose(); } catch (System.Runtime.InteropServices.COMException) { }
                 _lastResolve = System.DateTime.MinValue;
                 return 0f;
             }

@@ -18,6 +18,8 @@ namespace MotionDesk.Widgets
     public sealed class WallpaperBridge : IDisposable
     {
         private AudioPeakService? _audio;
+        private bool _disposed;
+        private bool OwnerClosed => _disposed || RuntimeSessionPolicy.IsTerminating;
         private readonly string? _screenDeviceName;
 
         public WallpaperBridge(string? screenDeviceName = null)
@@ -28,29 +30,42 @@ namespace MotionDesk.Widgets
         // Called by the page once its first frame is on screen (see index.html signalReady): the window is only REVEALED then, so the
         // user never sees a black rectangle while WebView2 is still starting up (the flicker at startup / when the overlay-only mode starts).
         internal Action? ContentReady { get; set; }
-        public void NotifyReady() => ContentReady?.Invoke();
+        public void NotifyReady() { if (!OwnerClosed) ContentReady?.Invoke(); }
 
         public float GetAudioPeak()
         {
+            if (OwnerClosed) return 0f;
             _audio ??= new AudioPeakService();
             return _audio.GetPeak();
         }
 
         [ComVisible(false)]
-        public void Dispose() { _audio?.Dispose(); _spectrum?.Dispose(); }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            ContentReady = null; ApiChanged = null; SubscriptionChanged = null;
+            _apiActive = WantsAudio = WantsGpu = WantsPointer = false;
+            var audio = _audio; _audio = null;
+            try { audio?.Dispose(); }
+            finally { PauseSpectrum(); }
+        }
+
+        internal bool AudioOwnersReleased => _audio == null && _spectrum == null;
 
         // ---- API for local web wallpapers (pushed to the page by the window, see WallpaperWindow.SetApiPump) ----
         private AudioSpectrumService? _spectrum;
         private bool _apiActive;
-        internal void PauseSpectrum() { _spectrum?.Dispose(); _spectrum = null; }
+        internal void PauseSpectrum() { var spectrum = _spectrum; _spectrum = null; spectrum?.Dispose(); }
         internal Action<bool>? ApiChanged { get; set; }
-        public bool ApiActive { get => _apiActive; private set { if (_apiActive == value) return; _apiActive = value; ApiChanged?.Invoke(value); } }
+        public bool ApiActive { get => _apiActive; private set { if (OwnerClosed || _apiActive == value) return; _apiActive = value; ApiChanged?.Invoke(value); } }
         public bool WantsAudio { get; private set; }
         public bool WantsGpu { get; private set; }
         public bool WantsPointer { get; private set; }
         internal Action? SubscriptionChanged { get; set; }
         public void SetSubscription(bool audio, bool gpu, bool pointer = false)
         {
+            if (OwnerClosed) return;
             bool timersChanged = WantsAudio != audio || WantsPointer != pointer;
             WantsAudio = audio;
             WantsGpu = gpu;
@@ -134,6 +149,7 @@ namespace MotionDesk.Widgets
 
         internal string BuildAudioJson()
         {
+            if (OwnerClosed) return "[]";
             try { _spectrum ??= new MotionDesk.Services.AudioSpectrumService(24); return JsonSerializer.Serialize(_spectrum.GetBands().Select(b => Math.Round(b, 3))); }
             catch (Exception) { return "[]"; }
         }
@@ -1479,6 +1495,11 @@ namespace MotionDesk.Widgets
                     bool want = false;
                     if (Active && !UserPaused && _windows.Any(w => !w.IsDisposed && w.Visible && !AppActivity.IsPausedFor(w.TargetScreen)) && MotionDesk.Services.AppSettings.Peek().AutoMuteWhenOtherAudio && WallpaperSettings.Load().AudioEnabled)
                         want = (_otherAudio ??= new MotionDesk.Services.OtherAudioDetector()).IsOtherAppPlaying();
+                    else if (_otherAudio != null)
+                    {
+                        var detector = _otherAudio; _otherAudio = null;
+                        detector.Dispose();
+                    }
                     if (want == AutoMuted) return;
                     AutoMuted = want;
                     foreach (var w in _windows) _ = w.RunScriptAsync("window.opsisAutoMute&&window.opsisAutoMute(" + (want ? "true" : "false") + ")");
