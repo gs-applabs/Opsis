@@ -1,7 +1,7 @@
 name: OPSIS 3750 actual installer upgrade acceptance
 on:
   push:
-    branches: [codex/3750-25-installer-acceptance]
+    branches: [codex/3750-25-installer-acceptance, codex/3750-27-physical-qa]
   workflow_dispatch:
 permissions:
   contents: read

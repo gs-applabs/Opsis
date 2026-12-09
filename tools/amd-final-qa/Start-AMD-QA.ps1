@@ -1,12 +1,19 @@
 # OPSIS AMD final QA - no installation, registry edits, driver changes, elevation or capture.
 [CmdletBinding()]
-param([ValidateSet('Menu','Inventory','SelfTest','Sample','Record')][string]$Mode='Menu')
+param(
+    [ValidateSet('Menu','Inventory','SelfTest','Sample','Record')][string]$Mode='Menu',
+    [ValidateSet('3.0.0.3600','3.6.0.3750')][string]$TargetVersion='3.6.0.3750',
+    [string]$CandidatePath,
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSha256,
+    [ValidatePattern('^[a-fA-F0-9]{40}$')][string]$SourceCommit
+)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if ($env:OS -ne 'Windows_NT') { throw 'Windows required.' }
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run normally, not as administrator.' }
 $manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'gate-matrix.json') -Raw | ConvertFrom-Json
+if ($TargetVersion -notin $manifest.supportedVersions) { throw 'Target version not covered by this matrix.' }
 function Assert-Local([string]$path) {
     if ($path -notmatch '^[A-Za-z]:\\' -or $path.Substring(3).Contains(':')) { throw 'Absolute local drive path required (no alternate streams).' }
     $full=[IO.Path]::GetFullPath($path)
@@ -28,7 +35,7 @@ $run=Join-Path $base ('RESULTS-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss'
 New-Item -ItemType Directory -Path $run | Out-Null
 $share=Join-Path $run 'share'
 New-Item -ItemType Directory -Path $share | Out-Null
-$report=[ordered]@{schema=1; kind='OPSIS-AMD-final-qa'; createdUtc=[DateTime]::UtcNow.ToString('o'); target=$manifest.version; harnessPreparedAgainst=$manifest.preparedAgainst; binary=$null; hardware=$null; selftest=$null; samples=@(); observations=@(); finalCertification=$false; notes=@()}
+$report=[ordered]@{schema=1; kind='OPSIS-AMD-final-qa'; createdUtc=[DateTime]::UtcNow.ToString('o'); target=$TargetVersion; harnessPreparedAgainst=$manifest.preparedAgainst; matrix3750Base=$manifest.matrix3750Base; binary=$null; hardware=$null; selftest=$null; samples=@(); samplesValid=$false; observations=@(); finalCertification=$false; notes=@()}
 function Save-Report {
     $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $share 'amd-qa-report.json') -Encoding UTF8
 }
@@ -62,19 +69,22 @@ function Inventory {
     Save-Report
 }
 function Select-Binary {
-    $raw=(Read-Host 'Full local path of candidate Opsis.exe (blank = skip)').Trim().Trim('"')
+    $raw=if ($CandidatePath) { $CandidatePath.Trim().Trim('"') } else { (Read-Host 'Full local path of candidate Opsis.exe (blank = skip)').Trim().Trim('"') }
     if (-not $raw) { return $null }
     $path=Assert-Local $raw
     $item=Get-Item -LiteralPath $path
     if ($item.PSIsContainer -or $item.Name -ne 'Opsis.exe') { throw 'Select Opsis.exe.' }
-    if ($item.VersionInfo.FileVersion -ne $manifest.version) { throw ('Wrong FileVersion: ' + $item.VersionInfo.FileVersion) }
-    $expected=(Read-Host 'Expected EXE SHA256 from trusted build/artifact (not the hash of an unknown file)').Trim()
+    $vi=$item.VersionInfo
+    $fileVersion='{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
+    $productVersion='{0}.{1}.{2}.{3}' -f $vi.ProductMajorPart,$vi.ProductMinorPart,$vi.ProductBuildPart,$vi.ProductPrivatePart
+    if ($fileVersion -ne $TargetVersion -or $productVersion -ne $TargetVersion) { throw "Wrong numeric binary versions: $fileVersion / $productVersion" }
+    $expected=if ($ExpectedSha256) { $ExpectedSha256 } else { (Read-Host 'Expected EXE SHA256 from trusted build/artifact (not the hash of an unknown file)').Trim() }
     if ($expected -notmatch '^[a-fA-F0-9]{64}$') { throw 'Trusted expected SHA256 required.' }
-    $commit=(Read-Host 'Source commit from the trusted artifact/build report (40 hex characters)').Trim()
+    $commit=if ($SourceCommit) { $SourceCommit } else { (Read-Host 'Source commit from the trusted artifact/build report (40 hex characters)').Trim() }
     if ($commit -notmatch '^[a-fA-F0-9]{40}$') { throw 'Source commit required.' }
     $actual=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
     if ($actual -ne $expected) { throw 'Candidate hash mismatch.' }
-    $report.binary=[ordered]@{sha256=$actual;fileVersion=$item.VersionInfo.FileVersion;productVersion=$item.VersionInfo.ProductVersion;sourceCommit=$commit;provenance='operator-supplied trusted digest/commit; not independently signed by this harness'}
+    $report.binary=[ordered]@{sha256=$actual;fileVersion=$fileVersion;productVersion=$productVersion;sourceCommit=$commit;provenance='operator-supplied trusted digest/commit; not independently signed by this harness'}
     Save-Report
     return $path
 }
@@ -128,33 +138,68 @@ function Self-Test {
 function Sample-Resources {
     $exe=Select-Binary
     if (-not $exe) { return }
-    $matches=@(Get-Process Opsis -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $exe } catch { $false } })
-    if ($matches.Count -ne 1) { throw 'Exactly one already-running verified candidate is required. This tool does not launch the desktop app.' }
-    $proc=$matches[0]
-    $id=$proc.Id
-    $started=$proc.StartTime
-    $label=(Read-Host 'Workload label: idle / containers / deskflip / shell / other (no private details)').Trim()
-    if ($label -notin @('idle','containers','deskflip','shell','other')) { $label='other' }
-    $prevCpu=$proc.TotalProcessorTime.TotalSeconds
+    # Read-only counters for the exact already-running process. No remote
+    # injection, HWND enumeration, screenshots, settings or endpoint changes.
+    $guiAvailable=$false
+    try {
+        if (-not ('OpsisQa.GuiCounters' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace OpsisQa {
+    public static class GuiCounters {
+        [DllImport("user32.dll", SetLastError=true)]
+        public static extern uint GetGuiResources(IntPtr process, uint flags);
+    }
+}
+'@
+        }
+        $guiAvailable=$true
+    } catch { $report.notes+='GDI/USER counters unavailable; null is not zero.' }
+    $processes=@(Get-Process Opsis -ErrorAction SilentlyContinue)
+    $matches=@($processes | Where-Object { try { $_.Path -eq $exe } catch { $false } })
+    try {
+        if ($matches.Count -ne 1) { throw 'Exactly one already-running verified candidate is required. This tool does not launch the desktop app.' }
+        $proc=$matches[0]
+        $id=$proc.Id
+        $started=$proc.StartTime
+        $prevCpu=$proc.TotalProcessorTime.TotalSeconds
+    } finally { foreach ($process in $processes) { $process.Dispose() } }
+    $label=(Read-Host 'Workload: idle / tray / dashboard / containers / deskflip / shell / float / widgets / media / other').Trim().ToLowerInvariant()
+    if ($label -notin @('idle','tray','dashboard','containers','deskflip','shell','float','widgets','media','other')) { $label='other' }
+    $report.notes+='Use the same workload, display topology, power profile and comparable elapsed interval for both versions.'
     $clock=[Diagnostics.Stopwatch]::StartNew()
     $prevTime=$clock.Elapsed.TotalSeconds
     for ($i=0;$i -lt 12;$i++) {
         Start-Sleep -Seconds 5
         $proc=Get-Process -Id $id -ErrorAction Stop
-        if ($proc.StartTime -ne $started -or $proc.Path -ne $exe) { throw 'Process identity changed.' }
-        $now=$clock.Elapsed.TotalSeconds
-        $cpu=$proc.TotalProcessorTime.TotalSeconds
-        $gpu=$null
         try {
-            $gpuRows=@(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter ("Name LIKE 'pid_"+$id+"_%'") -OperationTimeoutSec 5)
-            if ($gpuRows.Count -gt 0) { $gpu=($gpuRows | Measure-Object -Property UtilizationPercentage -Maximum).Maximum }
-        } catch { }
-        $report.samples+=@{workload=$label;elapsedSeconds=[Math]::Round($now,2);cpuPercentOfMachine=[Math]::Round(100*($cpu-$prevCpu)/([Math]::Max(0.001,$now-$prevTime)*[Environment]::ProcessorCount),2);workingSetMiB=[Math]::Round($proc.WorkingSet64/1MB,2);privateMiB=[Math]::Round($proc.PrivateMemorySize64/1MB,2);handles=$proc.HandleCount;gpuMaximumSingleEnginePercent=$gpu}
-        $prevCpu=$cpu; $prevTime=$now
-        Save-Report
+            if ($proc.StartTime -ne $started -or $proc.Path -ne $exe) { throw 'Process identity changed.' }
+            $now=$clock.Elapsed.TotalSeconds
+            $cpu=$proc.TotalProcessorTime.TotalSeconds
+            $corePercent=[Math]::Max(0,100*($cpu-$prevCpu)/[Math]::Max(0.001,$now-$prevTime))
+            $gpu=$null; $gdi=$null; $user=$null
+            try {
+                $gpuRows=@(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter ("Name LIKE 'pid_"+$id+"_%'") -OperationTimeoutSec 5)
+                if ($gpuRows.Count -gt 0) { $gpu=($gpuRows | Measure-Object -Property UtilizationPercentage -Maximum).Maximum }
+            } catch { }
+            if ($guiAvailable) {
+                try {
+                    $g=[OpsisQa.GuiCounters]::GetGuiResources($proc.Handle,0)
+                    $u=[OpsisQa.GuiCounters]::GetGuiResources($proc.Handle,1)
+                    # Zero can also mean failure. Never label an unavailable counter zero.
+                    if ($g -gt 0) { $gdi=$g }
+                    if ($u -gt 0) { $user=$u }
+                } catch { }
+            }
+            $report.samples+=@{workload=$label;elapsedSeconds=[Math]::Round($now,2);cpuPercentOneCore=[Math]::Round($corePercent,2);cpuPercentOfMachine=[Math]::Round($corePercent/[Environment]::ProcessorCount,2);workingSetMiB=[Math]::Round($proc.WorkingSet64/1MB,2);privateMiB=[Math]::Round($proc.PrivateMemorySize64/1MB,2);handles=$proc.HandleCount;gdiObjects=$gdi;userObjects=$user;gpuMaximumSingleEnginePercent=$gpu}
+            $prevCpu=$cpu; $prevTime=$now
+            Save-Report
+        } finally { $proc.Dispose() }
     }
-    if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $report.binary.sha256) { $report.notes+='Sample binary changed; resource data invalid for certification.' }
-    $report.notes+='Short observations only. GPU maximum single-engine counter is not total GPU usage; null means unavailable.'
+    if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $report.binary.sha256) { throw 'Sample binary changed; resource data invalid for certification.' }
+    $report.samplesValid=($report.samples.Count -eq 12)
+    $report.notes+='Short observations of one process only. GPU maximum single-engine counter is not total GPU usage; null means unavailable. USER objects are not a count of all HWNDs.'
 }
 function Record-Observations {
     $exe=Select-Binary
@@ -162,6 +207,7 @@ function Record-Observations {
     Write-Host 'Only record tests actually performed with synthetic data. This tool does not perform manual actions.'
     Write-Host 'VM_ONLY and HOLD cases cannot be marked PASS here. See README-EL.md.'
     foreach ($case in $manifest.cases) {
+        if ($case.PSObject.Properties['applicableVersions'] -and $TargetVersion -notin $case.applicableVersions) { continue }
         $state='NOT_TESTED'; $note=''
         if ($case.mode -eq 'PHYSICAL' -and $exe) {
             Write-Host ($case.id + ': ' + $case.description)
