@@ -220,17 +220,18 @@ namespace MotionDesk.Services
 
         // Έλεγχος "due" χρησιμοποιημένος από το tray: επιστρέφει update όταν υπάρχει ΚΑΙ το όριο
         // (ή η πρώτη φορά) το επιτρέπει.
-        public static async Task<UpdateInfo?> CheckIfDueAsync()
+        public static async Task<UpdateInfo?> CheckIfDueAsync(CancellationToken ct = default)
         {
             var settings = AppSettings.Load();
             if (!settings.UpdateCheckEnabled) return null;
-            if (DateTime.UtcNow - settings.LastUpdateCheckUtc < AutoCheckInterval) return null;
-            var result = await CheckAsync();
+            var now = DateTime.UtcNow;
+            if (settings.LastUpdateCheckUtc <= now && now - settings.LastUpdateCheckUtc < AutoCheckInterval) return null;
+            var result = await CheckAsync(ct);
+            ct.ThrowIfCancellationRequested();
             if (result.Succeeded)
             {
-                var s = AppSettings.Load();
-                s.LastUpdateCheckUtc = DateTime.UtcNow;
-                s.Save();
+                if (!AppSettings.Peek().UpdateCheckEnabled) return null;
+                AppSettings.Update(s => s.LastUpdateCheckUtc = DateTime.UtcNow);
             }
             return result.Update;
         }

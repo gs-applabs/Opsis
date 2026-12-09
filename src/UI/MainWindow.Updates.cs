@@ -19,6 +19,16 @@ namespace MotionDesk.UI
 
         private void AddOpsisUpdateAction(Control card)
         {
+            var automatic = new FlatToggle { Name = "auto-opsis-update", RowWidth = 660,
+                Text = StudioText("Notify me of new releases", "Ειδοποίηση για νέες εκδόσεις"),
+                Checked = AppSettings.Peek().UpdateCheckEnabled, BackColor = UiTheme.Surface,
+                Margin = new Padding(0, 0, 0, 6) };
+            automatic.CheckedChanged += (_, _) =>
+            {
+                try { AppSettings.Update(s => s.UpdateCheckEnabled = automatic.Checked); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "OPSIS"); }
+            };
+            card.Controls.Add(automatic);
             AddAboutUpdateActions(card, "opsis", AppVersion.Label, async ct =>
             {
                 var check = await UpdateCheckService.CheckAsync(ct);

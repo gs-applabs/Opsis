@@ -59,6 +59,8 @@ namespace MotionDesk.Widgets
             if (_experienceTimer.Interval != next) _experienceTimer.Interval = next;
         }
         private bool _compatibilityIsolationApplied;
+        private System.Threading.CancellationTokenSource? _releaseCheckCancellation;
+        private long _nextReleaseProbe;
         private bool _compatibilityIsolationComplete;
         private readonly HashSet<string> _isolatedOwners = new(StringComparer.Ordinal);
 
@@ -500,9 +502,11 @@ namespace MotionDesk.Widgets
                     }
                     catch (Exception e) { RotatingLogger.WriteRecurring(RotatingLogger.RecurringSource.Experience, "Opsis experience check: " + e.Message); }
                     finally { RefreshExperienceCadence(); }
+                    CheckReleaseNotifications();
                 };
                 startup.Start("experience timer start", _experienceTimer.Start, _experienceTimer.Stop);
                 RefreshExperienceCadence();
+                _exitUi.Post(_ => CheckReleaseNotifications(), null);
             }
             startup.Start("desktop toolbar", DesktopToolbar.RefreshSettings, DesktopToolbar.Stop);
 
@@ -882,6 +886,35 @@ namespace MotionDesk.Widgets
             });
             UpdatePluginApprovalItem();
             _mainWindow?.RefreshPluginNavigation();
+        }
+
+        // Reuse the existing tray cadence. A single cancellable network request
+        // is admitted when due; failures have a monotonic 15-minute retry floor.
+        private async void CheckReleaseNotifications()
+        {
+            if (_containersOnly || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+                System.Threading.Volatile.Read(ref _exitStarted) != 0 ||
+                Environment.GetEnvironmentVariable("OPSIS_E2E") == "1" ||
+                _releaseCheckCancellation != null || Environment.TickCount64 < _nextReleaseProbe ||
+                MonitorTopologyService.IsPresentationDisplay()) return;
+            _nextReleaseProbe = Environment.TickCount64 + ExperienceSafetyIntervalMs;
+            using var cancellation = new System.Threading.CancellationTokenSource();
+            _releaseCheckCancellation = cancellation;
+            try
+            {
+                var update = await UpdateCheckService.CheckIfDueAsync(cancellation.Token);
+                if (update == null || cancellation.IsCancellationRequested ||
+                    System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
+                var settings = AppSettings.Load();
+                if (!settings.UpdateCheckEnabled || settings.LastNotifiedUpdateTag == update.Tag ||
+                    MonitorTopologyService.IsPresentationDisplay()) return;
+                ShowPrivateBalloon(5000, "OPSIS",
+                    string.Format(LocalizationManager.T("About.UpdateNewer"), update.Version), ToolTipIcon.Info);
+                AppSettings.Update(s => s.LastNotifiedUpdateTag = update.Tag);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception ex) { RotatingLogger.Write("Release notification: " + ex.Message); }
+            finally { _releaseCheckCancellation = null; }
         }
 
         // Privacy boundary for our own Windows toast/balloon messages. Windows and
@@ -1613,6 +1646,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 finally { HangTrace.Mark("shutdown end: " + name); try { RotatingLogger.Write("Shutdown end: " + name); } catch { } }
             }
             Step("startup timer", () => { _startupHealthyTimer?.Stop(); _startupHealthyTimer?.Dispose(); _startupHealthyTimer = null; });
+            Step("release check", () => _releaseCheckCancellation?.Cancel());
             if (_containersOnly)
             {
                 Step("containers and hotkeys", StopNativeContainers);
