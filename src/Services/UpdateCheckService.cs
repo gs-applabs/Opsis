@@ -47,6 +47,50 @@ namespace MotionDesk.Services
 
         public static Version CurrentVersion => AppVersion.Number;
 
+        internal sealed record PluginRelease(string Tag, string PageUrl, string? AssetUrl, string? Sha256, long Size);
+        internal const long MaxPluginPackageBytes = 512L * 1024 * 1024;
+
+        internal static async Task<PluginRelease> CheckPluginReleaseAsync(string repository, string? asset, CancellationToken ct)
+        {
+            if (!((repository == "gs-applabs/san-shmera" && asset == "Chronikologio-Plugin.zip") ||
+                  (repository == "gs-applabs/OpsisMediaSuite" && asset == "MediaSuite-Plugin.zip") ||
+                  (repository == "gs-applabs/OpsisNewsCrawler" && asset == null)))
+                throw new InvalidOperationException("Untrusted plugin release source.");
+            var json = await Http.GetStringAsync($"https://api.github.com/repos/{repository}/releases/latest", ct);
+            if (json.Length > 2 * 1024 * 1024) throw new InvalidDataException("Release metadata too large.");
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            PluginCapabilityManifest.RequireUniqueFields(root);
+            if (root.GetProperty("draft").ValueKind != JsonValueKind.False ||
+                root.GetProperty("prerelease").ValueKind != JsonValueKind.False)
+                throw new InvalidDataException("Not a stable plugin release.");
+            var tag = root.GetProperty("tag_name").GetString() ?? "";
+            if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..")
+                throw new InvalidDataException("Invalid release tag.");
+            var page = $"https://github.com/{repository}/releases/tag/{Uri.EscapeDataString(tag)}";
+            if (asset == null) return new PluginRelease(tag, page, null, null, 0);
+            var assets = root.GetProperty("assets");
+            if (assets.ValueKind != JsonValueKind.Array || assets.GetArrayLength() > 200)
+                throw new InvalidDataException("Invalid release assets.");
+            PluginRelease? found = null;
+            foreach (var item in assets.EnumerateArray())
+            {
+                PluginCapabilityManifest.RequireUniqueFields(item);
+                if (!string.Equals(item.GetProperty("name").GetString(), asset, StringComparison.OrdinalIgnoreCase)) continue;
+                if (found != null) throw new InvalidDataException("Ambiguous plugin release asset.");
+                var expectedUrl = $"https://github.com/{repository}/releases/download/{Uri.EscapeDataString(tag)}/{asset}";
+                if (item.GetProperty("browser_download_url").GetString() != expectedUrl ||
+                    item.GetProperty("name").GetString() != asset ||
+                    !item.GetProperty("size").TryGetInt64(out long size) || size <= 0 || size > MaxPluginPackageBytes)
+                    throw new InvalidDataException("Invalid plugin release asset.");
+                var digest = item.TryGetProperty("digest", out var value) && value.ValueKind == JsonValueKind.String
+                    ? ParseDigest(value.GetString()) : null;
+                found = new PluginRelease(tag, page, digest == null ? null : expectedUrl, digest, size);
+            }
+            return found ?? new PluginRelease(tag, page, null, null, 0);
+        }
+
+
         public static async Task<CheckResult> CheckAsync(CancellationToken ct = default)
         {
             try
