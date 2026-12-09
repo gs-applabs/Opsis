@@ -1,7 +1,7 @@
 name: OPSIS 3750 paired resource regression
 on:
   push:
-    branches: [codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-20-resource-hotspots, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence]
+    branches: [codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-20-resource-hotspots, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix]
   workflow_dispatch:
 permissions:
   contents: read
