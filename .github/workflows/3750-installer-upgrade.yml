@@ -33,7 +33,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'Inno7'
           $p = Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $dir + '"') -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Inno install failed' }
-          "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" >> $env:GITHUB_ENV
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
       - name: Compile exact 3750 candidate
         run: |
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong candidate source' }
