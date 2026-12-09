@@ -54,13 +54,33 @@ public sealed partial class MainWindow
         wrap.Controls.Add(themeToggle);
         _header.Controls.Add(wrap);
         wrap.BringToFront();
+        bool arranging = false;
         wrap.Resize += (_, _) => ArrangeField();
         input.FontChanged += (_, _) => ArrangeField();
+        // DPI changes after hours of use (display sleep, monitor reconnect, scale change) let Windows Forms rescale these
+        // three controls on its own; being fully rounded they then showed as three huge circles. Their size is therefore
+        // always bounded by the header and re-applied whenever anything rescales them.
+        void Rearrange(object? sender, EventArgs e) => ArrangeField();
+        foreach (Control control in new Control[] { field, themePicker, themeToggle })
+        {
+            control.SizeChanged += Rearrange;
+            control.DpiChangedAfterParent += Rearrange;
+        }
+        wrap.DpiChangedAfterParent += Rearrange;
         void ArrangeField()
         {
+            if (arranging) return;
+            arranging = true;
+            try { ArrangeBounded(); }
+            finally { arranging = false; }
+        }
+        void ArrangeBounded()
+        {
             int inset = 8;
-            int height = Math.Max(input.PreferredHeight + 10, (int)Math.Round(34d * field.DeviceDpi / 96));
-            int toggleWidth = Math.Max(40, (int)Math.Round(40d * field.DeviceDpi / 96));
+            if (input.Font.SizeInPoints > UiTheme.FontBody.SizeInPoints * 1.6f) input.Font = UiTheme.FontBody;
+            int wanted = Math.Max(input.PreferredHeight + 10, (int)Math.Round(34d * field.DeviceDpi / 96));
+            int height = Math.Clamp(wanted, 24, Math.Max(24, Math.Min(wrap.ClientSize.Height - 6, 72)));
+            int toggleWidth = Math.Clamp((int)Math.Round(40d * field.DeviceDpi / 96), 32, Math.Max(32, Math.Min(height + 12, wrap.ClientSize.Width / 6)));
             themeToggle.SetBounds(Math.Max(inset, wrap.ClientSize.Width - inset - toggleWidth),
                 Math.Max(0, (wrap.ClientSize.Height - height) / 2), toggleWidth, height);
             themePicker.SetBounds(Math.Max(inset, themeToggle.Left - inset - toggleWidth),

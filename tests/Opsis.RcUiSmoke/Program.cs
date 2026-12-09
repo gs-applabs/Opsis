@@ -741,6 +741,12 @@ internal static class Program
                     var headerToggle = AllControls(shell).OfType<Button>().Single(c => c.Name == "header-theme-toggle");
                     Verify(headerPicker.Visible && headerToggle.Visible && headerPicker.Right <= headerToggle.Left &&
                         headerPicker.Top == headerToggle.Top, "header theme selector and dark-light switch are aligned");
+                    // a DPI change after hours of use rescales the controls: they must not turn into huge circles
+                    headerToggle.Scale(new SizeF(5f, 5f));
+                    headerPicker.Scale(new SizeF(5f, 5f));
+                    for (int tick = 0; tick < 5; tick++) Application.DoEvents();
+                    Verify(headerToggle.Height <= 72 && headerPicker.Height <= 72 && headerToggle.Width <= 84 && headerPicker.Width <= 84,
+                        "header theme buttons stay bounded after a rescale");
                     headerToggle.PerformClick();
                     for (int tick = 0; tick < 10; tick++) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
                     Verify(AppSettings.Load().ThemeMode == "gear:Windows Vista:light" &&
