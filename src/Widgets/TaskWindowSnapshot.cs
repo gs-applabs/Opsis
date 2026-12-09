@@ -41,6 +41,8 @@ internal static class TaskWindowSnapshot
     {
         try
         {
+            lock (Gate)
+                if (RuntimeSessionPolicy.IsTerminating || generation != _generation) return;
             var next = WinApi.EnumerateAppWindows(2048, 8192).ToArray();
             lock (Gate)
             {
@@ -59,6 +61,13 @@ internal static class TaskWindowSnapshot
     {
         if (!RuntimeSessionPolicy.IsTerminating &&
             (DeskStripHostEngine.ActivityDemand || ReplacementTaskbar.ActivityDemand)) return;
+        Invalidate();
+    }
+
+    // Shell generations must invalidate the shared snapshot even if a dock
+    // remains active. A worker from the old generation may finish, not publish.
+    internal static void Invalidate()
+    {
         lock (Gate)
         {
             _generation++;

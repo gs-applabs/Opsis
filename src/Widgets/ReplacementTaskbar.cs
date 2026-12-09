@@ -181,6 +181,7 @@ internal sealed class ReplacementTaskbar : Form
             foreach (var old in Bars.Values) old.Dispose();
             Bars.Clear();
             _windows = []; _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
+            TaskWindowSnapshot.Invalidate();
         }))
         {
             if (identity.Handle != IntPtr.Zero)

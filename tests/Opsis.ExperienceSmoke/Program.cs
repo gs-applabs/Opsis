@@ -615,6 +615,9 @@ try
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, -1, 900) &&
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 1001, 900),
         "Shared task-window snapshots respect refresh deadline and reject missing/future timestamps");
+    MotionDesk.Widgets.TaskWindowSnapshot.Invalidate();
+    Check(!MotionDesk.Widgets.TaskWindowSnapshot.HasRetainedSnapshot,
+        "shell generation invalidation retires shared window snapshot");
     // Real on-disk SDK assets, including a nested script and a non-code resource.
     string consentFixture = Path.Combine(Path.GetTempPath(), "opsis-widget-consent-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(Path.Combine(consentFixture, "assets"));
