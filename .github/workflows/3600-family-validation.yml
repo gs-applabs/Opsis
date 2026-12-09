@@ -1,8 +1,7 @@
 name: OPSIS 3600 R2 full published family ecosystem
 on:
   push:
-    branches: ['test/3.0.0.3600-ecosystem-r2']
-    paths: ['.github/workflows/3600-family-validation.yml', 'suite/**', 'src/Widgets/FamilyWindow.cs', 'src/Services/PluginHost.cs', 'tests/**']
+    branches: ['test/3.0.0.3600-ecosystem-r2', 'fix/3600-about-updates-20261209']
   workflow_dispatch:
 permissions:
   contents: read
