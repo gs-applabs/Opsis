@@ -716,7 +716,7 @@ namespace MotionDesk.Services
             {
                 "chronikologio" => ("gs-applabs/san-shmera", "Chronikologio-Plugin.zip"),
                 "opsis-media-suite" => ("gs-applabs/OpsisMediaSuite", "MediaSuite-Plugin.zip"),
-                "giorstergiopoulos.opsisnewscrawler" => ("gs-applabs/OpsisNewsCrawler", null),
+                "giorstergiopoulos.opsisnewscrawler" => ("gs-applabs/OpsisNewsCrawler", "NewsCrawler-Plugin.zip"),
                 _ => ("", null)
             };
             if (known.Repository.Length == 0) return null;

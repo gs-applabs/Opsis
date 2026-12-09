@@ -47,14 +47,23 @@ namespace MotionDesk.Services
 
         public static Version CurrentVersion => AppVersion.Number;
 
-        internal sealed record PluginRelease(string Tag, string PageUrl, string? AssetUrl, string? Sha256, long Size);
+        internal sealed record PluginRelease(string Tag, string PageUrl, string? AssetUrl, string? Sha256, long Size, Version? CrawlerProductVersion = null);
         internal const long MaxPluginPackageBytes = 512L * 1024 * 1024;
+
+        // Crawler publishes a real product version separately from its pinned DLL ABI.
+        // Never compare the contract assembly version (1.0.0.0) with a release tag.
+        internal static Version? ReadCrawlerProductVersion(string? text)
+        {
+            if (text == null || !Regex.IsMatch(text, @"\Av?\d{1,5}\.\d{1,5}\.\d{1,5}(?:\.\d{1,5})?\z") ||
+                !Version.TryParse(text.TrimStart('v'), out var v)) return null;
+            return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
+        }
 
         internal static async Task<PluginRelease> CheckPluginReleaseAsync(string repository, string? asset, CancellationToken ct)
         {
             if (!((repository == "gs-applabs/san-shmera" && asset == "Chronikologio-Plugin.zip") ||
                   (repository == "gs-applabs/OpsisMediaSuite" && asset == "MediaSuite-Plugin.zip") ||
-                  (repository == "gs-applabs/OpsisNewsCrawler" && asset == null)))
+                  (repository == "gs-applabs/OpsisNewsCrawler" && asset == "NewsCrawler-Plugin.zip")))
                 throw new InvalidOperationException("Untrusted plugin release source.");
             var json = await Http.GetStringAsync($"https://api.github.com/repos/{repository}/releases/latest", ct);
             if (json.Length > 2 * 1024 * 1024) throw new InvalidDataException("Release metadata too large.");
@@ -68,7 +77,10 @@ namespace MotionDesk.Services
             if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..")
                 throw new InvalidDataException("Invalid release tag.");
             var page = $"https://github.com/{repository}/releases/tag/{Uri.EscapeDataString(tag)}";
-            if (asset == null) return new PluginRelease(tag, page, null, null, 0);
+            Version? crawlerVersion = repository == "gs-applabs/OpsisNewsCrawler"
+                ? ReadCrawlerProductVersion(tag) ?? throw new InvalidDataException("Invalid Crawler product version.")
+                : null;
+            if (asset == null) return new PluginRelease(tag, page, null, null, 0, crawlerVersion);
             var assets = root.GetProperty("assets");
             if (assets.ValueKind != JsonValueKind.Array || assets.GetArrayLength() > 200)
                 throw new InvalidDataException("Invalid release assets.");
@@ -85,9 +97,9 @@ namespace MotionDesk.Services
                     throw new InvalidDataException("Invalid plugin release asset.");
                 var digest = item.TryGetProperty("digest", out var value) && value.ValueKind == JsonValueKind.String
                     ? ParseDigest(value.GetString()) : null;
-                found = new PluginRelease(tag, page, digest == null ? null : expectedUrl, digest, size);
+                found = new PluginRelease(tag, page, digest == null ? null : expectedUrl, digest, size, crawlerVersion);
             }
-            return found ?? new PluginRelease(tag, page, null, null, 0);
+            return found ?? new PluginRelease(tag, page, null, null, 0, crawlerVersion);
         }
 
 
