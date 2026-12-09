@@ -105,6 +105,9 @@ namespace MotionDesk.UI
                 Margin = new Padding(0, 0, 0, 6), AccessibleName = LocalizationManager.T("About.UpdateDownloading").Replace("{0}", "") };
             bar.Name = "progress-" + key + "-update";
             card.Controls.Add(bar);
+            void FitProgress() => bar.Width = Math.Max(1, Math.Min(540, card.ClientSize.Width - card.Padding.Horizontal - bar.Margin.Horizontal));
+            card.ClientSizeChanged += (_, _) => { if (!bar.IsDisposed) FitProgress(); };
+            FitProgress();
             var status = AddText(card, string.Format(LocalizationManager.T("About.UpdateCurrentVersion"), currentVersion));
             status.Name = "status-" + key + "-update";
             bool Alive() => !IsDisposed && !Disposing && !row.IsDisposed && !row.Disposing;

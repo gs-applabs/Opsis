@@ -984,6 +984,12 @@ try
     var u83Current = new Version(2, 8, 0, 2510);
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
         "G14 U83 unique stable self-update metadata admitted");
+    Check(UpdateCheckService.InterpretRelease(u83Metadata, u83Current) is { Succeeded: true, Update: not null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 0, 0, 3200)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 6, 0, 3750)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease("{broken", u83Current) is { Succeeded: false, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata.Replace(u83Url, u83Url + "?changed=1"), u83Current) is { Succeeded: false, Update: null },
+        "About updater distinguishes newer/current/older valid releases from malformed or untrusted metadata");
     string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
     Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
         UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,

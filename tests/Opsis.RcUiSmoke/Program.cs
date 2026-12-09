@@ -611,6 +611,17 @@ internal static class Program
                     }
                     if (key == "About")
                     {
+                        var updateControls = AllControls(content).ToArray();
+                        var checkUpdate = updateControls.OfType<Button>().Single(c => c.Name == "check-opsis-update");
+                        var installUpdate = updateControls.OfType<Button>().Single(c => c.Name == "install-opsis-update");
+                        var notesUpdate = updateControls.OfType<Button>().Single(c => c.Name == "notes-opsis-update");
+                        var cancelUpdate = updateControls.OfType<Button>().Single(c => c.Name == "cancel-opsis-update");
+                        var updateProgress = updateControls.OfType<ProgressBar>().Single(c => c.Name == "progress-opsis-update");
+                        var updateStatus = updateControls.OfType<Label>().Single(c => c.Name == "status-opsis-update");
+                        Verify(checkUpdate.Visible && checkUpdate.Enabled && !installUpdate.Visible && !notesUpdate.Visible &&
+                            !cancelUpdate.Visible && !updateProgress.Visible && updateStatus.Visible &&
+                            updateStatus.Text.Contains(AppVersion.Label),
+                            "GearWin-style About update actions start with check and current version only");
                         Verify(AllControls(content).OfType<Button>().Count(c=>c.Name=="open-opsis-help") == 1 &&
                             !AllControls(content).Any(c=>c.Name=="open-opsis-history"),
                             "U107 single Help action owns instructions, history and license");
