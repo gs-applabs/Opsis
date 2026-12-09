@@ -37,10 +37,7 @@ namespace MotionDesk.Services
             {
                 try
                 {
-                    var psi = new ProcessStartInfo(candidate, "-h")
-                    { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-                    using var p = Process.Start(psi);
-                    if (p != null && p.WaitForExit(2000) && p.ExitCode is 0 or 1) return candidate;
+                    if (DependencyManagerService.ProbeExecutable(candidate, "-h", 2000, 0, 1)) return candidate;
                 }
                 catch { }
             }
@@ -98,9 +95,9 @@ namespace MotionDesk.Services
             {
                 // ArgumentList (όχι interpolated Arguments string) — μια διαδρομή που περιέχει " θα έσπαγε
                 // το parsing της γραμμής εντολών (ή, χειρότερα, θα μπορούσε να εισάγει επιπλέον ορίσματα).
-                var psi = new ProcessStartInfo(sevenZip) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                var psi = new ProcessStartInfo(sevenZip) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
                 psi.ArgumentList.Add("x");
-                psi.ArgumentList.Add(archivePath);
+                psi.ArgumentList.Add(Path.GetFullPath(archivePath));
                 psi.ArgumentList.Add("-o" + destDir);
                 psi.ArgumentList.Add("-y");
                 using var proc = Process.Start(psi);
@@ -109,8 +106,15 @@ namespace MotionDesk.Services
                 // το 7z μπλοκάρει για πάντα (το UI thread περιμένει εδώ). Αδειάζουμε και τα δύο ασύγχρονα.
                 var drainOutput = proc.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
                 var drainErrors = proc.StandardError.BaseStream.CopyToAsync(Stream.Null);
-                proc.WaitForExit();
-                System.Threading.Tasks.Task.WhenAll(drainOutput, drainErrors).GetAwaiter().GetResult();
+                proc.StandardInput.Close();
+                // Broken/password-protected archives or external tools must not
+                // leave an import waiting forever. No interactive console exists.
+                if (!proc.WaitForExit((int)TimeSpan.FromMinutes(15).TotalMilliseconds))
+                {
+                    try { proc.Kill(entireProcessTree: true); proc.WaitForExit(5000); } catch { }
+                    return false;
+                }
+                if (!System.Threading.Tasks.Task.WhenAll(drainOutput, drainErrors).Wait(TimeSpan.FromSeconds(5))) return false;
                 return proc.ExitCode == 0;
             }
             catch { return false; }
