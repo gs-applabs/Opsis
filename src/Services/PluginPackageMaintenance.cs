@@ -146,7 +146,7 @@ internal static class PluginPackageMaintenance
                     source = children[0];
                 }
                 deadline.Token.ThrowIfCancellationRequested();
-                Stage(target, source);
+                Stage(target, source, deadline.Token);
             }, deadline.Token);
         }
         finally
@@ -206,7 +206,7 @@ internal static class PluginPackageMaintenance
         }
     }
 
-    internal static void Stage(string targetFolder, string sourceFolder)
+    internal static void Stage(string targetFolder, string sourceFolder, CancellationToken ct = default)
     {
         lock (Gate)
         {
@@ -236,12 +236,16 @@ internal static class PluginPackageMaintenance
             if (Same(oldHash, newHash)) throw new InvalidOperationException("Package contents are unchanged.");
             Directory.CreateDirectory(Root);
             RequireDirectory(Root);
+            ct.ThrowIfCancellationRequested();
             Directory.CreateDirectory(Incoming);
+            try
+            {
             // Copy only enumerated unlinked files, with a second total quota and
             // readback. A failed/interrupted stage is never discovered as a plugin.
             long total = 0;
             foreach (var file in PluginTrust.PluginFiles(source))
             {
+                ct.ThrowIfCancellationRequested();
                 if (!PackagePaths.IsExistingUnlinkedPath(source, file)) throw new InvalidDataException("Linked source file.");
                 string dest = Path.Combine(Incoming, Path.GetRelativePath(source, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
@@ -253,6 +257,7 @@ internal static class PluginPackageMaintenance
                 var buffer = new byte[65536];
                 while (remaining > 0)
                 {
+                    ct.ThrowIfCancellationRequested();
                     int n = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
                     if (n == 0) throw new IOException("Package source changed during copy.");
                     output.Write(buffer, 0, n); remaining -= n;
@@ -264,8 +269,22 @@ internal static class PluginPackageMaintenance
                 throw new InvalidDataException("Package changed during staging.");
             CheckWritable();
             CheckRemoval(target);
+            ct.ThrowIfCancellationRequested();
             AtomicFile.WriteAllText(Journal, JsonSerializer.Serialize(new Plan(name, oldHash, newHash, true, false)));
             _scheduledHere = true;
+            }
+            catch
+            {
+                // A failed copy must not leave the maintenance engine permanently blocked.
+                // Never delete a journal-owned or linked directory.
+                if (!File.Exists(Journal) && Directory.Exists(Incoming) && !PackagePaths.IsLink(Incoming))
+                {
+                    try { RequireDirectory(Incoming); Directory.Delete(Incoming, recursive: true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                throw;
+            }
         }
     }
 

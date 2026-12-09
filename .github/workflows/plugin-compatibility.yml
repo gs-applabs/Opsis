@@ -20,6 +20,11 @@ on:
   pull_request:
     paths:
       - 'src/Services/PluginHost.cs'
+      - 'src/Services/UpdateCheckService.cs'
+      - 'src/Services/UpdateInstallerService.cs'
+      - 'src/Services/PluginPackageMaintenance.cs'
+      - 'src/UI/MainWindow.Updates.cs'
+      - 'Version.props'
       - 'src/Services/DesktopDiagnostics.cs'
       - 'suite/apps.json'
       - 'Opsis.csproj'
@@ -94,11 +99,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
-          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
+          $targetBranch = if ($env:GITHUB_BASE_REF) { $env:GITHUB_BASE_REF } else { $env:GITHUB_REF_NAME }
+          $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750') { '3.6.0.3750' } else { '3.0.0.3600' }
+          if ($targetBranch -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
-          $expectedHost = '3.0.0.3600'
-          if ($env:GITHUB_REF_NAME -eq 'develop/3.6.0.3750') { $expectedHost = '3.6.0.3750' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne $expectedHost) { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
