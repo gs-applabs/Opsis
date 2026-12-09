@@ -104,7 +104,16 @@ test('compatibility workflow pins reproducible provider commits and exact host s
     assert.ok(input, provider + ' must pin a full SHA');
     assert.ok(workflow.includes("default: '" + input[1] + "'"), provider + ' dispatch default must match PR pin');
   }
-  assert.match(workflow, /repository: gs-applabs\/OpsisMediaSuite\s+ref: '[a-f0-9]{40}'/);
+  const mediaPins = [...workflow.matchAll(/repository: gs-applabs\/OpsisMediaSuite\s+ref: ([^\r\n]+)/g)].map(m => m[1].trim());
+  assert.equal(mediaPins.length, 2, 'both the live test and standalone suite test must pin the same provider');
+  assert.equal(mediaPins[0], mediaPins[1]);
+  const expectedSelector = "(github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-'))";
+  const prefix = '$' + '{{ ' + expectedSelector + " && '";
+  const suffix = "' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}";
+  assert.ok(mediaPins[0].startsWith(prefix) && mediaPins[0].endsWith(suffix), 'legacy pin and branch selector must stay exact');
+  const currentPin = mediaPins[0].slice(prefix.length, -suffix.length);
+  assert.match(currentPin, /^[a-f0-9]{40}$/, '3750 provider must pin a full SHA, never a branch');
+  assert.notEqual(currentPin, '52c49db046a74c55edb046fc8df4b12d12cadce3');
   assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
   assert.match(workflow, /compat-results\/source-identities\.json/);
 });
