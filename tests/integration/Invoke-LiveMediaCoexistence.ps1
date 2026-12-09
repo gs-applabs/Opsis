@@ -41,8 +41,26 @@ try {
     Copy-Item plugin-crawler/* $c -Force -Recurse
     Copy-Item plugin-chronikologio/* $h -Force -Recurse
     $mediaDir = (Resolve-Path '_compat/media-suite').Path
-    $electron = Join-Path $mediaDir 'node_modules/electron/dist/electron.exe'
-    $media = Start-Process $electron -WorkingDirectory $mediaDir -ArgumentList '.',('"' + $wave + '"') -PassThru
+    # Resolve the installed binary using Electron's own package entry point,
+    # not an assumed internal dist path. Node resolves relative to the actual checkout.
+    Push-Location $mediaDir
+    try {
+        $resolvedElectron = & node -p "require('electron')"
+        if ($LASTEXITCODE -ne 0 -or @($resolvedElectron).Count -ne 1) { throw 'Electron module did not resolve exactly one executable' }
+        $electron = [IO.Path]::GetFullPath([string]$resolvedElectron)
+    } finally { Pop-Location }
+    $packageRoot = [IO.Path]::GetFullPath((Join-Path $mediaDir 'node_modules')).TrimEnd('\') + '\'
+    if (!$electron.StartsWith($packageRoot,[StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($electron) -ne 'electron.exe' -or
+        !(Test-Path -LiteralPath $electron -PathType Leaf)) {
+        throw "Resolved Electron binary is not present inside the pinned package: $electron"
+    }
+    Write-Host "Resolved pinned Electron: $electron"
+    $stdout = Join-Path $results 'electron-stdout.log'
+    $stderr = Join-Path $results 'electron-stderr.log'
+    $media = Start-Process -FilePath $electron -WorkingDirectory $mediaDir -ArgumentList ('"' + $mediaDir + '" "' + $wave + '"') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    Start-Sleep -Milliseconds 750
+    if ($media.HasExited) { throw "Electron exited before host startup: $($media.ExitCode)" }
     $hostProcess = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',('"' + $results + '"') -PassThru
     if (!$hostProcess.WaitForExit(150000)) { throw 'Live four-app host timed out' }
     if ($hostProcess.ExitCode -ne 0) {
