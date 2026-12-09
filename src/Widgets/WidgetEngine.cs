@@ -82,7 +82,25 @@ namespace MotionDesk.Widgets
     public class SnapOverlayWindow : Form
     {
         private static SnapOverlayWindow? _instance;
-        public static SnapOverlayWindow Instance => _instance ??= new SnapOverlayWindow();
+        public static SnapOverlayWindow Instance => _instance is { IsDisposed: false } live
+            ? live : (_instance = new SnapOverlayWindow());
+
+        internal static bool HasLiveOverlay => _instance is { IsDisposed: false };
+        internal static void UpdateGuides(int? x, int? y)
+        {
+            if (RuntimeSessionPolicy.IsTerminating) { ReleaseIfCreated(); return; }
+            if (x.HasValue || y.HasValue) Instance.ShowGuides(x, y);
+            else if (_instance is { IsDisposed: false } live) live.ShowGuides(null, null);
+        }
+
+        // A guide is transient UI, not a background window. Never instantiate
+        // it to hide or release it, and do not retain its HWND after the drag.
+        internal static void ReleaseIfCreated()
+        {
+            var overlay = _instance;
+            _instance = null;
+            overlay?.Dispose();
+        }
 
         private int? _vertLineX;
         private int? _horizLineY;
@@ -118,7 +136,7 @@ namespace MotionDesk.Widgets
 
             if (x.HasValue || y.HasValue)
             {
-                if (!Visible) Show();
+                if (!Visible) { Bounds = SystemInformation.VirtualScreen; Show(); }
                 Invalidate();
             }
             else if (Visible)
@@ -132,8 +150,8 @@ namespace MotionDesk.Widgets
             base.OnPaint(e);
             using var pen = new Pen(Color.FromArgb(220, 0, 210, 255), 2f) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
 
-            if (_vertLineX.HasValue) e.Graphics.DrawLine(pen, _vertLineX.Value, 0, _vertLineX.Value, Height);
-            if (_horizLineY.HasValue) e.Graphics.DrawLine(pen, 0, _horizLineY.Value, Width, _horizLineY.Value);
+            if (_vertLineX.HasValue) e.Graphics.DrawLine(pen, _vertLineX.Value - Left, 0, _vertLineX.Value - Left, Height);
+            if (_horizLineY.HasValue) e.Graphics.DrawLine(pen, 0, _horizLineY.Value - Top, Width, _horizLineY.Value - Top);
         }
 
         private const int GWL_EXSTYLE = -20;
@@ -214,7 +232,7 @@ namespace MotionDesk.Widgets
             targetRect.Top = Math.Clamp(targetRect.Top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height));
             targetRect.Right = targetRect.Left + width;
             targetRect.Bottom = targetRect.Top + height;
-            SnapOverlayWindow.Instance.ShowGuides(snapX, snapY);
+            SnapOverlayWindow.UpdateGuides(snapX, snapY);
         }
     }
 
@@ -229,6 +247,7 @@ namespace MotionDesk.Widgets
         private PerfFeature _timerFeature = PerfFeature.Widgets;
         private bool _perfHooked;
         private bool _widgetResourcesDisposed;
+        private bool _movingWithGuides;
         private Action? _clockStyleSubscription, _weatherLocationSubscription;
         private readonly CancellationTokenSource _widgetLifetime = new();
         private bool OwnerClosed => _widgetResourcesDisposed || IsDisposed || Disposing || RuntimeSessionPolicy.IsTerminating;
@@ -408,6 +427,7 @@ namespace MotionDesk.Widgets
             _weatherLocationSubscription = null;
             _geocodeHandler = null;
             Release(_widgetLifetime.Cancel);
+            if (_movingWithGuides) { _movingWithGuides = false; Release(SnapOverlayWindow.ReleaseIfCreated); }
             var timer = _nativeMonitorTimer; _nativeMonitorTimer = null;
             var weather = _weatherAnimation; _weatherAnimation = null;
             var audio = _audioSpectrum; _audioSpectrum = null;
@@ -456,16 +476,18 @@ namespace MotionDesk.Widgets
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_MOVING && CanMove)
+            if (m.Msg == WM_MOVING && !OwnerClosed && CanMove)
             {
+                _movingWithGuides = true;
                 RECT rect = Marshal.PtrToStructure<RECT>(m.LParam);
                 WidgetSnapEngine.ApplySnap(this, ref rect, WidgetHostEngine.Instance.GetActiveWidgets());
                 Marshal.StructureToPtr(rect, m.LParam, false);
             }
             else if (m.Msg == WM_EXITSIZEMOVE)
             {
-                SnapOverlayWindow.Instance.ShowGuides(null, null);
-                SaveWidgetState();
+                _movingWithGuides = false;
+                SnapOverlayWindow.ReleaseIfCreated();
+                if (!OwnerClosed) SaveWidgetState();
             }
 
             base.WndProc(ref m);
@@ -2746,9 +2768,13 @@ namespace MotionDesk.Widgets
         // Called on the existing UI owner before releasing plugin/audio/sensor services.
         internal static void CloseForHostIfCreated()
         {
-            if (_instance == null) return;
-            _instance.CloseLiveWidgets();
-            _instance._suspendedLayout = null;
+            try
+            {
+                if (_instance == null) return;
+                _instance.CloseLiveWidgets();
+                _instance._suspendedLayout = null;
+            }
+            finally { SnapOverlayWindow.ReleaseIfCreated(); }
         }
 
         internal static List<WidgetSnapshot> CopyLayout(IEnumerable<WidgetSnapshot> snapshots)
@@ -2909,6 +2935,7 @@ namespace MotionDesk.Widgets
                 }
             }
             _activeWidgets.RemoveAll(w => w.IsDisposed);
+            if (_activeWidgets.Count == 0) SnapOverlayWindow.ReleaseIfCreated();
             BackdropContrast.Refresh();
             AppActivity.RequestRefresh();
             if (failure != null || _activeWidgets.Count != 0)
@@ -2964,10 +2991,13 @@ namespace MotionDesk.Widgets
             return SpawnCore(widgetId, x, y, width, height, persistStartup: true);
         }
 
-        private WidgetWindow SpawnCore(string widgetId, int x, int y, int width, int height, bool persistStartup,
+        internal WidgetWindow SpawnCore(string widgetId, int x, int y, int width, int height, bool persistStartup,
             Rectangle? snapshotBounds = null, bool? locked = null)
         {
+            if (RuntimeSessionPolicy.IsTerminating || SessionSuspended)
+                throw new InvalidOperationException("Widget host is not admitting live windows.");
             ValidateWidgetId(widgetId);
+            _activeWidgets.RemoveAll(w => w.IsDisposed);
             var existing = _activeWidgets.Find(w => string.Equals(w.WidgetId, widgetId, StringComparison.OrdinalIgnoreCase));
             if (existing != null && !existing.IsDisposed)
             {
@@ -2983,7 +3013,14 @@ namespace MotionDesk.Widgets
             var widgetWindow = new WidgetWindow(widgetId, x, y, width, height);
             _activeWidgets.Add(widgetWindow);
             widgetWindow.VisibleChanged += (_, _) => { BackdropContrast.Refresh(); AppActivity.RequestRefresh(); };
-            widgetWindow.FormClosed += (s, e) => { _activeWidgets.Remove(widgetWindow); BackdropContrast.Refresh(); AppActivity.RequestRefresh(); };
+            // Disposed covers both Form.Close and direct Dispose; remove exactly once.
+            widgetWindow.Disposed += (_, _) =>
+            {
+                if (!_activeWidgets.Remove(widgetWindow)) return;
+                if (_activeWidgets.Count == 0) SnapOverlayWindow.ReleaseIfCreated();
+                BackdropContrast.Refresh();
+                AppActivity.RequestRefresh();
+            };
             try
             {
                 if (snapshotBounds is Rectangle bounds) widgetWindow.Bounds = bounds;

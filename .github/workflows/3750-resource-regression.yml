@@ -1,7 +1,7 @@
 name: OPSIS 3750 paired resource regression
 on:
   push:
-    branches: [codex/3750-16-regression, codex/3750-17-resource-owners]
+    branches: [codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio]
   workflow_dispatch:
 permissions:
   contents: read

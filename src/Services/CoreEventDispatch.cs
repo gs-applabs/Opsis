@@ -17,7 +17,10 @@ internal static class CoreEventDispatch
     {
         if (handlers == null) return;
         foreach (Action<T> handler in handlers.GetInvocationList())
-            Deliver(() => handler(value), report);
+        {
+            try { handler(value); }
+            catch (Exception ex) { try { report(ex); } catch { } }
+        }
     }
 
     private static void Deliver(Action handler, Action<Exception> report)
