@@ -41,26 +41,25 @@ try {
     Copy-Item plugin-crawler/* $c -Force -Recurse
     Copy-Item plugin-chronikologio/* $h -Force -Recurse
     $mediaDir = (Resolve-Path '_compat/media-suite').Path
-    # Resolve the installed binary using Electron's own package entry point,
-    # not an assumed internal dist path. Node resolves relative to the actual checkout.
-    Push-Location $mediaDir
-    try {
-        $resolvedElectron = & node -p "require('electron')"
-        if ($LASTEXITCODE -ne 0 -or @($resolvedElectron).Count -ne 1) { throw 'Electron module did not resolve exactly one executable' }
-        $electron = [IO.Path]::GetFullPath([string]$resolvedElectron)
-    } finally { Pop-Location }
-    $packageRoot = [IO.Path]::GetFullPath((Join-Path $mediaDir 'node_modules')).TrimEnd('\') + '\'
-    if (!$electron.StartsWith($packageRoot,[StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($electron) -ne 'electron.exe' -or
-        !(Test-Path -LiteralPath $electron -PathType Leaf)) {
-        throw "Resolved Electron binary is not present inside the pinned package: $electron"
-    }
-    Write-Host "Resolved pinned Electron: $electron"
+    # Use the same package CLI as the proven electron.cmd selftest shim.
+    # Absolute CLI path avoids shell-dependent require() output and cwd lookup.
+    $packageDir = Join-Path $mediaDir 'node_modules/electron'
+    $declared = Get-Content -LiteralPath (Join-Path $mediaDir 'package.json') -Raw | ConvertFrom-Json
+    $installed = Get-Content -LiteralPath (Join-Path $packageDir 'package.json') -Raw | ConvertFrom-Json
+    if ($installed.version -ne $declared.devDependencies.electron) { throw 'Installed Electron version differs from pinned package' }
+    $cli = Join-Path $packageDir 'cli.js'
+    if (!(Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Electron package CLI missing' }
+    $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (!(Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Node executable missing' }
+    Write-Host "Launching pinned Electron $($installed.version) via its package CLI"
     $stdout = Join-Path $results 'electron-stdout.log'
     $stderr = Join-Path $results 'electron-stderr.log'
-    $media = Start-Process -FilePath $electron -WorkingDirectory $mediaDir -ArgumentList ('"' + $mediaDir + '" "' + $wave + '"') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    $media = Start-Process -FilePath $node -WorkingDirectory $mediaDir -ArgumentList ('"' + $cli + '" . "' + $wave + '"') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     Start-Sleep -Milliseconds 750
-    if ($media.HasExited) { throw "Electron exited before host startup: $($media.ExitCode)" }
+    if ($media.HasExited) {
+        if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr -Tail 30 | Write-Host }
+        throw "Electron CLI exited before host startup: $($media.ExitCode)"
+    }
     $hostProcess = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',('"' + $results + '"') -PassThru
     if (!$hostProcess.WaitForExit(150000)) { throw 'Live four-app host timed out' }
     if ($hostProcess.ExitCode -ne 0) {
@@ -88,7 +87,11 @@ try {
             try {
                 if (!$process.HasExited) {
                     [void]$process.CloseMainWindow()
-                    if (!$process.WaitForExit(5000)) { Stop-Process -Id $process.Id -Force }
+                    if (!$process.WaitForExit(5000)) {
+                        # Only the exact spawned process tree in the disposable VM.
+                        & taskkill.exe /PID $process.Id /T /F | Out-Null
+                        [void]$process.WaitForExit(5000)
+                    }
                 }
             } finally { $process.Dispose() }
         }

@@ -230,7 +230,7 @@ jobs:
         shell: powershell
         working-directory: _compat/media-suite
         run: |
-          npm ci
+          npm ci --include=dev --ignore-scripts=false
           if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
       - name: Real four-app coexistence and live Media Suite transport
         if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
