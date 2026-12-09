@@ -24,6 +24,19 @@ namespace MotionDesk.Services
             }
         }
 
+        // Existing Windows MediaSession provider identities from Media Suite's
+        // packaged appId and its development BrowserWindow app details.
+        // Installation alone is not a live provider. No heuristic name matching.
+        internal static bool IsSessionSource(string? source) =>
+            string.Equals(source, "com.example.waveframe", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(source, "gs-applabs.opsis-media-suite.dev", StringComparison.OrdinalIgnoreCase);
+
+        internal static T? PreferredSession<T>(T? current, IEnumerable<T> sessions, Func<T,string> source) where T : class
+        {
+            if (current != null && IsSessionSource(source(current))) return current;
+            return sessions.FirstOrDefault(session => IsSessionSource(source(session)));
+        }
+
         private static readonly string[] ExecutableNames = { "Opsis Media Suite.exe", "Waveframe.exe" };
 
         // A stale uninstall entry, updater, or uninstaller alone is not proof

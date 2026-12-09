@@ -1225,14 +1225,13 @@ namespace MotionDesk.Widgets
                 updatingVolume = true;
                 try { volumeSlider.Value = pct; }
                 finally { updatingVolume = false; }
-                volumeLabel.Text = muted ? LocalizationManager.T("WidgetText.Muted") : $"{pct}%";
+                volumeLabel.Text = !volume.Available ? "—" : muted ? LocalizationManager.T("WidgetText.Muted") : $"{pct}%";
             }
-            muteBtn.Click += (_, _) => { SystemControlService.SetMute(!SystemControlService.GetMute()); RefreshVolumeUi(); };
+            muteBtn.Click += (_, _) => { SystemControlService.ToggleMute(); RefreshVolumeUi(); };
             volumeSlider.ValueChanged += (_, _) =>
             {
                 if (updatingVolume) return;
-                SystemControlService.SetVolume(volumeSlider.Value / 100f);
-                if (volumeSlider.Value > 0 && SystemControlService.GetMute()) SystemControlService.SetMute(false);
+                SystemControlService.SetVolumeAndUnmute(volumeSlider.Value / 100f);
                 RefreshVolumeUi();
             };
 
@@ -1284,7 +1283,16 @@ namespace MotionDesk.Widgets
             RefreshVolumeUi();
             RefreshPowerPlans();
             _nativeMonitorTimer = MonitorTimer(2000);
-            _nativeMonitorTimer.Tick += (_, _) => { RefreshVolumeUi(); RefreshPowerPlans(); };
+            long nextPlanRefresh = Environment.TickCount64 + 10000;
+            _nativeMonitorTimer.Tick += (_, _) =>
+            {
+                RefreshVolumeUi();
+                if (Environment.TickCount64 >= nextPlanRefresh)
+                {
+                    RefreshPowerPlans();
+                    nextPlanRefresh = Environment.TickCount64 + 10000;
+                }
+            };
             UpdateNativeTimers();
         }
 
@@ -1622,7 +1630,9 @@ namespace MotionDesk.Widgets
                     if (HidePrivate()) return;
                     manager ??= await WinRTMediaControl.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
                     if (OwnerClosed || HidePrivate()) return;
-                    session = manager.GetCurrentSession();
+                    var systemCurrent = manager.GetCurrentSession();
+                    session = MediaSuiteDetector.PreferredSession(systemCurrent, manager.GetSessions(),
+                        candidate => candidate.SourceAppUserModelId) ?? systemCurrent;
                     if (session == null)
                     {
                         ClearMedia(LocalizationManager.T("WidgetText.MediaNone"));
@@ -1635,7 +1645,9 @@ namespace MotionDesk.Widgets
                     var capabilities = playback.Controls;
                     prevBtn.Enabled = capabilities.IsPreviousEnabled;
                     nextBtn.Enabled = capabilities.IsNextEnabled;
-                    playPauseBtn.Enabled = capabilities.IsPlayPauseToggleEnabled;
+                    bool playing = playback.PlaybackStatus == WinRTMediaControl.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                    playPauseBtn.Enabled = capabilities.IsPlayPauseToggleEnabled ||
+                        (playing ? capabilities.IsPauseEnabled : capabilities.IsPlayEnabled);
                     statusLabel.Visible = false; titleLabel.Visible = true; artistLabel.Visible = true; controlsRow.Visible = true;
                     titleLabel.Text = props.Title ?? "";
                     artistLabel.Text = props.Artist ?? "";
@@ -1673,7 +1685,14 @@ namespace MotionDesk.Widgets
 
             prevBtn.Click += async (_, _) => await CommandAsync(async target => await target.TrySkipPreviousAsync());
             nextBtn.Click += async (_, _) => await CommandAsync(async target => await target.TrySkipNextAsync());
-            playPauseBtn.Click += async (_, _) => await CommandAsync(async target => await target.TryTogglePlayPauseAsync());
+            playPauseBtn.Click += async (_, _) => await CommandAsync(async target =>
+            {
+                var state = target.GetPlaybackInfo();
+                bool playing = state.PlaybackStatus == WinRTMediaControl.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                if (playing && state.Controls.IsPauseEnabled) return await target.TryPauseAsync();
+                if (!playing && state.Controls.IsPlayEnabled) return await target.TryPlayAsync();
+                return state.Controls.IsPlayPauseToggleEnabled && await target.TryTogglePlayPauseAsync();
+            });
             foreach (var l in new[] { prevBtn, playPauseBtn, nextBtn })
             {
                 l.MouseEnter += (_, _) => l.ForeColor = UiTheme.AccentCyan;

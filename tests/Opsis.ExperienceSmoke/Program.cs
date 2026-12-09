@@ -577,6 +577,14 @@ try
         restorePerf.PerfFeatureTier = originalPerf;
         restorePerf.Save();
     }
+    Check(MediaSuiteDetector.IsSessionSource("com.example.waveframe") &&
+        MediaSuiteDetector.IsSessionSource("gs-applabs.opsis-media-suite.dev") &&
+        !MediaSuiteDetector.IsSessionSource("fake.waveframe") && !MediaSuiteDetector.IsSessionSource(null),
+        "Media Suite source recognition uses exact published app identities");
+    Check(MediaSuiteDetector.PreferredSession("other.player",
+        new[] { "other.player", "com.example.waveframe" }, x => x) == "com.example.waveframe" &&
+        MediaSuiteDetector.PreferredSession("other.player", new[] { "other.player" }, x => x) == null,
+        "Media Suite preferred when live; native fallback otherwise");
     var originalLanguage = AppSettings.Load().Language;
     try
     {

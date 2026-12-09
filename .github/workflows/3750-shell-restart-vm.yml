@@ -1,7 +1,7 @@
 name: 3750 actual Explorer restart (disposable Windows VM)
 on:
   push:
-    branches: [codex/3750-10-explorer-restart]
+    branches: [codex/3750-10-explorer-restart, codex/3750-23-float-media-coexistence]
   workflow_dispatch:
 permissions:
   contents: read

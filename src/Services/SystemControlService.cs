@@ -59,6 +59,32 @@ namespace MotionDesk.Services
             catch (Exception) { }
         }
 
+        // A slider gesture has one endpoint owner, not two or three enumerators.
+        internal static void SetVolumeAndUnmute(float scalar01)
+        {
+            using var dev = GetDefaultRenderDevice();
+            try
+            {
+                if (dev == null) return;
+                var endpoint = dev.AudioEndpointVolume;
+                endpoint.MasterVolumeLevelScalar = Math.Clamp(scalar01, 0f, 1f);
+                if (scalar01 > 0 && endpoint.Mute) endpoint.Mute = false;
+            }
+            catch (Exception) { }
+        }
+
+        internal static void ToggleMute()
+        {
+            using var dev = GetDefaultRenderDevice();
+            try
+            {
+                if (dev == null) return;
+                var endpoint = dev.AudioEndpointVolume;
+                endpoint.Mute = !endpoint.Mute;
+            }
+            catch (Exception) { }
+        }
+
         public static bool GetMute()
         {
             using var dev = GetDefaultRenderDevice();
@@ -79,6 +105,7 @@ namespace MotionDesk.Services
         // ίδιο μοτίβο "αν δεν υποστηρίζεται, κρύψου" με τα Dependencies της εφαρμογής.
         public static bool IsBrightnessSupported()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return false;
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
@@ -91,6 +118,7 @@ namespace MotionDesk.Services
 
         public static int GetBrightness()
         {
+            if (RuntimeSessionPolicy.IsTerminating) return 50;
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
@@ -104,6 +132,7 @@ namespace MotionDesk.Services
 
         public static void SetBrightness(int percent0To100)
         {
+            if (RuntimeSessionPolicy.IsTerminating) return;
             try
             {
                 int v = Math.Clamp(percent0To100, 0, 100);

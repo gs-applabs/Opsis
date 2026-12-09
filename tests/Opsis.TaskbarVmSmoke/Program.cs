@@ -71,7 +71,7 @@ internal static class Program
             File.WriteAllText(report,JsonSerializer.Serialize(new{passed=false,results,error=ex.ToString()}));
             return 1;
         }
-        finally { ReplacementTaskbar.Stop(); TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
+        finally { ReplacementTaskbar.Stop(); DeskStripHostEngine.CloseForExitIfCreated(); TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
     }
 
     private static void RunExplorerRestart(Action<bool,string> check)
@@ -86,8 +86,34 @@ internal static class Program
         check(shell.SessionId == current.SessionId &&
             string.Equals(shell.MainModule?.FileName, explorer, StringComparison.OrdinalIgnoreCase),
             "verified native shell image and same disposable interactive session");
-        RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.ReplacementTaskbar);
+        RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.ReplacementTaskbar | SessionBackgroundService.DeskStrip);
+        var dock = DeskStripHostEngine.Instance;
+        dock.UpdateSettings(s => { s.AutoHide = false; s.HideOnFullscreen = false; s.AllMonitors = false; s.Paths.Clear(); s.ShowRunning = false; });
+        dock.OpenDock(persistStartup: false);
         ShellAuthorityManager.SetReplacementPreference(true);
+        foreach (var side in new[] { DockPosition.Left, DockPosition.Right })
+        {
+            var profile = OpsisTaskbarDesigner.Default;
+            profile.Edge = side.ToString(); profile.Floating = true;
+            OpsisTaskbarDesigner.Save(profile);
+            dock.UpdateSettings(s => s.Position = side);
+            ReplacementTaskbar.RefreshSettings();
+            // The swept reservation may temporarily suppress FLOAT while the
+            // dock animates between edges. Wait on existing UI owner timers.
+            var settle = Stopwatch.StartNew();
+            bool separated = false;
+            while (settle.Elapsed < TimeSpan.FromSeconds(8))
+            {
+                Application.DoEvents();
+                var reservations = DeskStripHostEngine.TaskbarReservations();
+                var visible = ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible).ToArray();
+                separated = dock.IsEnabled && reservations.Count > 0 && visible.Length > 0 &&
+                    visible.All(bar => reservations.All(reservation => !bar.Bounds.IntersectsWith(reservation)));
+                if (separated) break;
+                Thread.Sleep(50);
+            }
+            check(separated, "real FLOAT " + side + " shares edge without overlap");
+        }
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
             ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
@@ -123,6 +149,9 @@ internal static class Program
                 "new shell verified");
             check(originalBars.All(x => x.IsDisposed) &&
                 ReplacementTaskbar.OverlayWindowsForTest().Any(x => x.Visible), "old overlays disposed and new overlay visible");
+            check(dock.IsEnabled && ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible)
+                .All(bar => DeskStripHostEngine.TaskbarReservations().All(reservation => !bar.Bounds.IntersectsWith(reservation))),
+                "DeskStrip and FLOAT coexist after actual Explorer restart");
             ReplacementTaskbar.Stop();
             check(ReplacementTaskbar.OverlayWindowsForTest().Length == 0 &&
                 ReplacementTaskbar.ReadNativeShellIdentity() == next && IsWindowVisible(next.Handle),
