@@ -10,7 +10,7 @@ on:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: '920affa2ec68b73f008da816a7991dc28c37dd0d'
+        default: '714c688430cf9b9e41bf461f4a281b272cca1446'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
@@ -20,6 +20,11 @@ on:
   pull_request:
     paths:
       - 'src/Services/PluginHost.cs'
+      - 'src/Services/UpdateCheckService.cs'
+      - 'src/Services/UpdateInstallerService.cs'
+      - 'src/Services/PluginPackageMaintenance.cs'
+      - 'src/UI/MainWindow.Updates.cs'
+      - 'Version.props'
       - 'src/Services/DesktopDiagnostics.cs'
       - 'suite/apps.json'
       - 'Opsis.csproj'
@@ -42,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || '920affa2ec68b73f008da816a7991dc28c37dd0d' }}
+          ref: ${{ inputs.crawler_ref || '714c688430cf9b9e41bf461f4a281b272cca1446' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -55,6 +60,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
+            11.0.100
             11.0.x
       - name: Record actual host and provider source identities
         shell: powershell
@@ -94,11 +100,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
-          if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
+          $targetBranch = if ($env:GITHUB_BASE_REF) { $env:GITHUB_BASE_REF } else { $env:GITHUB_REF_NAME }
+          $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750') { '3.6.0.3750' } else { '3.0.0.3600' }
+          if ($targetBranch -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
-          $expectedHost = '3.0.0.3600'
-          if ($env:GITHUB_REF_NAME -eq 'develop/3.6.0.3750') { $expectedHost = '3.6.0.3750' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne $expectedHost) { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
@@ -214,6 +220,82 @@ jobs:
             scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
           } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
           Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
+      - name: Verify .NET 11 runtime patch upgrade without replacing installed plugins
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Use SDK-provided Microsoft runtime files only, in a disposable private root.
+          # Keep the application, plugin packages and profile unchanged between launches.
+          $source = Split-Path (Get-Command dotnet.exe -ErrorAction Stop).Source
+          $base = '11.0.0'
+          $versions = @(Get-ChildItem (Join-Path $source 'shared\Microsoft.WindowsDesktop.App') -Directory |
+            Where-Object { $_.Name -match '^11\.0\.\d+$' } |
+            ForEach-Object { [version]$_.Name } | Sort-Object -Descending)
+          if ($versions.Count -eq 0 -or $versions[0] -le [version]$base) { throw 'Two distinct stable .NET 11 runtime patches are required' }
+          $next = $versions[0].ToString()
+          $privateRoot = Join-Path $env:RUNNER_TEMP ('opsis-net11-' + [guid]::NewGuid().ToString('N'))
+          $runtimeRoot = Join-Path $privateRoot 'dotnet'
+          $ap = Join-Path $privateRoot 'profile'
+          $c = Join-Path $ap 'plugins\Crawler'
+          $h = Join-Path $ap 'plugins\Chronikologio'
+          $output = (New-Item -ItemType Directory -Force 'compat-results/runtime-patch').FullName
+          New-Item -ItemType Directory -Force $runtimeRoot,$c,$h | Out-Null
+          Copy-Item (Join-Path $source 'dotnet.exe') $runtimeRoot
+          Copy-Item plugin-crawler/* $c -Force -Recurse
+          Copy-Item plugin-chronikologio/* $h -Force -Recurse
+          $env:DOTNET_ROOT_X64 = $runtimeRoot
+          $env:DOTNET_ROOT = $runtimeRoot
+          $env:OPSIS_APPDATA = $ap
+          $env:OPSIS_E2E = '1'
+          # Do not force a roll-forward policy; exercise the app's normal default.
+          Remove-Item Env:DOTNET_ROLL_FORWARD -ErrorAction SilentlyContinue
+          $exe = (Resolve-Path 'publish/Opsis.exe').Path
+          $ui = (Resolve-Path 'publish/Opsis.UI.dll').Path
+          $files = @($exe,(Resolve-Path 'publish/Opsis.dll').Path,$ui,
+            (Join-Path $c 'OpsisNewsCrawler.OpsisPlugin.dll'),(Join-Path $h 'Chronikologio.OpsisPlugin.dll'))
+          $hashes = @{}
+          foreach ($file in $files) { $hashes[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
+          $results = @()
+          foreach ($patch in @($base,$next)) {
+            foreach ($kind in @('host\fxr','shared\Microsoft.NETCore.App','shared\Microsoft.WindowsDesktop.App')) {
+              $from = Join-Path (Join-Path $source $kind) $patch
+              $to = Join-Path $runtimeRoot $kind
+              if (!(Test-Path -LiteralPath $from -PathType Container)) { throw "Required runtime component missing: $from" }
+              New-Item -ItemType Directory -Force $to | Out-Null
+              Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
+            }
+            $out = (New-Item -ItemType Directory -Force (Join-Path $output $patch)).FullName
+            & (Join-Path $runtimeRoot 'dotnet.exe') --list-runtimes | Set-Content (Join-Path $out 'installed-runtimes.txt')
+            if ($LASTEXITCODE -ne 0) { throw 'Private runtime enumeration failed' }
+            $p = Start-Process $exe -ArgumentList @('--test-plugin-widget',('"{0}"' -f $out)) -PassThru
+            if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw "Plugin smoke timed out on $patch" }
+            if ($p.ExitCode -ne 0) { throw "Plugin host failed on $patch with exit $($p.ExitCode)" }
+            $summary = Get-Content (Join-Path $out 'plugin-widget.txt') -Raw
+            foreach ($pattern in @('replaced=True','pluginDlls=.*giorstergiopoulos\.opsisnewscrawler@1\.0\.0\.0','pluginDlls=.*chronikologio@1\.0\.0\.0','san-simera')) {
+              if ($summary -notmatch $pattern) { throw "Plugin evidence missing on $patch : $pattern" }
+            }
+            $loaded = Get-Content (Join-Path $out 'loaded-ui.json') -Raw | ConvertFrom-Json
+            if ($loaded.runtimeVersion -ne $patch -or
+                $loaded.coreAssemblyLocation -ne (Join-Path $runtimeRoot "shared\Microsoft.NETCore.App\$patch\System.Private.CoreLib.dll") -or
+                $loaded.desktopAssemblyLocation -ne (Join-Path $runtimeRoot "shared\Microsoft.WindowsDesktop.App\$patch\System.Windows.Forms.dll")) {
+              throw "Host did not actually execute the expected private .NET Desktop Runtime $patch"
+            }
+            if ($loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -ne $true -or
+                $loaded.location -ne $ui -or $loaded.sha256 -ne $hashes[$ui]) { throw "Shared UI identity changed on $patch" }
+            foreach ($file in $files) {
+              if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "Application or plugin payload changed: $file" }
+            }
+            $log = Join-Path $ap 'plugins.log'
+            if (!(Test-Path -LiteralPath $log)) { throw "Missing plugin log on $patch" }
+            Copy-Item -LiteralPath $log -Destination (Join-Path $out 'plugins.log')
+            if (Select-String -LiteralPath $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) {
+              throw "Plugin load failure on runtime $patch"
+            }
+            $results += [ordered]@{ patch=$patch; runtime=$loaded.runtimeVersion; uiSha256=$loaded.sha256; summary=$summary }
+            Write-Host "PASS runtime $patch with unchanged installed plugin payload"
+          }
+          [ordered]@{ schema=1; passed=$true; source=(git rev-parse HEAD).Trim(); sameProfile=$true; samePayload=$true; runs=$results } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-upgrade-gate.json')
       - name: Upload compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4

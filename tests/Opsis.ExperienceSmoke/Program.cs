@@ -1198,6 +1198,17 @@ try
     var u83Current = new Version(2, 8, 0, 2510);
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
         "G14 U83 unique stable self-update metadata admitted");
+    Check(UpdateCheckService.InterpretRelease(u83Metadata, u83Current) is { Succeeded: true, Update: not null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 0, 0, 3200)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 6, 0, 3750)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease("{broken", u83Current) is { Succeeded: false, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata.Replace(u83Url, u83Url + "?changed=1"), u83Current) is { Succeeded: false, Update: null },
+        "About updater distinguishes newer/current/older valid releases from malformed or untrusted metadata");
+    Check(UpdateCheckService.ReadCrawlerProductVersion("v0.31.0") == new Version(0,31,0,0) &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0.1") > UpdateCheckService.ReadCrawlerProductVersion("0.31.0") &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0-beta") == null &&
+        UpdateCheckService.ReadCrawlerProductVersion("v99999999999.0.1") == null,
+        "Crawler release product identity is checked independently of the pinned ABI");
     string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
     Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
         UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,
@@ -1491,6 +1502,9 @@ try
         excludedHost.FolderLoader = _ => loadedExcluded = true;
         Check(!excludedHost.ConsiderFolder(sdkFixture, true) && !loadedExcluded && excludedHost.PendingApprovals.Count == 0,
             "R117 excluded protected package bypasses loading and approval");
+        Check(excludedHost.InstalledPackageState(sdkFixture) == "excluded",
+            "Installed excluded plugin remains visible with explicit reason rather than disappearing");
+
     }
     finally
     {
@@ -1498,6 +1512,14 @@ try
         clearExcluded.ExcludedPluginFolders.Remove(sdkFixture);
         clearExcluded.Save();
     }
+    var pendingStatusFolder = Path.Combine(folder, "pending-status-fixture");
+    Directory.CreateDirectory(pendingStatusFolder);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(pendingStatusFolder, "FixturePlugin.dll"));
+    var pendingStatusHost = new PluginHost { TrustStoreOverride = new PluginTrust.Store(Path.Combine(folder, "pending-status-trust.json")) };
+    Check(!pendingStatusHost.ConsiderFolder(pendingStatusFolder, false) &&
+        pendingStatusHost.PendingApprovals.Count == 1 &&
+        pendingStatusHost.InstalledPackageState(pendingStatusFolder) == "approval",
+        "Unapproved installed plugin remains visible without executing its DLL");
     PluginCapabilityManifest.RequireCompatibleApi(sdkFixture);
     var sdkHashBefore = PluginTrust.HashFolder(sdkFixture);
     File.WriteAllText(Path.Combine(sdkFixture, "opsis-sdk.json"), "{\"schemaVersion\":1,\"minApi\":1,\"maxApi\":1,\"execution\":\"trusted-in-process\"}");

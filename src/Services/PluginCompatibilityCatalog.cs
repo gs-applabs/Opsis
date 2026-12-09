@@ -29,36 +29,28 @@ internal static class PluginCompatibilityCatalog
             return new InstalledProbe("built into Opsis; legacy plugin superseded", null);
         if (entry.Dll != Path.GetFileName(entry.Dll))
             return new InstalledProbe("invalid manifest DLL name", null);
-        string[] roots =
-        [
-            Path.Combine(AppContext.BaseDirectory, "plugins"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Opsis", "plugins"),
-            Path.Combine(AppPaths.AppDataFolder, "plugins")
-        ];
-        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        // Use the very same discovery roots and path restrictions as PluginHost.
+        // Registry-registered locations are not automatically trusted.
+        InstalledProbe? rejected = null;
+        foreach (var (folder, _) in PluginHost.EnumerateCandidateFolders())
         {
             try
             {
-                if (!Directory.Exists(root)) continue;
-                var candidates = new[] { root }.Concat(Directory.EnumerateDirectories(root).Take(64));
-                foreach (string folder in candidates)
-                {
-                    if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) continue;
-                    var dll = Path.Combine(folder, entry.Dll);
-                    if (!File.Exists(dll) || (File.GetAttributes(dll) & FileAttributes.ReparsePoint) != 0) continue;
-                    var meta = AssemblyName.GetAssemblyName(dll);
-                    string expectedName = Path.GetFileNameWithoutExtension(entry.Dll);
-                    if (!string.Equals(meta.Name, expectedName, StringComparison.OrdinalIgnoreCase))
-                        return new InstalledProbe("assembly name mismatch / blocked", dll);
-                    if (entry.AssemblyVersion is { } expected &&
-                        !string.Equals(meta.Version?.ToString(4), expected, StringComparison.Ordinal))
-                        return new InstalledProbe("DLL ABI mismatch: " + meta.Version + " != " + expected, dll);
-                    return new InstalledProbe("assembly metadata compatible / host E2E pending", dll);
-                }
+                var dll = Path.Combine(folder, entry.Dll);
+                if (!File.Exists(dll) || !PackagePaths.IsExistingUnlinkedPath(folder, dll)) continue;
+                var meta = AssemblyName.GetAssemblyName(dll);
+                string expectedName = Path.GetFileNameWithoutExtension(entry.Dll);
+                if (!string.Equals(meta.Name, expectedName, StringComparison.OrdinalIgnoreCase))
+                { rejected ??= new InstalledProbe("assembly name mismatch / blocked", dll); continue; }
+                if (entry.AssemblyVersion is { } expected &&
+                    !string.Equals(meta.Version?.ToString(4), expected, StringComparison.Ordinal))
+                { rejected ??= new InstalledProbe("DLL ABI mismatch: " + meta.Version + " != " + expected, dll); continue; }
+                return new InstalledProbe("assembly metadata compatible / host E2E pending", dll);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
-            { return new InstalledProbe("cannot verify DLL: " + ex.GetType().Name, null); }
+            { rejected ??= new InstalledProbe("cannot verify DLL: " + ex.GetType().Name, Path.Combine(folder, entry.Dll)); }
         }
+        if (rejected != null) return rejected;
         return new InstalledProbe("not installed", null);
     }
 

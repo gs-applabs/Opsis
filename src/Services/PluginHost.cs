@@ -719,6 +719,29 @@ namespace MotionDesk.Services
         /// <summary>Πληροφορίες "Σχετικά" όλων των plugin (ιδιότητες, βοήθεια, οδηγίες, ιστορικό, άδεια) για τη σελίδα About,
         /// μαζί με το Id τους (ώστε η σελίδα About να μπορεί να βάλει το σωστό κουμπί ενεργό/ανενεργό δίπλα στο καθένα).
         /// Τα δείχνει ΟΛΑ, ακόμη και τα απενεργοποιημένα — αλλιώς δεν θα υπήρχε πώς να τα ξανα-ενεργοποιήσεις.</summary>
+        // Metadata and runtime status are separate. A missing navigation tab
+        // does not imply the package was uninstalled.
+        internal string InstalledPackageState(string folder)
+        {
+            string identity = PackageIdentity(folder);
+            var settings = AppSettings.Peek();
+            if (IsPackageExcluded(identity, settings.ExcludedPluginFolders)) return "excluded";
+            if (!settings.PluginsEnabled) return "global-disabled";
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+                _globalHoldUntilRestart || _compatibilitySuspended) return "held";
+            if (PendingApprovals.Any(p => string.Equals(PackageIdentity(p.Folder), identity, StringComparison.OrdinalIgnoreCase)))
+                return "approval";
+            var loaded = Snap().FirstOrDefault(p => string.Equals(p.Folder, identity, StringComparison.OrdinalIgnoreCase));
+            if (loaded != null)
+            {
+                if (loaded.TrustRevoked) return "revoked";
+                if (PluginFailureQuarantine.IsQuarantined(loaded.Plugin.Id)) return "quarantined";
+                if (!IsPluginEnabled(loaded.Plugin.Id)) return "disabled";
+                return CanDispatch(loaded) ? "active" : "inactive";
+            }
+            return DiscoveryStarted ? "not-loaded" : "deferred";
+        }
+
         public IReadOnlyList<(string Id, PluginAboutInfo Info)> GetAboutInfos()
         {
             var infos = new List<(string, PluginAboutInfo)>();
@@ -728,6 +751,29 @@ namespace MotionDesk.Services
                 catch (Exception ex) { Log($"Plugin '{p.Plugin.Name}' about info failed: {ex.Message}"); }
             }
             return infos;
+        }
+
+        // Source admission is host-owned: a plugin cannot redirect the updater to arbitrary
+        // repositories. Known legacy packages still have a release-page fallback.
+        internal (string Repository, string? Asset, string Folder)? GetOfficialUpdateTarget(string id)
+        {
+            var entry = Snap().FirstOrDefault(p => string.Equals(p.Plugin.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (entry == null || entry.Retired || entry.TrustRevoked || entry.StopFailed) return null;
+            (string Repository, string? Asset) known = id.ToLowerInvariant() switch
+            {
+                "chronikologio" => ("gs-applabs/san-shmera", "Chronikologio-Plugin.zip"),
+                "opsis-media-suite" => ("gs-applabs/OpsisMediaSuite", "MediaSuite-Plugin.zip"),
+                "giorstergiopoulos.opsisnewscrawler" => ("gs-applabs/OpsisNewsCrawler", "NewsCrawler-Plugin.zip"),
+                _ => ("", null)
+            };
+            if (known.Repository.Length == 0) return null;
+            if (entry.Plugin is IPluginUpdateSource source)
+            {
+                var declared = Retry(source.GetUpdateSource);
+                if (!string.Equals(declared.Repository, known.Repository, StringComparison.Ordinal)) return null;
+                if (known.Asset != null && !string.Equals(declared.AssetName, known.Asset, StringComparison.Ordinal)) return null;
+            }
+            return (known.Repository, known.Asset, entry.Folder);
         }
 
         public static string TitleOf(PluginNavigationItem item) =>
