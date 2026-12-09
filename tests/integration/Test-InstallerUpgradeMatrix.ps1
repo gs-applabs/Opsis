@@ -11,14 +11,21 @@ param(
     [Parameter(Mandatory)][string]$PublishDirectory,
     [Parameter(Mandatory)][string]$PreviousSetup,
     [Parameter(Mandatory)][string]$PreviousVersion,
-    [Parameter(Mandatory)][string]$EvidenceDirectory
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')][string]$CandidateVersion = '3.0.0.3600',
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedIntroSha256 = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) { throw 'Restricted to a disposable CI runner' }
 if ($env:OPSIS_APPDATA) { throw 'The upgrade matrix needs the normal user profile of the runner' }
 
-$version = '3.0.0.3600'
-$introSha = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3'
+$version = $CandidateVersion
+$introSha = $ExpectedIntroSha256
+if ([version]$PreviousVersion -ge [version]$version) { throw 'Expected an older baseline version' }
+$vi = (Get-Item -LiteralPath $CandidateSetup).VersionInfo
+$fixed = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
+if ($fixed -ne $version) { throw 'Candidate setup version does not match test target' }
+if ((Get-Item (Join-Path $PublishDirectory 'Opsis.exe')).VersionInfo.FileVersion -ne $version) { throw 'Candidate payload version does not match test target' }
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $shortcut = Join-Path $env:PUBLIC 'Desktop\Opsis - Desktop Customization.lnk'
@@ -116,14 +123,15 @@ try {
     # The user's own data, in the real profile, with non-default saved choices.
     New-Item -ItemType Directory -Force $roaming, $local | Out-Null
     $seed = Join-Path $evidence "matrix-$tag-settings-seed.json"
-    [ordered]@{
+    $seedJson = [ordered]@{
         schemaVersion = 2; GridSnap = $true; SnapThreshold = 23; GridSize = 27; ThemeMode = 'Light'; Language = 'el'
         WindowOpacity = 0.85; DarkIntensity = 0.7; UiScalePercent = 125; CardFontScalePercent = 150; PauseCpuAbove = 77
         WallpaperPerformanceMode = 'High'; ZoneExcludedApps = @('vmplayer'); DisabledPluginIds = @('vm.disabled')
         PerfFeatureTier = @{ Wallpaper = 'Low' }; ContainerMonitorLayouts = @{ 'vm-monitor' = 'vm-layout' }
         QuickHideExtraKept = @('VM kept icon'); WidgetsThemeMode = 'Windows'; WidgetDefaultWidth = 333; AutoTileGap = 11
         RestoreLastSession = $false; UpdateCheckEnabled = $false; DesktopMenuEnabled = $false; UseNativeContainers = $true
-    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $seed -Encoding utf8NoBOM
+    } | ConvertTo-Json -Depth 6
+    [IO.File]::WriteAllText($seed, $seedJson, (New-Object Text.UTF8Encoding($false)))
     Copy-Item -LiteralPath $seed -Destination (Join-Path $roaming 'settings.json') -Force
     '{"vmFixture":"containers layout, setup must not rewrite it"}' | Set-Content -LiteralPath (Join-Path $roaming 'containers-native.json')
     'personal roaming note' | Set-Content -LiteralPath (Join-Path $roaming 'vm-user-note.txt')
