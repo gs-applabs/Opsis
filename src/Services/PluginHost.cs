@@ -730,6 +730,29 @@ namespace MotionDesk.Services
             return infos;
         }
 
+        // Source admission is host-owned: a plugin cannot redirect the updater to arbitrary
+        // repositories. Known legacy packages still have a release-page fallback.
+        internal (string Repository, string? Asset, string Folder)? GetOfficialUpdateTarget(string id)
+        {
+            var entry = Snap().FirstOrDefault(p => string.Equals(p.Plugin.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (entry == null || entry.Retired || entry.TrustRevoked || entry.StopFailed) return null;
+            (string Repository, string? Asset) known = id.ToLowerInvariant() switch
+            {
+                "chronikologio" => ("gs-applabs/san-shmera", "Chronikologio-Plugin.zip"),
+                "opsis-media-suite" => ("gs-applabs/OpsisMediaSuite", "MediaSuite-Plugin.zip"),
+                "giorstergiopoulos.opsisnewscrawler" => ("gs-applabs/OpsisNewsCrawler", null),
+                _ => ("", null)
+            };
+            if (known.Repository.Length == 0) return null;
+            if (entry.Plugin is IPluginUpdateSource source)
+            {
+                var declared = Retry(source.GetUpdateSource);
+                if (!string.Equals(declared.Repository, known.Repository, StringComparison.Ordinal)) return null;
+                if (known.Asset != null && !string.Equals(declared.AssetName, known.Asset, StringComparison.Ordinal)) return null;
+            }
+            return (known.Repository, known.Asset, entry.Folder);
+        }
+
         public static string TitleOf(PluginNavigationItem item) =>
             LocalizationManager.CurrentLanguage == "el" ? item.TitleEl : item.TitleEn;
 

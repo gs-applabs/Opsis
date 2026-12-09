@@ -5508,6 +5508,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             appCard.Controls.Add(capabilityActions);
             FitActionGrid(appCard, capabilityActions, 225, 32, 42);
 
+            var buildCard = AddCardSection(panel, StudioText("Build and updates", "Έκδοση και ενημερώσεις"));
+            AddText(buildCard, $"Opsis - Desktop Customization {AppVersion.Label}");
+            AddOpsisUpdateAction(buildCard);
+            AddText(buildCard, StudioText("System dependencies are managed in Settings.", "Οι εξαρτήσεις συστήματος βρίσκονται στις Ρυθμίσεις."));
+
             // the Opsis family: only the apps of the shared catalogue (suite/apps.json), with their state
             var familyCard = AddCardSection(panel, LocalizationManager.T("Tray.Family"));
             foreach (var app in FamilyApp.Load().Where(a => a.Id != "opsis"))
@@ -5573,6 +5578,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         }
                     };
                     details.Controls.Add(enableToggle);
+                    AddPluginUpdateAction(details, capturedId, captured.Name, captured.Version);
                     AddText(details, StudioText("Declared plugin capabilities: ", "Δηλωμένες δυνατότητες plugin: ")
                         + Services.PluginHost.Instance.PluginPermissions(capturedId));
                     var signatureButton = NewHoverButton(StudioText("Inspect publisher and signature", "Έλεγχος εκδότη και υπογραφής"), () => { });
@@ -5660,24 +5666,6 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     details.Controls.Add(row);
                 }
             }
-
-            // ---- updates: self-update βάσει GearWin (ζητήθηκε ρητά· ήδη portαρισμένο/ζωντανά
-            // δοκιμασμένο στο OpsisNewsCrawler) — κατεβάζει+εγκαθιστά ΜΟΝΟ μετά από κλικ του χρήστη
-            // ΚΑΙ επιβεβαίωση, μόνο από τα releases αυτού του repo, επαληθευμένο με SHA-256.
-            var buildCard = AddCardSection(panel, StudioText("Build and dependencies", "Έκδοση και εξαρτήσεις"));
-            AddText(buildCard, $"Opsis - Desktop Customization {AppVersion.Label}");
-            var missingDependencies = AddText(buildCard, "");
-            missingDependencies.Visible = false;
-            panel.HandleCreated += async (_, _) =>
-            {
-                var missing = await Task.WhenAll(DependencyManagerService.All.Select(async dep =>
-                    await dep.CheckInstalledAsync() ? null : dep.Name));
-                if (missingDependencies.IsDisposed) return;
-                var names = missing.OfType<string>().ToArray();
-                missingDependencies.Visible = names.Length != 0;
-                if (names.Length > 0)
-                    missingDependencies.Text = string.Format(LocalizationManager.T("About.UpdateDependenciesMissing"), string.Join(", ", names));
-            };
 
             var guideCard = AddCardSection(panel, LocalizationManager.T("About.SectionInstructions"));
             AddText(guideCard, LocalizationManager.T("About.InstructionsList"));
