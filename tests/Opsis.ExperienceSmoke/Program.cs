@@ -1204,6 +1204,11 @@ try
         UpdateCheckService.InterpretRelease("{broken", u83Current) is { Succeeded: false, Update: null } &&
         UpdateCheckService.InterpretRelease(u83Metadata.Replace(u83Url, u83Url + "?changed=1"), u83Current) is { Succeeded: false, Update: null },
         "About updater distinguishes newer/current/older valid releases from malformed or untrusted metadata");
+    Check(UpdateCheckService.ReadCrawlerProductVersion("v0.31.0") == new Version(0,31,0,0) &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0.1") > UpdateCheckService.ReadCrawlerProductVersion("0.31.0") &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0-beta") == null &&
+        UpdateCheckService.ReadCrawlerProductVersion("v99999999999.0.1") == null,
+        "Crawler release product identity is checked independently of the pinned ABI");
     string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
     Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
         UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,

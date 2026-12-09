@@ -67,6 +67,15 @@ namespace MotionDesk.UI
                 ct.ThrowIfCancellationRequested();
                 var summary = string.Format(LocalizationManager.T("About.UpdateCurrentVersion"), installedVersion) + "\n" +
                     StudioText("Latest published product release: ", "Τελευταία δημοσιευμένη έκδοση προϊόντος: ") + release.Tag;
+                if (release.CrawlerProductVersion is { } published)
+                {
+                    var installed = UpdateCheckService.ReadCrawlerProductVersion(installedVersion);
+                    if (installed == null)
+                        return new AboutUpdateOffer(summary + "\n" + StudioText("Installed product version cannot be verified.",
+                            "Δεν επαληθεύεται η εγκατεστημένη έκδοση προϊόντος."), release.PageUrl, null);
+                    if (published <= installed)
+                        return new AboutUpdateOffer(string.Format(LocalizationManager.T("About.UpdateUpToDate"), installedVersion), release.PageUrl, null);
+                }
                 if (release.AssetUrl == null || release.Sha256 == null)
                     return new AboutUpdateOffer(summary + "\n" + StudioText("No verified plugin ZIP is available. See the official release.",
                         "Δεν υπάρχει επαληθευμένο ZIP plugin. Δείτε την επίσημη έκδοση."), release.PageUrl, null);

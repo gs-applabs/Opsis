@@ -145,6 +145,20 @@ internal static class PluginPackageMaintenance
                         throw new InvalidDataException("Plugin archive must contain one package folder.");
                     source = children[0];
                 }
+                if (release.CrawlerProductVersion is { } expected)
+                {
+                    const string dll = "OpsisNewsCrawler.OpsisPlugin.dll";
+                    Version? Product(string folder)
+                    {
+                        string path = Path.Combine(folder, dll);
+                        if (!File.Exists(path)) return null;
+                        var raw = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion?.Split('+')[0];
+                        return UpdateCheckService.ReadCrawlerProductVersion(raw);
+                    }
+                    var installed = Product(target);
+                    if (installed == null || expected <= installed || Product(source) != expected)
+                        throw new InvalidDataException("Crawler package is not the verified newer product release.");
+                }
                 deadline.Token.ThrowIfCancellationRequested();
                 Stage(target, source, deadline.Token);
             }, deadline.Token);
