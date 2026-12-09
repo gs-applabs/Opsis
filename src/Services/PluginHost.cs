@@ -144,7 +144,7 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended ||
                 WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode ||
-                !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) ||
+                !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) || RejectReplacedPackage(folder) ||
                 !_attemptedFolders.Add(PackageIdentity(folder))) return false;
             (FolderLoader ?? LoadFolderCore)(folder);
             return !_shutdownRequested;
@@ -960,6 +960,7 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || _attemptedFolders.Contains(PackageIdentity(folder))) return false;
             if (PackageExcluded(folder)) { Log("Plugin package excluded by user: " + folder); return false; }
+            if (RejectReplacedPackage(folder)) return false;
             var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
@@ -1008,7 +1009,7 @@ namespace MotionDesk.Services
             int approved = 0;
             foreach (var req in PendingApprovals)
             {
-                if (PackageExcluded(req.Folder))
+                if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder))
                 {
                     lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
                     continue;
@@ -1037,7 +1038,7 @@ namespace MotionDesk.Services
                         continue;
                     }
                     if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
-                    if (PackageExcluded(req.Folder))
+                    if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder))
                     {
                         lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
                         continue;
@@ -1118,7 +1119,8 @@ namespace MotionDesk.Services
                 foreach (var folder in folders)
                 {
                     if (seen.Count >= 400) yield break;
-                    if (!seen.Add(folder) || !PackagePaths.IsExistingUnlinkedPath(root, folder) || IsReplacedByBuiltIn(folder)) continue;
+                    if (!seen.Add(folder) || !PackagePaths.IsExistingUnlinkedPath(root, folder)) continue;
+                    if (RejectReplacedPackage(folder)) continue;
                     yield return (folder, trusted && PackagePaths.IsExistingUnlinkedPath(AppContext.BaseDirectory, folder));
                 }
             }
@@ -1153,6 +1155,13 @@ namespace MotionDesk.Services
             catch (Exception) { return false; }
         }
 
+        private static bool RejectReplacedPackage(string folder)
+        {
+            if (!IsReplacedByBuiltIn(folder)) return false;
+            Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0");
+            return true;
+        }
+
         internal void LoadFolder(string folder)
         {
             if (!TryEnterAdmission()) return;
@@ -1161,10 +1170,9 @@ namespace MotionDesk.Services
 
         private void LoadFolderCore(string folder)
         {
-            if (_shutdownRequested || PackageExcluded(folder)) return;
+            if (_shutdownRequested || PackageExcluded(folder) || RejectReplacedPackage(folder)) return;
             var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             var capabilities = PluginCapabilityManifest.Read(folder);
-            if (IsReplacedByBuiltIn(folder)) { Log($"Plugin folder '{Path.GetFileName(folder)}' skipped: its features are built into Opsis 2.6.0"); return; }
             if (worker != null)
             {
                 var hash = PluginTrust.HashFolder(folder);

@@ -4,7 +4,7 @@
 name: Opsis RC plugin compatibility
 on:
   push:
-    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, develop/3.6.0.3750]
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, develop/3.6.0.3750, codex/3750-r3-next-12-unified]
   workflow_dispatch:
     inputs:
       crawler_ref:
@@ -101,6 +101,7 @@ jobs:
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
           $targetBranch = if ($env:GITHUB_BASE_REF) { $env:GITHUB_BASE_REF } else { $env:GITHUB_REF_NAME }
+          if ($targetBranch -like 'codex/3750-*' -or $env:GITHUB_HEAD_REF -like 'codex/3750-*' -or $env:GITHUB_REF_NAME -like 'codex/3750-*') { $targetBranch = 'develop/3.6.0.3750' }
           $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750') { '3.6.0.3750' } else { '3.0.0.3600' }
           if ($targetBranch -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
@@ -296,6 +297,44 @@ jobs:
           }
           [ordered]@{ schema=1; passed=$true; source=(git rev-parse HEAD).Trim(); sameProfile=$true; samePayload=$true; runs=$results } |
             ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-upgrade-gate.json')
+      - uses: actions/checkout@v4
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
+          path: _compat/media-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        with:
+          node-version: '22'
+      - name: Prepare pinned Electron provider for the live four-app test
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        working-directory: _compat/media-suite
+        run: |
+          npm ci --include=dev --ignore-scripts=false
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Complete Electron binary preparation before starting the SMTC deadline
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        working-directory: _compat/media-suite
+        timeout-minutes: 8
+        run: |
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.electron
+          $cli = (Resolve-Path node_modules/electron/cli.js).Path
+          $output = @(& node.exe $cli --version)
+          $code = $LASTEXITCODE
+          $output | Write-Host
+          if ($code -ne 0 -or @($output | Where-Object { "$_".Trim() -eq "v$expected" }).Count -ne 1) {
+            throw "Pinned Electron executable was not ready at version $expected (exit $code)"
+          }
+          Write-Host "PASS ready Electron binary v$expected"
+      - name: Real four-app coexistence and live Media Suite transport
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        run: |
+          & ./tests/integration/Invoke-LiveMediaCoexistence.ps1
       - name: Upload compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -316,7 +355,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: '52c49db046a74c55edb046fc8df4b12d12cadce3'
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4

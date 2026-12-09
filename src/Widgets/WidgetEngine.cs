@@ -247,6 +247,16 @@ namespace MotionDesk.Widgets
         private PerfFeature _timerFeature = PerfFeature.Widgets;
         private bool _perfHooked;
         private bool _widgetResourcesDisposed;
+        // Fixed private fonts belong to this widget, not the shared UI theme.
+        private readonly Dictionary<(string Family, float Size, FontStyle Style), Font> _widgetFonts = new();
+        private Font WidgetFont(string family, float size, FontStyle style = FontStyle.Regular)
+        {
+            var key = (family, size, style);
+            if (!_widgetFonts.TryGetValue(key, out var font))
+                _widgetFonts.Add(key, font = new Font(family, size, style));
+            return font;
+        }
+        internal int PrivateFontCount => _widgetFonts.Count;
         private bool _movingWithGuides;
         private Action? _clockStyleSubscription, _weatherLocationSubscription;
         private readonly CancellationTokenSource _widgetLifetime = new();
@@ -254,7 +264,8 @@ namespace MotionDesk.Widgets
         internal bool ResourcesReleased => _widgetResourcesDisposed && !_perfHooked &&
             _clockStyleSubscription == null && _weatherLocationSubscription == null &&
             _themeHandler == null && _presentationPrivacyChanged == null &&
-            _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null;
+            _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null &&
+            _widgetFonts.Count == 0;
         public int RefreshPercent { get; private set; } = 100;
         private int EffectiveMonitorInterval() => Math.Clamp(
             (int)(PerformanceProfile.Interval(_timerFeature, _timerBaseMs) * RefreshPercent / 100.0), 250, 3600000);
@@ -440,6 +451,8 @@ namespace MotionDesk.Widgets
             Release(() => pane?.Dispose());
             Release(_widgetLifetime.Dispose);
             try { base.Dispose(disposing); } catch (Exception ex) { failures.Add(ex); }
+            foreach (var font in _widgetFonts.Values) Release(font.Dispose);
+            _widgetFonts.Clear();
             if (failures.Count != 0) throw new AggregateException("Widget owner cleanup failed.", failures);
         }
 
@@ -904,7 +917,7 @@ namespace MotionDesk.Widgets
             _themedPanel = panel;
             var titleBar = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.Transparent };
 
-            var closeLabel = new GlassLabel { Text = "✕", AutoSize = false, Size = new Size(22, 22), Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 10), Cursor = Cursors.Hand };
+            var closeLabel = new GlassLabel { Text = "✕", AutoSize = false, Size = new Size(22, 22), Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 10), Cursor = Cursors.Hand };
             closeLabel.MouseEnter += (_, _) => closeLabel.ForeColor = Color.FromArgb(231, 76, 60);
             closeLabel.MouseLeave += (_, _) => closeLabel.ForeColor = UiTheme.TextSecondary;
             closeLabel.Click += (_, _) => Close();
@@ -912,12 +925,12 @@ namespace MotionDesk.Widgets
             var lockLabel = new LockGlyph { Locked = IsLocked, Size = new Size(22, 22), Dock = DockStyle.Right, ForeColor = UiTheme.TextSecondary };
             lockLabel.Click += (_, _) => { IsLocked = !IsLocked; lockLabel.Locked = IsLocked; SaveWidgetState(); };
 
-            var menuLabel = new GlassLabel { Text = "☰", AutoSize = false, Size = new Size(22, 22), Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 10), Cursor = Cursors.Hand };
+            var menuLabel = new GlassLabel { Text = "☰", AutoSize = false, Size = new Size(22, 22), Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 10), Cursor = Cursors.Hand };
             menuLabel.MouseEnter += (_, _) => menuLabel.ForeColor = UiTheme.TextPrimary;
             menuLabel.MouseLeave += (_, _) => menuLabel.ForeColor = UiTheme.TextSecondary;
             menuLabel.Click += (_, _) => ShowWidgetMenu(menuLabel);
 
-            var titleLabel = new GlassLabel { Dock = DockStyle.Fill, Text = title, AutoEllipsis = true, Font = new Font("Segoe UI", 11, FontStyle.Bold), ForeColor = UiTheme.TextPrimary, Cursor = Cursors.SizeAll, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
+            var titleLabel = new GlassLabel { Dock = DockStyle.Fill, Text = title, AutoEllipsis = true, Font = WidgetFont("Segoe UI", 11, FontStyle.Bold), ForeColor = UiTheme.TextPrimary, Cursor = Cursors.SizeAll, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
             _titleLabelRef = titleLabel;
             titleLabel.MouseDown += (_, e) =>
             {
@@ -931,7 +944,7 @@ namespace MotionDesk.Widgets
             titleBar.Controls.Add(menuLabel);
 
             panel.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left && CanMove) BeginNativeDrag(); };
-            values = new GlassLabel { Dock = DockStyle.Top, Height = 52, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10.5f), ForeColor = UiTheme.TextPrimary, BackColor = Color.Transparent };
+            values = new GlassLabel { Dock = DockStyle.Top, Height = 52, TextAlign = ContentAlignment.MiddleLeft, Font = WidgetFont("Segoe UI", 10.5f), ForeColor = UiTheme.TextPrimary, BackColor = Color.Transparent };
             var valuesRef = values;
             panel.Controls.Add(values); panel.Controls.Add(titleBar);
             Controls.Add(panel);
@@ -946,7 +959,7 @@ namespace MotionDesk.Widgets
                 Size = new Size(14, 14),
                 ForeColor = UiTheme.TextMuted,
                 BackColor = Color.Transparent,
-                Font = new Font("Segoe UI", 8),
+                Font = WidgetFont("Segoe UI", 8),
                 TextAlign = ContentAlignment.BottomRight,
                 Cursor = Cursors.SizeNWSE,
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
@@ -1052,13 +1065,15 @@ namespace MotionDesk.Widgets
             digitalHost.RowStyles.Add(new RowStyle(SizeType.Percent, 68));
             digitalHost.RowStyles.Add(new RowStyle(SizeType.Percent, 32));
             var timeLabel = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 22, FontStyle.Bold), ForeColor = UiTheme.TextPrimary, BackColor = Color.Transparent };
-            var dateLabelDigital = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10), ForeColor = UiTheme.TextSecondary, BackColor = Color.Transparent };
+            Font ownedClockFont = timeLabel.Font;
+            timeLabel.Disposed += (_, _) => ownedClockFont.Dispose();
+            var dateLabelDigital = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = WidgetFont("Segoe UI", 10), ForeColor = UiTheme.TextSecondary, BackColor = Color.Transparent };
             digitalHost.Controls.Add(timeLabel, 0, 0);
             digitalHost.Controls.Add(dateLabelDigital, 0, 1);
 
             var analogHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Visible = false };
             var analog = new AnalogClockControl { Dock = DockStyle.Fill };
-            var dateLabelAnalog = new GlassLabel { Dock = DockStyle.None, Height = 22, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 9), ForeColor = UiTheme.TextSecondary, BackColor = Color.Transparent };
+            var dateLabelAnalog = new GlassLabel { Dock = DockStyle.None, Height = 22, TextAlign = ContentAlignment.MiddleCenter, Font = WidgetFont("Segoe UI", 9), ForeColor = UiTheme.TextSecondary, BackColor = Color.Transparent };
             // The face is centred in the WHOLE widget area (same free space above and below); the date sits over the reserved strip at the bottom
             // instead of docking under the control, which used to push the face 11 px above the centre.
             analog.ReserveBottom = 22;
@@ -1089,7 +1104,12 @@ namespace MotionDesk.Widgets
                     var oldFont = timeLabel.Font;
                     var newFont = new Font(DigitalFontFamily, 22, FontStyle.Bold);
                     timeLabel.Font = newFont;
-                    if (!ReferenceEquals(timeLabel.Font, oldFont)) oldFont.Dispose(); else newFont.Dispose();
+                    if (!ReferenceEquals(timeLabel.Font, oldFont))
+                    {
+                        ownedClockFont.Dispose();
+                        ownedClockFont = newFont;
+                    }
+                    else newFont.Dispose();
                 }
                 timeLabel.ForeColor = DigitalColorArgb == -1 ? UiTheme.TextPrimary : Color.FromArgb(DigitalColorArgb);
                 dateLabelDigital.ForeColor = UiTheme.TextSecondary;
@@ -1165,7 +1185,7 @@ namespace MotionDesk.Widgets
             var panel = CreateNativePanel("Audio Enhancement", out var values);
             values.TextAlign = ContentAlignment.MiddleCenter;
             values.Height = 24;
-            values.Font = new Font("Segoe UI", 9);
+            values.Font = WidgetFont("Segoe UI", 9);
 
             var spectrum = _audioSpectrum = new AudioSpectrumService(20);
             spectrum.ApplyPreset(AppSettings.Load().AudioEnhancementPreset);
@@ -1206,7 +1226,7 @@ namespace MotionDesk.Widgets
 
             // ---- Ήχος: κουμπί σίγασης + slider ----
             var volumeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
-            var muteBtn = new GlassLabel { Text = "🔊", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = new Font("Segoe UI", 12), Cursor = Cursors.Hand };
+            var muteBtn = new GlassLabel { Text = "🔊", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 12), Cursor = Cursors.Hand };
             var volumeSlider = new FlatSlider { Width = 150, Height = 24, Minimum = 0, Maximum = 100, Margin = new Padding(6, 0, 6, 0) };
             var volumeLabel = new GlassLabel { Width = 36, Height = 24, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody };
             volumeRow.Controls.Add(muteBtn);
@@ -1238,7 +1258,7 @@ namespace MotionDesk.Widgets
             // ---- Φωτεινότητα: μόνο αν υποστηρίζεται από την οθόνη ----
             bool brightnessSupported = SystemControlService.IsBrightnessSupported();
             var brightnessRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top, Visible = brightnessSupported };
-            var brightnessIcon = new GlassLabel { Text = "☀", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = new Font("Segoe UI", 12) };
+            var brightnessIcon = new GlassLabel { Text = "☀", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 12) };
             var brightnessSlider = new FlatSlider { Width = 150, Height = 24, Minimum = 0, Maximum = 100, Margin = new Padding(6, 0, 6, 0) };
             var brightnessLabel = new GlassLabel { Width = 36, Height = 24, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody };
             brightnessRow.Controls.Add(brightnessIcon);
@@ -1321,8 +1341,8 @@ namespace MotionDesk.Widgets
             var diskArea = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
             var ring = new DiskRingControl();
             var navRow = new Panel { Dock = DockStyle.Bottom, Height = 30, BackColor = Color.Transparent };
-            var prevBtn = new GlassLabel { Text = "◀", Dock = DockStyle.Left, Width = 36, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 12), Cursor = Cursors.Hand };
-            var nextBtn = new GlassLabel { Text = "▶", Dock = DockStyle.Right, Width = 36, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 12), Cursor = Cursors.Hand };
+            var prevBtn = new GlassLabel { Text = "◀", Dock = DockStyle.Left, Width = 36, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 12), Cursor = Cursors.Hand };
+            var nextBtn = new GlassLabel { Text = "▶", Dock = DockStyle.Right, Width = 36, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 12), Cursor = Cursors.Hand };
             var pageLabel = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody };
             navRow.Controls.Add(pageLabel);
             navRow.Controls.Add(prevBtn);
@@ -1387,7 +1407,7 @@ namespace MotionDesk.Widgets
             string SharedName() => WallpaperSettings.Load() is { } w && !string.IsNullOrWhiteSpace(w.WeatherCity) ? string.Format(LocalizationManager.T("WidgetText.WeatherTitleFormat"), w.WeatherCity) : LocalizationManager.T("WidgetText.WeatherDefaultTitle");
             var panel = CreateNativePanel(SharedName(), out var values);
             values.TextAlign = ContentAlignment.MiddleCenter;
-            values.Font = new Font("Segoe UI", 9.5f);
+            values.Font = WidgetFont("Segoe UI", 9.5f);
             values.Height = 68;
             values.Text = LocalizationManager.T("WidgetText.Loading");
 
@@ -1552,9 +1572,9 @@ namespace MotionDesk.Widgets
 
             var area = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
             var navRow = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
-            var prevBtn = new GlassLabel { Text = "◀", Dock = DockStyle.Left, Width = 30, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 10), Cursor = Cursors.Hand };
-            var nextBtn = new GlassLabel { Text = "▶", Dock = DockStyle.Right, Width = 30, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 10), Cursor = Cursors.Hand };
-            var monthLabel = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) };
+            var prevBtn = new GlassLabel { Text = "◀", Dock = DockStyle.Left, Width = 30, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 10), Cursor = Cursors.Hand };
+            var nextBtn = new GlassLabel { Text = "▶", Dock = DockStyle.Right, Width = 30, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 10), Cursor = Cursors.Hand };
+            var monthLabel = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 10.5f, FontStyle.Bold) };
             navRow.Controls.Add(monthLabel); navRow.Controls.Add(prevBtn); navRow.Controls.Add(nextBtn);
             var grid = new CalendarGridControl { Dock = DockStyle.Fill };
             area.Controls.Add(grid);
@@ -1590,12 +1610,12 @@ namespace MotionDesk.Widgets
 
             var area = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
             var statusLabel = new GlassLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody, Text = LocalizationManager.T("WidgetText.MediaNone") };
-            var titleLabel = new GlassLabel { Dock = DockStyle.Top, AutoEllipsis = true, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = UiTheme.TextPrimary };
+            var titleLabel = new GlassLabel { Dock = DockStyle.Top, AutoEllipsis = true, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Font = WidgetFont("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = UiTheme.TextPrimary };
             var artistLabel = new GlassLabel { Dock = DockStyle.Top, AutoEllipsis = true, Height = 20, TextAlign = ContentAlignment.MiddleCenter, Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary };
             var controlsRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent, Anchor = AnchorStyles.None };
-            var prevBtn = new GlassLabel { Text = "⏮", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 13), Cursor = Cursors.Hand };
-            var playPauseBtn = new GlassLabel { Text = "▶", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = new Font("Segoe UI", 13), Cursor = Cursors.Hand };
-            var nextBtn = new GlassLabel { Text = "⏭", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = new Font("Segoe UI", 13), Cursor = Cursors.Hand };
+            var prevBtn = new GlassLabel { Text = "⏮", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 13), Cursor = Cursors.Hand };
+            var playPauseBtn = new GlassLabel { Text = "▶", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 13), Cursor = Cursors.Hand };
+            var nextBtn = new GlassLabel { Text = "⏭", Width = 40, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextSecondary, Font = WidgetFont("Segoe UI", 13), Cursor = Cursors.Hand };
             controlsRow.Controls.Add(prevBtn); controlsRow.Controls.Add(playPauseBtn); controlsRow.Controls.Add(nextBtn);
             area.Controls.Add(statusLabel);
             area.Controls.Add(controlsRow);
@@ -1753,11 +1773,12 @@ namespace MotionDesk.Widgets
                     if (!accessGranted)
                     {
                         var access = await listener.RequestAccessAsync();
-                        if (IsDisposed) return;
+                        if (OwnerClosed) return;
                         accessGranted = access == WinRTNotificationsMgmt.UserNotificationListenerAccessStatus.Allowed;
                         if (!accessGranted)
                         {
-                            statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsAccessDenied");
+                            DisposeChildren(list);
+                        statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsAccessDenied");
                             statusLabel.Visible = true; list.Visible = false;
                             return;
                         }
@@ -1767,6 +1788,7 @@ namespace MotionDesk.Widgets
                     if (OwnerClosed || HidePrivate()) return;
                     if (notifications.Count == 0)
                     {
+                        DisposeChildren(list);
                         statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsEmpty");
                         statusLabel.Visible = true; list.Visible = false;
                         return;
@@ -1787,7 +1809,7 @@ namespace MotionDesk.Widgets
                         int rowWidth = Math.Max(200, list.ClientSize.Width - 4);
                         var row = new Panel { Width = rowWidth, Height = 54, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
                         UiTheme.ApplyRoundedRegion(row, 8);
-                        row.Controls.Add(new GlassLabel { Text = appName, Location = new Point(10, 6), AutoSize = true, Font = new Font(UiTheme.FontBody.FontFamily, 9f, FontStyle.Bold), ForeColor = UiTheme.TextPrimary });
+                        row.Controls.Add(new GlassLabel { Text = appName, Location = new Point(10, 6), AutoSize = true, Font = WidgetFont(UiTheme.FontBody.FontFamily.Name, 9f, FontStyle.Bold), ForeColor = UiTheme.TextPrimary });
                         row.Controls.Add(new GlassLabel { Text = text, Location = new Point(10, 24), Size = new Size(rowWidth - 48, 26), AutoEllipsis = true, Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary });
                         var dismissBtn = new GlassLabel { Text = "✕", Location = new Point(rowWidth - 30, 6), Size = new Size(22, 22), TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
                         uint nid = n.Id;
@@ -1798,9 +1820,9 @@ namespace MotionDesk.Widgets
                 }
                 catch (Exception)
                 {
-                    if (IsDisposed) return;
+                    if (OwnerClosed) return;
                     statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsUnsupported");
-                    statusLabel.Visible = true; list.Visible = false;
+                    statusLabel.Visible = true; list.Visible = false; DisposeChildren(list);
                 }
             }
 
@@ -1841,9 +1863,10 @@ namespace MotionDesk.Widgets
                 {
                     string selector = WinRTBluetooth.BluetoothDevice.GetDeviceSelector();
                     var devices = await WinRTDeviceEnum.DeviceInformation.FindAllAsync(selector);
-                    if (IsDisposed) return;
+                    if (OwnerClosed) return;
                     if (devices.Count == 0)
                     {
+                        DisposeChildren(list);
                         statusLabel.Text = LocalizationManager.T("WidgetText.BluetoothNoDevices");
                         statusLabel.Visible = true; list.Visible = false;
                         return;
@@ -1859,22 +1882,22 @@ namespace MotionDesk.Widgets
                             connected = bt?.ConnectionStatus == WinRTBluetooth.BluetoothConnectionStatus.Connected;
                         }
                         catch (Exception) { }
-                        if (IsDisposed) return;
+                        if (OwnerClosed) return;
 
                         int rowWidth = Math.Max(200, list.ClientSize.Width - 4);
                         var row = new Panel { Width = rowWidth, Height = 40, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
                         UiTheme.ApplyRoundedRegion(row, 8);
-                        row.Controls.Add(new GlassLabel { Text = connected ? "🔵" : "⚪", Location = new Point(10, 9), AutoSize = true, Font = new Font("Segoe UI", 10) });
+                        row.Controls.Add(new GlassLabel { Text = connected ? "🔵" : "⚪", Location = new Point(10, 9), AutoSize = true, Font = WidgetFont("Segoe UI", 10) });
                         row.Controls.Add(new GlassLabel { Text = d.Name, Location = new Point(36, 10), Size = new Size(rowWidth - 150, 20), AutoEllipsis = true, Font = UiTheme.FontBody, ForeColor = UiTheme.TextPrimary });
-                        row.Controls.Add(new GlassLabel { Text = connected ? LocalizationManager.T("WidgetText.BluetoothConnected") : LocalizationManager.T("WidgetText.BluetoothPaired"), Location = new Point(rowWidth - 106, 10), Size = new Size(100, 20), TextAlign = ContentAlignment.MiddleRight, Font = new Font(UiTheme.FontBody.FontFamily, 8f), ForeColor = connected ? UiTheme.AccentCyan : UiTheme.TextMuted, Anchor = AnchorStyles.Top | AnchorStyles.Right });
+                        row.Controls.Add(new GlassLabel { Text = connected ? LocalizationManager.T("WidgetText.BluetoothConnected") : LocalizationManager.T("WidgetText.BluetoothPaired"), Location = new Point(rowWidth - 106, 10), Size = new Size(100, 20), TextAlign = ContentAlignment.MiddleRight, Font = WidgetFont(UiTheme.FontBody.FontFamily.Name, 8f), ForeColor = connected ? UiTheme.AccentCyan : UiTheme.TextMuted, Anchor = AnchorStyles.Top | AnchorStyles.Right });
                         list.Controls.Add(row);
                     }
                 }
                 catch (Exception)
                 {
-                    if (IsDisposed) return;
+                    if (OwnerClosed) return;
                     statusLabel.Text = LocalizationManager.T("WidgetText.BluetoothUnsupported");
-                    statusLabel.Visible = true; list.Visible = false;
+                    statusLabel.Visible = true; list.Visible = false; DisposeChildren(list);
                 }
             }
 

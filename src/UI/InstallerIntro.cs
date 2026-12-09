@@ -19,7 +19,7 @@ internal sealed class InstallerIntro : Form
     internal InstallerIntro(string language)
     {
         _language = Languages.Contains(language) ? language.ToLowerInvariant() : "english";
-        Text = "OPSIS · GS App Labs";
+        Text = "OPSIS";
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
         int width = Math.Min(1280, Math.Min(area.Width - 48, (area.Height - 80) * 16 / 9));
@@ -32,10 +32,10 @@ internal sealed class InstallerIntro : Form
         try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         try
         {
-            using var image = Image.FromFile(Path.Combine(_folder, "poster-clean.png"));
+            using var image = Image.FromFile(Path.Combine(_folder, "spectrum-logo.png"));
             _poster = new Bitmap(image);
             BackgroundImage = _poster;
-            BackgroundImageLayout = ImageLayout.Zoom;
+            BackgroundImageLayout = ImageLayout.Center;
         }
         catch { }
         Controls.Add(_view);
