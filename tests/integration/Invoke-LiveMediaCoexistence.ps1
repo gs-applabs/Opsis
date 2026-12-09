@@ -54,12 +54,23 @@ try {
     Write-Host "Launching pinned Electron $($installed.version) via its package CLI"
     $stdout = Join-Path $results 'electron-stdout.log'
     $stderr = Join-Path $results 'electron-stderr.log'
-    $media = Start-Process -FilePath $node -WorkingDirectory $mediaDir -ArgumentList ('"' + $cli + '" . "' + $wave + '"') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    # Disposable runner only; a loopback debugging port allows the test to
+    # observe the real renderer and exercise its existing Play button.
+    $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,0)
+    $listener.Start()
+    try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+    $media = Start-Process -FilePath $node -WorkingDirectory $mediaDir -ArgumentList ('"' + $cli + '" --remote-debugging-address=127.0.0.1 --remote-debugging-port=' + $port + ' . "' + $wave + '"') -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     Start-Sleep -Milliseconds 750
     if ($media.HasExited) {
         if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr -Tail 30 | Write-Host }
         throw "Electron CLI exited before host startup: $($media.ExitCode)"
     }
+    # Distinguish a missing/blocked media renderer from a missing OS session.
+    # Do not publish a fake session or bypass the actual audio engine.
+    Get-Service Audiosrv,AudioEndpointBuilder -ErrorAction SilentlyContinue |
+        Select-Object Name,Status | ConvertTo-Json | Set-Content (Join-Path $results 'audio-services.json')
+    & $node (Join-Path $PSScriptRoot 'Observe-LiveMediaRenderer.cjs') $mediaDir $wave $port (Join-Path $results 'renderer-playback.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Real Media Suite renderer did not prove playback; inspect renderer-playback.json' }
     $hostProcess = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',('"' + $results + '"') -PassThru
     if (!$hostProcess.WaitForExit(150000)) { throw 'Live four-app host timed out' }
     if ($hostProcess.ExitCode -ne 0) {
