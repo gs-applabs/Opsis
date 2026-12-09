@@ -101,7 +101,8 @@ jobs:
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
           $targetBranch = if ($env:GITHUB_BASE_REF) { $env:GITHUB_BASE_REF } else { $env:GITHUB_REF_NAME }
-          $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750' -or $env:GITHUB_HEAD_REF -like 'codex/3750-*' -or $env:GITHUB_REF_NAME -like 'codex/3750-*') { '3.6.0.3750' } else { '3.0.0.3600' }
+          if ($targetBranch -like 'codex/3750-*' -or $env:GITHUB_HEAD_REF -like 'codex/3750-*' -or $env:GITHUB_REF_NAME -like 'codex/3750-*') { $targetBranch = 'develop/3.6.0.3750' }
+          $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750') { '3.6.0.3750' } else { '3.0.0.3600' }
           if ($targetBranch -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
