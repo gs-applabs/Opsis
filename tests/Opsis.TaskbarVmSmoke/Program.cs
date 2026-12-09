@@ -98,12 +98,21 @@ internal static class Program
             OpsisTaskbarDesigner.Save(profile);
             dock.UpdateSettings(s => s.Position = side);
             ReplacementTaskbar.RefreshSettings();
-            Application.DoEvents();
-            var reservations = DeskStripHostEngine.TaskbarReservations();
-            var visible = ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible).ToArray();
-            check(dock.IsEnabled && reservations.Count > 0 && visible.Length > 0 &&
-                visible.All(bar => reservations.All(reservation => !bar.Bounds.IntersectsWith(reservation))),
-                "real FLOAT " + side + " shares edge without overlap");
+            // The swept reservation may temporarily suppress FLOAT while the
+            // dock animates between edges. Wait on existing UI owner timers.
+            var settle = Stopwatch.StartNew();
+            bool separated = false;
+            while (settle.Elapsed < TimeSpan.FromSeconds(8))
+            {
+                Application.DoEvents();
+                var reservations = DeskStripHostEngine.TaskbarReservations();
+                var visible = ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible).ToArray();
+                separated = dock.IsEnabled && reservations.Count > 0 && visible.Length > 0 &&
+                    visible.All(bar => reservations.All(reservation => !bar.Bounds.IntersectsWith(reservation)));
+                if (separated) break;
+                Thread.Sleep(50);
+            }
+            check(separated, "real FLOAT " + side + " shares edge without overlap");
         }
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
