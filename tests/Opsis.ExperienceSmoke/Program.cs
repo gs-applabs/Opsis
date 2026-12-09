@@ -402,6 +402,44 @@ void Check(bool condition, string description)
 }
 try
 {
+    Check(!DependencyManagerService.IsInstalledWebViewVersion(null) &&
+        !DependencyManagerService.IsInstalledWebViewVersion("") &&
+        !DependencyManagerService.IsInstalledWebViewVersion("0.0.0.0") &&
+        !DependencyManagerService.IsInstalledWebViewVersion("invalid") &&
+        DependencyManagerService.IsInstalledWebViewVersion("131.0.2903.51"),
+        "3600 stale WebView2 registry key cannot report an installed runtime");
+    string malformedHistory = Path.Combine(folder, "command-history.json");
+    File.WriteAllText(malformedHistory, """[null,{"Id":null},{"Id":" "},{"Id":"DeskStrip","UsedUtc":"2026-01-01T00:00:00Z"}]""");
+    Check(CommandHistoryStore.RecentIds().SequenceEqual(new[] { "DeskStrip" }),
+        "3600 corrupt history entries cannot prevent command palette opening");
+    File.Delete(malformedHistory);
+    string auditZipRoot = Path.Combine(folder, "archive-regression");
+    Directory.CreateDirectory(auditZipRoot);
+    string MakeAuditZip(string name, params string[] entries)
+    {
+        string path = Path.Combine(auditZipRoot, name + ".zip");
+        using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var entry in entries)
+        {
+            using var output = new StreamWriter(archive.CreateEntry(entry).Open());
+            output.Write("video fixture");
+        }
+        return path;
+    }
+    string validPlaylist = MakeAuditZip("valid", "nested/video.mp4");
+    var importedPlaylist = ArchivePlaylistService.ExtractVideos(validPlaylist);
+    Check(importedPlaylist.Count == 1 && File.Exists(importedPlaylist[0]) &&
+        ArchivePlaylistService.ExtractVideos(validPlaylist).SequenceEqual(importedPlaylist),
+        "3600 complete playlist is published once and reused");
+    foreach (var invalidPlaylist in new[]
+    {
+        MakeAuditZip("duplicate", "video.mp4", "VIDEO.mp4"),
+        MakeAuditZip("traversal", "../outside.mp4"),
+        MakeAuditZip("alias", "folder./video.mp4")
+    })
+        Check(ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0 &&
+            ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0,
+            "3600 failed playlist never publishes a partial cache: " + Path.GetFileName(invalidPlaylist));
     var originalLanguage = AppSettings.Load().Language;
     try
     {

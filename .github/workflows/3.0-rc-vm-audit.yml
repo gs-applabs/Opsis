@@ -1,7 +1,7 @@
 name: Opsis 3.0 RC exhaustive Windows VM audit
 on:
   push:
-    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, fix/3.0.0.3200-post-rc2-audit, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
+    branches: [test/3.0.0.3200-rc-vm-audit, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, fix/3.0.0.3200-post-rc2-audit, fix/3600-installer-transaction-policy, integration/opsis-3600-unified-candidate, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, fix/3600-about-updates-20261209]
   pull_request:
     branches: [feat/p2-win11-square-start-presets, test/3.0.0.3200-rc-vm-audit, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
       - name: Preserve original 2.8 settings and enforce release blockers
         run: |
-          if ($env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate' -or $env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','fix/3.0.0.3200-post-rc2-audit','test/3.0.0.3600-ecosystem-r2','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate' -or $env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','fix/3.0.0.3200-post-rc2-audit','test/3.0.0.3600-ecosystem-r2','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','fix/3600-about-updates-20261209')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build actual 3.0.0.3600 candidate (command line version override only)
