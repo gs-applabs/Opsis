@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "3.0.0.3600",
+  "version": "3.0.0.3620",
   "preparedAgainst": "4d2d52472c49ca11a20524b4244e5daaf4c23f48",
   "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance.",
   "cases": [

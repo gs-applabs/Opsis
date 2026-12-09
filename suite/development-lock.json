@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "hostVersion": "3.0.0.3600",
+  "hostVersion": "3.0.0.3620",
   "hostCommit": "f8b8bc2e74ae5259574a6ecef57dd43b9c125f12",
   "channel": "development-only",
   "providers": [

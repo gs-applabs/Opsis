@@ -1,4 +1,4 @@
-name: OPSIS 3600 R2 full published family ecosystem
+name: OPSIS 3620 full family ecosystem
 on:
   push:
     branches: ['test/3.0.0.3600-ecosystem-r2', 'fix/3600-about-updates-20261209']
@@ -41,7 +41,7 @@ jobs:
           run-id: 48286097318
           name: Chronikologio-plugin-ABI-verified-candidate
           path: calendar-repair
-      - name: Build exact 3600 host and verify released Crawler installer
+      - name: Build exact 3620 host and verify released Crawler installer
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
           Push-Location host
@@ -52,7 +52,7 @@ jobs:
           Pop-Location
           dotnet publish host/Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
           if($LASTEXITCODE -ne 0){throw 'Host build failed'}
-          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Wrong actual host version'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3620'){throw 'Wrong actual host version'}
           $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
           if(Test-Path $root){throw 'Unexpected existing host on disposable runner'}
           Copy-Item publish $root -Recurse
@@ -66,7 +66,7 @@ jobs:
       - name: Actual integrated Crawler install, Add-on install, ABI and host runtime coexistence
         run: |
           $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
-          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'opsis3600-isolated'
+          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'opsis3620-isolated'
           $env:OPSIS_E2E='1'
           $plugins=Join-Path $env:OPSIS_APPDATA 'plugins'
           $e=(Resolve-Path evidence).Path
@@ -166,10 +166,10 @@ jobs:
           '@ | Set-Content probe/Program.cs
           dotnet run --project probe/Probe.csproj -c Release -- $root
           if($LASTEXITCODE -ne 0){throw 'Actual catalog probe failed'}
-          [pscustomobject]@{host='3.0.0.3600';sha=(git -C host rev-parse HEAD);crawler='0.31.0 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio=$(if($env:CALENDAR_SOURCE -eq 'published'){'1.2.1 actual published ZIP'}else{'exact verified repair candidate 28178d68 / run 48286097318, NOT released'});calendarSource=$env:CALENDAR_SOURCE;publishedFamily=($env:CALENDAR_SOURCE -eq 'published');mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{host='3.0.0.3620';sha=(git -C host rev-parse HEAD);crawler='0.31.0 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio=$(if($env:CALENDAR_SOURCE -eq 'published'){'1.2.1 actual published ZIP'}else{'exact verified repair candidate 28178d68 / run 48286097318, NOT released'});calendarSource=$env:CALENDAR_SOURCE;publishedFamily=($env:CALENDAR_SOURCE -eq 'published');mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: opsis3600-ecosystem-evidence-${{ matrix.calendar-source }}
+          name: opsis3620-ecosystem-evidence-${{ matrix.calendar-source }}
           path: evidence/
           retention-days: 90

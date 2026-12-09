@@ -48,9 +48,9 @@ test('host compatibility diagnostic reports both plugin IDs and registered feeds
   assert.match(d,/PluginFeeds\.All\(\)/);
 });
 
-test('version metadata uses the single 3.0.0.3600 release identity', () => {
+test('version metadata uses the single 3.0.0.3620 release identity', () => {
   assert.match(source('Opsis.csproj'), /<Import Project="Version\.props"/);
-  assert.match(source('Version.props'), /<OpsisAppVersion>3\.0\.0\.3600<\/OpsisAppVersion>/);
+  assert.match(source('Version.props'), /<OpsisAppVersion>3\.0\.0\.3620<\/OpsisAppVersion>/);
   assert.match(source('Version.props'), /<InformationalVersion>\$\(OpsisAppVersion\)<\/InformationalVersion>/);
   assert.doesNotMatch(source('Version.props'), /source-preview/);
   assert.match(source('installer.iss'), /GetFileVersion\(PublishDir/);

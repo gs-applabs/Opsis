@@ -1,4 +1,4 @@
-# Release gate for Opsis 3.0.0.3600. Runs only on an isolated, disposable Windows GitHub runner.
+# Release gate for Opsis 3.0.0.3620. Runs only on an isolated, disposable Windows GitHub runner.
 # The .NET plugins are loaded inside the real Opsis.exe (not only compile-checked).
 # The Electron Media Suite is an independent application, not an IOpsisNewsCrawlerPlugin.
 name: Opsis RC plugin compatibility
@@ -98,7 +98,7 @@ jobs:
           if ($env:GITHUB_REF_NAME -eq 'qa/u91-wallpaper-addon-inventory') { $version += '-p:OpsisAppVersion=3.0.0.3600' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
-          if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Incorrect host build' }
+          if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3620') { throw 'Incorrect host build' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
           dotnet test _compat/crawler/tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-plugin" --logger "trx;LogFileName=crawler-plugin.trx"

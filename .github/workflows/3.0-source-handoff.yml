@@ -1,7 +1,7 @@
 name: Opsis RC source-only Claude handoff
 on:
   push:
-    branches: [feat/p0-p1-unified-capability-switcher, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2]
+    branches: [feat/p0-p1-unified-capability-switcher, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, fix/3600-about-updates-20261209]
   pull_request:
     branches: [test/3.0.0.3200-rc-vm-audit]
   workflow_dispatch:
@@ -21,12 +21,12 @@ jobs:
           python-version: '3.12'
       - name: Verify baseline and source-only archive
         run: |
-          if [ "${GITHUB_REF_NAME}" = "release/3.0.0.3200-rc2-r2" ] || [ "${GITHUB_REF_NAME}" = "test/3.0.0.3600-ecosystem-r2" ]; then export OPSIS_RC_VALIDATION=RC3600; fi
+          if [ "${GITHUB_REF_NAME}" = "release/3.0.0.3200-rc2-r2" ] || [ "${GITHUB_REF_NAME}" = "test/3.0.0.3600-ecosystem-r2" ] || [ "${GITHUB_REF_NAME}" = "fix/3600-about-updates-20261209" ]; then export OPSIS_RC_VALIDATION=RC3620; fi
           python tests/integration/check_baseline_and_release.py
-          python tools/build_source_handoff.py --output out/Opsis-3.0.0.3600-RC-source-no-wallpaper-media.zip
+          python tools/build_source_handoff.py --output out/Opsis-3.0.0.3620-RC-source-no-wallpaper-media.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Opsis-3.0.0.3600-RC-source-no-wallpaper-media
+          name: Opsis-3.0.0.3620-RC-source-no-wallpaper-media
           path: out/*.zip*
           if-no-files-found: error
           retention-days: 30
@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out/full/references
-          git archive --format=zip -o out/full/Opsis-3.0.0.3600-RC-full-source.zip HEAD
+          git archive --format=zip -o out/full/Opsis-3.0.0.3620-RC-full-source.zip HEAD
           git rev-parse HEAD > out/full/RC-COMMIT.txt
           for spec in 'r19:3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e' 'athens-signature:c55e405ce30b2dbed6a0f51ead42ef0f04f2813c' 'crawler:9fa970b8a2f046fa6b8dcddc6acfa7ca62bd4f69'; do
             name="${spec%%:*}"
@@ -57,7 +57,7 @@ jobs:
           python -c "import pathlib,zipfile; assert all(zipfile.ZipFile(p).testzip() is None for p in pathlib.Path('out/full').rglob('*.zip'))"
       - uses: actions/upload-artifact@v4
         with:
-          name: Opsis-3.0.0.3600-RC-full-source-and-branch-references
+          name: Opsis-3.0.0.3620-RC-full-source-and-branch-references
           path: out/full/
           if-no-files-found: error
           retention-days: 30

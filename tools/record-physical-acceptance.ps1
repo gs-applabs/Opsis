@@ -83,7 +83,7 @@ foreach ($key in $checks.Keys) {
         $answer = (Read-Host ($checks[$key] + ' [P=observed pass, F=observed fail, S=skip]')).Trim().ToUpperInvariant()
         if (-not $answer) { $answer = 'S' }
     } while ($answer -notin @('P','F','S'))
-    if ($answer -eq 'P' -and ($null -eq $identity -or $identity.fileVersion -ne '3.0.0.3600')) { Write-Host 'No matching 3.0.0.3600 binary identity; recorded SKIP.'; $answer = 'S' }
+    if ($answer -eq 'P' -and ($null -eq $identity -or $identity.fileVersion -ne '3.0.0.3620')) { Write-Host 'No matching 3.0.0.3620 binary identity; recorded SKIP.'; $answer = 'S' }
     $note = ''
     if ($key -like 'G06-*' -and $answer -ne 'S') { $note = (Read-Host 'Brief observation (no private details; specify registration success or fallback for G06-04)').Trim() }
     $observations[$key] = @{ result = @{ P='PASS'; F='FAIL'; S='NOT_TESTED' }[$answer]; evidence = 'operator observation'; note = $note }

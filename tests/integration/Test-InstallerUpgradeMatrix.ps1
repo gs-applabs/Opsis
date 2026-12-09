@@ -17,7 +17,11 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) { throw 'Restricted to a disposable CI runner' }
 if ($env:OPSIS_APPDATA) { throw 'The upgrade matrix needs the normal user profile of the runner' }
 
-$version = '3.0.0.3600'
+$version = '3.0.0.3620'
+if ([version]$PreviousVersion -ge [version]$version) { throw 'Expected an older baseline version' }
+$vi = (Get-Item -LiteralPath $CandidateSetup).VersionInfo
+$fixed = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
+if ($fixed -ne $version -or (Get-Item (Join-Path $PublishDirectory 'Opsis.exe')).VersionInfo.FileVersion -ne $version) { throw 'Candidate version mismatch' }
 $introSha = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3'
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -123,7 +127,7 @@ try {
         PerfFeatureTier = @{ Wallpaper = 'Low' }; ContainerMonitorLayouts = @{ 'vm-monitor' = 'vm-layout' }
         QuickHideExtraKept = @('VM kept icon'); WidgetsThemeMode = 'Windows'; WidgetDefaultWidth = 333; AutoTileGap = 11
         RestoreLastSession = $false; UpdateCheckEnabled = $false; DesktopMenuEnabled = $false; UseNativeContainers = $true
-    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $seed -Encoding utf8NoBOM
+    } | ConvertTo-Json -Depth 6 | ForEach-Object { [IO.File]::WriteAllText($seed, $_, (New-Object Text.UTF8Encoding($false))) }
     Copy-Item -LiteralPath $seed -Destination (Join-Path $roaming 'settings.json') -Force
     '{"vmFixture":"containers layout, setup must not rewrite it"}' | Set-Content -LiteralPath (Join-Path $roaming 'containers-native.json')
     'personal roaming note' | Set-Content -LiteralPath (Join-Path $roaming 'vm-user-note.txt')

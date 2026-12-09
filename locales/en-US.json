@@ -1026,5 +1026,6 @@
 
   "VersionNotes.2.8.0.2500": "2.8.0.2500 development preview: plugin integration, Greeklish search, opt-in local diagnostics and accessible accent contrast. Not a final release; outstanding enhancements and verification remain.",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: the start screen now links every Windows-look page (Personalization, Automation, Performance, Profiles, Sound) and shows the notes of the running version; About shows the notes of the running version; texts refreshed in all 14 languages; the old 2.6.0 labels were removed.",
+  "VersionNotes.3.0.0.3620": "~ Restored About update actions with progress, cancellation and release notes.\n~ Improved automatic notifications, dependency detection and safe plugin updates.\n~ Fixed command history, concurrent WMV conversion and archive extraction.\n~ Safely exclude legacy Appearance and clarify installed plugin status.",
   "VersionNotes.3.0.0.3600": "3.0.0.3600 development candidate: unified navigation and appearance options, DeskContainers with smart layouts and file rules, feature search, wallpaper gallery and safety/stability work. Final acceptance and publication are pending."
 }

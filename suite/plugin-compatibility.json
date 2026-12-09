@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseTarget": "3.0.0.3600",
+  "releaseTarget": "3.0.0.3620",
   "sharedUi": {
     "name": "Opsis.UI",
     "assemblyVersion": "0.1.0.0",

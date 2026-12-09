@@ -48,7 +48,7 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var old = OpsisRecoveryHub.ReadKnownUpgradePayload("2.4.6.1", args[3]);
     var target = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(ReadBound(args[4], args[5]), jsonOptions)
         ?? throw new InvalidDataException("Missing target inventory.");
-    if (target.Schema != 1 || target.Release != "v3.0.0.3600-clean" || target.Files == null ||
+    if (target.Schema != 1 || target.Release != "v3.0.0.3620-clean" || target.Files == null ||
         target.Files.Length is < 1 or > 30000 || target.Files.Sum(x => x.Bytes) != target.TotalBytes)
         throw new InvalidDataException("Invalid target inventory identity.");
     OpsisRecoveryHub.UpgradeImageEvidence[] ReadMetadata(string path, string hash, string version, string directory)
@@ -80,12 +80,12 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var oldMetadataDir = Path.Combine(transaction, "previous-inno-metadata");
     var newMetadataDir = Path.Combine(transaction, "replacement-inno-metadata");
     var oldMetadata = ReadMetadata(args[6], args[7], "2.4.6.1", oldMetadataDir);
-    var newMetadata = ReadMetadata(args[8], args[9], "3.0.0.3600", newMetadataDir);
+    var newMetadata = ReadMetadata(args[8], args[9], "3.0.0.3620", newMetadataDir);
     var state = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"))
         ?? throw new InvalidDataException("Missing rollback journal.");
     using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
     string sid = identity.User?.Value ?? throw new InvalidDataException("Missing original identity.");
-    if (state.UserSid != sid || state.InstalledVersion != "2.4.6.1" || state.TargetVersion != "3.0.0.3600" ||
+    if (state.UserSid != sid || state.InstalledVersion != "2.4.6.1" || state.TargetVersion != "3.0.0.3620" ||
         state.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.RegistrationSha256 == null ||
         !string.Equals(state.InstallDirectory, root, StringComparison.OrdinalIgnoreCase) ||
         OpsisRecoveryHub.InspectUpgradeProcesses(root).Length != 0)
@@ -102,7 +102,7 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var replacementRegistry = OpsisRecoveryHub.CaptureUpgradeRegistry(hive, sid, scope);
     using (var registration = hive.OpenSubKey(registrationKey) ?? throw new InvalidDataException("Missing replacement registration."))
     {
-        if ((string?)registration.GetValue("DisplayVersion") != "3.0.0.3600")
+        if ((string?)registration.GetValue("DisplayVersion") != "3.0.0.3620")
             throw new InvalidDataException("Wrong replacement registration version.");
         var extra = registration.GetValueNames().Except(scope.Select(v => v.Name), StringComparer.OrdinalIgnoreCase).ToArray();
         Console.WriteLine("Replacement-only registration values (not removed in this scoped test): " + extra.Length);
@@ -149,7 +149,7 @@ if (args.Length == 6 && args[0] == "--legacy-vm-stage-residuals")
     var manifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(data,
         new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
         ?? throw new InvalidDataException("Missing target inventory.");
-    if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3600-clean" || manifest.Files == null)
+    if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3620-clean" || manifest.Files == null)
         throw new InvalidDataException("Wrong target inventory identity.");
     // A corrupted previous-payload backup must block residual moves even
     // when the live target and registration are otherwise valid.
@@ -4397,7 +4397,7 @@ try
     var journalDir = Path.Combine(upgradeFixture, "journal");
     var journalInstall = Path.Combine(upgradeFixture, "installed");
     var phase0 = new OpsisRecoveryHub.UpgradeJournalStep(0, OpsisRecoveryHub.UpgradePhase.Prepared,
-        "fixture-sid", "2.4.6.1", "3.0.0.3600", journalInstall, null, null, null);
+        "fixture-sid", "2.4.6.1", "3.0.0.3620", journalInstall, null, null, null);
     OpsisRecoveryHub.AppendUpgradeJournal(journalDir, phase0);
     File.WriteAllText(Path.Combine(journalDir, "interrupted.pending"), JsonSerializer.Serialize(
         phase0 with { Sequence = 1, Phase = OpsisRecoveryHub.UpgradePhase.Quiesced }));

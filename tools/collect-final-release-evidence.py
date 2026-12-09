@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import zipfile
 
 EXPECTED = (
-    "Opsis 3.0.0.3600 pre-release full integration validation",
+    "Opsis 3.0.0.3620 pre-release full integration validation",
     "Opsis 3.0 RC exhaustive Windows VM audit",
     "Opsis 3.0 RC installer Windows VM E2E",
     "3600 native Containers recovery gate",
@@ -23,8 +23,8 @@ EXPECTED = (
 )
 INSTALLER = EXPECTED[2]
 OS = ("windows-2022", "windows-2025")
-EXE = "OpsisSetup-3.0.0.3600.exe"
-UPGRADE = ("upgradeFrom2802511", "upgradeFrom3003200", "failedUpgradeRollback")
+EXE = "OpsisSetup-3.0.0.3620.exe"
+UPGRADE = ("upgradeFrom2802511", "upgradeFrom3003200", "upgradeFrom3003600", "failedUpgradeRollback")
 MAX_ARCHIVE = 250 * 1024 * 1024
 MAX_EXE = 150 * 1024 * 1024
 
@@ -52,8 +52,8 @@ def validate_installer(archive, source, runner):
                     and "\\" not in p.filename, "Invalid archive member path")
         row = json.loads(z.read(names["rc-installer-build.json"]).decode("utf-8-sig"))
         require(row.get("commit") == source and row.get("sourceHead") == source, "Manifest source differs")
-        require(row.get("runner") == runner and row.get("version") == "3.0.0.3600"
-                and row.get("channel") == "RC3600", "Manifest identity differs")
+        require(row.get("runner") == runner and row.get("version") == "3.0.0.3620"
+                and row.get("channel") == "RC3620", "Manifest identity differs")
         require(all(row.get(k) == "pass" for k in ("install", "reinstall", "uninstall")), "Incomplete installer tests")
         require(row.get("file") == EXE and row.get("bytes") == names[EXE].file_size, "Manifest length differs")
         require(all(row.get(k) == "pass" for k in UPGRADE), "Incomplete upgrade/rollback tests")
@@ -98,7 +98,7 @@ def collect():
     ledger = road.get("u149", road["u142"])
     holds = ledger["releaseBlockers"]
     require(isinstance(holds, list) and holds, "Explicit release blocker list missing")
-    report = {"schema": 1, "source": source, "repository": repo, "version": "3.0.0.3600",
+    report = {"schema": 1, "source": source, "repository": repo, "version": "3.0.0.3620",
               "status": "INCOMPLETE", "releaseAuthorized": False, "finalCertification": False,
               "blockers": holds, "expectedWorkflows": list(EXPECTED), "workflows": {},
               "installerArtifacts": [], "errors": []}
@@ -127,7 +127,7 @@ def collect():
         if install.get("conclusion") == "success":
             artifacts = api(f"repos/{repo}/actions/runs/{install['id']}/artifacts?per_page=100")["artifacts"]
             for runner in OS:
-                name = "Opsis-3.0.0.3600-RC3600-Installer-" + runner
+                name = "Opsis-3.0.0.3620-RC3620-Installer-" + runner
                 try:
                     matches = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
                     require(len(matches) == 1, "Expected one unexpired RC installer artifact")
@@ -182,8 +182,8 @@ def self_test():
         p = Path(td) / "fixture.zip"
         payload = b"synthetic test only"
         digest = hashlib.sha256(payload).hexdigest()
-        row = {"commit": source, "sourceHead": source, "runner": OS[0], "version": "3.0.0.3600",
-               "channel": "RC3600", "install": "pass", "reinstall": "pass", "uninstall": "pass",
+        row = {"commit": source, "sourceHead": source, "runner": OS[0], "version": "3.0.0.3620",
+               "channel": "RC3620", "install": "pass", "reinstall": "pass", "uninstall": "pass",
                "file": EXE, "bytes": len(payload), "sha256": digest, **{k: "pass" for k in UPGRADE}}
         def write():
             with zipfile.ZipFile(p, "w") as z:

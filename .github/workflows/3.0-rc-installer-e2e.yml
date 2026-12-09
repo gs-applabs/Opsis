@@ -10,7 +10,7 @@ permissions:
 jobs:
   rc-installer:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 115
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -25,18 +25,18 @@ jobs:
           dotnet-version: 11.0.x
       - name: Enforce baseline and publish 3.0 RC binaries
         run: |
-          if ($env:GITHUB_REF_NAME -in @('fix/3600-about-updates-20261209','release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','feat/3600-claude-open-items')) { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-about-updates-20261209','release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','test/3600-container-recovery-gate','fix/3600-installer-transaction-policy','integration/opsis-3600-unified-candidate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','feat/3600-claude-open-items')) { $env:OPSIS_RC_VALIDATION = 'RC3620' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $actual = (git rev-parse HEAD).Trim()
           if ($env:GITHUB_REF_NAME -in @('fix/3600-about-updates-20261209','test/3600-container-recovery-gate','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade','feat/3600-claude-open-items') -and $actual -ne $env:GITHUB_SHA) { throw 'Incorrect cumulative candidate SHA' }
           dotnet restore Opsis.csproj --disable-parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3600 -p:UseSharedCompilation=false -nodeReuse:false
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:OpsisAppVersion=3.0.0.3620 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (Get-ChildItem publish -Recurse -File -Filter 'OpsisContainers.*') { throw 'Legacy Containers runtime in installer input' }
           $ver = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
-          if ($ver -ne '3.0.0.3600') { throw "Incorrect RC version $ver" }
+          if ($ver -ne '3.0.0.3620') { throw "Incorrect RC version $ver" }
       - name: Build the native Explorer extension into the publish folder, as installer/build.ps1 does
         run: |
           # The shipped setup must contain OpsisExplorer.dll, otherwise an upgrade
@@ -67,8 +67,8 @@ jobs:
         run: |
           & $env:ISCC_EXE installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3600.exe')
-          if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3600 RC installer' }
+          $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3620.exe')
+          if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3620 RC installer' }
           "OPSIS_RC_INSTALLER=$($installer[0].FullName)" >> $env:GITHUB_ENV
           Get-FileHash $installer[0].FullName -Algorithm SHA256 |
             Format-List | Out-File Output/rc-installer-sha256.txt
@@ -81,7 +81,7 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "$pass failed: $($p.ExitCode)" }
             $exe = Join-Path $target 'Opsis.exe'
             if (!(Test-Path $exe)) { throw "Installed exe missing after $pass" }
-            if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Version regression' }
+            if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.0.0.3620') { throw 'Version regression' }
             $scr = Join-Path $target 'Opsis.scr'
             if (!(Test-Path -LiteralPath $scr -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $scr -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash) {
@@ -122,7 +122,7 @@ jobs:
               if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $f.version) { throw 'Registration changed on refusal' }
             }
           } finally {
-            Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3600'
+            Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '3.0.0.3620'
           }
           # Real current-user uninstall selection recovery on the disposable VM.
           $desktopKey = 'HKCU:\Control Panel\Desktop'
@@ -167,7 +167,10 @@ jobs:
           $published = Join-Path $env:RUNNER_TEMP 'OPSIS-v2.8.0.2511.exe'
           Invoke-WebRequest -Uri 'https://github.com/gs-applabs/Opsis/releases/download/v2.8.0.2511/OpsisSetup.exe' -OutFile $published
           if ((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne 'ea3bc042d0edc98c530fc0c3c9312c49fa612face406a5b920829f7be398837b') { throw 'Release digest mismatch: v2.8.0.2511' }
-          foreach ($baseline in @(@{version='2.8.0.2511'; setup=$published}, @{version='3.0.0.3200'; setup=$env:OPSIS_PRIOR30_INSTALLER})) {
+          $published3600 = Join-Path $env:RUNNER_TEMP 'OPSIS-v3.0.0.3600.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/gs-applabs/Opsis/releases/download/v3.0.0.3600/OpsisSetup.exe' -OutFile $published3600 -TimeoutSec 300
+          if ((Get-FileHash -LiteralPath $published3600 -Algorithm SHA256).Hash -ne '6197a6262146c46f4c9e1d3b4ff3d8299ee602adfd1542d9f8757eaf2c614544') { throw 'Release digest mismatch: v3.0.0.3600' }
+          foreach ($baseline in @(@{version='2.8.0.2511'; setup=$published}, @{version='3.0.0.3200'; setup=$env:OPSIS_PRIOR30_INSTALLER}, @{version='3.0.0.3600'; setup=$published3600})) {
             & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $env:OPSIS_RC_INSTALLER -PublishDirectory publish -PreviousSetup $baseline.setup -PreviousVersion $baseline.version -EvidenceDirectory Output/upgrade-evidence
           }
       - name: Actual release upgrade and protected legacy branch acceptance
@@ -290,7 +293,7 @@ jobs:
           if (Test-Path -LiteralPath $cleanTarget) { throw 'Target inventory root must be fresh' }
           Invoke-Setup $env:OPSIS_RC_INSTALLER $cleanTarget '00-clean-target-inventory' $true
           Assert-Registration $cleanTarget
-          Write-ReleasePayloadEvidence $cleanTarget $env:OPSIS_RC_INSTALLER 'v3.0.0.3600-clean'
+          Write-ReleasePayloadEvidence $cleanTarget $env:OPSIS_RC_INSTALLER 'v3.0.0.3620-clean'
           Remove-TestInstall $cleanTarget
           $old = Get-VerifiedSetup 'v2.8.0.2510' 'e380a7aac4159646bb5eaa61772c57701c514e3ab6b319b71ffec5ff0cacc3a9'
           Invoke-Setup $old $base '01-real-2.8-install' $true
@@ -313,7 +316,7 @@ jobs:
           $keepHash = (Get-FileHash -LiteralPath $keep).Hash
           Invoke-Setup $env:OPSIS_RC_INSTALLER $base '03-real-2.8-to-3.0-upgrade' $true
           Assert-Registration $base
-          if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Upgrade version mismatch' }
+          if ((Get-Item (Join-Path $base 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3620') { throw 'Upgrade version mismatch' }
           if ((Get-FileHash -LiteralPath $keep).Hash -ne $keepHash) { throw 'Unowned file altered by upgrade' }
           if (Get-ChildItem -LiteralPath $base -Recurse -File -Filter 'OpsisContainers.*') { throw 'Obsolete engine in upgraded native installation' }
           Remove-TestInstall $base
@@ -346,7 +349,7 @@ jobs:
           # It is never uploaded as a release artifact.
           & $env:ISCC_EXE /DLegacyVmCandidate=1 installer.iss
           if ($LASTEXITCODE -ne 0) { throw 'VM-only candidate compilation failed' }
-          $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3600.exe').Path
+          $vmSetup = (Resolve-Path 'Output/legacy-vm-only/OpsisLegacyVmOnly-3.0.0.3620.exe').Path
           $transaction = Join-Path $env:RUNNER_TEMP 'Opsis-actual-install-phase'
           dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage $legacy $oldLegacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $transaction
           if ($LASTEXITCODE -ne 0) { throw 'Actual-install phase retirement staging failed' }
@@ -359,8 +362,8 @@ jobs:
           $replacementMetadataPath = Join-Path $evidence 'replacement-inno-metadata.json'
           $replacementMetadataHash = (Get-FileHash -LiteralPath $replacementMetadataPath -Algorithm SHA256).Hash
           Assert-Registration $legacy
-          if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3600' -or
-              (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Actual native upgrade version mismatch' }
+          if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '3.0.0.3620' -or
+              (Get-Item (Join-Path $legacy 'Opsis.exe')).VersionInfo.FileVersion -ne '3.0.0.3620') { throw 'Actual native upgrade version mismatch' }
           if (Get-ChildItem -LiteralPath $legacy -Recurse -File -Filter 'OpsisContainers.*') { throw 'Old engine remains in active install' }
           if (!(Test-Path -LiteralPath $fixture.archive) -or
               (Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha -or
@@ -377,7 +380,7 @@ jobs:
           if ((Get-FileHash -LiteralPath $fixture.source -Algorithm SHA256).Hash -ne $fixture.sourceSha) { throw 'Original legacy layout changed' }
           # Compare actual upgraded files against the separately clean-installed
           # target inventory, not against a scan used to authorize itself.
-          $cleanManifest = Get-Content -LiteralPath (Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json') -Raw | ConvertFrom-Json
+          $cleanManifest = Get-Content -LiteralPath (Join-Path $evidence 'v3.0.0.3620-clean-payload-evidence.json') -Raw | ConvertFrom-Json
           $oldManifest = Get-Content -LiteralPath (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') -Raw | ConvertFrom-Json
           $targetNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
           foreach ($item in $cleanManifest.files) {
@@ -409,7 +412,7 @@ jobs:
             if (!$item.unchangedOldBytes) { throw "Unrecognized residual bytes: $($item.relativePath)" }
             Write-Host "VERIFIED OLD-ONLY RESIDUAL: $($item.relativePath)"
           }
-          $cleanPath = Join-Path $evidence 'v3.0.0.3600-clean-payload-evidence.json'
+          $cleanPath = Join-Path $evidence 'v3.0.0.3620-clean-payload-evidence.json'
           $cleanHash = (Get-FileHash -LiteralPath $cleanPath -Algorithm SHA256).Hash
           $residualStage = Join-Path $transaction 'residual-retirement'
           dotnet run --no-build --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --legacy-vm-stage-residuals $legacy (Join-Path $evidence 'v2.4.6.1-payload-evidence.json') $cleanPath $residualStage $cleanHash
@@ -445,7 +448,7 @@ jobs:
           # Retain recovery bytes and unfinished intent. Original-user data,
           # extra registration values, shortcuts and production elevation are not certified.
           Copy-Item -LiteralPath (Join-Path $transaction 'journal') -Destination (Join-Path $evidence 'actual-install-phase-journal') -Recurse
-          [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3600'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'actual resource rollback verified; full user-data and installer state not finalized'; candidate = 'VM only, never distributed' } |
+          [pscustomobject]@{ upgrade = 'pass'; installedVersion = '3.0.0.3620'; legacyEngine = 'absent from active installation'; nativeMigration = 'pass'; originalSource = 'preserved'; rollback = 'actual resource rollback verified; full user-data and installer state not finalized'; candidate = 'VM only, never distributed' } |
             ConvertTo-Json | Set-Content (Join-Path $evidence 'actual-install-phase.json')
           Remove-Item -LiteralPath $vmSetup -Force
           # The old installer is intentionally left intact on the disposable VM.
@@ -455,20 +458,20 @@ jobs:
           $exe = Get-Item $env:OPSIS_RC_INSTALLER
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii ($exe.FullName + '.sha256')
-          foreach ($baseline in @('2.8.0.2511','3.0.0.3200')) {
+          foreach ($baseline in @('2.8.0.2511','3.0.0.3200','3.0.0.3600')) {
             $m = Get-Content -LiteralPath "Output/upgrade-evidence/matrix-$baseline.json" -Raw | ConvertFrom-Json
             if ($m.passed -ne $true -or $m.rollback -ne 'pass' -or $m.upgrade -ne 'pass' -or $m.settings -ne 'pass' -or $m.candidateSetupSha256 -ne $hash) { throw "Upgrade matrix evidence incomplete: $baseline" }
           }
-          [pscustomobject]@{ upgradeFrom2802511='pass'; upgradeFrom3003200='pass'; failedUpgradeRollback='pass'; version='3.0.0.3600'; channel='RC3600'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
+          [pscustomobject]@{ upgradeFrom2802511='pass'; upgradeFrom3003200='pass'; upgradeFrom3003600='pass'; failedUpgradeRollback='pass'; version='3.0.0.3620'; channel='RC3620'; commit=(git rev-parse HEAD); sourceHead='${{ github.event.pull_request.head.sha || github.sha }}'; runner='${{ matrix.os }}'; install='pass'; reinstall='pass'; uninstall='pass'; sha256=$hash; file=$exe.Name; bytes=$exe.Length } |
             ConvertTo-Json | Set-Content Output/rc-installer-build.json
       - name: Upload tested RC installer and checksum
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Opsis-3.0.0.3600-RC3600-Installer-${{ matrix.os }}
+          name: Opsis-3.0.0.3620-RC3620-Installer-${{ matrix.os }}
           path: |
-            Output/OpsisSetup-3.0.0.3600.exe
-            Output/OpsisSetup-3.0.0.3600.exe.sha256
+            Output/OpsisSetup-3.0.0.3620.exe
+            Output/OpsisSetup-3.0.0.3620.exe.sha256
             Output/rc-installer-build.json
           if-no-files-found: error
           retention-days: 30
