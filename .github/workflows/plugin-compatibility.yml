@@ -300,7 +300,7 @@ jobs:
         if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '691ebfa4635203b923ab5ae76f79855f0b607437' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -354,7 +354,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '691ebfa4635203b923ab5ae76f79855f0b607437' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
