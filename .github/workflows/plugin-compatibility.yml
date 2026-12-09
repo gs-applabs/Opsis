@@ -232,6 +232,21 @@ jobs:
         run: |
           npm ci --include=dev --ignore-scripts=false
           if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Complete Electron binary preparation before starting the SMTC deadline
+        if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
+        shell: powershell
+        working-directory: _compat/media-suite
+        timeout-minutes: 8
+        run: |
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.electron
+          $cli = (Resolve-Path node_modules/electron/cli.js).Path
+          $output = @(& node.exe $cli --version)
+          $code = $LASTEXITCODE
+          $output | Write-Host
+          if ($code -ne 0 -or @($output | Where-Object { "$_".Trim() -eq "v$expected" }).Count -ne 1) {
+            throw "Pinned Electron executable was not ready at version $expected (exit $code)"
+          }
+          Write-Host "PASS ready Electron binary v$expected"
       - name: Real four-app coexistence and live Media Suite transport
         if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
         shell: powershell
