@@ -15,6 +15,10 @@ internal static class WidgetSdkView
         if (Closed()) return;
         await view.EnsureCoreWebView2Async(environment);
         if (Closed() || view.CoreWebView2 is not { } core) return;
+        WidgetConsentStore.PackageDigest? inspected = null;
+        try { inspected = WidgetConsentStore.Inspect(package.Directory, package.Manifest.Entry); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        { System.Diagnostics.Debug.WriteLine(ex); }
         var origin = "https://" + package.Manifest.Id + ".widget.opsis.invalid/";
         bool OwnUrl(string uri) => uri.StartsWith(origin, StringComparison.Ordinal);
         core.Settings.AreDevToolsEnabled = false;
@@ -33,6 +37,11 @@ internal static class WidgetSdkView
         core.WebResourceRequested += (_, e) =>
         {
             string uri = e.Request.Uri;
+            if (Closed() || inspected == null)
+            {
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Package unavailable", "Cache-Control: no-store");
+                return;
+            }
             string? relative = OwnUrl(uri) && Uri.TryCreate(uri, UriKind.Absolute, out var url)
                 ? Uri.UnescapeDataString(url.AbsolutePath.TrimStart('/')) : null;
             string? path = relative != null ? WidgetPackageFormat.ExistingResource(package.Directory, relative) : null;
@@ -45,23 +54,23 @@ internal static class WidgetSdkView
                     if (input.Length > 40 * 1024 * 1024) throw new IOException("Invalid widget resource.");
                     var bytes = new byte[(int)input.Length];
                     input.ReadExactly(bytes);
+                    // Never deliver modified code/assets under a previously approved digest.
+                    if (relative == null || !inspected.Matches(relative, bytes))
+                        throw new InvalidDataException("Widget resource changed; reopen to inspect again.");
                     var file = new MemoryStream(bytes, writable: false);
                     e.Response = core.Environment.CreateWebResourceResponse(file, 200, "OK",
                         "Content-Type: " + mime + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n" +
                         "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'");
                     return;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
             }
             e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not found", "Cache-Control: no-store");
         };
         // Local system data is NEVER part of the initial state. Only an explicit
         // user-approved, revokeable, origin-checked SDK message can request it.
-        string digest;
-        try { digest = WidgetConsentStore.Fingerprint(package.Directory, package.Manifest.Entry); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        { digest = string.Empty; }
-        long lastSystemPush = 0;
+        string digest = inspected?.Fingerprint ?? string.Empty;
+        long lastSystemRequest = -1, lastReady = -1;
         bool consentPromptPending = false, consentPromptShown = false;
         void PublishSystem()
         {
@@ -72,9 +81,6 @@ internal static class WidgetSdkView
                 core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "opsis:system-denied" }));
                 return;
             }
-            // A widget cannot force 60Hz sensor polling through postMessage.
-            if (Environment.TickCount64 - lastSystemPush < Math.Clamp(1000 * refreshPercent() / 100, 250, 4000)) return;
-            lastSystemPush = Environment.TickCount64;
             var metrics = SystemMonitorService.Instance.GetSnapshot();
             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
@@ -101,12 +107,22 @@ internal static class WidgetSdkView
                 using var message = JsonDocument.Parse(e.WebMessageAsJson);
                 if (message.RootElement.ValueKind == JsonValueKind.Object &&
                     message.RootElement.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String &&
-                    type.GetString() == "opsis:ready") Publish();
+                    type.GetString() == "opsis:ready")
+                {
+                    if (lastReady >= 0 && Environment.TickCount64 - lastReady < 250) return;
+                    lastReady = Environment.TickCount64;
+                    Publish();
+                }
                 else if (message.RootElement.ValueKind == JsonValueKind.Object &&
                     message.RootElement.TryGetProperty("type", out var capability) &&
                     capability.ValueKind == JsonValueKind.String && capability.GetString() == "opsis:request-system")
                 {
                     if (consentPromptPending) return;
+                    // Bound denied and granted traffic before disk reads or sensor work.
+                    long now = Environment.TickCount64;
+                    if (lastSystemRequest >= 0 && now - lastSystemRequest <
+                        Math.Clamp(1000 * refreshPercent() / 100, 250, 4000)) return;
+                    lastSystemRequest = now;
                     if (!WidgetConsentStore.Allowed(package.Manifest.Id, digest) && digest.Length > 0 && !consentPromptShown)
                     {
                         consentPromptShown = consentPromptPending = true;

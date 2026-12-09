@@ -1,3 +1,4 @@
+using MotionDesk.Services;
 using Windows.Media;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
@@ -39,15 +40,16 @@ internal sealed class MediaSessionReader : IDisposable
 
     public async Task<MediaSnapshot?> ReadAsync(CancellationToken cancellation)
     {
-        if (disposed || cancellation.IsCancellationRequested) return null;
+        if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested) return null;
         try
         {
             if (manager == null)
             {
                 if (DateTimeOffset.UtcNow < nextRequest) return null;
                 nextRequest = DateTimeOffset.UtcNow.AddSeconds(3);
-                manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(cancellation);
-                if (disposed) return null;
+                var requested = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(cancellation);
+                if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested) return null;
+                manager = requested;
             }
             var current = manager.GetCurrentSession();
             Session? selected = IsPlaying(current) ? current : manager.GetSessions().FirstOrDefault(IsPlaying);
@@ -64,7 +66,7 @@ internal sealed class MediaSessionReader : IDisposable
             if (track == null || version != loadedRevision || now >= nextMetadataCheck)
             {
                 var props = await session.TryGetMediaPropertiesAsync().AsTask(cancellation);
-                if (disposed || !IsPlaying(session)) return null;
+                if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested || !IsPlaying(session)) return null;
                 var artist = string.IsNullOrWhiteSpace(props?.Artist) ? props?.AlbumArtist : props.Artist;
                 var updated = new TrackInfo(session.SourceAppUserModelId, props?.Title ?? "", artist ?? "",
                     props?.AlbumTitle ?? "", null)
@@ -78,14 +80,14 @@ internal sealed class MediaSessionReader : IDisposable
                 bool changed = track == null || version != loadedRevision || track.Identity != updated.Identity;
                 if (changed) updated = updated with { Cover = await ReadCoverAsync(props?.Thumbnail, cancellation) };
                 else updated = updated with { Cover = track?.Cover };
-                if (disposed || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) || !IsPlaying(session)) return null;
+                if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) || !IsPlaying(session)) return null;
                 track = updated;
                 loadedRevision = version;
                 nextMetadataCheck = now.AddSeconds(8);
             }
 
             // Metadata and timeline must belong to the same unchanged session revision.
-            if (disposed || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) ||
+            if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) ||
                 !IsPlaying(session) || track == null) return null;
             var position = session.GetTimelineProperties();
             var duration = position.EndTime - position.StartTime;
@@ -94,13 +96,17 @@ internal sealed class MediaSessionReader : IDisposable
             var timeline = duration > TimeSpan.Zero && duration < TimeSpan.FromDays(7)
                 ? new TrackTimeline(position.Position - position.StartTime, duration,
                     position.LastUpdatedTime.Year > 2000 ? position.LastUpdatedTime : now, rate) : null;
-            if (disposed || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) ||
+            if (disposed || RuntimeSessionPolicy.IsTerminating || cancellation.IsCancellationRequested || version != Volatile.Read(ref revision) ||
                 !IsPlaying(session)) return null;
             return new MediaSnapshot(track, timeline);
         }
         catch (OperationCanceledException) { return null; }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException)
         {
+            // A broken COM manager must not be cached for every subsequent read.
+            try { Watch(null); } catch (System.Runtime.InteropServices.COMException) { }
+            manager = null;
+            nextRequest = DateTimeOffset.UtcNow.AddSeconds(3);
             return null;
         }
     }
@@ -153,5 +159,7 @@ internal sealed class MediaSessionReader : IDisposable
         try { Watch(null); }
         catch (System.Runtime.InteropServices.COMException) { }
         manager = null;
+        watchedSession = null;
+        track = null;
     }
 }
