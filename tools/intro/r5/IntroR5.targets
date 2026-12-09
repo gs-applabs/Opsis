@@ -5,6 +5,9 @@
     <OpsisIntroSha256>085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3</OpsisIntroSha256>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../icons/spectrum-glass-transparent.png"
+          Link="assets/intro/spectrum-logo.png" TargetPath="assets/intro/spectrum-logo.png"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OpsisIntroMaster)" Link="assets/intro/intro.webm" TargetPath="assets/intro/intro.webm"
           CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
   </ItemGroup>
