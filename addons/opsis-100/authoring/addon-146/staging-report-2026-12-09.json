@@ -1,0 +1,160 @@
+{
+  "version": "1.4.6",
+  "status": "REVIEW",
+  "baseSha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
+  "baseThemes": 112,
+  "themes": 123,
+  "files": 794,
+  "europePreviewScenes": 49,
+  "applied": [
+    {
+      "patch": "curated-four",
+      "id": "opsis-christmas-spectrum",
+      "folder": "opsis-christmas-spectrum",
+      "video": "54b73c9d92d32ae441227f3d627e7a4104d37eda38a29de1ed411b893078ee4e"
+    },
+    {
+      "patch": "curated-four",
+      "id": "opsis-spectrum-inox-rails",
+      "folder": "opsis-spectrum-inox-rails",
+      "video": "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16"
+    },
+    {
+      "patch": "curated-four",
+      "id": "opsis-volos-lantern-spectrum",
+      "folder": "opsis-volos-lantern-spectrum",
+      "video": "01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775"
+    },
+    {
+      "patch": "curated-four",
+      "id": "opsis-cinematic-mechanical-time",
+      "folder": "opsis-cinematic-mechanical-time",
+      "video": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-autumn-spectrum",
+      "folder": "opsis-review-reconstructed-autumn-spectrum",
+      "video": "4ebdb726c0cb6bfe952650d280071bf1643e91868297f39c3a59d14fae858f11"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-carnival-spectrum",
+      "folder": "opsis-review-reconstructed-carnival-spectrum",
+      "video": "4b4ab4672745c20c5333c1fb0a45dff909e3dfb1d6b0f23c9c71c5e2c27d476d"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-easter-spectrum",
+      "folder": "opsis-review-reconstructed-easter-spectrum",
+      "video": "c9736273a76c2b262769353dcd9d490902abb516d16c470982315ee71d171699"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-spring-spectrum",
+      "folder": "opsis-review-reconstructed-spring-spectrum",
+      "video": "4dd0f567ed5c9e97eba13609648de7a8e0e64175910c09323025ff7d0d255434"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-summer-spectrum",
+      "folder": "opsis-review-reconstructed-summer-spectrum",
+      "video": "15e4994b06661a7d3b05d1201118085931b02469b7fa65537ccc0039628fa2ac"
+    },
+    {
+      "patch": "seasonal-r5",
+      "id": "opsis-review-reconstructed-winter-spectrum",
+      "folder": "opsis-review-reconstructed-winter-spectrum",
+      "video": "9d36035625276aaf67b39cfbbe02325f701340952a1e050c6607133842a81529"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-032",
+      "folder": "space-32-nebula-nursery",
+      "video": "e1bd1765d790439f30b671134bf5725b466b164215da1c3a01a51368b2c78eb7"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-033",
+      "folder": "space-33-ringed-exoplanet",
+      "video": "5f092fff332ebbbf632ff4d44b1822caa7e01ca6764afed5745dd30e0cbb06ea"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-034",
+      "folder": "space-34-asteroid-ballet",
+      "video": "b1b6786e16d220fde5b187302f2526ebfdbc1d20815372fdb1360dabf7ca033b"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-035",
+      "folder": "space-35-titan-aurora",
+      "video": "5044552a0fb973ec1ee459a28617c537acd9f2e9693022a39fc03fe17f6acfff"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-036",
+      "folder": "space-36-orbital-station",
+      "video": "dba7c0d1fe1d12ebbe664cedd9e32475ba53682305ca70ee37a1a7276a2f1416"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-037",
+      "folder": "space-37-binary-suns",
+      "video": "69d5ff959764e2aceac8cc2c7cc4fe6cf2ac02dfc622e5e121dddc00d2d5ad7e"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-038",
+      "folder": "space-38-comet-passage",
+      "video": "6903e923dad398cccbdcffc6d71157eaa430f0f4f1dc01e08d35756e0ca86784"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-039",
+      "folder": "space-39-lunar-gateway",
+      "video": "1d7609a994fe3df67f53ccde8c8e707205baca75d9fe2f79985159cf3d30a70d"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-004",
+      "folder": "abstract-04-ferrofluid-halo",
+      "video": "a722893cca64cd5f3b0b5abe528d9ddc42ecd46e1eab35362664c3c680eff985"
+    },
+    {
+      "patch": "cinematic-r9-review",
+      "id": "opsis-100-040",
+      "folder": "space-40-cosmic-web",
+      "video": "3d792f616dbb377334b7687e9d316ea76534e0c5dfec59e470de2b967e5095b4"
+    },
+    {
+      "patch": "rome-v15-review",
+      "id": "opsis-review-ancient-rome-v15",
+      "folder": "opsis-review-ancient-rome-v15",
+      "video": "d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1"
+    },
+    {
+      "patch": "cyberpunk-07-review",
+      "id": "opsis-review-cyberpunk-07-santo-domingo",
+      "folder": "opsis-review-cyberpunk-07-santo-domingo",
+      "video": "51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5"
+    },
+    {
+      "patch": "weather-2026-12-08",
+      "id": "opsis-100-066",
+      "folder": "weather3d-66-fog-valley",
+      "video": "c9f7b308829e6d923a75f4c0b32ac6c5f285873440c8bdf24aa8210ef7b9ff3a"
+    }
+  ],
+  "missingWeather": [
+    "opsis-100-061 New York Thunderstorm V2",
+    "opsis-100-062 Crystal Snowstorm V3",
+    "opsis-100-063 Cyclone Eye V1",
+    "opsis-100-064 Rainfront Coast V2",
+    "opsis-100-065 Aurora Curtain V4",
+    "opsis-100-067 Hailstorm V1",
+    "opsis-100-068 Sunrise Above Clouds V1",
+    "opsis-100-069 Monsoon Glass V1",
+    "opsis-100-070 Dust Devil V1"
+  ]
+}
