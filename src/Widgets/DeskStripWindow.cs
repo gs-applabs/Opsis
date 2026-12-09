@@ -201,6 +201,7 @@ namespace MotionDesk.Widgets
         /// <summary>Αλλαγή ρυθμίσεων από το UI: εφαρμόζεται αμέσως και αποθηκεύεται.</summary>
         public void UpdateSettings(Action<DeskStripSettings> change)
         {
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
             var oldPos = _s.Position;
             change(_s);
             _s.IconSize = Math.Clamp(_s.IconSize, 28, 72);
@@ -1211,9 +1212,17 @@ namespace MotionDesk.Widgets
         private void QueueSave()
         {
             if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
+            QueuePersistence();
+            SettingsChanged?.Invoke(this);
+        }
+
+        // A mirror delegates persistence to the primary without re-emitting
+        // SettingsChanged and recursively re-entering monitor reconciliation.
+        internal void QueuePersistence()
+        {
+            if (_screenOverride != null || _dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
             _saveTimer.Stop();
             _saveTimer.Start();
-            SettingsChanged?.Invoke(this);
         }
 
         private void SaveState()
@@ -1653,9 +1662,12 @@ namespace MotionDesk.Widgets
             ReconcileMonitors();
             RefreshMonitorTimer();
             if (_window is { IsDisposed: false } primary && !ReferenceEquals(primary, changed))
+            {
+                primary.QueuePersistence();
                 primary.ApplySharedSettings();
-            foreach (var peer in _mirrors.Values)
-                if (!ReferenceEquals(peer, changed)) peer.ApplySharedSettings();
+            }
+            foreach (var peer in _mirrors.Values.ToArray())
+                if (!peer.IsDisposed && !ReferenceEquals(peer, changed)) peer.ApplySharedSettings();
         }
 
         public void PinApp(string path)
