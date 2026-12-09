@@ -5531,13 +5531,47 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     $"{plugin.Repository} [{plugin.Branch}]\n" +
                     $"{(plugin.Dll == null ? "standalone" : plugin.Dll + " · ABI " + (plugin.AssemblyVersion ?? "pending"))}\n" +
                     observed.State + " · " + plugin.Validation);
+                if (observed.FoundDll is { } file)
+                {
+                    var path = Path.GetDirectoryName(file)!;
+                    string state = PluginHost.Instance.InstalledPackageState(path) switch
+                    {
+                        "excluded" => StudioText("Installed — excluded in Settings", "Εγκατεστημένο — αποκλεισμένο στις Ρυθμίσεις"),
+                        "global-disabled" => StudioText("Installed — plugins disabled globally", "Εγκατεστημένο — γενική απενεργοποίηση plugins"),
+                        "held" => StudioText("Installed — safe mode or compatibility hold", "Εγκατεστημένο — αναστολή ασφαλείας ή συμβατότητας"),
+                        "approval" => StudioText("Installed — waiting for approval", "Εγκατεστημένο — αναμονή έγκρισης"),
+                        "revoked" => StudioText("Installed — approval revoked", "Εγκατεστημένο — ανάκληση έγκρισης"),
+                        "quarantined" => StudioText("Installed — temporarily quarantined after failures", "Εγκατεστημένο — προσωρινή απομόνωση λόγω σφαλμάτων"),
+                        "disabled" => StudioText("Installed — disabled", "Εγκατεστημένο — απενεργοποιημένο"),
+                        "active" => StudioText("Installed and active", "Εγκατεστημένο και ενεργό"),
+                        "inactive" => StudioText("Installed — loaded but not running", "Εγκατεστημένο — φορτωμένο αλλά ανενεργό"),
+                        "deferred" => StudioText("Installed — discovery deferred", "Εγκατεστημένο — αναβολή φόρτωσης"),
+                        _ => StudioText("Installed — not loaded; inspect plugins.log", "Εγκατεστημένο — δεν φορτώθηκε, δείτε plugins.log")
+                    };
+                    AddText(pluginCard, state + "\n" + path);
+                }
+            }
+
+            var pendingPackages = PluginHost.Instance.PendingApprovals;
+            if (pendingPackages.Count > 0)
+            {
+                AddSection(pluginCard, StudioText("Installed packages awaiting approval", "Εγκατεστημένα πακέτα σε αναμονή έγκρισης"));
+                foreach (var request in pendingPackages)
+                    AddText(pluginCard, request.Name + "\n" + request.Folder + "\n" + request.Capabilities);
+                var review = StudioButton(StudioText("Review pending plugins", "Έλεγχος και έγκριση plugins"), () =>
+                {
+                    TrayApplicationContext.ReviewPendingPlugins(this);
+                    RefreshPluginNavigation();
+                }, 260, emphasized: true);
+                review.Name = "review-pending-plugins";
+                pluginCard.Controls.Add(review);
             }
 
             // ---- plugins (π.χ. News Crawler): ιδιότητες, βοήθεια, οδηγίες, ιστορικό και άδεια ζουν ΕΔΩ, όχι στη σελίδα του plugin
             var pluginInfos = Services.PluginHost.Instance.GetAboutInfos();
             if (pluginInfos.Count == 0)
             {
-                AddText(pluginCard, StudioText("No loaded plugins.", "Δεν υπάρχουν φορτωμένα plugins."));
+                AddText(pluginCard, StudioText("No loaded plugins. Installed packages may still be awaiting approval or held.", "Δεν υπάρχουν φορτωμένα plugins. Εγκατεστημένα πακέτα μπορεί να περιμένουν έγκριση ή να βρίσκονται σε αναστολή."));
                 if (AppSettings.Peek().DeferPluginsUntilRequested || AppSettings.Peek().ReducedStartup)
                     AddText(pluginCard, StudioText("If deferred at startup, use Load saved plugins now in the tray.",
                         "Αν αναβλήθηκε η φόρτωση στην εκκίνηση, επιλέξτε Φόρτωση αποθηκευμένων plugins τώρα από το tray."));
