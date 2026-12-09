@@ -60,6 +60,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
+            11.0.100
             11.0.x
       - name: Record actual host and provider source identities
         shell: powershell
@@ -219,6 +220,142 @@ jobs:
             scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
           } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
           Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
+      - name: Verify .NET 11 runtime patch upgrade without replacing installed plugins
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Use SDK-provided Microsoft runtime files only, in a disposable private root.
+          # Keep the application, plugin packages and profile unchanged between launches.
+          $source = Split-Path (Get-Command dotnet.exe -ErrorAction Stop).Source
+          $base = '11.0.0'
+          $versions = @(Get-ChildItem (Join-Path $source 'shared\Microsoft.WindowsDesktop.App') -Directory |
+            Where-Object { $_.Name -match '^11\.0\.\d+
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opsis-rc-real-plugin-compatibility
+          path: compat-results/
+          if-no-files-found: warn
+          retention-days: 14
+  media-suite:
+    name: Electron Media Suite integration
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: '52c49db046a74c55edb046fc8df4b12d12cadce3'
+          path: _compat/media-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assert Media Suite is catalogued as a separate application
+        shell: powershell
+        run: |
+          $apps = Get-Content suite/apps.json -Raw | ConvertFrom-Json
+          $media = $apps.apps | Where-Object id -eq mediasuite
+          if (-not $media -or $media.repo -ne 'OpsisMediaSuite') { throw 'Opsis family catalogue lost Media Suite' }
+          if (-not ($media.paths -match 'Opsis Media Suite.exe')) { throw 'Missing Media Suite executable path' }
+          $chronikologio = $apps.apps | Where-Object id -eq chronikologio
+          if (-not $chronikologio -or $chronikologio.repo -ne 'san-shmera') { throw 'Chronikologio is absent from the family catalogue' }
+      - name: Install required FFmpeg and Media Suite test dependencies
+        shell: powershell
+        working-directory: _compat/media-suite
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Build the native DSP adapter the Media Suite integration tests require (same step as its own CI)
+        shell: powershell
+        working-directory: _compat/media-suite
+        run: |
+          cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { throw 'native DSP configure failed' }
+          cmake --build native-dsp-build --config Release
+          if ($LASTEXITCODE) { throw 'native DSP build failed' }
+          if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
+      - name: Execute Media Suite security, unit and renderer tests
+        shell: powershell
+        working-directory: _compat/media-suite
+        run: |
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite tests failed' }
+          npm run selftest
+          if ($LASTEXITCODE -ne 0) { throw 'Electron integration self-test failed' }
+ } |
+            ForEach-Object { [version]$_.Name } | Sort-Object -Descending)
+          if ($versions.Count -eq 0 -or $versions[0] -le [version]$base) { throw 'Two distinct stable .NET 11 runtime patches are required' }
+          $next = $versions[0].ToString()
+          $privateRoot = Join-Path $env:RUNNER_TEMP ('opsis-net11-' + [guid]::NewGuid().ToString('N'))
+          $runtimeRoot = Join-Path $privateRoot 'dotnet'
+          $ap = Join-Path $privateRoot 'profile'
+          $c = Join-Path $ap 'plugins\Crawler'
+          $h = Join-Path $ap 'plugins\Chronikologio'
+          $output = (New-Item -ItemType Directory -Force 'compat-results/runtime-patch').FullName
+          New-Item -ItemType Directory -Force $runtimeRoot,$c,$h | Out-Null
+          Copy-Item (Join-Path $source 'dotnet.exe') $runtimeRoot
+          Copy-Item plugin-crawler/* $c -Force -Recurse
+          Copy-Item plugin-chronikologio/* $h -Force -Recurse
+          $env:DOTNET_ROOT_X64 = $runtimeRoot
+          $env:DOTNET_ROOT = $runtimeRoot
+          $env:OPSIS_APPDATA = $ap
+          $env:OPSIS_E2E = '1'
+          # Do not force a roll-forward policy; exercise the app's normal default.
+          Remove-Item Env:DOTNET_ROLL_FORWARD -ErrorAction SilentlyContinue
+          $exe = (Resolve-Path 'publish/Opsis.exe').Path
+          $ui = (Resolve-Path 'publish/Opsis.UI.dll').Path
+          $files = @($exe,(Resolve-Path 'publish/Opsis.dll').Path,$ui,
+            (Join-Path $c 'OpsisNewsCrawler.OpsisPlugin.dll'),(Join-Path $h 'Chronikologio.OpsisPlugin.dll'))
+          $hashes = @{}
+          foreach ($file in $files) { $hashes[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
+          $results = @()
+          foreach ($patch in @($base,$next)) {
+            foreach ($kind in @('host\fxr','shared\Microsoft.NETCore.App','shared\Microsoft.WindowsDesktop.App')) {
+              $from = Join-Path (Join-Path $source $kind) $patch
+              $to = Join-Path $runtimeRoot $kind
+              if (!(Test-Path -LiteralPath $from -PathType Container)) { throw "Required runtime component missing: $from" }
+              New-Item -ItemType Directory -Force $to | Out-Null
+              Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
+            }
+            $out = (New-Item -ItemType Directory -Force (Join-Path $output $patch)).FullName
+            & (Join-Path $runtimeRoot 'dotnet.exe') --list-runtimes | Set-Content (Join-Path $out 'installed-runtimes.txt')
+            if ($LASTEXITCODE -ne 0) { throw 'Private runtime enumeration failed' }
+            $p = Start-Process $exe -ArgumentList @('--test-plugin-widget',('"{0}"' -f $out)) -PassThru
+            if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw "Plugin smoke timed out on $patch" }
+            if ($p.ExitCode -ne 0) { throw "Plugin host failed on $patch with exit $($p.ExitCode)" }
+            $summary = Get-Content (Join-Path $out 'plugin-widget.txt') -Raw
+            foreach ($pattern in @('replaced=True','pluginDlls=.*giorstergiopoulos\.opsisnewscrawler@1\.0\.0\.0','pluginDlls=.*chronikologio@1\.0\.0\.0','san-simera')) {
+              if ($summary -notmatch $pattern) { throw "Plugin evidence missing on $patch : $pattern" }
+            }
+            $loaded = Get-Content (Join-Path $out 'loaded-ui.json') -Raw | ConvertFrom-Json
+            if ($loaded.runtimeVersion -ne $patch -or
+                $loaded.coreAssemblyLocation -ne (Join-Path $runtimeRoot "shared\Microsoft.NETCore.App\$patch\System.Private.CoreLib.dll") -or
+                $loaded.desktopAssemblyLocation -ne (Join-Path $runtimeRoot "shared\Microsoft.WindowsDesktop.App\$patch\System.Windows.Forms.dll")) {
+              throw "Host did not actually execute the expected private .NET Desktop Runtime $patch"
+            }
+            if ($loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -ne $true -or
+                $loaded.location -ne $ui -or $loaded.sha256 -ne $hashes[$ui]) { throw "Shared UI identity changed on $patch" }
+            foreach ($file in $files) {
+              if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hashes[$file]) { throw "Application or plugin payload changed: $file" }
+            }
+            $log = Join-Path $ap 'plugins.log'
+            if (!(Test-Path -LiteralPath $log)) { throw "Missing plugin log on $patch" }
+            Copy-Item -LiteralPath $log -Destination (Join-Path $out 'plugins.log')
+            if (Select-String -LiteralPath $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) {
+              throw "Plugin load failure on runtime $patch"
+            }
+            $results += [ordered]@{ patch=$patch; runtime=$loaded.runtimeVersion; uiSha256=$loaded.sha256; summary=$summary }
+            Write-Host "PASS runtime $patch with unchanged installed plugin payload"
+          }
+          [ordered]@{ schema=1; passed=$true; source=(git rev-parse HEAD).Trim(); sameProfile=$true; samePayload=$true; runs=$results } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'runtime-upgrade-gate.json')
       - name: Upload compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4
