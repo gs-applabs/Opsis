@@ -123,7 +123,7 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "920affa2ec68b73f008da816a7991dc28c37dd0d",
+      "source": "714c688430cf9b9e41bf461f4a281b272cca1446",
       "productVersion": "0.31.0",
       "pluginTests": 112,
       "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
@@ -132,7 +132,7 @@
       "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
     },
     "chronikologio": {
-      "source": "c102382a66faf79b918bfbe2624c132374256783",
+      "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "pluginProductVersion": "1.2.1",
       "standaloneWpfVersion": "2.0.0-alpha.3",
@@ -142,7 +142,7 @@
       "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
     },
     "note": "Development pins separate from published installers; no release promotion.",
-    "status": "New exact committed binaries and build guards pending CI; prior 47540057480 tested certifiedSource pins."
+    "status": "2026-12-09: current provider source pins match the compatibility workflow; new host and provider combination awaits Windows CI. Historical certifiedSource, host, run and published asset hashes remain unchanged."
   },
   "legacyProviders": [
     {
