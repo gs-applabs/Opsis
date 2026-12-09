@@ -96,17 +96,28 @@ namespace MotionDesk.Services
             try
             {
                 var json = await Http.GetStringAsync(LatestReleaseApi, ct);
-                // Validate a stable release before interpreting a null as up-to-date.
-                // Parsing relative to zero separates malformed metadata from an older valid release.
-                var release = Parse(json, new Version(0, 0));
-                if (release == null) return new CheckResult(false, null);
-                return new CheckResult(true, release.Version > CurrentVersion ? release : null);
+                return InterpretRelease(json, CurrentVersion);
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
             {
                 return new CheckResult(false, null); // offline, rate-limited, no releases yet…
             }
             catch (Exception) { return new CheckResult(false, null); }
+        }
+
+        // Keep transport errors and malformed metadata distinct from a valid current/older release.
+        internal static CheckResult InterpretRelease(string json, Version current)
+        {
+            try
+            {
+                var release = Parse(json, new Version(0, 0));
+                return release == null ? new CheckResult(false, null)
+                    : new CheckResult(true, release.Version > current ? release : null);
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                return new CheckResult(false, null);
+            }
         }
 
         public static UpdateInfo? Parse(string json, Version current)
