@@ -229,67 +229,7 @@ jobs:
           $source = Split-Path (Get-Command dotnet.exe -ErrorAction Stop).Source
           $base = '11.0.0'
           $versions = @(Get-ChildItem (Join-Path $source 'shared\Microsoft.WindowsDesktop.App') -Directory |
-            Where-Object { $_.Name -match '^11\.0\.\d+
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: opsis-rc-real-plugin-compatibility
-          path: compat-results/
-          if-no-files-found: warn
-          retention-days: 14
-  media-suite:
-    name: Electron Media Suite integration
-    runs-on: windows-2025
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/checkout@v4
-        with:
-          repository: gs-applabs/OpsisMediaSuite
-          ref: '52c49db046a74c55edb046fc8df4b12d12cadce3'
-          path: _compat/media-suite
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Assert Media Suite is catalogued as a separate application
-        shell: powershell
-        run: |
-          $apps = Get-Content suite/apps.json -Raw | ConvertFrom-Json
-          $media = $apps.apps | Where-Object id -eq mediasuite
-          if (-not $media -or $media.repo -ne 'OpsisMediaSuite') { throw 'Opsis family catalogue lost Media Suite' }
-          if (-not ($media.paths -match 'Opsis Media Suite.exe')) { throw 'Missing Media Suite executable path' }
-          $chronikologio = $apps.apps | Where-Object id -eq chronikologio
-          if (-not $chronikologio -or $chronikologio.repo -ne 'san-shmera') { throw 'Chronikologio is absent from the family catalogue' }
-      - name: Install required FFmpeg and Media Suite test dependencies
-        shell: powershell
-        working-directory: _compat/media-suite
-        run: |
-          choco install ffmpeg -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
-          npm ci
-          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
-      - name: Build the native DSP adapter the Media Suite integration tests require (same step as its own CI)
-        shell: powershell
-        working-directory: _compat/media-suite
-        run: |
-          cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
-          if ($LASTEXITCODE) { throw 'native DSP configure failed' }
-          cmake --build native-dsp-build --config Release
-          if ($LASTEXITCODE) { throw 'native DSP build failed' }
-          if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
-      - name: Execute Media Suite security, unit and renderer tests
-        shell: powershell
-        working-directory: _compat/media-suite
-        run: |
-          npm test
-          if ($LASTEXITCODE -ne 0) { throw 'Media Suite tests failed' }
-          npm run selftest
-          if ($LASTEXITCODE -ne 0) { throw 'Electron integration self-test failed' }
- } |
+            Where-Object { $_.Name -match '^11\.0\.\d+$' } |
             ForEach-Object { [version]$_.Name } | Sort-Object -Descending)
           if ($versions.Count -eq 0 -or $versions[0] -le [version]$base) { throw 'Two distinct stable .NET 11 runtime patches are required' }
           $next = $versions[0].ToString()
