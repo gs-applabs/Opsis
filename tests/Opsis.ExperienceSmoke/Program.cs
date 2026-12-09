@@ -4992,6 +4992,33 @@ try
                 MotionDesk.Widgets.WidgetHostEngine.CloseForHostIfCreated();
                 RuntimeSessionPolicy.SetAllowed(widgetAdmissionBefore);
             }
+            // Exercise the real primary dock owner on the same STA thread.
+            var dockAdmissionBefore = RuntimeSessionPolicy.Allowed;
+            try
+            {
+                RuntimeSessionPolicy.SetAllowed(SessionBackgroundService.DeskStrip, true);
+                var dock = MotionDesk.Widgets.DeskStripHostEngine.Instance;
+                dock.CloseForExit();
+                // A compatibility hold is deliberately never overridden by a test.
+                if (MotionDesk.Widgets.DeskStripHostEngine.SessionPermitted)
+                {
+                    for (int repeat=0;repeat<3;repeat++)
+                    {
+                        dock.OpenDock(persistStartup:false);
+                        var primary = dock.PrimaryOwner ?? throw new InvalidOperationException("Primary dock owner missing.");
+                        primary.Dispose();
+                        if (!dock.OwnersReleased || dock.IsEnabled || MotionDesk.Widgets.DeskStripHostEngine.TaskbarReservations().Count!=0)
+                            throw new InvalidOperationException("Direct dock disposal retained owner or reservation.");
+                    }
+                    Console.WriteLine("PASS 3 real DeskStrip owner disposal cycles");
+                }
+                else Console.WriteLine("SKIP DeskStrip HWND fixture: session compatibility hold");
+            }
+            finally
+            {
+                MotionDesk.Widgets.DeskStripHostEngine.CloseForExitIfCreated();
+                RuntimeSessionPolicy.SetAllowed(dockAdmissionBefore);
+            }
             // The real Studio navigation must not create a second hidden HWND
             // tree; direct Dispose must remove all window-level owners.
             var settingsForNavigation = AppSettings.Load();
@@ -5116,6 +5143,17 @@ try
     Check(RuntimeSessionPolicy.IsTerminating && RuntimeSessionPolicy.Allowed==SessionBackgroundService.None &&
         !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.Widgets),
         "terminal admission cannot reopen under racing mask or per-owner writes");
+    var dockTerminal = MotionDesk.Widgets.DeskStripHostEngine.Instance;
+    bool dockPreferenceBeforeTerminal = dockTerminal.GetSettings().StartEnabled;
+    dockTerminal.Enable();
+    dockTerminal.RestoreStartupSelection();
+    dockTerminal.UpdateSettings(s=>s.StartEnabled=!s.StartEnabled);
+    Check(dockTerminal.OwnersReleased && dockTerminal.GetSettings().StartEnabled==dockPreferenceBeforeTerminal &&
+        !ShellAuthorityManager.JournalAllowsOverlay(), "terminal DeskStrip and shell authority refuse new owners or settings writes");
+    bool shellTerminalRejected=false;
+    try { ShellAuthorityManager.SetReplacementPreference(false); }
+    catch (InvalidOperationException) { shellTerminalRejected=true; }
+    Check(shellTerminalRejected, "terminal shell transition rejected before journal mutation");
     DiagnosticSessionService.StopForHost();
     DiagnosticSessionService.StopForHost();
     Check(!DiagnosticSessionService.Recording && diagCallbacks==0 &&
