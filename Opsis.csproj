@@ -20,7 +20,7 @@
   <!-- OPSIS 3+ requires UI 0.6.1 or a newer individually certified compatible version. -->
   <PropertyGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(OpsisAppVersion)', '3.0.0.0'))">
     <OpsisMinimumUiFileVersion>0.6.1.0</OpsisMinimumUiFileVersion>
-    <OpsisCertifiedUiSha256>73348D684F16F508402CD488F56E71F5779A9E33E325A2518B7924D647231095</OpsisCertifiedUiSha256>
+    <OpsisCertifiedUiSha256>26458EAF6E189EC067BFDFAADCE492EC4EE14FD0C15027E0DB0FD39BFFB575AE</OpsisCertifiedUiSha256>
   </PropertyGroup>
   <Target Name="ValidateCertifiedSharedUi" BeforeTargets="PrepareForBuild"
           Condition="'$(OpsisMinimumUiFileVersion)' != '' And '$(EnableSignatureComposition)' != 'true'">

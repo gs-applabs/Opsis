@@ -1,13 +1,26 @@
 {
   "schema": 1,
-  "host": "3.0.0.3600",
-  "checked": "2026-12-05",
+  "host": "3.6.0.3750",
+  "checked": "2026-12-10",
   "shared": {
     "contractAssembly": "1.0.0.0",
     "uiAssembly": "0.1.0.0",
-    "uiFileVersion": "0.6.1.0",
+    "uiFileVersion": "0.7.0.0",
     "minimumUiFileVersionForHost3Plus": "0.6.1.0",
     "uiEvidence": {
+      "source": "d075624cb47569686459fda89041e76fe21461db",
+      "libraryRun": 48498804439,
+      "artifact": 16379571172,
+      "retainedCommit": "eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d",
+      "gitBlob": "0e6df660cb4aa8369982c26fa86cc60453104ecc",
+      "sha256": "26458eaf6e189ec067bfdfaadce492ec4ee14fd0c15027e0db0fd39bffb575ae",
+      "bytes": 240640,
+      "certifiedHost": "8f36a955e869d2f5c685fe6c02c8664eeb984eaf",
+      "compatibilityRun": 48498804439,
+      "compatibilityArtifact": 16380190884,
+      "scope": "development candidate verified in actual 3750; newer host and installer acceptance pending"
+    },
+    "previousUiEvidence": {
       "source": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
       "libraryRun": 47510974721,
       "artifact": 15928438864,
@@ -106,7 +119,7 @@
     "requireCertifiedCompatibleUi": true,
     "independentApps": "No artificial UI DLL dependency for apps not using the shared library; enforce minimum on adoption.",
     "applicability": {
-      "opsis": "WinForms >=0.6.1 from 3.0; exact certified SHA256",
+      "opsis": "3750 exact public WinForms candidate 0.7.0; stable ABI; no change to 3.0 or WPF 0.6.1",
       "newscrawler": "WinForms >=0.6.1 on current development line",
       "chronikologio": "WinForms >=0.6.1 and WPF >=0.6.1; preserve local Heritage extensions",
       "mediasuite": "Independent Electron; bridge references contract ABI 1.0.0.0, not shared UI",
@@ -145,8 +158,8 @@
         "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
       }
     },
-    "note": "Development pins separate from published installers; no release promotion.",
-    "status": "Separate standalone calendar updater from hosted runtime/WPF candidate. Exact WinForms UI and ABI blobs match both provider sources; fresh Windows compatibility required. Historical evidence and production approval unchanged."
+    "note": "3750 only: exact 0.7.0 DLL pinned in host; CI stages same binary for hosted plugin tests, original provider pins unchanged. No production approval.",
+    "status": "candidate adoption pending exact current CI"
   },
   "legacyProviders": [
     {

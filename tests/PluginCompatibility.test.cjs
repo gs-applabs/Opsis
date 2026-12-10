@@ -144,6 +144,10 @@ test('OPSIS 3+ requires certified UI 0.6.1 and current development pins', () => 
   const digest = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
   assert.equal(lock.shared.minimumUiFileVersionForHost3Plus, '0.6.1.0');
   assert.equal(compat.sharedUi.fileVersion, lock.shared.uiFileVersion);
+  assert.equal(lock.host, '3.6.0.3750');
+  assert.equal(lock.shared.uiFileVersion, '0.7.0.0');
+  assert.equal(lock.shared.uiEvidence.retainedCommit, 'eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d');
+  assert.equal(lock.shared.previousUiEvidence.sha256, '73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095');
   assert.equal(bytes.length, lock.shared.uiEvidence.bytes);
   assert.equal(digest, lock.shared.uiEvidence.sha256);
   assert.equal(compat.sharedUi.sha256, digest);

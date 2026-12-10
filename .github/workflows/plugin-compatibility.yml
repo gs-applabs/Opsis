@@ -84,9 +84,17 @@ jobs:
         shell: powershell
         run: |
           $uiHash = (Get-FileHash -LiteralPath lib/Opsis.UI.dll -Algorithm SHA256).Hash
+          $lock = Get-Content suite/ecosystem-lock.json -Raw | ConvertFrom-Json
+          $candidate = $lock.host -eq '3.6.0.3750' -and $lock.shared.uiFileVersion -eq '0.7.0.0'
+          if ($candidate -and $uiHash -ne $lock.shared.uiEvidence.sha256) { throw 'Incorrect 3750 candidate bytes' }
           foreach ($file in @('_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll')) {
-            if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $uiHash) {
-              throw "Consumer must track the exact certified host UI: $file"
+            if (!(Test-Path -LiteralPath $file)) { throw "Missing tracked consumer UI: $file" }
+            $original = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            if ($original -ne $uiHash) {
+              if (!$candidate -or $original -ne $lock.shared.previousUiEvidence.sha256) { throw "Unexpected consumer UI: $file" }
+              # Only the disposable hosted test checkout is staged, never the source provider or its standalone release.
+              Copy-Item lib/Opsis.UI.dll $file -Force
+              if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $uiHash) { throw "Staged UI mismatch: $file" }
             }
           }
           $expected = (Get-FileHash lib/OpsisNewsCrawler.Plugin.Abstractions.dll -Algorithm SHA256).Hash
@@ -100,6 +108,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'compat-results' | Out-Null
           $version = @()
+          $uiPin = "-p:OpsisCertifiedUiSha256=$((Get-FileHash -LiteralPath lib/Opsis.UI.dll -Algorithm SHA256).Hash)"
           $targetBranch = if ($env:GITHUB_BASE_REF) { $env:GITHUB_BASE_REF } else { $env:GITHUB_REF_NAME }
           if ($targetBranch -like 'codex/3750-*' -or $env:GITHUB_HEAD_REF -like 'codex/3750-*' -or $env:GITHUB_REF_NAME -like 'codex/3750-*') { $targetBranch = 'develop/3.6.0.3750' }
           $expectedHost = if ($targetBranch -eq 'develop/3.6.0.3750') { '3.6.0.3750' } else { '3.0.0.3600' }
@@ -107,17 +116,17 @@ jobs:
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo @version
           if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
           if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne $expectedHost) { throw 'Incorrect host build' }
-          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
+          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx" $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
-          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-plugin" --logger "trx;LogFileName=crawler-plugin.trx"
+          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-plugin" --logger "trx;LogFileName=crawler-plugin.trx" $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Crawler plugin tests failed' }
-          dotnet test _compat/chronikologio/tests/Chronikologio.Core.Tests/Chronikologio.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-core" --logger "trx;LogFileName=chronikologio-core.trx"
+          dotnet test _compat/chronikologio/tests/Chronikologio.Core.Tests/Chronikologio.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-core" --logger "trx;LogFileName=chronikologio-core.trx" $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Chronikologio Core tests failed' }
-          dotnet test _compat/chronikologio/tests/Chronikologio.Plugin.Tests/Chronikologio.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-plugin" --logger "trx;LogFileName=chronikologio-plugin.trx"
+          dotnet test _compat/chronikologio/tests/Chronikologio.Plugin.Tests/Chronikologio.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-plugin" --logger "trx;LogFileName=chronikologio-plugin.trx" $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Chronikologio plugin tests failed' }
-          dotnet publish _compat/crawler/src/OpsisNewsCrawler.OpsisPlugin/OpsisNewsCrawler.OpsisPlugin.csproj -c Release -o plugin-crawler -m:1 --nologo
+          dotnet publish _compat/crawler/src/OpsisNewsCrawler.OpsisPlugin/OpsisNewsCrawler.OpsisPlugin.csproj -c Release -o plugin-crawler -m:1 --nologo $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Crawler plugin publish failed' }
-          dotnet publish _compat/chronikologio/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -o plugin-chronikologio -m:1 --nologo
+          dotnet publish _compat/chronikologio/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -o plugin-chronikologio -m:1 --nologo $uiPin
           if ($LASTEXITCODE -ne 0) { throw 'Chronikologio plugin publish failed' }
       - name: Validate ΧΡΟΝΙΚΟΛΟΓΙΟ 2.0 WPF source and actual smoke
         shell: powershell
@@ -158,7 +167,7 @@ jobs:
             throw 'Host shared UI differs from the certified ecosystem lock'
           }
           $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
-          if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
+          if ($uiVersion -ne $lock.shared.uiFileVersion) { throw "Expected Opsis.UI $($lock.shared.uiFileVersion), found $uiVersion" }
       - name: Load both plugins inside Opsis and verify calendar + feeds
         shell: powershell
         run: |
@@ -205,8 +214,9 @@ jobs:
           $hostUi = (Resolve-Path 'publish/Opsis.UI.dll').Path
           $hash = (Get-FileHash -LiteralPath $hostUi -Algorithm SHA256).Hash
           $mvid = [guid]::Empty
+          $expectedUiVersion = (Get-Content suite/ecosystem-lock.json -Raw | ConvertFrom-Json).shared.uiFileVersion
           if ($loaded.schema -ne 1 -or $loaded.assemblyName -cne 'Opsis.UI' -or
-              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne '0.6.1.0' -or
+              $loaded.assemblyVersion -ne '0.1.0.0' -or $loaded.fileVersion -ne $expectedUiVersion -or
               $loaded.loadedAssemblyCount -ne 1 -or $loaded.isDefaultLoadContext -isnot [bool] -or
               -not $loaded.isDefaultLoadContext -or $loaded.sha256 -ne $hash -or
               -not [guid]::TryParse([string]$loaded.mvid, [ref]$mvid) -or $mvid -eq [guid]::Empty -or
@@ -228,7 +238,7 @@ jobs:
             uiSha256 = $hash
             uiMvid = $mvid.ToString()
             evidenceSha256 = (Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256).Hash
-            scope = 'vendored certified 0.6.1.0 UI loaded in real OPSIS host with both pinned plugins; no release approval'
+            scope = "vendored certified $expectedUiVersion UI loaded in real OPSIS host with both pinned plugins; no release approval"
           } | ConvertTo-Json | Set-Content compat-results/runtime-shared-ui-gate.json
           Write-Host "PASS exactly one runtime Opsis.UI $($loaded.fileVersion) in default load context; SHA256=$hash MVID=$mvid"
       - name: Verify .NET 11 runtime patch upgrade without replacing installed plugins
@@ -311,7 +321,7 @@ jobs:
         if: github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && 'fe9a6d3668564194d8c900005fe1c9e735a2e8fd' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -365,7 +375,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisMediaSuite
-          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && '1cf7bc35216b8be5fcdc07eaa2217e47a5965b25' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
+          ref: ${{ (github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-')) && 'fe9a6d3668564194d8c900005fe1c9e735a2e8fd' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}
           path: _compat/media-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
