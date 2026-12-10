@@ -1006,5 +1006,6 @@
   "Guide.Theme": "Tema",
   "Guide.Dark": "Koyu",
   "Guide.Light": "Açık",
-  "Guide.Family": "Aileyi tanıyın"
+  "Guide.Family": "Aileyi tanıyın",
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: yalnızca entegre çalışma; etkinleştirme ve aile gezinme düzeltmeleri. Eski sürümler engellenir. Önbelleğe alınan eklenti menüleri ve korumalı geri çağrılarla daha hızlı bildirim alanı; Opsis.UI görünümü korunur. Güvenlik engeli tanılaması ve kurtarmaya erişim. Crawler olay dağıtıcısından Channels bağımlılığı kaldırıldı; WebView2 ve menüler daha güvenli biçimde serbest bırakılır. Yalnızca Chronikologio 2.0.0, ABI 1.0.0.0."
 }

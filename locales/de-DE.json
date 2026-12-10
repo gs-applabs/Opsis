@@ -1006,5 +1006,6 @@
   "Guide.Theme": "Design",
   "Guide.Dark": "Dunkel",
   "Guide.Light": "Hell",
-  "Guide.Family": "Die Familie kennenlernen"
+  "Guide.Family": "Die Familie kennenlernen",
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: nur integrierter Betrieb; Aktivierung und Familiennavigation korrigiert, ältere Versionen gesperrt. Schnellere Infobereichsmenüs durch zwischengespeicherte Plugin-Menüs und geschützte Rückrufe; Opsis.UI-Stil bleibt erhalten. Detaillierte Sicherheitsdiagnose und direkter Zugriff auf Wiederherstellung. Channels-Abhängigkeit des Crawler-Ereignisdispatchers entfernt; sicherere Freigabe von WebView2 und Menüs. Nur Chronikologio 2.0.0 mit ABI 1.0.0.0."
 }

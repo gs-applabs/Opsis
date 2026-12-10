@@ -1006,5 +1006,6 @@
   "Guide.Theme": "テーマ",
   "Guide.Dark": "ダーク",
   "Guide.Light": "ライト",
-  "Guide.Family": "ファミリーを見る"
+  "Guide.Family": "ファミリーを見る",
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0：統合モード専用。有効化とファミリー画面のナビゲーションを修正し、旧版をブロック。プラグインメニューのキャッシュと保護されたコールバックで通知領域の応答性を改善し、Opsis.UI の外観を維持。安全性による停止の診断と回復画面へのアクセス。Crawler のイベントディスパッチャーから Channels 依存関係を削除し、WebView2 とメニューの解放を安全化。Chronikologio 2.0.0（ABI 1.0.0.0）のみ対応。"
 }

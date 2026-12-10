@@ -1006,5 +1006,6 @@
   "Guide.Theme": "Tema",
   "Guide.Dark": "Oscuro",
   "Guide.Light": "Claro",
-  "Guide.Family": "Conozca la familia"
+  "Guide.Family": "Conozca la familia",
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: funcionamiento solo integrado, correcciones de activación y navegación familiar. Versiones anteriores bloqueadas. Menús de notificación más ágiles mediante caché y devoluciones de llamada protegidas; se conserva el estilo Opsis.UI. Diagnóstico de bloqueos de seguridad y acceso a recuperación. Eliminada la dependencia Channels del distribuidor de eventos de Crawler; liberación más segura de WebView2 y menús. Solo Chronikologio 2.0.0, ABI 1.0.0.0."
 }

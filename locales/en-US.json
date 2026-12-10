@@ -1055,5 +1055,5 @@
   "Guide.Dark": "Dark",
   "Guide.Light": "Light",
   "Guide.Family": "Meet the family",
-  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: integrated-only operation, activation and family navigation fixes. Older versions blocked. Tray responsiveness fix: cached plugin menu descriptors, no synchronous menu-opening retries, and guarded callbacks. Tray follows Opsis.UI styling. Specific safety-hold diagnostics and direct recovery navigation."
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: integrated-only operation, activation and family navigation fixes. Older versions blocked. Tray responsiveness improved through cached plugin menus and guarded callbacks; Opsis.UI styling retained. Specific safety-hold diagnostics and recovery navigation. Removed the Channels dependency from the Crawler event dispatcher; safer WebView2 retirement and menu disposal. Chronikologio 2.0.0 only, with ABI 1.0.0.0."
 }
