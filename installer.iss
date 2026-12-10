@@ -170,6 +170,8 @@ greek.CrawlerTask=Λήψη και εγκατάσταση του News Crawler 0.3
 english.CrawlerTask=Download and install News Crawler 0.31.0 as an Opsis plugin
 greek.CrawlerInstallFailed=Το Opsis εγκαταστάθηκε, αλλά το πρόσθετο News Crawler απέτυχε (κωδικός %1). Δοκιμάστε ξανά αφού ελέγξετε τις προϋποθέσεις.
 english.CrawlerInstallFailed=Opsis was installed, but the optional News Crawler installer failed (code %1). Check the prerequisites before retrying.
+greek.CrawlerCompatibilityHint=Αν το News Crawler δεν ενεργοποιείται μετά από ενημέρωση Windows, ελέγξτε Εξατομίκευση → Ανάκτηση & ασφάλεια και επανεκκινήστε μετά την ασφαλή έγκριση.
+CrawlerCompatibilityHint=If News Crawler is held after a Windows update, review Personalization > Recovery & safety and restart after explicit approval.
 
 [Tasks]
 Name: "desktopmenu"; Description: "{cm:DesktopMenuTask}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
@@ -579,6 +581,12 @@ begin
   MessageText := FmtMessage(CustomMessage('CrawlerInstallFailed'), [IntToStr(ResultCode)]);
   Log(MessageText);
   SuppressibleMsgBox(MessageText, mbError, MB_OK, IDOK);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and WizardIsTaskSelected('installcrawler') and not CrawlerInstallFailed then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('CrawlerCompatibilityHint');
 end;
 
 function GetCustomSetupExitCode(): Integer;

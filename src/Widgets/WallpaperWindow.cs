@@ -991,18 +991,34 @@ namespace MotionDesk.Widgets
             _settleTimer?.Stop();
             _settleTimer?.Dispose();
             _settleAttemptsLeft = 14;
-            _settleTimer = new System.Windows.Forms.Timer { Interval = 1500 };
-            _settleTimer.Tick += async (_, _) =>
+            var timer = new System.Windows.Forms.Timer { Interval = 1500 };
+            _settleTimer = timer;
+            timer.Tick += async (_, _) =>
             {
-                if (IsDisposed || _settleAttemptsLeft-- <= 0) { _settleTimer?.Stop(); return; }
+                if (IsDisposed || Disposing || !ReferenceEquals(_settleTimer, timer)) return;
+                timer.Stop(); // no overlapping native attach calls from this timer
+                if (_settleAttemptsLeft <= 0) { _settleTimer = null; timer.Dispose(); return; }
+                int attempt = 14 - --_settleAttemptsLeft;
                 IntPtr handle = Handle;
                 Rectangle bounds = TargetScreen.Bounds;
-                bool ok = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
-                MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] settle re-check ({14 - _settleAttemptsLeft}/14) {(ok ? "OK" : "FAILED")}");
-                if (IsDisposed) return;
-                if (ok) KeepBehindIcons();
+                try
+                {
+                    bool ok = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
+                    if (IsDisposed || Disposing || !ReferenceEquals(_settleTimer, timer)) return;
+                    MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] settle re-check ({attempt}/14) {(ok ? "OK" : "FAILED")}");
+                    if (ok) KeepBehindIcons();
+                }
+                catch (Exception ex) { MotionDesk.Services.RotatingLogger.WriteException("Wallpaper settle re-check", ex); }
+                finally
+                {
+                    if (!IsDisposed && !Disposing && ReferenceEquals(_settleTimer, timer))
+                    {
+                        if (_settleAttemptsLeft > 0) timer.Start();
+                        else { _settleTimer = null; timer.Dispose(); }
+                    }
+                }
             };
-            _settleTimer.Start();
+            timer.Start();
         }
 
         private async void ReattachTick(object? sender, EventArgs e)
@@ -1223,6 +1239,7 @@ namespace MotionDesk.Widgets
         private System.Windows.Forms.Timer? _pointerTimer;
         private int _lastPx = -1, _lastPy = -1, _lastBtn = -1;
         private bool _lastOverDesktop;
+        private bool _pointerBusy;
         internal static (int X, int Y, int Buttons) DesktopPointerSample(bool overDesktop, int x, int y, int buttons) =>
             overDesktop ? (x, y, buttons) : (0, 0, 0);
         private void UpdatePointerTimer()
@@ -1233,8 +1250,9 @@ namespace MotionDesk.Widgets
             _pointerTimer.Tick -= PointerTick; _pointerTimer.Tick += PointerTick;
             _pointerTimer.Start();
         }
-        private void PointerTick(object? sender, EventArgs e)
+        private async void PointerTick(object? sender, EventArgs e)
         {
+            if (_pointerBusy || IsDisposed || Disposing || _bridge?.WantsPointer != true || _bridge.ApiActive != true) return;
             var core = _webView?.CoreWebView2;
             if (core == null || _paused || !Visible || !GetCursorPos(out var pt)) return;
             var b = TargetScreen.Bounds;
@@ -1245,9 +1263,15 @@ namespace MotionDesk.Widgets
             (px, py, btn) = DesktopPointerSample(overDesktop, px, py, btn);
             if (px == _lastPx && py == _lastPy && btn == _lastBtn && overDesktop == _lastOverDesktop) return;
             _lastPx = px; _lastPy = py; _lastBtn = btn; _lastOverDesktop = overDesktop;
-            _ = core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'pointer',x:" + (px / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
-                + ",y:" + (py / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + ",left:" + ((btn & 1) != 0 ? "true" : "false")
-                + ",right:" + ((btn & 2) != 0 ? "true" : "false") + ",overDesktop:" + (overDesktop ? "true" : "false") + "})");
+            _pointerBusy = true;
+            try
+            {
+                await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'pointer',x:" + (px / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
+                    + ",y:" + (py / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + ",left:" + ((btn & 1) != 0 ? "true" : "false")
+                    + ",right:" + ((btn & 2) != 0 ? "true" : "false") + ",overDesktop:" + (overDesktop ? "true" : "false") + "})");
+            }
+            catch (Exception) { _lastPx = _lastPy = _lastBtn = -1; }
+            finally { _pointerBusy = false; }
         }
         private static bool IsDesktopSurface(IntPtr h)
         {

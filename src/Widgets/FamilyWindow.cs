@@ -289,6 +289,7 @@ namespace MotionDesk.Widgets
                 OpenTarget("https://github.com/gs-applabs/OpsisNewsCrawler/releases/tag/v0.31.0");
                 return;
             }
+            string state = "not-loaded";
             try
             {
                 if (host.CurrentCrawlerPageKey() == null)
@@ -296,7 +297,7 @@ namespace MotionDesk.Widgets
                     if (MessageBox.Show(owner, greek ? "Να ενεργοποιηθεί το συγκεκριμένο πακέτο Crawler και να αφαιρεθεί τυχόν αποκλεισμός του; Οι έλεγχοι ασφαλείας και η έγκριση του πακέτου διατηρούνται."
                         : "Activate this Crawler package and remove its startup exclusion if present? Security checks and package approval remain required.", "OPSIS",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                    host.ActivateCurrentCrawlerForUser(folder =>
+                    state = host.ActivateCurrentCrawlerForUser(folder =>
                     {
                         if (owner != null) TrayApplicationContext.ReviewPendingPlugins(owner, folder);
                     });
@@ -310,9 +311,16 @@ namespace MotionDesk.Widgets
                 }
             }
             catch (Exception ex) { RotatingLogger.Write("Crawler activation: " + ex.Message); }
-            MessageBox.Show(owner, greek ? "Ο Crawler δεν είναι ακόμη ενεργός. Ελέγξτε Σχετικά → Plugins για έγκριση, αναστολή ή ενεργοποίηση και δοκιμάστε ξανά."
-                : "Crawler is not active yet. Check About → Plugins for approval, holds or activation and try again.", "OPSIS");
-            TrayApplicationContext.OpenPage?.Invoke("About");
+            string reason = state == "held" ? host.CrawlerSafetyHoldReason() ?? state : state;
+            string message = reason switch
+            {
+                "safe-mode" => greek ? "Το OPSIS βρίσκεται σε ασφαλή λειτουργία. Επανεκκινήστε μετά από σταθερή συνεδρία." : "OPSIS is in Safe Mode. Restart after a stable session.",
+                "windows-review" => greek ? "Απαιτείται έλεγχος αλλαγών Windows στην Εξατομίκευση → Ανάκτηση & ασφάλεια." : "Review Windows changes in Personalization → Recovery & safety.",
+                "compatibility-restart" => greek ? "Απαιτείται πλήρης επανεκκίνηση μετά την έγκριση συμβατότητας." : "Restart OPSIS completely after compatibility approval.",
+                _ => greek ? "Ο Crawler δεν είναι ακόμη ενεργός. Ελέγξτε Σχετικά → Plugins." : "Crawler is not active yet. Check About → Plugins."
+            };
+            MessageBox.Show(owner, message + Environment.NewLine + "Status: " + reason, "OPSIS");
+            TrayApplicationContext.OpenPage?.Invoke(reason is "windows-review" or "compatibility-restart" ? "RecoverySafety" : "About");
         }
 
         private static async Task InstallFamilyAppAsync(FamilyApp app, Control card, Opsis.UI.FlatButton button, Label state, bool greek)

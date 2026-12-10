@@ -408,8 +408,11 @@ namespace MotionDesk.Services
             if (folder == null) return "not-installed";
             if (_shutdownRequested || _globalHoldUntilRestart) return "restart-required";
             if (!AppSettings.Peek().PluginsEnabled) return "global-disabled";
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview ||
-                WindowsUpdateGuard.RuntimeHold || _compatibilitySuspended) return "held";
+            if (CrawlerSafetyHoldReason() is { } hold)
+            {
+                Log("Crawler activation held: " + hold);
+                return "held";
+            }
             var loaded = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId));
             if (loaded is { TrustRevoked: true }) return "revoked";
             if (loaded is { StopFailed: true } || loaded is { Retired: true }) return "restart-required";
@@ -423,6 +426,15 @@ namespace MotionDesk.Services
                 review(folder);
             if (CurrentCrawlerPageKey() != null) return "active";
             return InstalledPackageState(folder);
+        }
+
+        internal string? CrawlerSafetyHoldReason()
+        {
+            if (SafeModeService.IsSafeMode) return "safe-mode";
+            if (WindowsUpdateGuard.RestartRequired) return "compatibility-restart";
+            if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return "windows-review";
+            if (_compatibilitySuspended) return "compatibility-restart";
+            return null;
         }
 
         internal string? CurrentCrawlerPageKey()
