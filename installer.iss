@@ -14,8 +14,8 @@
 #define MyAppVersion GetFileVersion(PublishDir + "\" + MyAppExeName)
 #include "installer\dependencies.iss"
 
-#if !FileExists(PublishDir + "\assets\intro\intro.webm")
-  #error Required OPSIS intro asset missing: intro.webm
+#if !FileExists(PublishDir + "\assets\intro\intro.mp4")
+  #error Required OPSIS intro asset missing: intro.mp4
 #endif
 #if !FileExists(PublishDir + "\assets\intro\index.html")
   #error Required OPSIS intro asset missing: index.html
