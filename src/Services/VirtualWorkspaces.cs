@@ -193,6 +193,7 @@ internal static class VirtualWorkspaces
 
     internal static void OpenTaskView()
     {
+        CancelSwitch();
         // Explicit Task View actions must never dispatch back into DeskFlip.
         MotionDesk.Widgets.DeskFlipEngine.DisableWinTab();
         DesktopKey(0x09, ctrl: false);
@@ -200,14 +201,23 @@ internal static class VirtualWorkspaces
     internal static void OpenSystemTray() => DesktopKey(0x42, ctrl: false);
     internal static void OpenNotifications() => DesktopKey(0x4E, ctrl: false);
     internal static void OpenQuickSettings() => DesktopKey(0x41, ctrl: false);
-    internal static void CreateDesktop() => DesktopKey(0x44);
-    internal static void CloseDesktop() => DesktopKey(0x73);
-    internal static void Switch(bool next) => DesktopKey(next ? (byte)0x27 : (byte)0x25);
+    internal static void CreateDesktop() { CancelSwitch(); DesktopKey(0x44); }
+    internal static void CloseDesktop() { CancelSwitch(); DesktopKey(0x73); }
+    internal static void Switch(bool next) { CancelSwitch(); DesktopKey(next ? (byte)0x27 : (byte)0x25); }
+
+    internal static void CancelSwitch()
+    {
+        var timer = _switchTimer;
+        _switchTimer = null;
+        timer?.Stop();
+        timer?.Dispose();
+        ReleaseManagerIfIdle();
+    }
 
     internal static void SwitchTo(Guid target)
     {
         if (target == Guid.Empty || RuntimeSessionPolicy.IsTerminating || SafeModeService.IsSafeMode) return;
-        _switchTimer?.Dispose();
+        CancelSwitch();
         var timer = _switchTimer = new System.Windows.Forms.Timer { Interval = 340 };
         int attempts = 0;
         Guid previous = Guid.Empty;
@@ -217,7 +227,7 @@ internal static class VirtualWorkspaces
             if (!ReferenceEquals(_switchTimer, timer)) return;
             if (RuntimeSessionPolicy.IsTerminating || SafeModeService.IsSafeMode)
             {
-                _switchTimer = null; timer.Dispose(); ReleaseManagerIfIdle(); return;
+                CancelSwitch(); return;
             }
             try
             {
@@ -228,19 +238,16 @@ internal static class VirtualWorkspaces
             if (index >= 0 && destination >= 0 && index != destination && awaitingSwitch) return;
             if (index < 0 || destination < 0 || index == destination || previous == current || attempts++ >= ordered.Length)
             {
-                timer.Dispose();
-                if (ReferenceEquals(_switchTimer, timer)) _switchTimer = null;
-                ReleaseManagerIfIdle();
+                CancelSwitch();
                 return;
             }
             previous = current;
             requestedAt = Environment.TickCount64;
-            Switch(next: destination > index);
+            DesktopKey(destination > index ? (byte)0x27 : (byte)0x25);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or InvalidOperationException)
             {
-                if (ReferenceEquals(_switchTimer, timer)) _switchTimer = null;
-                timer.Dispose(); ReleaseManagerIfIdle();
+                if (ReferenceEquals(_switchTimer, timer)) CancelSwitch();
                 RotatingLogger.Write("Workspace switch stopped: " + ex.GetType().Name);
             }
         }

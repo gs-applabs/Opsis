@@ -75,6 +75,7 @@ public sealed partial class MainWindow
         {
             if (desktops.SelectedItem is DesktopChoice choice) VirtualWorkspaces.SwitchTo(choice.Id);
         }, 195));
+        navigation.Controls.Add(StudioButton(StudioText("Cancel switching", "Ακύρωση μετάβασης"), VirtualWorkspaces.CancelSwitch, 195));
         navigation.Controls.Add(StudioButton(StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView, 155));
         navigation.Controls.Add(StudioButton(StudioText("New desktop", "Νέα επιφάνεια"), VirtualWorkspaces.CreateDesktop, 155));
         navigation.Controls.Add(StudioButton(StudioText("Close current", "Κλείσιμο τρέχουσας"), VirtualWorkspaces.CloseDesktop, 155));

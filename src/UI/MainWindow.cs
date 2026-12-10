@@ -4743,7 +4743,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 if (list.SelectedItem is not PaletteCommand command) return;
                 string id = command.Id;
-                try { CommandHistoryStore.RecordUse(id); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { RotatingLogger.Write("Command history not saved: " + ex.GetType().Name); }
+                try { CommandHistoryStore.RecordUse(id); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { RotatingLogger.Write("Command history not saved: " + ex.GetType().Name); }
                 switch (id) {
                     case "Dashboard": NavigateTo("Dashboard"); break; case "WidgetGallery": NavigateTo("Widgets"); break; case "DeskZones": NavigateTo("DeskZones"); break; case "DeskContainers": NavigateTo("DeskContainers"); break; case "DeskStrip": NavigateTo("DeskStrip"); break;
                     case "DeskMusicVisualizer": NavigateTo("DeskMusicVisualizer"); break;

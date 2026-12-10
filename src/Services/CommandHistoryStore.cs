@@ -33,7 +33,7 @@ internal static class CommandHistoryStore
                 .OrderByDescending(e => e.UsedUtc)
                 .DistinctBy(e => e.Id, StringComparer.OrdinalIgnoreCase).Take(MaxEntries).ToList();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException) { return new(); }
     }
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 160 &&

@@ -84,6 +84,9 @@ public sealed partial class MainWindow
                 case Keys.Down when results is { Visible: true } && results.Items.Count > 0:
                     results.SelectedIndex = Math.Min(results.Items.Count - 1, results.SelectedIndex + 1);
                     break;
+                case Keys.Tab when !e.Shift && results is { Visible: true } && results.Items.Count > 0:
+                    results.Focus();
+                    break;
                 case Keys.Up when results is { Visible: true } && results.Items.Count > 0:
                     results.SelectedIndex = Math.Max(0, results.SelectedIndex - 1);
                     break;
@@ -258,17 +261,17 @@ public sealed partial class MainWindow
         if (query.Length == 0) { HideUniversalSearch(); return; }
         if (_universalSearchResults == null)
         {
-            _universalSearchResults = new ListBox { Name = "universal-feature-results", IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, TabStop = false };
+            _universalSearchResults = new ListBox { Name = "universal-feature-results", AccessibleName = StudioText("Search results", "Αποτελέσματα αναζήτησης"), IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, TabStop = false };
             _universalSearchResults.MouseUp += (_, e) =>
             {
                 int hit = _universalSearchResults.IndexFromPoint(e.Location);
-                if (hit >= 0 && _universalSearchResults.Items[hit] is SearchDestination item) OpenSearchDestination(item);
+                if (e.Button == MouseButtons.Left && hit >= 0 && _universalSearchResults.Items[hit] is SearchDestination item) OpenSearchDestination(item);
             };
             _universalSearchResults.LostFocus += (_, _) => { if (!input.Focused) HideUniversalSearch(); };
             _universalSearchResults.KeyDown += (_, e) =>
             {
-                if (e.KeyCode == Keys.Escape) { HideUniversalSearch(); input.Focus(); }
-                else if (e.KeyCode == Keys.Enter && _universalSearchResults.SelectedItem is SearchDestination item) OpenSearchDestination(item);
+                if (e.KeyCode == Keys.Escape) { input.Focus(); HideUniversalSearch(); e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.Enter && _universalSearchResults.SelectedItem is SearchDestination item) { OpenSearchDestination(item); e.SuppressKeyPress = true; }
             };
             Controls.Add(_universalSearchResults);
         }
