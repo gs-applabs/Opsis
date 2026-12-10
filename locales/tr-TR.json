@@ -979,7 +979,7 @@
   "Win.ImportBackup": "Eski ayarlarınızın bir yedeği şuraya kaydedildi: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: başlangıç ekranı artık Windows görünümü sayfalarının tümüne (Kişiselleştirme, Otomasyon, Performans, Profiller, Ses) bağlanıyor ve çalışan sürümün notlarını gösteriyor; Hakkında çalışan sürümün notlarını gösteriyor; metinler 14 dilin tümünde yenilendi; eski 2.6.0 etiketleri kaldırıldı."
 ,
-  "VersionNotes.3.0.0.3625": "+ Açılış ekranı ve temel özellikleri anlatan hoş geldiniz kılavuzu.\n~ “Yardım, geçmiş ve lisans” penceresinin yeni görünümü.\n~ Spectrum simgeli kurulum girişi.\n~ Yuvarlak sekmeler ve satırda dört uygulamalı Opsis ailesi penceresi.\n~ Sürüm geçmişi kendi kendine kaymadan hemen açılır.",
+  "VersionNotes.3.0.0.3625": "+ Açılış ekranı ve temel özellikleri anlatan hoş geldiniz kılavuzu.\n~ “Yardım, geçmiş ve lisans” penceresinin yeni görünümü.\n~ Spectrum simgeli kurulum girişi.\n~ Yuvarlak sekmeler ve satırda dört uygulamalı Opsis ailesi penceresi.\n~ Sürüm geçmişi kendi kendine kaymadan hemen açılır.\n~ OpsisUI anahtar ve listeleri ile okunabilir konum düğmeleri olan ses görselleştirici.",
   "VersionNotes.3.0.0.3620": "~ Hakkında bölümündeki güncelleme işlemleri ilerleme, iptal ve sürüm notlarıyla geri getirildi.\n~ Otomatik bildirimler, bağımlılık algılama ve güvenli eklenti güncellemeleri iyileştirildi.\n~ Komut geçmişi, eşzamanlı WMV dönüştürme ve arşiv çıkarma düzeltildi.\n~ Eski Appearance eklentisi güvenli biçimde dışlandı ve eklenti durumu netleştirildi.",
   "Guide.Welcome": "Hoş geldiniz",
   "Guide.Page1.Title": "Canlı duvar kâğıdı",

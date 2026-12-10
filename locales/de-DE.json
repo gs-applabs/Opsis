@@ -979,7 +979,7 @@
   "Win.ImportBackup": "Eine Sicherungskopie deiner alten Einstellungen wurde gespeichert unter: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: Der Startbildschirm verlinkt jetzt alle Seiten zum Windows-Aussehen (Personalisierung, Automatisierung, Leistung, Profile, Klang) und zeigt die Hinweise der laufenden Version; Über zeigt die Hinweise der laufenden Version; Texte in allen 14 Sprachen aktualisiert; die alten 2.6.0-Bezeichnungen wurden entfernt."
 ,
-  "VersionNotes.3.0.0.3625": "+ Startbildschirm und Willkommensanleitung mit den wichtigsten Funktionen.\n~ Neues Aussehen für das Fenster „Hilfe, Verlauf und Lizenz“.\n~ Installationsintro mit dem Spectrum-Symbol.\n~ Runde Registerkarten und „Opsis-Familie“ mit vier Apps pro Zeile.\n~ Der Versionsverlauf öffnet sofort, ohne von selbst zu scrollen.",
+  "VersionNotes.3.0.0.3625": "+ Startbildschirm und Willkommensanleitung mit den wichtigsten Funktionen.\n~ Neues Aussehen für das Fenster „Hilfe, Verlauf und Lizenz“.\n~ Installationsintro mit dem Spectrum-Symbol.\n~ Runde Registerkarten und „Opsis-Familie“ mit vier Apps pro Zeile.\n~ Der Versionsverlauf öffnet sofort, ohne von selbst zu scrollen.\n~ Audio-Visualizer mit OpsisUI-Schaltern und -Listen und lesbaren Positionsschaltflächen.",
   "VersionNotes.3.0.0.3620": "~ Aktualisierungsaktionen unter Info mit Fortschritt, Abbruch und Versionshinweisen wiederhergestellt.\n~ Automatische Benachrichtigungen, Abhängigkeitserkennung und sichere Plugin-Updates verbessert.\n~ Befehlsverlauf, parallele WMV-Konvertierung und Archivextraktion korrigiert.\n~ Altes Appearance-Plugin sicher ausgeschlossen; Plugin-Status verdeutlicht.",
   "Guide.Welcome": "Willkommen",
   "Guide.Page1.Title": "Lebendiger Hintergrund",
