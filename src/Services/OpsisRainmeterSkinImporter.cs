@@ -181,8 +181,36 @@ public static class OpsisRainmeterSkinImporter
         }
         if (meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase)))
         {
-            if (meters.Length != 1) throw new InvalidDataException("Shape meters currently require a standalone skin.");
-            return PreviewShapes(sections, meters[0], importedName);
+            if (meters.Length > 8 || meters.Any(x => !x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Mixed Shape and other meter types cannot be preserved by this native layout.");
+            var shapes = new List<OpsisWidgetDesigner.ShapeSpec>();
+            int canvasWidth = 190, canvasHeight = 80;
+            foreach (var meter in meters)
+            {
+                if (HeaderSections.Contains(meter.Key)) throw new InvalidDataException("Invalid meter header.");
+                var subset = sections.Where(x => HeaderSections.Contains(x.Key))
+                    .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+                var options = new Dictionary<string, string>(meter.Value, StringComparer.OrdinalIgnoreCase);
+                int x = options.Remove("X", out var xText) ? Number(xText, 0, 0, 1200) : 0;
+                int y = options.Remove("Y", out var yText) ? Number(yText, 0, 0, 700) : 0;
+                subset.Add(meter.Key, options);
+                var part = PreviewShapes(subset, new KeyValuePair<string, Dictionary<string, string>>(meter.Key, options), importedName);
+                foreach (var shape in part.Shapes!)
+                {
+                    var moved = shape with { X = shape.X + x, Y = shape.Y + y };
+                    if (moved.X + moved.Width > 1200 || moved.Y + moved.Height > 700 || shapes.Count >= 8)
+                        throw new InvalidDataException("Combined shapes exceed native canvas or shape quota.");
+                    shapes.Add(moved);
+                }
+                canvasWidth = Math.Max(canvasWidth, x + (options.ContainsKey("W") ?
+                    Number(options["W"], 190, 1, 1200) : part.Shapes!.Max(s => s.X + s.Width)));
+                canvasHeight = Math.Max(canvasHeight, y + (options.ContainsKey("H") ?
+                    Number(options["H"], 80, 1, 700) : part.Shapes!.Max(s => s.Y + s.Height)));
+            }
+            if (sections.Keys.Any(k => !HeaderSections.Contains(k) && !meters.Any(m => m.Key.Equals(k, StringComparison.OrdinalIgnoreCase))))
+                throw new InvalidDataException("Unrecognized active skin section.");
+            if (canvasWidth > 1200 || canvasHeight > 700) throw new InvalidDataException("Combined shape canvas exceeds quota.");
+            return new Preview(importedName, "Text", "", "#00D2FF", 30, canvasWidth, canvasHeight, Shapes: shapes.ToArray());
         }
         if (meters.Length <= 1) return PreviewSingle(text, importedName);
         if (meters.Length > 8 || meters.Any(x => !SupportedMeter(x.Value["Meter"])))
@@ -214,7 +242,9 @@ public static class OpsisRainmeterSkinImporter
         }
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
         var first = previews[0];
-        return first with { Width = previews.Max(x => x.Width), Height = Math.Clamp(previews.Sum(x => x.Height), 80, 700),
+        int totalHeight = previews.Sum(x => x.Height);
+        if (totalHeight > 700) throw new InvalidDataException("Combined rows exceed native canvas height; refusing clipped conversion.");
+        return first with { Width = previews.Max(x => x.Width), Height = totalHeight,
             Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign, x.BarOrientation, x.BarFlip, x.HistogramStart)).ToArray() };
     }
 

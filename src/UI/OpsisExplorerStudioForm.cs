@@ -110,7 +110,9 @@ public sealed class OpsisExplorerStudioForm : Form
             var renameNamed = new Button { Text = "Rename / Μετονομασία", AutoSize = true };
             var importNamed = new Button { Text = "Import JSON / Εισαγωγή", AutoSize = true };
             var exportNamed = new Button { Text = "Export JSON / Εξαγωγή", AutoSize = true };
-            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, deleteNamed, importNamed, exportNamed]);
+            var duplicateNamed = new Button { Text = "Duplicate / Αντιγραφή", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, duplicateNamed, deleteNamed, importNamed, exportNamed]);
+            namedBar.Height = 108;
             var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
             var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
             var upFolder = new Button { Text = "↑", AutoSize = true, AccessibleName = "Move folder up" };
@@ -202,6 +204,18 @@ public sealed class OpsisExplorerStudioForm : Form
                 string requested = newName.Text.Trim();
                 ExplorerSessionStore.RenameNamed(oldName, requested);
                 RefreshNamed(requested);
+            });
+            duplicateNamed.Click += (_, _) => TryAction(() =>
+            {
+                string source = named.Text.Trim();
+                string stem = source.Length > 48 ? source[..48] : source;
+                string[] existing = ExplorerSessionStore.ListNamed();
+                string destination = stem + " Copy";
+                for (int i = 2; existing.Contains(destination, StringComparer.OrdinalIgnoreCase); i++)
+                    destination = stem + " Copy " + i;
+                ExplorerSessionStore.DuplicateNamed(source, destination);
+                RefreshNamed(destination);
+                Display(ExplorerSessionStore.ReadNamed(destination));
             });
             deleteNamed.Click += (_, _) => TryAction(() =>
             {

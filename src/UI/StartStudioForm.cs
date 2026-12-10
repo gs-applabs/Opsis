@@ -112,7 +112,33 @@ public sealed class StartStudioForm : Form
         _groupByFolder.CheckedChanged += (_, _) => ChangePresentation();
         _search.TextChanged += (_, _) => RefreshResults();
         _results.DoubleClick += (_, _) => OpenSelected();
-        _results.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { OpenSelected(); e.Handled = true; } };
+        _results.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { OpenSelected(); e.SuppressKeyPress = true; }
+        };
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode is not (Keys.Down or Keys.Enter) || _scanning || _results.Items.Count == 0) return;
+            if (_results.SelectedItems.Count == 0)
+            {
+                _results.Items[0].Selected = true;
+                _results.Items[0].Focused = true;
+                _results.Items[0].EnsureVisible();
+            }
+            if (e.KeyCode == Keys.Enter && _search.Text.Trim().Length > 0) OpenSelected();
+            else _results.Focus();
+            e.SuppressKeyPress = true;
+        };
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                if (_search.Text.Length > 0) { _search.Clear(); _search.Focus(); }
+                else Close();
+                e.SuppressKeyPress = true;
+            }
+        };
         Shown += async (_, _) => { _search.Focus(); await LoadShortcutsAsync(); };
         Disposed += (_, _) => { _scanCancellation.Cancel(); _scanCancellation.Dispose(); _startIcon?.Dispose(); };
     }

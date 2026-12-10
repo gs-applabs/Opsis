@@ -177,6 +177,23 @@ public static class ExplorerSessionStore
         stream.Flush(true);
     }
 
+    public static void DuplicateNamed(string source, string destination)
+    {
+        if (!ValidSessionName(source) || !ValidSessionName(destination))
+            throw new ArgumentException("Invalid session name.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.TryGetValue(source, out var paths))
+                throw new InvalidOperationException("Explorer session not found.");
+            if (sessions.ContainsKey(destination) || sessions.Count >= MaximumNamedSessions)
+                throw new InvalidOperationException("Session name already exists or session limit reached.");
+            sessions.Add(destination, paths.ToArray());
+            OpsisRecoveryHub.Snapshot("Before duplicating named Explorer session");
+            WriteNamedCore(sessions);
+        }
+    }
+
     public static bool DeleteNamed(string name)
     {
         if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));

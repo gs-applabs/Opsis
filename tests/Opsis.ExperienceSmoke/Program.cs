@@ -3497,6 +3497,12 @@ try
     Check(namedOverwriteDenied && ExplorerSessionStore.ListNamed().SequenceEqual(new[]{"Work"}) &&
         ExplorerSessionStore.ReadNamed("work").SequenceEqual(new[]{localFolder}),
         "Explorer named sessions preserve identity and require explicit overwrite");
+    ExplorerSessionStore.DuplicateNamed("Work", "Work Copy");
+    Check(ExplorerSessionStore.ReadNamed("Work Copy").SequenceEqual(new[]{localFolder}), "Explorer duplicate preserves folder order");
+    bool copyCollision = false;
+    try { ExplorerSessionStore.DuplicateNamed("Work", "work copy"); } catch (InvalidOperationException) { copyCollision = true; }
+    Check(copyCollision, "Explorer duplicate refuses case-insensitive collision");
+    ExplorerSessionStore.DeleteNamed("Work Copy");
     ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder},replace:true);
     Check(ExplorerSessionStore.DeleteNamed("work") && ExplorerSessionStore.ListNamed().Length==0,
         "Explorer named session deletion only removes metadata");
@@ -3906,6 +3912,14 @@ try
     }
     var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
     var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
+    var offsetShape = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[A]\nMeter=Shape\nShape=Rectangle 5,5,20,20\n[B]\nMeter=Shape\nX=100\nY=50\nShape=Rectangle 2,3,20,20", "Ordered Shapes"));
+    Check(offsetShape.Shapes is { Length: 2 } && offsetShape.Shapes[0].X == 5 &&
+        offsetShape.Shapes[1].X == 102 && offsetShape.Shapes[1].Y == 53, "Multi-shape Rainmeter conversion preserves offsets and paint order");
+    bool combinedShapeClipped = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[A]\nMeter=Shape\nX=1190\nShape=Rectangle 0,0,20,20", "Clipped Combined"); }
+    catch (InvalidDataException) { combinedShapeClipped = true; }
+    Check(combinedShapeClipped, "Combined Rainmeter shape bounds are fail-closed");
     Check(shapeLayout.Shapes is { Length: 2 } && shapeLayout.Shapes[0].Fill == "#800A141E" &&
         shapeLayout.Shapes[1].X == 80 && shapeLayout.Shapes[1].Width == 40, "Rainmeter static shapes and alpha roundtrip");
     using (var shapeBitmap = new System.Drawing.Bitmap(190,80))
