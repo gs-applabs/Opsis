@@ -1,22 +1,83 @@
-name: OPSIS 3600 provider detection regression
+name: OPSIS 3630 actual Crawler installer and family regression
 on:
   push:
-    branches: ['fix/3.0.0.3600-provider-detection']
+    branches: ['fix/3.0.0.3630-crawler-current-only']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-      - run: |
+      - name: Run existing experience smoke and exact version checks
+        run: |
+          $ErrorActionPreference='Stop'
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if($LASTEXITCODE -ne 0){throw 'Experience regression failed'}
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
-          if($LASTEXITCODE -ne 0){throw 'Host build failed'}
-          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600'){throw 'Host version mismatch'}
+          node --test tests/PluginCompatibility.test.cjs
+          if($LASTEXITCODE -ne 0){throw 'Compatibility source checks failed'}
+      - name: Obtain exact verified official Crawler and Inno Setup
+        run: |
+          $ErrorActionPreference='Stop'
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.31.0/OpsisNewsCrawler-Setup.exe' -OutFile crawler.exe
+          if((Get-FileHash crawler.exe).Hash -ne '4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3'){throw 'Crawler hash mismatch'}
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile inno.exe
+          $sig=Get-AuthenticodeSignature inno.exe
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.'){throw 'Inno signature invalid'}
+          $dir=Join-Path $env:RUNNER_TEMP 'Inno7'
+          $p=Start-Process (Resolve-Path inno.exe) -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$dir+'"') -Wait -PassThru
+          if($p.ExitCode -ne 0){throw 'Inno install failed'}
+          "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Compile exact 3630 installer using existing production build
+        run: |
+          $ErrorActionPreference='Stop'
+          & installer/build.ps1 -Compiler $env:ISCC_EXE -CrawlerSetup (Resolve-Path crawler.exe).Path
+          if($LASTEXITCODE -ne 0){throw 'Build failed'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3630'){throw 'Wrong host identity'}
+          $setup=Get-Item Output/OpsisSetup-3.0.0.3630.exe
+          if($setup.VersionInfo.FileVersion -ne '3.0.0.3630'){throw 'Wrong installer identity'}
+          (Get-FileHash $setup.FullName).Hash.ToLowerInvariant()+'  '+$setup.Name | Set-Content ($setup.FullName+'.sha256')
+      - name: Actual installer with integrated Crawler task and real host navigation
+        run: |
+          $ErrorActionPreference='Stop'
+          $setup=(Resolve-Path Output/OpsisSetup-3.0.0.3630.exe).Path
+          $root=Join-Path $env:ProgramFiles 'Opsis - Desktop Customization'
+          $e=(New-Item -ItemType Directory -Force evidence).FullName
+          $p=Start-Process $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none /TASKS=installcrawler /DIR="'+$root+'" /LOG="'+(Join-Path $e 'install.log')+'"') -PassThru
+          if(!$p.WaitForExit(300000)){Stop-Process -Id $p.Id -Force;throw 'Installer timeout'}
+          if($p.ExitCode -ne 0){throw "Installer exit $($p.ExitCode)"}
+          $dlls=@(Get-ChildItem (Join-Path $root 'plugins') -Recurse -Filter OpsisNewsCrawler.OpsisPlugin.dll)
+          if($dlls.Count -ne 1){throw 'Expected one integrated Crawler entrypoint'}
+          if([Reflection.AssemblyName]::GetAssemblyName($dlls[0].FullName).Version.ToString() -ne '1.0.0.0' -or $dlls[0].VersionInfo.ProductVersion -notmatch '^0\.31\.0(?:\.0)?(?:\+.*)?$'){throw 'Wrong actual Crawler product/ABI'}
+          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'opsis3630-isolated'
+          $env:OPSIS_E2E='1'
+          $env:OPSIS_E2E_CRAWLER_ONLY='1'
+          $p=Start-Process (Join-Path $root 'Opsis.exe') -ArgumentList ('--test-plugin-widget "'+$e+'"') -PassThru
+          if(!$p.WaitForExit(150000)){Stop-Process -Id $p.Id -Force;throw 'Host runtime timeout'}
+          if($p.ExitCode -ne 0){throw "Crawler host regression exit $($p.ExitCode)"}
+          $result=Get-Content evidence/crawler-family.json -Raw | ConvertFrom-Json
+          if(!$result.active -or !$result.installed -or $result.standaloneLaunch -or !$result.navigationKey -or $result.owners -ne 1){throw 'Family navigation or ownership regression'}
+          Get-Content evidence/crawler-family.json
+          Copy-Item (Join-Path $env:OPSIS_APPDATA 'plugins.log') evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OPSIS-3630-crawler-evidence
+          path: evidence/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: OPSIS-3.0.0.3630-TEST
+          path: |
+            Output/OpsisSetup-3.0.0.3630.exe
+            Output/OpsisSetup-3.0.0.3630.exe.sha256
+            Output/release-identity.json
+          if-no-files-found: error

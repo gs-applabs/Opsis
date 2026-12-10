@@ -767,6 +767,9 @@ namespace MotionDesk.UI
         public void NavigateTo(string pageKey)
         {
             if (pageKey == "Profiles") pageKey = "Automation";
+            if (pageKey.StartsWith("plugin:", StringComparison.Ordinal) && !_navButtons.ContainsKey(pageKey) &&
+                Services.PluginHost.Instance.GetNavigationItems().Any(item => "plugin:" + item.Key == pageKey))
+                RebuildSidebarNav();
             if (_navButtons.TryGetValue(pageKey, out var button))
                 button.PerformClick();
         }
