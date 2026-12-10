@@ -4764,9 +4764,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     case "OpsisScreensaverStudio":
                         using (var form = new OpsisScreensaverSettingsForm()) form.ShowDialog(this);
                         break;
-                    case "OpsisEcosystem": NavigateTo("Personalization"); break;
+                    case "OpsisEcosystem": NavigatePersonalizationSection("ecosystem"); break;
                     case string featureId when featureId.StartsWith("feature:", StringComparison.Ordinal):
-                        NavigateTo("Personalization"); break;
+                        OpenCatalogFeature(featureId["feature:".Length..]); break;
                     case string galleryId when galleryId.StartsWith("gallery:", StringComparison.Ordinal):
                         if (galleryCommands.TryGetValue(galleryId, out var asset))
                         {
@@ -4815,6 +4815,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 if (list.Items.Count > 0) list.SelectedIndex = 0;
             };
             list.DoubleClick += (_, _) => Execute();
+            list.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Execute(); }
+                else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; dialog.Close(); }
+            };
             box.KeyDown += (_, e) =>
             {
                 if (e.KeyCode == Keys.Enter) { Execute(); e.SuppressKeyPress = true; }

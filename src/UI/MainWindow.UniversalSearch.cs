@@ -200,6 +200,43 @@ public sealed partial class MainWindow
         }
     }
 
+    private void NavigatePersonalizationSection(string section)
+    {
+        if (!PersonalizationSections.Contains(section)) return;
+        if (_personalizationSection != section) _lastPageKey = null;
+        _personalizationSection = section;
+        NavigateTo("Personalization");
+    }
+
+    private void OpenCatalogFeature(string moduleId)
+    {
+        var module = OpsisModCore.Catalog.FirstOrDefault(x => x.HasNativeImplementation && x.Id == moduleId);
+        if (module == null) return;
+        // Navigation only: all mutations and consent remain in the existing page/owner.
+        string? page = module.Id switch
+        {
+            "desktop.snap-layouts" => "DeskZones",
+            "desktop.spaces" or "desktop.multi-monitor" => "Wallpaper",
+            "desktop.command-palette" => "Settings",
+            "wallpaper.weather" or "wallpaper.scene-composer" or "wallpaper.scene-rules" or "wallpaper.scene-3d" => "Wallpaper",
+            "wallpaper.performance" or "wallpaper.gpu-manager" => "Performance",
+            "widgets.opsis" or "widgets.layout-studio" => "Widgets",
+            _ => null
+        };
+        if (page != null && _navButtons.ContainsKey(page)) { NavigateTo(page); return; }
+        NavigatePersonalizationSection(module.Group switch
+        {
+            "Safety" => "recovery",
+            "Start" or "Taskbar" => "start-taskbar",
+            "Explorer" => "explorer",
+            "Desktop" or "Mouse" => module.Id == "windows.window-rules" ? "automation" : "desktop",
+            "Themes" => "appearance",
+            "Wallpaper" or "Widgets" => "wallpaper-widgets",
+            "Automation" => "automation",
+            _ => "ecosystem"
+        });
+    }
+
     private IEnumerable<SearchDestination> SearchDestinations()
     {
         var labels = new Dictionary<string, string>
@@ -235,9 +272,7 @@ public sealed partial class MainWindow
             string query = _universalSearch?.Text ?? "";
             yield return new SearchDestination(category.Title, category.Title + " " + category.Terms, () =>
             {
-                if (_personalizationSection != category.Id) _lastPageKey = null;
-                _personalizationSection = category.Id;
-                NavigateTo("Personalization");
+                NavigatePersonalizationSection(category.Id);
                 PageSearch.Reveal(_content, query);
             });
         }
