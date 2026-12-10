@@ -93,14 +93,18 @@ public static partial class OpsisRecoveryHub
     // internal transaction. Reuses RecoveryHub's typed compare/write/readback
     // and reverse-on-failure mechanism; the canonical value is never written.
     internal static void ApplyLegacyRegistryCleanup(RegistryKey hive, string sid, string key, string exe,
-        UpgradeRegistrySnapshot plan)
+        UpgradeRegistrySnapshot plan, Action? checkApproval = null)
     {
         var scope = ValidateLegacyRegistryPlan(hive, sid, key, exe, plan);
         var original = new UpgradeRegistrySnapshot(sid, plan.Values.Skip(1).ToArray());
         if (!CaptureUpgradeRegistry(hive, sid, scope).Values.SequenceEqual(original.Values))
             throw new InvalidDataException("Legacy registry changed after preview.");
         RollbackUpgradeRegistryCore(hive, sid, LegacyAbsent(sid, scope), original, scope,
-            validateOnly: false, additionalGuard: () => ValidateLegacyRegistryPlan(hive, sid, key, exe, plan));
+            validateOnly: false, additionalGuard: () =>
+            {
+                checkApproval?.Invoke();
+                _ = ValidateLegacyRegistryPlan(hive, sid, key, exe, plan);
+            });
     }
 
     internal static void RestoreLegacyRegistryCleanup(RegistryKey hive, string sid, string key, string exe,
@@ -191,7 +195,7 @@ public static partial class OpsisRecoveryHub
             Console.Out.Flush();
             backupReady?.Invoke(id, LegacyRegistryDigest(bytes));
             RequireLegacyCanonicalStartupAllowed(hive);
-            ApplyLegacyRegistryCleanup(hive, sid, LegacyRunKey, exe, plan);
+            ApplyLegacyRegistryCleanup(hive, sid, LegacyRunKey, exe, plan, () => RequireLegacyCanonicalStartupAllowed(hive));
             Console.WriteLine("Redundant startup aliases removed. Canonical startup preserved.");
         }
     }

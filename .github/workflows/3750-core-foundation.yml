@@ -77,6 +77,11 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify reconciled 3625 help, locales, registry UI and visualizer
+        if: matrix.os == 'windows-2025' && github.ref_name == 'develop/3.6.0.3750'
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -- evidence/reconciliation --3750-reconciliation
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Actual published executable startup and graceful shutdown
         run: |
           & tests/integration/Invoke-LifecycleVm.ps1 -Mode All
@@ -139,4 +144,5 @@ jobs:
             evidence/installer-compile-sha256.json
             evidence/lifecycle/**
             evidence/sdk2-worker-report.json
+            evidence/reconciliation/**
           if-no-files-found: warn

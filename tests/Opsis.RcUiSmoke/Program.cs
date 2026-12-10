@@ -39,6 +39,52 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if (args.Length == 2 && args[1] == "--3750-reconciliation")
+            {
+                foreach (var locale in LocalizationManager.Supported)
+                {
+                    LocalizationManager.SetLanguage(locale.Code);
+                    Verify(LocalizationManager.T("VersionNotes.3.0.0.3625") != "VersionNotes.3.0.0.3625" &&
+                        LocalizationManager.T("Guide.Welcome") != "Guide.Welcome", "3625 locale keys present: " + locale.Code);
+                }
+                LocalizationManager.SetLanguage("en");
+                using var shell = new MainWindow();
+                shell.Show();
+                void Pump() { for (int n = 0; n < 20; n++) { Application.DoEvents(); Thread.Sleep(20); } }
+                shell.NavigateTo("About"); Pump();
+                AllControls(shell).OfType<Button>().Single(x => x.Name == "open-opsis-help").PerformClick(); Pump();
+                using (var help = Application.OpenForms.OfType<HelpForm>().Single())
+                {
+                    var tabs = AllControls(help).OfType<TabControl>().Single(x => x.Name == "HelpTabs");
+                    tabs.SelectedIndex = (int)HelpSection.History; Pump();
+                    var notes = AllControls(help).OfType<RichTextBox>().Single(x => x.Name == "HistoryNotes");
+                    Verify(notes.Visible && notes.Text.Contains(AppVersion.Short) && notes.Text.Contains("3.0.0.3625") &&
+                        !AllControls(help).Any(x => x.Name == "HistoryVersionPicker"), "actual About opens unified current and historical releases");
+                    var before = notes.Text;
+                    tabs.SelectedIndex = (int)HelpSection.License; Pump();
+                    tabs.SelectedIndex = (int)HelpSection.History; Pump();
+                    Verify(notes.Text == before, "history stable after tab switching");
+                    help.Close();
+                }
+                shell.NavigateTo("Personalization"); Pump();
+                AllControls(shell).OfType<Button>().Single(x => x.Name == "personalization-tab-recovery").PerformClick(); Pump();
+                Verify(AllControls(shell).OfType<Button>().Any(x => x.Text == "Preview legacy cleanup" && x.Enabled) &&
+                    AllControls(shell).OfType<Button>().Any(x => x.Text == "Rollback registry cleanup" && x.Enabled),
+                    "existing recovery page exposes both registry actions without touching real registry");
+                shell.NavigateTo("DeskMusicVisualizer"); Pump();
+                Verify(AllControls(shell).OfType<Opsis.UI.FlatComboBox>().Count() >= 4 &&
+                    AllControls(shell).OfType<OpsisMusicOverlay.AnchorPill>().Count() == 9,
+                    "actual visualizer contains shared selectors and all position pills");
+                using (var frame = new Bitmap(shell.Width, shell.Height))
+                {
+                    shell.DrawToBitmap(frame, new Rectangle(Point.Empty, shell.Size));
+                    frame.Save(Path.Combine(output, "3750-visualizer.png"));
+                }
+                shell.Close();
+                File.WriteAllText(Path.Combine(output, "ui-smoke-report.json"),
+                    JsonSerializer.Serialize(new { passed = true, scope = "3750-reconciliation", checks }));
+                return 0;
+            }
             var sizes = new[] { new Size(800, 600), new Size(1280, 720), new Size(1600, 900) };
             var disconnected = OpsisMusicOverlay.MusicOverlayPage.BuildDisplayChoices(
                 new[] { "DISPLAY1", "DISPLAY1" }, "DISPLAY2", "Primary", "disconnected");
