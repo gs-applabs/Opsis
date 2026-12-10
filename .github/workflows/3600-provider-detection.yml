@@ -27,11 +27,15 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Settings and release gate failed'}
           node --test tests/PluginCompatibility.test.cjs
           if($LASTEXITCODE -ne 0){throw 'Compatibility source checks failed'}
-      - name: Obtain exact verified official Crawler and Inno Setup
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisNewsCrawler
+          ref: '5326fe784a7ed8531032ffa01e507e13184c1482'
+          path: _compat/crawler
+          persist-credentials: false
+      - name: Obtain verified Inno Setup
         run: |
           $ErrorActionPreference='Stop'
-          Invoke-WebRequest -UseBasicParsing 'https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.31.0/OpsisNewsCrawler-Setup.exe' -OutFile crawler.exe
-          if((Get-FileHash crawler.exe).Hash -ne '4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3'){throw 'Crawler hash mismatch'}
           Invoke-WebRequest -UseBasicParsing 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile inno.exe
           $sig=Get-AuthenticodeSignature inno.exe
           if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.'){throw 'Inno signature invalid'}
@@ -39,10 +43,25 @@ jobs:
           $p=Start-Process (Resolve-Path inno.exe) -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="'+$dir+'"') -Wait -PassThru
           if($p.ExitCode -ne 0){throw 'Inno install failed'}
           "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build exact corrected Crawler candidate with the existing installer pipeline
+        run: |
+          $ErrorActionPreference='Stop'
+          $candidate='5326fe784a7ed8531032ffa01e507e13184c1482'
+          $actual=(git -C _compat/crawler rev-parse HEAD).Trim()
+          if($LASTEXITCODE -ne 0 -or $actual -ne $candidate){throw 'Wrong Crawler candidate commit'}
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          & _compat/crawler/tools/release.ps1 -Compiler $env:ISCC_EXE
+          if($LASTEXITCODE -ne 0){throw 'Crawler candidate build failed'}
+          $setup=(Resolve-Path "$env:GITHUB_WORKSPACE/_compat/crawler/Output/OpsisNewsCrawler-Setup.exe").Path
+          $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+          $expected=((Get-Content ($setup+'.sha256') -Raw).Trim() -split '\s+')[0]
+          if($hash -ne $expected){throw 'Crawler candidate SHA256 mismatch'}
+          "CRAWLER_SETUP=$setup" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CRAWLER_SHA=$hash" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Compile exact 3645 installer using existing production build
         run: |
           $ErrorActionPreference='Stop'
-          & installer/build.ps1 -Compiler $env:ISCC_EXE -CrawlerSetup (Resolve-Path crawler.exe).Path
+          & installer/build.ps1 -Compiler $env:ISCC_EXE -CrawlerSetup $env:CRAWLER_SETUP -CrawlerSha256 $env:CRAWLER_SHA
           if($LASTEXITCODE -ne 0){throw 'Build failed'}
           if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.1.3645'){throw 'Wrong host identity'}
           $setup=Get-Item Output/OpsisSetup-3.0.1.3645.exe
@@ -100,6 +119,7 @@ jobs:
           if(!$tray.crawlerTrayReady -or !$tray.traySnapshotStable){throw 'Crawler tray snapshot regression'}
           Get-Content evidence/crawler-tray.json
           Copy-Item (Join-Path $env:OPSIS_APPDATA 'plugins.log') evidence/
+          [ordered]@{crawlerCommit='5326fe784a7ed8531032ffa01e507e13184c1482';crawlerSetupSha256=$env:CRAWLER_SHA;hostCommit=$env:GITHUB_SHA} | ConvertTo-Json | Set-Content evidence/coordinated-candidate.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
