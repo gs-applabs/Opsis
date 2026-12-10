@@ -364,21 +364,45 @@ namespace MotionDesk.Services
             return false;
         }
 
-        internal void DiscoverCurrentCrawlerForUser()
+        private void DiscoverCurrentCrawlerForUser(string folder)
         {
             if (CanStartDeferred) { StartAll(); return; }
             if (!DiscoveryStarted || !CanRun(CurrentCrawlerId) ||
                 Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId))) return;
-            foreach (var candidate in EnumerateCandidateFolders().Where(x => IsCurrentCrawlerFolder(x.Folder)))
+            var candidate = EnumerateCandidateFolders().FirstOrDefault(x =>
+                string.Equals(x.Folder, folder, StringComparison.OrdinalIgnoreCase) && IsCurrentCrawlerFolder(x.Folder));
+            if (candidate.Folder == null) return;
+            var before = Snap().ToHashSet();
+            if (ConsiderFolder(candidate.Folder, candidate.TrustedRoot))
             {
-                var before = Snap().ToHashSet();
-                if (ConsiderFolder(candidate.Folder, candidate.TrustedRoot))
-                {
-                    foreach (var p in Snap().Where(p => !before.Contains(p))) Activate(p);
-                    Changed?.Invoke();
-                    break;
-                }
+                foreach (var p in Snap().Where(p => !before.Contains(p))) Activate(p);
+                Changed?.Invoke();
             }
+        }
+
+        // Explicit user consent only. Preserve unrelated settings and hash-bound approval;
+        // never clear revocation, quarantine or a global safety hold through family navigation.
+        internal string ActivateCurrentCrawlerForUser(Action<string> review)
+        {
+            var folder = CurrentCrawlerFolder();
+            if (folder == null) return "not-installed";
+            if (_shutdownRequested || _globalHoldUntilRestart) return "restart-required";
+            if (!AppSettings.Peek().PluginsEnabled) return "global-disabled";
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview ||
+                WindowsUpdateGuard.RuntimeHold || _compatibilitySuspended) return "held";
+            var loaded = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId));
+            if (loaded is { TrustRevoked: true }) return "revoked";
+            if (loaded is { StopFailed: true } || loaded is { Retired: true }) return "restart-required";
+            if (PluginFailureQuarantine.IsQuarantined(CurrentCrawlerId)) return "quarantined";
+            var settings = AppSettings.Load();
+            settings.ExcludedPluginFolders.RemoveWhere(x => IsPackageExcluded(folder, new[] { x }));
+            settings.Save();
+            if (!IsPluginEnabled(CurrentCrawlerId)) SetPluginEnabled(CurrentCrawlerId, true);
+            DiscoverCurrentCrawlerForUser(folder);
+            if (PendingApprovals.Any(p => string.Equals(PackageIdentity(p.Folder), PackageIdentity(folder), StringComparison.OrdinalIgnoreCase)))
+                review(folder);
+            if (CurrentCrawlerPageKey() != null) return "active";
+            return InstalledPackageState(folder);
         }
 
         internal string? CurrentCrawlerPageKey()
@@ -1083,19 +1107,23 @@ namespace MotionDesk.Services
         }
 
         /// <summary>Asks about every pending plugin (on the UI thread, after start-up); the approved ones are loaded and started at once. Returns how many were approved.</summary>
-        public int ResolvePending(Func<PluginTrustRequest, bool> ask)
+        public int ResolvePending(Func<PluginTrustRequest, bool> ask) => ResolvePendingForFolder(ask, null);
+
+        internal int ResolvePendingForFolder(Func<PluginTrustRequest, bool> ask, string? folder)
         {
             if (!TryEnterAdmission()) return 0;
-            try { return ResolvePendingCore(ask); }
+            try { return ResolvePendingCore(ask, folder); }
             finally { LeaveAdmission(); }
         }
 
-        private int ResolvePendingCore(Func<PluginTrustRequest, bool> ask)
+        private int ResolvePendingCore(Func<PluginTrustRequest, bool> ask, string? folder)
         {
             if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) return 0;
             int approved = 0;
             foreach (var req in PendingApprovals)
             {
+                if (folder != null && !string.Equals(PackageIdentity(req.Folder), PackageIdentity(folder), StringComparison.OrdinalIgnoreCase))
+                    continue;
                 if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder) || RejectCrawlerPackage(req.Folder))
                 {
                     lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));

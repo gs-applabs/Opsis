@@ -1271,8 +1271,42 @@ namespace MotionDesk.Services
             void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
             try
             {
-                PluginHost.Instance.StartAll();
-                PluginHost.Instance.ResolvePending(_ => true);          // the test mode answers the approval question "yes"
+                if (Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_RECONCILIATION") == "1")
+                {
+                    var host = PluginHost.Instance;
+                    var crawlerFolder = PluginHost.CurrentCrawlerFolder() ?? throw new InvalidOperationException("Current Crawler missing");
+                    var settings = AppSettings.Load();
+                    settings.PluginsEnabled = true;
+                    settings.DisabledPluginIds.Add(PluginHost.CurrentCrawlerId);
+                    settings.ExcludedPluginFolders.Add(crawlerFolder);
+                    var unrelated = Path.Combine(AppPaths.AppDataFolder, "plugins", "unrelated-fixture");
+                    settings.ExcludedPluginFolders.Add(unrelated);
+                    settings.Save();
+                    // Start from existing disabled/excluded profile; unrelated package approvals remain pending.
+                    // Exclude the metadata-only duplicate during this startup, then admit the real selected package.
+                    var duplicate = Path.Combine(AppPaths.AppDataFolder, "plugins", "Z-duplicate-crawler");
+                    settings.ExcludedPluginFolders.Add(duplicate);
+                    settings.Save();
+                    host.StartAll();
+                    if (host.IsPluginActive(PluginHost.CurrentCrawlerId)) throw new InvalidOperationException("Excluded fixture unexpectedly active");
+                    string result = host.ActivateCurrentCrawlerForUser(path => host.ResolvePendingForFolder(_ => true, path));
+                    if (result != "active" || PluginHost.IsPackageExcluded(crawlerFolder, AppSettings.Peek().ExcludedPluginFolders)
+                        || !PluginHost.IsPackageExcluded(unrelated, AppSettings.Peek().ExcludedPluginFolders) ||
+                        !host.IsPluginEnabled(PluginHost.CurrentCrawlerId)) throw new InvalidOperationException("Crawler existing profile activation: " + result);
+                    File.WriteAllText(Path.Combine(folder, "crawler-existing-profile.txt"), "PASS: selected exclusion and disabled ID reconciled; unrelated exclusion retained");
+                    settings = AppSettings.Load();
+                    settings.ExcludedPluginFolders.Remove(duplicate);
+                    settings.Save();
+                    if (Directory.Exists(duplicate) && (host.ConsiderFolder(duplicate, false) ||
+                        host.PendingApprovals.Any(p => string.Equals(p.Folder, duplicate, StringComparison.OrdinalIgnoreCase))))
+                        throw new InvalidOperationException("Duplicate Crawler admitted after active owner");
+                    host.ResolvePending(_ => true);
+                }
+                else
+                {
+                    PluginHost.Instance.StartAll();
+                    PluginHost.Instance.ResolvePending(_ => true);
+                }
             Pump(1500);
             var replacement = PluginHost.Instance.FindWidgetReplacing("calendar");
             var sc = Screen.PrimaryScreen ?? Screen.AllScreens[0];

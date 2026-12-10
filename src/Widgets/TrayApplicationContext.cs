@@ -868,9 +868,9 @@ namespace MotionDesk.Widgets
         }
 
         // Both About and the tray use the same permission-by-permission consent.
-        internal static int ReviewPendingPlugins(IWin32Window owner)
+        internal static int ReviewPendingPlugins(IWin32Window owner, string? folder = null)
         {
-            return PluginHost.Instance.ResolvePending(req =>
+            return PluginHost.Instance.ResolvePendingForFolder(req =>
             {
                 if (MessageBox.Show(owner,
                 string.Format(LocalizationManager.T("Plugin.TrustBody"), req.Name, req.Folder, req.Sha256.Substring(0, 16))
@@ -891,7 +891,7 @@ namespace MotionDesk.Widgets
                         MessageBoxDefaultButton.Button2) != DialogResult.Yes) return false;
                 }
                 return true;
-            });
+            }, folder);
         }
 
         // Reuse the existing tray cadence. A single cancellable network request

@@ -278,7 +278,7 @@ namespace MotionDesk.Widgets
             return card;
         }
 
-        private static void OpenIntegratedCrawler(Control card, bool greek)
+        internal static void OpenIntegratedCrawler(Control card, bool greek, bool closeFamily = true)
         {
             var owner = card.FindForm();
             var host = PluginHost.Instance;
@@ -293,18 +293,18 @@ namespace MotionDesk.Widgets
             {
                 if (host.CurrentCrawlerPageKey() == null)
                 {
-                    if (MessageBox.Show(owner, greek ? "Να ενεργοποιηθεί ο Crawler με τους υπάρχοντες ελέγχους ασφαλείας;"
-                        : "Activate Crawler using the existing security checks?", "OPSIS",
+                    if (MessageBox.Show(owner, greek ? "Να ενεργοποιηθεί το συγκεκριμένο πακέτο Crawler και να αφαιρεθεί τυχόν αποκλεισμός του; Οι έλεγχοι ασφαλείας και η έγκριση του πακέτου διατηρούνται."
+                        : "Activate this Crawler package and remove its startup exclusion if present? Security checks and package approval remain required.", "OPSIS",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                    // Do not clear quarantine for already-enabled plugins merely to open the page.
-                    if (!host.IsPluginEnabled(PluginHost.CurrentCrawlerId)) host.SetPluginEnabled(PluginHost.CurrentCrawlerId, true);
-                    host.DiscoverCurrentCrawlerForUser();
-                    if (host.PendingApprovals.Count > 0 && owner != null) TrayApplicationContext.ReviewPendingPlugins(owner);
+                    host.ActivateCurrentCrawlerForUser(folder =>
+                    {
+                        if (owner != null) TrayApplicationContext.ReviewPendingPlugins(owner, folder);
+                    });
                 }
                 var key = host.CurrentCrawlerPageKey();
                 if (!string.IsNullOrEmpty(key))
                 {
-                    owner?.Close();
+                    if (closeFamily) owner?.Close();
                     TrayApplicationContext.OpenPage?.Invoke("plugin:" + key);
                     return;
                 }
