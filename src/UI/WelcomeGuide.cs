@@ -18,7 +18,7 @@ internal sealed class WelcomeGuide : Form
     private readonly System.Windows.Forms.Timer _closing = new() { Interval = 15 };
     private readonly Stopwatch _clock = Stopwatch.StartNew(), _closeClock = new();
     private readonly Panel _card = new() { Name = "welcome-card" };
-    private readonly Panel _logo = new() { Name = "welcome-logo", TabStop = false };
+    private readonly BufferedPanel _logo = new() { Name = "welcome-logo", TabStop = false };
     private readonly Panel _dots = new() { TabStop = false };
     private readonly Label _name = Caption(), _version = Caption(), _welcome = Caption(), _title = Caption(), _body = Caption();
     private readonly CheckBox _dontShow = new() { Checked = true, AutoSize = true };
@@ -28,6 +28,12 @@ internal sealed class WelcomeGuide : Form
     private bool _finished, _filling;
     private Rectangle _shrinkFrom;
     private Bitmap? _shrinkImage;
+
+    // The logo repaints 25 times a second for its pulse: drawn off screen first, or the cleared background flickers through.
+    private sealed class BufferedPanel : Panel
+    {
+        internal BufferedPanel() => SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+    }
 
     internal int Page { get; private set; }
     internal bool OpenFamilyAfterClose { get; private set; }

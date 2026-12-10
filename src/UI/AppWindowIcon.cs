@@ -32,7 +32,7 @@ internal static class AppWindowIcon
     {
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         if (season == Season.Christmas) { DrawChristmasSpectrum(g, bounds); return; }
-        g.DrawIcon(Value, bounds);
+        DrawCanonical(g, bounds);
         if (season == Season.Original) return;
         var saved = g.Save();
         try
@@ -71,6 +71,31 @@ internal static class AppWindowIcon
             }
         }
         finally { g.Restore(saved); }
+    }
+
+    // Large logos (start screen, welcome guide) come from the full-size artwork of the same icon: stretching an ICO frame
+    // shows its pixels. Small ones keep the ICO, whose frames are tuned for those sizes.
+    private static readonly Lazy<Bitmap> Artwork = new(() => Embedded("opsis-spectrum-artwork.png"));
+
+    private static void DrawCanonical(Graphics g, Rectangle bounds)
+    {
+        if (Math.Max(bounds.Width, bounds.Height) <= 48) { g.DrawIcon(Value, bounds); return; }
+        var state = g.Save();
+        try
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(Artwork.Value, bounds);
+        }
+        finally { g.Restore(state); }
+    }
+
+    private static Bitmap Embedded(string name)
+    {
+        using var stream = typeof(AppWindowIcon).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidDataException("Embedded branding artwork is missing: " + name);
+        using var image = Image.FromStream(stream);
+        return new Bitmap(image);
     }
 
     // The existing intro artwork is embedded once, not copied into another

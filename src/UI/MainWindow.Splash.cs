@@ -73,6 +73,21 @@ public partial class MainWindow
             report.AppendLine($"guide {language} page {page + 1}: covers client area: {shown.Bounds == shell.RectangleToScreen(shell.ClientRectangle)}");
         }
         { var settings = MotionDesk.Services.AppSettings.Load(); settings.FamilySuggested = true; settings.Save(); }
+        shell.PreviewSeasonalDate(new DateTime(2026, 6, 15));   // a date without a season
+        {
+            var plain = shell._welcomeGuide!;
+            plain.GoTo(0);
+            Application.DoEvents();
+            using var picture = new Bitmap(plain.Width, plain.Height);
+            plain.DrawToBitmap(picture, new Rectangle(Point.Empty, plain.Size));
+            picture.Save(Path.Combine(folder, "guide-no-season.png"));
+            using var start = shell.CreateStartupSplash();
+            start.Show(shell);
+            Application.DoEvents();
+            using var frame = new Bitmap(start.Width, start.Height);
+            start.DrawToBitmap(frame, new Rectangle(Point.Empty, start.Size));
+            frame.Save(Path.Combine(folder, "splash-no-season.png"));
+        }
         var closing = shell._welcomeGuide!;
         var shrink = System.Diagnostics.Stopwatch.StartNew();
         closing.Finish();
