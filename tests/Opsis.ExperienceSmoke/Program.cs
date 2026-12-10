@@ -2233,6 +2233,9 @@ try
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.AppearanceAutomatic | SessionBackgroundService.MusicVisualizer, SessionBackgroundService.AppearanceAutomatic, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.Widgets, SessionBackgroundService.AppearanceAutomatic, true, false),
         "R87 automatic appearance admission independent of other desktop services");
+    Check(!MotionDesk.Widgets.ZoneSnapEngine.PreviewReviewDue(1249, 1000) &&
+        MotionDesk.Widgets.ZoneSnapEngine.PreviewReviewDue(1250, 1000),
+        "Zone snap preview bounds guard disk checks to four per second while commit retains strict admission");
     Check(AutoTileService.AllowsAutomatic(true, true, false, false) &&
         !AutoTileService.AllowsAutomatic(false, true, false, false) &&
         !AutoTileService.AllowsAutomatic(true, false, false, false) &&

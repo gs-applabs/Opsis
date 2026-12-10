@@ -57,12 +57,12 @@ namespace MotionDesk.Widgets
         // απρόσκοπτο.
         protected override bool ShowWithoutActivation => true;
 
-        public void ShowForScreen(Screen screen, ZoneLayoutData layout)
+        public void ShowForScreen(Screen screen, ZoneLayoutData layout, int initialHighlight = -1)
         {
             _layout = layout;
             _workingArea = screen.WorkingArea;
             Bounds = _workingArea;
-            _highlightIndex = -1;
+            _highlightIndex = initialHighlight;
             if (!Visible) Show();
             Render();
         }

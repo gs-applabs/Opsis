@@ -10,3 +10,5 @@
 - Native tray menu uses live Opsis.UI theme tokens and high-contrast fallback; safety-hold messages distinguish Safe Mode, Windows review and required restart, with direct recovery navigation. Safety admission rules remain intact.
 
 - Setup explains the Windows compatibility review path after integrated Crawler installation; it does not automatically approve Windows changes or reset existing approvals. Installer regression verifies that the existing guard state survives unchanged.
+
+- Performance audit: ZoneSnap preview bounds repeated compatibility-state disk reads to a 250 ms cadence during dragging; immediate runtime holds and full commit checks remain. Avoids rebuilding default layout on each visual tick and double-rendering magnetic overlays. Actual frame-time measurements remain pending.
