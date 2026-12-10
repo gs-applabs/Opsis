@@ -42,6 +42,7 @@ namespace MotionDesk.Widgets
         private ExplorerRestartWatcher? _taskbarWatcher;
         private readonly HotCornersService _hotCorners;
         private readonly System.Windows.Forms.Timer _experienceTimer = new() { Interval = 60_000 };
+        private long _lastEnduranceSample = -300_000;
         private long _lastExperienceSafetyCheck = Environment.TickCount64;
         private const int ExperienceSafetyIntervalMs = 15 * 60_000;
         internal static int ExperienceCadenceMs(bool automations, bool taskbar, bool reviewPending) =>
@@ -436,6 +437,11 @@ namespace MotionDesk.Widgets
                     {
                         var settings = AppSettings.Peek();
                         long now = Environment.TickCount64;
+                        if (now - _lastEnduranceSample >= 300_000)
+                        {
+                            _lastEnduranceSample = now;
+                            SampleEndurance();
+                        }
                         if (now - _lastExperienceSafetyCheck >= ExperienceSafetyIntervalMs)
                         {
                             _lastExperienceSafetyCheck = now;
@@ -856,6 +862,16 @@ namespace MotionDesk.Widgets
 
         // Reuse the existing tray cadence. A single cancellable network request
         // is admitted when due; failures have a monotonic 15-minute retry floor.
+        private static void SampleEndurance()
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                RotatingLogger.Write($"Endurance: pid={process.Id} privateBytes={process.PrivateMemorySize64} workingSet={process.WorkingSet64} handles={process.HandleCount} threads={process.Threads.Count} managedBytes={GC.GetTotalMemory(false)}");
+            }
+            catch (Exception ex) { RotatingLogger.Write("Endurance sample unavailable: " + ex.GetType().Name); }
+        }
+
         private async void CheckReleaseNotifications()
         {
             if (_containersOnly || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview ||

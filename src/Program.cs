@@ -370,8 +370,8 @@ namespace MotionDesk
             if (!isFirst) { if (desktopAction != null) Services.DesktopMenu.Send(desktopAction); return; }
 
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += (s, e) => ReportError(e.Exception);
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => ReportError(e.ExceptionObject as Exception);
+            Application.ThreadException += (s, e) => ReportError(e.Exception, terminating: false);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => ReportError(e.ExceptionObject as Exception, terminating: true);
             Services.RotatingLogger.HookUnobservedTaskExceptions();
 
             // Safe mode (v2.0 handoff, Ξ¦Ξ¬ΟƒΞ· 1 Β§S) β€” Ο€ΟΞ­Ο€ΞµΞΉ Ξ½Ξ± Ξ±ΞΎΞΉΞΏΞ»ΞΏΞ³Ξ·ΞΈΞµΞ― ΞΞ£Ξ Ξ¤Ξ Ξ”Ξ¥ΞΞ‘Ξ¤ΞΞ
@@ -449,7 +449,8 @@ namespace MotionDesk
             Application.Run(context);
         }
 
-        private static DateTime _lastErrorDialog = DateTime.MinValue;
+        private static long _lastErrorDialog = -30_000;
+        private static int _errorDialogOpen;
 
         internal static bool IsTransient(Exception ex)
         {
@@ -461,30 +462,27 @@ namespace MotionDesk
             return false;
         }
 
-        private static void ReportError(Exception? ex)
+        private static void ReportError(Exception? ex, bool terminating)
         {
             if (ex == null) return;
+            Services.RotatingLogger.WriteCrash(ex, terminating);
+            // AppDomain failures cannot be recovered here. Do not enter a modal
+            // message loop on a terminating or background thread.
+            if (terminating || IsTransient(ex)) return;
+            if (System.Threading.Interlocked.CompareExchange(ref _errorDialogOpen, 1, 0) != 0) return;
             try
             {
-                var logPath = System.IO.Path.Combine(Services.AppPaths.AppDataFolder, "crash.log");
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(logPath)!);
-                System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:O}] {ex}\n\n");
+                long now = Environment.TickCount64;
+                if (now - _lastErrorDialog < 30_000) return;
+                _lastErrorDialog = now;
+                MessageBox.Show(string.Format(MotionDesk.Services.LocalizationManager.T("Dialog.UnhandledErrorFormat"), ex.Message), "Opsis",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            catch (Exception) { }
-            Services.RotatingLogger.WriteException("UnhandledException", ex);
-
-            // A transient race (a list changed by another thread while the tray menu or a widget was reading it) is logged and retried by the next refresh; it must never
-            // pop up a dialog in the user's face. Same for a window that closed while a timer ticked.
-            if (IsTransient(ex)) return;
-
-            // ΞΞ½Ξ± exception ΞΌΞ­ΟƒΞ± ΟƒΞµ timer tick ΞµΟ€Ξ±Ξ½Ξ±Ξ»Ξ±ΞΌΞ²Ξ¬Ξ½ΞµΟ„Ξ±ΞΉ ΞΊΞ¬ΞΈΞµ tick β€” Ο‡Ο‰ΟΞ―Ο‚ ΟΟΞΉΞΏ, ΞΏ Ο‡ΟΞ®ΟƒΟ„Ξ·Ο‚ Ξ­Ξ²Ξ»ΞµΟ€Ξµ
-            // Ξ±Ο„Ξ­Ξ»ΞµΞΉΟ‰Ο„Ξ· Ξ±Ξ»Ξ»Ξ·Ξ»ΞΏΟ…Ο‡Ξ―Ξ± modal Ξ΄ΞΉΞ±Ξ»ΟΞ³Ο‰Ξ½. ΞΞ½Ξ±Ο‚ Ξ΄ΞΉΞ¬Ξ»ΞΏΞ³ΞΏΟ‚ Ξ±Ξ½Ξ¬ 30s Ξ±ΟΞΊΞµΞ― (ΟΞ»Ξ± ΞΊΞ±Ο„Ξ±Ξ³ΟΞ¬Ο†ΞΏΞ½Ο„Ξ±ΞΉ ΟƒΟ„ΞΏ crash.log).
-            if ((DateTime.Now - _lastErrorDialog).TotalSeconds < 30) return;
-            _lastErrorDialog = DateTime.Now;
-
-            MessageBox.Show(string.Format(MotionDesk.Services.LocalizationManager.T("Dialog.UnhandledErrorFormat"), ex.Message), "Opsis",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            catch (Exception dialogError)
+            {
+                Services.RotatingLogger.WriteException("Error dialog failed", dialogError);
+            }
+            finally { System.Threading.Volatile.Write(ref _errorDialogOpen, 0); }
         }
     }
 }
-

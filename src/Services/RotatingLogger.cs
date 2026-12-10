@@ -88,6 +88,27 @@ namespace MotionDesk.Services
             catch (Exception) { }
         }
 
+        // Keep the historical crash.log location, but serialize writes and
+        // bound disk consumption just like the normal host/plugin logs.
+        internal static void WriteCrash(Exception error, bool terminating)
+        {
+            try
+            {
+                string detail = error.ToString();
+                if (detail.Length > 32768) detail = detail[..32768] + " [truncated]";
+                string entry = $"[{DateTime.Now:O}] terminating={terminating} {detail}";
+                lock (Gate)
+                {
+                    var path = Path.Combine(AppPaths.AppDataFolder, "crash.log");
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    RotateIfNeeded(path);
+                    File.AppendAllText(path, entry + Environment.NewLine);
+                }
+            }
+            catch (Exception) { /* never throw from an exception handler */ }
+            WriteException(terminating ? "FatalException" : "UIThreadException", error);
+        }
+
         internal static void RotateIfNeeded(string path)
         {
             var info = new FileInfo(path);
