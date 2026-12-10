@@ -86,6 +86,7 @@ namespace MotionDesk.Widgets
         private DateTime _leftAt = DateTime.MinValue;
         private Point _slideFrom, _slideTo; private double _slideT = 1;
         private bool _dragActive, _contextOpen;
+        private ContextMenuStrip? _activeContextMenu;
 
         private const string ReorderFormat = "application/x-opsis-deskstrip-item";
         private bool Low => PerformanceProfile.ForFeature(PerfFeature.DeskStrip).Tier == HardwareTier.Low;
@@ -917,7 +918,11 @@ namespace MotionDesk.Widgets
 
         private void ShowMenu(Item it, Point at)
         {
+            if (_dockResourcesReleased || IsDisposed || Disposing) return;
+            _activeContextMenu?.Close();
+            _activeContextMenu?.Dispose();
             var menu = new ContextMenuStrip { ShowImageMargin = false };
+            _activeContextMenu = menu;
             menu.Items.Add(new ToolStripMenuItem(it.Display) { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(it.Windows.Count > 0 ? "Νέο παράθυρο / New window" : LocalizationManager.T("DCMenu.Open"), null, (_, _) => Launch(it, false));
@@ -966,10 +971,20 @@ namespace MotionDesk.Widgets
             {
                 if (it.Pinned) UnpinApp(it.Key); else PinApp(it.Target ?? it.Key);
             });
-            OpsisTrayMenu.Attach(menu);
+            MotionDesk.UI.OpsisTrayMenu.Attach(menu);
             _contextOpen = true;
-            menu.Closed += (_, _) => { _contextOpen = false; menu.Dispose(); };
-            menu.Show(this, at);
+            menu.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_activeContextMenu, menu)) { _activeContextMenu = null; _contextOpen = false; }
+                menu.Dispose();
+            };
+            try { menu.Show(this, at); }
+            catch
+            {
+                if (ReferenceEquals(_activeContextMenu, menu)) { _activeContextMenu = null; _contextOpen = false; }
+                menu.Dispose();
+                throw;
+            }
         }
 
         // #48: app restoration follows the saved order; failed apps do not block the rest.
@@ -1116,6 +1131,11 @@ namespace MotionDesk.Widgets
                 timer.Stop();
                 timer.Dispose();
             }
+            var contextMenu = _activeContextMenu;
+            _activeContextMenu = null;
+            _contextOpen = false;
+            try { contextMenu?.Close(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip menu close: " + ex.Message); }
+            try { contextMenu?.Dispose(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip menu dispose: " + ex.Message); }
             var popup = _popup;
             _popup = null;
             try { popup?.Close(); } catch (Exception ex) { RotatingLogger.Write("DeskStrip popup close: " + ex.Message); }

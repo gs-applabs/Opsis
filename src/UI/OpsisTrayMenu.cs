@@ -78,7 +78,16 @@ internal static class OpsisTrayMenu
 
     private static void AttachSubmenu(ToolStripItem item)
     {
-        if (item is ToolStripDropDownItem submenu && submenu.HasDropDownItems)
+        if (item is not ToolStripDropDownItem submenu) return;
+        // Dynamic submenus can be empty until their first opening.
+        submenu.DropDownOpening -= OnSubmenuOpening;
+        submenu.DropDownOpening += OnSubmenuOpening;
+        if (submenu.HasDropDownItems) Attach(submenu.DropDown);
+    }
+
+    private static void OnSubmenuOpening(object? sender, EventArgs e)
+    {
+        if (sender is ToolStripDropDownItem submenu && submenu.HasDropDownItems)
             Attach(submenu.DropDown);
     }
 }
