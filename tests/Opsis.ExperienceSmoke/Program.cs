@@ -2519,6 +2519,9 @@ try
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.AppearanceAutomatic | SessionBackgroundService.MusicVisualizer, SessionBackgroundService.AppearanceAutomatic, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.Widgets, SessionBackgroundService.AppearanceAutomatic, true, false),
         "R87 automatic appearance admission independent of other desktop services");
+    Check(!MotionDesk.Widgets.ZoneSnapEngine.PreviewReviewDue(1249, 1000) &&
+        MotionDesk.Widgets.ZoneSnapEngine.PreviewReviewDue(1250, 1000),
+        "Zone snap preview bounds guard reads to four per second");
     Check(AutoTileService.AllowsAutomatic(true, true, false, false) &&
         !AutoTileService.AllowsAutomatic(false, true, false, false) &&
         !AutoTileService.AllowsAutomatic(true, false, false, false) &&
@@ -3184,7 +3187,10 @@ try
     Check(WindowsUpdateGuard.RequiresReview, "hold persists after change");
     WindowsUpdateGuard.ApproveCurrentBuild();
     Check(WindowsUpdateGuard.RuntimeHold && WindowsUpdateGuard.RequiresReview && WindowsUpdateGuard.RestartRequired, "user approval keeps the process latch until restart");
-    Check(string.IsNullOrEmpty(WindowsUpdateGuard.Read().PendingFingerprint), "approval is persisted");
+    var approvedGuard = WindowsUpdateGuard.Read();
+    Check(string.IsNullOrEmpty(approvedGuard.PendingFingerprint) && string.IsNullOrEmpty(approvedGuard.PendingShellStamp) &&
+        approvedGuard.LastApprovedFingerprint == OpsisRecoveryHub.WindowsFingerprint() &&
+        approvedGuard.LastApprovedShellStamp == OpsisRecoveryHub.ReadShellCompatibilityStamp(), "approval is persisted and exact Windows identity verified on disk");
     WindowsUpdateGuard.ResetProcessLatchForTests();
     Check(!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold, "after a restart the approved build is no longer held");
     File.WriteAllText(stateFile, "{ malformed");

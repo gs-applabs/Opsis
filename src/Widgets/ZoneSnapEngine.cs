@@ -68,6 +68,9 @@ namespace MotionDesk.Widgets
         private static MagneticRegion _currentMagneticRegion = MagneticRegion.None;
 
         private static bool _acceptEvents;
+        private static long _lastPreviewReviewAt;
+        private const int PreviewReviewIntervalMs = 250;
+        internal static bool PreviewReviewDue(long now, long last) => now - last >= PreviewReviewIntervalMs;
         private static bool Admission => MotionDesk.Services.RuntimeSessionPolicy.IsPermitted(MotionDesk.Services.SessionBackgroundService.ZoneSnap) &&
             !MotionDesk.Services.WindowsUpdateGuard.RequiresReview && !MotionDesk.Services.WindowsUpdateGuard.RuntimeHold;
 
@@ -108,7 +111,12 @@ namespace MotionDesk.Widgets
             {
                 // idObject/idChild != 0 σημαίνει κάποιο εσωτερικό UI στοιχείο (κουμπί, scrollbar…)
                 // που μπήκε σε move/size, όχι ολόκληρο παράθυρο — αγνοείται.
-                if (!_acceptEvents || hWinEventHook != _hookId || !Admission || idObject != 0 || idChild != 0 || hwnd == IntPtr.Zero) return;
+                if (!_acceptEvents || hWinEventHook != _hookId || idObject != 0 || idChild != 0 || hwnd == IntPtr.Zero) return;
+                if (!Admission)
+                {
+                    if (_draggedWindow != IntPtr.Zero) StopTracking();
+                    return;
+                }
 
                 if (eventType == EVENT_SYSTEM_MOVESIZESTART)
                 {
@@ -133,8 +141,17 @@ namespace MotionDesk.Widgets
             if (_pollTimer == null)
             {
                 _pollTimer = new System.Windows.Forms.Timer { Interval = 16 };
-                _pollTimer.Tick += (_, _) => OnPollTick();
+                _pollTimer.Tick += (_, _) =>
+                {
+                    try { OnPollTick(); }
+                    catch (Exception ex)
+                    {
+                        StopTracking();
+                        MotionDesk.Services.RotatingLogger.WriteException("Zone snap preview stopped", ex);
+                    }
+                };
             }
+            _lastPreviewReviewAt = Environment.TickCount64;
             _pollTimer.Start();
         }
 
@@ -147,10 +164,18 @@ namespace MotionDesk.Widgets
 
         private static void OnPollTick()
         {
-            if (!_acceptEvents || !Admission || _draggedWindow == IntPtr.Zero || !IsWindowVisible(_draggedWindow))
+            // Visual preview only: bound persisted guard reads, retain immediate hold.
+            if (!_acceptEvents || !MotionDesk.Services.RuntimeSessionPolicy.IsPermitted(MotionDesk.Services.SessionBackgroundService.ZoneSnap) ||
+                MotionDesk.Services.WindowsUpdateGuard.RuntimeHold || _draggedWindow == IntPtr.Zero || !IsWindowVisible(_draggedWindow))
             {
                 StopTracking();
                 return;
+            }
+            long now = Environment.TickCount64;
+            if (PreviewReviewDue(now, _lastPreviewReviewAt))
+            {
+                _lastPreviewReviewAt = now;
+                if (!Admission) { StopTracking(); return; }
             }
 
             // ΔΙΟΡΘΩΣΗ πραγματικής σύγκρουσης (βρέθηκε σε code review, πριν προλάβει να αναφερθεί ως
@@ -342,12 +367,11 @@ namespace MotionDesk.Widgets
         private static void UpdateZoneGridOverlay(Point pt)
         {
             var screen = Screen.FromPoint(pt);
-            var layout = ZoneLayoutStore.GetLayout(screen.DeviceName);
-            if (layout.Zones.Count == 0) { HideOverlay(); return; }
-
-            if (_overlay == null || _overlay.IsDisposed) _overlay = new ZoneOverlayWindow();
-            if (_overlayScreen?.DeviceName != screen.DeviceName || _overlayIsMagnetic)
+            if (_overlay == null || _overlay.IsDisposed || _overlayScreen?.DeviceName != screen.DeviceName || _overlayIsMagnetic)
             {
+                var layout = ZoneLayoutStore.GetLayout(screen.DeviceName);
+                if (layout.Zones.Count == 0) { HideOverlay(); return; }
+                if (_overlay == null || _overlay.IsDisposed) _overlay = new ZoneOverlayWindow();
                 _overlay.ShowForScreen(screen, layout);
                 _overlayScreen = screen;
                 _overlayIsMagnetic = false;
@@ -364,12 +388,11 @@ namespace MotionDesk.Widgets
             var region = DetectMagneticRegion(pt, screen);
             if (region == MagneticRegion.None) { HideOverlay(); return; }
 
-            if (_overlay == null || _overlay.IsDisposed) _overlay = new ZoneOverlayWindow();
-            if (_overlayScreen?.DeviceName != screen.DeviceName || !_overlayIsMagnetic || region != _currentMagneticRegion)
+            if (_overlay == null || _overlay.IsDisposed || _overlayScreen?.DeviceName != screen.DeviceName || !_overlayIsMagnetic || region != _currentMagneticRegion)
             {
+                if (_overlay == null || _overlay.IsDisposed) _overlay = new ZoneOverlayWindow();
                 var layout = new ZoneLayoutData { Template = "Magnetic", Zones = { RegionToZoneRect(region) } };
-                _overlay.ShowForScreen(screen, layout);
-                _overlay.UpdateHighlight(0);
+                _overlay.ShowForScreen(screen, layout, initialHighlight: 0);
                 _overlayScreen = screen;
                 _overlayIsMagnetic = true;
                 _currentMagneticRegion = region;

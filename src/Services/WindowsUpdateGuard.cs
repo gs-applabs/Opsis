@@ -207,6 +207,14 @@ public static class WindowsUpdateGuard
             state.PendingShellStamp = "";
             state.DetectedUtc = null;
             Save(state);
+            var persisted = Read();
+            if (HasPending(persisted) || persisted.LastApprovedFingerprint != fingerprint ||
+                !string.Equals(persisted.LastApprovedShellStamp, stamp, StringComparison.OrdinalIgnoreCase))
+            {
+                _runtimeHold = true;
+                throw new IOException("Windows compatibility approval could not be verified on disk.");
+            }
+            RotatingLogger.Write("Windows compatibility approval persisted: " + fingerprint + "; restart required=" + _runtimeHold);
             // The approval is persisted, but plugins and shell replacements may already have been held (or partly started) in this process:
             // the process-level latch stays until Opsis is restarted, so nothing is enabled automatically after the approval.
             if (_runtimeHold) _restartRequired = true;

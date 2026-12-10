@@ -110,8 +110,22 @@ public sealed partial class MainWindow
                         StudioText("Only approve after checking Explorer, Taskbar, widgets and plugins. No system file will be modified. Proceed?",
                             "Ενέκρινε μόνο αφού ελέγξεις Explorer, Taskbar, widgets και plugins. Δεν αλλάζουν αρχεία συστήματος. Συνέχεια;"),
                         "Opsis Compatibility Guard", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-                    try { WindowsUpdateGuard.ApproveCurrentBuild(); RefreshGuard(); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Guard", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    try
+                    {
+                        WindowsUpdateGuard.ApproveCurrentBuild();
+                        RefreshGuard();
+                        MessageBox.Show(this, WindowsUpdateGuard.RestartRequired
+                            ? StudioText("Approval saved and verified. Exit OPSIS completely and start it again.", "Η έγκριση αποθηκεύτηκε και επαληθεύτηκε. Κλείστε πλήρως το OPSIS και ανοίξτε το ξανά.")
+                            : StudioText("Approval saved and verified.", "Η έγκριση αποθηκεύτηκε και επαληθεύτηκε."),
+                            "Opsis Compatibility Guard", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        RotatingLogger.WriteException("Windows compatibility approval failed", ex);
+                        RefreshGuard();
+                        MessageBox.Show(this, StudioText("Approval could not be saved or verified: ", "Η έγκριση δεν αποθηκεύτηκε ή δεν επαληθεύτηκε: ") + ex.Message,
+                            "Opsis Guard", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }),
                 (StudioText("System Protection settings", "Ρυθμίσεις Προστασίας Συστήματος"), (_, _) =>
                 {
