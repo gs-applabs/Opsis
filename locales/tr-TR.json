@@ -978,4 +978,6 @@
   "Personalization.LockGifWarn": "This changes a Windows setting (the lock screen picture, with an administrator prompt). The original setting can be restored with the Reset button. Continue?",
   "Win.ImportBackup": "Eski ayarlarınızın bir yedeği şuraya kaydedildi: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: başlangıç ekranı artık Windows görünümü sayfalarının tümüne (Kişiselleştirme, Otomasyon, Performans, Profiller, Ses) bağlanıyor ve çalışan sürümün notlarını gösteriyor; Hakkında çalışan sürümün notlarını gösteriyor; metinler 14 dilin tümünde yenilendi; eski 2.6.0 etiketleri kaldırıldı."
+,
+  "VersionNotes.3.0.0.3620": "~ Hakkında bölümündeki güncelleme işlemleri ilerleme, iptal ve sürüm notlarıyla geri getirildi.\n~ Otomatik bildirimler, bağımlılık algılama ve güvenli eklenti güncellemeleri iyileştirildi.\n~ Komut geçmişi, eşzamanlı WMV dönüştürme ve arşiv çıkarma düzeltildi.\n~ Eski Appearance eklentisi güvenli biçimde dışlandı ve eklenti durumu netleştirildi."
 }

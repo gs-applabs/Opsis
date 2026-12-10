@@ -56,14 +56,15 @@ def main():
                 entry.external_attr = (member.mode & 0o777) << 16
                 result.writestr(entry, data)
         required = {"Opsis.csproj", "Version.props", "global.json", "CLAUDE.md",
-                    "docs/OPSIS-P0-P1-UNIFIED-CAPABILITIES.md",
+                    "docs/SOURCE-CONSOLIDATION.json",
                     "src/Widgets/wallpaper/scenes/capitals.json", "src/Widgets/wallpaper/scenes/islands.json"}
-        if not required.issubset({x["path"] for x in included}):
-            raise ValueError("Required source files missing.")
-        manifest = {"schema": 1, "commit": commit, "targetVersion": "3.0.0.3600",
+        missing = sorted(required - {x["path"] for x in included})
+        if missing:
+            raise ValueError("Required source files missing: " + ", ".join(missing))
+        manifest = {"schema": 1, "commit": commit, "targetVersion": "3.0.0.3620",
                     "release": False, "included": included, "omittedWallpaperMedia": excluded}
         result.writestr("SOURCE-MANIFEST.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        result.writestr("SOURCE-ONLY-README.txt", "OPSIS 3.0.0.3600 RC source review only.\n"
+        result.writestr("SOURCE-ONLY-README.txt", "OPSIS 3.0.0.3620 RC source review only.\n"
             "Commit: " + commit + "\nWallpaper media intentionally omitted; restore them from the exact Git commit before visual testing or installer production.\n"
             "No .git history, compiled installer or claim of production readiness.\n"
             "See CLAUDE.md and the current readiness manifest.\n")

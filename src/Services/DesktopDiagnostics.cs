@@ -1318,7 +1318,10 @@ namespace MotionDesk.Services
                 sha256 = uiSha256,
                 mvid = loadedUi.ManifestModule.ModuleVersionId,
                 isDefaultLoadContext = defaultContext,
-                loadedAssemblyCount = sameName.Length
+                loadedAssemblyCount = sameName.Length,
+                runtimeVersion = Environment.Version.ToString(),
+                coreAssemblyLocation = typeof(object).Assembly.Location,
+                desktopAssemblyLocation = typeof(Form).Assembly.Location
             }));
             return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
             }

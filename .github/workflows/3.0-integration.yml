@@ -1,7 +1,7 @@
-name: Opsis 3.0.0.3600 pre-release full integration validation
+name: Opsis 3.0.0.3620 pre-release full integration validation
 on:
   push:
-    branches: [feat/3.0.0.3200-integration, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
+    branches: [feat/3.0.0.3200-integration, release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, integration/opsis-3600-unified-candidate, test/3600-sdk2-worker-vm, qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, fix/3600-about-updates-20261209]
   pull_request:
     branches: [feat/p3-p5-unified-experience, feat/3.0.0.3200-integration, integration/opsis-3600-unified-candidate]
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
           python-version: '3.12'
       - name: Verify 2.8 settings backward compatibility and 3.0 release identity
         run: |
-          if ($env:GITHUB_REF_NAME -in @('release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate','test/3600-sdk2-worker-vm','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade') -or $env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate') { $env:OPSIS_RC_VALIDATION = 'RC3600' }
+          if ($env:GITHUB_REF_NAME -in @('fix/3600-about-updates-20261209','release/3.0.0.3200-rc2-r2','test/3.0.0.3600-ecosystem-r2','integration/opsis-3600-unified-candidate','test/3600-sdk2-worker-vm','qa/u91-wallpaper-addon-inventory','feat/3600-claude-integration','feat/3600-claude-upgrade') -or $env:GITHUB_BASE_REF -eq 'integration/opsis-3600-unified-candidate') { $env:OPSIS_RC_VALIDATION = 'RC3620' }
           python tests/integration/check_baseline_and_release.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Syntax validation for all integrated Weather spatial scripts

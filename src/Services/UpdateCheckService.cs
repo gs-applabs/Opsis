@@ -47,18 +47,89 @@ namespace MotionDesk.Services
 
         public static Version CurrentVersion => AppVersion.Number;
 
+        internal sealed record PluginRelease(string Tag, string PageUrl, string? AssetUrl, string? Sha256, long Size, Version? CrawlerProductVersion = null);
+        internal const long MaxPluginPackageBytes = 512L * 1024 * 1024;
+
+        // Crawler publishes a real product version separately from its pinned DLL ABI.
+        // Never compare the contract assembly version (1.0.0.0) with a release tag.
+        internal static Version? ReadCrawlerProductVersion(string? text)
+        {
+            if (text == null || !Regex.IsMatch(text, @"\Av?\d{1,5}\.\d{1,5}\.\d{1,5}(?:\.\d{1,5})?\z") ||
+                !Version.TryParse(text.TrimStart('v'), out var v)) return null;
+            return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
+        }
+
+        internal static async Task<PluginRelease> CheckPluginReleaseAsync(string repository, string? asset, CancellationToken ct)
+        {
+            if (!((repository == "gs-applabs/san-shmera" && asset == "Chronikologio-Plugin.zip") ||
+                  (repository == "gs-applabs/OpsisMediaSuite" && asset == "MediaSuite-Plugin.zip") ||
+                  (repository == "gs-applabs/OpsisNewsCrawler" && asset == "NewsCrawler-Plugin.zip")))
+                throw new InvalidOperationException("Untrusted plugin release source.");
+            var json = await Http.GetStringAsync($"https://api.github.com/repos/{repository}/releases/latest", ct);
+            if (json.Length > 2 * 1024 * 1024) throw new InvalidDataException("Release metadata too large.");
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            PluginCapabilityManifest.RequireUniqueFields(root);
+            if (root.GetProperty("draft").ValueKind != JsonValueKind.False ||
+                root.GetProperty("prerelease").ValueKind != JsonValueKind.False)
+                throw new InvalidDataException("Not a stable plugin release.");
+            var tag = root.GetProperty("tag_name").GetString() ?? "";
+            if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..")
+                throw new InvalidDataException("Invalid release tag.");
+            var page = $"https://github.com/{repository}/releases/tag/{Uri.EscapeDataString(tag)}";
+            Version? crawlerVersion = repository == "gs-applabs/OpsisNewsCrawler"
+                ? ReadCrawlerProductVersion(tag) ?? throw new InvalidDataException("Invalid Crawler product version.")
+                : null;
+            if (asset == null) return new PluginRelease(tag, page, null, null, 0, crawlerVersion);
+            var assets = root.GetProperty("assets");
+            if (assets.ValueKind != JsonValueKind.Array || assets.GetArrayLength() > 200)
+                throw new InvalidDataException("Invalid release assets.");
+            PluginRelease? found = null;
+            foreach (var item in assets.EnumerateArray())
+            {
+                PluginCapabilityManifest.RequireUniqueFields(item);
+                if (!string.Equals(item.GetProperty("name").GetString(), asset, StringComparison.OrdinalIgnoreCase)) continue;
+                if (found != null) throw new InvalidDataException("Ambiguous plugin release asset.");
+                var expectedUrl = $"https://github.com/{repository}/releases/download/{Uri.EscapeDataString(tag)}/{asset}";
+                if (item.GetProperty("browser_download_url").GetString() != expectedUrl ||
+                    item.GetProperty("name").GetString() != asset ||
+                    !item.GetProperty("size").TryGetInt64(out long size) || size <= 0 || size > MaxPluginPackageBytes)
+                    throw new InvalidDataException("Invalid plugin release asset.");
+                var digest = item.TryGetProperty("digest", out var value) && value.ValueKind == JsonValueKind.String
+                    ? ParseDigest(value.GetString()) : null;
+                found = new PluginRelease(tag, page, digest == null ? null : expectedUrl, digest, size, crawlerVersion);
+            }
+            return found ?? new PluginRelease(tag, page, null, null, 0, crawlerVersion);
+        }
+
+
         public static async Task<CheckResult> CheckAsync(CancellationToken ct = default)
         {
             try
             {
                 var json = await Http.GetStringAsync(LatestReleaseApi, ct);
-                return new CheckResult(true, Parse(json, CurrentVersion));
+                return InterpretRelease(json, CurrentVersion);
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
             {
                 return new CheckResult(false, null); // offline, rate-limited, no releases yet…
             }
-            catch (Exception) { return new CheckResult(true, null); } // malformed/unexpected answer: treat as "no update", not "failed" (don't retry-loop forever on a permanent parse issue)
+            catch (Exception) { return new CheckResult(false, null); }
+        }
+
+        // Keep transport errors and malformed metadata distinct from a valid current/older release.
+        internal static CheckResult InterpretRelease(string json, Version current)
+        {
+            try
+            {
+                var release = Parse(json, new Version(0, 0));
+                return release == null ? new CheckResult(false, null)
+                    : new CheckResult(true, release.Version > current ? release : null);
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                return new CheckResult(false, null);
+            }
         }
 
         public static UpdateInfo? Parse(string json, Version current)
@@ -161,15 +232,18 @@ namespace MotionDesk.Services
 
         // Έλεγχος "due" χρησιμοποιημένος από το tray: επιστρέφει update όταν υπάρχει ΚΑΙ το όριο
         // (ή η πρώτη φορά) το επιτρέπει.
-        public static async Task<UpdateInfo?> CheckIfDueAsync()
+        public static async Task<UpdateInfo?> CheckIfDueAsync(CancellationToken ct = default)
         {
             var settings = AppSettings.Load();
             if (!settings.UpdateCheckEnabled) return null;
-            if (DateTime.UtcNow - settings.LastUpdateCheckUtc < AutoCheckInterval) return null;
-            var result = await CheckAsync();
+            var now = DateTime.UtcNow;
+            if (settings.LastUpdateCheckUtc <= now && now - settings.LastUpdateCheckUtc < AutoCheckInterval) return null;
+            var result = await CheckAsync(ct);
+            ct.ThrowIfCancellationRequested();
             if (result.Succeeded)
             {
                 var s = AppSettings.Load();
+                if (!s.UpdateCheckEnabled) return null;
                 s.LastUpdateCheckUtc = DateTime.UtcNow;
                 s.Save();
             }

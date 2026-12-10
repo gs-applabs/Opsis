@@ -33,22 +33,31 @@ namespace MotionDesk.Services
             }
         }
 
+        private static readonly object DetectionGate = new();
         private static string? _cachedFfmpegPath;
+        private static DateTime _positiveUntil;
 
         public static string? FindFfmpeg()
         {
-            if (_cachedFfmpegPath != null) return _cachedFfmpegPath;
+            lock (DetectionGate) return FindFfmpegLocked();
+        }
+
+        private static string? FindFfmpegLocked()
+        {
+            if (_cachedFfmpegPath != null && _positiveUntil > DateTime.UtcNow &&
+                (_cachedFfmpegPath == "ffmpeg" || File.Exists(_cachedFfmpegPath))) return _cachedFfmpegPath;
+            _cachedFfmpegPath = null;
             // Αρνητικό cache 30s: όταν το FFmpeg ΔΕΝ υπάρχει, κάθε κλήση (άνοιγμα σελίδας Ρυθμίσεων, κάθε
             // προσθήκη βίντεο) ξεκινούσε διεργασία probe + αναδρομική σάρωση του WinGet\Packages στο UI thread.
             if (_notFoundUntil > DateTime.UtcNow) return null;
 
             // 1) Ήδη στο PATH του συστήματος (π.χ. εγκαταστάθηκε από τον χρήστη ή μέσω winget).
-            if (TryProbe("ffmpeg")) { _cachedFfmpegPath = "ffmpeg"; return _cachedFfmpegPath; }
+            if (TryProbe("ffmpeg")) return CacheFfmpeg("ffmpeg");
 
             // 2) Προαιρετικό τοπικό αντίγραφο δίπλα στην εφαρμογή (ο χρήστης το τοποθέτησε ο
             // ίδιος, ή μελλοντικός installer bundle) — ΔΕΝ κατεβάζουμε τίποτα αυτόματα εμείς.
             string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg", "ffmpeg.exe");
-            if (File.Exists(local)) { _cachedFfmpegPath = local; return _cachedFfmpegPath; }
+            if (File.Exists(local) && TryProbe(local)) return CacheFfmpeg(local);
 
             // 3) WinGet εγκατάσταση (π.χ. "winget install Gyan.FFmpeg") — δεν βασιζόμαστε στο ΝΑ
             // έχει ήδη ανανεωθεί το PATH της τρέχουσας διεργασίας (οι μεταβλητές περιβάλλοντος
@@ -58,7 +67,7 @@ namespace MotionDesk.Services
             // φάκελο πακέτου (Packages\Gyan.FFmpeg_...\...\bin\ffmpeg.exe).
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string wingetLink = Path.Combine(localAppData, "Microsoft", "WinGet", "Links", "ffmpeg.exe");
-            if (File.Exists(wingetLink)) { _cachedFfmpegPath = wingetLink; return _cachedFfmpegPath; }
+            if (File.Exists(wingetLink) && TryProbe(wingetLink)) return CacheFfmpeg(wingetLink);
 
             string wingetPackages = Path.Combine(localAppData, "Microsoft", "WinGet", "Packages");
             if (Directory.Exists(wingetPackages))
@@ -66,7 +75,7 @@ namespace MotionDesk.Services
                 try
                 {
                     string? found = Directory.EnumerateFiles(wingetPackages, "ffmpeg.exe", SearchOption.AllDirectories).FirstOrDefault();
-                    if (found != null) { _cachedFfmpegPath = found; return _cachedFfmpegPath; }
+                    if (found != null && TryProbe(found)) return CacheFfmpeg(found);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
@@ -79,19 +88,20 @@ namespace MotionDesk.Services
         private static DateTime _notFoundUntil = DateTime.MinValue;
 
         // Μετά από (ξανα)εγκατάσταση ζητάμε άμεση νέα ανίχνευση αντί να περιμένουμε τη λήξη του αρνητικού cache.
-        public static void ResetDetection() { _notFoundUntil = DateTime.MinValue; _cachedFfmpegPath = null; }
+        public static void ResetDetection()
+        {
+            lock (DetectionGate) { _notFoundUntil = DateTime.MinValue; _positiveUntil = DateTime.MinValue; _cachedFfmpegPath = null; }
+        }
+
+        private static string CacheFfmpeg(string path)
+        {
+            _positiveUntil = DateTime.UtcNow.AddSeconds(30);
+            return _cachedFfmpegPath = path;
+        }
 
         private static bool TryProbe(string exe)
         {
-            try
-            {
-                var psi = new ProcessStartInfo(exe, "-version")
-                { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-                using var p = Process.Start(psi);
-                if (p == null) return false;
-                return p.WaitForExit(2000) && p.ExitCode == 0;
-            }
-            catch { return false; }
+            return DependencyManagerService.ProbeExecutable(exe, "-version", 2000, 0);
         }
 
         public static bool IsFfmpegAvailable => FindFfmpeg() != null;
@@ -120,15 +130,22 @@ namespace MotionDesk.Services
             string? ffmpeg = FindFfmpeg();
             if (ffmpeg == null || !File.Exists(wmvPath)) return null;
 
-            Directory.CreateDirectory(CacheDir);
-            string outputPath = Path.Combine(CacheDir, $"{Path.GetFileNameWithoutExtension(wmvPath)}_{QuickHash(wmvPath)}.mp4");
-            if (File.Exists(outputPath)) return outputPath;
+            string outputPath;
+            try
+            {
+                var cache = CacheDir;
+                Directory.CreateDirectory(cache);
+                outputPath = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(wmvPath)}_{QuickHash(wmvPath)}.mp4");
+                if (File.Exists(outputPath) && new FileInfo(outputPath).Length > 0) return outputPath;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { return null; }
 
             // Γράφουμε πρώτα σε προσωρινό αρχείο και μετονομάζουμε μόνο σε επιτυχία — αλλιώς μια
             // διακοπή/αποτυχία άφηνε μισό .mp4 που το cache (File.Exists) θα επέστρεφε για πάντα
             // ως "έτοιμο". Το -pix_fmt yuv420p και το scale σε ζυγές διαστάσεις είναι απαραίτητα
             // για libx264 (αλλιώς αποτυγχάνει σε WMV με περιττό πλάτος/ύψος ή μη-4:2:0 pixel format).
-            string tempPath = outputPath + ".partial.mp4";
+            string tempPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial.mp4";
             // ArgumentList, όχι interpolated string — ένα " στο όνομα του αρχείου (έγκυρο σε NTFS)
             // θα έσπαγε το parsing των ορισμάτων του ffmpeg.
             var psi = new ProcessStartInfo(ffmpeg)
@@ -138,7 +155,7 @@ namespace MotionDesk.Services
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };
-            foreach (var a in new[] { "-y", "-i", wmvPath, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p",
+            foreach (var a in new[] { "-nostdin", "-y", "-i", wmvPath, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", tempPath })
                 psi.ArgumentList.Add(a);
 
@@ -148,12 +165,12 @@ namespace MotionDesk.Services
                 if (proc == null) return null;
                 // ΚΡΙΣΙΜΟ: το FFmpeg γράφει συνεχώς πρόοδο στο stderr. Αν το pipe δεν διαβάζεται, γεμίζει
                 // (~4KB) και το FFmpeg μπλοκάρει για πάντα — τα μεγάλα .wmv "κόλλαγαν" χωρίς σφάλμα.
-                var errTask = proc.StandardError.ReadToEndAsync();
-                var outTask = proc.StandardOutput.ReadToEndAsync();
+                var errTask = proc.StandardError.BaseStream.CopyToAsync(Stream.Null);
+                var outTask = proc.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
                 await proc.WaitForExitAsync();
                 await Task.WhenAll(errTask, outTask);
 
-                if (proc.ExitCode == 0 && File.Exists(tempPath))
+                if (proc.ExitCode == 0 && File.Exists(tempPath) && new FileInfo(tempPath).Length > 0)
                 {
                     File.Move(tempPath, outputPath, overwrite: true);
                     return outputPath;

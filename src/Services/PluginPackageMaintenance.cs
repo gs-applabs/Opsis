@@ -94,7 +94,134 @@ internal static class PluginPackageMaintenance
         }
     }
 
-    internal static void Stage(string targetFolder, string sourceFolder)
+
+    internal static bool CanStageOfficialReplacement(string folder)
+    {
+        var path = PluginHost.PackageIdentity(folder);
+        var name = Path.GetFileName(path);
+        return ValidName(name) && Same(path, Target(name)) &&
+            PluginTrust.IsManagedPackageFolder(path, new[] { Plugins });
+    }
+
+    // Reuse the self-updater's verified download and the existing transactional
+    // package journal. Nothing is loaded or approved by the online updater.
+    internal static async Task StageOfficialReplacementAsync(string target,
+        UpdateCheckService.PluginRelease release, IProgress<double>? progress, CancellationToken ct)
+    {
+        CheckWritable();
+        if (!CanStageOfficialReplacement(target) || release.AssetUrl == null || release.Sha256 == null ||
+            release.Size <= 0 || release.Size > UpdateCheckService.MaxPluginPackageBytes)
+            throw new InvalidOperationException("Verified user-owned plugin replacement required.");
+        string basePath = Path.Combine(UpdateInstallerService.UpdateDir, "plugin-download");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(basePath);
+        Directory.CreateDirectory(basePath);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(basePath);
+        string temporary = Path.Combine(basePath, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temporary);
+        RequireDirectory(temporary);
+        try
+        {
+            string zip = Path.Combine(temporary, "package.zip");
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-PluginUpdate");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromMinutes(10));
+            await UpdateInstallerService.DownloadVerifiedPayloadAsync(http, release.AssetUrl, zip, release.Sha256,
+                release.Size, progress, deadline.Token, expectedBytes: release.Size);
+            string extracted = Path.Combine(temporary, "extracted");
+            Directory.CreateDirectory(extracted);
+            // The archive remains locked against modification through extraction.
+            await Task.Run(() =>
+            {
+                using var locked = UpdateInstallerService.OpenVerified(zip, release.Sha256, deadline.Token, release.Size);
+                if (locked.Length != release.Size) throw new InvalidDataException("Plugin archive length mismatch.");
+                locked.Position = 0;
+                using var archive = new System.IO.Compression.ZipArchive(locked, System.IO.Compression.ZipArchiveMode.Read);
+                ExtractOfficialArchive(archive, extracted, deadline.Token);
+                string source = extracted;
+                if (!Directory.EnumerateFiles(source, "*Plugin.dll").Any())
+                {
+                    var children = Directory.EnumerateDirectories(source).Take(2).ToArray();
+                    if (children.Length != 1 || Directory.EnumerateFiles(source).Any())
+                        throw new InvalidDataException("Plugin archive must contain one package folder.");
+                    source = children[0];
+                }
+                if (release.CrawlerProductVersion is { } expected)
+                {
+                    const string dll = "OpsisNewsCrawler.OpsisPlugin.dll";
+                    Version? Product(string folder)
+                    {
+                        string path = Path.Combine(folder, dll);
+                        if (!File.Exists(path)) return null;
+                        var raw = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion?.Split('+')[0];
+                        return UpdateCheckService.ReadCrawlerProductVersion(raw);
+                    }
+                    var installed = Product(target);
+                    if (installed == null || expected <= installed || Product(source) != expected)
+                        throw new InvalidDataException("Crawler package is not the verified newer product release.");
+                }
+                deadline.Token.ThrowIfCancellationRequested();
+                Stage(target, source, deadline.Token);
+            }, deadline.Token);
+        }
+        finally
+        {
+            try { Directory.Delete(temporary, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    internal static void ExtractOfficialArchive(System.IO.Compression.ZipArchive archive, string destination, CancellationToken ct)
+    {
+        const long maxExpanded = 2L * 1024 * 1024 * 1024;
+        if (archive.Entries.Count is < 1 or > 20000) throw new InvalidDataException("Invalid plugin archive entry count.");
+        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long total = 0;
+        var buffer = new byte[65536];
+        foreach (var entry in archive.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            string name = entry.FullName.Replace('\\', '/');
+            bool directory = name.EndsWith('/');
+            if (directory) name = name[..^1];
+            var parts = name.Split('/');
+            if (name.Length == 0 || name.Length > 512 || parts.Any(part =>
+                string.IsNullOrEmpty(part) || part == "." || part == ".." ||
+                part.EndsWith('.') || part.EndsWith(' ') ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                System.Text.RegularExpressions.Regex.IsMatch(part.Split('.')[0], @"\A(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)))
+                throw new InvalidDataException("Unsafe plugin archive path.");
+            int unixType = (entry.ExternalAttributes >> 16) & 0xF000;
+            if (unixType != 0 && unixType != 0x8000 && unixType != 0x4000 ||
+                (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Linked or special plugin archive entry.");
+            string output = Path.GetFullPath(Path.Combine(root, string.Join(Path.DirectorySeparatorChar.ToString(), parts)));
+            if (!output.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !seen.Add(output))
+                throw new InvalidDataException("Duplicate or escaping plugin archive path.");
+            if (entry.Length < 0 || entry.Length > maxExpanded - total || (directory && entry.Length != 0))
+                throw new InvalidDataException("Plugin archive expansion quota exceeded.");
+            total += entry.Length;
+            if (directory) { Directory.CreateDirectory(output); continue; }
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            using var input = entry.Open();
+            using var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            long remaining = entry.Length;
+            while (remaining > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                int read = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                if (read == 0) throw new InvalidDataException("Truncated plugin archive entry.");
+                file.Write(buffer, 0, read);
+                remaining -= read;
+            }
+            if (input.ReadByte() != -1) throw new InvalidDataException("Plugin archive entry exceeds declared size.");
+            file.Flush(flushToDisk: true);
+        }
+    }
+
+    internal static void Stage(string targetFolder, string sourceFolder, CancellationToken ct = default)
     {
         lock (Gate)
         {
@@ -124,12 +251,16 @@ internal static class PluginPackageMaintenance
             if (Same(oldHash, newHash)) throw new InvalidOperationException("Package contents are unchanged.");
             Directory.CreateDirectory(Root);
             RequireDirectory(Root);
+            ct.ThrowIfCancellationRequested();
             Directory.CreateDirectory(Incoming);
+            try
+            {
             // Copy only enumerated unlinked files, with a second total quota and
             // readback. A failed/interrupted stage is never discovered as a plugin.
             long total = 0;
             foreach (var file in PluginTrust.PluginFiles(source))
             {
+                ct.ThrowIfCancellationRequested();
                 if (!PackagePaths.IsExistingUnlinkedPath(source, file)) throw new InvalidDataException("Linked source file.");
                 string dest = Path.Combine(Incoming, Path.GetRelativePath(source, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
@@ -141,6 +272,7 @@ internal static class PluginPackageMaintenance
                 var buffer = new byte[65536];
                 while (remaining > 0)
                 {
+                    ct.ThrowIfCancellationRequested();
                     int n = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
                     if (n == 0) throw new IOException("Package source changed during copy.");
                     output.Write(buffer, 0, n); remaining -= n;
@@ -152,8 +284,22 @@ internal static class PluginPackageMaintenance
                 throw new InvalidDataException("Package changed during staging.");
             CheckWritable();
             CheckRemoval(target);
+            ct.ThrowIfCancellationRequested();
             AtomicFile.WriteAllText(Journal, JsonSerializer.Serialize(new Plan(name, oldHash, newHash, true, false)));
             _scheduledHere = true;
+            }
+            catch
+            {
+                // A failed copy must not leave the maintenance engine permanently blocked.
+                // Never delete a journal-owned or linked directory.
+                if (!File.Exists(Journal) && Directory.Exists(Incoming) && !PackagePaths.IsLink(Incoming))
+                {
+                    try { RequireDirectory(Incoming); Directory.Delete(Incoming, recursive: true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                throw;
+            }
         }
     }
 

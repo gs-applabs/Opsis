@@ -978,4 +978,6 @@
   "Personalization.LockGifWarn": "This changes a Windows setting (the lock screen picture, with an administrator prompt). The original setting can be restored with the Reset button. Continue?",
   "Win.ImportBackup": "已将旧设置的备份保存到：{0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511：起始屏幕现在链接所有 Windows 外观页面（个性化、自动化、性能、配置文件、声音），并显示当前运行版本的说明；“关于”页面也显示当前运行版本的说明；14 种语言的文本已更新；移除了旧的 2.6.0 标签。"
+,
+  "VersionNotes.3.0.0.3620": "~ 恢复关于页面的更新操作，支持进度显示、取消及版本说明。\n~ 改进自动通知、依赖检测和安全的插件更新。\n~ 修复命令历史记录、并发 WMV 转换和压缩文件解压问题。\n~ 安全排除旧版 Appearance 插件，明确显示已安装插件的状态。"
 }

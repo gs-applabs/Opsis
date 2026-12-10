@@ -978,4 +978,6 @@
   "Personalization.LockGifWarn": "This changes a Windows setting (the lock screen picture, with an administrator prompt). The original setting can be restored with the Reset button. Continue?",
   "Win.ImportBackup": "Foi guardada uma cópia de segurança das definições antigas em: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: o ecrã inicial liga agora a todas as páginas do aspeto do Windows (Personalização, Automatização, Desempenho, Perfis, Som) e mostra as notas da versão em execução; Acerca de mostra as notas da versão em execução; textos atualizados nos 14 idiomas; as etiquetas antigas 2.6.0 foram removidas."
+,
+  "VersionNotes.3.0.0.3620": "~ Ações de atualização restauradas em Acerca de, com progresso, cancelamento e notas de versão.\n~ Melhorias nas notificações automáticas, deteção de dependências e atualizações seguras de extensões.\n~ Correções no histórico de comandos, conversão WMV simultânea e extração de arquivos.\n~ Exclusão segura da antiga extensão Appearance e estado das extensões mais claro."
 }

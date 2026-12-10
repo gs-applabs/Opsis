@@ -1,7 +1,7 @@
 name: U142 exact-source final delivery evidence
 on:
   push:
-    branches: [qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade]
+    branches: [qa/u91-wallpaper-addon-inventory, feat/3600-claude-integration, feat/3600-claude-upgrade, fix/3600-about-updates-20261209]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: OPSIS-3600-FINAL-RELEASE-STATUS
+          name: OPSIS-3620-FINAL-RELEASE-STATUS
           path: final-evidence/FINAL-RELEASE-STATUS.json
           if-no-files-found: warn
           retention-days: 30

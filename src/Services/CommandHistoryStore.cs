@@ -20,7 +20,7 @@ internal static class CommandHistoryStore
         {
             if (!File.Exists(PathOnDisk)) return new();
             var entries = JsonSerializer.Deserialize<List<Record>>(AtomicFile.ReadAllText(PathOnDisk));
-            return (entries ?? new()).Where(e => e.Id.Length is > 0 and < 200)
+            return (entries ?? new()).Where(e => e != null && !string.IsNullOrWhiteSpace(e.Id) && e.Id.Length < 200)
                 .DistinctBy(e => e.Id, StringComparer.OrdinalIgnoreCase)
                 .OrderByDescending(e => e.UsedUtc).Take(MaxEntries).ToList();
         }

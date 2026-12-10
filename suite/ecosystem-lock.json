@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "host": "3.0.0.3600",
+  "host": "3.0.0.3620",
   "checked": "2026-12-05",
   "shared": {
     "contractAssembly": "1.0.0.0",
@@ -123,7 +123,7 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "920affa2ec68b73f008da816a7991dc28c37dd0d",
+      "source": "714c688430cf9b9e41bf461f4a281b272cca1446",
       "productVersion": "0.31.0",
       "pluginTests": 112,
       "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
@@ -139,10 +139,14 @@
       "pluginTests": 95,
       "coreTests": 373,
       "wpfSmoke": "PASS",
-      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
+      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+      "standaloneUpdaterCandidate": {
+        "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
+        "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
+      }
     },
     "note": "Development pins separate from published installers; no release promotion.",
-    "status": "New exact committed binaries and build guards pending CI; prior 47540057480 tested certifiedSource pins."
+    "status": "Separate standalone calendar updater from hosted runtime/WPF candidate. Exact WinForms UI and ABI blobs match both provider sources; fresh Windows compatibility required. Historical evidence and production approval unchanged."
   },
   "legacyProviders": [
     {

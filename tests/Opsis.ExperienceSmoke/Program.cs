@@ -48,7 +48,7 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var old = OpsisRecoveryHub.ReadKnownUpgradePayload("2.4.6.1", args[3]);
     var target = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(ReadBound(args[4], args[5]), jsonOptions)
         ?? throw new InvalidDataException("Missing target inventory.");
-    if (target.Schema != 1 || target.Release != "v3.0.0.3600-clean" || target.Files == null ||
+    if (target.Schema != 1 || target.Release != "v3.0.0.3620-clean" || target.Files == null ||
         target.Files.Length is < 1 or > 30000 || target.Files.Sum(x => x.Bytes) != target.TotalBytes)
         throw new InvalidDataException("Invalid target inventory identity.");
     OpsisRecoveryHub.UpgradeImageEvidence[] ReadMetadata(string path, string hash, string version, string directory)
@@ -80,12 +80,12 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var oldMetadataDir = Path.Combine(transaction, "previous-inno-metadata");
     var newMetadataDir = Path.Combine(transaction, "replacement-inno-metadata");
     var oldMetadata = ReadMetadata(args[6], args[7], "2.4.6.1", oldMetadataDir);
-    var newMetadata = ReadMetadata(args[8], args[9], "3.0.0.3600", newMetadataDir);
+    var newMetadata = ReadMetadata(args[8], args[9], "3.0.0.3620", newMetadataDir);
     var state = OpsisRecoveryHub.ReadUpgradeJournal(Path.Combine(transaction, "journal"))
         ?? throw new InvalidDataException("Missing rollback journal.");
     using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
     string sid = identity.User?.Value ?? throw new InvalidDataException("Missing original identity.");
-    if (state.UserSid != sid || state.InstalledVersion != "2.4.6.1" || state.TargetVersion != "3.0.0.3600" ||
+    if (state.UserSid != sid || state.InstalledVersion != "2.4.6.1" || state.TargetVersion != "3.0.0.3620" ||
         state.Phase != OpsisRecoveryHub.UpgradePhase.ReplacementIntent || state.RegistrationSha256 == null ||
         !string.Equals(state.InstallDirectory, root, StringComparison.OrdinalIgnoreCase) ||
         OpsisRecoveryHub.InspectUpgradeProcesses(root).Length != 0)
@@ -102,7 +102,7 @@ if (args.Length == 10 && args[0] == "--legacy-vm-rollback-resources")
     var replacementRegistry = OpsisRecoveryHub.CaptureUpgradeRegistry(hive, sid, scope);
     using (var registration = hive.OpenSubKey(registrationKey) ?? throw new InvalidDataException("Missing replacement registration."))
     {
-        if ((string?)registration.GetValue("DisplayVersion") != "3.0.0.3600")
+        if ((string?)registration.GetValue("DisplayVersion") != "3.0.0.3620")
             throw new InvalidDataException("Wrong replacement registration version.");
         var extra = registration.GetValueNames().Except(scope.Select(v => v.Name), StringComparer.OrdinalIgnoreCase).ToArray();
         Console.WriteLine("Replacement-only registration values (not removed in this scoped test): " + extra.Length);
@@ -149,7 +149,7 @@ if (args.Length == 6 && args[0] == "--legacy-vm-stage-residuals")
     var manifest = JsonSerializer.Deserialize<OpsisRecoveryHub.UpgradePayloadManifest>(data,
         new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
         ?? throw new InvalidDataException("Missing target inventory.");
-    if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3600-clean" || manifest.Files == null)
+    if (manifest.Schema != 1 || manifest.Release != "v3.0.0.3620-clean" || manifest.Files == null)
         throw new InvalidDataException("Wrong target inventory identity.");
     // A corrupted previous-payload backup must block residual moves even
     // when the live target and registration are otherwise valid.
@@ -402,6 +402,44 @@ void Check(bool condition, string description)
 }
 try
 {
+    Check(!DependencyManagerService.IsInstalledWebViewVersion(null) &&
+        !DependencyManagerService.IsInstalledWebViewVersion("") &&
+        !DependencyManagerService.IsInstalledWebViewVersion("0.0.0.0") &&
+        !DependencyManagerService.IsInstalledWebViewVersion("invalid") &&
+        DependencyManagerService.IsInstalledWebViewVersion("131.0.2903.51"),
+        "3600 stale WebView2 registry key cannot report an installed runtime");
+    string malformedHistory = Path.Combine(folder, "command-history.json");
+    File.WriteAllText(malformedHistory, """[null,{"Id":null},{"Id":" "},{"Id":"DeskStrip","UsedUtc":"2026-01-01T00:00:00Z"}]""");
+    Check(CommandHistoryStore.RecentIds().SequenceEqual(new[] { "DeskStrip" }),
+        "3600 corrupt history entries cannot prevent command palette opening");
+    File.Delete(malformedHistory);
+    string auditZipRoot = Path.Combine(folder, "archive-regression");
+    Directory.CreateDirectory(auditZipRoot);
+    string MakeAuditZip(string name, params string[] entries)
+    {
+        string path = Path.Combine(auditZipRoot, name + ".zip");
+        using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var entry in entries)
+        {
+            using var output = new StreamWriter(archive.CreateEntry(entry).Open());
+            output.Write("video fixture");
+        }
+        return path;
+    }
+    string validPlaylist = MakeAuditZip("valid", "nested/video.mp4");
+    var importedPlaylist = ArchivePlaylistService.ExtractVideos(validPlaylist);
+    Check(importedPlaylist.Count == 1 && File.Exists(importedPlaylist[0]) &&
+        ArchivePlaylistService.ExtractVideos(validPlaylist).SequenceEqual(importedPlaylist),
+        "3600 complete playlist is published once and reused");
+    foreach (var invalidPlaylist in new[]
+    {
+        MakeAuditZip("duplicate", "video.mp4", "VIDEO.mp4"),
+        MakeAuditZip("traversal", "../outside.mp4"),
+        MakeAuditZip("alias", "folder./video.mp4")
+    })
+        Check(ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0 &&
+            ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0,
+            "3600 failed playlist never publishes a partial cache: " + Path.GetFileName(invalidPlaylist));
     var originalLanguage = AppSettings.Load().Language;
     try
     {
@@ -984,6 +1022,17 @@ try
     var u83Current = new Version(2, 8, 0, 2510);
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
         "G14 U83 unique stable self-update metadata admitted");
+    Check(UpdateCheckService.InterpretRelease(u83Metadata, u83Current) is { Succeeded: true, Update: not null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 0, 0, 3200)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata, new Version(3, 6, 0, 3750)) is { Succeeded: true, Update: null } &&
+        UpdateCheckService.InterpretRelease("{broken", u83Current) is { Succeeded: false, Update: null } &&
+        UpdateCheckService.InterpretRelease(u83Metadata.Replace(u83Url, u83Url + "?changed=1"), u83Current) is { Succeeded: false, Update: null },
+        "About updater distinguishes newer/current/older valid releases from malformed or untrusted metadata");
+    Check(UpdateCheckService.ReadCrawlerProductVersion("v0.31.0") == new Version(0,31,0,0) &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0.1") > UpdateCheckService.ReadCrawlerProductVersion("0.31.0") &&
+        UpdateCheckService.ReadCrawlerProductVersion("0.31.0-beta") == null &&
+        UpdateCheckService.ReadCrawlerProductVersion("v99999999999.0.1") == null,
+        "Crawler release product identity is checked independently of the pinned ABI");
     string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
     Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
         UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,
@@ -1269,6 +1318,8 @@ try
         excludedHost.FolderLoader = _ => loadedExcluded = true;
         Check(!excludedHost.ConsiderFolder(sdkFixture, true) && !loadedExcluded && excludedHost.PendingApprovals.Count == 0,
             "R117 excluded protected package bypasses loading and approval");
+        Check(excludedHost.InstalledPackageState(sdkFixture) == "excluded",
+            "Installed excluded plugin remains visible with explicit reason rather than disappearing");
     }
     finally
     {
@@ -1276,6 +1327,25 @@ try
         clearExcluded.ExcludedPluginFolders.Remove(sdkFixture);
         clearExcluded.Save();
     }
+    var pendingStatusFolder = Path.Combine(folder, "pending-status-fixture");
+    Directory.CreateDirectory(pendingStatusFolder);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(pendingStatusFolder, "FixturePlugin.dll"));
+    var pendingStatusHost = new PluginHost { TrustStoreOverride = new PluginTrust.Store(Path.Combine(folder, "pending-status-trust.json")) };
+    Check(!pendingStatusHost.ConsiderFolder(pendingStatusFolder, false) &&
+        pendingStatusHost.PendingApprovals.Count == 1 &&
+        pendingStatusHost.InstalledPackageState(pendingStatusFolder) == "approval",
+        "Unapproved installed plugin remains visible without executing its DLL");
+    var retiredFixture = Path.Combine(folder, "retired-appearance-fixture");
+    Directory.CreateDirectory(retiredFixture);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(retiredFixture, "OpsisAppearancePlugin.dll"), true);
+    var retiredHost = new PluginHost { TrustStoreOverride = new PluginTrust.Store(Path.Combine(folder, "retired-appearance-trust.json")) };
+    int retiredLoads = 0;
+    retiredHost.FolderLoader = _ => retiredLoads++;
+    Check(PluginHost.IsReplacedByBuiltIn(retiredFixture) &&
+        !retiredHost.ConsiderFolder(retiredFixture, false) &&
+        !retiredHost.ConsiderFolder(retiredFixture, true) &&
+        retiredHost.PendingApprovals.Count == 0 && retiredLoads == 0,
+        "Retired Appearance is rejected before approval or loader invocation, even from direct admission");
     PluginCapabilityManifest.RequireCompatibleApi(sdkFixture);
     var sdkHashBefore = PluginTrust.HashFolder(sdkFixture);
     File.WriteAllText(Path.Combine(sdkFixture, "opsis-sdk.json"), "{\"schemaVersion\":1,\"minApi\":1,\"maxApi\":1,\"execution\":\"trusted-in-process\"}");
@@ -4327,7 +4397,7 @@ try
     var journalDir = Path.Combine(upgradeFixture, "journal");
     var journalInstall = Path.Combine(upgradeFixture, "installed");
     var phase0 = new OpsisRecoveryHub.UpgradeJournalStep(0, OpsisRecoveryHub.UpgradePhase.Prepared,
-        "fixture-sid", "2.4.6.1", "3.0.0.3600", journalInstall, null, null, null);
+        "fixture-sid", "2.4.6.1", "3.0.0.3620", journalInstall, null, null, null);
     OpsisRecoveryHub.AppendUpgradeJournal(journalDir, phase0);
     File.WriteAllText(Path.Combine(journalDir, "interrupted.pending"), JsonSerializer.Serialize(
         phase0 with { Sequence = 1, Phase = OpsisRecoveryHub.UpgradePhase.Quiesced }));

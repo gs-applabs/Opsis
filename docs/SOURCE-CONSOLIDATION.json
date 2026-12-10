@@ -1,7 +1,12 @@
 {
   "canonical_workflow": {
     "authority": "This file is the sole active roadmap, status, acceptance criteria, history and handoff. Read canonical_workflow, feature_audit.reconciled_3600, feature_audit.proposals, then exact group evidence; never infer active status from historical_evidence_archive or prior historical summaries.",
-    "target": "OPSIS Desktop Customization 3.0.0.3600 FINAL",
+    "target": "OPSIS Desktop Customization 3.0.0.3620 RC (production approval pending)",
+    "rc3620_handoff_and_installer_fixture_20261210": {
+      "baseline": "d2d10169bf9a2e583917c94fae08447178ef63a8",
+      "scope": "Correct the stale 3601 downgrade test after the 3620 version bump; derive a genuinely newer version from the installed executable. Source-only archive now requires the existing sole canonical roadmap rather than a retired standalone P0/P1 document. No admission/security assertion removed.",
+      "evidence": "Prior candidate installer gate and source handoff failed; new exact-source CI required. Existing published Chronikologio ABI and physical/asset/production holds remain open."
+    },
     "baseline_commit": "8157d2aa6af9eb9e1e427dbc68fe4877254ad931",
     "priority": "U01–U06 from reconciled_3600, actual P0 safety and blockers first, easiest genuine gaps before harder tasks within priority; integrate before inventing new code.",
     "one_owner_rule": "Every original ID, prior wave/P/B/DEV/ASSET/QA/RC3 alias maps into one existing G01–G23 implementation owner. Cross-system gates G22/G23 link existing evidence; never duplicate an implementation ticket. Existing source with open QA is not a new task. Compare exact current branch and sibling branches before any edit. Track implementations, branch integration, scoped evidence and final acceptance separately. Update this single file in every substantive pass; any missing prior requirement becomes an alias or explicit unresolved item, never a new standalone roadmap.",
