@@ -1614,6 +1614,43 @@ try
         PluginPackageMaintenance.ClassifyPhase(true,true,false,true,false,false,true) == PluginPackageMaintenance.TransactionPhase.Refuse &&
         PluginPackageMaintenance.ClassifyPhase(false,true,false,false,false,true,false) == PluginPackageMaintenance.TransactionPhase.Refuse,
         "3750 maintenance refuses unknown or contradictory transaction state");
+    // Exercise the real primary journal and filesystem renames, not just the
+    // phase classifier. The entire profile is an isolated disposable fixture.
+    string txRoot=Path.Combine(AppPaths.AppDataFolder,"plugin-maintenance");
+    string txLive=Path.Combine(AppPaths.AppDataFolder,"plugins","Acc03Fixture");
+    string txNext=Path.Combine(txRoot,"incoming"),txArchive=Path.Combine(txRoot,"previous");
+    string txJournal=Path.Combine(txRoot,"transaction.json");
+    void ResetTx()
+    {
+        if(Directory.Exists(txRoot))Directory.Delete(txRoot,true);
+        if(Directory.Exists(txLive))Directory.Delete(txLive,true);
+        Directory.CreateDirectory(txRoot);Directory.CreateDirectory(txLive);Directory.CreateDirectory(txNext);
+        File.WriteAllText(Path.Combine(txLive,"fixture.txt"),"old");
+        File.WriteAllText(Path.Combine(txNext,"fixture.txt"),"new");
+        File.WriteAllText(txJournal,JsonSerializer.Serialize(new PluginPackageMaintenance.Plan("Acc03Fixture",
+            PluginTrust.RemovalFingerprint(txLive),PluginTrust.RemovalFingerprint(txNext),true,false)));
+    }
+    for(int interruption=0;interruption<3;interruption++)
+    {
+        ResetTx();
+        if(interruption>=1)Directory.Move(txLive,txArchive);
+        if(interruption>=2)Directory.Move(txNext,txLive);
+        PluginPackageMaintenance.ApplyPending();
+        Check(File.ReadAllText(Path.Combine(txLive,"fixture.txt"))=="new" &&
+            File.ReadAllText(Path.Combine(txArchive,"fixture.txt"))=="old" &&
+            !Directory.Exists(txNext) && PluginPackageMaintenance.Status() is {Pending:false},
+            "3750 actual journal recovery interruption phase "+interruption);
+        PluginPackageMaintenance.ApplyPending();
+        Check(File.ReadAllText(Path.Combine(txLive,"fixture.txt"))=="new","3750 completed transaction is idempotent");
+    }
+    ResetTx();
+    File.WriteAllText(Path.Combine(txNext,"fixture.txt"),"changed after staging");
+    bool refusedTx=false;
+    try{PluginPackageMaintenance.ApplyPending();}catch(InvalidDataException){refusedTx=true;}
+    Check(refusedTx && File.ReadAllText(Path.Combine(txLive,"fixture.txt"))=="old" &&
+        !Directory.Exists(txArchive) && PluginPackageMaintenance.Status() is {Pending:true},
+        "3750 changed staged bytes cannot move the live package");
+    Directory.Delete(txRoot,true);Directory.Delete(txLive,true);
     Check(PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), new Version(3,0), new Version(3,1)) &&
         !PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), new Version(3,1), null) &&
         !PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), null, new Version(2,8)),
