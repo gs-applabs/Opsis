@@ -4740,6 +4740,36 @@ try
             catch (InvalidDataException) { regRejected = true; }
             Check(regRejected, "legacy cleanup rollback refuses missing canonical startup");
 
+            // Extend only to quoted no-argument legacy startup of the same installed binary.
+            var approvalPath = upgradeRegPath + @"\StartupApprovedFixture";
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            {
+                key.SetValue("Opsis", cleanupCommand);
+                key.SetValue("MotionDesk Studio", "\"" + cleanupExe + "\"");
+                key.SetValue("Opsis - Desktop Customization", cleanupCommand + " --unexpected");
+            }
+            var legacyForeground = OpsisRecoveryHub.PlanLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe);
+            Check(legacyForeground.Values.Length == 2 && legacyForeground.Values[1].Address.Name == "MotionDesk Studio",
+                "legacy cleanup admits exact quoted foreground alias but refuses additional arguments");
+            OpsisRecoveryHub.ApplyLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, legacyForeground);
+            OpsisRecoveryHub.RestoreLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, legacyForeground);
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath)!)
+                Check((string?)key.GetValue("MotionDesk Studio") == "\"" + cleanupExe + "\"" &&
+                    (string?)key.GetValue("Opsis - Desktop Customization") == cleanupCommand + " --unexpected",
+                    "legacy foreground rollback preserves exact original command and unrelated arguments");
+            Check(OpsisRecoveryHub.LegacyCanonicalStartupAllowed(upgradeHive, approvalPath), "absent StartupApproved record permits preview");
+            using (var key = upgradeHive.CreateSubKey(approvalPath))
+            {
+                byte[] approval = new byte[12]; approval[0] = 3;
+                key.SetValue("Opsis", approval, Microsoft.Win32.RegistryValueKind.Binary);
+                Check(!OpsisRecoveryHub.LegacyCanonicalStartupAllowed(upgradeHive, approvalPath), "disabled canonical startup blocks cleanup");
+                approval[0] = 2; key.SetValue("Opsis", approval, Microsoft.Win32.RegistryValueKind.Binary);
+                Check(OpsisRecoveryHub.LegacyCanonicalStartupAllowed(upgradeHive, approvalPath), "known enabled canonical approval permits cleanup");
+                key.SetValue("Opsis", "unknown");
+                Check(!OpsisRecoveryHub.LegacyCanonicalStartupAllowed(upgradeHive, approvalPath), "unknown StartupApproved data fails closed");
+            }
+
+
 
         }
         finally { upgradeHive.DeleteSubKeyTree(upgradeRegPath, throwOnMissingSubKey: false); }

@@ -21,6 +21,40 @@ public static partial class OpsisRecoveryHub
         string.Equals(JsonSerializer.Deserialize<string>(entry.Payload!), CanonicalStartupCommand(exe),
             StringComparison.OrdinalIgnoreCase);
 
+    // Historical aliases may launch the same installed binary without arguments.
+    // Accept only exact quoted executable forms; never parse or execute arbitrary
+    // command lines, expand variables, resolve aliases, or admit extra arguments.
+    private static bool IsOwnedLegacyStartup(UpgradeRegistryValue entry, string exe)
+    {
+        if (entry.Kind != RegistryValueKind.String || entry.Payload == null) return false;
+        var command = JsonSerializer.Deserialize<string>(entry.Payload);
+        return string.Equals(command, CanonicalStartupCommand(exe), StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(command, "\"" + exe + "\"", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // StartupApproved is read-only. Missing approval data is the normal default;
+    // a known enabled 12-byte record is accepted, everything else fails closed.
+    internal static bool LegacyCanonicalStartupAllowed(RegistryKey hive, params string[] approvalKeys)
+    {
+        foreach (var address in approvalKeys)
+        {
+            using var key = hive.OpenSubKey(address);
+            if (key == null || !key.GetValueNames().Contains("Opsis", StringComparer.OrdinalIgnoreCase)) continue;
+            if (key.GetValueKind("Opsis") != RegistryValueKind.Binary ||
+                key.GetValue("Opsis") is not byte[] data || data.Length != 12 ||
+                data[0] != 2 || data.Skip(1).Any(b => b != 0)) return false;
+        }
+        return true;
+    }
+
+    private static void RequireLegacyCanonicalStartupAllowed(RegistryKey hive)
+    {
+        if (!LegacyCanonicalStartupAllowed(hive,
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
+            @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"))
+            throw new InvalidDataException("Canonical Opsis startup is disabled or its approval state is unknown.");
+    }
+
     internal static UpgradeRegistrySnapshot PlanLegacyRegistryCleanup(RegistryKey hive, string sid, string key, string exe)
     {
         var canonical = ReadUpgradeRegistry(hive, CanonicalStartup(key));
@@ -29,7 +63,7 @@ public static partial class OpsisRecoveryHub
             foreach (var alias in LegacyStartupAliases)
             {
                 var value = ReadUpgradeRegistry(hive, new(key, alias));
-                if (value.Kind == canonical.Kind && value.Payload == canonical.Payload)
+                if (IsOwnedLegacyStartup(value, exe))
                     selected.Add(value);
             }
         return new(sid, selected.ToArray());
@@ -46,7 +80,7 @@ public static partial class OpsisRecoveryHub
             throw new InvalidDataException("Canonical startup or original user no longer matches.");
         var aliases = plan.Values.Skip(1).ToArray();
         if (aliases.Any(v => v.Address.Key != key || !LegacyStartupAliases.Contains(v.Address.Name, StringComparer.Ordinal) ||
-                v.Kind != plan.Values[0].Kind || v.Payload != plan.Values[0].Payload) ||
+                !IsOwnedLegacyStartup(v, exe)) ||
             aliases.Select(v => v.Address).Distinct().Count() != aliases.Length)
             throw new InvalidDataException("Unapproved legacy startup alias.");
         return aliases.Select(v => v.Address).ToArray();
@@ -65,7 +99,8 @@ public static partial class OpsisRecoveryHub
         var original = new UpgradeRegistrySnapshot(sid, plan.Values.Skip(1).ToArray());
         if (!CaptureUpgradeRegistry(hive, sid, scope).Values.SequenceEqual(original.Values))
             throw new InvalidDataException("Legacy registry changed after preview.");
-        RollbackUpgradeRegistry(hive, sid, LegacyAbsent(sid, scope), original, scope);
+        RollbackUpgradeRegistryCore(hive, sid, LegacyAbsent(sid, scope), original, scope,
+            validateOnly: false, additionalGuard: () => ValidateLegacyRegistryPlan(hive, sid, key, exe, plan));
     }
 
     internal static void RestoreLegacyRegistryCleanup(RegistryKey hive, string sid, string key, string exe,
@@ -73,7 +108,8 @@ public static partial class OpsisRecoveryHub
     {
         var scope = ValidateLegacyRegistryPlan(hive, sid, key, exe, plan);
         var original = new UpgradeRegistrySnapshot(sid, plan.Values.Skip(1).ToArray());
-        RollbackUpgradeRegistry(hive, sid, original, LegacyAbsent(sid, scope), scope);
+        RollbackUpgradeRegistryCore(hive, sid, original, LegacyAbsent(sid, scope), scope,
+            validateOnly: false, additionalGuard: () => ValidateLegacyRegistryPlan(hive, sid, key, exe, plan));
     }
 
     private static string LegacyRegistryBackupRoot => Path.Combine(Root, "LegacyRegistry");
@@ -107,6 +143,7 @@ public static partial class OpsisRecoveryHub
         {
             var exe = LegacyCleanupIdentity();
             using var hive = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+            RequireLegacyCanonicalStartupAllowed(hive);
             var plan = PlanLegacyRegistryCleanup(hive, CurrentUserSid(), LegacyRunKey, exe);
             if (plan.Values.Length == 1) return new([], null);
             return new(plan.Values.Skip(1).Select(v => v.Address.Name).ToArray(),
@@ -130,6 +167,7 @@ public static partial class OpsisRecoveryHub
             var exe = LegacyCleanupIdentity();
             var sid = CurrentUserSid();
             using var hive = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+            RequireLegacyCanonicalStartupAllowed(hive);
             var plan = PlanLegacyRegistryCleanup(hive, sid, LegacyRunKey, exe);
             var bytes = JsonSerializer.SerializeToUtf8Bytes(plan);
             RequireLegacyDigest(bytes, approvalDigest);
@@ -152,6 +190,7 @@ public static partial class OpsisRecoveryHub
             Console.WriteLine("Recovery SHA256: " + LegacyRegistryDigest(bytes));
             Console.Out.Flush();
             backupReady?.Invoke(id, LegacyRegistryDigest(bytes));
+            RequireLegacyCanonicalStartupAllowed(hive);
             ApplyLegacyRegistryCleanup(hive, sid, LegacyRunKey, exe, plan);
             Console.WriteLine("Redundant startup aliases removed. Canonical startup preserved.");
         }

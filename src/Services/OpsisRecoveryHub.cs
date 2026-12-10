@@ -473,7 +473,7 @@ public static partial class OpsisRecoveryHub
 
     private static void RollbackUpgradeRegistryCore(RegistryKey hive, string identity,
         UpgradeRegistrySnapshot previous, UpgradeRegistrySnapshot replacement,
-        UpgradeRegistryAddress[] scope, bool validateOnly)
+        UpgradeRegistryAddress[] scope, bool validateOnly, Action? additionalGuard = null)
     {
         lock (Sync)
         {
@@ -539,7 +539,7 @@ public static partial class OpsisRecoveryHub
                         key.SetValue(value.Address.Name, DecodeUpgradeRegistry(value), value.Kind.Value);
                         key.Flush();
                     }
-                }, () => { });
+                }, additionalGuard ?? (() => { }));
 
             foreach (var address in scope)
                 if (ReadUpgradeRegistry(hive, address) != old[address])
