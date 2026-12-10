@@ -953,10 +953,11 @@ function drawScenePhoto(c2, sky, graded) {
     const x = bounds?.x ?? 0, y = bounds?.y ?? H - h;
     const amb = clamp(sky.amb, 0, 1), night = clamp(1 - amb / 0.35, 0, 1), fog = clamp(S.fog, 0, 1), glow = clamp(sky.glow || 0, 0, 1);
     const look = cfg.realistic || photoState.landscape ? atmosphere?.photoGrade(amb, glow, S) : null;
-    const refine = cfg.spatialMode !== 'Off' && photoState.skyMask &&
+    // always the photo-resolution outline: the 512-column one left a pale, stepped rim of the photo sky above the ridge
+    const refine = photoState.skyMask &&
         !cfg.skyEdits?.[window.OpsisLandmarks.photoScene(photoState.id)?.file];
     if (refine && !photoState.fineMask) {
-        try { photoState.fineMask = window.OpsisSkyMask.refinePhotoSky(photoState.img, photoState.skyMask); }
+        try { photoState.fineMask = window.OpsisSkyMask.precise?.(window.OpsisLandmarks.photoScene(photoState.id)?.file) || window.OpsisSkyMask.refinePhotoSky(photoState.img, photoState.skyMask); }
         catch { photoState.fineMask = photoState.skyMask; }
     }
     const key = [w, h, H, Number(Boolean(refine)), Number(Boolean(look)), Math.round(amb * 14), Math.round(night * 8), Math.round(fog * 10),

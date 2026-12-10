@@ -137,27 +137,59 @@
         for(let x=0;x<c.width;x++) {
             const prior=coarse.opsisRows[Math.floor(x*coarse.width/c.width)];
             if (!prior) continue;
-            const top=Math.max(3,Math.round((prior-3)*scale));
-            const limit=Math.min(c.height-3,Math.round((prior+10)*scale));
-            let edge=Math.round(prior*scale), best=3;
+            // Walk down from just above the coarse outline and stop at the FIRST real edge: the ridge, however hazy. Looking for the
+            // strongest edge instead jumped past faint mountains to the city below them.
+            const top=Math.max(4,Math.round((prior-3)*scale));
+            const limit=Math.min(c.height-4,Math.round((prior+34)*scale));
+            const differs=(a,b,most)=>Math.abs(rgb[a]-rgb[b])>most||Math.abs(rgb[a+1]-rgb[b+1])>most||Math.abs(rgb[a+2]-rgb[b+2])>most;
+            const ref=((top-3)*c.width+x)*4;
+            let edge=Math.round(prior*scale);
             for(let y=top;y<=limit;y++) {
-                const above=((y-2)*c.width+x)*4, below=((y+1)*c.width+x)*4;
-                // Daylight skies are brighter than the distant skyline beneath them.
-                const drop=(rgb[above]-rgb[below])*.22+(rgb[above+1]-rgb[below+1])*.54+(rgb[above+2]-rgb[below+2])*.24;
-                const score=drop-.18*Math.abs(y-prior*scale);
-                if(score>best) { edge=y; best=score; }
+                const p=(y*c.width+x)*4;
+                if(differs(p,((y-3)*c.width+x)*4,9) && differs(((y+1)*c.width+x)*4,ref,16)) { edge=y+1; break; }
             }
             edges[x]=edge;
         }
+        const smooth=new Uint16Array(c.width);
         for(let x=0;x<c.width;x++) {
             if (!edges[x]) continue;
             const nearby=edges.slice(Math.max(0,x-4),Math.min(c.width,x+5)).sort();
-            const edge=nearby[Math.floor(nearby.length/2)];
+            smooth[x]=nearby[Math.floor(nearby.length/2)];
+        }
+        for(let x=0;x<c.width;x++) {
+            if (!smooth[x]) continue;
+            // Close narrow slivers of left-over sky: only pixels that look like the sky above, so a spire or mast stays.
+            let edge=smooth[x];
+            const target=Math.min(Math.max(...smooth.slice(Math.max(0,x-12),x+1)),Math.max(...smooth.slice(x,Math.min(c.width,x+13))));
+            const ref=(Math.max(0,edge-3)*c.width+x)*4;
+            while(edge<target) {
+                const p=(edge*c.width+x)*4;
+                if(Math.abs(rgb[p]-rgb[ref])>12||Math.abs(rgb[p+1]-rgb[ref+1])>12||Math.abs(rgb[p+2]-rgb[ref+2])>12) break;
+                edge++;
+            }
             for(let y=0;y<edge;y++) mask.data[(y*c.width+x)*4+3]=255;
             mask.data[(edge*c.width+x)*4+3]=128;
         }
         g.putImageData(mask,0,0);
         return c;
+    }
+
+    // The precomputed photo-resolution mask of a catalogue photo, or null.
+    function precise(file) {
+        const entry = window.OpsisSceneSkyFine?.[file];
+        if (!entry) return null;
+        const [width, height, rows] = entry;
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const g = canvas.getContext('2d');
+        const mask = g.createImageData(width, height);
+        for (let x = 0; x < width; x++) {
+            const edge = parseInt(rows.substr(x * 2, 2), 36);
+            for (let y = 0; y < edge; y++) mask.data[(y * width + x) * 4 + 3] = 255;
+            if (edge > 0 && edge < height) mask.data[(edge * width + x) * 4 + 3] = 128;
+        }
+        g.putImageData(mask, 0, 0);
+        return canvas;
     }
 
     function outline(g, mask, bounds) {
@@ -180,5 +212,5 @@
     }
 
     if (typeof module !== 'undefined') module.exports = { skyline };
-    else window.OpsisSkyMask = { detect, outline, refinePhotoSky };
+    else window.OpsisSkyMask = { detect, outline, precise, refinePhotoSky };
 })();
