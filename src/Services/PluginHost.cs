@@ -38,8 +38,10 @@ namespace MotionDesk.Services
             public readonly object Lifecycle = new();
             public bool Starting, Stopping, StopRequested;
             public Action<string>? NavigationHandler;
+            public volatile TrayMenuSnapshot? TrayMenu;
         }
 
+        private sealed record TrayMenuSnapshot(string Name, IReadOnlyList<PluginMenuItem> Items);
         private readonly List<Loaded> _plugins = new();
         // Plugins are started, approved (LoadFolder), removed and read from several threads and from timers: every read works on a SNAPSHOT taken under this lock, and every change happens
         // under it. Enumerating the live list while another thread changed it threw "Collection was modified" in the tray menu.
@@ -253,6 +255,7 @@ namespace MotionDesk.Services
                 enteredStart = true;
                 p.Plugin.Start();
                 succeeded = true;
+                CaptureTrayMenu(p);
             }
             finally
             {
@@ -760,7 +763,12 @@ namespace MotionDesk.Services
         }
 
         // test hooks (InternalsVisibleTo Opsis.Tests): a host instance with plugins added by hand
-        internal void AddForTest(IOpsisNewsCrawlerPlugin plugin, bool started) => AddLoaded(new Loaded { Plugin = plugin, Started = started });
+        internal void AddForTest(IOpsisNewsCrawlerPlugin plugin, bool started)
+        {
+            var owner = new Loaded { Plugin = plugin, Started = started };
+            if (started) CaptureTrayMenu(owner);
+            AddLoaded(owner);
+        }
         internal void StartAllForTest() { foreach (var p in Snap()) StartOwned(p, testOnly: true); }
 
         /// <summary>The desktop widget a started plugin offers to REPLACE a built-in one (for example "calendar"), or null. A plugin that fails is logged and skipped.</summary>
@@ -818,31 +826,47 @@ namespace MotionDesk.Services
             return list;
         }
 
+        private void CaptureTrayMenu(Loaded owner)
+        {
+            owner.TrayMenu = null;
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var items = WithoutHostOwned(owner.Plugin.GetTrayMenuItems())
+                    .Select(item => item.IsSeparator ? item : item with
+                    {
+                        Invoke = () =>
+                        {
+                            if (CanDispatch(owner)) item.Invoke();
+                        }
+                    }).ToArray();
+                owner.TrayMenu = new TrayMenuSnapshot(owner.Plugin.Name, Array.AsReadOnly(items));
+            }
+            catch (Exception ex) { Log($"Plugin tray snapshot '{owner.Folder}' failed: {ex.Message}"); }
+            finally
+            {
+                if (elapsed.ElapsedMilliseconds > 100)
+                    Log($"Plugin tray snapshot '{owner.Folder}' took {elapsed.ElapsedMilliseconds} ms");
+            }
+        }
+
         public IReadOnlyList<(string PluginName, IReadOnlyList<PluginMenuItem> Items)> GetTrayMenuGroups()
         {
             var groups = new List<(string, IReadOnlyList<PluginMenuItem>)>();
-            foreach (var p in Snap().Where(CanDispatch))
+            foreach (var owner in Snap())
             {
                 try
                 {
-                    var items = WithoutHostOwned(Retry(() => p.Plugin.GetTrayMenuItems().ToList()));
-                    if (items.Count > 0) groups.Add((p.Plugin.Name, items));
+                    if (owner.TrayMenu is { } menu && menu.Items.Count > 0 && CanDispatch(owner))
+                        groups.Add((menu.Name, menu.Items));
                 }
-                catch (Exception ex) { Log($"Plugin '{p.Plugin.Name}' tray items failed: {ex.Message}"); }
+                catch (Exception ex) { Log($"Plugin tray admission '{owner.Folder}' failed: {ex.Message}"); }
             }
             return groups;
         }
 
-        public IReadOnlyList<PluginMenuItem> GetTrayMenuItems()
-        {
-            var items = new List<PluginMenuItem>();
-            foreach (var p in Snap().Where(CanDispatch))
-            {
-                try { items.AddRange(WithoutHostOwned(Retry(() => p.Plugin.GetTrayMenuItems().ToList()))); }
-                catch (Exception ex) { Log($"Plugin '{p.Plugin.Name}' tray items failed: {ex.Message}"); }
-            }
-            return items;
-        }
+        public IReadOnlyList<PluginMenuItem> GetTrayMenuItems() =>
+            GetTrayMenuGroups().SelectMany(group => group.Items).ToArray();
 
         /// <summary>Πληροφορίες "Σχετικά" όλων των plugin (ιδιότητες, βοήθεια, οδηγίες, ιστορικό, άδεια) για τη σελίδα About,
         /// μαζί με το Id τους (ώστε η σελίδα About να μπορεί να βάλει το σωστό κουμπί ενεργό/ανενεργό δίπλα στο καθένα).
