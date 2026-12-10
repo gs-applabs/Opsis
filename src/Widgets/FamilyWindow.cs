@@ -232,6 +232,8 @@ namespace MotionDesk.Widgets
                         "global-disabled" => greek ? "Plugins απενεργοποιημένα" : "Plugins disabled",
                         "excluded" => greek ? "Αποκλεισμένο στις Ρυθμίσεις" : "Excluded in Settings",
                         "held" => greek ? "Αναστολή ασφαλείας" : "Safety hold",
+                        "quarantined" => greek ? "Καραντίνα ασφαλείας" : "Quarantined",
+                        "revoked" => greek ? "Ανάκληση εμπιστοσύνης" : "Trust revoked",
                         _ => greek ? "Εγκατεστημένο — όχι ενεργό" : "Installed — not active"
                     });
             }

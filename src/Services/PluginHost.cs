@@ -335,7 +335,7 @@ namespace MotionDesk.Services
                 return worker != null ? IsCurrentCrawlerWorker(worker) :
                     IsCurrentCrawlerPackage(Path.Combine(folder, CurrentCrawlerDll));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or BadImageFormatException)
             { return false; }
         }
 
@@ -345,7 +345,13 @@ namespace MotionDesk.Services
         // Executed inside the existing admission gate, including pending approval rechecks.
         private bool RejectCrawlerPackage(string folder)
         {
-            var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
+            PluginCapabilityManifest.WorkerDeclaration? worker;
+            try { worker = PluginCapabilityManifest.ReadCompatibleWorker(folder); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or BadImageFormatException)
+            {
+                Log("Plugin package declaration rejected: " + ex.Message);
+                return true;
+            }
             bool crawler = worker != null ? SamePluginId(worker.Id, CurrentCrawlerId) :
                 File.Exists(Path.Combine(folder, CurrentCrawlerDll));
             if (!crawler) return false;

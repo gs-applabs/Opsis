@@ -1205,6 +1205,15 @@ try
         .SequenceEqual(new[] { "Clock", "Valid design" }), "Startup widget identities reject traversal, reserved names and duplicates");
     Check(OpsisWidgetDesigner.NormalizeStartupNames(Enumerable.Range(0, 40).Select(i => "Widget " + i)).Count == 24,
         "Startup custom widget count is bounded");
+    string rejectedCrawlerFolder = Path.Combine(folder, "invalid-crawler-identity");
+    Directory.CreateDirectory(rejectedCrawlerFolder);
+    File.Copy(typeof(PluginHost).Assembly.Location, Path.Combine(rejectedCrawlerFolder, PluginHost.CurrentCrawlerDll), true);
+    int rejectedCrawlerLoads = 0;
+    var rejectedCrawlerHost = new PluginHost { FolderLoader = _ => rejectedCrawlerLoads++ };
+    Check(!rejectedCrawlerHost.ConsiderFolder(rejectedCrawlerFolder, false) &&
+        !rejectedCrawlerHost.ConsiderFolder(rejectedCrawlerFolder, true) &&
+        rejectedCrawlerHost.PendingApprovals.Count == 0 && rejectedCrawlerLoads == 0,
+        "Invalid Crawler identity rejected before consent or loader");
     var currentCrawlerFamily = familyFixture with { Id = "newscrawler" };
     Check(currentCrawlerFamily.InstalledPath == null && currentCrawlerFamily.InstalledPreviewPath == null &&
         MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{currentCrawlerFamily}, new HashSet<string>(), _=>"Crawler.exe").Count == 0,

@@ -1338,6 +1338,18 @@ namespace MotionDesk.Services
                 coreAssemblyLocation = typeof(object).Assembly.Location,
                 desktopAssemblyLocation = typeof(Form).Assembly.Location
             }));
+            if (Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_RECONCILIATION") == "1")
+            {
+                var crawler = MotionDesk.Widgets.FamilyApp.Load().Single(x => x.IsCrawler);
+                var owners = PluginHost.Instance.Plugins.Where(x => PluginHost.SamePluginId(x.Id, PluginHost.CurrentCrawlerId)).ToArray();
+                var result = new { active = crawler.PluginActive, installed = crawler.PluginPresent,
+                    standaloneLaunch = crawler.InstalledPath, navigationKey = PluginHost.Instance.CurrentCrawlerPageKey(),
+                    owners = owners.Length, version = owners.Length == 1 ? owners[0].Version : null };
+                File.WriteAllText(Path.Combine(folder, "crawler-family.json"), System.Text.Json.JsonSerializer.Serialize(result));
+                if (!result.active || !result.installed || result.standaloneLaunch != null ||
+                    string.IsNullOrEmpty(result.navigationKey) || result.owners != 1 ||
+                    !PluginHost.IsCurrentCrawlerProduct(result.version)) return 1;
+            }
             return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
             }
             finally { PluginHost.Instance.StopAll(); }

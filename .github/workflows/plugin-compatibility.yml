@@ -169,10 +169,20 @@ jobs:
           New-Item -ItemType Directory -Force $c,$h,'compat-results' | Out-Null
           Copy-Item plugin-crawler/* $c -Force -Recurse
           Copy-Item plugin-chronikologio/* $h -Force -Recurse
+          # Exercise the existing real loader against invalid identity and duplicate current owner.
+          $old = Join-Path $ap 'plugins/A-invalid-crawler'
+          $dup = Join-Path $ap 'plugins/Z-duplicate-crawler'
+          New-Item -ItemType Directory -Force $old,$dup | Out-Null
+          Copy-Item plugin-crawler/OpsisNewsCrawler.Plugin.Abstractions.dll (Join-Path $old 'OpsisNewsCrawler.OpsisPlugin.dll')
+          Copy-Item plugin-crawler/OpsisNewsCrawler.OpsisPlugin.dll $dup
+          $env:OPSIS_E2E_CRAWLER_RECONCILIATION = '1'
           # Both assemblies implement the real host contract; no mocking of the loader.
           $p = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',((Resolve-Path 'compat-results').Path) -PassThru
           if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Real plugin smoke test timed out' }
           if ($p.ExitCode -ne 0) { throw "Plugin host exited $($p.ExitCode)" }
+          $family = Get-Content compat-results/crawler-family.json -Raw | ConvertFrom-Json
+          if (-not $family.active -or -not $family.installed -or $family.standaloneLaunch -or
+              -not $family.navigationKey -or $family.owners -ne 1) { throw 'Crawler integrated family ownership regression' }
           $summary = Get-Content compat-results/plugin-widget.txt -Raw
           Write-Host $summary
           if ($summary -notmatch 'replaced=True') { throw 'Chronikologio did not replace the calendar widget' }
