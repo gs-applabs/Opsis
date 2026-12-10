@@ -215,7 +215,7 @@ namespace MotionDesk.Widgets
             contextMenu.Items.Add(LocalizationManager.T("Tray.Settings"), null, (s, e) => ShowMainWindow("Settings"));
             contextMenu.Items.Add(LocalizationManager.T("Tray.ToggleLightDark"), null, (s, e) => { try { var a = MotionDesk.Appearance.AppearanceService.Instance; a.Backup(); a.Engine.SetDark(!a.Engine.IsDark); } catch (Exception) { } });
             // Opsis' own help entries: ONE welcome guide and ONE family window for the whole suite (plugins do not offer them when hosted: PluginHost.IsHostOwnedEntry)
-            contextMenu.Items.Add(LocalizationManager.T("Tray.Welcome"), null, (s, e) => FamilyWindows.ShowWelcome());
+            contextMenu.Items.Add(LocalizationManager.T("Tray.Welcome"), null, (s, e) => { ShowMainWindow(); _mainWindow?.ShowWelcomeGuide(); });
             contextMenu.Items.Add(LocalizationManager.T("Tray.Family"), null, (s, e) => FamilyWindows.ShowFamily());
             // These are reversible, session-only filters over the saved
             // preferences. They do not silently change startup/profile data.
@@ -535,7 +535,13 @@ namespace MotionDesk.Widgets
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
                 if (splash && _mainWindow is { IsDisposed: false, Visible: true } shown)
                 {
-                    try { shown.CreateStartupSplash().Show(shown); }
+                    try
+                    {
+                        var start = shown.CreateStartupSplash();
+                        // the welcome guide follows the start screen, once per new major.minor version
+                        start.FormClosed += (_, _) => { if (!shown.IsDisposed && AppSettings.Peek().WelcomeGuideShownFor != MotionDesk.UI.WelcomeGuide.VersionKey) shown.ShowWelcomeGuide(); };
+                        start.Show(shown);
+                    }
                     catch (Exception ex) { RotatingLogger.Write("Start screen skipped: " + ex.Message); }
                 }
             }

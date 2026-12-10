@@ -979,5 +979,26 @@
   "Win.ImportBackup": "Se guardó una copia de seguridad de tus ajustes antiguos en: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: la pantalla de inicio enlaza ahora todas las páginas del aspecto de Windows (Personalización, Automatización, Rendimiento, Perfiles, Sonido) y muestra las notas de la versión en ejecución; Acerca de muestra las notas de la versión en ejecución; textos actualizados en los 14 idiomas; se eliminaron las etiquetas antiguas de 2.6.0."
 ,
-  "VersionNotes.3.0.0.3620": "~ Restauradas las acciones de actualización en Acerca de, con progreso, cancelación y notas de versión.\n~ Mejoras en avisos automáticos, detección de dependencias y actualización segura de complementos.\n~ Correcciones del historial de comandos, conversión WMV simultánea y extracción de archivos.\n~ Exclusión segura del antiguo complemento Appearance y estado de complementos más claro."
+  "VersionNotes.3.0.0.3620": "~ Restauradas las acciones de actualización en Acerca de, con progreso, cancelación y notas de versión.\n~ Mejoras en avisos automáticos, detección de dependencias y actualización segura de complementos.\n~ Correcciones del historial de comandos, conversión WMV simultánea y extracción de archivos.\n~ Exclusión segura del antiguo complemento Appearance y estado de complementos más claro.",
+  "Guide.Welcome": "Bienvenido",
+  "Guide.Page1.Title": "Fondo animado",
+  "Guide.Page1.Body": "Vídeo, página web, imagen y tiempo en directo detrás de sus iconos.",
+  "Guide.Page2.Title": "Widgets y DeskContainers",
+  "Guide.Page2.Body": "Reloj, monitor del sistema y contenedores que ordenan sus archivos.",
+  "Guide.Page3.Title": "DeskZones y DeskStrip",
+  "Guide.Page3.Body": "Acople ventanas en diseños y tenga sus herramientas a un clic.",
+  "Guide.Page4.Title": "Windows a su manera",
+  "Guide.Page4.Body": "Temas, barra de tareas, efectos y reglas por aplicación, energía y hora.",
+  "Guide.Page5.Title": "Todo listo",
+  "Guide.Page5.Body": "Elija idioma y tema. Puede cambiarlos después en Configuración.",
+  "Guide.Back": "Atrás",
+  "Guide.Next": "Siguiente",
+  "Guide.Finish": "Finalizar",
+  "Guide.Skip": "Omitir",
+  "Guide.DontShow": "No volver a mostrar",
+  "Guide.Language": "Idioma",
+  "Guide.Theme": "Tema",
+  "Guide.Dark": "Oscuro",
+  "Guide.Light": "Claro",
+  "Guide.Family": "Conozca la familia"
 }

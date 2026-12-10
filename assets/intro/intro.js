@@ -25,5 +25,5 @@ button.textContent=skip+' ⏵';
 // the captions are part of the approved video itself: nothing is drawn over it
 let finished=false;
 function done(reason){if(finished)return;finished=true;video.pause();window.chrome?.webview?.postMessage(reason);}
-button.addEventListener('click',()=>done('skip'));document.addEventListener('keydown',e=>{if(e.key==='Escape')done('skip');});video.addEventListener('ended',()=>done('ended'));video.addEventListener('error',()=>done('error'));
-if(matchMedia('(prefers-reduced-motion: reduce)').matches){video.muted=true;sound.hidden=true;video.pause();document.getElementById('stage').classList.add('still');setTimeout(()=>done('ended'),3000);}else{video.play().catch(()=>{if(finished)return;video.muted=true;updateSound();video.play().catch(()=>done('error'));});}
+button.addEventListener('click',()=>done('skip'));document.addEventListener('keydown',e=>{if(e.key==='Escape')done('skip');});video.addEventListener('ended',()=>done('ended'));function still(){if(finished)return;video.removeAttribute('src');video.load();sound.hidden=true;document.getElementById('stage').classList.add('still');setTimeout(()=>done('error'),3000);}video.addEventListener('error',still);
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){video.muted=true;sound.hidden=true;video.pause();document.getElementById('stage').classList.add('still');setTimeout(()=>done('ended'),3000);}else{video.play().catch(()=>{if(finished)return;video.muted=true;updateSound();video.play().catch(still);});}

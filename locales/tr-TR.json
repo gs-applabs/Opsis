@@ -979,5 +979,26 @@
   "Win.ImportBackup": "Eski ayarlarınızın bir yedeği şuraya kaydedildi: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: başlangıç ekranı artık Windows görünümü sayfalarının tümüne (Kişiselleştirme, Otomasyon, Performans, Profiller, Ses) bağlanıyor ve çalışan sürümün notlarını gösteriyor; Hakkında çalışan sürümün notlarını gösteriyor; metinler 14 dilin tümünde yenilendi; eski 2.6.0 etiketleri kaldırıldı."
 ,
-  "VersionNotes.3.0.0.3620": "~ Hakkında bölümündeki güncelleme işlemleri ilerleme, iptal ve sürüm notlarıyla geri getirildi.\n~ Otomatik bildirimler, bağımlılık algılama ve güvenli eklenti güncellemeleri iyileştirildi.\n~ Komut geçmişi, eşzamanlı WMV dönüştürme ve arşiv çıkarma düzeltildi.\n~ Eski Appearance eklentisi güvenli biçimde dışlandı ve eklenti durumu netleştirildi."
+  "VersionNotes.3.0.0.3620": "~ Hakkında bölümündeki güncelleme işlemleri ilerleme, iptal ve sürüm notlarıyla geri getirildi.\n~ Otomatik bildirimler, bağımlılık algılama ve güvenli eklenti güncellemeleri iyileştirildi.\n~ Komut geçmişi, eşzamanlı WMV dönüştürme ve arşiv çıkarma düzeltildi.\n~ Eski Appearance eklentisi güvenli biçimde dışlandı ve eklenti durumu netleştirildi.",
+  "Guide.Welcome": "Hoş geldiniz",
+  "Guide.Page1.Title": "Canlı duvar kâğıdı",
+  "Guide.Page1.Body": "Simgelerin arkasında video, web sayfası, resim ve canlı hava durumu.",
+  "Guide.Page2.Title": "Widget’lar ve DeskContainers",
+  "Guide.Page2.Body": "Saat, sistem izleyici ve dosyalarınızı düzenli tutan kutular.",
+  "Guide.Page3.Title": "DeskZones ve DeskStrip",
+  "Guide.Page3.Body": "Pencereleri düzenlere yerleştirin, araçlarınız bir tık uzakta olsun.",
+  "Guide.Page4.Title": "Windows sizin tarzınızda",
+  "Guide.Page4.Body": "Temalar, görev çubuğu, efektler ve uygulama, güç ve saate göre kurallar.",
+  "Guide.Page5.Title": "Hazırsınız",
+  "Guide.Page5.Body": "Dil ve tema seçin. İkisini de sonra Ayarlar’dan değiştirebilirsiniz.",
+  "Guide.Back": "Geri",
+  "Guide.Next": "İleri",
+  "Guide.Finish": "Bitir",
+  "Guide.Skip": "Atla",
+  "Guide.DontShow": "Bir daha gösterme",
+  "Guide.Language": "Dil",
+  "Guide.Theme": "Tema",
+  "Guide.Dark": "Koyu",
+  "Guide.Light": "Açık",
+  "Guide.Family": "Aileyi tanıyın"
 }

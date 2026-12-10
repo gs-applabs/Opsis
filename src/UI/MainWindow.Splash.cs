@@ -60,7 +60,66 @@ public partial class MainWindow
         live.Show(shell);
         while (!live.IsDisposed && clock.ElapsedMilliseconds < 6000) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
         report.AppendLine($"closed by itself: {live.IsDisposed} after {clock.ElapsedMilliseconds} ms");
+        foreach (var (language, page) in new[] { ("el", 0), ("el", WelcomeGuide.PageCount - 1), ("ar", WelcomeGuide.PageCount - 1), ("de", 1) })
+        {
+            MotionDesk.Services.LocalizationManager.SetLanguage(language);
+            shell.ShowWelcomeGuide();
+            var shown = shell._welcomeGuide!;
+            shown.GoTo(page);
+            Application.DoEvents();
+            using var picture = new Bitmap(shown.Width, shown.Height);
+            shown.DrawToBitmap(picture, new Rectangle(Point.Empty, shown.Size));
+            picture.Save(Path.Combine(folder, $"guide-{language}-{page + 1}.png"));
+            report.AppendLine($"guide {language} page {page + 1}: covers client area: {shown.Bounds == shell.RectangleToScreen(shell.ClientRectangle)}");
+        }
+        { var settings = MotionDesk.Services.AppSettings.Load(); settings.FamilySuggested = true; settings.Save(); }
+        var closing = shell._welcomeGuide!;
+        var shrink = System.Diagnostics.Stopwatch.StartNew();
+        closing.Finish();
+        while (!closing.IsDisposed && shrink.ElapsedMilliseconds < 5000) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+        report.AppendLine($"guide closed: {closing.IsDisposed} after {shrink.ElapsedMilliseconds} ms; recorded version: {MotionDesk.Services.AppSettings.Load().WelcomeGuideShownFor}");
         File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
         return 0;
+    }
+}
+
+public partial class MainWindow
+{
+    private WelcomeGuide? _welcomeGuide;
+
+    // Over the content of this window, modeless; after it closes the family presentation is offered once.
+    internal void ShowWelcomeGuide()
+    {
+        if (IsDisposed || !Visible) return;
+        if (_welcomeGuide is { IsDisposed: false }) { _welcomeGuide.Activate(); return; }
+        var guide = _welcomeGuide = new WelcomeGuide(this);
+        guide.FormClosed += (_, _) =>
+        {
+            _welcomeGuide = null;
+            if (IsDisposed || Disposing || !Visible) return;
+            var settings = MotionDesk.Services.AppSettings.Load();
+            if (!guide.OpenFamilyAfterClose && settings.FamilySuggested) return;
+            settings.FamilySuggested = true;
+            settings.Save();
+            BeginInvoke(new Action(MotionDesk.Widgets.FamilyWindows.ShowFamily));
+        };
+        guide.Show(this);
+    }
+
+    internal Rectangle WindowLogoOnScreen() => SplashLogoOnScreen();
+    internal void DrawWindowLogo(Graphics g, Rectangle bounds) => AppWindowIcon.DrawSeasonal(g, bounds, _displayedSeason);
+
+    internal void SetThemeFromGuide(bool dark)
+    {
+        if (MotionDesk.UI.ThemeManager.Current.IsDark != dark)
+            QueueThemeSelection(OpsisThemeCatalog.Toggle(MotionDesk.Services.AppSettings.Peek().ThemeMode, MotionDesk.UI.ThemeManager.Current.IsDark));
+    }
+}
+
+public partial class MainWindow
+{
+    internal (Color Text, Color Secondary, Color Accent, Color Border) GuidePalette
+    {
+        get { var c = CurrentSkinColors; return (c.Text, c.Secondary, c.Accent, c.Border); }
     }
 }

@@ -49,7 +49,7 @@ internal sealed class InstallerIntro : Form
         _deadline.Start();
         try
         {
-            if (!File.Exists(Path.Combine(_folder, "intro.mp4"))) { Close(); return; }
+            if (!File.Exists(Path.Combine(_folder, "intro.mp4"))) { await StillThenCloseAsync(); return; }
             await _view.EnsureCoreWebView2Async(await WebView2Support.CreateEnvironmentAsync());
             if (IsDisposed || Disposing) return;
             var core = _view.CoreWebView2;
@@ -81,7 +81,16 @@ internal sealed class InstallerIntro : Form
             _view.Source = new Uri(url);
             _view.Visible = true;
         }
-        catch { if (!IsDisposed && !Disposing) Close(); } // missing WebView2 must not block setup
+        catch { await StillThenCloseAsync(); } // missing WebView2 must not block setup
+    }
+
+    // Without playback the poster stays for 3 s (Esc still skips), then setup continues.
+    private async Task StillThenCloseAsync()
+    {
+        if (IsDisposed || Disposing) return;
+        _view.Visible = false;
+        await Task.Delay(3000);
+        if (!IsDisposed && !Disposing) Close();
     }
 
     protected override void Dispose(bool disposing)

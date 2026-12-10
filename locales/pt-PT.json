@@ -979,5 +979,26 @@
   "Win.ImportBackup": "Foi guardada uma cópia de segurança das definições antigas em: {0}",
   "VersionNotes.2.8.0.2511": "2.8.0.2511: o ecrã inicial liga agora a todas as páginas do aspeto do Windows (Personalização, Automatização, Desempenho, Perfis, Som) e mostra as notas da versão em execução; Acerca de mostra as notas da versão em execução; textos atualizados nos 14 idiomas; as etiquetas antigas 2.6.0 foram removidas."
 ,
-  "VersionNotes.3.0.0.3620": "~ Ações de atualização restauradas em Acerca de, com progresso, cancelamento e notas de versão.\n~ Melhorias nas notificações automáticas, deteção de dependências e atualizações seguras de extensões.\n~ Correções no histórico de comandos, conversão WMV simultânea e extração de arquivos.\n~ Exclusão segura da antiga extensão Appearance e estado das extensões mais claro."
+  "VersionNotes.3.0.0.3620": "~ Ações de atualização restauradas em Acerca de, com progresso, cancelamento e notas de versão.\n~ Melhorias nas notificações automáticas, deteção de dependências e atualizações seguras de extensões.\n~ Correções no histórico de comandos, conversão WMV simultânea e extração de arquivos.\n~ Exclusão segura da antiga extensão Appearance e estado das extensões mais claro.",
+  "Guide.Welcome": "Bem-vindo",
+  "Guide.Page1.Title": "Fundo animado",
+  "Guide.Page1.Body": "Vídeo, página web, imagem e meteorologia em direto por trás dos ícones.",
+  "Guide.Page2.Title": "Widgets e DeskContainers",
+  "Guide.Page2.Body": "Relógio, monitor do sistema e contentores que arrumam os ficheiros.",
+  "Guide.Page3.Title": "DeskZones e DeskStrip",
+  "Guide.Page3.Body": "Encaixe janelas em disposições e tenha as ferramentas a um clique.",
+  "Guide.Page4.Title": "O Windows à sua maneira",
+  "Guide.Page4.Body": "Temas, barra de tarefas, efeitos e regras por aplicação, energia e hora.",
+  "Guide.Page5.Title": "Está tudo pronto",
+  "Guide.Page5.Body": "Escolha o idioma e o tema. Pode alterá-los depois nas Definições.",
+  "Guide.Back": "Anterior",
+  "Guide.Next": "Seguinte",
+  "Guide.Finish": "Concluir",
+  "Guide.Skip": "Ignorar",
+  "Guide.DontShow": "Não voltar a mostrar",
+  "Guide.Language": "Idioma",
+  "Guide.Theme": "Tema",
+  "Guide.Dark": "Escuro",
+  "Guide.Light": "Claro",
+  "Guide.Family": "Conheça a família"
 }

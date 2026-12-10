@@ -555,6 +555,8 @@ var
   Params, MessageText: String;
 begin
   if CurStep = ssInstall then InstallStarted := True;
+  { the earlier WebM intro goes only after the update succeeded, so that a failed one stays restorable }
+  if CurStep = ssDone then DeleteFile(ExpandConstant('{app}\assets\intro\intro.webm'));
   if CurStep = ssPostInstall then
   begin
     InstallSucceeded := True;

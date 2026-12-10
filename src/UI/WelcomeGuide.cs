@@ -1,0 +1,335 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using MotionDesk.Services;
+using MotionDesk.Widgets;
+
+namespace MotionDesk.UI;
+
+// The welcome guide shared by the GS App Labs applications: it covers the content of the main window (theme background at
+// 0.93), is modeless, has five pages, and on closing shrinks into the logo of the window. Clicking outside the card does nothing.
+internal sealed class WelcomeGuide : Form
+{
+    internal const int PageCount = 5, ShrinkMs = 400, FadeMs = 160;
+    private const double CoverOpacity = 0.93;
+
+    private readonly MainWindow _main;
+    private readonly bool _animate = SystemInformation.UIEffectsEnabled && AppSettings.Peek().EnableAnimations;
+    private readonly System.Windows.Forms.Timer _pulse = new() { Interval = 40 };
+    private readonly System.Windows.Forms.Timer _closing = new() { Interval = 15 };
+    private readonly Stopwatch _clock = Stopwatch.StartNew(), _closeClock = new();
+    private readonly Panel _card = new() { Name = "welcome-card" };
+    private readonly Panel _logo = new() { Name = "welcome-logo", TabStop = false };
+    private readonly Panel _dots = new() { TabStop = false };
+    private readonly Label _name = Caption(), _version = Caption(), _welcome = Caption(), _title = Caption(), _body = Caption();
+    private readonly CheckBox _dontShow = new() { Checked = true, AutoSize = true };
+    private readonly Opsis.UI.FlatButton _back = new(), _next = new(), _skip = new(), _family = new(), _dark = new(), _light = new();
+    private readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
+    private readonly Label _languageLabel = Caption(), _themeLabel = Caption();
+    private bool _finished, _filling;
+    private Rectangle _shrinkFrom;
+    private Bitmap? _shrinkImage;
+
+    internal int Page { get; private set; }
+    internal bool OpenFamilyAfterClose { get; private set; }
+
+    private static Label Caption() => new() { TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false };
+
+    internal WelcomeGuide(MainWindow main)
+    {
+        _main = main;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        DoubleBuffered = true;
+        Opacity = CoverOpacity;
+
+        foreach (var button in new[] { _back, _next, _skip, _family, _dark, _light }) button.AutoSize = false;
+        _card.Controls.AddRange([_logo, _name, _version, _welcome, _title, _body, _languageLabel, _language, _themeLabel, _dark, _light, _family, _dots, _dontShow, _skip, _back, _next]);
+        _card.Paint += PaintCard;
+        _logo.Paint += PaintLogo;
+        _dots.Paint += PaintDots;
+        Controls.Add(_card);
+
+        _back.Click += (_, _) => GoTo(Page - 1);
+        _next.Click += (_, _) => { if (Page == PageCount - 1) Finish(); else GoTo(Page + 1); };
+        _skip.Click += (_, _) => Finish();
+        _family.Click += (_, _) => { OpenFamilyAfterClose = true; Finish(); };
+        _dark.Click += (_, _) => _main.SetThemeFromGuide(dark: true);
+        _light.Click += (_, _) => _main.SetThemeFromGuide(dark: false);
+        _language.SelectedIndexChanged += (_, _) =>
+        {
+            if (_filling || _language.SelectedIndex < 0) return;
+            LocalizationManager.SetLanguage(_language.SelectedIndex == 0 ? "Follow" : LocalizationManager.Supported[_language.SelectedIndex - 1].Code);
+        };
+        _pulse.Tick += (_, _) => _logo.Invalidate();
+        _closing.Tick += (_, _) => StepClose();
+        LocalizationManager.Changed += ApplyTexts;
+        ThemeManager.Changed += ApplyColors;
+        ThemeManager.Repainted += ApplyColors;
+        _main.LocationChanged += OnMainChanged;
+        _main.SizeChanged += OnMainChanged;
+        _main.FormClosed += OnMainClosed;
+
+        ApplyColors();
+        ApplyTexts();
+        FitToMain();
+        if (_animate) _pulse.Start();
+    }
+
+    private float Scaled => _main.DeviceDpi / 96f;
+    private int Px(int logical) => (int)Math.Round(logical * Scaled);
+
+    internal void GoTo(int page)
+    {
+        Page = Math.Clamp(page, 0, PageCount - 1);
+        ApplyTexts();
+        Arrange();
+        _next.Focus();
+    }
+
+    private void ApplyColors()
+    {
+        if (IsDisposed) return;
+        var colors = _main.GuidePalette;
+        BackColor = UiTheme.PageBackground;
+        _card.BackColor = UiTheme.Surface;
+        foreach (var label in new[] { _name, _title }) label.ForeColor = colors.Text;
+        foreach (var label in new[] { _version, _body, _languageLabel, _themeLabel }) label.ForeColor = colors.Secondary;
+        _welcome.ForeColor = colors.Accent;
+        _dontShow.ForeColor = colors.Text;
+        _language.BackColor = UiTheme.Surface;
+        MainWindow.StyleStudioInputs(_language);   // the same themed drop-down as the rest of the app
+        _language.ForeColor = colors.Text;
+        _dark.Primary = ThemeManager.Current.IsDark;
+        _light.Primary = !ThemeManager.Current.IsDark;
+        _next.Primary = true;
+        Invalidate(true);
+    }
+
+    private void ApplyTexts()
+    {
+        if (IsDisposed) return;
+        string T(string key) => LocalizationManager.T(key);
+        bool rtl = LocalizationManager.CurrentLanguage == "ar";
+        RightToLeft = rtl ? RightToLeft.Yes : RightToLeft.No;
+        Text = T("Tray.Welcome");
+        _name.Text = "Opsis";
+        _version.Text = AppVersion.Label;
+        _welcome.Text = T("Guide.Welcome");
+        _title.Text = T($"Guide.Page{Page + 1}.Title");
+        _body.Text = T($"Guide.Page{Page + 1}.Body");
+        _back.Text = T("Guide.Back");
+        _next.Text = T(Page == PageCount - 1 ? "Guide.Finish" : "Guide.Next");
+        _skip.Text = T("Guide.Skip");
+        _dontShow.Text = T("Guide.DontShow");
+        _languageLabel.Text = T("Guide.Language");
+        _themeLabel.Text = T("Guide.Theme");
+        _dark.Text = T("Guide.Dark");
+        _light.Text = T("Guide.Light");
+        _family.Text = T("Guide.Family");
+
+        _filling = true;
+        _language.Items.Clear();
+        _language.Items.Add(T("Settings.LanguageFollow"));
+        foreach (var (_, _, native) in LocalizationManager.Supported) _language.Items.Add(native);
+        string current = AppSettings.Peek().Language;
+        _language.SelectedIndex = Math.Max(0, Array.FindIndex(LocalizationManager.Supported.ToArray(), s => s.Code == current) + 1);
+        _filling = false;
+        Arrange();
+    }
+
+    private void FitToMain()
+    {
+        Bounds = _main.RectangleToScreen(_main.ClientRectangle);
+        Arrange();
+    }
+
+    private void Arrange()
+    {
+        if (IsDisposed || _shrinkImage != null) return;
+        bool last = Page == PageCount - 1;
+        int width = Math.Clamp((int)(ClientSize.Width * 0.6), Px(320), Px(660));
+        width = Math.Min(width, Math.Max(1, ClientSize.Width - Px(16)));
+        int inner = width - Px(48), x = Px(24), y = Px(20);
+
+        Font Face(int size, FontStyle style = FontStyle.Regular) => new("Segoe UI", size * Scaled, style, GraphicsUnit.Pixel);
+        void Style(Control control, int size, FontStyle style = FontStyle.Regular)
+        {
+            if (Math.Abs(control.Font.Size - size * Scaled) > 0.1f || control.Font.Style != style || control.Font.Unit != GraphicsUnit.Pixel)
+                control.Font = Face(size, style);
+        }
+        void Place(Control control, int height, int gap = 4)
+        {
+            control.SetBounds(x, y, inner, height);
+            y += height + Px(gap);
+        }
+        int TextHeight(Label label) => TextRenderer.MeasureText(label.Text, label.Font, new Size(inner, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Px(4);
+
+        Style(_name, 26, FontStyle.Bold); Style(_version, 13); Style(_welcome, 12, FontStyle.Bold);
+        Style(_title, 20, FontStyle.Bold); Style(_body, 14);
+        foreach (var control in new Control[] { _languageLabel, _themeLabel, _language, _dontShow, _back, _next, _skip, _family, _dark, _light }) Style(control, 13);
+
+        int logo = Px(84);
+        _logo.SetBounds((width - logo) / 2, y, logo, logo);
+        y += logo + Px(6);
+        Place(_name, TextHeight(_name), 0);
+        Place(_version, TextHeight(_version), 0);
+        Place(_welcome, TextHeight(_welcome), 12);
+        Place(_title, TextHeight(_title), 6);
+        // the same height on every page, so the buttons do not jump while paging
+        Place(_body, Math.Max(Px(66), TextHeight(_body)), 8);
+
+        foreach (var control in new Control[] { _languageLabel, _language, _themeLabel, _dark, _light, _family }) control.Visible = last;
+        if (last)
+        {
+            int half = (inner - Px(12)) / 2;
+            _languageLabel.SetBounds(x, y, half, Px(20));
+            _themeLabel.SetBounds(x + half + Px(12), y, half, Px(20));
+            y += Px(22);
+            _language.SetBounds(x, y + Px(3), half, Px(28));
+            int theme = (half - Px(8)) / 2;
+            _dark.SetBounds(x + half + Px(12), y, theme, Px(32));
+            _light.SetBounds(_dark.Right + Px(8), y, theme, Px(32));
+            y += Px(40);
+            _family.SetBounds(x + inner / 6, y, inner * 2 / 3, Px(34));
+            y += Px(44);
+        }
+
+        _dots.SetBounds(x, y, inner, Px(16));
+        y += Px(24);
+        _dontShow.Location = new Point(x, y);
+        y += Math.Max(Px(24), _dontShow.PreferredSize.Height) + Px(10);
+        int button = Math.Max(Px(80), (inner - Px(24)) / 4);
+        bool rtl = RightToLeft == RightToLeft.Yes;
+        _skip.SetBounds(rtl ? x + inner - button : x, y, button, Px(34));
+        _next.SetBounds(rtl ? x : x + inner - button, y, button, Px(34));
+        _back.SetBounds(rtl ? x + button + Px(8) : x + inner - 2 * button - Px(8), y, button, Px(34));
+        _back.Enabled = Page > 0;
+        y += Px(34) + Px(18);
+
+        _card.SetBounds(Math.Max(0, (ClientSize.Width - width) / 2), Math.Max(0, (ClientSize.Height - y) / 2), width, Math.Min(y, ClientSize.Height));
+        _card.AutoScroll = y > ClientSize.Height;
+        _card.Invalidate(true);
+        _dots.Invalidate();
+    }
+
+    private void PaintCard(object? sender, PaintEventArgs e)
+    {
+        using var pen = new Pen(_main.GuidePalette.Accent, Math.Max(1, Px(2)));
+        e.Graphics.DrawRectangle(pen, 1, 1, _card.ClientSize.Width - 3, _card.ClientSize.Height - 3);
+    }
+
+    // 76x76 tile (corner 18) with the window logo, breathing 1 -> 1.07 over 1.6 s.
+    private void PaintLogo(object? sender, PaintEventArgs e)
+    {
+        float pulse = _animate ? 1f + 0.07f * (1f - MathF.Cos((float)(_clock.ElapsedMilliseconds % 1600) / 1600f * MathF.Tau)) / 2f : 1f;
+        float side = Px(76) * pulse, left = (_logo.Width - side) / 2, radius = Px(18) * 2 * pulse;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = new GraphicsPath();
+        path.AddArc(left, left, radius, radius, 180, 90);
+        path.AddArc(left + side - radius, left, radius, radius, 270, 90);
+        path.AddArc(left + side - radius, left + side - radius, radius, radius, 0, 90);
+        path.AddArc(left, left + side - radius, radius, radius, 90, 90);
+        path.CloseFigure();
+        using var accent = new SolidBrush(_main.GuidePalette.Accent);
+        e.Graphics.FillPath(accent, path);
+        int icon = (int)(side * 0.7f);
+        _main.DrawWindowLogo(e.Graphics, new Rectangle((_logo.Width - icon) / 2, (_logo.Height - icon) / 2, icon, icon));
+    }
+
+    private void PaintDots(object? sender, PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var colors = _main.GuidePalette;
+        int dot = Px(9), gap = Px(8), left = (_dots.Width - (PageCount * dot + (PageCount - 1) * gap)) / 2;
+        for (int i = 0; i < PageCount; i++)
+        {
+            int at = RightToLeft == RightToLeft.Yes ? PageCount - 1 - i : i;
+            using var brush = new SolidBrush(i == Page ? colors.Accent : colors.Border);
+            e.Graphics.FillEllipse(brush, left + at * (dot + gap), (_dots.Height - dot) / 2, dot, dot);
+        }
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Finish(); return true; }
+        if (keyData is Keys.Left or Keys.Right && !_language.Focused)
+        {
+            bool forward = (keyData == Keys.Right) != (RightToLeft == RightToLeft.Yes);
+            GoTo(Page + (forward ? 1 : -1));
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    // Records the choice, then leaves: the card shrinks into the window logo (a short fade when animations are off).
+    internal void Finish()
+    {
+        if (_finished) return;
+        _finished = true;
+        var settings = AppSettings.Load();
+        settings.WelcomeGuideShownFor = _dontShow.Checked ? VersionKey : "";
+        settings.Save();
+        _pulse.Stop();
+        if (_animate && _card.Width > 1 && _card.Height > 1)
+        {
+            _shrinkImage = new Bitmap(_card.Width, _card.Height);
+            _card.DrawToBitmap(_shrinkImage, new Rectangle(Point.Empty, _card.Size));
+            _shrinkFrom = _card.Bounds;
+            _card.Visible = false;
+            TransparencyKey = Color.Empty;
+            Opacity = CoverOpacity;
+        }
+        _closeClock.Restart();
+        _closing.Start();
+    }
+
+    private void StepClose()
+    {
+        float t = Math.Min(1f, _closeClock.ElapsedMilliseconds / (float)(_animate ? ShrinkMs : FadeMs));
+        Opacity = CoverOpacity * (1 - (_animate ? t * t : t));
+        if (_animate) Invalidate();
+        if (t >= 1f) { _closing.Stop(); Close(); }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (_shrinkImage == null) return;
+        float t = Math.Min(1f, _closeClock.ElapsedMilliseconds / (float)ShrinkMs);
+        float eased = t < 0.5f ? 2 * t * t : 1 - MathF.Pow(-2 * t + 2, 2) / 2;
+        var to = RectangleToClient(_main.WindowLogoOnScreen());
+        var now = new RectangleF(_shrinkFrom.X + (to.X - _shrinkFrom.X) * eased, _shrinkFrom.Y + (to.Y - _shrinkFrom.Y) * eased,
+            _shrinkFrom.Width + (to.Width - _shrinkFrom.Width) * eased, _shrinkFrom.Height + (to.Height - _shrinkFrom.Height) * eased);
+        e.Graphics.DrawImage(_shrinkImage, now);
+    }
+
+    internal static string VersionKey => $"{AppVersion.Number.Major}.{AppVersion.Number.Minor}";
+
+    private void OnMainChanged(object? sender, EventArgs e)
+    {
+        if (_main.WindowState != FormWindowState.Minimized) FitToMain();
+    }
+
+    private void OnMainClosed(object? sender, FormClosedEventArgs e) => Close();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _pulse.Dispose();
+            _closing.Dispose();
+            _shrinkImage?.Dispose();
+            LocalizationManager.Changed -= ApplyTexts;
+            ThemeManager.Changed -= ApplyColors;
+            ThemeManager.Repainted -= ApplyColors;
+            _main.LocationChanged -= OnMainChanged;
+            _main.SizeChanged -= OnMainChanged;
+            _main.FormClosed -= OnMainClosed;
+        }
+        base.Dispose(disposing);
+    }
+}

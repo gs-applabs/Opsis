@@ -4,7 +4,7 @@
   "target": "3.0.0.3620",
   "branch": "test/3600-container-recovery-gate",
   "baseline_properties": 205,
-  "current_properties": 230,
+  "current_properties": 232,
   "additions": [
     {
       "owner": "AppSettings",
@@ -18,112 +18,119 @@
       "name": "CursorFxEnabled",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 207
+      "line": 209
     },
     {
       "owner": "AppSettings",
       "name": "CursorFxIntensity",
       "type": "int",
       "source": "src/Services/AppSettings.cs",
-      "line": 209
+      "line": 211
     },
     {
       "owner": "AppSettings",
       "name": "CursorFxStyle",
       "type": "string",
       "source": "src/Services/AppSettings.cs",
-      "line": 208
+      "line": 210
     },
     {
       "owner": "AppSettings",
       "name": "DeferPluginsUntilRequested",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 89
+      "line": 91
     },
     {
       "owner": "AppSettings",
       "name": "ExcludedPluginFolders",
       "type": "HashSet<string>",
       "source": "src/Services/AppSettings.cs",
-      "line": 90
+      "line": 92
+    },
+    {
+      "owner": "AppSettings",
+      "name": "FamilySuggested",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 73
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerBottomLeft",
       "type": "string",
       "source": "src/Services/AppSettings.cs",
-      "line": 214
+      "line": 216
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerBottomRight",
       "type": "string",
       "source": "src/Services/AppSettings.cs",
-      "line": 215
+      "line": 217
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerDwellMilliseconds",
       "type": "int",
       "source": "src/Services/AppSettings.cs",
-      "line": 217
+      "line": 219
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerEdgePixels",
       "type": "int",
       "source": "src/Services/AppSettings.cs",
-      "line": 218
+      "line": 220
     },
     {
       "owner": "AppSettings",
       "name": "HotCornersEnabled",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 211
+      "line": 213
     },
     {
       "owner": "AppSettings",
       "name": "HotCornersPauseOnFullscreen",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 219
+      "line": 221
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerTopLeft",
       "type": "string",
       "source": "src/Services/AppSettings.cs",
-      "line": 212
+      "line": 214
     },
     {
       "owner": "AppSettings",
       "name": "HotCornerTopRight",
       "type": "string",
       "source": "src/Services/AppSettings.cs",
-      "line": 213
+      "line": 215
     },
     {
       "owner": "AppSettings",
       "name": "MouseTrailsOriginalCount",
       "type": "int?",
       "source": "src/Services/AppSettings.cs",
-      "line": 222
+      "line": 224
     },
     {
       "owner": "AppSettings",
       "name": "OpsisAutomationsEnabled",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 204
+      "line": 206
     },
     {
       "owner": "AppSettings",
       "name": "PendingPluginRemovalHashes",
       "type": "Dictionary<string, string>",
       "source": "src/Services/AppSettings.cs",
-      "line": 102
+      "line": 104
     },
     {
       "owner": "AppSettings",
@@ -162,10 +169,17 @@
     },
     {
       "owner": "AppSettings",
+      "name": "WelcomeGuideShownFor",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 72
+    },
+    {
+      "owner": "AppSettings",
       "name": "WindowRulesEnabled",
       "type": "bool",
       "source": "src/Services/AppSettings.cs",
-      "line": 205
+      "line": 207
     },
     {
       "owner": "WallpaperSettings",

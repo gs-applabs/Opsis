@@ -69,6 +69,8 @@ namespace MotionDesk.Services
         public bool WallpaperAccentEnabled { get; set; } = false;
         public string WallpaperAccentHex { get; set; } = "";
 
+        public string WelcomeGuideShownFor { get; set; } = "";   // major.minor whose welcome guide was dismissed
+        public bool FamilySuggested { get; set; }   // the family presentation is offered once
         public string Language { get; set; } = "Follow";  // Follow | el | en
         public double WindowOpacity { get; set; } = 1.0;  // 0.6 - 1.0, εφαρμόζεται στο κύριο παράθυρο
         public double DarkIntensity { get; set; } = 0.5;  // 0 (πιο ανοιχτό σκούρο) - 1 (σχεδόν μαύρο), 0.5 = η αρχική βάση

@@ -238,7 +238,7 @@ internal sealed class HelpForm : OpsisWindow
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _contextHint.Font = UiTheme.FontBody;
-        var findRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(12,7,12,2) };
+        var findRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(12,7,12,2) };
         findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         _search.PlaceholderText = MainWindow.StudioText("Search help (Greeklish supported)", "Αναζήτηση βοήθειας (και Greeklish)");
@@ -255,6 +255,16 @@ internal sealed class HelpForm : OpsisWindow
         _searchHint.AutoEllipsis = true;
         findRow.Controls.Add(_search,0,0);
         findRow.Controls.Add(_searchHint,1,0);
+        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var guide = new Opsis.UI.FlatButton { Name = "help-welcome-guide", Text = LocalizationManager.T("Tray.Welcome"), AutoSize = true, Height = 30 };
+        guide.Click += (_, _) =>
+        {
+            var main = Owner as MainWindow ?? Application.OpenForms.OfType<MainWindow>().FirstOrDefault();
+            if (main == null) return;
+            Close();
+            main.ShowWelcomeGuide();
+        };
+        findRow.Controls.Add(guide,2,0);
         root.Controls.Add(findRow, 0, 0);
         root.Controls.Add(_contextHint, 0, 1);
         root.Controls.Add(_tabs, 0, 2);
