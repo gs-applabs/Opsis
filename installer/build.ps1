@@ -27,7 +27,7 @@ if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers runtime artif
 # Verify the approved intro (with audio) was included in the publish output.
 $introFile = Join-Path $destination 'assets/intro/intro.mp4'
 if (-not (Test-Path -LiteralPath $introFile -PathType Leaf)) { throw 'Approved OPSIS intro is missing from publish.' }
-if ((Get-FileHash -LiteralPath $introFile -Algorithm SHA256).Hash -ne '348f4b594f24ad0311474e23f2adbedad037de93ad6742ebf9b079e08512b957') { throw 'Published OPSIS intro SHA-256 mismatch.' }
+if ((Get-FileHash -LiteralPath $introFile -Algorithm SHA256).Hash -ne '35a74f4e3752d8f899742c9ca7f6e726770a3d09953492f10ac9eb125f69e539') { throw 'Published OPSIS intro SHA-256 mismatch.' }
 & (Join-Path $repo 'tools/emit-release-identity.ps1') -PublishDir $destination -OutFile (Join-Path $repo 'Output/release-identity.json')
 & (Join-Path $PSScriptRoot 'explorer/Build-Explorer.ps1') -OutputDirectory $destination -AllowClassicMenu
 & $compilerPath @arguments $installer

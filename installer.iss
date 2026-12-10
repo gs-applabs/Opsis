@@ -26,8 +26,8 @@
 #if !FileExists(PublishDir + "\assets\intro\intro.js")
   #error Required OPSIS intro asset missing: intro.js
 #endif
-#if !FileExists(PublishDir + "\assets\intro\spectrum-logo.png")
-  #error Required OPSIS intro asset missing: spectrum-logo.png
+#if !FileExists(PublishDir + "\assets\intro\poster-clean.png")
+  #error Required OPSIS intro asset missing: poster-clean.png
 #endif
 [Setup]
 AppId={{{#OpsisAppId}}

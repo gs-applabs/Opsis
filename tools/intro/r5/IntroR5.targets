@@ -1,12 +1,10 @@
 <Project>
-  <!-- The installer intro shows the Spectrum artwork and plays the sound of the approved R5 intro. Copied unchanged; the build fails when its bytes differ. -->
+  <!-- The approved per-application intro (Spectrum V2 Footer R5, Opsis). Copied unchanged; the build fails when its bytes differ. -->
   <PropertyGroup>
     <OpsisIntroMaster>$(MSBuildThisFileDirectory)intro.mp4</OpsisIntroMaster>
-    <OpsisIntroSha256>348f4b594f24ad0311474e23f2adbedad037de93ad6742ebf9b079e08512b957</OpsisIntroSha256>
+    <OpsisIntroSha256>35a74f4e3752d8f899742c9ca7f6e726770a3d09953492f10ac9eb125f69e539</OpsisIntroSha256>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../icons/spectrum-glass-transparent.png" Link="assets/intro/spectrum-logo.png" TargetPath="assets/intro/spectrum-logo.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OpsisIntroMaster)" Link="assets/intro/intro.mp4" TargetPath="assets/intro/intro.mp4"
           CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
   </ItemGroup>
