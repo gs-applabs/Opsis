@@ -22,6 +22,8 @@ public static class OpsisAutomationStudio
         public string Trigger { get; set; } = "DailyAt";
         public int Hour { get; set; } = 9;
         public int Minute { get; set; }
+        // Monday bit 0 through Sunday bit 6. Only used for SelectedDaysAt.
+        public int DaysMask { get; set; } = 127;
         // DailyAt: all days; WeekdayAt: Monday–Friday; WeekendAt: Saturday–Sunday
         // Scene | AppearancePreset | ThemeMode | HotCorners
         public string Action { get; set; } = "Scene";
@@ -40,7 +42,7 @@ public static class OpsisAutomationStudio
     private static readonly Dictionary<string, DateOnly> FiredDates = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> FiredStartup = new(StringComparer.OrdinalIgnoreCase);
     private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "automations.json");
-    private static readonly HashSet<string> Triggers = new(StringComparer.Ordinal) { "Startup","DailyAt","WeekdayAt","WeekendAt" };
+    private static readonly HashSet<string> Triggers = new(StringComparer.Ordinal) { "Startup","DailyAt","WeekdayAt","WeekendAt","SelectedDaysAt" };
     private static readonly HashSet<string> Actions = new(StringComparer.Ordinal) { "Scene","AppearancePreset","ThemeMode","HotCorners" };
 
     public static Configuration Read()
@@ -80,7 +82,7 @@ public static class OpsisAutomationStudio
                 r.Name.Length is < 1 or > 100 ||
                 !Triggers.Contains(r.Trigger) || !Actions.Contains(r.Action) ||
                 r.Hour is < 0 or > 23 || r.Minute is < 0 or > 59 ||
-                r.Target.Length > 120) throw new InvalidDataException("Unsupported automation rule.");
+                r.Target.Length > 120 || r.DaysMask is < 1 or > 127) throw new InvalidDataException("Unsupported automation rule.");
             if (r.Action == "ThemeMode" && r.Target is not ("Light" or "Dark" or "Follow"))
                 throw new InvalidDataException("Invalid theme action.");
             if (r.Action == "HotCorners" && r.Target is not ("On" or "Off"))
@@ -112,7 +114,9 @@ public static class OpsisAutomationStudio
             r.Trigger == "Startup" && startup ||
             r.Trigger == "DailyAt" && !startup && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute ||
             r.Trigger == "WeekdayAt" && !startup && weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute ||
-            r.Trigger == "WeekendAt" && !startup && !weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute
+            r.Trigger == "WeekendAt" && !startup && !weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute ||
+            r.Trigger == "SelectedDaysAt" && !startup && (r.DaysMask & (1 << (((int)nowLocal.DayOfWeek + 6) % 7))) != 0 &&
+                r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute
         )).ToArray();
     }
 

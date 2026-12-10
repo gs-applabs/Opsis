@@ -88,6 +88,8 @@ public static class WeatherSceneComposer
             MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
             if (File.Exists(path) || Directory.Exists(path)) throw new IOException("Scene already exists.");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
+            if (Directory.EnumerateFiles(Root, "*.json").Take(250).Count() >= 250)
+                throw new InvalidDataException("Scene catalog limit reached (250).");
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(scene, new JsonSerializerOptions { WriteIndented = true }));
         }
     }
@@ -124,6 +126,51 @@ public static class WeatherSceneComposer
         if (!string.Equals(scene.Name, name.Trim(), StringComparison.Ordinal))
             throw new InvalidDataException("Scene name mismatch.");
         return scene;
+    }
+
+    public static void Update(string name, Scene edited)
+    {
+        Validate(edited);
+        if (!string.Equals(name, edited.Name, StringComparison.Ordinal))
+            throw new InvalidOperationException("Use Save as for a new scene name.");
+        lock (Gate)
+        {
+            var previous = Read(name);
+            if (JsonSerializer.Serialize(previous) == JsonSerializer.Serialize(edited)) return;
+            var path = PathFor(name);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
+            OpsisRecoveryHub.Snapshot("Before editing Weather scene " + name);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(edited, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    public static Scene ReadPortable(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a local scene JSON file.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        var bytes = new byte[MaxSceneBytes + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count is <= 0 or > MaxSceneBytes) throw new InvalidDataException("Invalid scene size.");
+        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, true);
+        return Parse(reader.ReadToEnd());
+    }
+
+    public static void ExportPortable(string name, string destination)
+    {
+        var scene = Read(name);
+        if (!Path.IsPathFullyQualified(destination) || destination.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(destination), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a local JSON destination.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(Path.GetDirectoryName(destination)!);
+        using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(output, scene, new JsonSerializerOptions { WriteIndented = true });
+        output.Flush(true);
     }
 
     public static void Delete(string name)

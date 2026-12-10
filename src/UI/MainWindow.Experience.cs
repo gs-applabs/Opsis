@@ -194,10 +194,26 @@ public sealed partial class MainWindow
             if (hour.SelectedIndex < 0) hour.SelectedIndex = 0;
             if (wind.SelectedIndex < 0) wind.SelectedIndex = 0;
             if (landmark.SelectedIndex < 0) landmark.SelectedIndex = 0;
+            var photoFocus = new NumericUpDown { Minimum = 0, Maximum = 100, Value = Math.Clamp(currentWallpaper.WeatherPhotoFocusX, 0, 100), Width = 70 };
+            var rainLandscape = new NumericUpDown { Minimum = 0, Maximum = 200, Value = Math.Clamp(currentWallpaper.RainLandscapeIntensity, 0, 200), Width = 70 };
+            var rainGlass = new NumericUpDown { Minimum = 0, Maximum = 200, Value = Math.Clamp(currentWallpaper.RainGlassIntensity, 0, 200), Width = 70 };
+            var glass = new CheckBox { Text = StudioText("Glass", "Γυαλί"), Checked = currentWallpaper.WeatherGlass, AutoSize = true };
+            var showInfo = new CheckBox { Text = StudioText("Weather information", "Πληροφορίες καιρού"), Checked = currentWallpaper.WeatherShowInfo, AutoSize = true };
             var sceneRow = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
             foreach (var control in new Control[] { sceneName, scenePicker, weather, hour, wind, landmark })
                 sceneRow.Controls.Add(control);
             sceneCard.Controls.Add(sceneRow);
+            var detailRow = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
+            void AddSceneNumber(string caption, NumericUpDown number)
+            {
+                number.AccessibleName = caption;
+                detailRow.Controls.Add(new Label { Text = caption, AutoSize = true, Margin = new Padding(4, 8, 2, 0) });
+                detailRow.Controls.Add(number);
+            }
+            AddSceneNumber(StudioText("Photo focus %", "Εστίαση φωτογραφίας %"), photoFocus);
+            AddSceneNumber(StudioText("Landscape rain %", "Βροχή τοπίου %"), rainLandscape);
+            AddSceneNumber(StudioText("Glass rain %", "Βροχή στο γυαλί %"), rainGlass);
+            detailRow.Controls.AddRange([glass, showInfo]); sceneCard.Controls.Add(detailRow);
             var sceneSummary = new Label { Width = 720, AutoSize = true, ForeColor = UiTheme.TextSecondary };
             sceneCard.Controls.Add(sceneSummary);
             void RefreshScenes()
@@ -210,10 +226,32 @@ public sealed partial class MainWindow
             }
             void ShowScenePreview()
             {
-                sceneSummary.Text = $"Weather: {weather.SelectedItem}  |  Time: {hour.SelectedItem}  |  Wind: {wind.SelectedItem}  |  Landmark: {landmark.SelectedItem}";
+                sceneSummary.Text = $"Weather: {weather.SelectedItem}  |  Time: {hour.SelectedItem}  |  Wind: {wind.SelectedItem}  |  Landmark: {landmark.SelectedItem}" +
+                    Environment.NewLine + $"Focus: {photoFocus.Value}% · Rain: {rainLandscape.Value}% / {rainGlass.Value}% · Glass: {glass.Checked} · Info: {showInfo.Checked}";
+            }
+            WeatherSceneComposer.Scene EditedScene(string name) => new()
+            {
+                Name = name.Trim(), Weather = weather.SelectedItem?.ToString() ?? "Auto",
+                Time = hour.SelectedItem?.ToString() ?? "Auto", Wind = wind.SelectedItem?.ToString() ?? "Auto",
+                Landmark = landmark.SelectedItem?.ToString() ?? "Auto", PhotoFocus = (int)photoFocus.Value,
+                RainLandscape = (int)rainLandscape.Value, RainGlass = (int)rainGlass.Value,
+                Glass = glass.Checked, ShowInfo = showInfo.Checked
+            };
+            void LoadSceneEditor(WeatherSceneComposer.Scene scene)
+            {
+                sceneName.Text = scene.Name; weather.SelectedItem = scene.Weather; hour.SelectedItem = scene.Time;
+                wind.SelectedItem = scene.Wind;
+                if (!landmark.Items.Contains(scene.Landmark)) landmark.Items.Add(scene.Landmark);
+                landmark.SelectedItem = scene.Landmark;
+                photoFocus.Value = scene.PhotoFocus; rainLandscape.Value = scene.RainLandscape; rainGlass.Value = scene.RainGlass;
+                glass.Checked = scene.Glass; showInfo.Checked = scene.ShowInfo;
+                ShowScenePreview();
             }
             foreach (var picker in new[] { weather, hour, wind, landmark })
                 picker.SelectedIndexChanged += (_, _) => ShowScenePreview();
+            foreach (var number in new[] { photoFocus, rainLandscape, rainGlass }) number.ValueChanged += (_, _) => ShowScenePreview();
+            glass.CheckedChanged += (_, _) => ShowScenePreview();
+            showInfo.CheckedChanged += (_, _) => ShowScenePreview();
             ShowScenePreview();
             RefreshScenes();
             AddButtonGrid(sceneCard,
@@ -221,14 +259,25 @@ public sealed partial class MainWindow
                 {
                     try
                     {
-                        var created = WeatherSceneComposer.Capture(sceneName.Text);
-                        created.Weather = weather.SelectedItem?.ToString() ?? "Auto";
-                        created.Time = hour.SelectedItem?.ToString() ?? "Auto";
-                        created.Wind = wind.SelectedItem?.ToString() ?? "Auto";
-                        created.Landmark = landmark.SelectedItem?.ToString() ?? "Auto";
+                        var created = EditedScene(sceneName.Text);
                         WeatherSceneComposer.Save(created); RefreshScenes(); scenePicker.SelectedItem = created.Name;
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                }),
+                (StudioText("Load into editor", "Φόρτωση στον επεξεργαστή"), (_, _) =>
+                {
+                    if (scenePicker.SelectedItem is not string selected) return;
+                    try { LoadSceneEditor(WeatherSceneComposer.Read(selected)); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer"); }
+                }),
+                (StudioText("Update scene", "Ενημέρωση σκηνής"), (_, _) =>
+                {
+                    if (scenePicker.SelectedItem is not string selected) return;
+                    if (sceneName.Text.Trim() != selected) { MessageBox.Show(this, StudioText("Load the scene first or use Save scene for a new name.", "Φόρτωσε πρώτα τη σκηνή ή αποθήκευσε με νέο όνομα.")); return; }
+                    if (MessageBox.Show(this, selected + "?", "Weather Scene Composer", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    try { WeatherSceneComposer.Update(selected, EditedScene(selected)); RefreshScenes(); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer"); }
                 }),
                 (StudioText("Apply selected scene", "Εφαρμογή σκηνής"), (_, _) =>
                 {
@@ -247,6 +296,27 @@ public sealed partial class MainWindow
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }));
 
+            AddButtonGrid(sceneCard,
+                (StudioText("Import scene JSON", "Εισαγωγή σκηνής JSON"), (_, _) =>
+                {
+                    using var picker = new OpenFileDialog { Filter = "Scene JSON (*.json)|*.json", CheckFileExists = true };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    try
+                    {
+                        var scene = WeatherSceneComposer.ReadPortable(picker.FileName);
+                        LoadSceneEditor(scene);
+                        MessageBox.Show(this, StudioText("Loaded for review only. Choose a name and Save scene to keep it.", "Φορτώθηκε μόνο για έλεγχο. Επίλεξε όνομα και Αποθήκευση σκηνής."), "Opsis");
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer"); }
+                }),
+                (StudioText("Export scene JSON", "Εξαγωγή σκηνής JSON"), (_, _) =>
+                {
+                    if (scenePicker.SelectedItem is not string name) return;
+                    using var picker = new SaveFileDialog { Filter = "Scene JSON (*.json)|*.json", FileName = name + ".json", OverwritePrompt = false };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    try { WeatherSceneComposer.ExportPortable(name, picker.FileName); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Weather Scene Composer"); }
+                }));
             AddButtonGrid(sceneCard,
                 (StudioText("Export current theme", "Εξαγωγή τρέχοντος θέματος"), (_, _) =>
                 {
@@ -727,9 +797,19 @@ public sealed partial class MainWindow
             automationCard.Controls.Add(enabledToggle);
             var ruleName = new TextBox { Width = 160, PlaceholderText = StudioText("Rule name", "Όνομα κανόνα") };
             var trigger = new ComboBox { Width = 112, DropDownStyle = ComboBoxStyle.DropDownList };
-            trigger.Items.AddRange(new object[] { "Startup", "DailyAt", "WeekdayAt", "WeekendAt" }); trigger.SelectedIndex = 1;
+            trigger.Items.AddRange(new object[] { "Startup", "DailyAt", "WeekdayAt", "WeekendAt", "SelectedDaysAt" }); trigger.SelectedIndex = 1;
             var time = new DateTimePicker { Width = 110, Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true };
-            trigger.SelectedIndexChanged += (_, _) => time.Enabled = trigger.SelectedItem?.ToString() != "Startup";
+            var days = new CheckedListBox { Width = 115, Height = 110, CheckOnClick = true,
+                AccessibleName = StudioText("Selected days", "Επιλεγμένες ημέρες"), Visible = false };
+            var dayNames = new[] { StudioText("Mon", "Δευ"), StudioText("Tue", "Τρι"), StudioText("Wed", "Τετ"),
+                StudioText("Thu", "Πεμ"), StudioText("Fri", "Παρ"), StudioText("Sat", "Σαβ"), StudioText("Sun", "Κυρ") };
+            foreach (var day in dayNames) days.Items.Add(day, true);
+            int DaysMask() { int mask = 0; for (int i = 0; i < 7; i++) if (days.GetItemChecked(i)) mask |= 1 << i; return mask; }
+            trigger.SelectedIndexChanged += (_, _) =>
+            {
+                time.Enabled = trigger.SelectedItem?.ToString() != "Startup";
+                days.Visible = trigger.SelectedItem?.ToString() == "SelectedDaysAt";
+            };
             var action = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
             action.Items.AddRange(new object[] { "Scene", "AppearancePreset", "ThemeMode", "HotCorners" });
             action.SelectedIndex = 2;
@@ -751,7 +831,7 @@ public sealed partial class MainWindow
             action.SelectedIndexChanged += (_, _) => RefreshTargets();
             RefreshTargets();
             var ruleEditor = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
-            foreach (var control in new Control[] { ruleName, trigger, time, action, target })
+            foreach (var control in new Control[] { ruleName, trigger, time, action, target, days })
                 ruleEditor.Controls.Add(control);
             automationCard.Controls.Add(ruleEditor);
             var rulesBox = new ListBox { Width = 690, Height = 130 };
@@ -767,6 +847,7 @@ public sealed partial class MainWindow
                     displayedRules.Add(rule);
                     rulesBox.Items.Add((rule.Enabled ? "● " : "○ ") + rule.Name + "  |  " +
                         rule.Trigger + (rule.Trigger == "Startup" ? "" : " " + rule.Hour.ToString("00") + ":" + rule.Minute.ToString("00")) +
+                        (rule.Trigger == "SelectedDaysAt" ? " [" + string.Join(",", dayNames.Where((_, i) => (rule.DaysMask & (1 << i)) != 0)) + "]" : "") +
                         "  → " + rule.Action + " / " + rule.Target);
                 }
                 if (selectedId != null)
@@ -791,6 +872,7 @@ public sealed partial class MainWindow
                 ruleName.Text = rule.Name;
                 trigger.SelectedItem = rule.Trigger;
                 time.Value = DateTime.Today.AddHours(rule.Hour).AddMinutes(rule.Minute);
+                for (int i = 0; i < 7; i++) days.SetItemChecked(i, (rule.DaysMask & (1 << i)) != 0);
                 action.SelectedItem = rule.Action;
                 RefreshTargets();
                 target.SelectedIndex = target.Items.IndexOf(rule.Target);
@@ -808,6 +890,7 @@ public sealed partial class MainWindow
                             Name = ruleName.Text.Trim(), Enabled = false,
                             Trigger = trigger.SelectedItem?.ToString() ?? "DailyAt",
                             Hour = time.Value.Hour, Minute = time.Value.Minute,
+                            DaysMask = trigger.SelectedItem?.ToString() == "SelectedDaysAt" ? DaysMask() : 127,
                             Action = action.SelectedItem?.ToString() ?? "ThemeMode",
                             Target = target.SelectedItem?.ToString() ?? ""
                         });
@@ -829,6 +912,7 @@ public sealed partial class MainWindow
                         rule.Name = ruleName.Text.Trim();
                         rule.Trigger = trigger.SelectedItem?.ToString() ?? "DailyAt";
                         rule.Hour = time.Value.Hour; rule.Minute = time.Value.Minute;
+                        rule.DaysMask = rule.Trigger == "SelectedDaysAt" ? DaysMask() : 127;
                         rule.Action = action.SelectedItem?.ToString() ?? "ThemeMode";
                         rule.Target = target.SelectedItem.ToString()!;
                         OpsisAutomationStudio.Save(conf); RefreshRules(rule.Id);
