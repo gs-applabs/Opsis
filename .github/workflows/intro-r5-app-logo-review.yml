@@ -1,0 +1,44 @@
+name: R5 changed application logo review
+on:
+  push:
+    branches: [qa/intro-r5-spectrum-ending-only]
+    paths: ['tools/intro/refresh-r5-app-logos.py', '.github/workflows/intro-r5-app-logo-review.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/GearWin
+          ref: fc443017c79f1c38b182b328491dfd990555a908
+          path: _review/GearWin
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: dbfbe9103eb898405f7c31a20d685edd6b1ae22d
+          path: _review/OpsisMediaSuite
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing R5 authoring dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-lato
+          python -m pip install numpy==2.2.6 Pillow==11.3.0 opencv-python-headless==4.12.0.88
+      - name: Replace changed product logos only
+        run: python tools/intro/refresh-r5-app-logos.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: R5-changed-app-logos-review
+          path: r5-app-logo-review/
+          if-no-files-found: error
+          retention-days: 30
