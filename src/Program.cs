@@ -8,6 +8,24 @@ namespace MotionDesk
     {
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool AttachConsole(int pid);
 
+        internal const string InstallerIntroMutex = @"Local\Opsis.InstallerIntro";
+
+        // The application does not open while the installer intro is still playing (bounded: a stuck player never blocks the start).
+        private static void WaitForInstallerIntro(TimeSpan limit)
+        {
+            try
+            {
+                if (!System.Threading.Mutex.TryOpenExisting(InstallerIntroMutex, out var playing)) return;
+                using (playing)
+                {
+                    try { if (!playing.WaitOne(limit)) return; }
+                    catch (System.Threading.AbandonedMutexException) { /* the player was closed by force: it is ours now */ }
+                    playing.ReleaseMutex();
+                }
+            }
+            catch (Exception ex) { Services.RotatingLogger.Write("Waiting for the intro failed: " + ex.Message); }
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -66,9 +84,15 @@ namespace MotionDesk
             {
                 try
                 {
-                    ApplicationConfiguration.Initialize();
-                    using var intro = new UI.InstallerIntro(args[1]);
-                    Application.Run(intro);
+                    // While this mutex is held, a normal start of Opsis waits (see below) before it opens any window.
+                    using var playing = new System.Threading.Mutex(true, InstallerIntroMutex, out bool owned);
+                    try
+                    {
+                        ApplicationConfiguration.Initialize();
+                        using var intro = new UI.InstallerIntro(args[1]);
+                        Application.Run(intro);
+                    }
+                    finally { if (owned) playing.ReleaseMutex(); }
                 }
                 catch { /* Intro failure must never block the installed application. */ }
                 return;
@@ -198,6 +222,11 @@ namespace MotionDesk
                 return;
             }
 
+            if (args.Length == 2 && args[0] == "--shot-splash")
+            {
+                ApplicationConfiguration.Initialize();
+                Environment.Exit(UI.MainWindow.SaveSplashPreview(args[1]));
+            }
             if (args.Length == 3 && args[0] == "--shot-help")
             {
                 ApplicationConfiguration.Initialize();
@@ -336,6 +365,7 @@ namespace MotionDesk
             string mutexName = isolatedData.Length == 0 ? @"Local\Opsis.SingleInstance" :
                 @"Local\Opsis.SingleInstance." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                     System.Text.Encoding.UTF8.GetBytes(System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(isolatedData)).ToUpperInvariant())));
+            WaitForInstallerIntro(TimeSpan.FromSeconds(30));
             using var singleInstance = new System.Threading.Mutex(true, mutexName, out bool isFirst);
             if (!isFirst) { if (desktopAction != null) Services.DesktopMenu.Send(desktopAction); return; }
 

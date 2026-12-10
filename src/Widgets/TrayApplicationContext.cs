@@ -139,12 +139,10 @@ namespace MotionDesk.Widgets
             bool safeMode = SafeModeService.IsSafeMode;
             bool reducedStartup = AppSettings.Peek().ReducedStartup;
             var startupArgs = Environment.GetCommandLineArgs();
-            using var intro = !safeMode && !reducedStartup && desktopAction == null &&
+            // Tray / background starts get no start screen; it is shown over the main window once that window exists.
+            bool splash = !safeMode && !reducedStartup && desktopAction == null &&
                 !startupArgs.Any(a => a.Equals("--background", StringComparison.OrdinalIgnoreCase) ||
-                                      a.Equals("--page", StringComparison.OrdinalIgnoreCase))
-                ? CreateStartupIntro() : null;
-            intro?.Show();
-            intro?.Refresh();
+                                      a.Equals("--page", StringComparison.OrdinalIgnoreCase));
             bool reviewRequired = false;
             try
             {
@@ -535,7 +533,11 @@ namespace MotionDesk.Widgets
                 var cmd = Environment.GetCommandLineArgs();
                 int pageArg = Array.FindIndex(cmd, a => a.Equals("--page", StringComparison.OrdinalIgnoreCase));
                 ShowMainWindow(pageArg >= 0 && pageArg + 1 < cmd.Length ? cmd[pageArg + 1] : null);
-                intro?.Close();
+                if (splash && _mainWindow is { IsDisposed: false, Visible: true } shown)
+                {
+                    try { shown.CreateStartupSplash().Show(shown); }
+                    catch (Exception ex) { RotatingLogger.Write("Start screen skipped: " + ex.Message); }
+                }
             }
             _startupCompleted = true;
         }
@@ -703,39 +705,6 @@ namespace MotionDesk.Widgets
                 try { _nativeContainers?.Dispose(); }
                 finally { _nativeContainers = null; AppActivity.RequestRefresh(); }
             }
-        }
-
-        private static Form CreateStartupIntro()
-        {
-            var form = new Form
-            {
-                Text = $"Opsis - Desktop Customization {AppVersion.Label}",
-                StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.None,
-                AutoScaleMode = AutoScaleMode.Dpi,
-                AutoScaleDimensions = new SizeF(96, 96),
-                ClientSize = new Size(440, 150),
-                ShowInTaskbar = false, TopMost = true,
-                BackColor = UiTheme.Surface
-            };
-            var card = new Panel { Dock = DockStyle.Fill };
-            card.Paint += (_, e) =>
-            {
-                var g = e.Graphics;
-                int iconSize = Math.Max(16, card.Height * 3 / 5);
-                int top = (card.Height - iconSize) / 2;
-                using (var border = new Pen(UiTheme.Border)) g.DrawRectangle(border, 0, 0, card.Width - 1, card.Height - 1);
-                MotionDesk.UI.OpsisBrandMark.Draw(g, new RectangleF(top, top, iconSize, iconSize));
-                using var title = new Font("Segoe UI", 20, FontStyle.Bold);
-                using var sub = new Font("Segoe UI", 10);
-                int left = top * 2 + iconSize, width = Math.Max(1, card.Width - left - 12), row = iconSize / 3;
-                const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-                TextRenderer.DrawText(g, "OPSIS", title, new Rectangle(left, top - 4, width, row + 8), UiTheme.TextPrimary, flags);
-                TextRenderer.DrawText(g, "Desktop Customization  •  " + AppVersion.Label, sub, new Rectangle(left, top + row + 6, width, row), UiTheme.TextSecondary, flags);
-                TextRenderer.DrawText(g, LocalizationManager.T("Splash.Opening"), sub, new Rectangle(left, top + row * 2 + 8, width, row), UiTheme.TextPrimary, flags);
-            };
-            form.Controls.Add(card);
-            return form;
         }
 
         private ContextMenuStrip? _pluginMenuHost;

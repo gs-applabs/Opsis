@@ -6,12 +6,16 @@ const crypto = require('node:crypto');
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const approved = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3';
+const shipped = '348f4b594f24ad0311474e23f2adbedad037de93ad6742ebf9b079e08512b957';   // H.264 High + AAC transcode of the approved WebM (intros are MP4 only)
 
 test('the approved Opsis intro (R5) is shipped unchanged and verified by the build and installer', () => {
   const bytes = fs.readFileSync(path.join(root, 'tools', 'intro', 'r5', 'intro.webm'));
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), approved);
-  assert.ok(read('tools/intro/r5/IntroR5.targets').includes(approved));
-  assert.ok(read('installer/build.ps1').includes(approved));
+  const mp4 = fs.readFileSync(path.join(root, 'tools', 'intro', 'r5', 'intro.mp4'));
+  assert.equal(crypto.createHash('sha256').update(mp4).digest('hex'), shipped);
+  assert.ok(read('tools/intro/r5/IntroR5.targets').includes(shipped));
+  assert.ok(read('installer/build.ps1').includes(shipped));
+  assert.match(read('installer.iss'), /--installer-intro \{language\}"; Flags: waituntilterminated skipifsilent runasoriginaluser/);
 });
 
 test('nothing is drawn over the intro and it stays skippable', () => {

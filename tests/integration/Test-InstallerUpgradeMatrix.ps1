@@ -22,7 +22,7 @@ if ([version]$PreviousVersion -ge [version]$version) { throw 'Expected an older 
 $vi = (Get-Item -LiteralPath $CandidateSetup).VersionInfo
 $fixed = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
 if ($fixed -ne $version -or (Get-Item (Join-Path $PublishDirectory 'Opsis.exe')).VersionInfo.FileVersion -ne $version) { throw 'Candidate version mismatch' }
-$introSha = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3'
+$introSha = '348f4b594f24ad0311474e23f2adbedad037de93ad6742ebf9b079e08512b957'
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A9E8F765-1234-4567-89AB-CDEF01234567}_is1'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $shortcut = Join-Path $env:PUBLIC 'Desktop\Opsis - Desktop Customization.lnk'
@@ -220,7 +220,7 @@ try {
     dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-upgraded-settings $seed (Join-Path $roaming 'settings.json')
     if ($LASTEXITCODE -ne 0) { throw 'Saved settings not preserved' }
 
-    if ((Get-FileHash -LiteralPath (Join-Path $target 'assets\intro\intro.webm') -Algorithm SHA256).Hash -ne $introSha) { throw 'Installed intro differs from the approved bytes' }
+    if ((Get-FileHash -LiteralPath (Join-Path $target 'assets\intro\intro.mp4') -Algorithm SHA256).Hash -ne $introSha) { throw 'Installed intro differs from the approved bytes' }
     $intro = Start-Process -FilePath (Join-Path $target 'Opsis.exe') -ArgumentList '--installer-intro english' -PassThru
     if (!$intro.WaitForExit(90000)) { Stop-Process -Id $intro.Id -Force; throw 'Installer intro player did not close' }
     if ($intro.ExitCode -ne 0) { throw "Installer intro player exit code $($intro.ExitCode)" }
