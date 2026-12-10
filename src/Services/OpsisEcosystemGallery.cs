@@ -256,13 +256,27 @@ public static class OpsisEcosystemGallery
         AtomicFile.WriteAllText(OnlineCache, System.Text.Encoding.UTF8.GetString(bytes));
     }
 
-    public static IReadOnlyList<Item> OfficialThemeItems()
+    // The existing AtomicFile backup is browsing-only. Every installation
+    // must still match the exact current HTTPS publisher catalog and bytes.
+    private static OnlineTheme[] ReadCachedOfficialThemes(string cache)
     {
-        if (!File.Exists(OnlineCache)) return Array.Empty<Item>();
+        Exception? primaryFailure = null;
+        try { return ParseOnlineCatalog(ReadManifestFile(cache, 128 * 1024)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        { primaryFailure = ex; }
+        try { return ParseOnlineCatalog(ReadManifestFile(cache + ".bak", 128 * 1024)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        { throw new InvalidDataException("No valid official theme cache.", primaryFailure); }
+    }
+
+    public static IReadOnlyList<Item> OfficialThemeItems() => OfficialThemeItemsFromCache(OnlineCache);
+
+    internal static IReadOnlyList<Item> OfficialThemeItemsFromCache(string cache)
+    {
         try
         {
             var version = typeof(OpsisEcosystemGallery).Assembly.GetName().Version ?? new Version(0, 0);
-            return ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024))
+            return ReadCachedOfficialThemes(cache)
                 .Where(t => Version.Parse(t.MinimumOpsisVersion) <= version)
                 .Select(t => new Item("gs-applabs", t.Id, "theme", t.Category, t.Title, "GS App Labs",
                     t.Description, t.Asset, "Official online", t.Version)).ToArray();
@@ -277,7 +291,7 @@ public static class OpsisEcosystemGallery
         // between two cache reads must not replace the version just reviewed.
         if (item.Origin != "Official online") throw new InvalidDataException("Select a current compatible official theme.");
         var version = typeof(OpsisEcosystemGallery).Assembly.GetName().Version ?? new Version(0, 0);
-        var cached = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).SingleOrDefault(t =>
+        var cached = ReadCachedOfficialThemes(OnlineCache).SingleOrDefault(t =>
             Version.Parse(t.MinimumOpsisVersion) <= version &&
             new Item("gs-applabs", t.Id, "theme", t.Category, t.Title, "GS App Labs",
                 t.Description, t.Asset, "Official online", t.Version) == item)

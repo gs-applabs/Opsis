@@ -3062,6 +3062,14 @@ try
     Check(imported == "Portable Theme", "theme imported with matching name");
     Check(AppearancePresets.List().Contains("Portable Theme"), "appearance contribution installed");
     Check(WeatherSceneComposer.List().Contains("Portable Theme"), "weather scene contribution installed");
+    var cacheFixture = Path.Combine(folder,"official-theme-cache-fixture.json");
+    File.WriteAllText(cacheFixture, "{broken");
+    File.WriteAllText(cacheFixture+".bak", """{"Schema":1,"Publisher":"gs-applabs","Themes":[{"Id":"fixture","Title":"Offline preview","Category":"Appearance","Description":"Fixture","Version":"1.0","MinimumOpsisVersion":"1.0","Asset":"fixture.opsis-theme","Sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Bytes":885}]}""");
+    Check(OpsisEcosystemGallery.OfficialThemeItemsFromCache(cacheFixture).Single().Id == "fixture",
+        "Marketplace corrupt catalog falls back to bounded valid browsing cache");
+    File.WriteAllText(cacheFixture+".bak", "{broken");
+    Check(OpsisEcosystemGallery.OfficialThemeItemsFromCache(cacheFixture).Count == 0,
+        "Marketplace invalid primary and backup expose no unverified entries");
     var v1 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","1.0");
     var v2 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","2.0");
     Check(v1 != v2 && OpsisThemeBundle.ListManaged().Count(x=>x.Id=="fixture.official")==2 &&
