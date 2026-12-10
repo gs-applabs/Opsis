@@ -1352,6 +1352,8 @@ namespace MotionDesk.Services
             }));
             if (crawlerOnly)
             {
+                if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_SOAK_MINUTES")))
+                    VerifyInstalledCrawlerDispatch(folder);
                 RunCrawlerEnduranceIfRequested(folder);
                 var crawler = MotionDesk.Widgets.FamilyApp.Load().Single(x => x.IsCrawler);
                 var nav = PluginHost.Instance.CurrentCrawlerPageKey();
@@ -1376,6 +1378,31 @@ namespace MotionDesk.Services
 
         // Optional isolated, installed-host endurance gate; ordinary compatibility
         // smoke tests remain short. No production timer or second Crawler owner.
+        private static void VerifyInstalledCrawlerDispatch(string folder)
+        {
+            // Exercise the precise constructor that failed on the user's PC, using
+            // the actual installed Windows assembly and host-canonical contract.
+            var assembly = AppDomain.CurrentDomain.GetAssemblies().Single(a =>
+                a.GetName().Name == "OpsisNewsCrawler.Windows");
+            if (assembly.GetReferencedAssemblies().Any(a => a.Name == "System.Threading.Channels"))
+                throw new InvalidOperationException("Installed Crawler still depends on Channels.");
+            var dispatcher = assembly.GetType("OpsisNewsCrawler.Windows.CrawlerEventDispatch", throwOnError: true)!;
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var delivered = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Action<OpsisNewsCrawler.Plugin.Abstractions.SuiteEvent> publish = item => delivered.TrySetResult(item.Title);
+            using var pump = (IDisposable)Activator.CreateInstance(dispatcher, flags, null, new object[] { publish, 8 }, null)!;
+            var send = dispatcher.GetMethod("TryPublish", flags)!;
+            var message = new OpsisNewsCrawler.Plugin.Abstractions.SuiteEvent(
+                OpsisNewsCrawler.Plugin.Abstractions.SuiteEventKind.Market, "crawler", "test", "P0 installed market event", DateTimeOffset.UtcNow);
+            if (!(bool)send.Invoke(pump, new object[] { message })! ||
+                !delivered.Task.Wait(TimeSpan.FromSeconds(5)) || delivered.Task.Result != message.Title)
+                throw new InvalidOperationException("Installed Crawler market event failed.");
+            pump.Dispose();
+            if ((bool)send.Invoke(pump, new object[] { message })!)
+                throw new InvalidOperationException("Disposed event pump accepted a message.");
+            File.WriteAllText(Path.Combine(folder, "crawler-installed-dispatch.txt"), "PASS: installed market event delivered, bounded dispatcher stopped, no Channels dependency.");
+        }
+
         private static void RunCrawlerEnduranceIfRequested(string folder)
         {
             var requested = Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_SOAK_MINUTES");
