@@ -108,6 +108,8 @@ internal static class PluginPackageMaintenance
         UpdateCheckService.PluginRelease release, IProgress<double>? progress, CancellationToken ct)
     {
         CheckWritable();
+        if (release.CrawlerProductVersion is { } offered && !PluginHost.IsSupportedCrawlerRelease(offered))
+            throw new InvalidDataException("This host does not support the offered Crawler product version.");
         if (!CanStageOfficialReplacement(target) || release.AssetUrl == null || release.Sha256 == null ||
             release.Size <= 0 || release.Size > UpdateCheckService.MaxPluginPackageBytes)
             throw new InvalidOperationException("Verified user-owned plugin replacement required.");
@@ -244,6 +246,8 @@ internal static class PluginPackageMaintenance
                 throw new InvalidDataException("Replacement must contain the same entrypoint filenames.");
             if (PluginHost.IsReplacedByBuiltIn(source)) throw new InvalidDataException("Package superseded by built-in Opsis.");
             PluginCapabilityManifest.RequireCompatibleApi(source);
+            if (!PluginHost.IsSupportedReplacement(target, source))
+                throw new InvalidDataException("Replacement conflicts with this host's Crawler product policy.");
             _ = PluginCapabilityManifest.Read(source);
             string oldHash = PluginTrust.RemovalFingerprint(target);
             string newHash = PluginTrust.RemovalFingerprint(source);
@@ -283,6 +287,8 @@ internal static class PluginPackageMaintenance
                 throw new InvalidDataException("Package changed during staging.");
             CheckWritable();
             CheckRemoval(target);
+            if (!PluginHost.IsSupportedReplacement(target, Incoming))
+                throw new InvalidDataException("Staged package conflicts with this host's Crawler product policy.");
             ct.ThrowIfCancellationRequested();
             AtomicFile.WriteAllText(Journal, JsonSerializer.Serialize(new Plan(name, oldHash, newHash, true, false)));
             _scheduledHere = true;

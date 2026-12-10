@@ -1222,6 +1222,12 @@ try
         !PluginHost.IsCurrentCrawlerProduct("0.20.3") && !PluginHost.IsCurrentCrawlerProduct("0.31.0.1") &&
         !PluginHost.IsCurrentCrawlerProduct("0.31.0-beta") && !PluginHost.IsCurrentCrawlerProduct(null),
         "Crawler current product pin is independent of ABI");
+    Check(PluginHost.IsSupportedCrawlerRelease(new Version(0,31,0,0)) &&
+        !PluginHost.IsSupportedCrawlerRelease(new Version(0,32,0,0)) &&
+        !PluginHost.IsSupportedCrawlerRelease(new Version(0,20,3,0)),
+        "Official update eligibility uses exactly the runtime Crawler product pin");
+    Check(!PluginHost.IsSupportedReplacement(rejectedCrawlerFolder, rejectedCrawlerFolder),
+        "Maintenance rejects the same invalid Crawler identity as runtime admission");
     Check(PluginHost.IsCurrentCrawlerWorker(new(PluginHost.CurrentCrawlerId, "Crawler", "0.31.0", "Worker.dll")) &&
         !PluginHost.IsCurrentCrawlerWorker(new(PluginHost.CurrentCrawlerId, "Crawler", "0.20.3", "Worker.dll")) &&
         !PluginHost.IsCurrentCrawlerWorker(new("other.worker", "Other", "0.31.0", "Worker.dll")),

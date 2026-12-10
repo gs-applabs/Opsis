@@ -69,7 +69,10 @@ namespace MotionDesk.UI
                     StudioText("Latest published product release: ", "Τελευταία δημοσιευμένη έκδοση προϊόντος: ") + release.Tag;
                 if (release.CrawlerProductVersion is { } published)
                 {
-                    var installed = UpdateCheckService.ReadCrawlerProductVersion(installedVersion);
+                    if (!PluginHost.IsSupportedCrawlerRelease(published))
+                        return new AboutUpdateOffer(summary + "\n" + StudioText("This Crawler release is not supported by this OPSIS host. Update the host before replacing the plugin.",
+                            "Η έκδοση Crawler δεν υποστηρίζεται από το παρόν OPSIS. Ενημερώστε πρώτα το OPSIS."), release.PageUrl, null);
+                    var installed = UpdateCheckService.ReadCrawlerProductVersion(installedVersion?.Split('+')[0]);
                     if (installed == null)
                         return new AboutUpdateOffer(summary + "\n" + StudioText("Installed product version cannot be verified.",
                             "Δεν επαληθεύεται η εγκατεστημένη έκδοση προϊόντος."), release.PageUrl, null);

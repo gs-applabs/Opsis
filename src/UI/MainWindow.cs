@@ -5609,7 +5609,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     enableToggle.CheckedChanged += (_, _) =>
                     {
                         if (refreshingPluginToggle) return;
-                        try { Services.PluginHost.Instance.SetPluginEnabled(capturedId, enableToggle.Checked); }
+                        try
+                        {
+                            if (enableToggle.Checked && PluginHost.SamePluginId(capturedId, PluginHost.CurrentCrawlerId))
+                                FamilyWindows.OpenIntegratedCrawler(this, LocalizationManager.CurrentLanguage == "el", closeFamily: false);
+                            else Services.PluginHost.Instance.SetPluginEnabled(capturedId, enableToggle.Checked);
+                            if (!enableToggle.IsDisposed)
+                            {
+                                refreshingPluginToggle = true;
+                                try { enableToggle.Checked = Services.PluginHost.Instance.IsPluginEnabled(capturedId); }
+                                finally { refreshingPluginToggle = false; }
+                            }
+                        }
                         catch (Exception ex)
                         {
                             refreshingPluginToggle = true;

@@ -327,7 +327,7 @@ namespace MotionDesk.Services
         internal static bool IsCurrentCrawlerWorker(PluginCapabilityManifest.WorkerDeclaration worker) =>
             SamePluginId(worker.Id, CurrentCrawlerId) && IsCurrentCrawlerProduct(worker.Version);
 
-        private static bool IsCurrentCrawlerFolder(string folder)
+        internal static bool IsCurrentCrawlerFolder(string folder)
         {
             try
             {
@@ -338,6 +338,23 @@ namespace MotionDesk.Services
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or BadImageFormatException)
             { return false; }
         }
+
+        // The maintenance journal and runtime admission share the same product policy.
+        // An unrelated package is not subject to the Crawler product pin.
+        internal static bool IsSupportedReplacement(string target, string source)
+        {
+            var targetWorker = PluginCapabilityManifest.ReadCompatibleWorker(target);
+            var sourceWorker = PluginCapabilityManifest.ReadCompatibleWorker(source);
+            bool targetCrawler = targetWorker != null ? SamePluginId(targetWorker.Id, CurrentCrawlerId) :
+                File.Exists(Path.Combine(target, CurrentCrawlerDll));
+            bool sourceCrawler = sourceWorker != null ? SamePluginId(sourceWorker.Id, CurrentCrawlerId) :
+                File.Exists(Path.Combine(source, CurrentCrawlerDll));
+            if (!targetCrawler && !sourceCrawler) return true;
+            return targetCrawler && sourceCrawler && IsCurrentCrawlerFolder(source);
+        }
+
+        internal static bool IsSupportedCrawlerRelease(Version version) =>
+            version == UpdateCheckService.ReadCrawlerProductVersion(CurrentCrawlerVersion);
 
         internal static string? CurrentCrawlerFolder() => EnumerateCandidateFolders()
             .Select(x => x.Folder).FirstOrDefault(IsCurrentCrawlerFolder);
