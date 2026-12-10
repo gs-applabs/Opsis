@@ -361,10 +361,30 @@ namespace MotionDesk.UI
                 if (items.Count > 0) list.SelectedIndex = 0;
                 th.Controls.Add(list);
                 MotionDesk.Appearance.OpsisTheme? Sel() => list.SelectedIndex >= 0 && list.SelectedIndex < items.Count ? items[list.SelectedIndex] : null;
+                var themeSummary = new Label { AutoSize = true, MaximumSize = new Size(620, 0), ForeColor = UiTheme.TextSecondary };
+                th.Controls.Add(themeSummary);
+                void UpdateThemeSummary()
+                {
+                    var t = Sel();
+                    if (t == null) { themeSummary.Text = ""; return; }
+                    string Flag(bool? value) => value == null ? StudioText("Unchanged", "Χωρίς αλλαγή") :
+                        value.Value ? StudioText("On", "Ναι") : StudioText("Off", "Όχι");
+                    themeSummary.Text = t.Description + Environment.NewLine +
+                        StudioText("Dark mode: ", "Σκοτεινή λειτουργία: ") + Flag(t.Look.Dark) + " · " +
+                        StudioText("Transparency: ", "Διαφάνεια: ") + Flag(t.Look.Transparency) + Environment.NewLine +
+                        StudioText("Accent: ", "Χρώμα έμφασης: ") + (t.Look.AccentRgb is int rgb ? $"#{rgb & 0xFFFFFF:X6}" : StudioText("Unchanged", "Χωρίς αλλαγή")) + " · " +
+                        StudioText("Window effects: ", "Εφέ παραθύρων: ") + Flag(t.Effects == null ? null : true) + " · " +
+                        StudioText("Wallpaper: ", "Φόντο: ") + (t.WallpaperFile ?? StudioText("Unchanged", "Χωρίς αλλαγή"));
+                }
+                list.SelectedIndexChanged += (_, _) => UpdateThemeSummary();
+                UpdateThemeSummary();
                 var tr1 = Row(th);
                 Bt(tr1, "Win.ThemeApply", () =>
                 {
                     var t = Sel(); if (t == null) return;
+                    if (MessageBox.Show(this, t.Name + Environment.NewLine + themeSummary.Text + Environment.NewLine +
+                        StudioText("Apply this theme?", "Εφαρμογή αυτού του θέματος;"), "Opsis",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     try { var r = svc.ApplyTheme(t); if (r.Errors.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, r.Errors), T("Win.SecThemes"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                     catch (Exception e) { Fail(e); }
                     Rebuild();

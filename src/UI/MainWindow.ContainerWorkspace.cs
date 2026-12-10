@@ -197,6 +197,34 @@ public sealed partial class MainWindow
             SetSelection(_selectedWorkspaceContainer);
         }, 145, emphasized: true));
         if (split || inspector) actions.Controls.Add(picker);
+        var findContainer = new TextBox { Width = 155, MaxLength = 100, Margin = new Padding(4, 7, 0, 0),
+            PlaceholderText = StudioText("Find container", "Εύρεση container"),
+            AccessibleName = StudioText("Find container by name", "Εύρεση container κατά όνομα") };
+        void FindNextContainer()
+        {
+            string query = findContainer.Text.Trim();
+            if (query.Length == 0 || choices.Count == 0) return;
+            int start = choices.FindIndex(c => c.Id == _selectedWorkspaceContainer);
+            for (int step = 1; step <= choices.Count; step++)
+            {
+                var choice = choices[(start + step) % choices.Count];
+                if (!choice.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)) continue;
+                SetSelection(choice.Id);
+                return;
+            }
+            MessageBox.Show(this, StudioText("No matching container.", "Δεν βρέθηκε container."), "Opsis");
+        }
+        actions.Controls.Add(findContainer);
+        actions.Controls.Add(StudioButton(StudioText("Find next", "Επόμενο"), FindNextContainer, 104));
+        findContainer.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; FindNextContainer(); } };
+        actions.Controls.Add(StudioButton(StudioText("Rename", "Μετονομασία"), () =>
+        {
+            if (Current() is not { } selected) return;
+            string? name = PromptForText(StudioText("Container name", "Όνομα container"), ContainerName(selected));
+            if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100) return;
+            host.Rename(selected.Id, name);
+            RefreshModels(chooseFirst: true);
+        }, 124));
         actions.Controls.Add(StudioButton(StudioText("Show / hide all", "Εμφάνιση / απόκρυψη όλων"), () =>
         {
             host.ToggleAll();

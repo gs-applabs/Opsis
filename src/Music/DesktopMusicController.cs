@@ -275,6 +275,15 @@ internal sealed class DesktopMusicController : IDisposable
         SaveSettings();
     }
 
+    public void CopyPaletteTo(VisualPreset target)
+    {
+        if (!Enum.IsDefined(target) || target == settings.Preset) return;
+        var current = settings.Preset;
+        var colors = (string[])settings.Palette.Clone();
+        settings = (settings with { Preset = target }).WithPalette(colors) with { Preset = current };
+        SaveSettings();
+    }
+
     public void ResetPalette()
     {
         var reset = settings.WithPalette(null);

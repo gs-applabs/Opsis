@@ -111,6 +111,24 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             UpdateFromSettings();
         };
         palette.Controls.Add(resetPalette);
+        var copyPalette = Button(L("Αντιγραφή παλέτας…", "Copy palette…"));
+        copyPalette.Click += (_, _) =>
+        {
+            var controller = getController();
+            if (controller == null) return;
+            var choices = VisualPresets.All.Where(p => p.Preset != controller.Settings.Preset).ToArray();
+            using var dialog = new Form { Text = copyPalette.Text, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(360, 280) };
+            var list = new ListBox { Dock = DockStyle.Fill };
+            list.Items.AddRange(choices.Select(p => (object)p.Title).ToArray());
+            if (list.Items.Count > 0) list.SelectedIndex = 0;
+            var apply = new Button { Dock = DockStyle.Bottom, Height = 38,
+                Text = L("Αντιγραφή / αντικατάσταση", "Copy / replace"), DialogResult = DialogResult.OK };
+            dialog.Controls.Add(list); dialog.Controls.Add(apply); dialog.AcceptButton = apply;
+            if (dialog.ShowDialog(FindForm()) != DialogResult.OK || list.SelectedIndex < 0) return;
+            controller.CopyPaletteTo(choices[list.SelectedIndex].Preset);
+            UpdateFromSettings();
+        };
+        palette.Controls.Add(copyPalette);
         Add(palette);
         hueBar = new HueBar { Dock = DockStyle.Fill, Height = 28, MinimumSize = new Size(230, 28),
             BackColor = paletteSurface, Margin = new Padding(3, 2, 3, 12),

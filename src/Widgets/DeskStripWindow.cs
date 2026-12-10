@@ -964,7 +964,9 @@ namespace MotionDesk.Widgets
                 launchMenu.DropDownItems.Add(name, null, (_, _) => _ = LaunchGroupAsync(name));
             }
             launchMenu.DropDownItems.Add(new ToolStripSeparator());
-            launchMenu.DropDownItems.Add("Νέα ομάδα… / New group…", null, (_, _) => CreateLaunchGroup());
+            launchMenu.DropDownItems.Add("Νέα ομάδα… / New group…", null, (_, _) => EditLaunchGroup(null));
+            if (_s.LaunchGroups.Count > 0)
+                launchMenu.DropDownItems.Add("Διαχείριση ομάδων… / Manage groups…", null, (_, _) => ManageLaunchGroups());
             menu.Items.Add(launchMenu);
             menu.Items.Add(LocalizationManager.T("DCM.DeskStripSettings"), null, (_, _) => TrayApplicationContext.OpenPage?.Invoke("DeskStrip"));
             menu.Items.Add(it.Pinned ? LocalizationManager.T("DCMenu.Unpin") : "Καρφίτσωμα στο dock / Pin to dock", null, (_, _) =>
@@ -1002,13 +1004,37 @@ namespace MotionDesk.Widgets
             }
         }
 
-        private void CreateLaunchGroup()
+        private void ManageLaunchGroups()
+        {
+            using var dialog = new Form { Text = "Opsis · Launch groups", ClientSize = new Size(480, 320),
+                StartPosition = FormStartPosition.CenterParent };
+            var list = new ListBox { Dock = DockStyle.Fill };
+            var row = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44 };
+            void RefreshList() { list.Items.Clear(); list.Items.AddRange(_s.LaunchGroups.Keys.OrderBy(x => x).Cast<object>().ToArray()); if (list.Items.Count > 0) list.SelectedIndex = 0; }
+            void Add(string text, Action run) { var button = new Button { Text = text, AutoSize = true }; button.Click += (_, _) => run(); row.Controls.Add(button); }
+            Add("New / Νέα", () => { EditLaunchGroup(null); RefreshList(); });
+            Add("Edit / Επεξεργασία", () => { if (list.SelectedItem is string name) { EditLaunchGroup(name); RefreshList(); } });
+            Add("Delete / Διαγραφή", () =>
+            {
+                if (list.SelectedItem is not string name || MessageBox.Show(dialog, name + "?", "Opsis",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                _s.LaunchGroups.Remove(name); QueueSave(); RefreshList();
+            });
+            dialog.Controls.Add(list); dialog.Controls.Add(row); RefreshList(); dialog.ShowDialog(this);
+        }
+
+        private void EditLaunchGroup(string? existing)
         {
             using var prompt = new Form { Text = "Opsis · Launch group", Width = 450, Height = 410,
                 StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false, MinimizeBox = false };
             var name = new TextBox { Left = 16, Top = 14, Width = 400, PlaceholderText = "Group name / Όνομα ομάδας" };
             var list = new CheckedListBox { Left = 16, Top = 51, Width = 400, Height = 250, CheckOnClick = true };
+            if (existing != null && _s.LaunchGroups.TryGetValue(existing, out var saved))
+            {
+                name.Text = existing;
+                foreach (var path in saved.Distinct(StringComparer.OrdinalIgnoreCase).Take(50)) list.Items.Add(path, true);
+            }
             foreach (var path in _s.Paths)
             {
                 string? executable = ResolveTarget(path);
@@ -1017,11 +1043,27 @@ namespace MotionDesk.Widgets
                     !list.Items.Contains(executable)) list.Items.Add(executable, false);
             }
             var save = new Button { Left = 300, Top = 315, Width = 116, Height = 34, Text = "Save / Αποθήκευση", DialogResult = DialogResult.OK };
-            prompt.Controls.AddRange([name, list, save]); prompt.AcceptButton = save;
+            void Move(int delta)
+            {
+                int from = list.SelectedIndex, to = from + delta;
+                if (from < 0 || to < 0 || to >= list.Items.Count) return;
+                var item = list.Items[from]; bool selected = list.GetItemChecked(from);
+                list.Items.RemoveAt(from); list.Items.Insert(to, item); list.SetItemChecked(to, selected); list.SelectedIndex = to;
+            }
+            var up = new Button { Left = 16, Top = 315, Width = 60, Height = 34, Text = "↑", AccessibleName = "Move up" };
+            var down = new Button { Left = 82, Top = 315, Width = 60, Height = 34, Text = "↓", AccessibleName = "Move down" };
+            up.Click += (_, _) => Move(-1); down.Click += (_, _) => Move(1);
+            prompt.Controls.AddRange([name, list, save, up, down]); prompt.AcceptButton = save;
             if (prompt.ShowDialog(this) != DialogResult.OK || name.Text.Trim().Length is < 1 or > 80) return;
             var chosen = list.CheckedItems.Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
             if (chosen.Count == 0) return;
-            _s.LaunchGroups[name.Text.Trim()] = chosen; QueueSave();
+            string requested = name.Text.Trim();
+            if (requested.Any(char.IsControl) || _s.LaunchGroups.Keys.Any(key => string.Equals(key, requested, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(key, existing, StringComparison.OrdinalIgnoreCase)))
+            { MessageBox.Show(this, "Invalid or duplicate group name.", "Opsis"); return; }
+            if (existing == null && _s.LaunchGroups.Count >= 60) { MessageBox.Show(this, "Maximum 60 groups.", "Opsis"); return; }
+            if (existing != null) _s.LaunchGroups.Remove(existing);
+            _s.LaunchGroups[requested] = chosen; QueueSave();
         }
 
         // ---- προεπισκόπηση / tooltip -----------------------------------------------------------------------------

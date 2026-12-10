@@ -11,12 +11,33 @@ public sealed partial class MainWindow
         var catalog = AddCardSection(panel, StudioText("Widget add-on catalog", "Κατάλογος πρόσθετων widgets"));
         var list = new ListBox { Width = 382, Height = 115, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
         var details = new Label { AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = UiTheme.TextSecondary };
-        void Reload()
+        var filter = new TextBox { Width = 220, MaxLength = 120, PlaceholderText = StudioText("Search widgets", "Αναζήτηση widgets") };
+        var source = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+        source.Items.AddRange(new object[] { StudioText("All", "Όλα"), StudioText("Bundled", "Ενσωματωμένα"), StudioText("Installed", "Εγκατεστημένα") });
+        source.SelectedIndex = 0;
+        WidgetCatalog.Package[] packages = [];
+        void ApplyFilter()
         {
-            list.Items.Clear();
-            list.Items.AddRange(WidgetCatalog.List());
-            if (list.Items.Count > 0) list.SelectedIndex = 0;
+            string? selected = (list.SelectedItem as WidgetCatalog.Package)?.Key;
+            string query = filter.Text.Trim();
+            var matches = packages.Where(pkg => (source.SelectedIndex == 0 || pkg.BuiltIn == (source.SelectedIndex == 1)) &&
+                (query.Length == 0 || pkg.Manifest.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                pkg.Manifest.Id.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+            list.BeginUpdate();
+            try
+            {
+                list.Items.Clear(); list.Items.AddRange(matches);
+                int index = Array.FindIndex(matches, pkg => pkg.Key == selected);
+                if (matches.Length > 0) list.SelectedIndex = Math.Max(0, index);
+                else details.Text = StudioText("No matching widgets.", "Δεν βρέθηκαν widgets.");
+            }
+            finally { list.EndUpdate(); }
         }
+        void Reload() { packages = WidgetCatalog.List(); ApplyFilter(); }
+        var filters = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
+        filters.Controls.AddRange([filter, source]); catalog.Controls.Add(filters);
+        filter.TextChanged += (_, _) => ApplyFilter();
+        source.SelectedIndexChanged += (_, _) => ApplyFilter();
         list.SelectedIndexChanged += (_, _) => details.Text = list.SelectedItem is WidgetCatalog.Package item
             ? $"{item.Manifest.Description}  ·  {item.Manifest.Version}  ·  " + (item.BuiltIn ? StudioText("Bundled", "Ενσωματωμένο") : StudioText("Installed", "Εγκατεστημένο")) : "";
         catalog.Controls.Add(list);

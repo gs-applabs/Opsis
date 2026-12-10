@@ -342,6 +342,19 @@ public sealed partial class MainWindow
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Widget Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }),
+                (StudioText("Duplicate widget", "Αντιγραφή widget"), (_, _) =>
+                {
+                    if (widgetPicker.SelectedItem is not string selected) return;
+                    string? name = PromptForText(StudioText("New widget name", "Νέο όνομα widget"), selected + " copy");
+                    if (string.IsNullOrWhiteSpace(name)) return;
+                    try
+                    {
+                        var layout = OpsisWidgetDesigner.Copy(OpsisWidgetDesigner.Read(selected));
+                        layout.Name = name.Trim();
+                        OpsisWidgetDesigner.Save(layout); RefreshWidgets(); widgetPicker.SelectedItem = layout.Name;
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Widget Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                }),
                 (StudioText("Open widget", "Άνοιγμα widget"), (_, _) =>
                 {
                     if (widgetPicker.SelectedItem is not string selected) return;
