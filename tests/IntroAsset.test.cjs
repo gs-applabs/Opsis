@@ -18,8 +18,11 @@ test('the approved Opsis intro (R5) is shipped unchanged and verified by the bui
   assert.match(read('installer.iss'), /--installer-intro \{language\}"; Flags: waituntilterminated skipifsilent runasoriginaluser/);
 });
 
-test('nothing is drawn over the intro and it stays skippable', () => {
-  assert.doesNotMatch(read('assets/intro/index.html'), /plate|caption/);
+test('the intro shows only the Spectrum artwork and stays skippable', () => {
+  const html = read('assets/intro/index.html');
+  assert.doesNotMatch(html, /<video|plate|caption|poster-clean/);
+  assert.match(html, /<audio id="intro"[^>]+src="intro\.mp4"/);
+  assert.deepEqual(html.match(/<img\b[^>]*>/g), ['<img id="spectrum" src="spectrum-logo.png" alt="OPSIS Spectrum">']);
   assert.doesNotMatch(read('installer.iss'), /caption-plate/);
   const js = read('assets/intro/intro.js');
   assert.match(js, /Escape/);
@@ -31,8 +34,8 @@ test('nothing is drawn over the intro and it stays skippable', () => {
 test('installer poster and Explorer package identity use canonical Spectrum derivatives', () => {
   const {execFileSync}=require('node:child_process');
   execFileSync(process.execPath,['tools/branding/build-spectrum-icons.cjs','--check'],{cwd:root,stdio:'pipe'});
-  assert.match(read('assets/intro/index.html'),/poster="poster-clean\.png"/);
-  assert.match(read('src/UI/InstallerIntro.cs'),/poster-clean\.png/);
+  assert.match(read('assets/intro/index.html'),/src="spectrum-logo\.png"/);
+  assert.match(read('src/UI/InstallerIntro.cs'),/spectrum-logo\.png/);
   assert.match(read('installer/explorer/AppxManifest.xml'),/Assets\\Tile150\.png/);
   assert.match(read('installer.iss'),/SetupIconFile=assets\\Opsis\.ico/);
   assert.match(read('installer.iss'),/WizardStyle=modern dark/);

@@ -19,7 +19,7 @@ internal sealed class InstallerIntro : Form
     internal InstallerIntro(string language)
     {
         _language = Languages.Contains(language) ? language.ToLowerInvariant() : "english";
-        Text = "OPSIS · GS App Labs";
+        Text = "OPSIS";
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
         int width = Math.Min(1280, Math.Min(area.Width - 48, (area.Height - 80) * 16 / 9));
@@ -32,10 +32,11 @@ internal sealed class InstallerIntro : Form
         try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         try
         {
-            using var image = Image.FromFile(Path.Combine(_folder, "poster-clean.png"));
-            _poster = new Bitmap(image);
+            using var image = Image.FromFile(Path.Combine(_folder, "spectrum-logo.png"));
+            int side = Math.Max(1, Math.Min(384, ClientSize.Height * 65 / 100));
+            _poster = new Bitmap(image, new Size(side, side));
             BackgroundImage = _poster;
-            BackgroundImageLayout = ImageLayout.Zoom;
+            BackgroundImageLayout = ImageLayout.Center;
         }
         catch { }
         Controls.Add(_view);
@@ -84,7 +85,7 @@ internal sealed class InstallerIntro : Form
         catch { await StillThenCloseAsync(); } // missing WebView2 must not block setup
     }
 
-    // Without playback the poster stays for 3 s (Esc still skips), then setup continues.
+    // Without playback the Spectrum artwork stays for 3 s (Esc still skips), then setup continues.
     private async Task StillThenCloseAsync()
     {
         if (IsDisposed || Disposing) return;

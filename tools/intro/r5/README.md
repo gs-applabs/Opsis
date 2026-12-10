@@ -8,3 +8,6 @@ SHA-256 `348f4b594f24ad0311474e23f2adbedad037de93ad6742ebf9b079e08512b957`. The 
 The captions are baked into the video in Greek; the player draws nothing over it (skip, mute, reduced motion and the watchdog are unchanged).
 `render.py` and `soundtrack.py` are the authoring history of the earlier version.
 `assets/intro/poster-clean.png` is a frame of this video (reduced motion / loading still).
+
+Since 2026-12-10 the installer intro shows only the Spectrum artwork (`../icons/spectrum-glass-transparent.png`, as in b5f951f5)
+and plays the sound track of `intro.mp4`; the video picture and its captions are not shown.
