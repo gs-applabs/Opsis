@@ -57,7 +57,7 @@ public static partial class OpsisRecoveryHub
         var p = path;
         if (p.Contains("..", StringComparison.Ordinal) || p.StartsWith('/') || p.Contains(':') ||
             p.Split('/').Any(part => part.Length == 0 || part != part.Trim() || part.EndsWith('.'))) return false;
-        if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json") return true;
+        if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json" or "gallery-managed-themes.json" or "zone-presets.json") return true;
         if (p is "native-profiles/explorer-view-before-opsis.json" or
             "native-profiles/taskbar-before-opsis.json") return true;
         if (p.StartsWith("widget-designs/", StringComparison.OrdinalIgnoreCase) &&
@@ -98,6 +98,8 @@ public static partial class OpsisRecoveryHub
         yield return "explorer-named-sessions.json";
         yield return "native-taskbar-autohide.json";
         yield return "screensaver-studio.json";
+        yield return "gallery-managed-themes.json";
+        yield return "zone-presets.json";
         var widgetFolder = Path.Combine(AppPaths.AppDataFolder, "widget-designs");
         if (Directory.Exists(widgetFolder) && (File.GetAttributes(widgetFolder) & FileAttributes.ReparsePoint) == 0)
             foreach (var path in Directory.EnumerateFiles(widgetFolder, "*.json", SearchOption.TopDirectoryOnly).Take(250))

@@ -152,6 +152,132 @@ public static class OpsisThemeBundle
     }
 
     private static readonly object ImportGate = new();
+    public sealed record ManagedVersion(string Id, string Version, string Name, string Sha256, string AppearanceDigest, string SceneDigest);
+    private static string ManagedPath => Path.Combine(AppPaths.AppDataFolder, "gallery-managed-themes.json");
+    private static string Digest<T>(T value) => Hash(JsonSerializer.Serialize(value, Json));
+    private static bool ValidId(string id) => id is { Length: > 0 and <= 80 } &&
+        id.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-');
+    private static bool ValidHash(string hash) => hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
+
+    private static System.Collections.Generic.List<ManagedVersion> ReadManaged()
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(ManagedPath);
+        if (!File.Exists(ManagedPath)) return new();
+        using var stream = new FileStream(ManagedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        const int limit = 128 * 1024;
+        if (stream.Length is <= 0 or > limit) throw new InvalidDataException("Theme receipts exceed quota.");
+        var bytes = new byte[limit + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > limit) throw new InvalidDataException("Theme receipts exceed quota.");
+        using var doc = JsonDocument.Parse(bytes.AsMemory(0, count));
+        foreach (var row in doc.RootElement.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(row);
+        var list = doc.RootElement.Deserialize<System.Collections.Generic.List<ManagedVersion>>() ?? throw new InvalidDataException("Invalid theme receipts.");
+        if (list.Count > 150 || list.Any(x => x == null || !ValidId(x.Id) || !Version.TryParse(x.Version, out _) ||
+            x.Name is not { Length: > 0 and <= 50 } || !ValidHash(x.Sha256) || !ValidHash(x.AppearanceDigest) || !ValidHash(x.SceneDigest)) ||
+            list.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != list.Count ||
+            list.Select(x => x.Id.ToUpperInvariant() + "/" + x.Version).Distinct().Count() != list.Count)
+            throw new InvalidDataException("Invalid or duplicate theme receipt.");
+        return list;
+    }
+
+    private static void SaveManaged(System.Collections.Generic.List<ManagedVersion> list)
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(ManagedPath);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(ManagedPath + ".bak");
+        Directory.CreateDirectory(Path.GetDirectoryName(ManagedPath)!);
+        AtomicFile.WriteAllText(ManagedPath, JsonSerializer.Serialize(list, Json));
+    }
+
+    public static ManagedVersion[] ListManaged()
+    {
+        lock (ImportGate) return ReadManaged().OrderBy(x => x.Id).ThenByDescending(x => Version.Parse(x.Version)).ToArray();
+    }
+
+    // Versions remain independent local presets. Updating never overwrites a user's
+    // earlier version, and rolling back is selecting the earlier saved preset.
+    internal static string InstallManaged(ReviewedTheme reviewed, string id, string version)
+    {
+        if (!ValidId(id) || !Version.TryParse(version, out _) || version.Length > 24)
+            throw new InvalidDataException("Invalid official theme identity.");
+        lock (ImportGate)
+        {
+            var receipts = ReadManaged();
+            if (receipts.Count >= 150) throw new InvalidOperationException("Managed theme limit reached.");
+            var prior = receipts.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && x.Version == version);
+            if (prior != null)
+            {
+                if (prior.Sha256 != reviewed.Sha256) throw new InvalidDataException("Publisher reused a version with different bytes.");
+                VerifyManaged(prior);
+                return prior.Name;
+            }
+            using var stream = new MemoryStream(reviewed.CopyBytes(), writable: false);
+            var (header, appearance, scene) = ReadBundle(stream);
+            if (header.Name != reviewed.Name) throw new InvalidDataException("Theme identity changed.");
+            string suffix = " v" + version;
+            // Preset names allow letters, digits, spaces, hyphens and underscores.
+            suffix = suffix.Replace('.', '-');
+            string stem = header.Name[..Math.Min(header.Name.Length, 50 - suffix.Length)].TrimEnd();
+            string name = stem + suffix;
+            appearance.Name = scene.Name = name;
+            AppearancePresets.Validate(appearance); WeatherSceneComposer.Validate(scene);
+            if (AppearancePresets.List().Contains(name, StringComparer.OrdinalIgnoreCase) ||
+                WeatherSceneComposer.List().Contains(name, StringComparer.OrdinalIgnoreCase))
+                throw new IOException("A local preset or scene already owns the version name.");
+            OpsisRecoveryHub.Snapshot("Before installing managed theme");
+            AppearancePresets.SavePortable(appearance);
+            bool sceneSaved = false;
+            try
+            {
+                WeatherSceneComposer.Save(scene); sceneSaved = true;
+                receipts.Add(new(id, version, name, reviewed.Sha256, Digest(appearance), Digest(scene)));
+                SaveManaged(receipts);
+            }
+            catch
+            {
+                if (sceneSaved) WeatherSceneComposer.Delete(name);
+                AppearancePresets.Delete(name);
+                throw;
+            }
+            return name;
+        }
+    }
+
+    private static (AppearancePresets.Preset Appearance, WeatherSceneComposer.Scene Scene) VerifyManaged(ManagedVersion receipt)
+    {
+        var appearance = AppearancePresets.Read(receipt.Name);
+        var scene = WeatherSceneComposer.Read(receipt.Name);
+        if (Digest(appearance) != receipt.AppearanceDigest || Digest(scene) != receipt.SceneDigest)
+            throw new InvalidOperationException("Local theme has been edited. Preserve it; managed removal refused.");
+        return (appearance, scene);
+    }
+
+    public static void RemoveManaged(ManagedVersion expected)
+    {
+        lock (ImportGate)
+        {
+            var receipts = ReadManaged();
+            var receipt = receipts.SingleOrDefault(x => x == expected) ?? throw new InvalidOperationException("Theme receipt changed; refresh.");
+            var (appearance, scene) = VerifyManaged(receipt);
+            OpsisRecoveryHub.Snapshot("Before removing managed theme");
+            bool appearanceRemoved = false, sceneRemoved = false;
+            try
+            {
+                AppearancePresets.Delete(receipt.Name); appearanceRemoved = true;
+                WeatherSceneComposer.Delete(receipt.Name); sceneRemoved = true;
+                receipts.Remove(receipt); SaveManaged(receipts);
+            }
+            catch (Exception failure)
+            {
+                try
+                {
+                    if (appearanceRemoved) AppearancePresets.SavePortable(appearance);
+                    if (sceneRemoved) WeatherSceneComposer.Save(scene);
+                }
+                catch (Exception rollback) { throw new AggregateException("Theme removal and compensation failed; use Recovery Hub snapshot.", failure, rollback); }
+                throw;
+            }
+        }
+    }
     public static string Import(string file) => ImportReviewed(Review(file));
 
     public static string ImportReviewed(ReviewedTheme reviewed)

@@ -3986,20 +3986,54 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 MessageBox.Show(this, item.Title + " · " + item.Version + Environment.NewLine + item.Description + Environment.NewLine +
                                     StudioText("Download for review?", "Λήψη για έλεγχο;"), "Opsis Gallery",
                                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                            var reviewed = item.Origin == "Official online"
+                            var official = item.Origin == "Official online"
                                 ? await OpsisEcosystemGallery.ReviewOfficialThemeAsync(item, System.Threading.CancellationToken.None)
-                                : OpsisEcosystemGallery.ReviewThemeContribution(item);
+                                : null;
+                            var reviewed = official?.Theme ?? OpsisEcosystemGallery.ReviewThemeContribution(item);
                             if (IsDisposed || ecosystemList.IsDisposed) return;
                             if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n\n" +
                                 StudioText("Install this reviewed data-only theme without applying Windows changes? The digest verifies bytes, not publisher identity.",
                                     "Εγκατάσταση του ελεγμένου θέματος χωρίς αλλαγές Windows; Το αποτύπωμα ελέγχει τα δεδομένα, όχι την ταυτότητα εκδότη."),
                                 "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                            var name = OpsisThemeBundle.ImportReviewed(reviewed);
+                            var name = official == null ? OpsisThemeBundle.ImportReviewed(reviewed) :
+                                OpsisThemeBundle.InstallManaged(reviewed, official.Item.Id, official.Item.Version);
                             MessageBox.Show(this, StudioText("Theme added to available profiles: ",
                                 "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
                                 "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (StudioText("Manage installed theme versions", "Διαχείριση εκδόσεων θεμάτων"), (_, _) =>
+                    {
+                        try
+                        {
+                            using var dialog = new Form { Text = StudioText("Installed official themes", "Εγκατεστημένα επίσημα θέματα"),
+                                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 340) };
+                            var rows = new ListBox { Dock = DockStyle.Fill };
+                            var hint = new Label { Dock = DockStyle.Top, Height = 54, Text = StudioText(
+                                "Updates install a separate version. To roll back, select the earlier saved appearance preset or weather scene. Removal never changes active Windows settings.",
+                                "Η ενημέρωση εγκαθιστά ξεχωριστή έκδοση. Για επαναφορά επίλεξε προηγούμενο προφίλ εμφάνισης ή σκηνή. Η διαγραφή δεν αλλάζει τις ενεργές ρυθμίσεις.") };
+                            OpsisThemeBundle.ManagedVersion[] versions = [];
+                            void Reload()
+                            {
+                                versions = OpsisThemeBundle.ListManaged();
+                                rows.Items.Clear();
+                                rows.Items.AddRange(versions.Select(x => (object)(x.Name + " · " + x.Id + " · " + x.Version)).ToArray());
+                                if (rows.Items.Count > 0) rows.SelectedIndex = 0;
+                            }
+                            var remove = new Button { Dock = DockStyle.Bottom, Height = 40, Text = StudioText("Remove selected unmodified version", "Κατάργηση επιλεγμένης αμετάβλητης έκδοσης") };
+                            remove.Click += (_, _) =>
+                            {
+                                if (rows.SelectedIndex < 0) return;
+                                var selected = versions[rows.SelectedIndex];
+                                if (MessageBox.Show(dialog, selected.Name + "?", "Opsis", MessageBoxButtons.YesNo,
+                                    MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                                try { OpsisThemeBundle.RemoveManaged(selected); Reload(); }
+                                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
+                            };
+                            dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove); Reload(); dialog.ShowDialog(this);
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Άνοιγμα widget plugin" : "Open contributed widget", (_, _) =>
                     {

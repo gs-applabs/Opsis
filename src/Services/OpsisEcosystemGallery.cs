@@ -270,7 +270,8 @@ public static class OpsisEcosystemGallery
         catch (Exception ex) { RotatingLogger.Write("Official theme cache: " + ex.GetType().Name); return Array.Empty<Item>(); }
     }
 
-    public static async System.Threading.Tasks.Task<OpsisThemeBundle.ReviewedTheme> ReviewOfficialThemeAsync(Item item, System.Threading.CancellationToken token)
+    public sealed record ReviewedOfficialTheme(Item Item, OpsisThemeBundle.ReviewedTheme Theme);
+    public static async System.Threading.Tasks.Task<ReviewedOfficialTheme> ReviewOfficialThemeAsync(Item item, System.Threading.CancellationToken token)
     {
         if (item.Origin != "Official online" || !OfficialThemeItems().Contains(item))
             throw new InvalidDataException("Select a current compatible official theme.");
@@ -287,7 +288,7 @@ public static class OpsisEcosystemGallery
             throw new InvalidDataException("Official theme integrity check failed.");
         deadline.Token.ThrowIfCancellationRequested();
         // Keep the immutable reviewed bytes in memory until explicit installation.
-        return OpsisThemeBundle.ReviewBytes(bytes);
+        return new ReviewedOfficialTheme(item, OpsisThemeBundle.ReviewBytes(bytes));
     }
 
     private static readonly object PackGate = new();
