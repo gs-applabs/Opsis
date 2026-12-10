@@ -179,7 +179,10 @@ public static class OpsisEcosystemGallery
     /// Install an explicitly chosen declarative theme with SHA-256 integrity checks;
     /// hashes are NOT a digital publisher signature. Does not auto-apply settings.
     /// </summary>
-    public static string InstallThemeContribution(Item item)
+    public static string InstallThemeContribution(Item item) =>
+        OpsisThemeBundle.ImportReviewed(ReviewThemeContribution(item));
+
+    public static OpsisThemeBundle.ReviewedTheme ReviewThemeContribution(Item item)
     {
         if (!string.Equals(item.Type, "theme", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(Path.GetExtension(item.AssetPath), ".opsis-theme", StringComparison.OrdinalIgnoreCase))
@@ -187,7 +190,7 @@ public static class OpsisEcosystemGallery
         var selected = Discover().FirstOrDefault(x => x == item);
         if (selected == null || new FileInfo(selected.AssetPath).Length > 1024 * 1024)
             throw new InvalidDataException("Theme contribution missing or too large.");
-        return OpsisThemeBundle.Import(selected.AssetPath);
+        return OpsisThemeBundle.Review(selected.AssetPath);
     }
 
     private static readonly object PackGate = new();

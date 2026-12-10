@@ -3050,7 +3050,15 @@ try
     Check(PluginCapabilityManifest.ValidDigest(new string('A',64)) &&
         !PluginCapabilityManifest.ValidDigest(new string('G',64)) &&
         !PluginCapabilityManifest.ValidDigest("123"), "SDK optional dependency digest has exact hexadecimal format");
-    var imported = OpsisThemeBundle.Import(themeFile);
+    var galleryTheme = OpsisEcosystemGallery.Discover().Single(x => x.PluginId == "fixture.themes" && x.Id == "theme1");
+    var reviewedTheme = OpsisEcosystemGallery.ReviewThemeContribution(galleryTheme);
+    Check(reviewedTheme.Name == "Portable Theme" && PluginCapabilityManifest.ValidDigest(reviewedTheme.Sha256) &&
+        !AppearancePresets.List().Contains("Portable Theme"), "Gallery review validates immutable theme bytes without applying settings");
+    var sourceThemeBytes = File.ReadAllBytes(themeFile);
+    var reviewedFromBytes = OpsisThemeBundle.ReviewBytes(sourceThemeBytes);
+    sourceThemeBytes[0] ^= 0xFF;
+    Check(reviewedFromBytes.Sha256 == reviewedTheme.Sha256, "Theme review snapshot is independent of caller buffer");
+    var imported = OpsisThemeBundle.ImportReviewed(reviewedTheme);
     Check(imported == "Portable Theme", "theme imported with matching name");
     Check(AppearancePresets.List().Contains("Portable Theme"), "appearance contribution installed");
     Check(WeatherSceneComposer.List().Contains("Portable Theme"), "weather scene contribution installed");

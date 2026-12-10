@@ -3946,13 +3946,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     {
                         if (ecosystemList.SelectedItems.Count != 1 ||
                             ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
-                        if (MessageBox.Show(this,
-                            StudioText("Install the selected data-only theme without applying any Windows changes?",
-                                "Να εγκατασταθεί το επιλεγμένο θέμα μόνο ως δεδομένα χωρίς αλλαγές Windows;"),
-                            "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                         try
                         {
-                            var name = OpsisEcosystemGallery.InstallThemeContribution(item);
+                            var reviewed = OpsisEcosystemGallery.ReviewThemeContribution(item);
+                            if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n\n" +
+                                StudioText("Install this reviewed data-only theme without applying Windows changes? The digest verifies bytes, not publisher identity.",
+                                    "Εγκατάσταση του ελεγμένου θέματος χωρίς αλλαγές Windows; Το αποτύπωμα ελέγχει τα δεδομένα, όχι την ταυτότητα εκδότη."),
+                                "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                            var name = OpsisThemeBundle.ImportReviewed(reviewed);
                             MessageBox.Show(this, StudioText("Theme added to available profiles: ",
                                 "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
                                 "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -4782,9 +4783,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 }
                                 else if (asset.Type.Equals("theme", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    if (MessageBox.Show(this, StudioText("Import this theme?", "Εισαγωγή αυτού του θέματος;"),
-                                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                                        OpsisEcosystemGallery.InstallThemeContribution(asset);
+                                    var reviewed = OpsisEcosystemGallery.ReviewThemeContribution(asset);
+                                    if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n" +
+                                        StudioText("Import this reviewed theme?", "Εισαγωγή του ελεγμένου θέματος;"),
+                                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                                        OpsisThemeBundle.ImportReviewed(reviewed);
                                 }
                                 else if (asset.Type is "icon-pack" or "cursor-pack")
                                     ApplyShellPackWithConfirmation(OpsisEcosystemGallery.ResolveShellPack(asset), asset.Type == "cursor-pack");

@@ -116,13 +116,54 @@ public static class OpsisThemeBundle
         return (header, appearance, scene);
     }
 
-    private static readonly object ImportGate = new();
-    public static string Import(string file)
+    // Review and install the same bounded data, never reread a mutable file
+    // after consent. This is an integrity digest, not a publisher signature.
+    public sealed class ReviewedTheme
+    {
+        private readonly byte[] _data;
+        internal ReviewedTheme(byte[] data, string name)
+        {
+            _data = data.ToArray(); Name = name;
+            Sha256 = Convert.ToHexString(SHA256.HashData(_data));
+        }
+        public string Name { get; }
+        public string Sha256 { get; }
+        internal byte[] CopyBytes() => _data.ToArray();
+    }
+
+    internal static ReviewedTheme ReviewBytes(byte[] data)
+    {
+        if (data.Length is <= 0 or > 1024 * 1024) throw new InvalidDataException("Theme package too large.");
+        var snapshot = data.ToArray();
+        return new ReviewedTheme(snapshot, ValidateBundle(snapshot));
+    }
+
+    public static ReviewedTheme Review(string file)
     {
         ValidatePackagePath(file);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(file);
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(file);
         if (stream.Length is <= 0 or > 1024 * 1024) throw new InvalidDataException("Theme package too large.");
+        var bytes = new byte[1024 * 1024 + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > 1024 * 1024) throw new InvalidDataException("Theme package too large.");
+        return ReviewBytes(bytes.AsSpan(0, count).ToArray());
+    }
+
+    private static readonly object ImportGate = new();
+    public static string Import(string file) => ImportReviewed(Review(file));
+
+    public static string ImportReviewed(ReviewedTheme reviewed)
+    {
+        ArgumentNullException.ThrowIfNull(reviewed);
+        var data = reviewed.CopyBytes();
+        if (!Convert.ToHexString(SHA256.HashData(data)).Equals(reviewed.Sha256, StringComparison.Ordinal))
+            throw new InvalidDataException("Reviewed theme integrity changed.");
+        using var stream = new MemoryStream(data, writable: false);
         var (header, appearance, scene) = ReadBundle(stream);
+        if (!string.Equals(header.Name, reviewed.Name, StringComparison.Ordinal))
+            throw new InvalidDataException("Reviewed theme identity changed.");
         lock (ImportGate)
         {
         // Neither target may be overwritten. No OS setting changes during import.
