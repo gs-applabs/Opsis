@@ -2998,11 +2998,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         if (presetPicker.SelectedItem is not string selected) return;
                         try
                         {
-                            var preview = AppearancePresets.Preview(selected);
+                            var reviewed = AppearancePresets.Read(selected);
+                            var preview = AppearancePresets.Preview(reviewed);
                             if (MessageBox.Show(this, preview + Environment.NewLine + Environment.NewLine +
                                 (LocalizationManager.CurrentLanguage == "el" ? "Να εφαρμοστεί το προφίλ;" : "Apply this preset?"),
                                 "Opsis — P2", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                            AppearancePresets.Apply(selected);
+                            if (AppearancePresets.Preview(reviewed) != preview)
+                                throw new InvalidOperationException("Live preferences changed during review. Preview again.");
+                            AppearancePresets.ApplyReviewed(reviewed);
                             _statusLabel.Text = "Opsis — appearance preset applied.";
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -3036,7 +3039,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         if (dialog.ShowDialog(this) != DialogResult.OK) return;
                         try
                         {
-                            var importedName = AppearancePresets.ImportPortable(dialog.FileName);
+                            var reviewed = AppearancePresets.ReadPortable(dialog.FileName);
+                            if (MessageBox.Show(this, AppearancePresets.Preview(reviewed) + Environment.NewLine +
+                                StudioText("Save this reviewed preset without applying it?", "Αποθήκευση του ελεγμένου προφίλ χωρίς εφαρμογή;"),
+                                "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                            AppearancePresets.SavePortable(reviewed);
+                            var importedName = reviewed.Name;
                             ReloadPresets();
                             presetPicker.SelectedItem = importedName;
                             MessageBox.Show(this,
@@ -3046,6 +3054,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P2", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }),
+                    (StudioText("Duplicate preset", "Αντιγραφή προφίλ"), (_, _) =>
+                    {
+                        if (presetPicker.SelectedItem is not string source) return;
+                        try
+                        {
+                            var copy = PromptForText(StudioText("New preset name", "Νέο όνομα προφίλ"), source + " copy");
+                            if (string.IsNullOrWhiteSpace(copy)) return;
+                            var saved = AppearancePresets.Duplicate(source, copy);
+                            ReloadPresets(); presetPicker.SelectedItem = saved;
+                        }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Διαγραφή προφίλ" : "Delete preset", (_, _) =>
                     {

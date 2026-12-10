@@ -127,15 +127,37 @@ public static class AppearancePresets
     }
 
     /// <summary>Import untrusted data only after schema/size/value validation. Never apply it automatically.</summary>
+    public static Preset ReadPortable(string source)
+    {
+        if (!Path.IsPathFullyQualified(source) || source.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(source), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Choose a local appearance preset JSON file.", nameof(source));
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
+        using var stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
+        var bytes = new byte[32 * 1024 + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count is <= 0 or > 32 * 1024) throw new InvalidDataException("Appearance preset exceeds quota or is empty.");
+        using var document = JsonDocument.Parse(bytes.AsMemory(0, count));
+        PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+        if (document.RootElement.TryGetProperty("OpsisTaskbar", out var taskbar) && taskbar.ValueKind != JsonValueKind.Null)
+            PluginCapabilityManifest.RequireUniqueFields(taskbar);
+        var preset = document.RootElement.Deserialize<Preset>() ?? throw new InvalidDataException("Invalid appearance preset JSON.");
+        Validate(preset);
+        return preset;
+    }
+
     public static string ImportPortable(string source)
     {
-        if (!string.Equals(Path.GetExtension(source), ".json", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Appearance imports must use .json.", nameof(source));
-        if (new FileInfo(source).Length > 32 * 1024)
-            throw new InvalidDataException("Appearance preset exceeds 32 KB.");
-        var preset = JsonSerializer.Deserialize<Preset>(AtomicFile.ReadAllText(source))
-            ?? throw new InvalidDataException("Invalid appearance preset JSON.");
-        Validate(preset);
+        var preset = ReadPortable(source);
+        SavePortable(preset);
+        return preset.Name;
+    }
+
+    public static string Duplicate(string source, string destination)
+    {
+        var preset = Read(source);
+        preset.Name = SafeName(destination);
         SavePortable(preset);
         return preset.Name;
     }
@@ -152,9 +174,11 @@ public static class AppearancePresets
 
     public static void Delete(string name) => File.Delete(FilePath(name));
 
-    public static string Preview(string name)
+    public static string Preview(string name) => Preview(Read(name));
+
+    internal static string Preview(Preset p)
     {
-        var p = Read(name);
+        Validate(p);
         var s = AppSettings.Load();
         var lines = new List<string> { "Appearance preset: " + p.Name };
         void Show(string label, int before, int after) => lines.Add(label + ": " + before + " → " + after + (before == after ? " (unchanged)" : ""));
@@ -189,10 +213,11 @@ public static class AppearancePresets
         return string.Join(Environment.NewLine, lines);
     }
 
-    public static void Apply(string name)
+    public static void Apply(string name) => ApplyReviewed(Read(name));
+
+    internal static void ApplyReviewed(Preset target)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) throw new InvalidOperationException("Windows compatibility review required.");
-        var target = Read(name);
         var before = Capture("Rollback");
         // Validate the entire preset before touching any Windows or Opsis settings.
         Validate(target);

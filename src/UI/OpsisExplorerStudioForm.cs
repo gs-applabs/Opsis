@@ -549,13 +549,29 @@ public sealed class OpsisExplorerStudioForm : Form
                 ClientSize=new Size(650,350), MinimizeBox=false, MaximizeBox=false };
             var list=new ListBox { Dock=DockStyle.Fill, HorizontalScrollbar=true };
             list.Items.AddRange(paths.Cast<object>().ToArray());
-            var save=new Button { Text="Replace saved folder session / Αποθήκευση", Dock=DockStyle.Bottom, Height=36, DialogResult=DialogResult.OK };
+            var name=new ComboBox { Dock=DockStyle.Top, DropDownStyle=ComboBoxStyle.DropDown, MaxLength=60,
+                AccessibleName="Named session / Ονομασία συνεδρίας" };
+            name.Items.AddRange(ExplorerSessionStore.ListNamed().Cast<object>().ToArray());
+            var nameHint=new Label { Dock=DockStyle.Top, Height=32, Text="Leave blank for default session / Κενό όνομα για την προεπιλεγμένη συνεδρία" };
+            var save=new Button { Text="Save ordered folders / Αποθήκευση", Dock=DockStyle.Bottom, Height=36, DialogResult=DialogResult.OK };
             var cancel=new Button { Text="Cancel / Ακύρωση", Dock=DockStyle.Bottom, Height=32, DialogResult=DialogResult.Cancel };
-            review.Controls.Add(list); review.Controls.Add(save); review.Controls.Add(cancel);
+            review.Controls.Add(list); review.Controls.Add(name); review.Controls.Add(nameHint);
+            review.Controls.Add(save); review.Controls.Add(cancel);
             review.CancelButton=cancel;
             if(review.ShowDialog(dialog)!=DialogResult.OK)return;
-            ExplorerSessionStore.Save(paths);
-            status.Text="Saved verified folder order / Αποθηκεύτηκαν "+paths.Length+" φάκελοι. Restore uses folder requests, not exact tabs.";
+            string requested=name.Text.Trim();
+            if(requested.Length==0)
+            {
+                if(!Confirm("Replace the default folder session? / Αντικατάσταση προεπιλεγμένης συνεδρίας;"))return;
+                ExplorerSessionStore.Save(paths);
+            }
+            else
+            {
+                bool exists=ExplorerSessionStore.ListNamed().Contains(requested,StringComparer.OrdinalIgnoreCase);
+                if(exists && !Confirm("Replace named session / Αντικατάσταση: "+requested+"?"))return;
+                ExplorerSessionStore.SaveNamed(requested,paths,exists);
+            }
+            status.Text="Saved verified folder order / Αποθηκεύτηκαν "+paths.Length+" φάκελοι: "+(requested.Length==0?"Default":requested);
         });
         bool Confirm(string text) => MessageBox.Show(dialog,text,"OPSIS — Explorer",
             MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
@@ -598,10 +614,33 @@ public sealed class OpsisExplorerStudioForm : Form
         restoreTabs.Click += async (_,_)=>await Run(async()=>
         {
             var before=observed!;
-            var paths=ExplorerSessionStore.Read();
-            if(paths.Length==0)throw new InvalidOperationException("No saved folder session / Δεν υπάρχει αποθηκευμένη συνεδρία.");
-            if(!Confirm("Append "+paths.Length+" saved folders as new tabs of this window? / Προσθήκη των αποθηκευμένων φακέλων ως νέες καρτέλες;\n"+string.Join("\n",paths.Take(ExplorerNativeTabs.MaximumLifecycleTabs))))return;
-            await Lifecycle(token=>ExplorerNativeTabs.RestoreTabs(before,paths,token));
+            using var picker=new Form { Text="Choose folder session / Επιλογή συνεδρίας", StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new Size(650,350), BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
+            var names=ExplorerSessionStore.ListNamed();
+            var select=new ComboBox { Dock=DockStyle.Top, DropDownStyle=ComboBoxStyle.DropDownList };
+            select.Items.Add("Default / Προεπιλεγμένη"); select.Items.AddRange(names.Cast<object>().ToArray());
+            var folders=new CheckedListBox { Dock=DockStyle.Fill, CheckOnClick=true, HorizontalScrollbar=true };
+            var append=new Button { Dock=DockStyle.Bottom, Height=40, Text="Append checked folders / Προσθήκη επιλεγμένων", DialogResult=DialogResult.OK };
+            void LoadFolders()
+            {
+                folders.Items.Clear();
+                try
+                {
+                    var paths=select.SelectedIndex<=0?ExplorerSessionStore.Read():ExplorerSessionStore.ReadNamed(names[select.SelectedIndex-1]);
+                    foreach(var path in paths)folders.Items.Add(path,true);
+                    append.Enabled=paths.Length>0;
+                }
+                catch(Exception error){append.Enabled=false;MessageBox.Show(picker,error.Message,"Opsis");}
+            }
+            select.SelectedIndexChanged+=(_,_)=>LoadFolders();
+            picker.Controls.Add(folders);picker.Controls.Add(select);picker.Controls.Add(append);
+            select.SelectedIndex=0;
+            if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
+            var checkedPaths=folders.CheckedItems.Cast<string>().ToArray();
+            if(checkedPaths.Length is <1 or >ExplorerNativeTabs.MaximumLifecycleTabs)
+                throw new InvalidOperationException("Select 1–"+ExplorerNativeTabs.MaximumLifecycleTabs+" folders.");
+            if(!Confirm("Append "+checkedPaths.Length+" saved folders as new tabs of this window? / Προσθήκη ως νέες καρτέλες;\n"+string.Join("\n",checkedPaths)))return;
+            await Lifecycle(token=>ExplorerNativeTabs.RestoreTabs(before,checkedPaths,token));
         });
         cancelTabs.Click += (_,_)=>lifecycle?.Cancel();
         dialog.FormClosing += (_,e)=>{ if(busy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
