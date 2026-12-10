@@ -9,3 +9,5 @@ From a non-elevated command prompt in the installed application directory:
 3. `Opsis.exe --legacy-registry-rollback <backup-id> <sha256>` explicitly restores only those exact aliases, provided the same user and canonical command still match. Refuses overwritten values; retry-safe. Pending files are not replayed.
 
 This mechanism never executes registry commands. The backup digest is an integrity/approval binding, not a signature. Registry writes cannot be made atomic with external programs; use with other startup editors closed. Existing compare/write/readback and reverse-on-failure remain the single owner. Disposable HKCU smoke tests exercise preview, external change, scoped deletion, rollback and canonical absence. Physical/manual UI acceptance and broader verified ownership policies remain open. No release promotion.
+
+The existing Recovery & safety page now offers preview/confirmation and rollback dialogs using the same RecoveryHub API. The rollback dialog requires the recorded ID and digest, not a user-selected arbitrary file. No automatic cleanup. Greek/English UI uses existing StudioText; all-language visual acceptance remains pending.

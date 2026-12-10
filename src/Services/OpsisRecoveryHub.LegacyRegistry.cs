@@ -99,21 +99,31 @@ public static partial class OpsisRecoveryHub
             throw new InvalidDataException("Legacy registry preview/backup digest mismatch.");
     }
 
-    public static void PreviewLegacyRegistryCleanup()
+    public sealed record LegacyRegistryPreview(string[] Names, string? ApprovalDigest);
+
+    public static LegacyRegistryPreview InspectLegacyRegistryCleanup()
     {
         lock (Sync)
         {
             var exe = LegacyCleanupIdentity();
             using var hive = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
             var plan = PlanLegacyRegistryCleanup(hive, CurrentUserSid(), LegacyRunKey, exe);
-            if (plan.Values.Length == 1) { Console.WriteLine("No provably redundant startup aliases. No changes."); return; }
-            foreach (var v in plan.Values.Skip(1)) Console.WriteLine("Redundant HKCU Run value: " + v.Address.Name);
-            Console.WriteLine("Preview only. Canonical Opsis startup remains unchanged.");
-            Console.WriteLine("Approval SHA256: " + LegacyRegistryDigest(JsonSerializer.SerializeToUtf8Bytes(plan)));
+            if (plan.Values.Length == 1) return new([], null);
+            return new(plan.Values.Skip(1).Select(v => v.Address.Name).ToArray(),
+                LegacyRegistryDigest(JsonSerializer.SerializeToUtf8Bytes(plan)));
         }
     }
 
-    public static void CommitLegacyRegistryCleanup(string approvalDigest)
+    public static void PreviewLegacyRegistryCleanup()
+    {
+        var preview = InspectLegacyRegistryCleanup();
+        if (preview.ApprovalDigest == null) { Console.WriteLine("No provably redundant startup aliases. No changes."); return; }
+        foreach (var name in preview.Names) Console.WriteLine("Redundant HKCU Run value: " + name);
+        Console.WriteLine("Preview only. Canonical Opsis startup remains unchanged.");
+        Console.WriteLine("Approval SHA256: " + preview.ApprovalDigest);
+    }
+
+    public static void CommitLegacyRegistryCleanup(string approvalDigest, Action<string, string>? backupReady = null)
     {
         lock (Sync)
         {
@@ -141,6 +151,7 @@ public static partial class OpsisRecoveryHub
             Console.WriteLine("Recovery backup ID: " + id);
             Console.WriteLine("Recovery SHA256: " + LegacyRegistryDigest(bytes));
             Console.Out.Flush();
+            backupReady?.Invoke(id, LegacyRegistryDigest(bytes));
             ApplyLegacyRegistryCleanup(hive, sid, LegacyRunKey, exe, plan);
             Console.WriteLine("Redundant startup aliases removed. Canonical startup preserved.");
         }

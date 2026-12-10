@@ -62,6 +62,14 @@ public sealed partial class MainWindow
 
         if (section == "recovery")
         {
+            var legacyRegistry = AddCardSection(panel, StudioText("Legacy Registry Cleanup", "Καθαρισμός παλαιών καταχωρίσεων Registry"));
+            AddText(legacyRegistry, StudioText(
+                "Find redundant Opsis startup aliases only. Preview and approve before removal; a verified rollback copy is saved first. No Windows or other application settings are changed.",
+                "Εντοπισμός αποκλειστικά διπλών καταχωρίσεων εκκίνησης Opsis. Προεπισκόπηση και έγκριση πριν τη διαγραφή, με αποθήκευση αντιγράφου επαναφοράς. Δεν αλλάζουν ρυθμίσεις Windows ή άλλων εφαρμογών."));
+            AddButtonGrid(legacyRegistry,
+                (StudioText("Preview legacy cleanup", "Προεπισκόπηση καθαρισμού"), (_, _) => ShowLegacyRegistryCleanup()),
+                (StudioText("Rollback registry cleanup", "Επαναφορά καταχωρίσεων"), (_, _) => ShowLegacyRegistryRollback()));
+
             var guard = AddCardSection(panel, StudioText("Windows Compatibility Guard", "Έλεγχος συμβατότητας Windows"));
             AddText(guard, StudioText(
                 "Opsis remembers the approved Windows build and pauses risky shell activation after a feature update. Wallpapers and independent widgets remain usable. Windows-protected files are never overwritten.",
