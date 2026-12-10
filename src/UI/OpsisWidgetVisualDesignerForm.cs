@@ -20,6 +20,9 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
     private readonly NumericUpDown _y = new() { Minimum = 0, Maximum = 100, Width = 65 };
     private readonly NumericUpDown _fontSize = new() { Minimum = 12, Maximum = 80, Width = 65 };
     private readonly NumericUpDown _opacity = new() { Minimum = 60, Maximum = 100, Width = 65 };
+    private readonly NumericUpDown _widgetWidth = new() { Minimum = 190, Maximum = 1200, Width = 75 };
+    private readonly NumericUpDown _widgetHeight = new() { Minimum = 80, Maximum = 700, Width = 75 };
+    private readonly CheckBox _alwaysOnTop = new() { Text = "Always on top / Πάνω από παράθυρα", AutoSize = true };
     private readonly CheckBox _border = new() { Text = "Widget border / Περίγραμμα", AutoSize = true };
     private readonly TextBox _text = new() { Width = 175 };
     private readonly ComboBox _binding = new() { Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -99,7 +102,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
 
         var row = new FlowLayoutPanel
         {
-            Location = new Point(18, 365), Width = 745, Height = 90, AutoScroll = true,
+            Location = new Point(18, 365), Width = 745, Height = 128, AutoScroll = true,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             WrapContents = true, FlowDirection = FlowDirection.LeftToRight
         };
@@ -110,6 +113,9 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         _y.Value = layout.ContentYPercent;
         _fontSize.Value = layout.FontSize;
         _opacity.Value = layout.OpacityPercent;
+        _widgetWidth.Value = layout.Width;
+        _widgetHeight.Value = layout.Height;
+        _alwaysOnTop.Checked = layout.AlwaysOnTop;
         _border.Checked = layout.ShowWidgetBorder;
         _color.Text = layout.AccentHex;
         _text.Text = layout.Text;
@@ -117,20 +123,22 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         {
             Caption("Binding"), _binding, Caption("X %"), _x, Caption("Y %"), _y,
             Caption("Font"), _fontSize, Caption("Opacity"), _opacity,
-            _border, Caption("Accent"), _color, _text, Caption("Format"), _format
+            _border, Caption("Accent"), _color, _text, Caption("Format"), _format,
+            Caption("Width"), _widgetWidth, Caption("Height"), _widgetHeight, _alwaysOnTop
         })
             row.Controls.Add(control);
         if (_layout.Shapes != null || _layout.WebpBase64 != null)
         {
             foreach (Control control in row.Controls) control.Enabled = false;
             _opacity.Enabled = true;
+            _alwaysOnTop.Enabled = true;
             row.Controls.Add(Caption("Imported visual — preview and opacity only / Εισαγόμενο γραφικό — προβολή και διαφάνεια"));
         }
         Controls.Add(row);
 
         var actions = new FlowLayoutPanel
         {
-            Location = new Point(18, 460), Width = 745, Height = 42,
+            Location = new Point(18, 498), Width = 745, Height = 68, AutoScroll = true, WrapContents = true,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
         var save = new Button { Text = "Save / Αποθήκευση", Width = 155, Height = 34 };
@@ -139,6 +147,29 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         actions.Controls.Add(save);
         actions.Controls.Add(saveAs);
         actions.Controls.Add(preview);
+        var center = new Button { Text = "Center / Κέντρο", AutoSize = true, Height = 34,
+            Enabled = _layout.Shapes == null && _layout.WebpBase64 == null };
+        center.Click += (_, _) => { _x.Value = 50; _y.Value = 50; };
+        actions.Controls.Add(center);
+        var revert = new Button { Text = "Revert / Επαναφορά", AutoSize = true, Height = 34 };
+        revert.Click += (_, _) =>
+        {
+            if (MessageBox.Show(this, "Discard unsaved edits?", Text, MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try
+            {
+                var saved = OpsisWidgetDesigner.Read(_originalName);
+                if (saved.Rows != null) throw new InvalidOperationException("The saved layout changed type. Reopen the designer.");
+                _binding.SelectedItem = saved.Binding; RefreshFormats(saved.DisplayFormat);
+                _x.Value = saved.ContentXPercent; _y.Value = saved.ContentYPercent; _fontSize.Value = saved.FontSize;
+                _opacity.Value = saved.OpacityPercent; _border.Checked = saved.ShowWidgetBorder;
+                _widgetWidth.Value = saved.Width; _widgetHeight.Value = saved.Height; _alwaysOnTop.Checked = saved.AlwaysOnTop;
+                _color.Text = saved.AccentHex; _text.Text = saved.Text;
+                RefreshPreview();
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
+        };
+        actions.Controls.Add(revert);
         Controls.Add(actions);
 
         save.Click += (_, _) => Save(false);
@@ -148,7 +179,8 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             try
             {
                 Collect();
-                new OpsisCustomWidgetWindow(_layout).Show(this);
+                using var widget = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(_layout));
+                widget.ShowDialog(this);
             }
             catch (Exception ex)
             {
@@ -220,7 +252,18 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         Button("↑", () => Move(-1)); Button("↓", () => Move(1));
         Button("Save / Αποθήκευση", () => Save(false));
         Button("Save as / Αντίγραφο", () => Save(true));
-        Button("Preview / Προβολή", () => { Collect(); using var f = new OpsisCustomWidgetWindow(_layout); f.ShowDialog(this); });
+        Button("Preview / Προβολή", () => { Collect(); using var f = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(_layout)); f.ShowDialog(this); });
+        Button("Revert / Επαναφορά", () =>
+        {
+            if (MessageBox.Show(this, "Discard unsaved edits?", Text, MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var saved = OpsisWidgetDesigner.Read(_originalName);
+            if (saved.Rows == null) throw new InvalidOperationException("The saved layout changed type. Reopen the designer.");
+            grid.CancelEdit(); grid.Rows.Clear();
+            foreach (var row in saved.Rows) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize,
+                row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart);
+            _compositeWidth.Value = saved.Width; _compositeHeight.Value = saved.Height; _opacity.Value = saved.OpacityPercent;
+        });
         Controls.Add(grid); Controls.Add(tools);
     }
 
@@ -291,6 +334,9 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             _layout.OpacityPercent = (int)_opacity.Value;
             OpsisWidgetDesigner.Validate(_layout); return;
         }
+        _layout.Width = (int)_widgetWidth.Value;
+        _layout.Height = (int)_widgetHeight.Value;
+        _layout.AlwaysOnTop = _alwaysOnTop.Checked;
         _layout.ContentXPercent = (int)_x.Value;
         _layout.ContentYPercent = (int)_y.Value;
         _layout.FontSize = (int)_fontSize.Value;

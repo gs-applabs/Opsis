@@ -284,6 +284,55 @@ internal sealed class DesktopMusicController : IDisposable
         SaveSettings();
     }
 
+    internal PortableMusicStyle CaptureStyle() => new(1, settings.Preset, settings.X, settings.Y,
+        settings.WidthPercent, settings.HeightPercent, (string[])settings.Palette.Clone());
+
+    private static void RequireStylePath(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a local style JSON file.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+    }
+
+    internal static PortableMusicStyle ReadStyle(string path)
+    {
+        RequireStylePath(path);
+        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        RequireStylePath(path);
+        var bytes = new byte[16385];
+        int count = input.ReadAtLeast(bytes, bytes.Length, false);
+        if (count is <= 0 or > 16384) throw new InvalidDataException("Visualizer style exceeds quota.");
+        using var doc = JsonDocument.Parse(bytes.AsMemory(0, count));
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        if (doc.RootElement.EnumerateObject().Any(x => x.Name is not ("Schema" or "Preset" or "X" or "Y" or "WidthPercent" or "HeightPercent" or "Palette")))
+            throw new InvalidDataException("Unsupported visualizer style field.");
+        var style = doc.RootElement.Deserialize<PortableMusicStyle>() ?? throw new InvalidDataException("Invalid style.");
+        style.Validate(); return style;
+    }
+
+    internal void ExportStyle(string path)
+    {
+        RequireStylePath(path);
+        var style = CaptureStyle(); style.Validate();
+        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(output, style, new JsonSerializerOptions { WriteIndented = true });
+        output.Flush(true);
+    }
+
+    internal void ApplyStyle(PortableMusicStyle style)
+    {
+        style.Validate();
+        var next = (settings with { Preset = style.Preset, X = style.X, Y = style.Y,
+            WidthPercent = style.WidthPercent, HeightPercent = style.HeightPercent }).WithPalette(style.Palette);
+        // Persist before publishing. The same renderer and input selection stay active.
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(SettingsPath);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(SettingsPath + ".bak");
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        AtomicFile.WriteAllText(SettingsPath, JsonSerializer.Serialize(next));
+        settings = next;
+    }
+
     public void ResetPalette()
     {
         var reset = settings.WithPalette(null);

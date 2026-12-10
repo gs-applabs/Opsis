@@ -26,6 +26,22 @@ internal static class VisualPresets
     public static string ModeOf(VisualPreset preset) => All.FirstOrDefault(item => item.Preset == preset).Mode ?? "circular";
 }
 
+// Portable visual styling only: never transports microphone consent, monitor identity or enabled/privacy state.
+internal sealed record PortableMusicStyle(int Schema, VisualPreset Preset, double X, double Y,
+    int WidthPercent, int HeightPercent, string[] Palette)
+{
+    internal void Validate()
+    {
+        if (Schema != 1 || !Enum.IsDefined(Preset) || !double.IsFinite(X) || !double.IsFinite(Y) ||
+            X is < 0 or > 1 || Y is < 0 or > 1 ||
+            WidthPercent is < MusicOverlaySettings.MinSize or > MusicOverlaySettings.MaxSize ||
+            HeightPercent is < MusicOverlaySettings.MinSize or > MusicOverlaySettings.MaxSize ||
+            Palette == null || Palette.Length != 4 ||
+            Palette.Any(color => color is not { Length: 7 } || color[0] != '#' || !color.Skip(1).All(Uri.IsHexDigit)))
+            throw new InvalidDataException("Invalid portable visualizer style.");
+    }
+}
+
 internal sealed record MusicOverlaySettings(
     string? Display = null,
     double X = 0.5,

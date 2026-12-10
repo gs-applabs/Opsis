@@ -214,6 +214,37 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         actions.Controls.Add(stopPreview);
         actions.Controls.Add(reset);
         Add(actions);
+        var portable = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+        var exportStyle = Button(L("Εξαγωγή στυλ", "Export style"));
+        var importStyle = Button(L("Εισαγωγή στυλ", "Import style"));
+        exportStyle.Click += (_, _) =>
+        {
+            var controller = getController(); if (controller == null) return;
+            using var picker = new SaveFileDialog { Filter = "Visualizer style (*.json)|*.json",
+                FileName = "opsis-visualizer.json", OverwritePrompt = false };
+            if (picker.ShowDialog(FindForm()) != DialogResult.OK) return;
+            try { controller.ExportStyle(picker.FileName); }
+            catch (Exception ex) { MessageBox.Show(FindForm(), ex.Message, "Opsis"); }
+        };
+        importStyle.Click += (_, _) =>
+        {
+            var controller = getController(); if (controller == null) return;
+            using var picker = new OpenFileDialog { Filter = "Visualizer style (*.json)|*.json", CheckFileExists = true };
+            if (picker.ShowDialog(FindForm()) != DialogResult.OK) return;
+            try
+            {
+                var style = DesktopMusicController.ReadStyle(picker.FileName);
+                var title = VisualPresets.All.First(x => x.Preset == style.Preset).Title;
+                string details = title + Environment.NewLine + $"{style.WidthPercent}% × {style.HeightPercent}% · X={style.X:P0}, Y={style.Y:P0}" +
+                    Environment.NewLine + string.Join(" / ", style.Palette) + Environment.NewLine +
+                    L("Μόνο εμφάνιση. Δεν αλλάζει οθόνη, ήχο ή ιδιωτικότητα.", "Appearance only. Display, audio and privacy remain unchanged.");
+                if (MessageBox.Show(FindForm(), details, "Opsis", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                controller.ApplyStyle(style); UpdateFromSettings();
+            }
+            catch (Exception ex) { MessageBox.Show(FindForm(), ex.Message, "Opsis"); }
+        };
+        portable.Controls.Add(exportStyle); portable.Controls.Add(importStyle); Add(portable);
         Add(new Label
         {
             Text = L("Η προεπισκόπηση προβάλλεται για 15 δευτερόλεπτα. Δες την στην επιφάνεια εργασίας.",
