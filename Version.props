@@ -2,7 +2,7 @@
   <!-- Single authored application release identity. Inno Setup derives its
        version from the published executable; Help and updates use AppVersion. -->
   <PropertyGroup>
-    <OpsisAppVersion>3.0.0.3625</OpsisAppVersion>
+    <OpsisAppVersion>3.0.0.3630</OpsisAppVersion>
     <Version>$(OpsisAppVersion)</Version>
     <FileVersion>$(OpsisAppVersion)</FileVersion>
     <InformationalVersion>$(OpsisAppVersion)</InformationalVersion>

@@ -302,6 +302,52 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("SDK2 feed provider changed during request.");
             return items;
         }
+        internal const string CurrentCrawlerId = "giorstergiopoulos.opsisnewscrawler";
+        internal const string CurrentCrawlerDll = "OpsisNewsCrawler.OpsisPlugin.dll";
+        internal const string CurrentCrawlerVersion = "0.31.0";
+        internal static bool IsCurrentCrawlerProduct(string? version) =>
+            UpdateCheckService.ReadCrawlerProductVersion(version?.Split('+')[0]) == new Version(0, 31, 0, 0);
+
+        internal static bool IsCurrentCrawlerPackage(string dll)
+        {
+            try
+            {
+                return File.Exists(dll) &&
+                    PackagePaths.IsExistingUnlinkedPath(Path.GetDirectoryName(dll)!, dll) &&
+                    AssemblyName.GetAssemblyName(dll).Version == new Version(1, 0, 0, 0) &&
+                    IsCurrentCrawlerProduct(System.Diagnostics.FileVersionInfo.GetVersionInfo(dll).ProductVersion);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
+            { return false; }
+        }
+
+        internal static string? CurrentCrawlerFolder() =>
+            EnumerateCandidateFolders().Select(x => x.Folder)
+                .FirstOrDefault(folder => IsCurrentCrawlerPackage(Path.Combine(folder, CurrentCrawlerDll)));
+
+        // Explicit family action reuses admission, consent and lifecycle.
+        internal void DiscoverCurrentCrawlerForUser()
+        {
+            if (CanStartDeferred) { StartAll(); return; }
+            if (!DiscoveryStarted || !CanRun(CurrentCrawlerId)) return;
+            if (Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId))) return;
+            var candidate = EnumerateCandidateFolders().FirstOrDefault(x =>
+                IsCurrentCrawlerPackage(Path.Combine(x.Folder, CurrentCrawlerDll)));
+            if (candidate.Folder == null) return;
+            var before = Snap().ToHashSet();
+            ConsiderFolder(candidate.Folder, candidate.TrustedRoot);
+            foreach (var p in Snap().Where(p => !before.Contains(p))) Activate(p);
+            Changed?.Invoke();
+        }
+
+        internal string? CurrentCrawlerPageKey()
+        {
+            var owner = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId) && CanDispatch(p));
+            if (owner == null || !IsCurrentCrawlerProduct(owner.Plugin.Version)) return null;
+            try { return Retry(() => owner.Plugin.GetNavigationItems().OrderBy(x => x.Order).Select(x => x.Key).FirstOrDefault()); }
+            catch (Exception ex) { Log("Crawler navigation unavailable: " + ex.Message); return null; }
+        }
+
         internal static bool HasInstalledEntrypoint(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) ||
@@ -1176,6 +1222,11 @@ namespace MotionDesk.Services
                 // #97: only known 1.0.0.0 plugin entrypoints are gated.
                 // Unknown third-party plugins retain the established ABI policy.
                 var fileName = Path.GetFileName(dll);
+                if (fileName.Equals(CurrentCrawlerDll, StringComparison.OrdinalIgnoreCase) && !IsCurrentCrawlerPackage(dll))
+                {
+                    Log("Crawler package skipped: OPSIS 3.0 requires product " + CurrentCrawlerVersion + " and ABI 1.0.0.0. " + dll);
+                    return;
+                }
                 if (fileName.Equals("OpsisNewsCrawler.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase) ||
                     fileName.Equals("Chronikologio.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1204,6 +1255,11 @@ namespace MotionDesk.Services
                     // ο δικός του αυτόματος updater στο %AppData%\Opsis\plugins). Ζητήθηκε ρητά να μην
                     // μένει "κολλημένη" η παλιά — κρατάμε πάντα τη ΝΕΟΤΕΡΗ έκδοση, όχι αυτή που απλά
                     // βρέθηκε πρώτη (ο παλιός κώδικας έκανε ακριβώς αυτό το λάθος: "first wins").
+                    if (SamePluginId(plugin.Id, CurrentCrawlerId) && !IsCurrentCrawlerProduct(plugin.Version))
+                    {
+                        Log("Unsupported Crawler product rejected: " + plugin.Version);
+                        continue;
+                    }
                     var existing = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, plugin.Id));
                     if (existing != null)
                     {

@@ -1271,7 +1271,9 @@ namespace MotionDesk.Services
             void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); System.Threading.Thread.Sleep(15); } }
             try
             {
-                PluginHost.Instance.StartAll();
+                bool crawlerOnly = Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_ONLY") == "1";
+                if (crawlerOnly) PluginHost.Instance.DiscoverCurrentCrawlerForUser();
+                else PluginHost.Instance.StartAll();
                 PluginHost.Instance.ResolvePending(_ => true);          // the test mode answers the approval question "yes"
             Pump(1500);
             var replacement = PluginHost.Instance.FindWidgetReplacing("calendar");
@@ -1323,6 +1325,18 @@ namespace MotionDesk.Services
                 coreAssemblyLocation = typeof(object).Assembly.Location,
                 desktopAssemblyLocation = typeof(Form).Assembly.Location
             }));
+            if (crawlerOnly)
+            {
+                var crawler = MotionDesk.Widgets.FamilyApp.Load().Single(x => x.IsCrawler);
+                var nav = PluginHost.Instance.CurrentCrawlerPageKey();
+                var instances = PluginHost.Instance.Plugins.Where(x => PluginHost.SamePluginId(x.Id, PluginHost.CurrentCrawlerId)).ToArray();
+                var result = new { active = crawler.PluginActive, installed = crawler.PluginPresent,
+                    standaloneLaunch = crawler.InstalledPath, navigationKey = nav,
+                    owners = instances.Length, version = instances.SingleOrDefault()?.Version };
+                File.WriteAllText(Path.Combine(folder, "crawler-family.json"), System.Text.Json.JsonSerializer.Serialize(result));
+                return result.active && result.installed && result.standaloneLaunch == null && !string.IsNullOrEmpty(nav)
+                    && result.owners == 1 && PluginHost.IsCurrentCrawlerProduct(result.version) && defaultContext && sameName.Length == 1 ? 0 : 1;
+            }
             return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
             }
             finally { PluginHost.Instance.StopAll(); }

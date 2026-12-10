@@ -38,6 +38,8 @@ internal static class PluginCompatibilityCatalog
             {
                 var dll = Path.Combine(folder, entry.Dll);
                 if (!File.Exists(dll) || !PackagePaths.IsExistingUnlinkedPath(folder, dll)) continue;
+                if (string.Equals(entry.Dll, PluginHost.CurrentCrawlerDll, StringComparison.OrdinalIgnoreCase) && !PluginHost.IsCurrentCrawlerPackage(dll))
+                { rejected ??= new InstalledProbe("Unsupported Crawler product; requires 0.31.0 and ABI 1.0.0.0", dll); continue; }
                 var meta = AssemblyName.GetAssemblyName(dll);
                 string expectedName = Path.GetFileNameWithoutExtension(entry.Dll);
                 if (!string.Equals(meta.Name, expectedName, StringComparison.OrdinalIgnoreCase))

@@ -997,6 +997,12 @@ try
         .SequenceEqual(new[] { "Clock", "Valid design" }), "Startup widget identities reject traversal, reserved names and duplicates");
     Check(OpsisWidgetDesigner.NormalizeStartupNames(Enumerable.Range(0, 40).Select(i => "Widget " + i)).Count == 24,
         "Startup custom widget count is bounded");
+    var currentOnlyFamily = familyFixture with { Id = "newscrawler", PluginId = PluginHost.CurrentCrawlerId };
+    Check(currentOnlyFamily.InstalledPath == null, "OPSIS family never launches a standalone Crawler");
+    Check(PluginHost.IsCurrentCrawlerProduct("0.31.0") && PluginHost.IsCurrentCrawlerProduct("0.31.0.0") &&
+        !PluginHost.IsCurrentCrawlerProduct("0.20.3") && !PluginHost.IsCurrentCrawlerProduct("0.30.1") &&
+        !PluginHost.IsCurrentCrawlerProduct("0.31.1") && !PluginHost.IsCurrentCrawlerProduct(null),
+        "OPSIS 3.0 admits only the certified Crawler product");
     var installFamilyFixture = familyFixture with { InstallerAssetPattern = @"^OpsisNewsCrawler-Setup\.exe$" };
     string familyDigest = new string('a', 64);
     string familyUrl = "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe";
