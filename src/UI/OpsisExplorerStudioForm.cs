@@ -107,7 +107,8 @@ public sealed class OpsisExplorerStudioForm : Form
             var saveNamed = new Button { Text = "Save named / Αποθήκευση", AutoSize = true };
             var loadNamed = new Button { Text = "Load named / Φόρτωση", AutoSize = true };
             var deleteNamed = new Button { Text = "Delete named / Διαγραφή", AutoSize = true };
-            namedBar.Controls.AddRange([saveNamed, loadNamed, deleteNamed]);
+            var renameNamed = new Button { Text = "Rename / Μετονομασία", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, deleteNamed]);
             var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
             var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
             var upFolder = new Button { Text = "↑", AutoSize = true, AccessibleName = "Move folder up" };
@@ -161,6 +162,27 @@ public sealed class OpsisExplorerStudioForm : Form
                 RefreshNamed(name);
             });
             loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
+            renameNamed.Click += (_, _) => TryAction(() =>
+            {
+                string oldName = named.Text.Trim();
+                _ = ExplorerSessionStore.ReadNamed(oldName);
+                using var rename = new Form { Text = "Rename session / Μετονομασία", StartPosition = FormStartPosition.CenterParent,
+                    ClientSize = new Size(420, 108), MinimumSize = new Size(350, 145),
+                    BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+                var newName = new TextBox { Dock = DockStyle.Top, Text = oldName, MaxLength = 60,
+                    AccessibleName = "New session name / Νέα ονομασία" };
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft };
+                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
+                var cancel = new Button { Text = "Cancel / Ακύρωση", DialogResult = DialogResult.Cancel, AutoSize = true };
+                buttons.Controls.AddRange([cancel, ok]);
+                rename.Controls.Add(buttons); rename.Controls.Add(newName);
+                rename.AcceptButton = ok; rename.CancelButton = cancel;
+                newName.SelectAll();
+                if (rename.ShowDialog(dialog) != DialogResult.OK) return;
+                string requested = newName.Text.Trim();
+                ExplorerSessionStore.RenameNamed(oldName, requested);
+                RefreshNamed(requested);
+            });
             deleteNamed.Click += (_, _) => TryAction(() =>
             {
                 string name = named.Text.Trim();

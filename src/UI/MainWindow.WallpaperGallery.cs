@@ -133,6 +133,12 @@ public sealed partial class MainWindow
                 "Η εγκατεστημένη έκδοση και το αρχείο συναλλαγής δεν επαληθεύονται από αυτή τη σάρωση."));
         var packControls = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
         var categoryPicker = new FlatComboBox { Width = 220, AccessibleName = StudioText("Wallpaper category", "Κατηγορία φόντων") };
+        var packSearch = new TextBox { Width = 205, MaxLength = 120,
+            PlaceholderText = StudioText("Search add-ons", "Αναζήτηση πρόσθετων"),
+            AccessibleName = StudioText("Search installed wallpaper add-ons", "Αναζήτηση εγκατεστημένων πρόσθετων φόντων") };
+        var searchPack = new Button { AutoSize = true, Text = StudioText("Search", "Αναζήτηση") };
+        var clearPackSearch = new Button { AutoSize = true, Text = StudioText("Clear", "Καθαρισμός") };
+        string packQuery = "";
         var previousPackPage = new Button { Text = "‹", AutoSize = true };
         var nextPackPage = new Button { Text = "›", AutoSize = true };
         var packCount = new Label { AutoSize = true, Margin = new Padding(5, 8, 5, 3) };
@@ -159,7 +165,7 @@ public sealed partial class MainWindow
         importPackButton = importPack;
         var refreshPack = StudioButton(StudioText("Refresh gallery", "Ανανέωση συλλογής"),
             () => SafeBuildPage("Wallpaper", ShowWallpaper), 160);
-        packControls.Controls.AddRange([categoryPicker, previousPackPage, nextPackPage, packCount, importPack, refreshPack]);
+        packControls.Controls.AddRange([categoryPicker, packSearch, searchPack, clearPackSearch, previousPackPage, nextPackPage, packCount, importPack, refreshPack]);
         page.Controls.Add(packControls);
         var addonGrid = NewGrid();
         page.Controls.Add(addonGrid);
@@ -222,8 +228,10 @@ public sealed partial class MainWindow
 
         void DrawAddonPage()
         {
-            var filtered = addonItems.Where(x => categoryPicker.SelectedIndex == 0 ||
-                string.Equals(x.Category, categoryPicker.SelectedItem?.ToString(), StringComparison.OrdinalIgnoreCase)).ToArray();
+            var filtered = addonItems.Where(x => (categoryPicker.SelectedIndex == 0 ||
+                string.Equals(x.Category, categoryPicker.SelectedItem?.ToString(), StringComparison.OrdinalIgnoreCase)) &&
+                (packQuery.Length == 0 || x.Title.Contains(packQuery, StringComparison.CurrentCultureIgnoreCase) ||
+                    x.Category.Contains(packQuery, StringComparison.CurrentCultureIgnoreCase))).ToArray();
             int pages = Math.Max(1, (filtered.Length + PackPageSize - 1) / PackPageSize);
             packPage = Math.Clamp(packPage, 0, pages - 1);
             addonGrid.SuspendLayout();
@@ -244,10 +252,23 @@ public sealed partial class MainWindow
                 }
             }
             finally { addonGrid.ResumeLayout(); }
-            packCount.Text = filtered.Length == 0 ? StudioText("No add-ons installed", "Δεν υπάρχουν πρόσθετα") : $"{packPage + 1}/{pages} • {filtered.Length}";
+            packCount.Text = filtered.Length == 0 ? (addonItems.Count == 0 ? StudioText("No add-ons installed", "Δεν υπάρχουν πρόσθετα") :
+                StudioText("No matching add-ons", "Δεν βρέθηκαν πρόσθετα")) : $"{packPage + 1}/{pages} • {filtered.Length}";
             previousPackPage.Enabled = packPage > 0; nextPackPage.Enabled = packPage + 1 < pages;
             lastLayoutWidth = 0; ResizeTiles(); Sync();
         }
+        void ApplyPackSearch()
+        {
+            packQuery = packSearch.Text.Trim();
+            packPage = 0; DrawAddonPage();
+        }
+        searchPack.Click += (_, _) => ApplyPackSearch();
+        clearPackSearch.Click += (_, _) => { packSearch.Clear(); ApplyPackSearch(); };
+        packSearch.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; ApplyPackSearch(); }
+            else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; packSearch.Clear(); ApplyPackSearch(); }
+        };
         categoryPicker.SelectedIndexChanged += (_, _) => { packPage = 0; DrawAddonPage(); };
         previousPackPage.Click += (_, _) => { packPage--; DrawAddonPage(); };
         nextPackPage.Click += (_, _) => { packPage++; DrawAddonPage(); };

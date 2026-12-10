@@ -112,6 +112,28 @@ public static class ExplorerSessionStore
         }
     }
 
+    /// <summary>Rename one saved session atomically, retaining its original folder order.
+    /// No replacement, folder access or native shell writes are performed.</summary>
+    public static void RenameNamed(string name, string newName)
+    {
+        if (!ValidSessionName(name) || !ValidSessionName(newName))
+            throw new ArgumentException("Invalid session name.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.TryGetValue(name, out var paths))
+                throw new InvalidOperationException("Explorer session not found.");
+            var oldKey = sessions.Keys.First(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase));
+            if (string.Equals(oldKey, newName, StringComparison.Ordinal)) return;
+            if (!string.Equals(oldKey, newName, StringComparison.OrdinalIgnoreCase) && sessions.ContainsKey(newName))
+                throw new InvalidOperationException("A session with that name already exists.");
+            sessions.Remove(oldKey);
+            sessions.Add(newName, paths);
+            OpsisRecoveryHub.Snapshot("Before renaming named Explorer session");
+            WriteNamedCore(sessions);
+        }
+    }
+
     public static bool DeleteNamed(string name)
     {
         if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));

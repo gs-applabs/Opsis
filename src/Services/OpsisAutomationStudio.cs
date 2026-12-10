@@ -18,11 +18,11 @@ public static class OpsisAutomationStudio
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         public string Name { get; set; } = "";
         public bool Enabled { get; set; }
-        // Startup | DailyAt | WeekdayAt
+        // Startup | DailyAt | WeekdayAt | WeekendAt
         public string Trigger { get; set; } = "DailyAt";
         public int Hour { get; set; } = 9;
         public int Minute { get; set; }
-        // all days when DailyAt, Monday through Friday when WeekdayAt
+        // DailyAt: all days; WeekdayAt: Monday–Friday; WeekendAt: Saturday–Sunday
         // Scene | AppearancePreset | ThemeMode | HotCorners
         public string Action { get; set; } = "Scene";
         public string Target { get; set; } = "";
@@ -40,7 +40,7 @@ public static class OpsisAutomationStudio
     private static readonly Dictionary<string, DateOnly> FiredDates = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> FiredStartup = new(StringComparer.OrdinalIgnoreCase);
     private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "automations.json");
-    private static readonly HashSet<string> Triggers = new(StringComparer.Ordinal) { "Startup","DailyAt","WeekdayAt" };
+    private static readonly HashSet<string> Triggers = new(StringComparer.Ordinal) { "Startup","DailyAt","WeekdayAt","WeekendAt" };
     private static readonly HashSet<string> Actions = new(StringComparer.Ordinal) { "Scene","AppearancePreset","ThemeMode","HotCorners" };
 
     public static Configuration Read()
@@ -111,7 +111,8 @@ public static class OpsisAutomationStudio
         return conf.Rules.Where(r => r.Enabled && (
             r.Trigger == "Startup" && startup ||
             r.Trigger == "DailyAt" && !startup && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute ||
-            r.Trigger == "WeekdayAt" && !startup && weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute
+            r.Trigger == "WeekdayAt" && !startup && weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute ||
+            r.Trigger == "WeekendAt" && !startup && !weekday && r.Hour == nowLocal.Hour && r.Minute == nowLocal.Minute
         )).ToArray();
     }
 

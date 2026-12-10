@@ -713,8 +713,9 @@ public sealed partial class MainWindow
             automationCard.Controls.Add(enabledToggle);
             var ruleName = new TextBox { Width = 160, PlaceholderText = StudioText("Rule name", "Όνομα κανόνα") };
             var trigger = new ComboBox { Width = 112, DropDownStyle = ComboBoxStyle.DropDownList };
-            trigger.Items.AddRange(new object[] { "Startup", "DailyAt", "WeekdayAt" }); trigger.SelectedIndex = 1;
+            trigger.Items.AddRange(new object[] { "Startup", "DailyAt", "WeekdayAt", "WeekendAt" }); trigger.SelectedIndex = 1;
             var time = new DateTimePicker { Width = 110, Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true };
+            trigger.SelectedIndexChanged += (_, _) => time.Enabled = trigger.SelectedItem?.ToString() != "Startup";
             var action = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
             action.Items.AddRange(new object[] { "Scene", "AppearancePreset", "ThemeMode", "HotCorners" });
             action.SelectedIndex = 2;
@@ -741,15 +742,45 @@ public sealed partial class MainWindow
             automationCard.Controls.Add(ruleEditor);
             var rulesBox = new ListBox { Width = 690, Height = 130 };
             automationCard.Controls.Add(rulesBox);
-            void RefreshRules()
+            var displayedRules = new List<OpsisAutomationStudio.Rule>();
+            void RefreshRules(string? selectedId = null)
             {
                 var configuration = OpsisAutomationStudio.Read();
+                displayedRules.Clear();
                 rulesBox.Items.Clear();
                 foreach (var rule in configuration.Rules)
+                {
+                    displayedRules.Add(rule);
                     rulesBox.Items.Add((rule.Enabled ? "● " : "○ ") + rule.Name + "  |  " +
-                        rule.Trigger + " " + rule.Hour.ToString("00") + ":" + rule.Minute.ToString("00") +
+                        rule.Trigger + (rule.Trigger == "Startup" ? "" : " " + rule.Hour.ToString("00") + ":" + rule.Minute.ToString("00")) +
                         "  → " + rule.Action + " / " + rule.Target);
+                }
+                if (selectedId != null)
+                    rulesBox.SelectedIndex = displayedRules.FindIndex(r => r.Id == selectedId);
             }
+            OpsisAutomationStudio.Rule CurrentRule(OpsisAutomationStudio.Configuration conf)
+            {
+                int index = rulesBox.SelectedIndex;
+                if (index < 0 || index >= displayedRules.Count)
+                    throw new InvalidOperationException("Select an automation rule.");
+                var shown = displayedRules[index];
+                var current = conf.Rules.SingleOrDefault(r => r.Id == shown.Id);
+                if (current == null || System.Text.Json.JsonSerializer.Serialize(current) != System.Text.Json.JsonSerializer.Serialize(shown))
+                    throw new InvalidOperationException("The selected rule changed. Refresh the list before editing.");
+                return current;
+            }
+            rulesBox.SelectedIndexChanged += (_, _) =>
+            {
+                int index = rulesBox.SelectedIndex;
+                if (index < 0 || index >= displayedRules.Count) return;
+                var rule = displayedRules[index];
+                ruleName.Text = rule.Name;
+                trigger.SelectedItem = rule.Trigger;
+                time.Value = DateTime.Today.AddHours(rule.Hour).AddMinutes(rule.Minute);
+                action.SelectedItem = rule.Action;
+                RefreshTargets();
+                target.SelectedIndex = target.Items.IndexOf(rule.Target);
+            };
             try { RefreshRules(); }
             catch (Exception ex) { rulesBox.Items.Add("Error: " + ex.Message); }
             AddButtonGrid(automationCard,
@@ -770,14 +801,40 @@ public sealed partial class MainWindow
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }),
+                (StudioText("Save changes", "Αποθήκευση αλλαγών"), (_, _) =>
+                {
+                    if (rulesBox.SelectedIndex < 0) return;
+                    try
+                    {
+                        var conf = OpsisAutomationStudio.Read();
+                        var rule = CurrentRule(conf);
+                        if (target.SelectedItem == null)
+                            throw new InvalidOperationException("Choose an available action target.");
+                        if (rule.Enabled && MessageBox.Show(this, StudioText("Update this active rule?", "Ενημέρωση ενεργού κανόνα;"),
+                            "Automation Studio", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        rule.Name = ruleName.Text.Trim();
+                        rule.Trigger = trigger.SelectedItem?.ToString() ?? "DailyAt";
+                        rule.Hour = time.Value.Hour; rule.Minute = time.Value.Minute;
+                        rule.Action = action.SelectedItem?.ToString() ?? "ThemeMode";
+                        rule.Target = target.SelectedItem.ToString()!;
+                        OpsisAutomationStudio.Save(conf); RefreshRules(rule.Id);
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                }),
+                (StudioText("Refresh rules", "Ανανέωση κανόνων"), (_, _) =>
+                {
+                    try { RefreshRules(); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                }),
                 (StudioText("Enable / disable rule", "Ενεργοποίηση / απενεργοποίηση"), (_, _) =>
                 {
                     if (rulesBox.SelectedIndex < 0) return;
                     try
                     {
                         var conf = OpsisAutomationStudio.Read();
-                        conf.Rules[rulesBox.SelectedIndex].Enabled = !conf.Rules[rulesBox.SelectedIndex].Enabled;
-                        OpsisAutomationStudio.Save(conf); RefreshRules();
+                        var rule = CurrentRule(conf);
+                        rule.Enabled = !rule.Enabled;
+                        OpsisAutomationStudio.Save(conf); RefreshRules(rule.Id);
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }),
@@ -787,7 +844,7 @@ public sealed partial class MainWindow
                     try
                     {
                         var conf = OpsisAutomationStudio.Read();
-                        conf.Rules.RemoveAt(rulesBox.SelectedIndex);
+                        conf.Rules.Remove(CurrentRule(conf));
                         OpsisAutomationStudio.Save(conf); RefreshRules();
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
