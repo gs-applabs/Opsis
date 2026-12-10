@@ -8,7 +8,7 @@ permissions:
 jobs:
   regression:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 135
     defaults:
       run:
         shell: powershell
@@ -85,9 +85,12 @@ jobs:
           $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP 'opsis3645-isolated'
           $env:OPSIS_E2E='1'
           $env:OPSIS_E2E_CRAWLER_ONLY='1'
+          $env:OPSIS_E2E_CRAWLER_SOAK_MINUTES='60'
           $p=Start-Process (Join-Path $root 'Opsis.exe') -ArgumentList ('--test-plugin-widget "'+$e+'"') -PassThru
-          if(!$p.WaitForExit(150000)){Stop-Process -Id $p.Id -Force;throw 'Host runtime timeout'}
+          if(!$p.WaitForExit(4500000)){Stop-Process -Id $p.Id -Force;throw 'Host runtime timeout'}
           if($p.ExitCode -ne 0){throw "Crawler host regression exit $($p.ExitCode)"}
+          if(!(Test-Path evidence/crawler-host-endurance.txt)){throw 'Missing 60-minute host endurance evidence'}
+          Get-Content evidence/crawler-host-endurance.txt
           $result=Get-Content evidence/crawler-family.json -Raw | ConvertFrom-Json
           if(!$result.active -or !$result.installed -or $result.standaloneLaunch -or !$result.navigationKey -or $result.owners -ne 1){throw 'Family navigation or ownership regression'}
           Get-Content evidence/crawler-family.json

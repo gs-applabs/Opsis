@@ -1352,6 +1352,7 @@ namespace MotionDesk.Services
             }));
             if (crawlerOnly)
             {
+                RunCrawlerEnduranceIfRequested(folder);
                 var crawler = MotionDesk.Widgets.FamilyApp.Load().Single(x => x.IsCrawler);
                 var nav = PluginHost.Instance.CurrentCrawlerPageKey();
                 var instances = PluginHost.Instance.Plugins.Where(x => PluginHost.SamePluginId(x.Id, PluginHost.CurrentCrawlerId)).ToArray();
@@ -1371,6 +1372,56 @@ namespace MotionDesk.Services
             return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
             }
             finally { PluginHost.Instance.StopAll(); }
+        }
+
+        // Optional isolated, installed-host endurance gate; ordinary compatibility
+        // smoke tests remain short. No production timer or second Crawler owner.
+        private static void RunCrawlerEnduranceIfRequested(string folder)
+        {
+            var requested = Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_SOAK_MINUTES");
+            if (string.IsNullOrEmpty(requested)) return;
+            if (!int.TryParse(requested, out int minutes) || minutes < 5 || minutes > 180)
+                throw new InvalidOperationException("Invalid Crawler endurance duration.");
+            [DllImport("user32.dll")] static extern uint GetGuiResources(IntPtr process, uint flags);
+            var csv = Path.Combine(folder, "crawler-host-endurance.csv");
+            File.WriteAllText(csv, "elapsed_seconds,private_bytes,working_set_bytes,handles,gdi,user,managed_bytes,active" + Environment.NewLine);
+            using var process = Process.GetCurrentProcess();
+            var clock = Stopwatch.StartNew();
+            long baselinePrivate = 0;
+            int baselineHandles = 0;
+            uint baselineGdi = 0, baselineUser = 0;
+            bool baselineSet = false;
+            long nextSample = 0;
+            while (true)
+            {
+                Application.DoEvents();
+                long seconds = (long)clock.Elapsed.TotalSeconds;
+                if (seconds >= nextSample || seconds >= minutes * 60L)
+                {
+                    nextSample = seconds + 60;
+                    process.Refresh();
+                    var active = PluginHost.Instance.IsPluginActive(PluginHost.CurrentCrawlerId);
+                    uint gdi = GetGuiResources(process.Handle, 0), user = GetGuiResources(process.Handle, 1);
+                    File.AppendAllText(csv, $"{seconds},{process.PrivateMemorySize64},{process.WorkingSet64},{process.HandleCount},{gdi},{user},{GC.GetTotalMemory(false)},{active}" + Environment.NewLine);
+                    if (!active || PluginHost.Instance.Plugins.Count(p => PluginHost.SamePluginId(p.Id, PluginHost.CurrentCrawlerId)) != 1)
+                        throw new InvalidOperationException("Crawler activation lost during endurance.");
+                    if (!baselineSet && seconds >= 120)
+                    {
+                        baselineSet = true;
+                        baselinePrivate = process.PrivateMemorySize64;
+                        baselineHandles = process.HandleCount;
+                        baselineGdi = gdi;
+                        baselineUser = user;
+                    }
+                    if (baselineSet && (process.PrivateMemorySize64 - baselinePrivate > 256L * 1024 * 1024 ||
+                        process.HandleCount - baselineHandles > 300 || (long)gdi - baselineGdi > 200 ||
+                        (long)user - baselineUser > 200))
+                        throw new InvalidOperationException("Crawler host endurance resource guard exceeded.");
+                    if (seconds >= minutes * 60L) break;
+                }
+                System.Threading.Thread.Sleep(15);
+            }
+            File.WriteAllText(Path.Combine(folder, "crawler-host-endurance.txt"), $"PASS: {minutes} minutes; one active Crawler owner; broad resource guards passed.");
         }
 
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
