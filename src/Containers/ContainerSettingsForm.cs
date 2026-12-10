@@ -56,11 +56,20 @@ namespace MotionDesk.Containers
             }
             Controls.Add(tabs);
             MotionDesk.UI.MainWindow.StyleStudioDialog(this);
-            // One tab width that fits the longest caption (owner-drawn fixed tabs were cut to "Εικονίδια και ετικέτ…"); extra rows when the window is narrow
-            int widest = tabs.TabPages.Cast<TabPage>().Select(p => TextRenderer.MeasureText(p.Text, tabs.Font).Width).DefaultIfEmpty(80).Max();
+            // Prefer a single row of caption-sized pills; retain wrapping when the
+            // monitor or a subsequent user resize cannot fit all localized labels.
+            tabs.SizeMode = TabSizeMode.Normal;
             tabs.Multiline = true;
-            tabs.SizeMode = TabSizeMode.Fixed;
-            tabs.ItemSize = new Size(widest + 34, 34);
+            Load += (_, _) =>
+            {
+                if (tabs.TabCount == 0) return;
+                int needed = tabs.TabPages.Cast<TabPage>().Sum(page =>
+                    TextRenderer.MeasureText(page.Text, tabs.Font).Width + 2 * tabs.Padding.X + 12)
+                    + Padding.Horizontal + 8;
+                int available = Screen.FromControl(this).WorkingArea.Width - (Width - ClientSize.Width) - 40;
+                if (available > ClientSize.Width && needed > ClientSize.Width)
+                    ClientSize = new Size(Math.Min(needed, available), ClientSize.Height);
+            };
             FormClosed += (_, _) => { if (ReferenceEquals(_open, this)) _open = null; };
         }
     }
