@@ -4701,6 +4701,46 @@ try
             catch (InvalidDataException) { regRejected = true; }
             Check(regRejected, "registration rollback refuses mismatched identity");
 
+            // Legacy Registry Cleanup operates only in this disposable HKCU key.
+            const string cleanupExe = @"C:\Program Files\Opsis\Opsis.exe";
+            const string cleanupCommand = "\"C:\\Program Files\\Opsis\\Opsis.exe\" --background";
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            {
+                key.SetValue("Opsis", cleanupCommand);
+                key.SetValue("MotionDesk Studio", cleanupCommand);
+                key.SetValue("Opsis - Desktop Customization", @"C:\Other\foreign.exe");
+            }
+            var cleanupPlan = OpsisRecoveryHub.PlanLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe);
+            Check(cleanupPlan.Values.Length == 2 && cleanupPlan.Values[1].Address.Name == "MotionDesk Studio",
+                "legacy registry preview selects only exact redundant startup alias");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+                key.SetValue("MotionDesk Studio", "changed");
+            regRejected = false;
+            try { OpsisRecoveryHub.ApplyLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, cleanupPlan); }
+            catch (InvalidDataException) { regRejected = true; }
+            Check(regRejected, "legacy cleanup rejects changed preview");
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+                key.SetValue("MotionDesk Studio", cleanupCommand);
+            OpsisRecoveryHub.ApplyLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, cleanupPlan);
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath)!)
+                Check(key.GetValue("MotionDesk Studio") == null && (string?)key.GetValue("Opsis") == cleanupCommand &&
+                    (string?)key.GetValue("Opsis - Desktop Customization") == @"C:\Other\foreign.exe" &&
+                    (string?)key.GetValue("Personal") == "untouched", "legacy cleanup preserves canonical and unrelated registry values");
+            OpsisRecoveryHub.RestoreLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, cleanupPlan);
+            OpsisRecoveryHub.RestoreLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, cleanupPlan);
+            using (var key = upgradeHive.OpenSubKey(upgradeRegPath, writable: true)!)
+            {
+                Check((string?)key.GetValue("MotionDesk Studio") == cleanupCommand, "legacy cleanup rollback restores exact alias idempotently");
+                key.DeleteValue("Opsis");
+            }
+            Check(OpsisRecoveryHub.PlanLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe).Values.Length == 1,
+                "legacy cleanup refuses removal when canonical startup is absent");
+            regRejected = false;
+            try { OpsisRecoveryHub.RestoreLegacyRegistryCleanup(upgradeHive, "fixture-sid", upgradeRegPath, cleanupExe, cleanupPlan); }
+            catch (InvalidDataException) { regRejected = true; }
+            Check(regRejected, "legacy cleanup rollback refuses missing canonical startup");
+
+
         }
         finally { upgradeHive.DeleteSubKeyTree(upgradeRegPath, throwOnMissingSubKey: false); }
     }

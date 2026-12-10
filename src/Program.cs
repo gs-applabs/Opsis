@@ -11,6 +11,23 @@ namespace MotionDesk
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] is ("--legacy-registry-preview" or "--legacy-registry-cleanup" or "--legacy-registry-rollback"))
+            {
+                AttachConsole(-1);
+                try
+                {
+                    if (args[0] == "--legacy-registry-preview" && args.Length == 1)
+                        Services.OpsisRecoveryHub.PreviewLegacyRegistryCleanup();
+                    else if (args[0] == "--legacy-registry-cleanup" && args.Length == 2)
+                        Services.OpsisRecoveryHub.CommitLegacyRegistryCleanup(args[1]);
+                    else if (args[0] == "--legacy-registry-rollback" && args.Length == 3)
+                        Services.OpsisRecoveryHub.RollbackLegacyRegistryCleanup(args[1], args[2]);
+                    else { Environment.ExitCode = 2; return; }
+                    Environment.ExitCode = 0;
+                }
+                catch (Exception ex) { Console.Error.WriteLine("Legacy Registry Cleanup refused: " + ex.Message); Environment.ExitCode = 1; }
+                return;
+            }
             if (args.Length > 0 && args[0] == "--restore-legacy-data")
             {
                 if (args.Length != 3) { Environment.ExitCode = 2; return; }

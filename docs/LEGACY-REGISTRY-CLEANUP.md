@@ -1,0 +1,11 @@
+# Legacy Registry Cleanup — OPSIS 3.6.0.3750 development
+
+One owner: OpsisRecoveryHub. Explicit, non-elevated, original desktop user only; no automatic deletion at startup, install or uninstall. Initial supported scope: duplicate HKCU Run aliases MotionDesk Studio and Opsis - Desktop Customization whose REG_SZ payload exactly equals the existing canonical Opsis startup command for the running Opsis.exe. Missing canonical entry, foreign paths or differing arguments are never cleaned. No HKLM, Windows system settings, other applications, screensaver state, shell registrations or subtree deletion. Do not equate this narrow scope with full orphaned-registry cleanup.
+
+From a non-elevated command prompt in the installed application directory:
+
+1. `Opsis.exe --legacy-registry-preview` (read-only; inspect proposed values and approval SHA256).
+2. `Opsis.exe --legacy-registry-cleanup <approval-sha256>` only after review. Refuses changed state. Publishes durable backup under RecoveryHub/LegacyRegistry before applying existing transactional registry writer. Record backup ID and digest printed before writes.
+3. `Opsis.exe --legacy-registry-rollback <backup-id> <sha256>` explicitly restores only those exact aliases, provided the same user and canonical command still match. Refuses overwritten values; retry-safe. Pending files are not replayed.
+
+This mechanism never executes registry commands. The backup digest is an integrity/approval binding, not a signature. Registry writes cannot be made atomic with external programs; use with other startup editors closed. Existing compare/write/readback and reverse-on-failure remain the single owner. Disposable HKCU smoke tests exercise preview, external change, scoped deletion, rollback and canonical absence. Physical/manual UI acceptance and broader verified ownership policies remain open. No release promotion.
