@@ -8,3 +8,5 @@
 - Publication blocked until exact candidate evidence and release gates are complete. Windows physical tray responsiveness is not yet certified.
 
 - Native tray menu uses live Opsis.UI theme tokens and high-contrast fallback; safety-hold messages distinguish Safe Mode, Windows review and required restart, with direct recovery navigation. Safety admission rules remain intact.
+
+- Setup explains the Windows compatibility review path after integrated Crawler installation; it does not automatically approve Windows changes or reset existing approvals. Installer regression verifies that the existing guard state survives unchanged.

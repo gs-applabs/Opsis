@@ -66,9 +66,19 @@ jobs:
           $setup=(Resolve-Path Output/OpsisSetup-3.0.1.3645.exe).Path
           $root=Join-Path $env:ProgramFiles 'Opsis - Desktop Customization'
           $e=(New-Item -ItemType Directory -Force evidence).FullName
+          # Disposable runner fixture: setup must not silently approve or erase Windows compatibility state.
+          $guard=Join-Path $env:APPDATA 'Opsis\RecoveryHub\update-guard.json'
+          if(Test-Path -LiteralPath $guard){throw 'Unexpected pre-existing guard fixture'}
+          New-Item -ItemType Directory -Force (Split-Path $guard) | Out-Null
+          $guardFixture='{"Schema":1,"LastApprovedFingerprint":"Build=26300;UBR=10075;Display=26H2;Lab=fixture","PendingFingerprint":"Build=26300;UBR=10248;Display=26H2;Lab=fixture","LastApprovedShellStamp":"","PendingShellStamp":"","LastSnapshotId":"fixture"}'
+          Set-Content -LiteralPath $guard -Value $guardFixture -Encoding UTF8
+          $guardBefore=(Get-FileHash -LiteralPath $guard -Algorithm SHA256).Hash
           $p=Start-Process $setup -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DEPS=none /TASKS=installcrawler /DIR="'+$root+'" /LOG="'+(Join-Path $e 'install.log')+'"') -PassThru
           if(!$p.WaitForExit(300000)){Stop-Process -Id $p.Id -Force;throw 'Installer timeout'}
           if($p.ExitCode -ne 0){throw "Installer exit $($p.ExitCode)"}
+          if(!(Test-Path -LiteralPath $guard) -or (Get-FileHash -LiteralPath $guard -Algorithm SHA256).Hash -ne $guardBefore){throw 'Installer altered existing Windows compatibility approval state'}
+          'PASS: installer preserves existing Windows compatibility guard state byte for byte' | Tee-Object -FilePath (Join-Path $e 'installer-guard-preservation.txt')
+          Remove-Item -LiteralPath $guard
           $dlls=@(Get-ChildItem (Join-Path $root 'plugins') -Recurse -Filter OpsisNewsCrawler.OpsisPlugin.dll)
           if($dlls.Count -ne 1){throw 'Expected one integrated Crawler entrypoint'}
           if([Reflection.AssemblyName]::GetAssemblyName($dlls[0].FullName).Version.ToString() -ne '1.0.0.0' -or $dlls[0].VersionInfo.ProductVersion -notmatch '^0\.31\.0(?:\.0)?(?:\+.*)?$'){throw 'Wrong actual Crawler product/ABI'}
