@@ -188,6 +188,21 @@ Check(ResourceEvidence.Evaluate(20,null,30,80,0,80,10) == ResourceEvidence.LoadS
     "disabled GPU threshold needs no additional polling");
 Check(ResourceEvidence.Evaluate(75,null,30,80,0,80,10) == ResourceEvidence.LoadState.Over,
     "resource recovery hysteresis preserved");
+Check(ResourceEvidence.Evaluate(20,null,30,double.NaN,0,80,10) == ResourceEvidence.LoadState.Unknown &&
+    ResourceEvidence.Evaluate(20,null,30,-1,0,80,10) == ResourceEvidence.LoadState.Unknown &&
+    ResourceEvidence.Evaluate(20,null,30,101,0,80,10) == ResourceEvidence.LoadState.Unknown &&
+    ResourceEvidence.Evaluate(20,null,30,80,0,80,-1) == ResourceEvidence.LoadState.Unknown,
+    "invalid resource configuration never releases hold as calm");
+trace.Clear();
+using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
+{
+    scope.Start("owner", () => trace.Add("start"), () => trace.Add("undo"));
+    bool refused = false;
+    try { scope.StartOptional("OWNER", () => trace.Add("unexpected"), () => trace.Add("unexpected undo")); }
+    catch (InvalidOperationException) { refused = true; }
+    Check(refused && scope.IsClosed && trace.SequenceEqual(new[]{"start","undo"}),
+        "duplicate lifecycle owner refused with exactly one rollback");
+}
 trace.Clear();
 using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {}))
 {

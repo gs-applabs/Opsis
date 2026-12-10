@@ -12,6 +12,12 @@ internal sealed class CoreStartupScope : IDisposable
     private readonly Action<string, Exception> _report;
     private readonly Stack<(string Name, Action Undo)> _undo = new();
     private bool _closed;
+    private readonly HashSet<string> _owners = new(StringComparer.OrdinalIgnoreCase);
+    private void Register(string name, Action undo)
+    {
+        if (!_owners.Add(name)) throw new InvalidOperationException("Startup owner already registered: " + name);
+        _undo.Push((name, undo));
+    }
     private readonly TimeProvider _clock;
     private readonly long _began;
     private readonly TimeSpan? _budget;
@@ -70,7 +76,7 @@ internal sealed class CoreStartupScope : IDisposable
         {
             Checkpoint();
             // Register before invoking: a partially started owner still needs cleanup.
-            _undo.Push((name, undo));
+            Register(name, undo);
             start();
             Checkpoint();
         }
@@ -84,7 +90,8 @@ internal sealed class CoreStartupScope : IDisposable
         if (_closed) throw new InvalidOperationException("Startup scope closed.");
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(undo);
-        _undo.Push((name, undo));
+        try { Register(name, undo); }
+        catch { Dispose(); throw; }
     }
 
     // Optional services keep the existing degraded-startup behavior, but a
@@ -96,9 +103,8 @@ internal sealed class CoreStartupScope : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(undo);
-        try { Checkpoint(); }
+        try { Checkpoint(); Register(name, undo); }
         catch { Dispose(); throw; }
-        _undo.Push((name, undo));
         try
         {
             start();
@@ -107,6 +113,7 @@ internal sealed class CoreStartupScope : IDisposable
         catch (Exception ex)
         {
             _undo.Pop();
+            _owners.Remove(name);
             bool restored = TryCleanup(name, undo, _report);
             try { _report(name, ex); } catch { }
             if (!restored) { MarkRecoveryFailure(); Dispose(); throw; }
@@ -127,6 +134,7 @@ internal sealed class CoreStartupScope : IDisposable
         catch { Dispose(); throw; }
         _closed = true;
         _undo.Clear();
+        _owners.Clear();
     }
 
     public void Dispose()
@@ -135,6 +143,7 @@ internal sealed class CoreStartupScope : IDisposable
         _closed = true;
         while (_undo.TryPop(out var item))
             if (!TryCleanup(item.Name, item.Undo, _report)) MarkRecoveryFailure();
+        _owners.Clear();
     }
 
     private void MarkRecoveryFailure()

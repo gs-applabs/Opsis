@@ -44,8 +44,12 @@ internal static class ResourceEvidence
         bool unknown = false;
         bool Over(double? value, double limit)
         {
-            if (limit <= 0) return false;
-            if (!Valid(value)) { unknown = true; return false; }
+            // Zero is the explicit disabled threshold; malformed configuration
+            // must not masquerade as calm or release a safety hold.
+            if (limit == 0) return false;
+            if (!double.IsFinite(limit) || limit < 0 || limit > 100 ||
+                margin < 0 || margin > 100 || !Valid(value))
+            { unknown = true; return false; }
             return value!.Value > Math.Max(0, limit - margin);
         }
         if (Over(cpu, cpuLimit) || Over(gpu, gpuLimit) || Over(ram, ramLimit)) return LoadState.Over;

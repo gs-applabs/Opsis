@@ -12,6 +12,9 @@ test('the approved Opsis intro (R5) is shipped unchanged and verified by the bui
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), approved);
   assert.ok(read('tools/intro/r5/IntroR5.targets').includes(approved));
   assert.ok(read('installer/build.ps1').includes(approved));
+  const setup = read('installer.iss');
+  assert.match(setup, /Required OPSIS intro asset missing: intro\.mp4/);
+  assert.doesNotMatch(setup, /intro\.webm/);
 });
 
 test('the intro shows only the Spectrum artwork and stays skippable', () => {
