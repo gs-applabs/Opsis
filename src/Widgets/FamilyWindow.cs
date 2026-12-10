@@ -128,9 +128,8 @@ namespace MotionDesk.Widgets
             {
                 Text = title, Icon = AppWindowIcon.Value, Tag = "opsis-family", StartPosition = FormStartPosition.Manual,
                 Size = new Size(Math.Min(1070, screen.Width), Math.Min(770, screen.Height)),
-                MinimumSize = new Size(Math.Min(450, screen.Width), Math.Min(360, screen.Height)),
                 BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody,
-                KeyPreview = true
+                KeyPreview = true, MaximizeBox = false
             };
             f.Location = new Point(screen.X + (screen.Width - f.Width) / 2, screen.Y + (screen.Height - f.Height) / 2);
             f.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) f.Close(); };
@@ -151,7 +150,38 @@ namespace MotionDesk.Widgets
             f.Controls.Add(list);
             f.Controls.Add(header);
             list.BringToFront();
+            f.Load += (_, _) => LockToColumns(f, list, screen);
+            f.Shown += (_, _) => { f.ActiveControl = close; list.AutoScrollPosition = Point.Empty; };   // open at the first row
             f.Show();
+            GlassBlur.ApplyScrollbarTheme(list, ThemeManager.Current.IsDark);
+        }
+
+        internal const int FamilyColumns = 4;
+
+        // The window is exactly four cards wide and cannot be resized; on a narrow screen the cards get narrower instead.
+        private static void LockToColumns(Form form, FlowLayoutPanel list, Rectangle screen)
+        {
+            var cards = list.Controls.OfType<TableLayoutPanel>().ToArray();
+            if (cards.Length == 0) return;
+            int gap = cards[0].Margin.Horizontal;
+            int spare = list.Padding.Horizontal + SystemInformation.VerticalScrollBarWidth + 4;
+            int frame = form.Width - list.ClientSize.Width - (list.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0);
+            int cardWidth = Math.Min(cards[0].Width, (screen.Width - frame - spare) / FamilyColumns - gap);
+            // one height for all cards, tall enough for the longest feature list
+            int tallest = 0;
+            foreach (var card in cards)
+            {
+                card.Width = cardWidth;
+                var features = card.Controls.OfType<Label>().First(l => l.Name.StartsWith("Features_", StringComparison.Ordinal));
+                int text = TextRenderer.MeasureText(features.Text, features.Font, new Size(cardWidth - card.Padding.Horizontal - features.Margin.Horizontal, int.MaxValue),
+                    TextFormatFlags.WordBreak).Height + features.Margin.Vertical + 8;
+                float others = card.RowStyles.Cast<RowStyle>().Where(r => r.SizeType == SizeType.Absolute).Sum(r => r.Height);
+                tallest = Math.Max(tallest, (int)others + card.Padding.Vertical + text);
+            }
+            foreach (var card in cards) card.Height = Math.Max(card.Height, tallest);
+            form.Width = Math.Min(screen.Width, FamilyColumns * (cardWidth + gap) + spare + frame);
+            form.Left = screen.X + (screen.Width - form.Width) / 2;
+            form.MinimumSize = form.MaximumSize = form.Size;
         }
 
         private static Control BuildFamilyCard(FamilyApp app)
@@ -165,7 +195,7 @@ namespace MotionDesk.Widgets
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
-                Width = 330, Height = previewLaunchable || directInstall ? 400 : 362, Margin = new Padding(6), Padding = new Padding(16), ColumnCount = 2, RowCount = 5
+                Width = 308, Height = previewLaunchable || directInstall ? 400 : 362, Margin = new Padding(6), Padding = new Padding(16), ColumnCount = 2, RowCount = 5
             };
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 63));
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -211,7 +241,7 @@ namespace MotionDesk.Widgets
             var state = new Label { Text = stateText, ForeColor = self ? UiTheme.AccentCyan : UiTheme.TextSecondary, Dock = DockStyle.Fill };
             card.Controls.Add(state, 0, 2);
             card.SetColumnSpan(state, 2);
-            var features = new Label { Text = string.Join("\n", app.Capabilities.Select(x => "• " + x)), Dock = DockStyle.Fill };
+            var features = new Label { Name = $"Features_{app.Id}", Text = string.Join("\n", app.Capabilities.Select(x => "• " + x)), Dock = DockStyle.Fill };
             card.Controls.Add(features, 0, 3);
             card.SetColumnSpan(features, 2);
 

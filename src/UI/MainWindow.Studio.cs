@@ -224,55 +224,44 @@ public sealed partial class MainWindow
     }
 
     // Shared tab layout for the main window and native secondary dialogs.
+    // Tabbed pages choose their page with pills, as in the help window: the whole header strip and the page frame are painted
+    // here instead of by Windows, which draws them as white boxes.
     internal static void StyleStudioTabs(TabControl tabs)
     {
         if (tabs.DrawMode != TabDrawMode.Normal || SystemInformation.HighContrast) return;
         tabs.Font = UiTheme.FontBody;
         tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
-        // Retain explicit caller layout (for example Help's wider tab padding).
-        if (tabs.Padding == new Point(6, 3)) tabs.Padding = new Point(12, 6);
-        int hovered = -1;
-        tabs.MouseMove += (_, e) =>
-        {
-            int next = -1;
-            for (int i = 0; i < tabs.TabCount; i++) if (tabs.GetTabRect(i).Contains(e.Location)) { next = i; break; }
-            if (next != hovered) { hovered = next; tabs.Invalidate(); }
-        };
-        tabs.MouseLeave += (_, _) => { hovered = -1; tabs.Invalidate(); };
-        tabs.DrawItem += (_, e) =>
-        {
-            if (e.Index < 0 || e.Index >= tabs.TabPages.Count) return;
-            var palette = (tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
-            bool current = e.Index == tabs.SelectedIndex;
-            var at = tabs.GetTabRect(e.Index);
-            var fill = current || hovered == e.Index ? palette.Hover : palette.Navigation;
-            using var brush = new SolidBrush(fill);
-            e.Graphics.FillRectangle(brush, at);
-            using var outline = new Pen(ActionOutline(current ? palette.Accent : palette.Border, fill));
-            if (at.Width > 1 && at.Height > 1)
-                e.Graphics.DrawRectangle(outline, at.X, at.Y, at.Width - 1, at.Height - 1);
-            if (at.Width <= 8 || at.Height <= 0) return;
-            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, tabs.Font, Rectangle.Inflate(at, -4, 0),
-                ActionCaptionInk(current ? palette.Text : palette.Secondary, fill, tabs.Enabled),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            if (current)
-            {
-                using var pen = new Pen(ActionOutline(palette.Accent, fill), 2);
-                if (at.Width > 10 && at.Height > 3)
-                    e.Graphics.DrawLine(pen, at.Left + 5, at.Bottom - 2, at.Right - 5, at.Bottom - 2);
-            }
-            e.DrawFocusRectangle();
-        };
-        // The native page border of a TabControl is drawn white by Windows; paint it in the Opsis colours after every paint.
-        new TabPaneBorderPainter(tabs);
+        if (tabs.Padding == new Point(6, 3)) tabs.Padding = new Point(18, 9);
+        var painter = new PillTabPainter(tabs);
+        tabs.MouseMove += (_, e) => painter.Hover(e.Location);
+        tabs.MouseLeave += (_, _) => painter.Hover(new Point(-1, -1));
+        tabs.SelectedIndexChanged += (_, _) => tabs.Invalidate();
+        tabs.GotFocus += (_, _) => tabs.Invalidate();
+        tabs.LostFocus += (_, _) => tabs.Invalidate();
     }
 
-    private sealed class TabPaneBorderPainter : NativeWindow
+    private sealed class PillTabPainter : NativeWindow
     {
-        private const int WmPaint = 0x000F;
+        private const int WmPaint = 0x000F, WmEraseBackground = 0x0014, WmPrintClient = 0x0318;
         private readonly TabControl _tabs;
+        private int _hovered = -1;
 
-        internal TabPaneBorderPainter(TabControl tabs)
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct PaintInfo
+        {
+            public IntPtr Hdc;
+            public int Erase, Left, Top, Right, Bottom, Restore, IncUpdate;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValArray, SizeConst = 32)]
+            public byte[] Reserved;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr BeginPaint(IntPtr window, out PaintInfo info);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool EndPaint(IntPtr window, ref PaintInfo info);
+
+        internal PillTabPainter(TabControl tabs)
         {
             _tabs = tabs;
             if (tabs.IsHandleCreated) AssignHandle(tabs.Handle);
@@ -280,25 +269,55 @@ public sealed partial class MainWindow
             tabs.HandleDestroyed += (_, _) => ReleaseHandle();
         }
 
-        protected override void WndProc(ref Message m)
+        internal void Hover(Point at)
         {
-            base.WndProc(ref m);
-            if (m.Msg == WmPaint) PaintBorder();
+            int next = -1;
+            for (int i = 0; i < _tabs.TabCount; i++) if (_tabs.GetTabRect(i).Contains(at)) { next = i; break; }
+            if (next != _hovered) { _hovered = next; _tabs.Invalidate(); }
         }
 
-        private void PaintBorder()
+        protected override void WndProc(ref Message m)
         {
-            if (_tabs.IsDisposed || !_tabs.IsHandleCreated || _tabs.TabCount == 0) return;
+            if (m.Msg == WmEraseBackground) { m.Result = 1; return; }
+            if (m.Msg == WmPrintClient && m.WParam != IntPtr.Zero)
+            {
+                using var printed = Graphics.FromHdc(m.WParam);
+                Draw(printed);
+                return;
+            }
+            if (m.Msg != WmPaint) { base.WndProc(ref m); return; }
+            var hdc = BeginPaint(Handle, out var info);
+            try
+            {
+                if (_tabs.ClientSize.Width <= 0 || _tabs.ClientSize.Height <= 0) return;
+                using var buffer = BufferedGraphicsManager.Current.Allocate(hdc, _tabs.ClientRectangle);
+                Draw(buffer.Graphics);
+                buffer.Render();
+            }
+            finally { EndPaint(Handle, ref info); }
+        }
+
+        private void Draw(Graphics g)
+        {
             var palette = (_tabs.FindForm() as MainWindow)?.CurrentSkinColors ?? ColorsFromTheme(ThemeManager.Current);
-            int stripBottom = 0;
-            for (int i = 0; i < _tabs.TabCount; i++) stripBottom = Math.Max(stripBottom, _tabs.GetTabRect(i).Bottom);
-            var pane = new Rectangle(0, stripBottom, _tabs.ClientSize.Width, _tabs.ClientSize.Height - stripBottom);
-            if (pane.Width < 8 || pane.Height < 8) return;
-            using var g = Graphics.FromHwnd(_tabs.Handle);
-            using var edge = new Pen(ActionOutline(palette.Border, UiTheme.PageBackground));
-            using var fill = new Pen(UiTheme.PageBackground);
-            g.DrawRectangle(edge, pane.X, pane.Y, pane.Width - 1, pane.Height - 1);
-            for (int i = 1; i <= 2; i++) g.DrawRectangle(fill, pane.X + i, pane.Y + i, pane.Width - 1 - 2 * i, pane.Height - 1 - 2 * i);
+            var behind = _tabs.Parent is { BackColor.A: 255 } parent ? parent.BackColor : UiTheme.PageBackground;
+            g.Clear(behind);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            for (int i = 0; i < _tabs.TabCount; i++)
+            {
+                var at = Rectangle.Inflate(_tabs.GetTabRect(i), -3, -3);
+                if (at.Width < 12 || at.Height < 12) continue;
+                bool current = i == _tabs.SelectedIndex;
+                var fill = current ? palette.Accent : i == _hovered ? palette.Hover : behind;
+                using var path = UiTheme.RoundedPath(at, at.Height / 2);
+                using var brush = new SolidBrush(fill);
+                g.FillPath(brush, path);
+                using var edge = new Pen(current ? (_tabs.Focused ? palette.Text : palette.Accent) : ActionOutline(palette.Border, behind));
+                g.DrawPath(edge, path);
+                TextRenderer.DrawText(g, _tabs.TabPages[i].Text, _tabs.Font, at,
+                    current ? Color.White : ActionCaptionInk(palette.Text, fill, _tabs.Enabled),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
         }
     }
 }

@@ -111,6 +111,9 @@ namespace MotionDesk.Containers
                 if (e.KeyCode == Keys.Enter) SaveTitle();
                 else title.Text = savedTitle;
             };
+            // the box sits on the middle line of the taller button
+            rename.Margin = new Padding(8, 0, 0, 0);
+            title.Margin = new Padding(0, Math.Max(0, (rename.Height - title.PreferredHeight) / 2), 0, 0);
             titleRow.Controls.Add(title);
             titleRow.Controls.Add(rename);
             Controls.Add(titleRow);
