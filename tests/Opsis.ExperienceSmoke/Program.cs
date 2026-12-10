@@ -2818,7 +2818,10 @@ try
     Check(WindowsUpdateGuard.RequiresReview, "hold persists after change");
     WindowsUpdateGuard.ApproveCurrentBuild();
     Check(WindowsUpdateGuard.RuntimeHold && WindowsUpdateGuard.RequiresReview && WindowsUpdateGuard.RestartRequired, "user approval keeps the process latch until restart");
-    Check(string.IsNullOrEmpty(WindowsUpdateGuard.Read().PendingFingerprint), "approval is persisted");
+    var approvedGuard = WindowsUpdateGuard.Read();
+    Check(string.IsNullOrEmpty(approvedGuard.PendingFingerprint) && string.IsNullOrEmpty(approvedGuard.PendingShellStamp) &&
+        approvedGuard.LastApprovedFingerprint == OpsisRecoveryHub.WindowsFingerprint() &&
+        approvedGuard.LastApprovedShellStamp == OpsisRecoveryHub.ReadShellCompatibilityStamp(), "approval is persisted and exact Windows identity verified on disk");
     WindowsUpdateGuard.ResetProcessLatchForTests();
     Check(!WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold, "after a restart the approved build is no longer held");
     File.WriteAllText(stateFile, "{ malformed");
