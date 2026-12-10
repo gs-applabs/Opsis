@@ -298,8 +298,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
     {
         var binding = _binding.SelectedItem?.ToString() ?? "Text";
         _format.Items.Clear(); _format.Items.Add("Default");
-        if (binding == "Clock") _format.Items.AddRange(new object[] { "HH:mm", "HH:mm:ss" });
-        if (binding == "Date") _format.Items.AddRange(new object[] { "dd/MM/yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dddd, dd MMMM yyyy" });
+        _format.Items.AddRange(OpsisWidgetDesigner.TemporalFormats(binding));
         _format.SelectedItem = previous != null && _format.Items.Contains(previous) ? previous : "Default";
         _format.Enabled = binding is "Clock" or "Date";
     }

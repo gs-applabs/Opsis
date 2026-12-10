@@ -3863,6 +3863,21 @@ try
         catch (InvalidDataException) { refusedFormula = true; }
         Check(refusedFormula, "DEV-D03 unsupported literal arithmetic refused: " + unsafeExpression);
     }
+    var constantCalc = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Calc]\nMeasure=Calc\nFormula=2+3*(4+1)\n[Meter]\nMeter=String\nMeasureName=Calc\nText=%1", "Constant Calc");
+    Check(constantCalc.Binding == "Text" && constantCalc.Text == "17", "DEV-D02 constant Calc converts once into native static text");
+    foreach (string formula in new[]{"CPU+1", "1/0", "random()", "2/3"})
+    {
+        bool badCalc = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[Calc]\nMeasure=Calc\nFormula=" + formula + "\n[Meter]\nMeter=String\nMeasureName=Calc", "Bad Calc"); }
+        catch (InvalidDataException) { badCalc = true; }
+        Check(badCalc, "DEV-D02 unsupported Calc refused: " + formula);
+    }
+    var extraDate = OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=Time\nFormat=%d.%m.%Y\n[T]\nMeter=String\nMeasureName=M", "Dotted Date");
+    var extraClock = OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=Time\nFormat=%I:%M %p\n[T]\nMeter=String\nMeasureName=M", "Twelve Hour");
+    Check(extraDate.DisplayFormat == "dd.MM.yyyy" && OpsisWidgetDesigner.FormatTemporal("Date", extraDate.DisplayFormat, new DateTime(2026,12,10)) == "10.12.2026" &&
+        extraClock.DisplayFormat == "hh:mm tt" && OpsisWidgetDesigner.TemporalFormats("Clock").Contains(extraClock.DisplayFormat),
+        "DEV-D02 imported temporal formats share native renderer and editor allowlist");
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
     var imageSkinRoot = Path.Combine(folder,"rain-image-fixture");
     Directory.CreateDirectory(imageSkinRoot);

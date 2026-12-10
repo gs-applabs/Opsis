@@ -566,9 +566,13 @@ public static class OpsisRainmeterSkinImporter
                 {
                     "" or "%H:%M:%S" => ("Clock", "HH:mm:ss"),
                     "%H:%M" => ("Clock", "HH:mm"),
+                    "%I:%M %p" => ("Clock", "hh:mm tt"),
+                    "%I:%M:%S %p" => ("Clock", "hh:mm:ss tt"),
                     "%d/%m/%Y" => ("Date", "dd/MM/yyyy"),
                     "%Y-%m-%d" => ("Date", "yyyy-MM-dd"),
                     "%m/%d/%Y" => ("Date", "MM/dd/yyyy"),
+                    "%d.%m.%Y" => ("Date", "dd.MM.yyyy"),
+                    "%d-%m-%Y" => ("Date", "dd-MM-yyyy"),
                     "%A, %d %B %Y" => ("Date", "dddd, dd MMMM yyyy"),
                     _ => throw new InvalidDataException("Unsupported Rainmeter Time format.")
                 };
@@ -579,7 +583,17 @@ public static class OpsisRainmeterSkinImporter
             else if (type.Equals("PhysicalMemory", StringComparison.OrdinalIgnoreCase) && format == "" &&
                 (!options.TryGetValue("Total", out var total) || total == "0"))
                 binding = "RAM";
-            else throw new InvalidDataException("Only built-in Time, total CPU and used physical-memory measures are supported.");
+            else if (type.Equals("Calc", StringComparison.OrdinalIgnoreCase) && format == "" && !bar &&
+                options.TryGetValue("Formula", out var formula) && !string.IsNullOrWhiteSpace(formula))
+            {
+                // A constant Calc is converted once into native static text. No
+                // measure polling, expression references or executable runtime.
+                if (display != "" && display != "%1")
+                    throw new InvalidDataException("Constant Calc supports an empty Text or exactly %1.");
+                int result = VisualNumber("(" + formula + ")", 0, -1000000, 1000000);
+                display = result.ToString(CultureInfo.InvariantCulture);
+            }
+            else throw new InvalidDataException("Only built-in Time, total CPU, used physical-memory and constant integer Calc String measures are supported.");
         }
 
         // No active components other than one meter and one allowlisted built-in measure.
@@ -610,6 +624,8 @@ public static class OpsisRainmeterSkinImporter
                 if (binding is "Clock" or "Date") allowed.Add("Format");
                 if (binding == "CPU") allowed.Add("Processor");
                 if (binding == "RAM") allowed.Add("Total");
+                if (binding == "Text" && opts.TryGetValue("Measure", out var measureType) &&
+                    measureType.Equals("Calc", StringComparison.OrdinalIgnoreCase)) allowed.Add("Formula");
                 if (opts.Keys.Any(k => !allowed.Contains(k)))
                     throw new InvalidDataException("Unsupported measure option.");
                 if (opts.TryGetValue("DynamicVariables", out var flag) && flag != "0")

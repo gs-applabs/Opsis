@@ -237,9 +237,17 @@ public static class OpsisWidgetDesigner
         return true;
     }
 
-    public static bool ValidDisplayFormat(string binding, string? format) => format == null ||
-        (binding == "Clock" && format is ("HH:mm" or "HH:mm:ss")) ||
-        (binding == "Date" && format is ("dd/MM/yyyy" or "yyyy-MM-dd" or "MM/dd/yyyy" or "dddd, dd MMMM yyyy"));
+    // One allowlist for importer validation, editor selection and native renderer.
+    private static readonly string[] ClockFormats = ["HH:mm", "HH:mm:ss", "hh:mm tt", "hh:mm:ss tt"];
+    private static readonly string[] DateFormats = ["dd/MM/yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dddd, dd MMMM yyyy", "dd.MM.yyyy", "dd-MM-yyyy"];
+    private static string[] AllowedFormats(string binding) => binding switch
+    {
+        "Clock" => ClockFormats, "Date" => DateFormats, _ => Array.Empty<string>()
+    };
+    internal static string[] TemporalFormats(string binding) => AllowedFormats(binding).ToArray();
+
+    public static bool ValidDisplayFormat(string binding, string? format) =>
+        format == null || AllowedFormats(binding).Contains(format, StringComparer.Ordinal);
 
     internal static string FormatTemporal(string binding, string? format, DateTime value)
     {
@@ -247,6 +255,8 @@ public static class OpsisWidgetDesigner
             throw new InvalidDataException("Unsupported temporal widget format.");
         // Literal separators preserve the requested Rainmeter format in all locales.
         string pattern = format switch { "HH:mm" => "HH':'mm", "HH:mm:ss" => "HH':'mm':'ss",
+            "hh:mm tt" => "hh':'mm tt", "hh:mm:ss tt" => "hh':'mm':'ss tt",
+            "dd.MM.yyyy" => "dd'.'MM'.'yyyy", "dd-MM-yyyy" => "dd'-'MM'-'yyyy",
             "dd/MM/yyyy" => "dd'/'MM'/'yyyy", "yyyy-MM-dd" => "yyyy'-'MM'-'dd",
             "MM/dd/yyyy" => "MM'/'dd'/'yyyy", "dddd, dd MMMM yyyy" => "dddd, dd MMMM yyyy",
             _ => binding == "Clock" ? "HH:mm:ss" : "dddd, dd MMMM yyyy" };
