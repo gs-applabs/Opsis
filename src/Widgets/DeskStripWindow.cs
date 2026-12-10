@@ -649,14 +649,19 @@ namespace MotionDesk.Widgets
         protected override void OnInvalidated(InvalidateEventArgs e)
         {
             base.OnInvalidated(e);
-            if (!_wantGpu || !Visible) return;
+            if (!_wantGpu || !Visible || IsDisposed || Disposing || _dockResourcesReleased) return;
             _layeredDirty = true;
             if (!_layeredTimer.Enabled) _layeredTimer.Start();   // coalesce: at most one repaint per 8 ms
         }
 
         private void RepaintLayered()
         {
-            if (!_wantGpu || !IsHandleCreated || IsDisposed || !Visible || Width <= 0 || Height <= 0) return;
+            if (!_wantGpu || !IsHandleCreated || IsDisposed || Disposing || !Visible || Width <= 0 || Height <= 0)
+            {
+                _layeredDirty = false;
+                _layeredTimer.Stop();
+                return;
+            }
             _layeredDirty = false;
             _layered ??= new LayeredSurface();
             using (var g = _layered.Begin(Width, Height))
@@ -712,8 +717,8 @@ namespace MotionDesk.Widgets
 #endif
         }
 
-        protected override void OnLocationChanged(EventArgs e) { base.OnLocationChanged(e); if (_wantGpu) { SyncGlassPane(); _layeredDirty = true; } }
-        protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (_wantGpu) { SyncGlassPane(); _layeredDirty = true; } }
+        protected override void OnLocationChanged(EventArgs e) { base.OnLocationChanged(e); if (_wantGpu && Visible && !IsDisposed && !Disposing && !_dockResourcesReleased) { SyncGlassPane(); Invalidate(); } }
+        protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (_wantGpu && Visible && !IsDisposed && !Disposing && !_dockResourcesReleased) { SyncGlassPane(); Invalidate(); } }
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);

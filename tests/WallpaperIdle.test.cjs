@@ -77,3 +77,11 @@ test('native wallpaper timers retain single-flight and generation checks (source
     assert.match(host, /finally \{ _pointerBusy = false; \}/);
     assert.match(host, /if \(!ReferenceEquals\(_displayDebounce, ticket\)\) return;/);
 });
+
+test('DeskStrip layered repaint retires invalid surface; wallpaper audio reuses rounding buffer', () => {
+    const dock = fs.readFileSync(require.resolve('../src/Widgets/DeskStripWindow.cs'), 'utf8');
+    const host = fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'), 'utf8');
+    assert.match(dock, /Width <= 0 \|\| Height <= 0\)\s*\{\s*_layeredDirty = false;\s*_layeredTimer.Stop\(\);/);
+    assert.match(host, /readonly double\[\] _roundedAudioBands = new double\[24\]/);
+    assert.match(host, /JsonSerializer.Serialize\(_roundedAudioBands\)/);
+});

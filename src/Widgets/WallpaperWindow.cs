@@ -55,6 +55,7 @@ namespace MotionDesk.Widgets
 
         // ---- API for local web wallpapers (pushed to the page by the window, see WallpaperWindow.SetApiPump) ----
         private AudioSpectrumService? _spectrum;
+        private readonly double[] _roundedAudioBands = new double[24];
         private bool _apiActive;
         internal void PauseSpectrum() { var spectrum = _spectrum; _spectrum = null; spectrum?.Dispose(); }
         internal Action<bool>? ApiChanged { get; set; }
@@ -150,7 +151,13 @@ namespace MotionDesk.Widgets
         internal string BuildAudioJson()
         {
             if (OwnerClosed) return "[]";
-            try { _spectrum ??= new MotionDesk.Services.AudioSpectrumService(24); return JsonSerializer.Serialize(_spectrum.GetBands().Select(b => Math.Round(b, 3))); }
+            try
+            {
+                _spectrum ??= new MotionDesk.Services.AudioSpectrumService(24);
+                var bands = _spectrum.GetBands();
+                for (int i = 0; i < _roundedAudioBands.Length; i++) _roundedAudioBands[i] = Math.Round(bands[i], 3);
+                return JsonSerializer.Serialize(_roundedAudioBands);
+            }
             catch (Exception) { return "[]"; }
         }
 

@@ -1,7 +1,7 @@
 name: OPSIS 3750 paired resource regression
 on:
   push:
-    branches: [codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-20-resource-hotspots, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, codex/3750-r3-next-12-unified]
+    branches: [codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-20-resource-hotspots, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, codex/3750-r3-next-12-unified, develop/3.6.0.3750]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +36,8 @@ jobs:
           python-version: "3.12"
       - name: Run existing UiResourceAudit on both exact builds in the same VM
         run: |
-          & tests/integration/Invoke-PairedResourceAudit.ps1 -Order '${{ matrix.order }}' -Cycles 6 -SoakMinutes 8
+          $baseline = if ($env:GITHUB_REF -eq 'refs/heads/develop/3.6.0.3750') { '3750-stability' } else { '3600-historical' }
+          & tests/integration/Invoke-PairedResourceAudit.ps1 -Order '${{ matrix.order }}' -Cycles 6 -SoakMinutes 8 -Baseline $baseline
       - name: Compare original measured evidence without inventing leak certification
         if: always()
         run: |
