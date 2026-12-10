@@ -354,6 +354,10 @@ internal sealed class ReplacementTaskbar : Form
             SyncPulse();
             return;
         }
+        // A live context menu owns its controls until WinForms closes it.
+        // Leave the previous key so the next refresh retries the rebuild.
+        if (ContextMenuStrip?.Visible == true || _apps.Controls.Cast<Control>().Any(item => item.ContextMenuStrip?.Visible == true))
+            return;
         _content = key;
         _start.Invalidate();
         _vertical = vertical;
@@ -447,7 +451,11 @@ internal sealed class ReplacementTaskbar : Form
                 };
             }
             item.ContextMenuStrip = menu;
-            item.Disposed += (_, _) => menu.Dispose();
+            var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            item.Disposed += (_, _) => ui.Post(_ =>
+            {
+                if (!menu.IsDisposed) { menu.Close(); menu.Dispose(); }
+            }, null);
         }
         _apps.Controls.Add(item);
     }

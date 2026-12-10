@@ -947,7 +947,13 @@ namespace MotionDesk.Widgets
                 if (it.Pinned) UnpinApp(it.Key); else PinApp(it.Target ?? it.Key);
             });
             _contextOpen = true;
-            menu.Closed += (_, _) => { _contextOpen = false; menu.Dispose(); };
+            var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            menu.Closed += (_, _) =>
+            {
+                _contextOpen = false;
+                // WinForms still completes its modal menu dispatch after Closed.
+                ui.Post(_ => { if (!menu.IsDisposed) menu.Dispose(); }, null);
+            };
             menu.Show(this, at);
         }
 
