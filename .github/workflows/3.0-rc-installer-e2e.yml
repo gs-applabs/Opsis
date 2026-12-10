@@ -103,9 +103,11 @@ jobs:
           $before = (Get-FileHash (Join-Path $target 'Opsis.exe')).Hash
           $evidence = Join-Path $PWD 'Output/upgrade-evidence'
           New-Item -ItemType Directory -Force $evidence | Out-Null
+          $candidateVersion = [version](Get-Item (Join-Path $target 'Opsis.exe')).VersionInfo.FileVersion
+          $newerVersion = [version]::new($candidateVersion.Major, $candidateVersion.Minor, $candidateVersion.Build, ($candidateVersion.Revision + 1)).ToString()
           $fixtures = @(
             @{version='2.4.5.9999'; reason='predates supported migration floor'; name='floor'},
-            @{version='3.0.0.3601'; reason='installed version is newer'; name='downgrade'},
+            @{version=$newerVersion; reason='installed version is newer'; name='downgrade'},
             @{version='3.0.0.10000'; reason='installed version is newer'; name='numeric-order'},
             @{version='2.4.bad'; reason='malformed registered version'; name='malformed'},
             @{version='2.4.6.'; reason='malformed registered version'; name='trailing-dot'}
