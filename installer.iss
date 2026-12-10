@@ -142,6 +142,12 @@ Root: HKCU; Subkey: "Software\Classes\DesktopBackground\shellex\ContextMenuHandl
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{7F45B246-0BA9-4C86-AB71-09F969610F62}"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\Opsis"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Opsis"; ValueData: """{app}\{#MyAppExeName}"" --background"; Tasks: autostart; Flags: uninsdeletevalue
+; Also when "Start with Windows" was switched on later in the program: the uninstaller removes the value.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Opsis"; Flags: dontcreatekey uninsdeletevalue
+
+[UninstallRun]
+; The "start early" scheduled task would stay behind and point at a removed program.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Opsis\Start with the desktop"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DelOpsisStartTask"
 
 [Run]
 #ifdef CrawlerSetup
