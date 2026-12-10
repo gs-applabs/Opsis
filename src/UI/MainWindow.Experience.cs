@@ -811,7 +811,7 @@ public sealed partial class MainWindow
                 days.Visible = trigger.SelectedItem?.ToString() == "SelectedDaysAt";
             };
             var action = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-            action.Items.AddRange(new object[] { "Scene", "AppearancePreset", "ThemeMode", "HotCorners" });
+            action.Items.AddRange(new object[] { "Scene", "AppearancePreset", "ThemeMode", "HotCorners", "WorkspaceProfile" });
             action.SelectedIndex = 2;
             var target = new ComboBox { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
             void RefreshTargets()
@@ -821,6 +821,8 @@ public sealed partial class MainWindow
                 {
                     "Scene" => WeatherSceneComposer.List(),
                     "AppearancePreset" => AppearancePresets.List(),
+                    "WorkspaceProfile" => WorkspaceProfileService.ListProfiles().Where(p => AutomationService.IsExactProfileName(p) &&
+                        !p.Equals("Last Session", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("__opsis", StringComparison.OrdinalIgnoreCase)).ToArray(),
                     "ThemeMode" => new[] { "Follow", "Light", "Dark" },
                     "HotCorners" => new[] { "Off", "On" },
                     _ => Array.Empty<string>()

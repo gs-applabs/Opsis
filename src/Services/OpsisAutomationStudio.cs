@@ -43,7 +43,7 @@ public static class OpsisAutomationStudio
     private static readonly HashSet<string> FiredStartup = new(StringComparer.OrdinalIgnoreCase);
     private static string ConfigPath => Path.Combine(AppPaths.AppDataFolder, "automations.json");
     private static readonly HashSet<string> Triggers = new(StringComparer.Ordinal) { "Startup","DailyAt","WeekdayAt","WeekendAt","SelectedDaysAt" };
-    private static readonly HashSet<string> Actions = new(StringComparer.Ordinal) { "Scene","AppearancePreset","ThemeMode","HotCorners" };
+    private static readonly HashSet<string> Actions = new(StringComparer.Ordinal) { "Scene","AppearancePreset","ThemeMode","HotCorners","WorkspaceProfile" };
 
     public static Configuration Read()
     {
@@ -144,6 +144,9 @@ public static class OpsisAutomationStudio
                 throw new InvalidDataException("Invalid theme action.");
             if (r.Action == "HotCorners" && r.Target is not ("On" or "Off"))
                 throw new InvalidDataException("Invalid Hot Corners action.");
+            if (r.Action == "WorkspaceProfile" && (!AutomationService.IsExactProfileName(r.Target) ||
+                r.Target.Equals("Last Session", StringComparison.OrdinalIgnoreCase) || r.Target.StartsWith("__opsis", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Invalid scheduled workspace profile.");
             if (r.Action is "Scene" or "AppearancePreset" && string.IsNullOrWhiteSpace(r.Target))
                 throw new InvalidDataException("Missing automation target.");
         }
@@ -262,6 +265,11 @@ public static class OpsisAutomationStudio
             case "Scene": WeatherSceneComposer.Apply(r.Target); return;
             case "AppearancePreset": AppearancePresets.Apply(r.Target); return;
             case "ThemeMode": ApplyThemeAction(r.Target); return;
+            case "WorkspaceProfile":
+                if (!WorkspaceProfileService.ListProfiles().Contains(r.Target, StringComparer.OrdinalIgnoreCase) ||
+                    !WorkspaceProfileService.Load(r.Target))
+                    throw new InvalidOperationException("Scheduled workspace profile could not be activated.");
+                return;
             case "HotCorners":
                 {
                     bool enabled = r.Target == "On";

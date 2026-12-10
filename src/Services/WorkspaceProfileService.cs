@@ -342,6 +342,58 @@ public static class WorkspaceProfileService
         return ReadPortable(sourcePath).Monitors.ToArray();
     }
 
+    private static string ManagedProfilePath(string name)
+    {
+        if (name.Length > 100 || !AutomationService.IsExactProfileName(name) ||
+            name.Equals("Last Session", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("__opsis", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Choose a valid non-reserved workspace profile name.");
+        var path = Path.Combine(Root, name + ".json");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
+        return path;
+    }
+
+    /// <summary>Copy saved metadata rather than recapturing the currently active desktop.</summary>
+    public static void Duplicate(string source, string destination)
+    {
+        if (!AutomationService.IsExactProfileName(source)) throw new ArgumentException("Invalid source profile.");
+        var from = Path.Combine(Root, source + ".json");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(from);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(from + ".bak");
+        var profile = ReadValidated(from) ?? throw new InvalidDataException("No valid saved source profile.");
+        var target = ManagedProfilePath(destination);
+        if (File.Exists(target) || File.Exists(target + ".bak") || Directory.Exists(target))
+            throw new IOException("A profile or recovery copy already exists with this name.");
+        profile.Name = destination;
+        // Never overwrite another profile, even if a concurrent operation creates it.
+        var json = JsonSerializer.SerializeToUtf8Bytes(profile, new JsonSerializerOptions { WriteIndented = true });
+        if (json.Length > 16 * 1024 * 1024) throw new InvalidDataException("Profile exceeds quota.");
+        using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try { output.Write(json); output.Flush(true); }
+        catch { output.Dispose(); File.Delete(target); throw; }
+    }
+
+    public static void SaveReviewed(string name, bool replace)
+    {
+        var path = ManagedProfilePath(name);
+        if (!replace && (File.Exists(path) || File.Exists(path + ".bak")))
+            throw new IOException("Profile already exists; explicit replacement required.");
+        if (replace) OpsisRecoveryHub.Snapshot("Before replacing workspace profile " + name);
+        Save(name);
+    }
+
+    public static void DeleteReviewed(string name)
+    {
+        var path = ManagedProfilePath(name);
+        if (!File.Exists(path) && !File.Exists(path + ".bak")) return;
+        OpsisRecoveryHub.Snapshot("Before deleting workspace profile " + name);
+        // A recovery copy cannot silently resurrect a deliberately removed profile.
+        // Remove the backup first so failure leaves the primary accessible.
+        if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
+        if (File.Exists(path)) File.Delete(path);
+    }
+
     public static void Delete(string name)
     {
         var path = Path.Combine(Root, Sanitize(name) + ".json");

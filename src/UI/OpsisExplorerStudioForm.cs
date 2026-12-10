@@ -108,7 +108,9 @@ public sealed class OpsisExplorerStudioForm : Form
             var loadNamed = new Button { Text = "Load named / Φόρτωση", AutoSize = true };
             var deleteNamed = new Button { Text = "Delete named / Διαγραφή", AutoSize = true };
             var renameNamed = new Button { Text = "Rename / Μετονομασία", AutoSize = true };
-            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, deleteNamed]);
+            var importNamed = new Button { Text = "Import JSON / Εισαγωγή", AutoSize = true };
+            var exportNamed = new Button { Text = "Export JSON / Εξαγωγή", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, deleteNamed, importNamed, exportNamed]);
             var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
             var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
             var upFolder = new Button { Text = "↑", AutoSize = true, AccessibleName = "Move folder up" };
@@ -162,6 +164,24 @@ public sealed class OpsisExplorerStudioForm : Form
                 RefreshNamed(name);
             });
             loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
+            importNamed.Click += (_, _) => TryAction(() =>
+            {
+                using var picker = new OpenFileDialog { Filter = "Explorer session (*.json)|*.json", CheckFileExists = true };
+                if (picker.ShowDialog(dialog) != DialogResult.OK) return;
+                var imported = ExplorerSessionStore.ReadPortableNamed(picker.FileName);
+                Display(imported.Folders);
+                named.Text = imported.Name;
+                MessageBox.Show(dialog, "Imported for review only. Edit the folder list and save under a name if desired. No folders were opened. / Μόνο προεπισκόπηση.", "Opsis");
+            });
+            exportNamed.Click += (_, _) => TryAction(() =>
+            {
+                string name = named.Text.Trim();
+                _ = ExplorerSessionStore.ReadNamed(name);
+                using var picker = new SaveFileDialog { Filter = "Explorer session (*.json)|*.json",
+                    FileName = "opsis-explorer-session.json", OverwritePrompt = false };
+                if (picker.ShowDialog(dialog) != DialogResult.OK) return;
+                ExplorerSessionStore.ExportPortableNamed(name, picker.FileName);
+            });
             renameNamed.Click += (_, _) => TryAction(() =>
             {
                 string oldName = named.Text.Trim();

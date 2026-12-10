@@ -134,6 +134,49 @@ public static class ExplorerSessionStore
         }
     }
 
+    public sealed record PortableSession(int Schema, string Name, string[] Folders);
+
+    internal static PortableSession ParsePortableNamed(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 512 * 1024)
+            throw new InvalidDataException("Explorer session file exceeds quota.");
+        using var doc = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+            doc.RootElement.EnumerateObject().Any(p => p.Name is not ("Schema" or "Name" or "Folders")))
+            throw new InvalidDataException("Unsupported Explorer session fields.");
+        var session = doc.RootElement.Deserialize<PortableSession>();
+        if (session == null || session.Schema != 1 || !ValidSessionName(session.Name) ||
+            session.Folders == null || session.Folders.Length is < 1 or > MaximumFolders ||
+            session.Folders.Any(p => !IsLocalFolderSyntax(p)) ||
+            session.Folders.Distinct(StringComparer.OrdinalIgnoreCase).Count() != session.Folders.Length)
+            throw new InvalidDataException("Invalid ordered Explorer session.");
+        return session;
+    }
+
+    private static void RequirePortableSessionPath(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a local Explorer session JSON file.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+    }
+
+    public static PortableSession ReadPortableNamed(string path)
+    {
+        RequirePortableSessionPath(path);
+        return ParsePortableNamed(ReadSessionText(path, 512 * 1024));
+    }
+
+    public static void ExportPortableNamed(string name, string destination)
+    {
+        RequirePortableSessionPath(destination);
+        var session = new PortableSession(1, name, ReadNamed(name));
+        using var stream = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(stream, session, new JsonSerializerOptions { WriteIndented = true });
+        stream.Flush(true);
+    }
+
     public static bool DeleteNamed(string name)
     {
         if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));

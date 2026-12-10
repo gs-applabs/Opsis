@@ -4841,18 +4841,60 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             AddText(panel, LocalizationManager.T("Profiles.Intro"));
             var list = new ListBox { Width = 440, Height = 180, Font = new Font("Segoe UI", 10) };
-            void Refresh() { list.Items.Clear(); foreach (var p in WorkspaceProfileService.ListProfiles()) list.Items.Add(p); }
-            Refresh(); panel.Controls.Add(list);
-            var name = new TextBox { Width = 240, Text = "Work" }; panel.Controls.Add(name);
+            void Refresh(string? select = null)
+            {
+                select ??= list.SelectedItem?.ToString();
+                list.Items.Clear();
+                foreach (var p in WorkspaceProfileService.ListProfiles().Where(p => !p.StartsWith("__opsis", StringComparison.OrdinalIgnoreCase))) list.Items.Add(p);
+                if (select != null && list.Items.Contains(select)) list.SelectedItem = select;
+                else if (list.Items.Count > 0) list.SelectedIndex = 0;
+            }
+            var name = new TextBox { Width = 240, Text = "Work", MaxLength = 100, AccessibleName = StudioText("Workspace profile name", "Όνομα προφίλ") };
+            var profileInfo = new Label { AutoSize = true, MaximumSize = new Size(620, 0), ForeColor = UiTheme.TextSecondary };
+            list.SelectedIndexChanged += (_, _) =>
+            {
+                if (list.SelectedItem is not string selected) { profileInfo.Text = ""; return; }
+                name.Text = selected;
+                profileInfo.Text = selected.Equals("Last Session", StringComparison.OrdinalIgnoreCase)
+                    ? StudioText("Reserved automatic session. You may load or copy it.", "Δεσμευμένη αυτόματη συνεδρία. Επιτρέπεται φόρτωση ή αντιγραφή.")
+                    : StudioText("Saved profile. Load, preview or duplicate without changing the saved original.", "Αποθηκευμένο προφίλ. Φόρτωση, προεπισκόπηση ή αντιγραφή χωρίς αλλαγή του πρωτοτύπου.");
+            };
+            Refresh(); panel.Controls.Add(list); panel.Controls.Add(name); panel.Controls.Add(profileInfo);
+            void ProfileAction(Action action)
+            {
+                try { action(); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            }
             AddIconButtonGrid(panel,
-                ("Save", LocalizationManager.T("Profiles.SaveCurrentAsProfile"), (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text)) { WorkspaceProfileService.Save(name.Text.Trim()); Refresh(); } }),
+                ("Save", LocalizationManager.T("Profiles.SaveCurrentAsProfile"), (_, _) => ProfileAction(() =>
+                {
+                    string requested = name.Text.Trim();
+                    if (requested.Length == 0) return;
+                    bool exists = WorkspaceProfileService.ListProfiles().Contains(requested, StringComparer.OrdinalIgnoreCase);
+                    if (exists && MessageBox.Show(this, StudioText("Replace saved profile ", "Αντικατάσταση προφίλ ") + requested + "?", "OPSIS",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    WorkspaceProfileService.SaveReviewed(requested, exists); Refresh(requested);
+                })),
                 ("Restore", LocalizationManager.T("Profiles.LoadSelected"), (_, _) => { if (list.SelectedItem is string p && ConfirmProfileChanges(p) && WorkspaceProfileService.Load(p)) { NavigateTo("Dashboard"); } }),
                 ("Preview", StudioText("Preview for 30 seconds", "Προεπισκόπηση 30 δευτερολέπτων"), (_, _) =>
                 {
                     if (list.SelectedItem is string p) PreviewProfileWithRollback(p);
                 }),
                 ("Add", LocalizationManager.T("Profiles.CreateUpdateDefaults"), (_, _) => { foreach (var p in new[] { "Work", "Gaming", "Focus" }) { if (!WorkspaceProfileService.ListProfiles().Contains(p, StringComparer.OrdinalIgnoreCase)) WorkspaceProfileService.Save(p); } Refresh(); }),
-                ("Delete", LocalizationManager.T("Profiles.DeleteSelected"), (_, _) => { if (list.SelectedItem is string p && !p.Equals("Last Session", StringComparison.OrdinalIgnoreCase)) { WorkspaceProfileService.Delete(p); Refresh(); } }));
+                ("Delete", LocalizationManager.T("Profiles.DeleteSelected"), (_, _) => ProfileAction(() =>
+                {
+                    if (list.SelectedItem is not string p || p.Equals("Last Session", StringComparison.OrdinalIgnoreCase)) return;
+                    if (MessageBox.Show(this, StudioText("Delete saved profile ", "Διαγραφή προφίλ ") + p + "?", "OPSIS",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    WorkspaceProfileService.DeleteReviewed(p); Refresh();
+                })));
+            panel.Controls.Add(StudioButton(StudioText("Duplicate selected profile", "Αντιγραφή επιλεγμένου προφίλ"), () => ProfileAction(() =>
+            {
+                if (list.SelectedItem is not string source) return;
+                string? destination = PromptForText(StudioText("New profile name", "Νέο όνομα προφίλ"), source + " copy");
+                if (string.IsNullOrWhiteSpace(destination)) return;
+                WorkspaceProfileService.Duplicate(source, destination.Trim()); Refresh(destination.Trim());
+            }), width: 235));
             var portability = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
             portability.Controls.Add(StudioButton(StudioText("Export selected profile", "Εξαγωγή προφίλ"), () =>
             {
