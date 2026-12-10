@@ -71,7 +71,7 @@
     },
     {
       "id": "chronikologio",
-      "name": "Χρονικολόγιο — Timeline Calendar",
+      "name": "ΧΡΟΝΙΚΟΛΟΓΙΟ 2.0.0",
       "repo": "san-shmera",
       "installerAsset": "^ChronikologioSetup\\.exe$",
       "checksumAsset": "ChronikologioSetup.exe.sha256",

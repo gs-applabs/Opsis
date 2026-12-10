@@ -65,7 +65,8 @@ namespace MotionDesk.Services
                   (repository == "gs-applabs/OpsisMediaSuite" && asset == "MediaSuite-Plugin.zip") ||
                   (repository == "gs-applabs/OpsisNewsCrawler" && asset == "NewsCrawler-Plugin.zip")))
                 throw new InvalidOperationException("Untrusted plugin release source.");
-            var json = await Http.GetStringAsync($"https://api.github.com/repos/{repository}/releases/latest", ct);
+            string releasePath = repository == "gs-applabs/san-shmera" ? "tags/v2.0.0" : "latest";
+            var json = await Http.GetStringAsync($"https://api.github.com/repos/{repository}/releases/{releasePath}", ct);
             if (json.Length > 2 * 1024 * 1024) throw new InvalidDataException("Release metadata too large.");
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
@@ -76,6 +77,8 @@ namespace MotionDesk.Services
             var tag = root.GetProperty("tag_name").GetString() ?? "";
             if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..")
                 throw new InvalidDataException("Invalid release tag.");
+            if (repository == "gs-applabs/san-shmera" && tag != "v2.0.0")
+                throw new InvalidDataException("Only Chronikologio 2.0.0 is supported.");
             var page = $"https://github.com/{repository}/releases/tag/{Uri.EscapeDataString(tag)}";
             Version? crawlerVersion = repository == "gs-applabs/OpsisNewsCrawler"
                 ? ReadCrawlerProductVersion(tag) ?? throw new InvalidDataException("Invalid Crawler product version.")

@@ -23,10 +23,10 @@
     {
       "id": "chronikologio",
       "repo": "san-shmera",
-      "ref": "80359a80ee1d572e5467d3386a528cc708e5fa7e",
-      "branch": "feat/wpf-heritage-shell",
-      "version": "2.0.0-alpha.3 WPF / plugin product 1.2.1",
-      "role": "WPF standalone and existing WinForms plugin"
+      "ref": "b34296bbf798bec98cddb85540207994719727a3",
+      "branch": "release/2.0.0",
+      "version": "2.0.0",
+      "role": "WPF standalone and hosted plugin ABI 1.0.0.0"
     },
     {
       "id": "gearwin-rc2",

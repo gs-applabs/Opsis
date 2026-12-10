@@ -314,6 +314,22 @@ namespace MotionDesk.Services
         internal static bool IsCurrentCrawlerProduct(string? version) =>
             UpdateCheckService.ReadCrawlerProductVersion(version?.Split('+')[0]) == new Version(0, 31, 0, 0);
 
+        internal const string CurrentChronikologioDll = "Chronikologio.OpsisPlugin.dll";
+        internal static bool IsCurrentChronikologioProduct(string? version) =>
+            UpdateCheckService.ReadCrawlerProductVersion(version?.Split('+')[0]) == new Version(2, 0, 0, 0);
+        internal static bool IsCurrentChronikologioPackage(string dll)
+        {
+            try
+            {
+                return File.Exists(dll) &&
+                    PackagePaths.IsExistingUnlinkedPath(Path.GetDirectoryName(dll)!, dll) &&
+                    AssemblyName.GetAssemblyName(dll).Version == new Version(1, 0, 0, 0) &&
+                    IsCurrentChronikologioProduct(System.Diagnostics.FileVersionInfo.GetVersionInfo(dll).ProductVersion);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
+            { return false; }
+        }
+
         internal static bool IsCurrentCrawlerPackage(string dll)
         {
             try
@@ -404,7 +420,8 @@ namespace MotionDesk.Services
                 {
                     if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) continue;
                     var file = Path.Combine(folder, name);
-                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0) return true;
+                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0 &&
+                        (!name.Equals(CurrentChronikologioDll, StringComparison.OrdinalIgnoreCase) || IsCurrentChronikologioPackage(file))) return true;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
@@ -1312,6 +1329,11 @@ namespace MotionDesk.Services
                     Log("Crawler package skipped: OPSIS 3.0 requires product " + CurrentCrawlerVersion + " and ABI 1.0.0.0. " + dll);
                     return;
                 }
+                if (fileName.Equals(CurrentChronikologioDll, StringComparison.OrdinalIgnoreCase) && !IsCurrentChronikologioPackage(dll))
+                {
+                    Log("Chronikologio package skipped: OPSIS requires product 2.0.0 and ABI 1.0.0.0. " + dll);
+                    return;
+                }
                 if (fileName.Equals("OpsisNewsCrawler.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase) ||
                     fileName.Equals("Chronikologio.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1343,6 +1365,11 @@ namespace MotionDesk.Services
                     if (SamePluginId(plugin.Id, CurrentCrawlerId) && !IsCurrentCrawlerProduct(plugin.Version))
                     {
                         Log("Unsupported Crawler product rejected: " + plugin.Version);
+                        continue;
+                    }
+                    if (SamePluginId(plugin.Id, "chronikologio") && !IsCurrentChronikologioProduct(plugin.Version))
+                    {
+                        Log("Unsupported Chronikologio product rejected: " + plugin.Version);
                         continue;
                     }
                     var existing = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, plugin.Id));

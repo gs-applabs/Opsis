@@ -207,3 +207,19 @@ test('tray uses live Opsis.UI tokens and safety holds lead to recovery without b
   assert.match(family, /"RecoverySafety"/);
   assert.match(source('src/UI/MainWindow.cs'), /_personalizationSection = "recovery"/);
 });
+
+
+test('Chronikologio development and release admission are 2.0.0 only', () => {
+  const lock=JSON.parse(source('suite/ecosystem-lock.json'));
+  const dev=JSON.parse(source('suite/development-lock.json'));
+  const compat=JSON.parse(source('suite/plugin-compatibility.json'));
+  const candidate=lock.developmentCompatibility.chronikologio;
+  assert.equal(candidate.branch,'release/2.0.0');
+  assert.equal(candidate.pluginProductVersion,'2.0.0');
+  assert.equal(dev.providers.find(x=>x.id==='chronikologio').ref,candidate.source);
+  assert.equal(compat.plugins.find(x=>x.repository==='gs-applabs/san-shmera').productVersion,'2.0.0');
+  assert.equal(lock.providers.find(x=>x.id==='chronikologio').tag,'v2.0.0');
+  assert.match(source('src/Services/PluginHost.cs'), /IsCurrentChronikologioPackage/);
+  assert.match(source('src/Services/UpdateCheckService.cs'), /tags\/v2\.0\.0/);
+  assert.match(source('src/Services/FamilyInstallerService.cs'), /tags\/v2\.0\.0/);
+});

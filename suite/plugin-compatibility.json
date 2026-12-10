@@ -39,18 +39,18 @@
       "name": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
       "repository": "gs-applabs/san-shmera",
       "integration": "in-process DLL plugin",
-      "branch": "v1.2.1",
+      "branch": "release/2.0.0",
       "dll": "Chronikologio.OpsisPlugin.dll",
       "assemblyVersion": "1.0.0.0",
-      "productVersion": "1.2.1",
+      "productVersion": "2.0.0",
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
-      "validation": "Published plugin ZIP pinned; actual 3600 validation pending",
+      "validation": "Development candidate only; exact host Windows CI pending; do not use old published assets",
       "development": {
-        "sourceCommit": "c102382a66faf79b918bfbe2624c132374256783",
-        "standaloneVersion": "2.0.0-alpha.3",
-        "validation": "U147 evidence on the earlier pin; pin moved to the name-day card height fix, run 47597498560 PASS on host 445c9550; installer and rights gates separate",
-        "certifiedSourceCommit": "e4b25db1369765a238bf2fd24a4556c52559ecb4"
-      }
+        "sourceCommit": "b34296bbf798bec98cddb85540207994719727a3",
+        "standaloneVersion": "2.0.0",
+        "validation": "Source ABI and shared Git blobs match; runtime pending"
+      },
+      "sourceCommit": "b34296bbf798bec98cddb85540207994719727a3"
     },
     {
       "name": "Opsis Media Suite",

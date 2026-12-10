@@ -48,7 +48,7 @@ namespace MotionDesk.Widgets
             return result;
         }
 
-        public string ReleasesUrl => $"https://github.com/{Owner}/{Repo}/releases/latest";
+        public string ReleasesUrl => Repo == "san-shmera" ? $"https://github.com/{Owner}/{Repo}/releases/tag/v2.0.0" : $"https://github.com/{Owner}/{Repo}/releases/latest";
 
         /// <summary>Reads the family list (pure, testable). Unknown / broken entries are skipped.</summary>
         public static IReadOnlyList<FamilyApp> Parse(string json, string language)

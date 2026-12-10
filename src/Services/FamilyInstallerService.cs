@@ -37,6 +37,7 @@ internal static class FamilyInstallerService
             assets.GetArrayLength() > 200) return null;
         string tag = tagNode.GetString() ?? "";
         if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") || tag is "." or "..") return null;
+        if (app.Repo == "san-shmera" && tag != "v2.0.0") return null;
         Regex pattern;
         try { pattern = new Regex(app.InstallerAssetPattern!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)); }
         catch (ArgumentException) { return null; }
@@ -73,7 +74,8 @@ internal static class FamilyInstallerService
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Family");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        var json = await http.GetStringAsync($"https://api.github.com/repos/{app.Owner}/{app.Repo}/releases/latest", ct);
+        string releasePath = app.Repo == "san-shmera" ? "tags/v2.0.0" : "latest";
+        var json = await http.GetStringAsync($"https://api.github.com/repos/{app.Owner}/{app.Repo}/releases/{releasePath}", ct);
         return Parse(app, json);
     }
 

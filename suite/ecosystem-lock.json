@@ -36,18 +36,12 @@
     {
       "id": "chronikologio",
       "repo": "san-shmera",
-      "tag": "v1.2.1",
+      "tag": "v2.0.0",
       "role": "calendar widget and feeds; native fallback",
-      "assets": [
-        {
-          "name": "Chronikologio-Plugin.zip",
-          "sha256": "faf2dca865d9b45075aa9ebdeb564e006f618e24d5f5a8f8aa947a21f6525829"
-        },
-        {
-          "name": "ChronikologioSetup.exe",
-          "sha256": "5eb58e0e668388b20cf31b7776dd55410583c207df3126b86c0001ebdc52f178"
-        }
-      ]
+      "assets": [],
+      "branch": "release/2.0.0",
+      "source": "b34296bbf798bec98cddb85540207994719727a3",
+      "status": "unpublished; no certified assets"
     },
     {
       "id": "mediasuite",
@@ -117,7 +111,8 @@
       "pagkosmiaLogotechnia": "Independent WPF, no shared UI reference",
       "future": "Any adoption of Opsis.UI or Opsis.UI.Wpf must require minimum 0.6.1, with compatibility certification; do not introduce redundant dependencies."
     },
-    "retiredProviders": "Never offer retired products for installation, launch or automatic activation; retain pinned legacy fixture for migration and exclusion tests."
+    "retiredProviders": "Never offer retired products for installation, launch or automatic activation; retain pinned legacy fixture for migration and exclusion tests.",
+    "chronikologio": "Only release/2.0.0 current HEAD, immutable SHA for CI; no older release fallback; no draft auto-install."
   },
   "developmentCompatibility": {
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
@@ -132,18 +127,12 @@
       "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
     },
     "chronikologio": {
-      "source": "c102382a66faf79b918bfbe2624c132374256783",
+      "source": "b34296bbf798bec98cddb85540207994719727a3",
+      "branch": "release/2.0.0",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
-      "pluginProductVersion": "1.2.1",
-      "standaloneWpfVersion": "2.0.0-alpha.3",
-      "pluginTests": 95,
-      "coreTests": 373,
-      "wpfSmoke": "PASS",
-      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
-      "standaloneUpdaterCandidate": {
-        "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
-        "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
-      }
+      "pluginProductVersion": "2.0.0",
+      "standaloneWpfVersion": "2.0.0",
+      "validation": "exact runtime pending"
     },
     "note": "Development pins separate from published installers; no release promotion.",
     "status": "Separate standalone calendar updater from hosted runtime/WPF candidate. Exact WinForms UI and ABI blobs match both provider sources; fresh Windows compatibility required. Historical evidence and production approval unchanged."
@@ -165,6 +154,25 @@
         }
       ],
       "status": "retired"
+    }
+  ],
+  "historicalProviderEvidence": [
+    {
+      "id": "chronikologio",
+      "repo": "san-shmera",
+      "tag": "v1.2.1",
+      "role": "calendar widget and feeds; native fallback",
+      "assets": [
+        {
+          "name": "Chronikologio-Plugin.zip",
+          "sha256": "faf2dca865d9b45075aa9ebdeb564e006f618e24d5f5a8f8aa947a21f6525829"
+        },
+        {
+          "name": "ChronikologioSetup.exe",
+          "sha256": "5eb58e0e668388b20cf31b7776dd55410583c207df3126b86c0001ebdc52f178"
+        }
+      ],
+      "status": "historical-only; never install or test as current"
     }
   ]
 }
