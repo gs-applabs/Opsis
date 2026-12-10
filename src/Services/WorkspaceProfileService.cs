@@ -162,7 +162,16 @@ public static class WorkspaceProfileService
             WidgetHostEngine.ResolveSnapshotPlacement);
     }
 
+    private static int _loadBusy;
+
     public static bool Load(string name)
+    {
+        if (RuntimeSessionPolicy.IsTerminating || System.Threading.Interlocked.CompareExchange(ref _loadBusy, 1, 0) != 0) return false;
+        try { return LoadCore(name); }
+        finally { System.Threading.Volatile.Write(ref _loadBusy, 0); }
+    }
+
+    private static bool LoadCore(string name)
     {
         var path = Path.Combine(Root, Sanitize(name) + ".json");
         var profile = ReadValidated(path);

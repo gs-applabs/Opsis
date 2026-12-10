@@ -206,6 +206,7 @@ internal static class VirtualWorkspaces
 
     internal static void SwitchTo(Guid target)
     {
+        if (target == Guid.Empty || RuntimeSessionPolicy.IsTerminating || SafeModeService.IsSafeMode) return;
         _switchTimer?.Dispose();
         var timer = _switchTimer = new System.Windows.Forms.Timer { Interval = 340 };
         int attempts = 0;
@@ -213,6 +214,13 @@ internal static class VirtualWorkspaces
         long requestedAt = 0;
         void Step()
         {
+            if (!ReferenceEquals(_switchTimer, timer)) return;
+            if (RuntimeSessionPolicy.IsTerminating || SafeModeService.IsSafeMode)
+            {
+                _switchTimer = null; timer.Dispose(); ReleaseManagerIfIdle(); return;
+            }
+            try
+            {
             var ordered = DesktopIds();
             var current = CurrentDesktop();
             int index = Array.IndexOf(ordered, current), destination = Array.IndexOf(ordered, target);
@@ -228,6 +236,13 @@ internal static class VirtualWorkspaces
             previous = current;
             requestedAt = Environment.TickCount64;
             Switch(next: destination > index);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or InvalidOperationException)
+            {
+                if (ReferenceEquals(_switchTimer, timer)) _switchTimer = null;
+                timer.Dispose(); ReleaseManagerIfIdle();
+                RotatingLogger.Write("Workspace switch stopped: " + ex.GetType().Name);
+            }
         }
         timer.Tick += (_, _) => Step();
         timer.Start();

@@ -4708,21 +4708,34 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
             var historyMenu = new ContextMenuStrip();
             var removeHistory = new ToolStripMenuItem(StudioText("Remove command from history", "Αφαίρεση εντολής από το ιστορικό"));
+            var clearHistory = new ToolStripMenuItem(StudioText("Clear command history", "Εκκαθάριση ιστορικού εντολών"));
             historyMenu.Items.Add(removeHistory);
+            historyMenu.Items.Add(clearHistory);
+            OpsisTrayMenu.Attach(historyMenu);
             historyMenu.Opening += (_, args) =>
             {
-                if (list.SelectedItem is not PaletteCommand command || !recentIds.Contains(command.Id, StringComparer.OrdinalIgnoreCase))
-                    args.Cancel = true;
+                removeHistory.Enabled = list.SelectedItem is PaletteCommand command && recentIds.Contains(command.Id, StringComparer.OrdinalIgnoreCase);
+                clearHistory.Enabled = recentIds.Count > 0;
+                args.Cancel = !clearHistory.Enabled;
             };
-            removeHistory.Click += (_, _) =>
+            void RefreshHistory(Action change)
             {
-                if (list.SelectedItem is not PaletteCommand command) return;
-                CommandHistoryStore.Remove(command.Id);
+                try { change(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    MessageBox.Show(dialog, StudioText("Command history could not be updated.", "Το ιστορικό εντολών δεν ενημερώθηκε."), "OPSIS");
+                    return;
+                }
                 recentIds = CommandHistoryStore.RecentIds();
                 orderedCommands = OrderCommands();
                 list.Items.Clear(); list.Items.AddRange(orderedCommands.Where(c => PageSearch.Matches(c.Label, box.Text)).ToArray());
                 if (list.Items.Count > 0) list.SelectedIndex = 0;
+            }
+            removeHistory.Click += (_, _) =>
+            {
+                if (list.SelectedItem is PaletteCommand command) RefreshHistory(() => CommandHistoryStore.Remove(command.Id));
             };
+            clearHistory.Click += (_, _) => RefreshHistory(CommandHistoryStore.Clear);
             list.ContextMenuStrip = historyMenu;
             dialog.FormClosed += (_, _) => historyMenu.Dispose();
 
