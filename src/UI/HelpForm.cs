@@ -5,30 +5,93 @@ namespace MotionDesk.UI;
 
 internal enum HelpSection { Instructions, License, History }
 
+// Help, license and version history in one window, laid out like the GearWin help window: pill tabs, one scrolling page per
+// tab with a title, icon headings and "name — what it does" lines, and a Close button at the bottom.
 internal sealed class HelpForm : OpsisWindow
 {
     private static HelpForm? _open;
-    private readonly TabControl _tabs = new() { Name = "HelpTabs", Dock = DockStyle.Fill };
+    private readonly TabControl _tabs = new PagesOnly()
+    {
+        Name = "HelpTabs", Dock = DockStyle.Fill, Appearance = TabAppearance.FlatButtons, SizeMode = TabSizeMode.Fixed,
+        ItemSize = new Size(0, 1), DrawMode = TabDrawMode.OwnerDrawFixed, TabStop = false
+    };
+    // The pills above choose the page, so the tab control draws no headers and no frame: its page fills it completely.
+    private sealed class PagesOnly : TabControl
+    {
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x1328) { m.Result = 1; return; }   // TCM_ADJUSTRECT
+            base.WndProc(ref m);
+        }
+    }
+
+    private readonly Opsis.UI.FlatButton[] _pills = new Opsis.UI.FlatButton[3];
     private readonly TabPage _licensePage;
     private readonly TabPage _historyPage;
     private readonly IReadOnlyList<(string Version, string Date)> _history;
-    private readonly RichTextBox _instructions;
-    private readonly RichTextBox _license;
-    private readonly ListBox _versionPicker = new()
-    {
-        Name = "HistoryVersionPicker", Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false
-    };
-    private readonly RichTextBox _notes;
-    private readonly TextBox _search = new() { Name = "HelpSearch", Width = 320, MaxLength = 100 };
-    private readonly Label _searchHint = new() { AutoSize = true, Padding = new Padding(8, 6, 0, 0) };
+    private readonly RichTextBox _instructions = CreateReader("HelpInstructions");
+    private readonly RichTextBox _license = CreateReader("HelpLicense");
+    private readonly RichTextBox _notes = CreateReader("HistoryNotes");
+    private readonly TextBox _search = new() { Name = "HelpSearch", MaxLength = 100 };
+    private readonly Label _searchHint = new() { AutoSize = true };
     private readonly Label _contextHint = new() { Name = "HelpContext", Dock = DockStyle.Fill,
-        AutoEllipsis = true, Padding = new Padding(12, 3, 12, 3), Visible = false };
+        AutoEllipsis = true, Padding = new Padding(16, 3, 16, 3), Visible = false };
+    private readonly Font _titleFont = new("Segoe UI", 15f, FontStyle.Bold);
+    private readonly Font _headingFont = new("Segoe UI", 11.5f, FontStyle.Bold);
+    private readonly Font _strongFont = new("Segoe UI", 10f, FontStyle.Bold);
+    private readonly Font _textFont = new("Segoe UI", 10f);
+    private readonly Font _glyphFont = new("Segoe MDL2 Assets", 12f);
+    private readonly Font _monoFont = new("Consolas", 9f);
     private bool _instructionsOnly;
     private bool _licenseLoaded;
+    private bool _historyLoaded;
     private bool _settingContext;
     private string _lastQuery = "";
     private int _matchIndex = -1;
-    private sealed record HelpMatch(int Tab, int Version, int Offset, int Length);
+    private sealed record HelpMatch(int Tab, int Offset, int Length);
+
+    private static readonly (string Name, string English, string Greek)[] Topics =
+    [
+        ("Dashboard · Αρχική", "system information and quick actions", "πληροφορίες συστήματος και γρήγορες ενέργειες"),
+        ("Wallpaper · Weather", "configure weather, animated wallpaper and scene selection", "καιρός, κινούμενο φόντο και τοπία"),
+        ("DeskZones · Windows", "pick a template; export or import JSON after preview", "διάταξη παραθύρων από πρότυπα, εξαγωγή και εισαγωγή JSON"),
+        ("DeskContainers · Files", "group desktop items into containers", "ομαδοποίηση εικονιδίων και αρχείων σε containers"),
+        ("Widgets", "add and arrange desktop widgets", "προσθήκη και στοίχιση widget"),
+        ("Theme · Appearance", "change palette and preview high contrast", "χρώματα και υψηλή αντίθεση"),
+        ("Settings", "language, scale, permissions and application options", "γλώσσα, κλίμακα και άδειες"),
+        ("Performance", "tune effects and use optional local diagnostics", "ρύθμιση εφέ και τοπικά διαγνωστικά"),
+        ("Automation", "define profiles and triggers", "ορισμός προφίλ και κανόνων"),
+        ("Profiles", "save and restore personal desktop profiles", "αποθήκευση και ανάκτηση προφίλ"),
+        ("DeskStrip · Dock", "pin commands and organise the strip", "οργάνωση της γραμμής εφαρμογών"),
+        ("DeskMusicVisualizer · Audio", "configure audio visualisations", "οπτικοποίηση μουσικής"),
+        ("Personalization", "choose a category", "επιλογή κατηγορίας"),
+        ("Personalization / appearance", "choose a theme, accent and visual materials; preview before applying", "θέμα, χρώμα έμφασης και υλικά, με προεπισκόπηση"),
+        ("Personalization / start-taskbar", "Start and taskbar preferences; native and Opsis replacement options are distinct", "ρυθμίσεις Έναρξης και taskbar· οι εγγενείς διαφέρουν από την taskbar του Opsis"),
+        ("Personalization / explorer", "change supported Explorer preferences and use restore to recover original values", "επιλογές Explorer με επαναφορά των αρχικών τιμών"),
+        ("Personalization / desktop", "desktop effects and window switching; optional services can be suspended from the tray", "εφέ και εναλλαγή παραθύρων· αναστολή υπηρεσιών από το tray"),
+        ("Personalization / shell", "review shell and menu changes; Windows compatibility holds may block writes", "αλλαγές shell και μενού· η συμβατότητα Windows μπορεί να εμποδίσει εγγραφές"),
+        ("Personalization / wallpaper-widgets", "desktop scenes and widgets; reduced startup defers optional parts", "φόντα και widgets· η μειωμένη εκκίνηση αναβάλλει προαιρετικά μέρη"),
+        ("Personalization / automation", "review profile and automation triggers before enabling them", "έλεγχος κανόνων αυτοματισμού πριν την ενεργοποίηση"),
+        ("Personalization / ecosystem", "review package source, availability and permissions before importing or approving", "προέλευση, διαθεσιμότητα και άδειες πριν την εισαγωγή ή έγκριση"),
+        ("Personalization / recovery", "create a backup before major changes; restore only the intended settings", "αντίγραφο πριν από σημαντικές αλλαγές· επαναφορά μόνο όσων θέλετε"),
+        ("IconAtlas · Folder colour", "pick a local folder and a colour; the original icon is stored first and can be restored; unsupported folders may be refused", "χρώμα φακέλου: το αρχικό εικονίδιο αποθηκεύεται και επαναφέρεται· μη υποστηριζόμενοι φάκελοι μπορεί να απορριφθούν"),
+        ("DeskFlip", "Flip 3D, thumbnail grid or compact list; Ctrl+Alt+F forward, Ctrl+Alt+Shift+J back; Enter selects, Esc cancels", "Flip 3D, πλέγμα ή λίστα· Ctrl+Alt+F εμπρός, Ctrl+Alt+Shift+J πίσω· Enter επιλογή, Esc ακύρωση"),
+        ("Accent · Custom colour", "checks 4.5:1 text contrast on the Opsis page background and offers an adjusted colour", "προσαρμοσμένο χρώμα με έλεγχο αντίθεσης 4.5:1 και πρόταση διόρθωσης"),
+        ("Plugin approval · Έγκριση πρόσθετου", "read names, publishers, signatures and capabilities first; offline checks skip revocation and DLLs are not sandboxed", "διαβάστε DLL, εκδότες, υπογραφές και δυνατότητες· ο έλεγχος εκτός σύνδεσης δεν ελέγχει ανάκληση και τα DLL δεν απομονώνονται"),
+        ("About · Information", "version, licences and updates", "εκδόσεις, άδειες και ενημερώσεις"),
+    ];
+
+    private const string StepsEnglish =
+            "FIRST STEPS\n1. Open a category in the sidebar. Use Ctrl+K to search functions and settings.\n2. Select a control and press F1 for contextual help.\n3. Read any unavailable-action explanation before enabling an optional feature.\n\n" +
+            "CONTAINERS — DESKTOP FILES\n1. Open DeskContainers, or right-click the Opsis tray icon and open its Containers submenu.\n2. Choose New container, New note or New portal. Drag files into a data container to add references; removing a reference does not delete the file.\n3. Use the container menu for its settings. Ctrl+Alt+Shift+H toggles container visibility; Ctrl+` opens Spot Search if the shortcut is available.\n4. Use Backup now or Snapshots in the tray before major layout changes. Restore icons is available in the same menu.\n\n" +
+            "WINDOW SWITCHING\n1. Open Personalization and locate DeskFlip.\n2. Choose Flip 3D, Thumbnail grid or Compact list.\n3. Ctrl+Alt+F opens/cycles forward; Ctrl+Alt+Shift+J reverses, if registered. Tab/Shift+Tab, arrows and mouse navigate; Enter selects, Esc cancels.\n4. Choose separate styles for the Alt+Tab pair and Win+Tab pair. Try each pair independently for this session; both directions must register or neither stays enabled. Alternatively choose Try Win+Shift+Tab only to preserve native Win+Tab and use DeskFlip in reverse; restore the current Win mode before changing it. Alt release selects; Win mode uses Enter. Windows may refuse reserved chords (1409).\n5. Restore each pair or all Windows shortcuts from Personalization; tray provides separate restore actions. Opening Windows Task View restores Win+Tab first; virtual desktops remain accessible. Normal registration uses no hook. Experimental reserved Alt/Win Tab remapping is separately opt-in and session-only; it filters only the selected Tab chords, stores no typing, and is not certified for physical keyboard use. Restore the current mode before enabling it. Win+Tab may interact with Start; restore if needed. No permanent Windows change.\n\n" +
+            "HELP AND HISTORY\nOpen About → Help, then History to read changes by version. Plugin availability and compatibility are shown separately in About. Experimental or planned functions are not presented as available.";
+
+    private const string StepsGreek =
+            "ΠΡΩΤΑ ΒΗΜΑΤΑ\n1. Άνοιξε μια κατηγορία από το πλευρικό μενού. Με Ctrl+K αναζήτησε λειτουργίες και ρυθμίσεις.\n2. Επίλεξε ένα στοιχείο και πάτησε F1 για σχετική βοήθεια.\n3. Διάβασε την αιτία μη διαθεσιμότητας πριν ενεργοποιήσεις προαιρετική λειτουργία.\n\n" +
+            "DESKCONTAINERS — ΑΡΧΕΙΑ ΕΠΙΦΑΝΕΙΑΣ\n1. Άνοιξε την καρτέλα Containers ή το αντίστοιχο υπομενού με δεξί κλικ στο tray.\n2. Δημιούργησε container, σημείωση ή portal φακέλου. Σύρε αρχεία σε container δεδομένων για να προσθέσεις αναφορές. Η αφαίρεση αναφοράς δεν διαγράφει το αρχείο.\n3. Χρησιμοποίησε το μενού του container για τις ρυθμίσεις του. Ctrl+Alt+Shift+H για απόκρυψη/εμφάνιση, Ctrl+` για Spot Search αν είναι διαθέσιμη η συντόμευση.\n4. Χρησιμοποίησε το αντίγραφο ασφαλείας ή τα στιγμιότυπα διάταξης από το tray πριν από μεγάλες αλλαγές. Η επαναφορά εικονιδίων βρίσκεται στο ίδιο μενού.\n\n" +
+            "DESKFLIP — ΕΝΑΛΛΑΓΗ ΠΑΡΑΘΥΡΩΝ\n1. Άνοιξε την Εξατομίκευση και εντόπισε το DeskFlip.\n2. Επίλεξε Flip 3D, Thumbnail grid ή Compact list.\n3. Ctrl+Alt+F εμπρός, Ctrl+Alt+Shift+J πίσω, εφόσον καταχωρήθηκαν. Tab/Shift+Tab, βέλη και ποντίκι για πλοήγηση· Enter για επιλογή, Esc για ακύρωση.\n4. Επιλέξτε χωριστή εμφάνιση για κάθε ζεύγος Alt+Tab και Win+Tab. Δοκιμάστε κάθε ζεύγος ανεξάρτητα για τη συνεδρία· απαιτούνται και οι δύο καταχωρίσεις. Εναλλακτικά δοκιμάστε μόνο Win+Shift+Tab: το Win+Tab παραμένει εγγενές. Επαναφέρετε την τρέχουσα λειτουργία Win πριν την αλλαγή. Αφήστε Alt για επιλογή, ενώ στη λειτουργία Win πατήστε Enter. Τα Windows μπορεί να αρνηθούν δεσμευμένες συντομεύσεις (1409).\n5. Επαναφορά κάθε ζεύγους ή όλων από την Εξατομίκευση, χωριστή επαναφορά από το tray. Η προβολή εργασιών Windows επαναφέρει πρώτα το Win+Tab· οι εικονικές επιφάνειες παραμένουν προσβάσιμες. Η κανονική καταχώριση δεν χρησιμοποιεί hook. Η πειραματική αντιστοίχιση δεσμευμένων Alt/Win+Tab ενεργοποιείται χωριστά μόνο για τη συνεδρία, φιλτράρει τις επιλεγμένες συντομεύσεις Tab και δεν καταγράφει πληκτρολόγηση. Δεν έχει πιστοποιηθεί με φυσικό πληκτρολόγιο. Επαναφέρετε πρώτα την τρέχουσα λειτουργία· αν εμφανιστεί το Start ή άλλη αστοχία, επαναφέρετε. Χωρίς μόνιμη αλλαγή Windows.\n\n" +
+            "ΒΟΗΘΕΙΑ ΚΑΙ ΙΣΤΟΡΙΚΟ\nΣχετικά → Βοήθεια → Ιστορικό για αλλαγές ανά έκδοση. Η διαθεσιμότητα και συμβατότητα προσθέτων εμφανίζεται χωριστά στα Σχετικά. Οι πειραματικές ή σχεδιαζόμενες λειτουργίες δεν παρουσιάζονται ως διαθέσιμες.";
 
     internal static void ShowSingle(IWin32Window? owner, IReadOnlyList<(string Version, string Date)> history,
         HelpSection section = HelpSection.Instructions, string? query = null, string? controlTopic = null, string? description = null)
@@ -143,8 +206,9 @@ internal sealed class HelpForm : OpsisWindow
         ShowIcon = true;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(810, 660);
-        MinimumSize = new Size(735, 410);
+        var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
+        ClientSize = new Size(Math.Min(780, screen.Width - 40), Math.Min(760, screen.Height - 60));
+        MinimumSize = new Size(620, 460);
         KeyPreview = true;
         KeyDown += (_, e) =>
         {
@@ -152,119 +216,236 @@ internal sealed class HelpForm : OpsisWindow
             if (e.KeyCode == Keys.F3) { Search(_search.Text, advance: true); e.Handled = true; e.SuppressKeyPress = true; }
         };
 
-        _instructions = CreateReader("HelpInstructions");
-        _instructions.Text = (LocalizationManager.T("Welcome.Body") + "\n\n" + LocalizationManager.T("About.InstructionsList") + "\n\n" +
-            LocalizationManager.T("About.ShortcutsList")).Replace("\\n", "\n");
-        // Each section has both translated guidance and searchable feature keys.
-        // F1 from the host jumps straight to the topic for the active page.
-        _instructions.AppendText("\n\n" + string.Join("\n\n", new[]
-        {
-            "Dashboard · Overview / Αρχική: system information and quick actions · σύστημα και γρήγορες ενέργειες.",
-            "Wallpaper · Weather / Φόντο: configure weather, animated wallpaper and scene selection · καιρός, κινούμενο φόντο και τοπία.",
-            "DeskZones · Windows / Ζώνες: pick a template, export or import JSON after preview · διάταξη παραθύρων, εξαγωγή και εισαγωγή JSON.",
-            "DeskContainers · Files / Αρχεία: group desktop items into containers · ομαδοποίηση εικονιδίων σε containers.",
-            "Widgets · Ρολόι και καιρός: add and arrange desktop widgets · προσθήκη και στοίχιση widget.",
-            "Theme · Appearance / Θέμα: change palette and preview high contrast · ρύθμιση χρωμάτων και αντίθεσης.",
-            "Settings · Ρυθμίσεις: language, scale, permissions and application options · γλώσσα, κλίμακα και άδειες.",
-            "Performance · Απόδοση: tune effects and use optional local diagnostics · ρύθμιση εφέ και τοπικά διαγνωστικά.",
-            "Automation · Αυτοματισμός: define profiles and triggers · ορισμός προφίλ και κανόνων.",
-            "Profiles · Προφίλ: save and restore personal desktop profiles · αποθήκευση και ανάκτηση.",
-            "DeskStrip · Dock / Γραμμή: pin commands and organise the strip · οργάνωση γραμμής εφαρμογών.",
-            "DeskMusicVisualizer · Audio / Ήχος: configure audio visualisations · ρύθμιση οπτικοποίησης μουσικής.",
-            "Personalization · Εξατομίκευση: choose a category · επίλεξε κατηγορία.",
-            MainWindow.StudioText("Personalization / appearance: choose a theme, accent and visual materials; preview before applying.", "Personalization / appearance: επίλεξε θέμα, χρώμα έμφασης και υλικά· προεπισκόπηση πριν την εφαρμογή."),
-            MainWindow.StudioText("Personalization / start-taskbar: choose Start and taskbar preferences; native and Opsis replacement options are distinct.", "Personalization / start-taskbar: ρυθμίσεις Έναρξης και taskbar· οι εγγενείς επιλογές διαφέρουν από την taskbar του Opsis."),
-            MainWindow.StudioText("Personalization / explorer: change supported Explorer preferences and use restore to recover original values.", "Personalization / explorer: αλλαγή υποστηριζόμενων επιλογών Explorer και επαναφορά αρχικών τιμών."),
-            MainWindow.StudioText("Personalization / desktop: desktop effects and window switching; optional services can be suspended in the tray.", "Personalization / desktop: εφέ και εναλλαγή παραθύρων· αναστολή προαιρετικών υπηρεσιών από το tray."),
-            MainWindow.StudioText("Personalization / shell: review shell and menu changes; Windows compatibility holds may block writes.", "Personalization / shell: έλεγχος αλλαγών shell και μενού· η συμβατότητα Windows μπορεί να εμποδίσει εγγραφές."),
-            MainWindow.StudioText("Personalization / wallpaper-widgets: configure desktop scenes and widgets; reduced startup defers optional owners.", "Personalization / wallpaper-widgets: φόντα και widgets· η μειωμένη εκκίνηση αναβάλλει προαιρετικές υπηρεσίες."),
-            MainWindow.StudioText("Personalization / automation: review profile and automation triggers before enabling them.", "Personalization / automation: έλεγξε προφίλ και κανόνες αυτοματισμού πριν την ενεργοποίηση."),
-            MainWindow.StudioText("Personalization / ecosystem: review package source, availability and permissions before importing or approving.", "Personalization / ecosystem: έλεγξε προέλευση, διαθεσιμότητα και άδειες πριν την εισαγωγή ή έγκριση."),
-            MainWindow.StudioText("Personalization / recovery: create a backup before major changes; restore only the intended settings.", "Personalization / recovery: δημιουργία αντιγράφου πριν σημαντικές αλλαγές· επαναφορά μόνο επιλεγμένων ρυθμίσεων."),
-            "Choose folder colour / Επιλογή χρώματος φακέλου: select a local folder and colour. IconAtlas stores the original icon configuration before applying the generated icon. Use Restore original folder icon / Επαναφορά αρχικού εικονιδίου φακέλου to restore; unsupported or externally changed folders may be refused.",
-            "DeskFlip / Flip 3D / Thumbnail grid / Compact list: Ctrl+Alt+F forward, Ctrl+Alt+Shift+J reverse; optional Alt+Tab and Win+Tab pairs require Windows registration. Enter selects, Esc cancels. Restore Windows shortcuts / Επαναφορά συντομεύσεων Windows.",
-            "Custom colour / Custom color / Προσαρμοσμένο χρώμα / Accent / From wallpaper: the accent chooser checks 4.5:1 text contrast against the current Opsis page background and offers an adjusted colour before saving. It does not certify every Windows surface.",
-            "Plugin approval / Έγκριση πρόσθετου: read the DLL names, publishers, signature results and capabilities before approving. Offline signature verification does not check revocation; in-process DLLs are not sandboxed.",
-            "About · Information / Πληροφορίες: version, licences and updates · εκδόσεις και ενημερώσεις."
-        }));
-        // Practical paths use existing page identities and commands, not proposed features.
-        _instructions.AppendText("\n\n" + MainWindow.StudioText(
-            "FIRST STEPS\n1. Open a category in the sidebar. Use Ctrl+K to search functions and settings.\n2. Select a control and press F1 for contextual help.\n3. Read any unavailable-action explanation before enabling an optional feature.\n\n" +
-            "CONTAINERS — DESKTOP FILES\n1. Open DeskContainers, or right-click the Opsis tray icon and open its Containers submenu.\n2. Choose New container, New note or New portal. Drag files into a data container to add references; removing a reference does not delete the file.\n3. Use the container menu for its settings. Ctrl+Alt+Shift+H toggles container visibility; Ctrl+` opens Spot Search if the shortcut is available.\n4. Use Backup now or Snapshots in the tray before major layout changes. Restore icons is available in the same menu.\n\n" +
-            "WINDOW SWITCHING\n1. Open Personalization and locate DeskFlip.\n2. Choose Flip 3D, Thumbnail grid or Compact list.\n3. Ctrl+Alt+F opens/cycles forward; Ctrl+Alt+Shift+J reverses, if registered. Tab/Shift+Tab, arrows and mouse navigate; Enter selects, Esc cancels.\n4. Choose separate styles for the Alt+Tab pair and Win+Tab pair. Try each pair independently for this session; both directions must register or neither stays enabled. Alternatively choose Try Win+Shift+Tab only to preserve native Win+Tab and use DeskFlip in reverse; restore the current Win mode before changing it. Alt release selects; Win mode uses Enter. Windows may refuse reserved chords (1409).\n5. Restore each pair or all Windows shortcuts from Personalization; tray provides separate restore actions. Opening Windows Task View restores Win+Tab first; virtual desktops remain accessible. Normal registration uses no hook. Experimental reserved Alt/Win Tab remapping is separately opt-in and session-only; it filters only the selected Tab chords, stores no typing, and is not certified for physical keyboard use. Restore the current mode before enabling it. Win+Tab may interact with Start; restore if needed. No permanent Windows change.\n\n" +
-            "HELP AND HISTORY\nOpen About → Help, then History to read changes by version. Plugin availability and compatibility are shown separately in About. Experimental or planned functions are not presented as available.",
-            "ΠΡΩΤΑ ΒΗΜΑΤΑ\n1. Άνοιξε μια κατηγορία από το πλευρικό μενού. Με Ctrl+K αναζήτησε λειτουργίες και ρυθμίσεις.\n2. Επίλεξε ένα στοιχείο και πάτησε F1 για σχετική βοήθεια.\n3. Διάβασε την αιτία μη διαθεσιμότητας πριν ενεργοποιήσεις προαιρετική λειτουργία.\n\n" +
-            "DESKCONTAINERS — ΑΡΧΕΙΑ ΕΠΙΦΑΝΕΙΑΣ\n1. Άνοιξε την καρτέλα Containers ή το αντίστοιχο υπομενού με δεξί κλικ στο tray.\n2. Δημιούργησε container, σημείωση ή portal φακέλου. Σύρε αρχεία σε container δεδομένων για να προσθέσεις αναφορές. Η αφαίρεση αναφοράς δεν διαγράφει το αρχείο.\n3. Χρησιμοποίησε το μενού του container για τις ρυθμίσεις του. Ctrl+Alt+Shift+H για απόκρυψη/εμφάνιση, Ctrl+` για Spot Search αν είναι διαθέσιμη η συντόμευση.\n4. Χρησιμοποίησε το αντίγραφο ασφαλείας ή τα στιγμιότυπα διάταξης από το tray πριν από μεγάλες αλλαγές. Η επαναφορά εικονιδίων βρίσκεται στο ίδιο μενού.\n\n" +
-            "DESKFLIP — ΕΝΑΛΛΑΓΗ ΠΑΡΑΘΥΡΩΝ\n1. Άνοιξε την Εξατομίκευση και εντόπισε το DeskFlip.\n2. Επίλεξε Flip 3D, Thumbnail grid ή Compact list.\n3. Ctrl+Alt+F εμπρός, Ctrl+Alt+Shift+J πίσω, εφόσον καταχωρήθηκαν. Tab/Shift+Tab, βέλη και ποντίκι για πλοήγηση· Enter για επιλογή, Esc για ακύρωση.\n4. Επιλέξτε χωριστή εμφάνιση για κάθε ζεύγος Alt+Tab και Win+Tab. Δοκιμάστε κάθε ζεύγος ανεξάρτητα για τη συνεδρία· απαιτούνται και οι δύο καταχωρίσεις. Εναλλακτικά δοκιμάστε μόνο Win+Shift+Tab: το Win+Tab παραμένει εγγενές. Επαναφέρετε την τρέχουσα λειτουργία Win πριν την αλλαγή. Αφήστε Alt για επιλογή, ενώ στη λειτουργία Win πατήστε Enter. Τα Windows μπορεί να αρνηθούν δεσμευμένες συντομεύσεις (1409).\n5. Επαναφορά κάθε ζεύγους ή όλων από την Εξατομίκευση, χωριστή επαναφορά από το tray. Η προβολή εργασιών Windows επαναφέρει πρώτα το Win+Tab· οι εικονικές επιφάνειες παραμένουν προσβάσιμες. Η κανονική καταχώριση δεν χρησιμοποιεί hook. Η πειραματική αντιστοίχιση δεσμευμένων Alt/Win+Tab ενεργοποιείται χωριστά μόνο για τη συνεδρία, φιλτράρει τις επιλεγμένες συντομεύσεις Tab και δεν καταγράφει πληκτρολόγηση. Δεν έχει πιστοποιηθεί με φυσικό πληκτρολόγιο. Επαναφέρετε πρώτα την τρέχουσα λειτουργία· αν εμφανιστεί το Start ή άλλη αστοχία, επαναφέρετε. Χωρίς μόνιμη αλλαγή Windows.\n\n" +
-            "ΒΟΗΘΕΙΑ ΚΑΙ ΙΣΤΟΡΙΚΟ\nΣχετικά → Βοήθεια → Ιστορικό για αλλαγές ανά έκδοση. Η διαθεσιμότητα και συμβατότητα προσθέτων εμφανίζεται χωριστά στα Σχετικά. Οι πειραματικές ή σχεδιαζόμενες λειτουργίες δεν παρουσιάζονται ως διαθέσιμες."));
-        _license = CreateReader("HelpLicense");
-        _notes = CreateReader("HistoryNotes");
-        _notes.AccessibleName = LocalizationManager.T("Help.TabHistory");
-        _versionPicker.AccessibleName = LocalizationManager.T("VersionHistory.VersionPrefix");
-        _versionPicker.Font = UiTheme.FontBody;
-        _versionPicker.SelectedIndexChanged += (_, _) => ReadSelectedNotes();
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 10) };
+        // Welcome guide lifecycle remains a separate 3750 reconciliation; do not expose an unavailable action.
+        var family = Pill("help-family", LocalizationManager.T("Tray.Family"), primary: true);
+        family.Click += (_, _) => Widgets.FamilyWindows.ShowFamily();
+        buttons.Controls.Add(family);
+        var instructionsLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        instructionsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        instructionsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        instructionsLayout.Controls.Add(buttons, 0, 0);
+        instructionsLayout.Controls.Add(_instructions, 0, 1);
 
-        var instructionsPage = CreatePage("Help.TabInstructions", _instructions);
-        var licenseLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(4) };
-        licenseLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        licenseLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        licenseLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        licenseLayout.Controls.Add(new Label { Text = MainWindow.StudioText("License and credits", "Άδεια χρήσης και αναφορές"),
-            Font = UiTheme.FontSubheading, AutoSize = true, Margin = new Padding(0, 0, 0, 8) }, 0, 0);
-        licenseLayout.Controls.Add(new Label { Text = LocalizationManager.T("About.LicenseSummary"),
-            AutoSize = true, MaximumSize = new Size(640, 0), Margin = new Padding(0, 0, 0, 12) }, 0, 1);
-        licenseLayout.Controls.Add(_license, 0, 2);
-        _licensePage = CreatePage("Help.TabLicense", licenseLayout);
-        var historyLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1
-        };
-        historyLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27));
-        historyLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 73));
-        _versionPicker.Margin = new Padding(0, 0, 13, 0);
-        _notes.Margin = new Padding(0);
-        historyLayout.Controls.Add(_versionPicker, 0, 0);
-        historyLayout.Controls.Add(_notes, 1, 0);
-        _historyPage = CreatePage("Help.TabHistory", historyLayout);
+        var instructionsPage = CreatePage("Help.TabInstructions", instructionsLayout);
+        _licensePage = CreatePage("Help.TabLicense", _license);
+        _historyPage = CreatePage("Help.TabHistory", _notes);
         _historyPage.Name = "HelpHistory";
-
-        _tabs.Font = UiTheme.FontBody;
-        _tabs.Padding = new Point(18, 8);
-        MainWindow.StyleStudioTabs(_tabs);
+        _notes.AccessibleName = LocalizationManager.T("Help.TabHistory");
         _tabs.TabPages.AddRange([instructionsPage, _licensePage, _historyPage]);
-        _tabs.SelectedIndexChanged += (_, _) => LoadActivePage();
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        _contextHint.Font = UiTheme.FontBody;
-        var findRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(12,7,12,2) };
-        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        _tabs.SelectedIndexChanged += (_, _) => { LoadActivePage(); MarkPills(); };
+
+        var pillRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(14, 10, 14, 0), Margin = new Padding(0) };
+        foreach (var item in new[] { HelpSection.Instructions, HelpSection.License, HelpSection.History })
+        {
+            int index = (int)item;
+            var pill = Pill("help-tab-" + index, _tabs.TabPages[index].Text, primary: false);
+            pill.Click += (_, _) => _tabs.SelectedIndex = index;
+            _pills[index] = pill;
+            pillRow.Controls.Add(pill);
+        }
+
+        var findRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(16, 6, 16, 0), Margin = new Padding(0) };
+        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        findRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
         _search.PlaceholderText = MainWindow.StudioText("Search help (Greeklish supported)", "Αναζήτηση βοήθειας (και Greeklish)");
         _search.AccessibleName = _search.PlaceholderText;
         _search.Font = UiTheme.FontBody;
         _search.BorderStyle = BorderStyle.FixedSingle;
-        _search.Height = 30;
         _search.TextChanged += (_, _) => { if (!_settingContext) { _instructionsOnly = false; Search(_search.Text); } };
         _searchHint.Text = MainWindow.StudioText("Enter a topic or word; F3 finds again", "Γράψε θέμα ή λέξη· F3 για νέα αναζήτηση");
         _searchHint.Font = UiTheme.FontBody;
         _search.Dock = DockStyle.Fill;
         _searchHint.Dock = DockStyle.Fill;
+        _searchHint.AutoSize = false;
         _searchHint.TextAlign = ContentAlignment.MiddleLeft;
         _searchHint.AutoEllipsis = true;
-        findRow.Controls.Add(_search,0,0);
-        findRow.Controls.Add(_searchHint,1,0);
-        root.Controls.Add(findRow, 0, 0);
-        root.Controls.Add(_contextHint, 0, 1);
-        root.Controls.Add(_tabs, 0, 2);
+        findRow.Controls.Add(_search, 0, 0);
+        findRow.Controls.Add(_searchHint, 1, 0);
+
+        var close = Pill("help-close", LocalizationManager.T("Common.Close"), primary: true);
+        close.Width = Math.Max(120, close.Width);
+        close.Click += (_, _) => Close();
+        var closeRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(14, 8, 14, 0), Margin = new Padding(0) };
+        closeRow.Controls.Add(close);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        _contextHint.Font = UiTheme.FontBody;
+        root.Controls.Add(pillRow, 0, 0);
+        root.Controls.Add(findRow, 0, 1);
+        root.Controls.Add(_contextHint, 0, 2);
+        root.Controls.Add(_tabs, 0, 3);
+        root.Controls.Add(closeRow, 0, 4);
         Controls.Add(root);
-        MainWindow.StyleStudioInputs(root);
+        if (LocalizationManager.CurrentLanguage == "ar") _instructions.RightToLeft = _notes.RightToLeft = RightToLeft.Yes;
         _tabs.SelectedIndex = (int)section;
-        LoadActivePage();
         Recolour();
+        MarkPills();
         OpsisTheme.Changed += Recolour;
-        Disposed += (_, _) => OpsisTheme.Changed -= Recolour;
+        Disposed += (_, _) =>
+        {
+            OpsisTheme.Changed -= Recolour;
+            foreach (var font in new[] { _titleFont, _headingFont, _strongFont, _textFont, _glyphFont, _monoFont }) font.Dispose();
+        };
+    }
+
+    private static Opsis.UI.FlatButton Pill(string name, string text, bool primary)
+    {
+        var button = new Opsis.UI.FlatButton { Name = name, Text = text, AutoSize = false, Font = UiTheme.FontBody, Primary = primary, Margin = new Padding(0, 0, 8, 0) };
+        button.Size = new Size(TextRenderer.MeasureText(text, button.Font).Width + 38, 34);
+        return button;
+    }
+
+    private void MarkPills()
+    {
+        for (int i = 0; i < _pills.Length; i++)
+            if (_pills[i] != null) { _pills[i].Primary = i == _tabs.SelectedIndex; _pills[i].Invalidate(); }
+    }
+
+    // A page is composed in an off-screen reader and handed over in one step. Written line by line into the visible one, it
+    // followed the text and scrolled by itself for seconds when its tab was first opened.
+    private static void Fill(RichTextBox box, Action<RichTextBox> write)
+    {
+        using var draft = new RichTextBox { Font = box.Font, Width = box.Width, RightToLeft = box.RightToLeft, DetectUrls = false, ScrollBars = RichTextBoxScrollBars.None };
+        write(draft);
+        box.Rtf = draft.Rtf;
+        box.Select(0, 0);
+    }
+
+    // ---- page writing --------------------------------------------------------------------------------------------------
+
+    private void Put(RichTextBox box, string text, Font font, Color color, int indent = 0, int hanging = 0)
+    {
+        box.SelectionStart = box.TextLength;
+        box.SelectionLength = 0;
+        box.SelectionIndent = indent;
+        box.SelectionHangingIndent = hanging;
+        box.SelectionFont = font;
+        box.SelectionColor = color;
+        box.SelectedText = text;
+    }
+
+    private void Title(RichTextBox box, string text) => Put(box, text + "\n", _titleFont, OpsisTheme.Current.Text);
+
+    private void Note(RichTextBox box, string text) => Put(box, text + "\n", _textFont, UiTheme.TextSecondary);
+
+    private void Heading(RichTextBox box, string glyph, string text)
+    {
+        Put(box, "\n", _textFont, OpsisTheme.Current.Text);
+        Put(box, glyph + "   ", _glyphFont, UiTheme.AccentCyan);
+        Put(box, text + "\n", _headingFont, OpsisTheme.Current.Text);
+    }
+
+    private void Item(RichTextBox box, string name, string text)
+    {
+        Put(box, "•  ", _strongFont, UiTheme.AccentCyan, 8, 16);
+        if (name.Length != 0) Put(box, name + (text.Length == 0 ? "" : " — "), _strongFont, OpsisTheme.Current.Text, 8, 16);
+        Put(box, text + "\n", _textFont, name.Length == 0 ? OpsisTheme.Current.Text : UiTheme.TextSecondary, 8, 16);
+    }
+
+    private void Divider(RichTextBox box) => Put(box, "\n" + new string('─', 40) + "\n\n", _textFont, UiTheme.TextSecondary);
+
+    private static string[] Lines(string text) =>
+        text.Replace("\\n", "\n").Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static (string Name, string Text) Split(string line, params string[] separators)
+    {
+        foreach (var separator in separators)
+        {
+            int at = line.IndexOf(separator, StringComparison.Ordinal);
+            if (at > 0) return (line[..at].Trim(), line[(at + separator.Length)..].Trim());
+        }
+        return ("", line);
+    }
+
+    private void WriteInstructions() => Fill(_instructions, box =>
+    {
+        string T(string key) => LocalizationManager.T(key);
+        string S(string english, string greek) => MainWindow.StudioText(english, greek);
+        Title(box, "Opsis - Desktop Customization");
+        foreach (var tip in Lines(T("Guide.Page5.Bullets"))) Item(box, "", tip);
+
+        string[] glyphs = ["\uE91B", "\uE71D", "\uE8A9", "\uE713"];
+        for (int page = 1; page <= glyphs.Length; page++)
+        {
+            Heading(box, glyphs[page - 1], T($"Guide.Page{page}.Title"));
+            Note(box, T($"Guide.Page{page}.Body"));
+            foreach (var line in Lines(T($"Guide.Page{page}.Bullets"))) Item(box, "", line);
+        }
+
+        Heading(box, "\uE946", S("Step by step", "Βήμα προς βήμα"));
+        foreach (var line in Lines(T("About.InstructionsList")))
+        {
+            int dot = line.IndexOf(". ", StringComparison.Ordinal);
+            var (name, text) = Split(dot is > 0 and < 3 ? line[(dot + 2)..] : line, ": ", "：");
+            Item(box, name, text);
+        }
+
+        Heading(box, "\uE765", S("Keyboard shortcuts", "Συντομεύσεις πληκτρολογίου"));
+        foreach (var line in Lines(T("About.ShortcutsList")))
+        {
+            if (line.StartsWith("# ")) Put(box, line[2..] + "\n", _strongFont, UiTheme.AccentCyan, 8);
+            else
+            {
+                var (keys, text) = Split(line, "  ");
+                Item(box, keys, text);
+            }
+        }
+
+        Heading(box, "\uE8F1", S("Pages and features", "Σελίδες και λειτουργίες"));
+        foreach (var (name, english, greek) in Topics) Item(box, name, S(english, greek));
+
+        foreach (var line in Lines(S(StepsEnglish, StepsGreek)))
+        {
+            int dot = line.IndexOf(". ", StringComparison.Ordinal);
+            if (dot is > 0 and < 3) Item(box, "", line[(dot + 2)..]);
+            else Heading(box, "\uE7BA", line);
+        }
+    });
+
+    private void WriteLicense() => Fill(_license, box =>
+    {
+        _licenseLoaded = true;
+        Title(box, MainWindow.StudioText("License and credits", "Άδεια χρήσης και αναφορές"));
+        Note(box, LocalizationManager.T("About.LicenseSummary"));
+        Divider(box);
+        // the legal files are shown verbatim; only the Markdown marks are taken out
+        var plain = System.Text.RegularExpressions.Regex.Replace(ReadLegalText().Replace("\r", ""), @"(?m)^(#{1,6}|>) ?|\*\*|`", "");
+        Put(box, plain + "\n", _monoFont, UiTheme.TextSecondary);
+    });
+
+    private void WriteHistory() => Fill(_notes, box =>
+    {
+        _historyLoaded = true;
+        Title(box, LocalizationManager.T("Help.TabHistory"));
+        if (_history.Count == 0) Note(box, LocalizationManager.T("VersionHistory.NoNotes"));
+        for (int i = 0; i < _history.Count; i++)
+        {
+            var (version, date) = _history[i];
+            var title = $"{LocalizationManager.T("VersionHistory.VersionPrefix")} {version}";
+            if (!string.IsNullOrWhiteSpace(date)) title += "   •   " + date;
+            if (i == 0) title += "   •   " + LocalizationManager.T("VersionHistory.Current");
+            Heading(box, "\uE81C", title);
+            string key = "VersionNotes." + version;
+            var notes = LocalizationManager.T(key);
+            if (notes == key || string.IsNullOrWhiteSpace(notes)) { Note(box, LocalizationManager.T("VersionHistory.NoNotes")); continue; }
+            foreach (var line in Lines(notes))
+            {
+                if (line.StartsWith("+ ") || line.StartsWith("~ ")) Item(box, "", line[2..]);
+                else Note(box, line.StartsWith("= ") ? line[2..] : line);
+            }
+        }
+    });
+
+    private void LoadActivePage()
+    {
+        if (_tabs.SelectedTab == _licensePage && !_licenseLoaded) WriteLicense();
+        if (_tabs.SelectedTab == _historyPage && !_historyLoaded) WriteHistory();
     }
 
     private void Search(string? query, bool advance = false)
@@ -277,28 +458,30 @@ internal sealed class HelpForm : OpsisWindow
             return;
         }
         var matches = new List<HelpMatch>();
-        void Collect(string content, int tab, int version = -1)
+        void Collect(string content, int tab)
         {
             int offset = 0;
             foreach (var line in content.Replace("\r\n", "\n").Split('\n'))
             {
                 if (line.Length > 0 && SearchLanguage.Matches(line, query))
-                    matches.Add(new HelpMatch(tab, version, offset, line.Length));
+                    matches.Add(new HelpMatch(tab, offset, line.Length));
                 offset += line.Length + 1;
             }
         }
-        Collect(_instructions.Text, 0);
+        Collect(_instructions.Text, (int)HelpSection.Instructions);
         // Contextual F1 remains within instructions. Manual searches retain all tabs.
         if (!_instructionsOnly)
         {
-            for (int i = 0; i < _history.Count; i++)
-                Collect(FormatHistoryNotes(i), 2, i);
-            if (!_licenseLoaded)
-            {
-                _license.Text = ReadLegalText();
-                _licenseLoaded = true;
-            }
-            Collect(_license.Text, 1);
+            if (!_historyLoaded) WriteHistory();
+            Collect(_notes.Text, (int)HelpSection.History);
+            if (!_licenseLoaded) WriteLicense();
+            Collect(_license.Text, (int)HelpSection.License);
+        }
+        // F1 lands on the line that is about the topic, not merely the first one that mentions the word
+        if (_instructionsOnly)
+        {
+            string page = _instructions.Text.Replace("\r\n", "\n");
+            matches = matches.OrderBy(m => page.Substring(m.Offset, m.Length).TrimStart('•', ' ').StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ToList();
         }
         if (matches.Count == 0)
         {
@@ -312,12 +495,7 @@ internal sealed class HelpForm : OpsisWindow
         _lastQuery = query;
         var hit = matches[_matchIndex];
         _tabs.SelectedIndex = hit.Tab;
-        if (hit.Version >= 0)
-        {
-            LoadActivePage();
-            _versionPicker.SelectedIndex = hit.Version;
-        }
-        var reader = hit.Tab == 0 ? _instructions : hit.Tab == 1 ? _license : _notes;
+        var reader = hit.Tab == (int)HelpSection.Instructions ? _instructions : hit.Tab == (int)HelpSection.License ? _license : _notes;
         reader.SelectionStart = Math.Clamp(hit.Offset, 0, reader.TextLength);
         reader.SelectionLength = Math.Min(hit.Length, reader.TextLength - reader.SelectionStart);
         reader.ScrollToCaret();
@@ -327,7 +505,7 @@ internal sealed class HelpForm : OpsisWindow
 
     private static TabPage CreatePage(string titleKey, Control content)
     {
-        var page = new TabPage(LocalizationManager.T(titleKey)) { Padding = new Padding(14), UseVisualStyleBackColor = false };
+        var page = new TabPage(LocalizationManager.T(titleKey)) { Padding = new Padding(16, 10, 8, 4), UseVisualStyleBackColor = false };
         page.Controls.Add(content);
         return page;
     }
@@ -335,7 +513,7 @@ internal sealed class HelpForm : OpsisWindow
     private static RichTextBox CreateReader(string name) => new()
     {
         Name = name, Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.None, Font = UiTheme.FontBody,
-        DetectUrls = false, ScrollBars = RichTextBoxScrollBars.Vertical
+        DetectUrls = false, ScrollBars = RichTextBoxScrollBars.Vertical, HideSelection = false
     };
 
     private static string ReadLegalText()
@@ -355,69 +533,6 @@ internal sealed class HelpForm : OpsisWindow
         return string.Join("\n\n", new[] { license, notices, credits, inspiration }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
-    private void LoadActivePage()
-    {
-        if (_tabs.SelectedTab == _licensePage && !_licenseLoaded)
-        {
-            _license.Text = ReadLegalText();
-            _licenseLoaded = true;
-        }
-        if (_tabs.SelectedTab != _historyPage || _versionPicker.Items.Count != 0) return;
-        if (_history.Count == 0)
-        {
-            _notes.Text = LocalizationManager.T("VersionHistory.NoNotes");
-            return;
-        }
-
-        _versionPicker.BeginUpdate();
-        try
-        {
-            _versionPicker.Items.AddRange(_history.Select(item => item.Version).Cast<object>().ToArray());
-            _versionPicker.SelectedIndex = 0;
-        }
-        finally { _versionPicker.EndUpdate(); }
-    }
-
-    private void ReadSelectedNotes()
-    {
-        int index = _versionPicker.SelectedIndex;
-        if (index < 0 || index >= _history.Count) return;
-        _notes.Text = FormatHistoryNotes(index);
-        _notes.SelectionStart = 0;
-        _notes.ScrollToCaret();
-    }
-
-    private string FormatHistoryNotes(int index)
-    {
-        var (version, date) = _history[index];
-        var title = $"{LocalizationManager.T("VersionHistory.VersionPrefix")} {version}";
-        if (!string.IsNullOrWhiteSpace(date)) title += "   •   " + date;
-        if (index == 0) title += "   •   " + LocalizationManager.T("VersionHistory.Current");
-        string key = "VersionNotes." + version;
-        var notes = LocalizationManager.T(key);
-        var content = notes == key || string.IsNullOrWhiteSpace(notes)
-            ? LocalizationManager.T("VersionHistory.NoNotes")
-            : string.Join("\n\n", notes.Replace("\\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(line => line.StartsWith("+ ") || line.StartsWith("~ ") ? "• " + line[2..] :
-                    line.StartsWith("= ") ? line[2..] : line));
-        return title + "\n\n" + content;
-    }
-
-    private void DrawTab(DrawItemEventArgs e)
-    {
-        if (e.Index < 0) return;
-        var theme = OpsisTheme.Current;
-        using var background = new SolidBrush(e.Index == _tabs.SelectedIndex ? theme.Background : BackColor);
-        e.Graphics.FillRectangle(background, e.Bounds);
-        TextRenderer.DrawText(e.Graphics, _tabs.TabPages[e.Index].Text, _tabs.Font, e.Bounds, theme.Text,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-        if (e.Index == _tabs.SelectedIndex)
-        {
-            using var accent = new Pen(UiTheme.AccentCyan, 2);
-            e.Graphics.DrawLine(accent, e.Bounds.Left + 5, e.Bounds.Bottom - 2, e.Bounds.Right - 5, e.Bounds.Bottom - 2);
-        }
-    }
-
     private void Recolour()
     {
         if (IsDisposed || Disposing) return;
@@ -425,17 +540,21 @@ internal sealed class HelpForm : OpsisWindow
         var theme = OpsisTheme.Current;
         BackColor = theme.Background;
         foreach (TabPage page in _tabs.TabPages) page.BackColor = theme.Background;
-        _instructions.BackColor = _license.BackColor = _notes.BackColor = _versionPicker.BackColor = theme.Background;
-        _instructions.ForeColor = _license.ForeColor = _notes.ForeColor = _versionPicker.ForeColor = theme.Text;
-        foreach (var reader in new Control[] { _instructions, _license, _notes, _versionPicker })
+        _tabs.BackColor = theme.Background;
+        foreach (var reader in new[] { _instructions, _license, _notes })
+        {
+            reader.BackColor = theme.Background;
+            reader.ForeColor = theme.Text;
             GlassBlur.ApplyScrollbarTheme(reader, ThemeManager.Current.IsDark);
-        // Labels, the search row and the layout panels were left on the system defaults: the search hint and the
-        // licence text were dark on the dark Opsis background (unreadable).
+        }
         _search.BackColor = theme.Surface;
         _search.ForeColor = theme.Text;
-        _tabs.BackColor = theme.Background;
         PaintChildren(this, theme.Text, theme.Background);
-        _tabs.Invalidate();
+        // the colours live in the text runs, so the pages are written again with the new theme
+        WriteInstructions();
+        if (_licenseLoaded) WriteLicense();
+        if (_historyLoaded) WriteHistory();
+        LoadActivePage();
     }
 
     private static void PaintChildren(Control parent, Color text, Color background)
