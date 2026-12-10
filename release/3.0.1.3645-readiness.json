@@ -11,7 +11,7 @@
     {
       "id": "baseline-source-settings-inventory",
       "status": "pending",
-      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+      "evidence": "PASS 48516124296 baseline: 205 properties retained, 27 additive; 0 removed/retyped."
     },
     {
       "id": "source-setting-schema-preservation",
@@ -46,12 +46,12 @@
     {
       "id": "installer-install-reinstall-uninstall-windows-vm",
       "status": "pending",
-      "evidence": "Exact frozen 9f00cff6 setup compiled and unverified artifact 16388382240 retained. Actual install/endurance 48516124296 in progress; no full reinstall/uninstall claim."
+      "evidence": "Actual integrated installation and 60-minute endurance PASS 48516124296; complete reinstall/uninstall matrix still not claimed."
     },
     {
       "id": "integrated-plugins-e2e",
       "status": "pending",
-      "evidence": "Scoped hosted plugin compatibility PASS 48517715826; both plugins and calendar feed loaded; runtime patch upgrade PASS. Actual installer/endurance and full family gate remain pending."
+      "evidence": "Compatibility 48517715826 and installed Crawler 48516124296 PASS; full family release gate remains pending."
     },
     {
       "id": "windows11-visual-dpi-multimonitor-performance",
@@ -81,7 +81,7 @@
     {
       "id": "tray-menu-responsive-and-crawler-command-regression",
       "status": "pending",
-      "evidence": "Exact candidate Crawler tray snapshot and physical Windows tray responsiveness required."
+      "evidence": "PASS 48516124296 actual Crawler tray snapshot and family navigation; physical desktop responsiveness not separately certified."
     }
   ],
   "channel": "RC3645",
@@ -121,9 +121,11 @@
     },
     "installer": {
       "run": 48516124296,
-      "artifact": 16388382240,
-      "status": "built; actual installation/endurance step in progress; not release-approved"
+      "artifact": 16397300848,
+      "evidenceArtifact": 16397945969,
+      "status": "PASS actual Windows installation, 60 minutes Crawler endurance, single owner, existing profile, tray; not production-approved",
+      "secondaryRun": 48515890998
     },
-    "noNewInstallerRun": "Metadata-only integration of already tested QA changes. Preserve frozen installer and its ongoing run; do not treat new documentation HEAD as an independently built binary."
+    "noNewInstallerRun": "Both frozen runs completed successfully; publish the exact artifact without rebuilding."
   }
 }

@@ -1,0 +1,88 @@
+name: Publish exact 3645 certified test artifact
+on:
+  push:
+    branches: ['delivery/3645-certified-rc1']
+    paths: ['.github/workflows/3645-certified-rc-delivery.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: opsis-3645-certified-rc1-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: gs-applabs/Opsis
+      FROZEN: 9f00cff67a838c77f9963d34aa9dd2956e68d387
+      TAG: v3.0.1.3645-rc.1
+    steps:
+      - name: Confirm exact completed gates and download original installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/gs-applabs/Opsis/actions/runs/48516124296 > installer-run.json
+          gh api repos/gs-applabs/Opsis/actions/runs/48517715826 > compatibility-run.json
+          jq -e --arg sha "$FROZEN" '.status=="completed" and .conclusion=="success" and .head_sha==$sha' installer-run.json
+          jq -e '.status=="completed" and .conclusion=="success" and .head_sha=="d5d571e26d507a5ec9a51f8443064d09ff4e2c6c"' compatibility-run.json
+          gh api repos/gs-applabs/Opsis/actions/runs/48516124296/artifacts > artifacts.json
+          jq -e '.artifacts | any(.id==16397300848 and .name=="OPSIS-3.0.1.3645-TEST" and .expired==false)' artifacts.json
+          jq -e '.artifacts | any(.id==16397945969 and .name=="OPSIS-3645-crawler-evidence" and .expired==false)' artifacts.json
+          gh run download 48516124296 -n OPSIS-3.0.1.3645-TEST -D frozen
+          gh run download 48516124296 -n OPSIS-3645-crawler-evidence -D evidence
+      - name: Verify unchanged payload hash and recorded resource evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,hashlib,json,csv,shutil
+          def one(root,name):
+              paths=list(pathlib.Path(root).rglob(name))
+              assert len(paths)==1,(name,paths)
+              return paths[0]
+          exe=one('frozen','OpsisSetup-3.0.1.3645.exe')
+          side=one('frozen',exe.name+'.sha256')
+          digest=hashlib.file_digest(exe.open('rb'),'sha256').hexdigest()
+          assert side.read_text(encoding='utf-8-sig').split()[0].lower()==digest
+          identity=json.loads(one('frozen','release-identity.json').read_text(encoding='utf-8-sig'))
+          assert all(identity[k]=='3.0.1.3645' for k in ('app','installer','help','update'))
+          summary=one('evidence','crawler-host-endurance.txt').read_text(encoding='utf-8-sig')
+          assert 'PASS: 60 minutes' in summary
+          family=json.loads(one('evidence','crawler-family.json').read_text(encoding='utf-8-sig'))
+          tray=json.loads(one('evidence','crawler-tray.json').read_text(encoding='utf-8-sig'))
+          assert family['active'] and family['installed'] and family['owners']==1 and family['version']=='0.31.0'
+          assert not family['standaloneLaunch'] and tray['traySnapshotStable'] and tray['crawlerTrayReady']
+          candidate=json.loads(one('evidence','coordinated-candidate.json').read_text(encoding='utf-8-sig'))
+          assert candidate['hostCommit']=='9f00cff67a838c77f9963d34aa9dd2956e68d387'
+          assert candidate['crawlerCommit']=='5326fe784a7ed8531032ffa01e507e13184c1482'
+          with one('evidence','crawler-host-endurance.csv').open(encoding='utf-8-sig',newline='') as f:
+              rows=list(csv.DictReader(f))
+          assert int(rows[-1]['elapsed_seconds'])>=3600 and all(r['active'].lower()=='true' for r in rows)
+          baseline=next(r for r in rows if int(r['elapsed_seconds'])>=120)
+          fields=('private_bytes','working_set_bytes','handles','gdi','user','managed_bytes')
+          metrics={k:{'warmup':int(baseline[k]),'final':int(rows[-1][k]),'peak_after_warmup':max(int(r[k]) for r in rows if int(r['elapsed_seconds'])>=120)} for k in fields}
+          for k,limit in [('private_bytes',256*1024*1024),('handles',300),('gdi',200),('user',200)]:
+              assert metrics[k]['peak_after_warmup']-metrics[k]['warmup']<=limit
+          out=pathlib.Path('delivery');out.mkdir()
+          shutil.copyfile(exe,out/'OpsisSetup.exe')
+          (out/'OpsisSetup.exe.sha256').write_text(digest+'  OpsisSetup.exe\n',encoding='ascii')
+          (out/'release-identity.json').write_text(json.dumps(identity,indent=2)+'\n')
+          (out/'stability-evidence.json').write_text(json.dumps({'installer_sha256':digest,'source':candidate,'installer_run':48516124296,'compatibility_run':48517715826,'seconds':int(rows[-1]['elapsed_seconds']),'samples':len(rows),'metrics':metrics,'family':family,'tray':tray,'scope':'certified test installer; not full production approval'},indent=2)+'\n')
+          print(json.dumps(metrics,indent=2))
+          PY
+      - name: Publish scoped prerelease without rebuilding or promoting latest stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite immutable assets."
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          Certified test installer for OPSIS 3.0.1.3645. Exact original installer from successful run 48516124296; no rebuild. Crawler 0.31.0 integrated-only, Channels crash dependency removed, tray and activation fixes. Actual Windows install, 60-minute active single-owner endurance, resource guard and tray checks passed. Compatibility run 48517715826 passed with Chronikologio 2.0.0 from release/2.0.0 and .NET 11.0.0 / 11.0.1. Chronikologio source compatibility is certified; this does not assert publication of its standalone installer.
+
+          This is a prerelease for user testing, not full production approval. Remaining production gates are not waived and the current stable release is unchanged. SHA-256 and scoped stability evidence are attached.
+          EOF
+          gh release create "$TAG" delivery/OpsisSetup.exe delivery/OpsisSetup.exe.sha256 delivery/release-identity.json delivery/stability-evidence.json --target "$FROZEN" --title "OPSIS 3.0.1.3645 — Certified Test" --notes-file notes.md --prerelease --latest=false
