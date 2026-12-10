@@ -46,12 +46,12 @@
     {
       "id": "installer-install-reinstall-uninstall-windows-vm",
       "status": "pending",
-      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+      "evidence": "Exact frozen 9f00cff6 setup compiled and unverified artifact 16388382240 retained. Actual install/endurance 48516124296 in progress; no full reinstall/uninstall claim."
     },
     {
       "id": "integrated-plugins-e2e",
       "status": "pending",
-      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+      "evidence": "Scoped hosted plugin compatibility PASS 48517715826; both plugins and calendar feed loaded; runtime patch upgrade PASS. Actual installer/endurance and full family gate remain pending."
     },
     {
       "id": "windows11-visual-dpi-multimonitor-performance",
@@ -85,5 +85,45 @@
     }
   ],
   "channel": "RC3645",
-  "candidateSourceBase": "c781e8db47a51131b1c9b89425425362e1a598b0"
+  "candidateSourceBase": "c781e8db47a51131b1c9b89425425362e1a598b0",
+  "scopedEvidence": {
+    "frozenInstallerSource": "9f00cff67a838c77f9963d34aa9dd2956e68d387",
+    "compatibilitySource": "d5d571e26d507a5ec9a51f8443064d09ff4e2c6c",
+    "compatibilityRun": 48517715826,
+    "compatibilityArtifact": 16390737735,
+    "compatibilityStatus": "passed",
+    "comparison": "QA changes only workflow, ecosystem lock and ABI script comment; application and installer source unchanged.",
+    "checks": {
+      "node": 76,
+      "crawlerCore": 832,
+      "crawlerPlugin": 112,
+      "chronikologioCore": 458,
+      "chronikologioPlugin": 95,
+      "failed": 0,
+      "loadedProducts": [
+        "chronikologio@2.0.0",
+        "giorstergiopoulos.opsisnewscrawler@0.31.0"
+      ],
+      "abi": "1.0.0.0",
+      "sharedUi": "0.6.1.0",
+      "runtimePatches": [
+        "11.0.0",
+        "11.0.1"
+      ],
+      "calendarReplacement": true,
+      "feed": "san-simera",
+      "mediaSuiteJob": "passed"
+    },
+    "chronikologio": {
+      "branch": "release/2.0.0",
+      "source": "b34296bbf798bec98cddb85540207994719727a3",
+      "run": 48502458184
+    },
+    "installer": {
+      "run": 48516124296,
+      "artifact": 16388382240,
+      "status": "built; actual installation/endurance step in progress; not release-approved"
+    },
+    "noNewInstallerRun": "Metadata-only integration of already tested QA changes. Preserve frozen installer and its ongoing run; do not treat new documentation HEAD as an independently built binary."
+  }
 }
