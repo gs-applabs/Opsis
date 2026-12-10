@@ -3875,6 +3875,14 @@ try
     Check(constantCalc.Binding == "Text" && constantCalc.Text == "17", "DEV-D02 constant Calc converts once into native static text");
     var variableCalc = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nBase=7\n[Calc]\nMeasure=Calc\nFormula=#Base#*3\n[Meter]\nMeter=String\nMeasureName=Calc\nText=%1", "Literal Calc");
     Check(variableCalc.Binding == "Text" && variableCalc.Text == "21", "DEV-D02 literal variable Calc uses existing bounded arithmetic");
+    var labeledCalc = OpsisRainmeterSkinImporter.PreviewIni("[Calc]\nMeasure=Calc\nFormula=6*7\n[Meter]\nMeter=String\nMeasureName=Calc\nText=Total: %1 units", "Labeled Calc");
+    Check(labeledCalc.Binding == "Text" && labeledCalc.Text == "Total: 42 units", "DEV-D02 literal Calc label preserved");
+    bool repeatedCalcMarker = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Calc]\nMeasure=Calc\nFormula=7\n[Meter]\nMeter=String\nMeasureName=Calc\nText=%1 %2", "Bad label"); }
+    catch (InvalidDataException) { repeatedCalcMarker = true; }
+    Check(repeatedCalcMarker, "DEV-D02 additional substitution rejected");
+    Check(MotionDesk.Widgets.DesktopLauncher.MatchesStartShortcut("Editor", "Εργαλεία συστήματος", "editor ergaleia"), "Start search matches Greeklish folder and application terms");
+    Check(!MotionDesk.Widgets.DesktopLauncher.MatchesStartShortcut("Editor", "Εργαλεία", "editor missing"), "Start search requires every term");
     foreach (string formula in new[]{"CPU+1", "1/0", "random()", "2/3"})
     {
         bool badCalc = false;

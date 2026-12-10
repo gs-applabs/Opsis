@@ -590,10 +590,15 @@ public static class OpsisRainmeterSkinImporter
             {
                 // A constant Calc is converted once into native static text. No
                 // measure polling, expression references or executable runtime.
-                if (display != "" && display != "%1")
-                    throw new InvalidDataException("Constant Calc supports an empty Text or exactly %1.");
+                // A static prefix/suffix around one substitution is data only.
+                // Reject additional percent tokens or unresolved measure references.
+                int marker = display.IndexOf("%1", StringComparison.Ordinal);
+                if (display.Length != 0 && (marker < 0 || display.IndexOf('%', marker + 2) >= 0 ||
+                    display.IndexOf('%') != marker || display.Contains('[') || display.Contains(']')))
+                    throw new InvalidDataException("Constant Calc supports one literal %1 placeholder.");
                 int result = VisualNumber("(" + formula + ")", 0, -1000000, 1000000);
-                display = result.ToString(CultureInfo.InvariantCulture);
+                string value = result.ToString(CultureInfo.InvariantCulture);
+                display = display.Length == 0 ? value : display.Replace("%1", value, StringComparison.Ordinal);
             }
             else throw new InvalidDataException("Only built-in Time, total CPU, used physical-memory and constant integer Calc String measures are supported.");
         }

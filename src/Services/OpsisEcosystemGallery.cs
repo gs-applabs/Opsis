@@ -273,9 +273,15 @@ public static class OpsisEcosystemGallery
     public sealed record ReviewedOfficialTheme(Item Item, OpsisThemeBundle.ReviewedTheme Theme);
     public static async System.Threading.Tasks.Task<ReviewedOfficialTheme> ReviewOfficialThemeAsync(Item item, System.Threading.CancellationToken token)
     {
-        if (item.Origin != "Official online" || !OfficialThemeItems().Contains(item))
-            throw new InvalidDataException("Select a current compatible official theme.");
-        var cached = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).Single(t => t.Id == item.Id);
+        // Resolve the selection from one immutable cache snapshot; a refresh
+        // between two cache reads must not replace the version just reviewed.
+        if (item.Origin != "Official online") throw new InvalidDataException("Select a current compatible official theme.");
+        var version = typeof(OpsisEcosystemGallery).Assembly.GetName().Version ?? new Version(0, 0);
+        var cached = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).SingleOrDefault(t =>
+            Version.Parse(t.MinimumOpsisVersion) <= version &&
+            new Item("gs-applabs", t.Id, "theme", t.Category, t.Title, "GS App Labs",
+                t.Description, t.Asset, "Official online", t.Version) == item)
+            ?? throw new InvalidDataException("Official selection changed. Refresh and review the theme again.");
         using var deadline = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         // A local cache is for browsing, not the authority for an install.

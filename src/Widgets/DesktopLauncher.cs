@@ -337,7 +337,8 @@ internal sealed class DesktopLauncher : Form
                 int sum = 0;
                 foreach (string word in words)
                 {
-                    int score = Score(entry.Name, word);
+                    int score = Math.Max(Score(entry.Name, word), entry.Group.Length == 0 ? -100_000 : Score(entry.Group, word) - 25);
+                    // A folder match is useful but ranks below an exact application match.
                     if (score < 0) return (entry, score: -1);
                     sum += score;
                 }
@@ -442,6 +443,10 @@ internal sealed class DesktopLauncher : Form
     }
 
     internal static int Score(string label, string term) => SearchLanguage.Score(label, term);
+
+    internal static bool MatchesStartShortcut(string name, string group, string query) =>
+        query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .All(word => SearchLanguage.Score(name, word) >= 0 || SearchLanguage.Score(group, word) >= 0);
 
     private void PreviewSelection()
     {

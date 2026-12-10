@@ -315,9 +315,7 @@ public sealed class StartStudioForm : Form
             _results.Groups.Clear();
             var groups = new Dictionary<string, ListViewGroup>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in _entries.Where(x => (!_pinnedOnly.Checked || _pinned.Contains(x.Path)) &&
-                (term.Length == 0 ||
-                x.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
-                x.Group.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
+                MotionDesk.Widgets.DesktopLauncher.MatchesStartShortcut(x.Name, x.Group, term))
                 .OrderBy(x => ranks.TryGetValue(x.Path, out int rank) ? rank : int.MaxValue)
                 .ThenBy(x => x.Group, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(300))
