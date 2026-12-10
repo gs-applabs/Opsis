@@ -249,6 +249,59 @@ namespace MotionDesk.Widgets
                 { MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             };
             buttonRow.Controls.Add(copyMonitor);
+            var libraryButton = new PillButton
+            {
+                Text = MainWindow.StudioText("Layout library…", "Βιβλιοθήκη διατάξεων…"),
+                Width = 170, Height = 34, BackColor = UiTheme.SurfaceHover, ForeColor = UiTheme.TextPrimary
+            };
+            libraryButton.Click += (_, _) =>
+            {
+                using var dialog = new Form { Text = libraryButton.Text, ClientSize = new Size(540, 330),
+                    StartPosition = FormStartPosition.CenterParent, BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary };
+                var names = new ListBox { Dock = DockStyle.Fill };
+                var name = new TextBox { Dock = DockStyle.Top, MaxLength = 60,
+                    PlaceholderText = MainWindow.StudioText("Preset name", "Όνομα διάταξης") };
+                var row = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 75, WrapContents = true };
+                void Reload(string? select = null)
+                {
+                    names.Items.Clear(); names.Items.AddRange(ZoneLayoutStore.ListNamed().Cast<object>().ToArray());
+                    if (select != null) names.SelectedItem = select;
+                }
+                void ActionButton(string caption, Action action)
+                {
+                    var button = new Button { Text = caption, AutoSize = true };
+                    button.Click += (_, _) => { try { action(); } catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); } };
+                    row.Controls.Add(button);
+                }
+                names.SelectedIndexChanged += (_, _) => { if (names.SelectedItem is string selected) name.Text = selected; };
+                ActionButton(MainWindow.StudioText("Save current preview", "Αποθήκευση προεπισκόπησης"), () =>
+                {
+                    string requested = name.Text.Trim();
+                    bool exists = ZoneLayoutStore.ListNamed().Contains(requested, StringComparer.OrdinalIgnoreCase);
+                    if (exists && MessageBox.Show(dialog, requested + "?", "Opsis", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    ZoneLayoutStore.SaveNamed(requested, BuildSelected(), exists); Reload(requested);
+                });
+                ActionButton(MainWindow.StudioText("Load preview", "Φόρτωση προεπισκόπησης"), () =>
+                {
+                    if (names.SelectedItem is not string selected) return;
+                    var preset = ZoneLayoutStore.ReadNamed(selected);
+                    _selectedTemplate = preset.Template; _importedLayout = preset;
+                    RefreshCardSelection(); RefreshBigPreview(); RefreshStepperVisibility();
+                    dialog.Close();
+                });
+                ActionButton(MainWindow.StudioText("Delete preset", "Διαγραφή διάταξης"), () =>
+                {
+                    if (names.SelectedItem is not string selected ||
+                        MessageBox.Show(dialog, selected + "?", "Opsis", MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    ZoneLayoutStore.DeleteNamed(selected); Reload();
+                });
+                dialog.Controls.Add(names); dialog.Controls.Add(name); dialog.Controls.Add(row);
+                try { Reload(); dialog.ShowDialog(this); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); }
+            };
+            buttonRow.Controls.Add(libraryButton);
             var borderButton = new PillButton { Text = MainWindow.StudioText("Move shared border…", "Μετακίνηση κοινού ορίου…"),
                 Width = 172, Height = 34, BackColor = UiTheme.SurfaceHover, ForeColor = UiTheme.TextPrimary };
             borderButton.Click += (_, _) =>

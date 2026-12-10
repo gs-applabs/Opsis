@@ -56,6 +56,96 @@ namespace MotionDesk.Widgets
         private static string ConfigPath => Path.Combine(Services.AppPaths.AppDataFolder, "zonelayouts.json");
 
         private static Dictionary<string, ZoneLayoutData>? _cache;
+        private static string NamedPath => Path.Combine(Services.AppPaths.AppDataFolder, "zone-presets.json");
+        private static readonly object NamedGate = new();
+
+        private static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) &&
+            name == name.Trim() && name.Length <= 60 && !name.Any(char.IsControl);
+
+        private static Dictionary<string, string> ReadNamedCore()
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
+            if (!File.Exists(NamedPath)) return result;
+            using var input = new FileStream(NamedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
+            const int maximum = 4 * 1024 * 1024;
+            if (input.Length is <= 0 or > maximum) throw new InvalidDataException("Invalid zone preset library size.");
+            var bytes = new byte[maximum + 1];
+            int count = input.ReadAtLeast(bytes, bytes.Length, false);
+            if (count > maximum) throw new InvalidDataException("Zone preset library exceeds quota.");
+            using var document = JsonDocument.Parse(bytes.AsMemory(0, count));
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid zone preset library.");
+            foreach (var item in document.RootElement.EnumerateObject())
+            {
+                if (result.Count >= 60 || !ValidName(item.Name) ||
+                    !TryImportLayoutJson(item.Value.GetRawText(), out var layout, out _) ||
+                    !result.TryAdd(item.Name, ExportLayoutJson(layout)))
+                    throw new InvalidDataException("Invalid or duplicate zone preset.");
+            }
+            return result;
+        }
+
+        private static void WriteNamedCore(Dictionary<string, string> library)
+        {
+            var values = library.ToDictionary(x => x.Key, x => JsonSerializer.Deserialize<JsonElement>(x.Value));
+            string json = JsonSerializer.Serialize(values);
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024)
+                throw new InvalidDataException("Zone preset library exceeds quota.");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(NamedPath + ".bak");
+            Directory.CreateDirectory(Path.GetDirectoryName(NamedPath)!);
+            MotionDesk.Services.AtomicFile.WriteAllText(NamedPath, json);
+        }
+
+        public static string[] ListNamed()
+        {
+            lock (NamedGate) return ReadNamedCore().Keys.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+
+        public static ZoneLayoutData ReadNamed(string name)
+        {
+            if (!ValidName(name)) throw new ArgumentException("Invalid zone preset name.");
+            lock (NamedGate)
+            {
+                var library = ReadNamedCore();
+                if (!library.TryGetValue(name, out var json)) throw new InvalidOperationException("Zone preset not found.");
+                if (!TryImportLayoutJson(json, out var layout, out var error)) throw new InvalidDataException(error);
+                return layout;
+            }
+        }
+
+        public static void SaveNamed(string name, ZoneLayoutData layout, bool replace = false)
+        {
+            if (!ValidName(name)) throw new ArgumentException("Invalid zone preset name.");
+            string json = ExportLayoutJson(layout);
+            lock (NamedGate)
+            {
+                var library = ReadNamedCore();
+                if (library.TryGetValue(name, out var old))
+                {
+                    if (!replace) throw new InvalidOperationException("Explicit replacement required.");
+                    if (old == json) return;
+                }
+                else if (library.Count >= 60) throw new InvalidDataException("Maximum 60 zone presets.");
+                library[name] = json;
+                MotionDesk.Services.OpsisRecoveryHub.Snapshot("Before saving named zone preset");
+                WriteNamedCore(library);
+            }
+        }
+
+        public static void DeleteNamed(string name)
+        {
+            if (!ValidName(name)) throw new ArgumentException("Invalid zone preset name.");
+            lock (NamedGate)
+            {
+                var library = ReadNamedCore();
+                if (!library.Remove(name)) return;
+                MotionDesk.Services.OpsisRecoveryHub.Snapshot("Before deleting named zone preset");
+                WriteNamedCore(library);
+            }
+        }
 
         /// <summary>Portable, monitor-agnostic export. Neither screen IDs nor machine paths travel.</summary>
         public static string ExportLayoutJson(ZoneLayoutData layout)

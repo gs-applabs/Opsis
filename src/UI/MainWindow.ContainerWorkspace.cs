@@ -225,6 +225,46 @@ public sealed partial class MainWindow
             host.Rename(selected.Id, name);
             RefreshModels(chooseFirst: true);
         }, 124));
+        actions.Controls.Add(StudioButton(StudioText("Copy to workspace", "Αντιγραφή σε διάταξη"), () =>
+        {
+            if (Current() is not { } selected) return;
+            try
+            {
+                using var dialog = new Form { Text = StudioText("Copy container references", "Αντιγραφή αναφορών container"),
+                    StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(510, 270) };
+                var targets = host.OtherLayoutTargets().ToArray();
+                var list = new ListBox { Dock = DockStyle.Fill };
+                list.Items.AddRange(targets.Select(x => (object)x.Name).ToArray());
+                list.Items.Add(StudioText("Create a new workspace…", "Δημιουργία νέας διάταξης…"));
+                var info = new Label { Dock = DockStyle.Top, Height = 44, Text = StudioText(
+                    "Only container metadata and file references are copied. No files are moved or duplicated.",
+                    "Αντιγράφονται μόνο τα στοιχεία του container και οι αναφορές αρχείων. Δεν μετακινούνται αρχεία.") };
+                var apply = new Button { Dock = DockStyle.Bottom, Height = 38,
+                    Text = StudioText("Continue", "Συνέχεια"), DialogResult = DialogResult.OK };
+                dialog.Controls.Add(list); dialog.Controls.Add(info); dialog.Controls.Add(apply); dialog.AcceptButton = apply;
+                list.SelectedIndex = 0;
+                if (dialog.ShowDialog(this) != DialogResult.OK || list.SelectedIndex < 0) return;
+                bool success;
+                if (list.SelectedIndex == targets.Length)
+                {
+                    string? name = PromptForText(StudioText("New workspace name", "Όνομα νέας διάταξης"), ContainerName(selected) + " copy");
+                    if (string.IsNullOrWhiteSpace(name)) return;
+                    success = host.CopyContainerIntoNewLayout(selected.Id, name);
+                }
+                else
+                {
+                    var destination = targets[list.SelectedIndex];
+                    if (MessageBox.Show(this, StudioText("Copy references and replace the same container if present in ", "Αντιγραφή αναφορών και αντικατάσταση ίδιου container στη διάταξη ") + destination.Name + "?",
+                        "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    // Recheck identity after the modal review, not just the old index.
+                    if (!host.OtherLayoutTargets().Contains(destination)) throw new InvalidOperationException("Workspace changed; reopen the picker.");
+                    success = host.CopyContainerIntoLayout(selected.Id, destination.Index);
+                }
+                if (!success) throw new InvalidOperationException("Container or destination unavailable, duplicate name or layout limit.");
+                RefreshModels(chooseFirst: true);
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); }
+        }, 190));
         actions.Controls.Add(StudioButton(StudioText("Show / hide all", "Εμφάνιση / απόκρυψη όλων"), () =>
         {
             host.ToggleAll();

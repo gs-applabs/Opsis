@@ -87,6 +87,9 @@ namespace MotionDesk.Widgets
         private Point _slideFrom, _slideTo; private double _slideT = 1;
         private bool _dragActive, _contextOpen;
         private ContextMenuStrip? _activeContextMenu;
+        // A single launch-group operation across the primary dock and its mirrors.
+        private static System.Threading.CancellationTokenSource? _activeLaunchGroup;
+        private System.Threading.CancellationTokenSource? _ownedLaunchGroup;
 
         private const string ReorderFormat = "application/x-opsis-deskstrip-item";
         private bool Low => PerformanceProfile.ForFeature(PerfFeature.DeskStrip).Tier == HardwareTier.Low;
@@ -961,8 +964,11 @@ namespace MotionDesk.Widgets
             foreach (var group in _s.LaunchGroups.ToArray())
             {
                 string name = group.Key;
-                launchMenu.DropDownItems.Add(name, null, (_, _) => _ = LaunchGroupAsync(name));
+                var launch = launchMenu.DropDownItems.Add(name, null, (_, _) => _ = LaunchGroupAsync(name));
+                launch.Enabled = _activeLaunchGroup == null;
             }
+            if (_activeLaunchGroup != null)
+                launchMenu.DropDownItems.Add("Ακύρωση εκκίνησης / Cancel launch", null, (_, _) => _activeLaunchGroup?.Cancel());
             launchMenu.DropDownItems.Add(new ToolStripSeparator());
             launchMenu.DropDownItems.Add("Νέα ομάδα… / New group…", null, (_, _) => EditLaunchGroup(null));
             if (_s.LaunchGroups.Count > 0)
@@ -992,15 +998,37 @@ namespace MotionDesk.Widgets
         // #48: app restoration follows the saved order; failed apps do not block the rest.
         private async Task LaunchGroupAsync(string name)
         {
-            if (!_s.LaunchGroups.TryGetValue(name, out var paths)) return;
-            foreach (var path in paths.Take(50).ToArray())
+            if (_activeLaunchGroup != null || !_s.LaunchGroups.TryGetValue(name, out var paths)) return;
+            bool Permitted() => !IsDisposed && !Disposing && !_dockResourcesReleased &&
+                RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DeskStrip) &&
+                !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
+            if (!Permitted()) return;
+            var ordered = paths.Take(50).ToArray();
+            using var cancellation = new System.Threading.CancellationTokenSource();
+            _activeLaunchGroup = _ownedLaunchGroup = cancellation;
+            int launched = 0, skipped = 0, failed = 0;
+            try
             {
-                if (!File.Exists(path) || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                    MotionDesk.Services.SafeLaunch.Reject(path) != null) continue;
-                try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-                catch (Exception ex) { MotionDesk.Services.AttachLog.Write("launch group app failed: " + ex.GetType().Name); }
-                await Task.Delay(850); // ordered start without blocking WinForms
-                if (IsDisposed || Disposing) return;
+                if (MessageBox.Show(this, name + Environment.NewLine + string.Join(Environment.NewLine, ordered.Select(Path.GetFileName)) +
+                    Environment.NewLine + "Start these applications in order?", "Opsis", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                foreach (var path in ordered)
+                {
+                    if (!Permitted() || cancellation.IsCancellationRequested) break;
+                    if (!File.Exists(path) || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                        MotionDesk.Services.SafeLaunch.Reject(path) != null) { skipped++; continue; }
+                    try { using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); launched++; }
+                    catch (Exception ex) { failed++; MotionDesk.Services.AttachLog.Write("launch group app failed: " + ex.GetType().Name); }
+                    await Task.Delay(850, cancellation.Token);
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (ReferenceEquals(_activeLaunchGroup, cancellation)) _activeLaunchGroup = null;
+                if (ReferenceEquals(_ownedLaunchGroup, cancellation)) _ownedLaunchGroup = null;
+                if (!IsDisposed && !Disposing && !_dockResourcesReleased && launched + skipped + failed > 0)
+                    MessageBox.Show(this, $"Launch requests / Εκκινήσεις: {launched}\nSkipped / Παραλείψεις: {skipped}\nFailed / Αποτυχίες: {failed}\nRemaining / Απομένουν: {ordered.Length - launched - skipped - failed}", "Opsis");
             }
         }
 
@@ -1160,6 +1188,7 @@ namespace MotionDesk.Widgets
         {
             if (_dockResourcesReleased) return;
             _dockResourcesReleased = true;
+            _ownedLaunchGroup?.Cancel();
             if (_lookHandler != null)
             {
                 MotionDesk.UI.ThemeManager.Changed -= _lookHandler;

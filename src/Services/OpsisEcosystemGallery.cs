@@ -274,9 +274,14 @@ public static class OpsisEcosystemGallery
     {
         if (item.Origin != "Official online" || !OfficialThemeItems().Contains(item))
             throw new InvalidDataException("Select a current compatible official theme.");
-        var entry = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).Single(t => t.Id == item.Id);
+        var cached = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).Single(t => t.Id == item.Id);
         using var deadline = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        // A local cache is for browsing, not the authority for an install.
+        // Confirm the exact selected entry against the fixed HTTPS publisher.
+        var liveCatalog = await DownloadOfficial("catalog.json", 128 * 1024, deadline.Token).ConfigureAwait(false);
+        var entry = ParseOnlineCatalog(liveCatalog).SingleOrDefault(t => t == cached)
+            ?? throw new InvalidDataException("Official catalog changed. Refresh and review the theme again.");
         var bytes = await DownloadOfficial(entry.Asset, entry.Bytes, deadline.Token).ConfigureAwait(false);
         if (bytes.Length != entry.Bytes || !Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Official theme integrity check failed.");

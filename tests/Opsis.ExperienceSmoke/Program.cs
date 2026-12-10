@@ -3818,6 +3818,13 @@ try
     var variableSkin = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\nCaption=Welcome\nSize=28\n[Meter]\nMeter=String\nText=#Caption#\nFontColor=#Ink#\nFontSize=#Size#", "Literal Variables");
     Check(variableSkin.Text == "Welcome" && variableSkin.AccentHex == "#40A0E0" && variableSkin.FontSize == 28,
         "R114 bounded literal Rainmeter variable expansion");
+    var styleRain = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\n[Base]\nFontColor=#Ink#\nFontSize=24\n[Large]\nFontSize=30\n[Meter]\nMeter=String\nMeterStyle=Base|Large\nText=Styled\nFontSize=28", "Meter styles");
+    Check(styleRain.Text == "Styled" && styleRain.AccentHex == "#40A0E0" && styleRain.FontSize == 28,
+        "MeterStyle supports literal inheritance and local overrides without executing style data");
+    bool activeStyleRefused = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Base]\nLeftMouseUpAction=[!Quit]\n[Meter]\nMeter=String\nMeterStyle=Base\nText=Unsafe", "Active style"); }
+    catch (InvalidDataException) { activeStyleRefused = true; }
+    Check(activeStyleRefused, "Active MeterStyle is refused");
     foreach (string malformedColor in new[] { "64,,224", "64,160,224,128", "64,160,224," })
     {
         bool badColor = false;
