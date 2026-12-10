@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) { throw 'Restricted to a disposable CI runner' }
 if ($env:OPSIS_APPDATA) { throw 'The upgrade matrix needs the normal user profile of the runner' }
 
-$version = '3.0.0.3620'
+$version = '3.0.0.3621'
 if ([version]$PreviousVersion -ge [version]$version) { throw 'Expected an older baseline version' }
 $vi = (Get-Item -LiteralPath $CandidateSetup).VersionInfo
 $fixed = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart

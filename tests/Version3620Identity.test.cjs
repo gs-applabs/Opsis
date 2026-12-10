@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root,p),'utf8');
 test('3620 candidate identity, translated history and immutable prior release', () => {
   const version = read('Version.props').match(/<OpsisAppVersion>([^<]+)<\/OpsisAppVersion>/)[1];
-  assert.equal(version,'3.0.0.3620');
+  assert.equal(version,'3.0.0.3621');
   for(const name of ['Version','FileVersion','InformationalVersion']) assert.ok(read('Version.props').includes('<'+name+'>$(OpsisAppVersion)</'+name+'>'));
   assert.ok(read('installer.iss').includes('GetFileVersion(PublishDir'));
   assert.ok(read('src/UI/MainWindow.cs').includes('("3.0.0.3600", "2026-12")'));
@@ -16,7 +16,7 @@ test('3620 candidate identity, translated history and immutable prior release', 
   for(const lang of langs) assert.ok(JSON.parse(read('locales/'+lang))['VersionNotes.'+version]?.trim(), lang);
   const gates = JSON.parse(read('release/'+version+'-readiness.json'));
   assert.equal(gates.targetVersion,version);
-  assert.equal(gates.currentPublishedVersion,'3.0.0.3600');
+  assert.equal(gates.currentPublishedVersion,'3.0.0.3620');
   assert.equal(gates.channel,'RC3620');
   assert.equal(gates.releaseBlocked,true);
   assert.equal(JSON.parse(read('release/3.0.0.3600-readiness.json')).targetVersion,'3.0.0.3600');
