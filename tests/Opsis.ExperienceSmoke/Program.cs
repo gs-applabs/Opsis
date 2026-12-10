@@ -1603,6 +1603,17 @@ try
         !PluginPackageMaintenance.ValidName("..") && !PluginPackageMaintenance.ValidName("../outside") &&
         !PluginPackageMaintenance.ValidName("bad.") && !PluginPackageMaintenance.ValidName("bad "),
         "R119 maintenance restricts transaction package names");
+    Check(!PluginPackageMaintenance.ValidName("CON") && !PluginPackageMaintenance.ValidName("LPT¹.txt") &&
+        !PluginPackageMaintenance.ValidName("AUX .txt"), "3750 maintenance refuses Windows device aliases");
+    var phase = PluginPackageMaintenance.ClassifyPhase(true,false,false,true,false,false,true);
+    Check(phase == PluginPackageMaintenance.TransactionPhase.MoveLiveToArchive &&
+        PluginPackageMaintenance.ClassifyPhase(false,false,true,true,false,true,false) == PluginPackageMaintenance.TransactionPhase.PublishIncoming &&
+        PluginPackageMaintenance.ClassifyPhase(false,true,false,false,true,true,false) == PluginPackageMaintenance.TransactionPhase.Finalize,
+        "3750 transaction resumes all exact interruption phases");
+    Check(PluginPackageMaintenance.ClassifyPhase(false,false,false,true,false,true,false) == PluginPackageMaintenance.TransactionPhase.Refuse &&
+        PluginPackageMaintenance.ClassifyPhase(true,true,false,true,false,false,true) == PluginPackageMaintenance.TransactionPhase.Refuse &&
+        PluginPackageMaintenance.ClassifyPhase(false,true,false,false,false,true,false) == PluginPackageMaintenance.TransactionPhase.Refuse,
+        "3750 maintenance refuses unknown or contradictory transaction state");
     Check(PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), new Version(3,0), new Version(3,1)) &&
         !PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), new Version(3,1), null) &&
         !PluginCapabilityManifest.HostVersionAllowed(new Version(3,0,0,3200), null, new Version(2,8)),

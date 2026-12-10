@@ -19,7 +19,10 @@ internal static class PluginPackageMaintenance
 
     internal static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) &&
         name.Length <= 100 && name != "." && name != ".." && !name.EndsWith('.') && !name.EndsWith(' ') &&
-        name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.');
+        name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.') &&
+        !System.Text.RegularExpressions.Regex.IsMatch(name.Split('.')[0].TrimEnd(),
+            @"\A(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\z",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static void RequireDirectory(string path)
     {
@@ -320,10 +323,30 @@ internal static class PluginPackageMaintenance
             string archive = p.Reverse ? Incoming : Previous;
             if (!Matches(live, p.NewHash) || !Matches(archive, p.OldHash))
                 throw new InvalidDataException("Live or archived package changed; rollback refused.");
+            if (!PluginHost.IsSupportedReplacement(live, archive))
+                throw new InvalidDataException("Archived package is incompatible with the current host; retained without activation.");
             AtomicFile.WriteAllText(Journal, JsonSerializer.Serialize(new Plan(p.Name, p.NewHash, p.OldHash, true, !p.Reverse)));
             _scheduledHere = true;
         }
     }
+
+    internal enum TransactionPhase { MoveLiveToArchive, PublishIncoming, Finalize, Refuse }
+    // The existing journal remains the only transaction authority. Unknown or
+    // ambiguous content cannot be treated as absent.
+    internal static TransactionPhase ClassifyPhase(bool liveOld, bool liveNew, bool liveMissing,
+        bool nextNew, bool nextMissing, bool archiveOld, bool archiveMissing)
+    {
+        if ((liveOld && (liveNew || liveMissing)) || (liveNew && liveMissing) ||
+            (nextNew && nextMissing) || (archiveOld && archiveMissing)) return TransactionPhase.Refuse;
+        if (liveOld && nextNew && archiveMissing) return TransactionPhase.MoveLiveToArchive;
+        if (liveMissing && nextNew && archiveOld) return TransactionPhase.PublishIncoming;
+        if (liveNew && archiveOld && nextMissing) return TransactionPhase.Finalize;
+        return TransactionPhase.Refuse;
+    }
+
+    private static TransactionPhase InspectPhase(Plan p, string live, string next, string archive) =>
+        ClassifyPhase(Matches(live, p.OldHash), Matches(live, p.NewHash), Missing(live),
+            Matches(next, p.NewHash), Missing(next), Matches(archive, p.OldHash), Missing(archive));
 
     // Repeatable recovery after interruption between the two directory renames
     // or after publication but before journal completion. Never guess/delete.
@@ -341,15 +364,26 @@ internal static class PluginPackageMaintenance
             RequireDirectory(Root);
             string next = p.Reverse ? Previous : Incoming;
             string archive = p.Reverse ? Incoming : Previous;
-            if (Matches(live, p.OldHash) && Matches(next, p.NewHash) && Missing(archive))
+            var phase = InspectPhase(p, live, next, archive);
+            if (phase == TransactionPhase.MoveLiveToArchive)
             {
+                // A staged package can become incompatible after a host update.
+                // Recheck before disturbing the current package.
+                if (!PluginHost.IsSupportedReplacement(live, next))
+                    throw new InvalidDataException("Staged package is incompatible; live package retained.");
+                CheckWritable(); CheckRemoval(live);
                 Directory.Move(live, archive);
+                phase = InspectPhase(p, live, next, archive);
             }
-            if (Missing(live) && Matches(archive, p.OldHash) && Matches(next, p.NewHash))
+            if (phase == TransactionPhase.PublishIncoming)
             {
+                if (!PluginHost.IsSupportedReplacement(archive, next))
+                    throw new InvalidDataException("Staged package is incompatible; verified archive retained.");
+                CheckWritable(); CheckRemoval(live);
                 Directory.Move(next, live);
+                phase = InspectPhase(p, live, next, archive);
             }
-            if (!Matches(live, p.NewHash) || !Matches(archive, p.OldHash) || !Missing(next))
+            if (phase != TransactionPhase.Finalize)
                 throw new InvalidDataException("Unverified package transaction; no further changes made.");
             AtomicFile.WriteAllText(Journal, JsonSerializer.Serialize(p with { Pending = false }));
             // New content enters the normal user-writable SHA-bound trust path.
