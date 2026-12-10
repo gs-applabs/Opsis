@@ -13,7 +13,7 @@ param(
     [Parameter(Mandatory)][string]$PreviousVersion,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')][string]$CandidateVersion = '3.0.0.3600',
-    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedIntroSha256 = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3'
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedIntroSha256 = '35a74f4e3752d8f899742c9ca7f6e726770a3d09953492f10ac9eb125f69e539'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP) { throw 'Restricted to a disposable CI runner' }
@@ -224,7 +224,7 @@ try {
     dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-upgraded-settings $seed (Join-Path $roaming 'settings.json')
     if ($LASTEXITCODE -ne 0) { throw 'Saved settings not preserved' }
 
-    if ((Get-FileHash -LiteralPath (Join-Path $target 'assets\intro\intro.webm') -Algorithm SHA256).Hash -ne $introSha) { throw 'Installed intro differs from the approved bytes' }
+    if ((Get-FileHash -LiteralPath (Join-Path $target 'assets\intro\intro.mp4') -Algorithm SHA256).Hash -ne $introSha) { throw 'Installed intro differs from the approved bytes' }
     $intro = Start-Process -FilePath (Join-Path $target 'Opsis.exe') -ArgumentList '--installer-intro english' -PassThru
     if (!$intro.WaitForExit(90000)) { Stop-Process -Id $intro.Id -Force; throw 'Installer intro player did not close' }
     if ($intro.ExitCode -ne 0) { throw "Installer intro player exit code $($intro.ExitCode)" }

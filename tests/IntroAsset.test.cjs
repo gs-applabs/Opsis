@@ -5,10 +5,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const approved = '085ea37f65ddbd865fbb33a88ce810eb0047d417a62397e719625ae4789317e3';
+const approved = '35a74f4e3752d8f899742c9ca7f6e726770a3d09953492f10ac9eb125f69e539';
 
 test('the approved Opsis intro (R5) is shipped unchanged and verified by the build and installer', () => {
-  const bytes = fs.readFileSync(path.join(root, 'tools', 'intro', 'r5', 'intro.webm'));
+  const bytes = fs.readFileSync(path.join(root, 'tools', 'intro', 'r5', 'intro.mp4'));
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), approved);
   assert.ok(read('tools/intro/r5/IntroR5.targets').includes(approved));
   assert.ok(read('installer/build.ps1').includes(approved));
@@ -17,9 +17,14 @@ test('the approved Opsis intro (R5) is shipped unchanged and verified by the bui
 test('the intro shows only the Spectrum artwork and stays skippable', () => {
   const html = read('assets/intro/index.html');
   assert.doesNotMatch(html, /<video|plate|caption|poster-clean/);
-  assert.match(html, /<audio id="intro"[^>]+src="intro\.webm"/);
+  assert.match(html, /<audio id="intro"[^>]+src="intro\.mp4"/);
   assert.deepEqual(html.match(/<img\b[^>]*>/g), ['<img id="spectrum" src="spectrum-logo.png" alt="OPSIS Spectrum">']);
-  assert.doesNotMatch(read('installer.iss'), /caption-plate/);
+  const installer = read('installer.iss');
+  assert.doesNotMatch(installer, /caption-plate/);
+  const run = installer.split(/\r?\n/).find(line => line.includes('Parameters: "--installer-intro {language}"'));
+  assert.ok(run && run.includes('waituntilterminated') && run.includes('skipifsilent'));
+  assert.doesNotMatch(run, /postinstall|Description:/);
+  assert.match(read('src/UI/InstallerIntro.cs'), /private void ShowFallback\(\)/);
   const js = read('assets/intro/intro.js');
   assert.match(js, /Escape/);
   assert.match(js, /prefers-reduced-motion/);

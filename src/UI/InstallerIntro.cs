@@ -44,12 +44,21 @@ internal sealed class InstallerIntro : Form
         KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); } };
     }
 
+    private void ShowFallback()
+    {
+        if (IsDisposed || Disposing) return;
+        _view.Visible = false;
+        _deadline.Stop();
+        _deadline.Interval = 3000;
+        _deadline.Start();
+    }
+
     private async Task StartAsync()
     {
         _deadline.Start();
         try
         {
-            if (!File.Exists(Path.Combine(_folder, "intro.webm"))) { Close(); return; }
+            if (!File.Exists(Path.Combine(_folder, "intro.mp4"))) { ShowFallback(); return; }
             await _view.EnsureCoreWebView2Async(await WebView2Support.CreateEnvironmentAsync());
             if (IsDisposed || Disposing) return;
             var core = _view.CoreWebView2;
@@ -74,14 +83,20 @@ internal sealed class InstallerIntro : Form
             core.WebMessageReceived += (_, e) =>
             {
                 if (e.Source != url) return;
-                try { if (e.TryGetWebMessageAsString() is "ended" or "skip" or "error") Close(); } catch { }
+                try
+                {
+                    var message = e.TryGetWebMessageAsString();
+                    if (message is "ended" or "skip") Close();
+                    else if (message == "error") ShowFallback();
+                }
+                catch { }
             };
-            core.ProcessFailed += (_, _) => { if (!IsDisposed) Close(); };
-            core.NavigationCompleted += (_, e) => { if (!e.IsSuccess && !IsDisposed) Close(); };
+            core.ProcessFailed += (_, _) => ShowFallback();
+            core.NavigationCompleted += (_, e) => { if (!e.IsSuccess) ShowFallback(); };
             _view.Source = new Uri(url);
             _view.Visible = true;
         }
-        catch { if (!IsDisposed && !Disposing) Close(); } // missing WebView2 must not block setup
+        catch { ShowFallback(); } // missing WebView2 must not block setup
     }
 
     protected override void Dispose(bool disposing)

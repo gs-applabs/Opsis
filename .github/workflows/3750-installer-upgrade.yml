@@ -69,8 +69,8 @@ jobs:
           [xml]$intro = Get-Content -LiteralPath tools/intro/r5/IntroR5.targets -Raw
           $introSource = [string]$intro.Project.PropertyGroup.OpsisIntroSha256
           if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
-          if ((Get-FileHash tools/intro/r5/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
-          if ((Get-FileHash publish/assets/intro/intro.webm -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
+          if ((Get-FileHash tools/intro/r5/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
+          if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
           & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3750' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
           $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
           if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }
