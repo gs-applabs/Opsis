@@ -1205,6 +1205,18 @@ try
         .SequenceEqual(new[] { "Clock", "Valid design" }), "Startup widget identities reject traversal, reserved names and duplicates");
     Check(OpsisWidgetDesigner.NormalizeStartupNames(Enumerable.Range(0, 40).Select(i => "Widget " + i)).Count == 24,
         "Startup custom widget count is bounded");
+    var currentCrawlerFamily = familyFixture with { Id = "newscrawler" };
+    Check(currentCrawlerFamily.InstalledPath == null && currentCrawlerFamily.InstalledPreviewPath == null &&
+        MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{currentCrawlerFamily}, new HashSet<string>(), _=>"Crawler.exe").Count == 0,
+        "Integrated Crawler never launches or pins obsolete standalone executables");
+    Check(PluginHost.IsCurrentCrawlerProduct("0.31.0+build") && PluginHost.IsCurrentCrawlerProduct("0.31.0.0") &&
+        !PluginHost.IsCurrentCrawlerProduct("0.20.3") && !PluginHost.IsCurrentCrawlerProduct("0.31.0.1") &&
+        !PluginHost.IsCurrentCrawlerProduct("0.31.0-beta") && !PluginHost.IsCurrentCrawlerProduct(null),
+        "Crawler current product pin is independent of ABI");
+    Check(PluginHost.IsCurrentCrawlerWorker(new(PluginHost.CurrentCrawlerId, "Crawler", "0.31.0", "Worker.dll")) &&
+        !PluginHost.IsCurrentCrawlerWorker(new(PluginHost.CurrentCrawlerId, "Crawler", "0.20.3", "Worker.dll")) &&
+        !PluginHost.IsCurrentCrawlerWorker(new("other.worker", "Other", "0.31.0", "Worker.dll")),
+        "SDK2 Crawler identity and product pin are checked without changing other worker contracts");
     var installFamilyFixture = familyFixture with { InstallerAssetPattern = @"^OpsisNewsCrawler-Setup\.exe$" };
     string familyDigest = new string('a', 64);
     string familyUrl = "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.30.1/OpsisNewsCrawler-Setup.exe";

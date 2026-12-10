@@ -144,7 +144,7 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended ||
                 WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode ||
-                !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) || RejectReplacedPackage(folder) ||
+                !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) || RejectReplacedPackage(folder) || RejectCrawlerPackage(folder) ||
                 !_attemptedFolders.Add(PackageIdentity(folder))) return false;
             (FolderLoader ?? LoadFolderCore)(folder);
             return !_shutdownRequested;
@@ -302,6 +302,87 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("SDK2 feed provider changed during request.");
             return items;
         }
+        internal const string CurrentCrawlerId = "giorstergiopoulos.opsisnewscrawler";
+        internal const string CurrentCrawlerDll = "OpsisNewsCrawler.OpsisPlugin.dll";
+        internal const string CurrentCrawlerVersion = "0.31.0";
+        internal static bool IsCurrentCrawlerProduct(string? version) =>
+            UpdateCheckService.ReadCrawlerProductVersion(version?.Split('+')[0]) == new Version(0, 31, 0, 0);
+
+        internal static bool IsCurrentCrawlerPackage(string dll)
+        {
+            try
+            {
+                if (!File.Exists(dll) || !PackagePaths.IsExistingUnlinkedPath(Path.GetDirectoryName(dll)!, dll) ||
+                    new FileInfo(dll).Length is <= 0 or > 100L * 1024 * 1024) return false;
+                var identity = AssemblyName.GetAssemblyName(dll);
+                return string.Equals(identity.Name, Path.GetFileNameWithoutExtension(CurrentCrawlerDll), StringComparison.OrdinalIgnoreCase) &&
+                    identity.Version == new Version(1, 0, 0, 0) &&
+                    IsCurrentCrawlerProduct(System.Diagnostics.FileVersionInfo.GetVersionInfo(dll).ProductVersion);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
+            { return false; }
+        }
+
+        // SDK2 remains a distinct execution contract, not a second Crawler owner.
+        internal static bool IsCurrentCrawlerWorker(PluginCapabilityManifest.WorkerDeclaration worker) =>
+            SamePluginId(worker.Id, CurrentCrawlerId) && IsCurrentCrawlerProduct(worker.Version);
+
+        private static bool IsCurrentCrawlerFolder(string folder)
+        {
+            try
+            {
+                var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
+                return worker != null ? IsCurrentCrawlerWorker(worker) :
+                    IsCurrentCrawlerPackage(Path.Combine(folder, CurrentCrawlerDll));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+            { return false; }
+        }
+
+        internal static string? CurrentCrawlerFolder() => EnumerateCandidateFolders()
+            .Select(x => x.Folder).FirstOrDefault(IsCurrentCrawlerFolder);
+
+        // Executed inside the existing admission gate, including pending approval rechecks.
+        private bool RejectCrawlerPackage(string folder)
+        {
+            var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
+            bool crawler = worker != null ? SamePluginId(worker.Id, CurrentCrawlerId) :
+                File.Exists(Path.Combine(folder, CurrentCrawlerDll));
+            if (!crawler) return false;
+            if (!(worker != null ? IsCurrentCrawlerWorker(worker) : IsCurrentCrawlerPackage(Path.Combine(folder, CurrentCrawlerDll))) ||
+                Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId)))
+            {
+                Log("Crawler package skipped: unsupported product/ABI or existing owner.");
+                return true;
+            }
+            return false;
+        }
+
+        internal void DiscoverCurrentCrawlerForUser()
+        {
+            if (CanStartDeferred) { StartAll(); return; }
+            if (!DiscoveryStarted || !CanRun(CurrentCrawlerId) ||
+                Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId))) return;
+            foreach (var candidate in EnumerateCandidateFolders().Where(x => IsCurrentCrawlerFolder(x.Folder)))
+            {
+                var before = Snap().ToHashSet();
+                if (ConsiderFolder(candidate.Folder, candidate.TrustedRoot))
+                {
+                    foreach (var p in Snap().Where(p => !before.Contains(p))) Activate(p);
+                    Changed?.Invoke();
+                    break;
+                }
+            }
+        }
+
+        internal string? CurrentCrawlerPageKey()
+        {
+            var owner = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId) && CanDispatch(p));
+            if (owner == null || !IsCurrentCrawlerProduct(owner.Plugin.Version)) return null;
+            try { return Retry(() => owner.Plugin.GetNavigationItems().OrderBy(x => x.Order).Select(x => x.Key).FirstOrDefault()); }
+            catch (Exception ex) { Log("Crawler navigation unavailable: " + ex.Message); return null; }
+        }
+
         internal static bool HasInstalledEntrypoint(string name)
         {
             if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name) ||
@@ -960,7 +1041,7 @@ namespace MotionDesk.Services
         {
             if (_shutdownRequested || _attemptedFolders.Contains(PackageIdentity(folder))) return false;
             if (PackageExcluded(folder)) { Log("Plugin package excluded by user: " + folder); return false; }
-            if (RejectReplacedPackage(folder)) return false;
+            if (RejectReplacedPackage(folder) || RejectCrawlerPackage(folder)) return false;
             var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
@@ -1009,7 +1090,7 @@ namespace MotionDesk.Services
             int approved = 0;
             foreach (var req in PendingApprovals)
             {
-                if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder))
+                if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder) || RejectCrawlerPackage(req.Folder))
                 {
                     lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
                     continue;
@@ -1038,7 +1119,7 @@ namespace MotionDesk.Services
                         continue;
                     }
                     if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) break;
-                    if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder))
+                    if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder) || RejectCrawlerPackage(req.Folder))
                     {
                         lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
                         continue;
@@ -1200,6 +1281,8 @@ namespace MotionDesk.Services
                 // #97: only known 1.0.0.0 plugin entrypoints are gated.
                 // Unknown third-party plugins retain the established ABI policy.
                 var fileName = Path.GetFileName(dll);
+                if (fileName.Equals(CurrentCrawlerDll, StringComparison.OrdinalIgnoreCase) &&
+                    (!IsCurrentCrawlerPackage(dll) || Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId)))) return;
                 if (fileName.Equals("OpsisNewsCrawler.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase) ||
                     fileName.Equals("Chronikologio.OpsisPlugin.dll", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1228,6 +1311,10 @@ namespace MotionDesk.Services
                     // ο δικός του αυτόματος updater στο %AppData%\Opsis\plugins). Ζητήθηκε ρητά να μην
                     // μένει "κολλημένη" η παλιά — κρατάμε πάντα τη ΝΕΟΤΕΡΗ έκδοση, όχι αυτή που απλά
                     // βρέθηκε πρώτη (ο παλιός κώδικας έκανε ακριβώς αυτό το λάθος: "first wins").
+                    if (SamePluginId(plugin.Id, CurrentCrawlerId) &&
+                        (!fileName.Equals(CurrentCrawlerDll, StringComparison.OrdinalIgnoreCase) ||
+                         !IsCurrentCrawlerProduct(plugin.Version) ||
+                         Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId)))) continue;
                     var existing = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, plugin.Id));
                     if (existing != null)
                     {

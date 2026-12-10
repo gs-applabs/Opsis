@@ -18,17 +18,19 @@ namespace MotionDesk.Widgets
         public string? InstallerAssetPattern { get; init; }
         public bool DevelopmentPreview { get; init; }
         public string[] PreviewPaths { get; init; } = [];
-        public string? InstalledPreviewPath => SelectExecutablePath(PreviewPaths, File.Exists);
+        public string? InstalledPreviewPath => IsCrawler ? null : SelectExecutablePath(PreviewPaths, File.Exists);
         public string? PluginDll { get; init; }
         public string? PluginId { get; init; }
         public static string? SelectExecutablePath(IEnumerable<string> paths, Func<string, bool> exists) =>
             paths.Where(p => Path.GetExtension(p).Equals(".exe", StringComparison.OrdinalIgnoreCase))
                  .Select(Environment.ExpandEnvironmentVariables).FirstOrDefault(exists);
-        public bool PluginPresent => PluginDll != null && PluginHost.HasInstalledEntrypoint(PluginDll);
+        internal bool IsCrawler => string.Equals(Repo, "OpsisNewsCrawler", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Id, "newscrawler", StringComparison.OrdinalIgnoreCase);
+        public bool PluginPresent => IsCrawler ? PluginHost.CurrentCrawlerFolder() != null : PluginDll != null && PluginHost.HasInstalledEntrypoint(PluginDll);
         public bool PluginActive => PluginId != null && PluginHost.Instance.IsPluginActive(PluginId);
 
         /// <summary>First existing install path (environment variables expanded), or null when the app is not installed.</summary>
-        public string? InstalledPath => SelectExecutablePath(Paths, File.Exists);
+        public string? InstalledPath => IsCrawler ? null : SelectExecutablePath(Paths, File.Exists);
 
         /// <summary>
         /// DeskStrip auto-pin (pure, testable): the installed family apps (other than Opsis itself) that should be pinned now. Each app is offered ONCE (its id goes into
@@ -39,7 +41,7 @@ namespace MotionDesk.Widgets
             var result = new List<(string, string)>();
             foreach (var a in apps)
             {
-                if (a.Id.Equals("opsis", StringComparison.OrdinalIgnoreCase) || alreadyOffered.Contains(a.Id)) continue;
+                if (a.IsCrawler || a.Id.Equals("opsis", StringComparison.OrdinalIgnoreCase) || alreadyOffered.Contains(a.Id)) continue;
                 var path = installedPathOf(a);
                 if (string.IsNullOrEmpty(path) || !Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                 result.Add((a.Id, path));
@@ -173,7 +175,7 @@ namespace MotionDesk.Widgets
             bool launchable = installed != null && SafeLaunch.IsAllowed(installed, requireExe: true);
             string? preview = self ? null : app.InstalledPreviewPath;
             bool previewLaunchable = preview != null && SafeLaunch.IsAllowed(preview, requireExe: true);
-            bool directInstall = !self && !app.DevelopmentPreview && installed == null && !previewLaunchable && FamilyInstallerService.Supports(app);
+            bool directInstall = !self && !app.IsCrawler && !app.DevelopmentPreview && installed == null && !previewLaunchable && FamilyInstallerService.Supports(app);
             var card = new TableLayoutPanel
             {
                 Name = $"Family_{app.Id}", AccessibleName = app.Name, BackColor = UiTheme.Surface,
@@ -217,6 +219,22 @@ namespace MotionDesk.Widgets
             string stateText = pluginActive ? (greek ? "Ενεργό plugin" : "Active plugin")
                 : pluginPresent ? (greek ? "Plugin εγκατεστημένο (όχι ενεργό)" : "Plugin installed (not active)")
                 : LocalizationManager.T(status);
+            if (app.IsCrawler)
+            {
+                var currentFolder = PluginHost.CurrentCrawlerFolder();
+                stateText = "Crawler " + PluginHost.CurrentCrawlerVersion + " · " + (pluginActive
+                    ? (greek ? "Ενεργό plugin" : "Active plugin")
+                    : currentFolder == null ? (greek ? "Απαιτείται ενσωματωμένη εγκατάσταση" : "Integrated installation required")
+                    : PluginHost.Instance.InstalledPackageState(currentFolder) switch
+                    {
+                        "approval" => greek ? "Αναμονή έγκρισης" : "Awaiting approval",
+                        "disabled" => greek ? "Απενεργοποιημένο" : "Disabled",
+                        "global-disabled" => greek ? "Plugins απενεργοποιημένα" : "Plugins disabled",
+                        "excluded" => greek ? "Αποκλεισμένο στις Ρυθμίσεις" : "Excluded in Settings",
+                        "held" => greek ? "Αναστολή ασφαλείας" : "Safety hold",
+                        _ => greek ? "Εγκατεστημένο — όχι ενεργό" : "Installed — not active"
+                    });
+            }
             if (app.DevelopmentPreview && installed == null && !pluginPresent) stateText = greek ? "Υπό ανάπτυξη / Beta" : "Development / Beta";
             if (installed != null && pluginPresent) stateText += greek ? " · Αυτόνομη εφαρμογή" : " · Standalone app";
             if (previewLaunchable) stateText = installed == null && !pluginPresent
@@ -230,7 +248,11 @@ namespace MotionDesk.Widgets
             card.SetColumnSpan(features, 2);
 
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = previewLaunchable || directInstall, Margin = new Padding(0) };
-            if (launchable)
+            if (app.IsCrawler)
+                actions.Controls.Add(FamilyButton(pluginActive ? OpsisStrings.T("ui.open") :
+                    pluginPresent ? (greek ? "Ενεργοποίηση" : "Activate") :
+                    (greek ? "Εγκατάσταση" : "Install"), true, () => OpenIntegratedCrawler(card, greek)));
+            else if (launchable)
                 actions.Controls.Add(FamilyButton(OpsisStrings.T("ui.open"), true, () => OpenExecutable(installed!)));
             else if (directInstall)
             {
@@ -252,6 +274,43 @@ namespace MotionDesk.Widgets
             card.Controls.Add(actions, 0, 4);
             card.SetColumnSpan(actions, 2);
             return card;
+        }
+
+        private static void OpenIntegratedCrawler(Control card, bool greek)
+        {
+            var owner = card.FindForm();
+            var host = PluginHost.Instance;
+            if (host.CurrentCrawlerPageKey() == null && PluginHost.CurrentCrawlerFolder() == null)
+            {
+                MessageBox.Show(owner, greek ? "Απαιτείται News Crawler 0.31.0 ως plugin. Κλείστε το OPSIS από το tray και επιλέξτε ενσωματωμένη εγκατάσταση στον επίσημο installer."
+                    : "News Crawler 0.31.0 must be installed as a plugin. Exit OPSIS from the tray and select integrated installation in the official installer.", "OPSIS");
+                OpenTarget("https://github.com/gs-applabs/OpsisNewsCrawler/releases/tag/v0.31.0");
+                return;
+            }
+            try
+            {
+                if (host.CurrentCrawlerPageKey() == null)
+                {
+                    if (MessageBox.Show(owner, greek ? "Να ενεργοποιηθεί ο Crawler με τους υπάρχοντες ελέγχους ασφαλείας;"
+                        : "Activate Crawler using the existing security checks?", "OPSIS",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    // Do not clear quarantine for already-enabled plugins merely to open the page.
+                    if (!host.IsPluginEnabled(PluginHost.CurrentCrawlerId)) host.SetPluginEnabled(PluginHost.CurrentCrawlerId, true);
+                    host.DiscoverCurrentCrawlerForUser();
+                    if (host.PendingApprovals.Count > 0 && owner != null) TrayApplicationContext.ReviewPendingPlugins(owner);
+                }
+                var key = host.CurrentCrawlerPageKey();
+                if (!string.IsNullOrEmpty(key))
+                {
+                    owner?.Close();
+                    TrayApplicationContext.OpenPage?.Invoke("plugin:" + key);
+                    return;
+                }
+            }
+            catch (Exception ex) { RotatingLogger.Write("Crawler activation: " + ex.Message); }
+            MessageBox.Show(owner, greek ? "Ο Crawler δεν είναι ακόμη ενεργός. Ελέγξτε Σχετικά → Plugins για έγκριση, αναστολή ή ενεργοποίηση και δοκιμάστε ξανά."
+                : "Crawler is not active yet. Check About → Plugins for approval, holds or activation and try again.", "OPSIS");
+            TrayApplicationContext.OpenPage?.Invoke("About");
         }
 
         private static async Task InstallFamilyAppAsync(FamilyApp app, Control card, Opsis.UI.FlatButton button, Label state, bool greek)
