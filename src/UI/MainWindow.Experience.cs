@@ -947,6 +947,34 @@ public sealed partial class MainWindow
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }));
+            AddButtonGrid(automationCard,
+                (StudioText("Export rules JSON", "Εξαγωγή κανόνων JSON"), (_, _) =>
+                {
+                    using var picker = new SaveFileDialog { Filter = "Automation JSON (*.json)|*.json", FileName = "opsis-automations.json", OverwritePrompt = false };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    try { OpsisAutomationStudio.ExportPortable(picker.FileName); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio"); }
+                }),
+                (StudioText("Import disabled rules", "Εισαγωγή ανενεργών κανόνων"), (_, _) =>
+                {
+                    using var picker = new OpenFileDialog { Filter = "Automation JSON (*.json)|*.json", CheckFileExists = true };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    try
+                    {
+                        var incoming = OpsisAutomationStudio.ReadPortable(picker.FileName);
+                        using var review = new Form { Text = StudioText("Review automation import", "Έλεγχος εισαγωγής αυτοματισμών"),
+                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 350) };
+                        var text = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false };
+                        text.Text = string.Join(Environment.NewLine, incoming.Rules.Select(r => r.Name + " | " + r.Trigger + " " +
+                            r.Hour.ToString("00") + ":" + r.Minute.ToString("00") + " | " + r.Action + " → " + r.Target));
+                        var accept = new Button { Dock = DockStyle.Bottom, Height = 40, DialogResult = DialogResult.OK,
+                            Text = StudioText("Import as disabled — no execution", "Εισαγωγή ανενεργών — χωρίς εκτέλεση") };
+                        review.Controls.Add(text); review.Controls.Add(accept);
+                        if (review.ShowDialog(this) != DialogResult.OK) return;
+                        OpsisAutomationStudio.ImportDisabled(incoming); RefreshRules();
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Automation Studio"); }
+                }));
         }
 
 

@@ -49,22 +49,79 @@ public static class OpsisAutomationStudio
     {
         lock (Gate)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             if (!File.Exists(ConfigPath)) return new Configuration();
             if (new FileInfo(ConfigPath).Length > MaxConfigBytes)
                 throw new InvalidDataException("Automation file exceeds quota.");
             string json = AtomicFile.ReadAllText(ConfigPath);
             if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
                 throw new InvalidDataException("Automation file exceeds quota.");
-            using var document = JsonDocument.Parse(json);
-            PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
-            foreach (var field in document.RootElement.EnumerateObject())
-                if (field.Name.Equals("Rules", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
-                    foreach (var rule in field.Value.EnumerateArray())
-                        PluginCapabilityManifest.RequireUniqueFields(rule);
-            var conf = document.RootElement.Deserialize<Configuration>()
-                ?? throw new InvalidDataException("Invalid automation settings.");
-            Validate(conf);
-            return conf;
+            return ParseConfiguration(json);
+        }
+    }
+
+    private static Configuration ParseConfiguration(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
+            throw new InvalidDataException("Automation file exceeds quota.");
+        using var document = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+        foreach (var field in document.RootElement.EnumerateObject())
+            if (field.Name.Equals("Rules", StringComparison.OrdinalIgnoreCase) && field.Value.ValueKind == JsonValueKind.Array)
+                foreach (var rule in field.Value.EnumerateArray())
+                    PluginCapabilityManifest.RequireUniqueFields(rule);
+        var conf = document.RootElement.Deserialize<Configuration>() ?? throw new InvalidDataException("Invalid automation settings.");
+        Validate(conf);
+        return conf;
+    }
+
+    private static void RequirePortablePath(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Choose a local automation JSON file.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+    }
+
+    public static Configuration ReadPortable(string path)
+    {
+        RequirePortablePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        RequirePortablePath(path);
+        var data = new byte[MaxConfigBytes + 1];
+        int count = stream.ReadAtLeast(data, data.Length, false);
+        if (count is <= 0 or > MaxConfigBytes) throw new InvalidDataException("Invalid automation file size.");
+        using var buffer = new MemoryStream(data, 0, count, writable: false);
+        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, true);
+        return ParseConfiguration(reader.ReadToEnd());
+    }
+
+    public static void ExportPortable(string destination)
+    {
+        RequirePortablePath(destination);
+        var configuration = Read();
+        using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        JsonSerializer.Serialize(output, configuration, new JsonSerializerOptions { WriteIndented = true });
+        output.Flush(true);
+    }
+
+    /// <summary>Merge reviewed rules as new identities, always disabled. No scheduling or action executes here.</summary>
+    public static int ImportDisabled(Configuration reviewed)
+    {
+        Validate(reviewed);
+        lock (Gate)
+        {
+            var current = Read();
+            if (current.Rules.Count + reviewed.Rules.Count > 100)
+                throw new InvalidDataException("Import would exceed the 100-rule limit.");
+            foreach (var incoming in reviewed.Rules)
+                current.Rules.Add(new Rule
+                {
+                    Name = incoming.Name, Enabled = false, Trigger = incoming.Trigger, Hour = incoming.Hour,
+                    Minute = incoming.Minute, DaysMask = incoming.DaysMask, Action = incoming.Action, Target = incoming.Target
+                });
+            Save(current);
+            return reviewed.Rules.Count;
         }
     }
 
@@ -79,7 +136,7 @@ public static class OpsisAutomationStudio
         foreach (var r in conf.Rules)
         {
             if (r.Id.Length is < 1 or > 64 || r.Id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-') ||
-                r.Name.Length is < 1 or > 100 ||
+                r.Name.Length is < 1 or > 100 || r.Name.Any(char.IsControl) || r.Target.Any(char.IsControl) ||
                 !Triggers.Contains(r.Trigger) || !Actions.Contains(r.Action) ||
                 r.Hour is < 0 or > 23 || r.Minute is < 0 or > 59 ||
                 r.Target.Length > 120 || r.DaysMask is < 1 or > 127) throw new InvalidDataException("Unsupported automation rule.");
@@ -100,6 +157,8 @@ public static class OpsisAutomationStudio
             var json = JsonSerializer.Serialize(conf, new JsonSerializerOptions { WriteIndented = true });
             if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
                 throw new InvalidDataException("Automation file exceeds quota.");
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath + ".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             AtomicFile.WriteAllText(ConfigPath, json);
         }
