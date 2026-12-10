@@ -101,6 +101,12 @@ public static class OpsisThemeBundle
             appearanceText = Read(zip.GetEntry("appearance.json")!);
             sceneText = Read(zip.GetEntry("weather-scene.json")!);
         }
+        // Reject ambiguous JSON before any typed deserialization or preset writes.
+        foreach (var json in new[] { manifestText, appearanceText, sceneText })
+        {
+            using var document = JsonDocument.Parse(json);
+            PluginCapabilityManifest.RequireUniqueFields(document.RootElement);
+        }
         var header = JsonSerializer.Deserialize<PackageHeader>(manifestText)
             ?? throw new InvalidDataException("Invalid theme manifest.");
         var appearance = JsonSerializer.Deserialize<AppearancePresets.Preset>(appearanceText)
@@ -202,7 +208,6 @@ public static class OpsisThemeBundle
         lock (ImportGate)
         {
             var receipts = ReadManaged();
-            if (receipts.Count >= 150) throw new InvalidOperationException("Managed theme limit reached.");
             var prior = receipts.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && x.Version == version);
             if (prior != null)
             {
@@ -210,6 +215,7 @@ public static class OpsisThemeBundle
                 VerifyManaged(prior);
                 return prior.Name;
             }
+            if (receipts.Count >= 150) throw new InvalidOperationException("Managed theme limit reached.");
             using var stream = new MemoryStream(reviewed.CopyBytes(), writable: false);
             var (header, appearance, scene) = ReadBundle(stream);
             if (header.Name != reviewed.Name) throw new InvalidDataException("Theme identity changed.");

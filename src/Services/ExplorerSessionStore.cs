@@ -179,6 +179,21 @@ public static class ExplorerSessionStore
 
     // Preview only: preserve current order and append distinct folders from
     // the selected saved session. No persistence or Explorer action here.
+    // Compare the reviewed ordered session with the current saved metadata.
+    // The same SessionGate owns the check and write; no stale overwrite.
+    public static void ReplaceReviewedNamed(string name, IEnumerable<string> paths, string[] expected)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.TryGetValue(name, out var actual) ||
+                !actual.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Saved session changed; load and review again.");
+            SaveNamed(name, paths, replace: true);
+        }
+    }
+
     public static string[] MergeFolderPreview(IEnumerable<string> current, IEnumerable<string> incoming)
     {
         var result = new List<string>();

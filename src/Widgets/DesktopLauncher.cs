@@ -21,6 +21,7 @@ internal sealed class DesktopLauncher : Form
     private readonly CancellationTokenSource _closing = new();
     private Entry[] _index = [];
     private readonly CheckBox _pinnedOnly = new() { AutoSize = true };
+    private readonly ComboBox _startFolder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly Button _pin = new() { AutoSize = true, Enabled = false };
     private readonly Button _pinUp = new() { AutoSize = true, Enabled = false };
     private readonly Button _pinDown = new() { AutoSize = true, Enabled = false };
@@ -147,6 +148,11 @@ internal sealed class DesktopLauncher : Form
             _pinnedOnly.Text = MainWindow.StudioText("Pinned only", "Μόνο καρφιτσωμένα");
             _pinnedOnly.CheckedChanged += (_, _) => Filter();
             shortcuts.Controls.Add(_pinnedOnly);
+            _startFolder.AccessibleName = MainWindow.StudioText("Start menu folder", "Φάκελος μενού Έναρξη");
+            _startFolder.Items.Add(MainWindow.StudioText("All folders", "Όλοι οι φάκελοι"));
+            _startFolder.SelectedIndex = 0;
+            _startFolder.SelectedIndexChanged += (_, _) => Filter();
+            shortcuts.Controls.Add(_startFolder);
             _pin.Text = MainWindow.StudioText("Pin", "Καρφίτσωμα");
             _pin.Click += (_, _) => ToggleSelectedPin();
             StyleShortcut(_pin);
@@ -236,6 +242,18 @@ internal sealed class DesktopLauncher : Form
                 var entries = await Task.Run(() => ReadEntries(token, startMenu), token);
                 if (token.IsCancellationRequested || IsDisposed) return;
                 _index = entries;
+                if (_startMenu)
+                {
+                    _startFolder.BeginUpdate();
+                    try
+                    {
+                        while (_startFolder.Items.Count > 1) _startFolder.Items.RemoveAt(_startFolder.Items.Count - 1);
+                        _startFolder.Items.AddRange(entries.Where(x => x.Group.Length > 0).Select(x => x.Group)
+                            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).Cast<object>().ToArray());
+                        _startFolder.SelectedIndex = 0;
+                    }
+                    finally { _startFolder.EndUpdate(); }
+                }
                 Filter();
             }
             catch (OperationCanceledException) { }
@@ -332,7 +350,9 @@ internal sealed class DesktopLauncher : Form
     {
         string query = _query.Text.Trim();
         var words = query.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        var matches = _index.Where(entry => !_startMenu || !_pinnedOnly.Checked || entry.PinRank != int.MaxValue).Select(entry =>
+        string? groupFilter = _startMenu && _startFolder.SelectedIndex > 0 ? _startFolder.SelectedItem as string : null;
+        var matches = _index.Where(entry => (!_startMenu || !_pinnedOnly.Checked || entry.PinRank != int.MaxValue) &&
+            (groupFilter == null || string.Equals(entry.Group, groupFilter, StringComparison.OrdinalIgnoreCase))).Select(entry =>
             {
                 int sum = 0;
                 foreach (string word in words)
@@ -349,7 +369,7 @@ internal sealed class DesktopLauncher : Form
             .OrderByDescending(pair => pair.score).ThenBy(pair => pair.entry.PinRank).ThenByDescending(pair => pair.entry.Window != IntPtr.Zero)
             .ThenBy(pair => pair.entry.Name, StringComparer.CurrentCultureIgnoreCase)
             .Take(ResultLimit(_startMenu && _pinnedOnly.Checked)).Select(pair => pair.entry).ToList();
-        if ((!_startMenu || !_pinnedOnly.Checked) && query.Length > 0 && Path.IsPathFullyQualified(query) && !query.StartsWith(@"\") && (File.Exists(query) || Directory.Exists(query)))
+        if (groupFilter == null && (!_startMenu || !_pinnedOnly.Checked) && query.Length > 0 && Path.IsPathFullyQualified(query) && !query.StartsWith(@"\") && (File.Exists(query) || Directory.Exists(query)))
             matches.Insert(0, new Entry(query, query));
         _results.BeginUpdate();
         try

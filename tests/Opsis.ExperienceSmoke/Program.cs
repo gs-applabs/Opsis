@@ -3525,6 +3525,12 @@ try
     try { ExplorerSessionStore.MergeFolderPreview(Array.Empty<string>(), Enumerable.Range(0,65).Select(i=>System.IO.Path.Combine(localFolder,"folder"+i))); }
     catch(InvalidOperationException) { mergeLimit = true; }
     Check(mergeLimit, "Explorer merge preview refuses over-quota result");
+    var oldCopy = ExplorerSessionStore.ReadNamed("Work Copy");
+    ExplorerSessionStore.SaveNamed("Work Copy", new[]{System.IO.Path.Combine(localFolder,"new-folder")}, replace:true);
+    bool staleSession = false;
+    try { ExplorerSessionStore.ReplaceReviewedNamed("Work Copy", new[]{localFolder}, oldCopy); }
+    catch (InvalidOperationException) { staleSession = true; }
+    Check(staleSession && ExplorerSessionStore.ReadNamed("Work Copy").Single() != localFolder, "Explorer reviewed replacement refuses changed saved session");
     ExplorerSessionStore.DeleteNamed("Work Copy");
     ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder},replace:true);
     Check(ExplorerSessionStore.DeleteNamed("work") && ExplorerSessionStore.ListNamed().Length==0,

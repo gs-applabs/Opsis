@@ -161,9 +161,14 @@ public sealed class OpsisExplorerStudioForm : Form
             {
                 string name = named.Text.Trim();
                 bool exists = ExplorerSessionStore.ListNamed().Contains(name, StringComparer.OrdinalIgnoreCase);
-                if (exists && MessageBox.Show(dialog, "Replace saved session " + name + "?", "Opsis",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                ExplorerSessionStore.SaveNamed(name, SelectedFolders(), exists);
+                if (exists)
+                {
+                    var expected = ExplorerSessionStore.ReadNamed(name);
+                    if (MessageBox.Show(dialog, "Replace saved session " + name + "?\n\n" + string.Join("\n", expected),
+                        "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    ExplorerSessionStore.ReplaceReviewedNamed(name, SelectedFolders(), expected);
+                }
+                else ExplorerSessionStore.SaveNamed(name, SelectedFolders());
                 RefreshNamed(name);
             });
             loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
