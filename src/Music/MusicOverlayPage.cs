@@ -5,13 +5,13 @@ namespace OpsisMusicOverlay;
 internal sealed class MusicOverlayPage : TableLayoutPanel
 {
     private readonly Func<DesktopMusicController?> getController;
-    private readonly CheckBox enabled;
-    private readonly CheckBox hideTrackMetadata;
-    private readonly ComboBox presets;
-    private readonly ComboBox typefaces;
+    private readonly Opsis.UI.FlatToggle enabled;
+    private readonly Opsis.UI.FlatToggle hideTrackMetadata;
+    private readonly ChoiceBox presets;
+    private readonly ChoiceBox typefaces;
     private readonly string[] fonts;
-    private readonly ComboBox display;
-    private readonly ComboBox audioInput;
+    private readonly ChoiceBox display;
+    private readonly ChoiceBox audioInput;
     private readonly NumericUpDown horizontal;
     private readonly NumericUpDown vertical;
     private readonly NumericUpDown width;
@@ -50,15 +50,17 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         TableLayoutPanel? section = null;
         BeginSection("visualizer-general", L("Λειτουργία και ιδιωτικότητα", "Operation and privacy"));
-        enabled = new CheckBox
+        enabled = new Opsis.UI.FlatToggle
         {
             Text = L("Ενεργοποίηση μουσικού visualizer", "Enable music visualizer"),
+            RowWidth = 440,
             AutoSize = true,
-            Margin = new Padding(3, 0, 3, 15)
+            Margin = new Padding(3, 0, 3, 6)
         };
         Add(enabled);
-        hideTrackMetadata = new CheckBox
+        hideTrackMetadata = new Opsis.UI.FlatToggle
         {
+            RowWidth = 440,
             Text = L("Απόκρυψη τίτλου, καλλιτέχνη και εξωφύλλου κατά την κοινή χρήση οθόνης",
                 "Hide song details and cover while sharing your screen"),
             AutoSize = true,
@@ -79,7 +81,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         BeginSection("visualizer-appearance", L("Εμφάνιση και οπτικά εφέ", "Appearance and effects"));
         Add(new Label { Text = L("Οπτικοποίηση", "Visualization"), AutoSize = true });
         presets = Picker();
-        presets.Items.AddRange(VisualPresets.All.Select(preset => preset.Title).ToArray());
+        presets.SetValues(VisualPresets.All.Select(preset => (object)preset.Title));
         Add(presets);
         Add(new Label { Text = L("Χρώματα οπτικοποίησης", "Visualization colors"), AutoSize = true });
         var palette = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
@@ -122,8 +124,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
 
         Add(new Label { Text = L("Γραμματοσειρά τίτλου", "Title font"), AutoSize = true });
         typefaces = Picker();
-        typefaces.Items.Add(L("Προεπιλογή", "Default"));
-        foreach (var font in fonts) typefaces.Items.Add(font);
+        typefaces.SetValues(new[] { L("Προεπιλογή", "Default") }.Concat(fonts));
         Add(typefaces);
 
         BeginSection("visualizer-audio", L("Οθόνη και πηγή ήχου", "Display and audio input"));
@@ -148,14 +149,13 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         for (int i = 0; i < anchors.Length; i++)
         {
             int index = i;
-            var anchor = new RadioButton { Appearance = Appearance.Button, AutoSize = false, Size = new Size(102, 34), TextAlign = ContentAlignment.MiddleCenter,
-                Text = rows[i / 3] + " " + columns[i % 3], AccessibleName = rows[i / 3] + " " + columns[i % 3], FlatStyle = FlatStyle.Flat,
-                Margin = new Padding(3), UseVisualStyleBackColor = true };
+            var anchor = new AnchorPill { Size = new Size(142, 36), Margin = new Padding(3), Font = MotionDesk.UI.UiTheme.FontBody,
+                Text = rows[i / 3] + " " + columns[i % 3], AccessibleName = rows[i / 3] + " " + columns[i % 3] };
             anchor.CheckedChanged += (_, _) =>
             {
                 if (loading || !anchor.Checked || display.SelectedIndex < 0) return;
                 double x = index % 3 * .5, y = index / 3 * .5;
-                getController()?.SetPosition((display.SelectedItem as DisplayChoice)?.Id, x, y);
+                getController()?.SetPosition((display.SelectedValue as DisplayChoice)?.Id, x, y);
                 UpdateFromSettings();
             };
             anchors[i] = anchor;
@@ -228,7 +228,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         {
             if (loading || audioInput.SelectedIndex < 0) return;
             var controller = getController();
-            if (controller == null || audioInput.SelectedItem is not InputDeviceItem choice) return;
+            if (controller == null || audioInput.SelectedValue is not InputDeviceItem choice) return;
             string? selected = choice.Id;
             if (selected == controller.Settings.InputDeviceId) return;
             if (!choice.Available) { UpdateFromSettings(); return; }
@@ -242,7 +242,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         };
         display.SelectedIndexChanged += (_, _) =>
         {
-            if (loading || display.SelectedItem is not DisplayChoice choice) return;
+            if (loading || display.SelectedValue is not DisplayChoice choice) return;
             var controller = getController();
             if (controller == null) return;
             var current = controller.Settings;
@@ -335,23 +335,16 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             var target = section ?? this;
             var row = target.RowCount++;
             target.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            if (control is Label or CheckBox) control.MaximumSize = new Size(460,0);
+            if (control is Label) control.MaximumSize = new Size(460,0);
             target.Controls.Add(control,0,row);
         }
 
-        ComboBox Picker()
+        ChoiceBox Picker() => new()
         {
-            var combo = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 300,
-                BackColor = background,
-                ForeColor = text,
-                Margin = new Padding(3, 3, 3, 16)
-            };
-            MotionDesk.UI.MainWindow.StyleNativeCombo(combo);
-            return combo;
-        }
+            Width = 300,
+            Font = MotionDesk.UI.UiTheme.FontBody,
+            Margin = new Padding(3, 3, 3, 16)
+        };
 
         Button Button(string title, bool emphasized = false)
         {
@@ -430,30 +423,28 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             typefaces.Enabled = settings != null && fonts.Length > 0;
             var displays = BuildDisplayChoices(Screen.AllScreens.Select(s => s.DeviceName), settings?.Display,
                 defaultDisplay, L("αποσυνδεδεμένη", "disconnected"));
-            if (!display.Items.Cast<DisplayChoice>().SequenceEqual(displays))
+            if (!display.Values.SequenceEqual(displays))
             {
-                display.Items.Clear();
-                display.Items.AddRange(displays);
+                display.SetValues(displays);
             }
             display.SelectedIndex = Array.FindIndex(displays, choice => choice.Id == settings?.Display);
             horizontal.Value = (decimal)Math.Round(Math.Clamp(settings?.X ?? MusicOverlaySettings.DefaultX, 0, 1) * 100);
             vertical.Value = (decimal)Math.Round(Math.Clamp(settings?.Y ?? MusicOverlaySettings.DefaultY, 0, 1) * 100);
             display.Enabled = horizontal.Enabled = vertical.Enabled = settings != null;
             RefreshAnchors(settings?.X ?? MusicOverlaySettings.DefaultX, settings?.Y ?? MusicOverlaySettings.DefaultY, settings != null);
-            if (Environment.TickCount64 >= nextDeviceRefresh && !audioInput.DroppedDown)
+            if (Environment.TickCount64 >= nextDeviceRefresh)
             {
                 nextDeviceRefresh = Environment.TickCount64 + 5000;
                 var sources = settings == null ? Array.Empty<(string Id, string Name)>() :
                     SharedLoopbackCapture.AvailableInputs().Select(item => (item.Id, item.Name)).ToArray();
                 var items = BuildInputChoices(sources, settings?.InputDeviceId,
                     L("Έξοδος συστήματος", "System output"), L("Αποθηκευμένη είσοδος (μη διαθέσιμη)", "Saved input (unavailable)"));
-                if (!audioInput.Items.Cast<InputDeviceItem>().SequenceEqual(items))
+                if (!audioInput.Values.SequenceEqual(items))
                 {
-                    audioInput.Items.Clear();
-                    audioInput.Items.AddRange(items);
+                    audioInput.SetValues(items);
                 }
             }
-            audioInput.SelectedIndex = audioInput.Items.Cast<InputDeviceItem>().ToList().FindIndex(item =>
+            audioInput.SelectedIndex = audioInput.Values.Cast<InputDeviceItem>().ToList().FindIndex(item =>
                 item.Id == settings?.InputDeviceId);
             audioInput.Enabled = settings != null;
             width.Value = settings?.WidthPercent ?? 100;

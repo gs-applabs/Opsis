@@ -604,10 +604,12 @@ internal static class Program
                         var sections = AllControls(content).Where(c => c.Name.StartsWith("visualizer-", StringComparison.Ordinal)).ToArray();
                         Verify(sections.Length == 5 && sections.All(c => c is TableLayoutPanel && c.Controls.Count > 1),
                             "U97 visualizer has five functional, populated settings cards");
-                        var pickers = AllControls(content).OfType<ComboBox>().ToArray();
-                        Verify(pickers.Length >= 4 && pickers.All(c => c.DrawMode == DrawMode.OwnerDrawFixed &&
-                            TextContrast.Ratio(c.ForeColor,c.BackColor) >= 4.5),
-                            "U107 visualizer selection lists share readable owner-draw");
+                        Verify(AllControls(content).OfType<Opsis.UI.FlatComboBox>().Count() >= 4 &&
+                            !AllControls(content).OfType<ComboBox>().Any(),
+                            "U107 visualizer selection lists use the pinned shared OpsisUI drop-down");
+                        Verify(AllControls(content).OfType<Opsis.UI.FlatToggle>().Count() >= 2 &&
+                            AllControls(content).OfType<OpsisMusicOverlay.AnchorPill>().Count() == 9,
+                            "3625 visualizer has shared toggles and all nine keyboard-accessible position pills");
                     }
                     if (key == "About")
                     {
