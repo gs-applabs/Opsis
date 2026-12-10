@@ -252,7 +252,7 @@ public sealed partial class MainWindow
                 }
             }
             finally { addonGrid.ResumeLayout(); }
-            packCount.Text = filtered.Length == 0 ? (addonItems.Count == 0 ? StudioText("No add-ons installed", "Δεν υπάρχουν πρόσθετα") :
+            packCount.Text = filtered.Length == 0 ? (addonItems.Length == 0 ? StudioText("No add-ons installed", "Δεν υπάρχουν πρόσθετα") :
                 StudioText("No matching add-ons", "Δεν βρέθηκαν πρόσθετα")) : $"{packPage + 1}/{pages} • {filtered.Length}";
             previousPackPage.Enabled = packPage > 0; nextPackPage.Enabled = packPage + 1 < pages;
             lastLayoutWidth = 0; ResizeTiles(); Sync();
