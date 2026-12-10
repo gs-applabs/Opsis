@@ -8,9 +8,16 @@ internal static class AutoTileService
     private static System.Windows.Forms.Timer? _timer;
     internal static bool ActivityDemand => _timer != null;
     private static readonly Dictionary<string, string> Previous = new(StringComparer.OrdinalIgnoreCase);
-    private static Dictionary<IntPtr, Rectangle>? _undoManual;
+    private static Dictionary<IntPtr, TilePreview>? _undoManual;
 
-    internal sealed record TilePreview(string Title, IntPtr Window, Rectangle Before, Rectangle After, string Monitor);
+    internal sealed record TilePreview(string Title, IntPtr Window, Rectangle Before, Rectangle After, string Monitor)
+    {
+        internal uint ProcessId { get; init; }
+        internal uint ThreadId { get; init; }
+    }
+
+    private static bool SameOwner(TilePreview tile) => tile.ProcessId != 0 && tile.ThreadId != 0 &&
+        GetWindowThreadProcessId(tile.Window, out uint pid) == tile.ThreadId && pid == tile.ProcessId;
 
     private static bool IsTilingCandidate(IntPtr hwnd)
     {
@@ -106,6 +113,7 @@ internal static class AutoTileService
         var settings = AppSettings.Peek();
         var exclusions = new HashSet<string>(settings.ZoneExcludedApps, StringComparer.OrdinalIgnoreCase);
         var windows = WinApi.EnumerateAppWindows().Where(window =>
+            WinApi.SameWindowOwner(window) &&
             !string.Equals(window.ExePath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) &&
             !exclusions.Contains(Path.GetFileNameWithoutExtension(window.ExePath)) &&
             IsTilingCandidate(window.Handle)).ToArray();
@@ -122,7 +130,8 @@ internal static class AutoTileService
                 if (!GetWindowRect(selected[i].Handle, out var original)) continue;
                 result.Add(new TilePreview(selected[i].Title, selected[i].Handle,
                     Rectangle.FromLTRB(original.Left, original.Top, original.Right, original.Bottom),
-                    ResolveRuleRect(selected[i],screen,slots[i],settings), screen.DeviceName));
+                    ResolveRuleRect(selected[i],screen,slots[i],settings), screen.DeviceName)
+                    { ProcessId = selected[i].ProcessId, ThreadId = selected[i].ThreadId });
             }
         }
         return result;
@@ -136,12 +145,14 @@ internal static class AutoTileService
     /// </summary>
     internal static int ApplyApprovedPreview(IReadOnlyList<TilePreview> approved)
     {
-        if (approved == null || approved.Count == 0) return 0;
+        if (approved == null || approved.Count == 0 || SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating ||
+            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return 0;
         var screens = Screen.AllScreens.ToDictionary(x => x.DeviceName, StringComparer.OrdinalIgnoreCase);
-        var restore = new Dictionary<IntPtr, Rectangle>();
+        var restore = new Dictionary<IntPtr, TilePreview>();
         foreach (var tile in approved.Take(48))
         {
-            if (!screens.TryGetValue(tile.Monitor, out var screen) ||
+            if (WindowsUpdateGuard.RuntimeHold || RuntimeSessionPolicy.IsTerminating) break;
+            if (!screens.TryGetValue(tile.Monitor, out var screen) || !SameOwner(tile) ||
                 !IsTilingCandidate(tile.Window) ||
                 Screen.FromHandle(tile.Window).DeviceName != screen.DeviceName ||
                 !GetWindowRect(tile.Window, out var current)) continue;
@@ -153,7 +164,7 @@ internal static class AutoTileService
                 tile.After.Right > work.Right || tile.After.Bottom > work.Bottom) continue;
             if (SetWindowPos(tile.Window, IntPtr.Zero, tile.After.X, tile.After.Y,
                     tile.After.Width, tile.After.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000))
-                restore.TryAdd(tile.Window, before);
+                restore.TryAdd(tile.Window, tile);
         }
         if (restore.Count > 0) { _undoManual = restore; Previous.Clear(); }
         return restore.Count;
@@ -162,7 +173,8 @@ internal static class AutoTileService
     /// <summary>Restore the original rectangles of the last manual tile action.</summary>
     internal static bool UndoLastManual()
     {
-        if (_undoManual is not { Count: > 0 } undo) return false;
+        if (_undoManual is not { Count: > 0 } undo || SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating ||
+            WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return false;
         _undoManual = null;
         // Disable the automatic 1.3-second enforcement: otherwise the undo is immediately undone.
         var settings = AppSettings.Load();
@@ -171,10 +183,17 @@ internal static class AutoTileService
             settings.AutoTileEnabled = false; settings.Save(); RefreshSettings();
         }
         bool restored = false;
-        foreach (var (hwnd, rectangle) in undo)
-            if (IsWindow(hwnd) && rectangle.Width >= 1 && rectangle.Height >= 1)
+        foreach (var (hwnd, tile) in undo)
+        {
+            if (WindowsUpdateGuard.RuntimeHold || RuntimeSessionPolicy.IsTerminating) break;
+            if (!SameOwner(tile) || !IsTilingCandidate(hwnd) || !GetWindowRect(hwnd, out var current)) continue;
+            if (Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) != tile.After) continue;
+            var rectangle = tile.Before;
+            if (!Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(rectangle))) continue;
+            if (rectangle.Width >= 1 && rectangle.Height >= 1)
                 restored |= SetWindowPos(hwnd, IntPtr.Zero, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height,
                     0x0010 | 0x0004 | 0x0200 | 0x4000);
+        }
         Previous.Clear();
         return restored;
     }
@@ -212,14 +231,14 @@ internal static class AutoTileService
         if (force)
         {
             // One undo stack per explicit user action; automatic tiling is never stacked.
-            _undoManual = Preview().GroupBy(x => x.Window).ToDictionary(g => g.Key, g => g.First().Before);
+            ApplyApprovedPreview(Preview());
+            return;
         }
         var settings = AppSettings.Peek();
         var exclusions = new HashSet<string>(settings.ZoneExcludedApps, StringComparer.OrdinalIgnoreCase);
         var monitors = Screen.AllScreens;
         IReadOnlyList<WinApi.AppWindow> observed;
-        if (force) observed = WinApi.EnumerateAppWindows();
-        else if (!TaskWindowSnapshot.TryReadForMutation(out observed)) return;
+        if (!TaskWindowSnapshot.TryReadForMutation(out observed)) return;
         var windows = observed.Where(window =>
             WinApi.SameWindowOwner(window) &&
             !string.Equals(window.ExePath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) &&
@@ -254,6 +273,7 @@ internal static class AutoTileService
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int maxCount);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT { public int Left, Top, Right, Bottom; }

@@ -328,7 +328,10 @@ public sealed partial class MainWindow
     {
         if (_universalSearchField is not { IsHandleCreated: true } field) return;
         var anchor = PointToClient(field.PointToScreen(new Point(0, field.Height + 3)));
-        list.SetBounds(anchor.X, anchor.Y, field.Width, Math.Min(222, list.ItemHeight * list.Items.Count + 5));
+        int x = Math.Clamp(anchor.X, 0, Math.Max(0, ClientSize.Width - 1));
+        int width = Math.Max(1, Math.Min(field.Width, ClientSize.Width - x));
+        int height = Math.Min(Math.Max(0, ClientSize.Height - anchor.Y), Math.Min((int)Math.Round(222d * field.DeviceDpi / 96), list.ItemHeight * list.Items.Count + 5));
+        list.SetBounds(x, anchor.Y, width, Math.Max(1, height));
     }
 
     private void OpenSearchDestination(SearchDestination item)
