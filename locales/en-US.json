@@ -1054,5 +1054,6 @@
   "Guide.Theme": "Theme",
   "Guide.Dark": "Dark",
   "Guide.Light": "Light",
-  "Guide.Family": "Meet the family"
+  "Guide.Family": "Meet the family",
+  "VersionNotes.3.0.0.3630": "News Crawler 0.31.0: integrated-only operation, activation and family navigation fixes. Older versions blocked."
 }

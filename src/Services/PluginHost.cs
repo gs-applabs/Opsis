@@ -983,6 +983,20 @@ namespace MotionDesk.Services
             if (_shutdownRequested || _attemptedFolders.Contains(PackageIdentity(folder))) return false;
             if (PackageExcluded(folder)) { Log("Plugin package excluded by user: " + folder); return false; }
             if (RejectReplacedPackage(folder)) return false;
+            var crawlerDll = Path.Combine(folder, CurrentCrawlerDll);
+            if (File.Exists(crawlerDll))
+            {
+                if (!IsCurrentCrawlerPackage(crawlerDll))
+                {
+                    Log("Crawler package skipped before approval: unsupported product or ABI. " + crawlerDll);
+                    return false;
+                }
+                if (Snap().Any(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId)))
+                {
+                    Log("Crawler package skipped: current integrated owner already admitted. " + crawlerDll);
+                    return false;
+                }
+            }
             var worker = PluginCapabilityManifest.ReadCompatibleWorker(folder);
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.

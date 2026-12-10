@@ -43,8 +43,20 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Build failed'}
           if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3630'){throw 'Wrong host identity'}
           $setup=Get-Item Output/OpsisSetup-3.0.0.3630.exe
-          if($setup.VersionInfo.FileVersion -ne '3.0.0.3630'){throw 'Wrong installer identity'}
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($setup.FullName)
+          $fileVersion='{0}.{1}.{2}.{3}' -f $v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart
+          $productVersion='{0}.{1}.{2}.{3}' -f $v.ProductMajorPart,$v.ProductMinorPart,$v.ProductBuildPart,$v.ProductPrivatePart
+          Write-Host "Installer identity: file=$fileVersion product=$productVersion text=$($v.FileVersion) productText=$($v.ProductVersion)"
+          if($fileVersion -ne '3.0.0.3630' -or $productVersion -ne '3.0.0.3630'){throw 'Wrong installer numeric identity'}
           (Get-FileHash $setup.FullName).Hash.ToLowerInvariant()+'  '+$setup.Name | Set-Content ($setup.FullName+'.sha256')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPSIS-3.0.0.3630-UNVERIFIED-TEST-BUILD
+          path: |
+            Output/OpsisSetup-3.0.0.3630.exe
+            Output/OpsisSetup-3.0.0.3630.exe.sha256
+            Output/release-identity.json
+          if-no-files-found: error
       - name: Actual installer with integrated Crawler task and real host navigation
         run: |
           $ErrorActionPreference='Stop'
