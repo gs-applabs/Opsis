@@ -472,15 +472,30 @@ public sealed partial class MainWindow
                     try
                     {
                         var info = OpsisRainmeterSkinImporter.PreviewFile(chooser.FileName);
-                        var message = StudioText(
-                            "Up to eight built-in String meters (static text, time, CPU, RAM) are imported as stacked rows. Scripts, plugins and dynamic expressions are rejected.",
-                            "Υποστηρίζονται έως οκτώ ετικέτες String (κείμενο, ώρα, CPU, RAM) σε διαδοχικές γραμμές. Scripts, plugins και δυναμικές εκφράσεις απορρίπτονται.") +
-                            Environment.NewLine + info.Name + " · " + (info.Rows?.Length ?? 1) + " meter(s) · " + info.Binding + " · " + info.AccentHex +
-                            Environment.NewLine + StudioText("Import this safe, data-only widget?",
-                                "Να εισαχθεί ως ασφαλές widget δεδομένων;");
-                        if (MessageBox.Show(this, message, "Opsis / Rainmeter", MessageBoxButtons.YesNo,
-                            MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        var name = OpsisRainmeterSkinImporter.ImportPreview(info);
+                        var layout = OpsisRainmeterSkinImporter.ToLayout(info);
+                        using var review = new Form { Text = StudioText("Review Rainmeter conversion", "Έλεγχος μετατροπής Rainmeter"),
+                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(640, 410) };
+                        var outputName = new TextBox { Dock = DockStyle.Top, Text = info.Name, MaxLength = 60,
+                            AccessibleName = StudioText("Widget name", "Όνομα widget") };
+                        var report = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
+                        report.Text = StudioText("Native data-only conversion. Text, built-in measures, bars and histograms use stacked rows; standalone images and shape-only canvases are supported. No scripts, plugins, bangs or dynamic expressions. Mixed visual meter types may be refused.",
+                            "Εγγενής μετατροπή δεδομένων. Κείμενα, ενσωματωμένες μετρήσεις, μπάρες και ιστογράμματα σε γραμμές· υποστηρίζονται μεμονωμένες εικόνες και καμβάδες σχημάτων. Χωρίς scripts, plugins, bangs ή δυναμικές εκφράσεις. Μικτοί τύποι μπορεί να απορριφθούν.") +
+                            Environment.NewLine + Environment.NewLine + $"{info.Width} × {info.Height}" + Environment.NewLine +
+                            (info.Rows != null ? string.Join(Environment.NewLine, info.Rows.Select(r => r.Binding + " · " + r.Text + " · " + r.AccentHex)) :
+                                info.Shapes != null ? info.Shapes.Length + " shapes" : info.WebpBase64 != null ? "Local image → WebP" : info.Binding + " · " + info.Text);
+                        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, WrapContents = true };
+                        var preview = new Button { Text = StudioText("Preview native widget", "Προεπισκόπηση widget"), AutoSize = true };
+                        preview.Click += (_, _) =>
+                        {
+                            try { using var widget = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(layout)); widget.ShowDialog(review); }
+                            catch (Exception ex) { MessageBox.Show(review, ex.Message, "Opsis"); }
+                        };
+                        var import = new Button { Text = StudioText("Import", "Εισαγωγή"), DialogResult = DialogResult.OK, AutoSize = true };
+                        var cancel = new Button { Text = StudioText("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel, AutoSize = true };
+                        buttons.Controls.AddRange([preview, import, cancel]);
+                        review.Controls.Add(report); review.Controls.Add(outputName); review.Controls.Add(buttons); review.CancelButton = cancel;
+                        if (review.ShowDialog(this) != DialogResult.OK) return;
+                        var name = OpsisRainmeterSkinImporter.ImportPreview(info, outputName.Text.Trim());
                         RefreshWidgets();
                         widgetPicker.SelectedItem = name;
                     }

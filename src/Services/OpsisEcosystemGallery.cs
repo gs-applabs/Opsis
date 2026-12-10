@@ -193,6 +193,98 @@ public static class OpsisEcosystemGallery
         return OpsisThemeBundle.Review(selected.AssetPath);
     }
 
+    // Fixed official repository endpoint. No manifest-supplied host, redirects or
+    // automatic downloads. HTTPS establishes transport trust; hashes establish content integrity.
+    private const string OfficialThemeRoot = "https://raw.githubusercontent.com/gs-applabs/Opsis/refs/heads/develop/3.6.0.3750/theme-marketplace/";
+    private static string OnlineCache => Path.Combine(AppPaths.AppDataFolder, "gallery-online-themes.json");
+    private sealed record OnlineTheme(string Id, string Title, string Category, string Description, string Version,
+        string MinimumOpsisVersion, string Asset, string Sha256, int Bytes);
+    private sealed record OnlineManifest(int Schema, string Publisher, OnlineTheme[] Themes);
+    private static readonly System.Net.Http.HttpClient OnlineClient = new(new System.Net.Http.HttpClientHandler
+        { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25) };
+
+    private static OnlineTheme[] ParseOnlineCatalog(byte[] bytes)
+    {
+        if (bytes.Length is <= 0 or > 128 * 1024) throw new InvalidDataException("Online catalog exceeds quota.");
+        using var doc = JsonDocument.Parse(bytes);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        if (!doc.RootElement.TryGetProperty("Themes", out var rows) || rows.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Missing online themes.");
+        foreach (var row in rows.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(row);
+        var catalog = doc.RootElement.Deserialize<OnlineManifest>() ?? throw new InvalidDataException("Invalid online catalog.");
+        if (catalog.Schema != 1 || catalog.Publisher != "gs-applabs" || catalog.Themes == null || catalog.Themes.Length > 100)
+            throw new InvalidDataException("Untrusted or unsupported catalog.");
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in catalog.Themes)
+        {
+            if (t == null || !SafeToken(t.Id) || !ids.Add(t.Id) || t.Title is not { Length: > 0 and <= 100 } ||
+                t.Category is not { Length: > 0 and <= 80 } || t.Description is not { Length: <= 500 } ||
+                !System.Version.TryParse(t.Version, out _) || !System.Version.TryParse(t.MinimumOpsisVersion, out _) ||
+                t.Asset != t.Id + ".opsis-theme" || t.Sha256 is not { Length: 64 } ||
+                !t.Sha256.All(Uri.IsHexDigit) || t.Bytes is <= 0 or > 1024 * 1024)
+                throw new InvalidDataException("Invalid online theme entry.");
+        }
+        return catalog.Themes;
+    }
+
+    private static async System.Threading.Tasks.Task<byte[]> DownloadOfficial(string asset, int limit, System.Threading.CancellationToken token)
+    {
+        using var response = await OnlineClient.GetAsync(OfficialThemeRoot + asset, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("Download exceeds quota.");
+        using var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        using var output = new MemoryStream();
+        var buffer = new byte[8192];
+        int read;
+        while ((read = await body.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false)) != 0)
+        {
+            if (output.Length + read > limit) throw new InvalidDataException("Download exceeds quota.");
+            output.Write(buffer, 0, read);
+        }
+        return output.ToArray();
+    }
+
+    public static async System.Threading.Tasks.Task RefreshOfficialThemesAsync(System.Threading.CancellationToken token)
+    {
+        using var deadline = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        var bytes = await DownloadOfficial("catalog.json", 128 * 1024, deadline.Token).ConfigureAwait(false);
+        _ = ParseOnlineCatalog(bytes);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(OnlineCache);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(OnlineCache + ".bak");
+        Directory.CreateDirectory(Path.GetDirectoryName(OnlineCache)!);
+        AtomicFile.WriteAllText(OnlineCache, System.Text.Encoding.UTF8.GetString(bytes));
+    }
+
+    public static IReadOnlyList<Item> OfficialThemeItems()
+    {
+        if (!File.Exists(OnlineCache)) return Array.Empty<Item>();
+        try
+        {
+            var version = typeof(OpsisEcosystemGallery).Assembly.GetName().Version ?? new Version(0, 0);
+            return ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024))
+                .Where(t => Version.Parse(t.MinimumOpsisVersion) <= version)
+                .Select(t => new Item("gs-applabs", t.Id, "theme", t.Category, t.Title, "GS App Labs",
+                    t.Description, t.Asset, "Official online", t.Version)).ToArray();
+        }
+        catch (Exception ex) { RotatingLogger.Write("Official theme cache: " + ex.GetType().Name); return Array.Empty<Item>(); }
+    }
+
+    public static async System.Threading.Tasks.Task<OpsisThemeBundle.ReviewedTheme> ReviewOfficialThemeAsync(Item item, System.Threading.CancellationToken token)
+    {
+        if (item.Origin != "Official online" || !OfficialThemeItems().Contains(item))
+            throw new InvalidDataException("Select a current compatible official theme.");
+        var entry = ParseOnlineCatalog(ReadManifestFile(OnlineCache, 128 * 1024)).Single(t => t.Id == item.Id);
+        using var deadline = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        var bytes = await DownloadOfficial(entry.Asset, entry.Bytes, deadline.Token).ConfigureAwait(false);
+        if (bytes.Length != entry.Bytes || !Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Official theme integrity check failed.");
+        deadline.Token.ThrowIfCancellationRequested();
+        // Keep the immutable reviewed bytes in memory until explicit installation.
+        return OpsisThemeBundle.ReviewBytes(bytes);
+    }
+
     private static readonly object PackGate = new();
     private static readonly HashSet<string> PackImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp" };
     public const int MaxPackImages = 200;

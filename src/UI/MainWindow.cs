@@ -3905,7 +3905,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             }
                             var line = new ListViewItem(item.Type, group);
                             line.SubItems.Add(item.Category);
-                            line.SubItems.Add(item.Title + " [" + item.PluginId + "]");
+                            line.SubItems.Add(item.Title + " [" + item.PluginId + "] · " + item.Version + " · " + item.Origin);
+                            line.ToolTipText = item.Description;
                             line.Tag = item;
                             ecosystemList.Items.Add(line);
                         }
@@ -3915,7 +3916,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
                 void RefreshContributions()
                 {
-                    contributions = OpsisEcosystemGallery.Discover();
+                    contributions = OpsisEcosystemGallery.Discover().Concat(OpsisEcosystemGallery.OfficialThemeItems()).ToArray();
                     var category = galleryCategory.SelectedItem?.ToString() ?? "All";
                     galleryCategory.BeginUpdate();
                     try
@@ -3942,13 +3943,33 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         try { RefreshContributions(); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }),
-                    (LocalizationManager.CurrentLanguage == "el" ? "Εγκατάσταση θέματος plugin" : "Install contributed theme", (_, _) =>
+                    (StudioText("Refresh official themes online", "Ανανέωση επίσημων θεμάτων online"), async (sender, _) =>
+                    {
+                        if (MessageBox.Show(this, StudioText("Download the official GS App Labs theme catalog from GitHub?", "Λήψη επίσημου καταλόγου GS App Labs από το GitHub?"),
+                            "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        var button = sender as Control; if (button != null) button.Enabled = false;
+                        try
+                        {
+                            await OpsisEcosystemGallery.RefreshOfficialThemesAsync(System.Threading.CancellationToken.None);
+                            if (!ecosystemList.IsDisposed) RefreshContributions();
+                        }
+                        catch (Exception ex) { if (!IsDisposed) MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
+                        finally { if (button is { IsDisposed: false }) button.Enabled = true; }
+                    }),
+                    (LocalizationManager.CurrentLanguage == "el" ? "Εγκατάσταση θέματος" : "Install selected theme", async (sender, _) =>
                     {
                         if (ecosystemList.SelectedItems.Count != 1 ||
                             ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
                         try
                         {
-                            var reviewed = OpsisEcosystemGallery.ReviewThemeContribution(item);
+                            if (item.Origin == "Official online" &&
+                                MessageBox.Show(this, item.Title + " · " + item.Version + Environment.NewLine + item.Description + Environment.NewLine +
+                                    StudioText("Download for review?", "Λήψη για έλεγχο;"), "Opsis Gallery",
+                                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                            var reviewed = item.Origin == "Official online"
+                                ? await OpsisEcosystemGallery.ReviewOfficialThemeAsync(item, System.Threading.CancellationToken.None)
+                                : OpsisEcosystemGallery.ReviewThemeContribution(item);
+                            if (IsDisposed || ecosystemList.IsDisposed) return;
                             if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n\n" +
                                 StudioText("Install this reviewed data-only theme without applying Windows changes? The digest verifies bytes, not publisher identity.",
                                     "Εγκατάσταση του ελεγμένου θέματος χωρίς αλλαγές Windows; Το αποτύπωμα ελέγχει τα δεδομένα, όχι την ταυτότητα εκδότη."),

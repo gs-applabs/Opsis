@@ -41,6 +41,11 @@ internal sealed class DesktopLauncher : Form
         window.Activate();
     }
 
+    internal static void CloseStart()
+    {
+        if (_visible is { IsDisposed: false, _startMenu: true } menu) menu.Close();
+    }
+
     internal static void OpenStart(Rectangle bar)
     {
         if (_visible is { IsDisposed: false } current)
@@ -133,6 +138,7 @@ internal sealed class DesktopLauncher : Form
             StyleShortcut(_pinUp); StyleShortcut(_pinDown);
             shortcuts.Controls.Add(_pinUp); shortcuts.Controls.Add(_pinDown);
             _results.SelectedIndexChanged += (_, _) => UpdatePinButton();
+            Add(MainWindow.StudioText("Windows Start", "Έναρξη Windows"), VirtualWorkspaces.OpenNativeStart);
             Add(MainWindow.StudioText("Explorer", "Εξερεύνηση"), () => Process.Start("explorer.exe"));
             Add(MainWindow.StudioText("Opsis settings", "Ρυθμίσεις Opsis"), () => TrayApplicationContext.OpenPage?.Invoke("Settings"));
             Add(MainWindow.StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView);

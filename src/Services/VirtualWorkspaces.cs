@@ -198,6 +198,14 @@ internal static class VirtualWorkspaces
         MotionDesk.Widgets.DeskFlipEngine.DisableWinTab();
         DesktopKey(0x09, ctrl: false);
     }
+    internal static void OpenNativeStart()
+    {
+        // Explicit native fallback, not a hook or interception of the Windows key.
+        const byte win = 0x5B;
+        keybd_event(win, 0, 0, UIntPtr.Zero);
+        keybd_event(win, 0, 2, UIntPtr.Zero);
+    }
+
     internal static void OpenSystemTray() => DesktopKey(0x42, ctrl: false);
     internal static void OpenNotifications() => DesktopKey(0x4E, ctrl: false);
     internal static void OpenQuickSettings() => DesktopKey(0x41, ctrl: false);

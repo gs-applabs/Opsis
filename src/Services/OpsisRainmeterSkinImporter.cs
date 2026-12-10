@@ -163,13 +163,56 @@ public static class OpsisRainmeterSkinImporter
         return expanded.ToString();
     }
 
+    // Declarative single-level MeterStyle inheritance. Styles are never measures,
+    // executable options or nested references. Existing per-meter validation still
+    // checks every resulting field and refuses unsupported rendering.
+    private static string ExpandMeterStyles(string text)
+    {
+        var sections = Parse(text);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "FontColor","FontSize","FontFace","StringAlign","StringStyle","AntiAlias",
+            "X","Y","W","H","SolidColor","BarColor","BarOrientation","Flip",
+            "PrimaryColor","GraphStart","GraphOrientation","AutoScale","PreserveAspectRatio"
+        };
+        foreach (var (name, meter) in sections.Where(x => x.Value.ContainsKey("Meter")).ToArray())
+        {
+            if (!meter.Remove("MeterStyle", out var expression)) continue;
+            var names = expression.Split('|', StringSplitOptions.TrimEntries);
+            if (names.Length is < 1 or > 4 || names.Any(string.IsNullOrWhiteSpace) ||
+                names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length)
+                throw new InvalidDataException("Invalid MeterStyle list.");
+            var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var styleName in names)
+            {
+                if (HeaderSections.Contains(styleName) || !sections.TryGetValue(styleName, out var style) ||
+                    style.Count == 0 || style.Keys.Any(k => !allowed.Contains(k)))
+                    throw new InvalidDataException("Unsupported or active MeterStyle: " + styleName);
+                used.Add(styleName);
+                foreach (var (key, value) in style) merged[key] = value;
+            }
+            foreach (var (key, value) in meter) merged[key] = value;
+            sections[name] = merged;
+        }
+        if (used.Count == 0) return text;
+        var result = new StringBuilder();
+        foreach (var (name, options) in sections.Where(x => !used.Contains(x.Key)))
+        {
+            result.Append('[').Append(name).AppendLine("]");
+            foreach (var (key, value) in options) result.Append(key).Append('=').AppendLine(value);
+            if (result.Length > 64 * 1024) throw new InvalidDataException("Expanded styles exceed quota.");
+        }
+        return result.ToString();
+    }
+
     private static bool SupportedMeter(string kind) => kind.Equals("String", StringComparison.OrdinalIgnoreCase) || kind.Equals("Bar", StringComparison.OrdinalIgnoreCase) || kind.Equals("Histogram", StringComparison.OrdinalIgnoreCase);
 
     public static Preview PreviewIni(string text, string importedName) => PreviewCore(text, importedName, null);
 
     private static Preview PreviewCore(string text, string importedName, string? sourceDirectory)
     {
-        text = ExpandLiteralVariables(text);
+        text = ExpandLiteralVariables(ExpandMeterStyles(text));
         var sections = Parse(text);
         if (sections.Values.Any(options => options.Values.Any(value => VariableToken.IsMatch(value))))
             throw new InvalidDataException("Unresolved or unsupported skin variable.");

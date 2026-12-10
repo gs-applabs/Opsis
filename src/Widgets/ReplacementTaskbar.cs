@@ -121,7 +121,10 @@ internal sealed class ReplacementTaskbar : Form
             _shortcut.RegisterCtrl(Keys.Escape, () =>
             {
                 var screen = Screen.FromPoint(Cursor.Position);
-                if (Bars.TryGetValue(screen.DeviceName, out var bar)) DesktopLauncher.OpenStart(bar.Bounds);
+                if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay())
+                { Stop(); VirtualWorkspaces.OpenNativeStart(); return; }
+                if (Bars.TryGetValue(screen.DeviceName, out var bar) && bar.Visible) bar.OpenOwnedStart();
+                else VirtualWorkspaces.OpenNativeStart();
             });
         }
         RefreshBars();
@@ -129,6 +132,7 @@ internal sealed class ReplacementTaskbar : Form
 
     internal static void Stop()
     {
+        DesktopLauncher.CloseStart();
         TaskbarWindowPreview.CloseCurrent();
         OpsisVolumeFlyout.CloseCurrent();
         if (_timer == null) return;
@@ -176,6 +180,7 @@ internal sealed class ReplacementTaskbar : Form
         {
             // Discard all previous shell-bound windows and previews, never reuse
             // HWND state across Explorer generations.
+            DesktopLauncher.CloseStart();
             TaskbarWindowPreview.CloseCurrent();
             OpsisVolumeFlyout.CloseCurrent();
             foreach (var old in Bars.Values) old.Dispose();
@@ -272,6 +277,19 @@ internal sealed class ReplacementTaskbar : Form
         if (Bars.Remove(id, out var bar)) bar.Dispose();
     }
 
+    private void OpenOwnedStart()
+    {
+        if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay() || !Visible)
+        { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); return; }
+        try { DesktopLauncher.OpenStart(Bounds); }
+        catch (Exception ex)
+        {
+            RotatingLogger.Write("Opsis Start failed: " + ex.GetType().Name);
+            DesktopLauncher.CloseStart();
+            VirtualWorkspaces.OpenNativeStart();
+        }
+    }
+
     private ReplacementTaskbar()
     {
         FormBorderStyle = FormBorderStyle.None;
@@ -281,7 +299,7 @@ internal sealed class ReplacementTaskbar : Form
         _start.Text = "";
         _start.Paint += (_, e) => OpsisStartButtonArt.PaintButton(_start, e, _startArtStyle, _opsisIcon);
         _start.AccessibleName = MainWindow.StudioText("Start", "Έναρξη");
-        _start.Click += (_, _) => DesktopLauncher.OpenStart(Bounds);
+        _start.Click += (_, _) => OpenOwnedStart();
         _taskView.Text = "▣";
         _taskView.AccessibleName = MainWindow.StudioText("Task View", "Προβολή εργασιών");
         _taskView.Click += (_, _) => VirtualWorkspaces.OpenTaskView();
@@ -302,6 +320,8 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add("Windows taskbar and tray settings / Ρυθμίσεις γραμμής εργασιών", null, (_, _) => OpenSettings("ms-settings:taskbar"));
         menu.Items.Add("Notification settings", null, (_, _) => OpenSettings("ms-settings:notifications"));
         menu.Items.Add("Sound settings", null, (_, _) => OpenSettings("ms-settings:sound"));
+        menu.Items.Add(MainWindow.StudioText("Open Windows Start", "Έναρξη Windows"), null, (_, _) =>
+        { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); });
         menu.Items.Add(MainWindow.StudioText("Restore Windows taskbar", "Επαναφορά γραμμής εργασιών Windows"), null, (_, _) =>
         {
             BeginInvoke(() => ShellAuthorityManager.SetReplacementPreference(false));
