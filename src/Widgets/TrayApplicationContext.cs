@@ -112,11 +112,11 @@ namespace MotionDesk.Widgets
                     var saved = AppSettings.Load();
                     saved.ContainersOnlyStartup = false;
                     saved.Save();
-                    PerformExit();
+                    QueueExit();
                 });
-                menu.Items.Add(LocalizationManager.T("Common.Exit"), null, (_, _) => PerformExit());
+                menu.Items.Add(LocalizationManager.T("Common.Exit"), null, (_, _) => QueueExit());
                 OpsisTrayMenu.Attach(menu);
-                startup.Start("exit subscription", () => ExitRequested += PerformExit, () => ExitRequested -= PerformExit);
+                startup.Start("exit subscription", () => ExitRequested += QueueExit, () => ExitRequested -= QueueExit);
                 _trayIcon = new NotifyIcon
                 {
                     Icon = MotionDesk.UI.AppWindowIcon.Value,
@@ -369,12 +369,12 @@ namespace MotionDesk.Widgets
             };
             contextMenu.Items.Add(startupItem);
             contextMenu.Items.Add(new ToolStripSeparator());
-            contextMenu.Items.Add(LocalizationManager.T("Common.Exit"), null, (s, e) => PerformExit());
+            contextMenu.Items.Add(LocalizationManager.T("Common.Exit"), null, (s, e) => QueueExit());
             // Επιτρέπει σε ΟΠΟΙΟΔΗΠΟΤΕ άλλο κομμάτι της εφαρμογής (π.χ. το κουμπί "Λήψη & εγκατάσταση"
             // στη σελίδα About) να ζητήσει τον ΙΔΙΟ, πλήρη καθαρισμό εξόδου αντί για ένα γυμνό
             // Application.Exit() που θα παρέκαμπτε το save session/plugin stop/hotkey dispose — ίδιο
             // μοτίβο με το host.RequestExit()/ExitRequested του ήδη δουλεμένου OpsisNewsCrawler.
-            startup.Start("exit subscription", () => ExitRequested += PerformExit, () => ExitRequested -= PerformExit);
+            startup.Start("exit subscription", () => ExitRequested += QueueExit, () => ExitRequested -= QueueExit);
 
             // Αρχικοποίηση NotifyIcon — στατικό εικονίδιο (η "ζωντανή" λάμψη μετακόμισε στο
             // λογότυπο του sidebar μέσα στο κύριο παράθυρο, όχι πλέον στο tray).
@@ -1649,6 +1649,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         internal bool ShutdownSucceeded { get; private set; }
         internal void ShutdownFromHost() => PerformExit();
+        private void QueueExit() => _exitUi.Post(_ => PerformExit(), null);
 
         private void PerformExit()
         {
@@ -1658,7 +1659,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 return;
             }
             if (System.Threading.Interlocked.Exchange(ref _exitStarted, 1) != 0) return;
-            ExitRequested -= PerformExit;
+            ExitRequested -= QueueExit;
             OpenPage = null;
             // Revoke future session work before releasing its owners.
             RuntimeSessionPolicy.BeginShutdown();
@@ -1758,7 +1759,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var menu = _trayIcon.ContextMenuStrip;
             var icon = _ownedTrayIcon;
             _ownedTrayIcon = null;
-            CompleteCleanupSteps(() => _trayIcon.Visible = false, () => menu?.Dispose(), _trayIcon.Dispose, () => icon?.Dispose());
+            CompleteCleanupSteps(() => _trayIcon.Visible = false,
+                () => { if (menu != null && !menu.IsDisposed) menu.Close(); _trayIcon.ContextMenuStrip = null; },
+                _trayIcon.Dispose, () => menu?.Dispose(), () => icon?.Dispose());
         }
 
         private void ApplyTrayIconStyle()

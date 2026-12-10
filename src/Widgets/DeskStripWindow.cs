@@ -981,10 +981,12 @@ namespace MotionDesk.Widgets
             });
             MotionDesk.UI.OpsisTrayMenu.Attach(menu);
             _contextOpen = true;
+            var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             menu.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_activeContextMenu, menu)) { _activeContextMenu = null; _contextOpen = false; }
-                menu.Dispose();
+                // WinForms still completes its modal menu dispatch after Closed.
+                ui.Post(_ => { if (!menu.IsDisposed) menu.Dispose(); }, null);
             };
             try { menu.Show(this, at); }
             catch
