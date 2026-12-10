@@ -594,7 +594,8 @@ public static class OpsisRainmeterSkinImporter
                 // Reject additional percent tokens or unresolved measure references.
                 int marker = display.IndexOf("%1", StringComparison.Ordinal);
                 if (display.Length != 0 && (marker < 0 || display.IndexOf('%', marker + 2) >= 0 ||
-                    display.IndexOf('%') != marker || display.Contains('[') || display.Contains(']')))
+                    display.IndexOf('%') != marker || (marker + 2 < display.Length && char.IsAsciiDigit(display[marker + 2])) ||
+                    display.Contains('[') || display.Contains(']')))
                     throw new InvalidDataException("Constant Calc supports one literal %1 placeholder.");
                 int result = VisualNumber("(" + formula + ")", 0, -1000000, 1000000);
                 string value = result.ToString(CultureInfo.InvariantCulture);

@@ -337,7 +337,8 @@ internal sealed class DesktopLauncher : Form
                 int sum = 0;
                 foreach (string word in words)
                 {
-                    int score = Math.Max(Score(entry.Name, word), entry.Group.Length == 0 ? -100_000 : Score(entry.Group, word) - 25);
+                    int folderScore = entry.Group.Length == 0 ? -100_000 : Score(entry.Group, word);
+                    int score = Math.Max(Score(entry.Name, word), folderScore < 0 ? folderScore : Math.Max(1, folderScore - 25));
                     // A folder match is useful but ranks below an exact application match.
                     if (score < 0) return (entry, score: -1);
                     sum += score;
