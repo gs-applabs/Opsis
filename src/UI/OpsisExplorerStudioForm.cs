@@ -633,12 +633,26 @@ public sealed class OpsisExplorerStudioForm : Form
                 catch(Exception error){append.Enabled=false;MessageBox.Show(picker,error.Message,"Opsis");}
             }
             select.SelectedIndexChanged+=(_,_)=>LoadFolders();
-            picker.Controls.Add(folders);picker.Controls.Add(select);picker.Controls.Add(append);
+            var missingOnly=new CheckBox { Dock=DockStyle.Bottom, Height=34, Checked=false,
+                Text="Skip already open folders (read existing tabs) / Παράλειψη ανοικτών φακέλων",
+                Enabled=before.Tabs.Length<=ExplorerNativeTabs.MaximumLifecycleTabs };
+            picker.Controls.Add(folders);picker.Controls.Add(select);picker.Controls.Add(missingOnly);picker.Controls.Add(append);
             select.SelectedIndex=0;
             if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
             var checkedPaths=folders.CheckedItems.Cast<string>().ToArray();
             if(checkedPaths.Length is <1 or >ExplorerNativeTabs.MaximumLifecycleTabs)
                 throw new InvalidOperationException("Select 1–"+ExplorerNativeTabs.MaximumLifecycleTabs+" folders.");
+            if(missingOnly.Checked)
+            {
+                if(!Confirm("Read existing tab folders by briefly selecting each tab? / Ανάγνωση των ανοικτών καρτελών;"))return;
+                var currentFolders=await Task.Run(()=>ExplorerNativeTabs.CaptureOrderedFolders(before));
+                var after=await Task.Run(()=>ExplorerNativeTabs.Read(before.Owner));
+                if(!ExplorerNativeTabs.SameState(before,after))
+                    throw new InvalidOperationException("Explorer tabs changed during folder review.");
+                before=after;
+                checkedPaths=ExplorerNativeTabs.MissingFolders(checkedPaths,currentFolders);
+                if(checkedPaths.Length==0){Display(after);status.Text="All requested folders are already open.";return;}
+            }
             if(!Confirm("Append "+checkedPaths.Length+" saved folders as new tabs of this window? / Προσθήκη ως νέες καρτέλες;\n"+string.Join("\n",checkedPaths)))return;
             await Lifecycle(token=>ExplorerNativeTabs.RestoreTabs(before,checkedPaths,token));
         });

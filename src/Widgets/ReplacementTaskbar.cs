@@ -118,14 +118,18 @@ internal sealed class ReplacementTaskbar : Form
             ThemeManager.Changed += RefreshBars;
             VirtualWorkspaces.Changed += MoveToActiveWorkspace;
             _shortcut = new HotkeyManager();
-            _shortcut.RegisterCtrl(Keys.Escape, () =>
+            void InvokeStart()
             {
                 var screen = Screen.FromPoint(Cursor.Position);
                 if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay())
                 { Stop(); VirtualWorkspaces.OpenNativeStart(); return; }
                 if (Bars.TryGetValue(screen.DeviceName, out var bar) && bar.Visible) bar.OpenOwnedStart();
                 else VirtualWorkspaces.OpenNativeStart();
-            });
+            }
+            // Ctrl+Esc may be reserved by Windows. Register an alternate only
+            // when the primary registration fails, using the existing hotkey owner.
+            if (!_shortcut.RegisterCtrl(Keys.Escape, InvokeStart))
+                _shortcut.RegisterCtrlAltShift(Keys.Escape, InvokeStart);
         }
         RefreshBars();
     }
@@ -154,6 +158,7 @@ internal sealed class ReplacementTaskbar : Form
 
     private static void MoveToActiveWorkspace()
     {
+        DesktopLauncher.CloseStart();
         foreach (var bar in Bars.Values) bar.Dispose();
         Bars.Clear();
         RefreshBars();
@@ -166,6 +171,7 @@ internal sealed class ReplacementTaskbar : Form
         {
             if (!bar.Visible || !bar.Bounds.IntersectsWith(reservation)) continue;
             bar.Hide();
+            DesktopLauncher.CloseStart();
             TaskbarWindowPreview.CloseCurrent();
             OpsisVolumeFlyout.CloseCurrent();
         }
@@ -274,7 +280,11 @@ internal sealed class ReplacementTaskbar : Form
 
     private static void ReleaseBar(string id)
     {
-        if (Bars.Remove(id, out var bar)) bar.Dispose();
+        if (Bars.Remove(id, out var bar))
+        {
+            DesktopLauncher.CloseStart();
+            bar.Dispose();
+        }
     }
 
     private void OpenOwnedStart()

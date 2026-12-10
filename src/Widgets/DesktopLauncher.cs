@@ -46,6 +46,17 @@ internal sealed class DesktopLauncher : Form
         if (_visible is { IsDisposed: false, _startMenu: true } menu) menu.Close();
     }
 
+    internal static Rectangle StartBounds(Rectangle bar, Rectangle work, Size preferred)
+    {
+        int width = Math.Clamp(preferred.Width, 1, Math.Max(1, work.Width));
+        int height = Math.Clamp(preferred.Height, 1, Math.Max(1, work.Height));
+        bool vertical = bar.Height > bar.Width;
+        int x = vertical ? (bar.Left < work.Left + work.Width / 2 ? bar.Right : bar.Left - width) : bar.Left;
+        int y = vertical ? bar.Top : bar.Top > work.Top + work.Height / 2 ? bar.Top - height : bar.Bottom;
+        return new Rectangle(Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - width)),
+            Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - height)), width, height);
+    }
+
     internal static void OpenStart(Rectangle bar)
     {
         if (_visible is { IsDisposed: false } current)
@@ -56,14 +67,25 @@ internal sealed class DesktopLauncher : Form
         }
         var window = _visible = new DesktopLauncher(startMenu: true);
         window.FormClosed += (_, _) => { if (ReferenceEquals(_visible, window)) _visible = null; };
-        var screen = Screen.FromRectangle(bar).WorkingArea;
+        var screen = Screen.FromRectangle(bar);
+        var work = screen.WorkingArea;
         window.StartPosition = FormStartPosition.Manual;
-        bool vertical = bar.Height > bar.Width;
-        int x = vertical ? (bar.Left < screen.Left + screen.Width / 2 ? bar.Right : bar.Left - window.Width) : bar.Left;
-        int y = vertical ? bar.Top : bar.Top > screen.Top + screen.Height / 2 ? bar.Top - window.Height : bar.Bottom;
-        window.Location = new Point(Math.Clamp(x, screen.Left, Math.Max(screen.Left, screen.Right - window.Width)),
-            Math.Clamp(y, screen.Top, Math.Max(screen.Top, screen.Bottom - window.Height)));
+        window.MinimumSize = new Size(Math.Min(window.MinimumSize.Width, work.Width), Math.Min(window.MinimumSize.Height, work.Height));
+        window.Bounds = StartBounds(bar, work, window.Size);
+        window.DpiChanged += (_, _) =>
+        {
+            if (window.IsDisposed) return;
+            window.BeginInvoke(new Action(() =>
+            {
+                if (window.IsDisposed) return;
+                var area = Screen.FromRectangle(bar).WorkingArea;
+                window.MinimumSize = new Size(Math.Min(window.MinimumSize.Width, area.Width), Math.Min(window.MinimumSize.Height, area.Height));
+                window.Bounds = StartBounds(bar, area, window.Size);
+                window.ResizeResultColumns();
+            }));
+        };
         window.Show();
+        window.Bounds = StartBounds(bar, screen.WorkingArea, window.Size);
         window.ResizeResultColumns();
         window.Activate();
     }

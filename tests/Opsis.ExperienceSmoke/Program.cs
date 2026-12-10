@@ -3062,6 +3062,14 @@ try
     Check(imported == "Portable Theme", "theme imported with matching name");
     Check(AppearancePresets.List().Contains("Portable Theme"), "appearance contribution installed");
     Check(WeatherSceneComposer.List().Contains("Portable Theme"), "weather scene contribution installed");
+    var v1 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","1.0");
+    var v2 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","2.0");
+    Check(v1 != v2 && OpsisThemeBundle.ListManaged().Count(x=>x.Id=="fixture.official")==2 &&
+        OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","1.0")==v1,"Official themes preserve versions and repeat install is idempotent");
+    OpsisThemeBundle.RemoveManaged(OpsisThemeBundle.ListManaged().Single(x=>x.Name==v2));
+    Check(AppearancePresets.List().Contains(v1) && WeatherSceneComposer.List().Contains(v1) &&
+        !AppearancePresets.List().Contains(v2) && !WeatherSceneComposer.List().Contains(v2),"Managed removal preserves the earlier version");
+    OpsisThemeBundle.RemoveManaged(OpsisThemeBundle.ListManaged().Single(x=>x.Name==v1));
     rejected = false;
     try { OpsisThemeBundle.Import(themeFile); }
     catch (IOException) { rejected = true; }

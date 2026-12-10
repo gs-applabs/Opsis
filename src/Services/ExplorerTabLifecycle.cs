@@ -83,6 +83,14 @@ public static partial class ExplorerNativeTabs
         return list;
     }
 
+    internal static string[] MissingFolders(IReadOnlyList<string> requested, IReadOnlyList<string> existing)
+    {
+        var wanted = RequireFolders(requested);
+        if (existing.Count > 64 || existing.Any(p => !ExplorerSessionStore.IsLocalFolderSyntax(p)))
+            throw new InvalidOperationException("Existing local folders could not be verified.");
+        return wanted.Where(p => !existing.Any(open => SameFolderLocation(p, open))).ToArray();
+    }
+
     /// <summary>Appends one new tab per folder, in order, to the observed window.</summary>
     internal static LifecycleResult RestoreTabsCore(Snapshot expected, IReadOnlyList<string> folders,
         TabDriver driver, CancellationToken token)
