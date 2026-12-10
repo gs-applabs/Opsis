@@ -231,7 +231,7 @@ internal static class AutoTileService
             var area = DesktopToolbar.WorkAreaForTiling(screen);
             var selected = windows.Where(window => Screen.FromHandle(window.Handle).DeviceName == screen.DeviceName)
                 .OrderBy(window => window.Handle.ToInt64()).Take(12).ToArray();
-            var signature = settings.AutoTileMode + "|" + settings.AutoTileGap + "|" + area + "|" + string.Join(",", selected.Select(window => window.Handle));
+            var signature = settings.AutoTileMode + "|" + settings.AutoTileGap + "|" + area + "|" + string.Join(",", selected.Select(window => $"{window.Handle}:{window.ProcessId}:{window.ThreadId}"));
             if (!force && Previous.TryGetValue(screen.DeviceName, out var old) && old == signature) continue;
             bool applied = true;
             var slots = AutoTileLayout.Arrange(area, selected.Length, settings.AutoTileMode, settings.AutoTileGap);

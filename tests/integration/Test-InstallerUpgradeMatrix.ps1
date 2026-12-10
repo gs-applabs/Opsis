@@ -134,6 +134,17 @@ try {
     [IO.File]::WriteAllText($seed, $seedJson, (New-Object Text.UTF8Encoding($false)))
     Copy-Item -LiteralPath $seed -Destination (Join-Path $roaming 'settings.json') -Force
     '{"vmFixture":"containers layout, setup must not rewrite it"}' | Set-Content -LiteralPath (Join-Path $roaming 'containers-native.json')
+    # The existing tree comparisons must cover the pending Windows guard, too.
+    $guardDir = Join-Path $roaming 'RecoveryHub'
+    New-Item -ItemType Directory -Force $guardDir | Out-Null
+    $guard = Join-Path $guardDir 'update-guard.json'
+    $guardSeed = [ordered]@{
+        Schema=1; LastApprovedFingerprint='Build=26300;UBR=10075;Display=26H2;Lab=fixture'
+        PendingFingerprint='Build=26300;UBR=10248;Display=26H2;Lab=fixture'
+        LastApprovedShellStamp=('A' * 64); PendingShellStamp=('B' * 64)
+        DetectedUtc='2026-12-09T08:31:14Z'; LastSnapshotId='fixture'
+    } | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($guard, $guardSeed, (New-Object Text.UTF8Encoding($false)))
     'personal roaming note' | Set-Content -LiteralPath (Join-Path $roaming 'vm-user-note.txt')
     'personal local data' | Set-Content -LiteralPath (Join-Path $local 'vm-user-local.txt')
     'preserve unowned installed file' | Set-Content -LiteralPath (Join-Path $target 'vm-user-preserve.txt')

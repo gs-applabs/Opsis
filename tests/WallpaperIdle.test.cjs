@@ -68,3 +68,12 @@ test('settings bursts merge into one refresh and one trailing refresh while busy
     await work;
     assert.equal(run('calls'), 2);
 });
+
+test('native wallpaper timers retain single-flight and generation checks (source regression)', () => {
+    const host = fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'), 'utf8');
+    assert.match(host, /timer\.Stop\(\); \/\/ no overlapping native attach calls/);
+    assert.match(host, /ReferenceEquals\(_settleTimer, timer\)/);
+    assert.match(host, /if \(_pointerBusy \|\| IsDisposed/);
+    assert.match(host, /finally \{ _pointerBusy = false; \}/);
+    assert.match(host, /if \(!ReferenceEquals\(_displayDebounce, ticket\)\) return;/);
+});

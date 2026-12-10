@@ -1648,12 +1648,18 @@ namespace MotionDesk.Widgets
             if (_exiting) return;
             _ui.Post(_ =>
             {
-                if (!Active) return;
+                if (!Active || _exiting) return;
                 _displayDebounce?.Dispose();
-                _displayDebounce = new System.Threading.Timer(__ => _ui.Post(___ =>
+                System.Threading.Timer? ticket = null;
+                ticket = new System.Threading.Timer(__ => _ui.Post(___ =>
                 {
-                    if (Active && LayoutKey() != _layoutKey) RebuildWindows();
-                }, null), null, 1200, System.Threading.Timeout.Infinite);
+                    if (!ReferenceEquals(_displayDebounce, ticket)) return;
+                    _displayDebounce = null;
+                    ticket!.Dispose();
+                    if (Active && !_exiting && LayoutKey() != _layoutKey) RebuildWindows();
+                }, null), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+                _displayDebounce = ticket;
+                ticket.Change(1200, System.Threading.Timeout.Infinite);
             }, null);
         }
 
