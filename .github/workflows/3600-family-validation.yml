@@ -1,7 +1,5 @@
-name: OPSIS 3620 full family ecosystem
+name: OPSIS 3645 historical family coexistence (manual, not release acceptance)
 on:
-  push:
-    branches: ['test/3.0.0.3600-ecosystem-r2', 'fix/3600-about-updates-20261209']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,13 +8,10 @@ jobs:
   coexistence:
     runs-on: windows-2025
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        calendar-source: [published, verified-repair-candidate]
-    name: Family coexistence (${{ matrix.calendar-source }})
+    name: Family coexistence (Chronikologio 2.0.0 development)
     env:
-      CALENDAR_SOURCE: ${{ matrix.calendar-source }}
+      CALENDAR_SOURCE: development-2.0.0
+      CHRON_REF: b34296bbf798bec98cddb85540207994719727a3
     defaults:
       run:
         shell: pwsh
@@ -33,15 +28,13 @@ jobs:
           run-id: 46352885800
           name: OPSIS-compatible-1.4.5-REVIEW-tested
           path: addon
-      - uses: actions/download-artifact@v4
-        if: matrix.calendar-source == 'verified-repair-candidate'
+      - uses: actions/checkout@v4
         with:
-          github-token: ${{ github.token }}
           repository: gs-applabs/san-shmera
-          run-id: 48286097318
-          name: Chronikologio-plugin-ABI-verified-candidate
-          path: calendar-repair
-      - name: Build exact 3620 host and verify released Crawler installer
+          ref: ${{ env.CHRON_REF }}
+          path: calendar-source
+          persist-credentials: false
+      - name: Build exact 3645 host and verify released Crawler installer
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
           Push-Location host
@@ -52,7 +45,11 @@ jobs:
           Pop-Location
           dotnet publish host/Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
           if($LASTEXITCODE -ne 0){throw 'Host build failed'}
-          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3620'){throw 'Wrong actual host version'}
+          if((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.1.3645'){throw 'Wrong actual host version'}
+          if((git -C calendar-source rev-parse HEAD).Trim() -ne $env:CHRON_REF){throw 'Wrong calendar source'}
+          dotnet publish calendar-source/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -o calendar-2.0.0 -m:1
+          if($LASTEXITCODE -ne 0){throw 'Chronikologio 2.0.0 build failed'}
+          if((Get-Item calendar-2.0.0/Chronikologio.OpsisPlugin.dll).VersionInfo.ProductVersion -notmatch '^2\.0\.0(?:\.0)?(?:\+.*)?$'){throw 'Wrong calendar product version'}
           $root=Join-Path $env:LOCALAPPDATA 'Programs\Opsis - Desktop Customization'
           if(Test-Path $root){throw 'Unexpected existing host on disposable runner'}
           Copy-Item publish $root -Recurse
@@ -98,10 +95,14 @@ jobs:
           # Consume released plugin ZIPs, not recompiled substitutes. Verify exact release assets before extraction.
           $lock=Get-Content host/suite/ecosystem-lock.json -Raw | ConvertFrom-Json
           $specs=@(
-            @{id='chronikologio';dll='Chronikologio.OpsisPlugin.dll';folder='Chronikologio'},
             @{id='mediasuite';dll='MediaSuite.OpsisPlugin.dll';folder='MediaSuite'},
             @{id='appearance';dll='OpsisAppearancePlugin.dll';folder='LegacyAppearance'}
           )
+          $calendarDest=Join-Path $plugins 'Chronikologio'
+          Copy-Item calendar-2.0.0 $calendarDest -Recurse
+          foreach($shared in @('Opsis.UI.dll','OpsisNewsCrawler.Plugin.Abstractions.dll')){
+            if((Get-FileHash (Join-Path $root $shared)).Hash -ne (Get-FileHash (Join-Path 'calendar-source/libs' $shared)).Hash){throw "Calendar shared bytes mismatch: $shared"}
+          }
           foreach($spec in $specs){
             # Retired Appearance is a negative admission fixture, never an active provider.
             $provider=if($spec.id -eq 'appearance'){$lock.legacyProviders | Where-Object id -eq $spec.id}else{$lock.providers | Where-Object id -eq $spec.id}
@@ -109,16 +110,8 @@ jobs:
             $asset=$provider.assets | Where-Object name -like '*Plugin*.zip' | Select-Object -First 1
             if(!$asset){throw "Missing lock asset: $($spec.id)"}
             $zip=Join-Path $env:RUNNER_TEMP $asset.name
-            if($spec.id -eq 'chronikologio' -and $env:CALENDAR_SOURCE -eq 'verified-repair-candidate'){
-              # Only the exact previously tested ZIP; published release lock remains untouched.
-              $candidate=@(Get-ChildItem calendar-repair -Filter Chronikologio-Plugin.zip -Recurse -File)
-              if($candidate.Count -ne 1){throw 'Expected exactly one repair candidate ZIP'}
-              if((Get-FileHash $candidate[0].FullName).Hash -ne 'DDB48C335E9075275BE9FA4986CACB6F6E091FE298F9D9C9CCCA40FDF9FDD247'){throw 'Calendar repair candidate hash mismatch'}
-              Copy-Item -LiteralPath $candidate[0].FullName -Destination $zip
-            }else{
-              Invoke-WebRequest ("https://github.com/gs-applabs/"+$provider.repo+"/releases/download/"+$provider.tag+"/"+$asset.name) -OutFile $zip
-              if((Get-FileHash $zip).Hash.ToLowerInvariant() -ne $asset.sha256){throw "Wrong plugin ZIP hash: $($spec.id)"}
-            }
+            Invoke-WebRequest ("https://github.com/gs-applabs/"+$provider.repo+"/releases/download/"+$provider.tag+"/"+$asset.name) -OutFile $zip
+            if((Get-FileHash $zip).Hash.ToLowerInvariant() -ne $asset.sha256){throw "Wrong plugin ZIP hash: $($spec.id)"}
             $ex=Join-Path $env:RUNNER_TEMP ('released-'+$spec.id)
             Expand-Archive -LiteralPath $zip -DestinationPath $ex
             $entry=@(Get-ChildItem $ex -Recurse -File -Filter $spec.dll)
@@ -166,10 +159,10 @@ jobs:
           '@ | Set-Content probe/Program.cs
           dotnet run --project probe/Probe.csproj -c Release -- $root
           if($LASTEXITCODE -ne 0){throw 'Actual catalog probe failed'}
-          [pscustomobject]@{host='3.0.0.3620';sha=(git -C host rev-parse HEAD);crawler='0.31.0 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio=$(if($env:CALENDAR_SOURCE -eq 'published'){'1.2.1 actual published ZIP'}else{'exact verified repair candidate 28178d68 / run 48286097318, NOT released'});calendarSource=$env:CALENDAR_SOURCE;publishedFamily=($env:CALENDAR_SOURCE -eq 'published');mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
+          [pscustomobject]@{host='3.0.1.3645';sha=(git -C host rev-parse HEAD);crawler='0.31.0 released installer';addon='1.4.5 REVIEW actual EXE';abi='1.0.0.0';coexistence='pass';chronikologio='2.0.0 source candidate, NOT released';calendarSource=$env:CHRON_REF;publishedFamily=$false;mediaBridge='2.4.2 actual ZIP';appearance='1.7.5 suppressed';standaloneGearWin='not executed';standaloneKombos='not executed';cities=49;christmasAnimated='original compact, not corrected'} | ConvertTo-Json | Set-Content evidence/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: opsis3620-ecosystem-evidence-${{ matrix.calendar-source }}
+          name: opsis3645-historical-family-evidence
           path: evidence/
           retention-days: 90

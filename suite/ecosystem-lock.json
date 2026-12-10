@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "host": "3.0.0.3625",
-  "checked": "2026-12-05",
+  "host": "3.0.1.3645",
+  "checked": "2026-12-10",
   "shared": {
     "contractAssembly": "1.0.0.0",
     "uiAssembly": "0.1.0.0",
@@ -118,13 +118,14 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "714c688430cf9b9e41bf461f4a281b272cca1446",
+      "source": "5326fe784a7ed8531032ffa01e507e13184c1482",
       "productVersion": "0.31.0",
       "pluginTests": 112,
       "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
       "priorGuardCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
       "priorPluginGate": 47555378256,
-      "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
+      "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending.",
+      "candidateValidation": "Windows and installer CI passed for exact source; combined host pending"
     },
     "chronikologio": {
       "source": "b34296bbf798bec98cddb85540207994719727a3",
