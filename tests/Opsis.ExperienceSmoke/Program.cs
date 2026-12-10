@@ -655,6 +655,9 @@ try
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, -1, 900) &&
         !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(1000, 1001, 900),
         "Shared task-window snapshots respect refresh deadline and reject missing/future timestamps");
+    Check(MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(2000, 1, MotionDesk.Widgets.TaskWindowSnapshot.MutationMaxAgeMs) &&
+        !MotionDesk.Widgets.TaskWindowSnapshot.IsFresh(2000, 0, MotionDesk.Widgets.TaskWindowSnapshot.MutationMaxAgeMs),
+        "AutoTile mutation snapshot rejects observations older than two seconds");
     MotionDesk.Widgets.TaskWindowSnapshot.Invalidate();
     Check(!MotionDesk.Widgets.TaskWindowSnapshot.HasRetainedSnapshot,
         "shell generation invalidation retires shared window snapshot");

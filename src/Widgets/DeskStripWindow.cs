@@ -1358,7 +1358,17 @@ namespace MotionDesk.Widgets
     /// <summary>Win32 βοηθητικά του dock (απαρίθμηση "Alt-Tab" παραθύρων, ενεργοποίηση, εικονίδια, DWM thumbnails).</summary>
     internal static class WinApi
     {
-        internal sealed record AppWindow(IntPtr Handle, string Title, string ExePath);
+        internal sealed record AppWindow(IntPtr Handle, string Title, string ExePath)
+        {
+            internal uint ProcessId { get; init; }
+            internal uint ThreadId { get; init; }
+        }
+
+        internal static bool SameWindowOwner(AppWindow window)
+        {
+            uint thread = GetWindowThreadProcessId(window.Handle, out uint pid);
+            return thread != 0 && pid != 0 && thread == window.ThreadId && pid == window.ProcessId && IsWindowVisible(window.Handle);
+        }
 
         private delegate bool EnumProc(IntPtr h, IntPtr l);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc p, IntPtr l);
@@ -1422,7 +1432,8 @@ namespace MotionDesk.Widgets
                     if (IgnoredClasses.Contains(cls.ToString())) return true;
                     title.Clear(); GetWindowText(h, title, 256);
                     if (title.Length == 0) return true;
-                    GetWindowThreadProcessId(h, out uint pid);
+                    uint thread = GetWindowThreadProcessId(h, out uint pid);
+                    if (thread == 0 || pid == 0) return true;
                     if (pid == me && title.ToString() != "Opsis") return true;           // τα δικά μας widgets/overlays όχι
                     if (!processPaths.TryGetValue(pid, out var exe))
                     {
@@ -1430,7 +1441,7 @@ namespace MotionDesk.Widgets
                         if (exe == null) return true;
                         processPaths[pid] = exe;
                     }
-                    list.Add(new AppWindow(h, title.ToString(), exe));
+                    list.Add(new AppWindow(h, title.ToString(), exe) { ProcessId = pid, ThreadId = thread });
                 }
                 catch (Exception) { }
                 return true;
