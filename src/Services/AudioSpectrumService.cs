@@ -148,14 +148,28 @@ namespace MotionDesk.Services
         }
 
         // Read after GetBands(), so the canvas spectrum and oscilloscope use the same captured samples.
+        internal const int VisualizerFrequencyLength = FftLength / 2;
+        internal const int VisualizerWaveformLength = 256;
+
         internal (byte[] Frequency, byte[] Waveform) GetVisualizerFrame()
         {
-            var frequency = new byte[FftLength / 2];
-            var waveform = new byte[256];
+            var frequency = new byte[VisualizerFrequencyLength];
+            var waveform = new byte[VisualizerWaveformLength];
+            CopyVisualizerFrame(frequency, waveform);
+            return (frequency, waveform);
+        }
+
+        // Caller-owned reusable buffers; the existing renderer's single-flight gate
+        // prevents reuse while an asynchronous frame is still being serialized.
+        internal void CopyVisualizerFrame(byte[] frequency, byte[] waveform)
+        {
+            if (frequency.Length != VisualizerFrequencyLength || waveform.Length != VisualizerWaveformLength)
+                throw new ArgumentException("Unexpected visualizer buffer size.");
             if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating)
             {
+                Array.Clear(frequency);
                 Array.Fill(waveform, (byte)128);
-                return (frequency, waveform);
+                return;
             }
             for (int i = 0; i < frequency.Length; i++)
             {
@@ -165,7 +179,6 @@ namespace MotionDesk.Services
             }
             for (int i = 0; i < waveform.Length; i++)
                 waveform[i] = (byte)Math.Clamp(Math.Round(128 * (1 + _samples[i * FftLength / waveform.Length])), 0, 255);
-            return (frequency, waveform);
         }
 
         // Υπολογίζει την καμπύλη κέρδους ανά ζώνη για ένα preset — οι χαμηλές ζώνες (index 0) =

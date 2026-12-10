@@ -15,6 +15,8 @@ internal sealed class DesktopMusicController : IDisposable
     private readonly WallpaperMusicSurface surface = new();
     private const int BandCount = 64;
     private static readonly float[] Silence = new float[BandCount];
+    private readonly byte[] frequency = new byte[AudioSpectrumService.VisualizerFrequencyLength];
+    private readonly byte[] waveform = new byte[AudioSpectrumService.VisualizerWaveformLength];
     private MusicOverlaySettings settings = ReadSettings();
     private AudioSpectrumService? spectrum;
     private MediaSnapshot? snapshot;
@@ -138,7 +140,10 @@ internal sealed class DesktopMusicController : IDisposable
         if (now >= nextDisplayLookup || displaySetting != settings.Display)
         {
             displaySetting = settings.Display;
-            display = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == displaySetting) ?? Screen.PrimaryScreen;
+            // An explicitly selected missing monitor must not expose private
+            // metadata on the primary display. Resume when that display returns.
+            display = displaySetting == null ? Screen.PrimaryScreen :
+                Screen.AllScreens.FirstOrDefault(s => string.Equals(s.DeviceName, displaySetting, StringComparison.OrdinalIgnoreCase));
             monitorId = display == null ? null : MonitorTopologyService.ForDevice(display.DeviceName)?.Id;
             nextDisplayLookup = now + 1000;
         }
@@ -165,9 +170,9 @@ internal sealed class DesktopMusicController : IDisposable
             if (ready)
             {
                 var bands = spectrum?.GetBands() ?? Silence;
-                var analysis = spectrum?.GetVisualizerFrame();
+                spectrum?.CopyVisualizerFrame(frequency, waveform);
                 _ = surface.RenderAsync(display, settings, snapshot, bands, preview && !audible && snapshot == null,
-                    analysis?.Frequency, analysis?.Waveform);
+                    spectrum == null ? null : frequency, spectrum == null ? null : waveform);
             }
         }
         else
@@ -194,6 +199,8 @@ internal sealed class DesktopMusicController : IDisposable
             if (!disposed && SessionPermitted && settings.Enabled && generation == playbackGeneration && !paused && !locked
                 && !timeout.IsCancellationRequested) snapshot = current;
         }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { RotatingLogger.Write("Visualizer media read: " + ex.GetType().Name); }
         finally { activeReadCancellation = null; reading = false; }
     }
 
@@ -237,6 +244,15 @@ internal sealed class DesktopMusicController : IDisposable
         SetTickInterval(ActiveInterval);
         timer.Start();
     }
+    public void StopPreview()
+    {
+        previewUntil = 0;
+        if (settings.Enabled) return;
+        timer.Stop();
+        try { StopPlayback(); }
+        finally { ReleaseMedia(); }
+    }
+
     public void ResetPosition() => SetPosition(settings.Display, MusicOverlaySettings.DefaultX, MusicOverlaySettings.DefaultY);
 
     public void SetSize(int width, int height)
@@ -272,7 +288,9 @@ internal sealed class DesktopMusicController : IDisposable
         if (!double.IsFinite(x) || !double.IsFinite(y)) return;
         x = Math.Clamp(x, 0, 1); y = Math.Clamp(y, 0, 1);
         if (settings.Display == display && settings.X == x && settings.Y == y) return;
+        bool changedDisplay = settings.Display != display;
         settings = settings with { Display = display, X = x, Y = y };
+        if (changedDisplay) { surface.Clear(); nextDisplayLookup = 0; }
         SaveSettings();
     }
 

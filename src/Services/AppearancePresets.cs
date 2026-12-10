@@ -171,7 +171,10 @@ public static class AppearancePresets
         }
         lines.Add("Hot Corners: " + (s.HotCornersEnabled ? "on" : "off") + " → " + (p.HotCornersEnabled ? "on" : "off"));
         lines.Add("Dwell: " + s.HotCornerDwellMilliseconds + "ms → " + p.DwellMs + "ms");
-        lines.Add("Corner mappings: " + p.TopLeft + ", " + p.TopRight + ", " + p.BottomLeft + ", " + p.BottomRight);
+        lines.Add("Corner mappings: " + string.Join(", ", s.HotCornerTopLeft, s.HotCornerTopRight, s.HotCornerBottomLeft, s.HotCornerBottomRight) +
+            " → " + string.Join(", ", p.TopLeft, p.TopRight, p.BottomLeft, p.BottomRight));
+        Show("Corner edge (pixels)", s.HotCornerEdgePixels, p.EdgePixels);
+        lines.Add("Pause on fullscreen: " + s.HotCornersPauseOnFullscreen + " → " + p.PauseOnFullscreen);
         if (p.ExplorerStatusBar is int status) Show("Explorer status bar", ExplorerViewProfiles.ReadOption("ShowStatusBar"), status);
         if (p.ExplorerSyncNotifications is int sync) Show("Explorer sync notifications", ExplorerViewProfiles.ReadOption("ShowSyncProviderNotifications"), sync);
         if (p.ExplorerPreviewHandlers is int handlers) Show("Explorer preview handlers", ExplorerViewProfiles.ReadOption("ShowPreviewHandlers"), handlers);
@@ -261,13 +264,15 @@ public static class AppearancePresets
             s.HotCornerEdgePixels != p.EdgePixels ||
             s.HotCornersPauseOnFullscreen != p.PauseOnFullscreen;
         if (!changed) return;
-        s.HotCornersEnabled = p.HotCornersEnabled;
-        s.HotCornerTopLeft = p.TopLeft; s.HotCornerTopRight = p.TopRight;
-        s.HotCornerBottomLeft = p.BottomLeft; s.HotCornerBottomRight = p.BottomRight;
-        s.HotCornerDwellMilliseconds = p.DwellMs;
-        s.HotCornerEdgePixels = p.EdgePixels;
-        s.HotCornersPauseOnFullscreen = p.PauseOnFullscreen;
-        s.Save();
+        AppSettings.Update(current =>
+        {
+            current.HotCornersEnabled = p.HotCornersEnabled;
+            current.HotCornerTopLeft = p.TopLeft; current.HotCornerTopRight = p.TopRight;
+            current.HotCornerBottomLeft = p.BottomLeft; current.HotCornerBottomRight = p.BottomRight;
+            current.HotCornerDwellMilliseconds = p.DwellMs;
+            current.HotCornerEdgePixels = p.EdgePixels;
+            current.HotCornersPauseOnFullscreen = p.PauseOnFullscreen;
+        });
     }
 
     internal static void Validate(Preset p)

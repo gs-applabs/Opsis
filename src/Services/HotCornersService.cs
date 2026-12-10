@@ -12,6 +12,8 @@ namespace MotionDesk.Services
         private readonly System.Windows.Forms.Timer _timer = new() { Interval = 100 };
         private readonly Action _openOpsis;
         private string _candidate = "";
+        private string _candidateDisplay = "";
+        private string? _candidateAction;
         private long _enteredAt;
         private bool _fired;
         public HotCornersService(Action openOpsis)
@@ -48,14 +50,6 @@ namespace MotionDesk.Services
             var right = b.Right - 1 - p.X < edge;
             var corner = top && left ? "TopLeft" : top && right ? "TopRight"
                 : bottom && left ? "BottomLeft" : bottom && right ? "BottomRight" : "";
-            if (corner != _candidate)
-            {
-                _candidate = corner;
-                _enteredAt = Environment.TickCount64;
-                _fired = false;
-            }
-            if (corner == "" || _fired || Environment.TickCount64 - _enteredAt < dwell) return;
-            _fired = true;
             var action = corner switch
             {
                 "TopLeft" => settings.HotCornerTopLeft,
@@ -63,11 +57,23 @@ namespace MotionDesk.Services
                 "BottomLeft" => settings.HotCornerBottomLeft,
                 _ => settings.HotCornerBottomRight
             };
+            if (corner == "" || action is not ("OpenOpsis" or "ShowDesktop" or "TaskView")) { Reset(); return; }
+            if (corner != _candidate || screen.DeviceName != _candidateDisplay || action != _candidateAction)
+            {
+                _candidate = corner;
+                _candidateDisplay = screen.DeviceName;
+                _candidateAction = action;
+                _enteredAt = Environment.TickCount64;
+                _fired = false;
+            }
+            if (_fired || Environment.TickCount64 - _enteredAt < dwell) return;
+            if (!Admission) { Stop(); return; }
+            _fired = true;
             switch (action)
             {
                 case "OpenOpsis": _openOpsis(); break;
                 case "ShowDesktop": SendWindowsShortcut(0x44); break; // Win+D
-                case "TaskView": SendWindowsShortcut(0x09); break; // Win+Tab
+                case "TaskView": VirtualWorkspaces.OpenTaskView(); break;
             }
         }
 
@@ -94,7 +100,7 @@ namespace MotionDesk.Services
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetWindowRect(IntPtr handle, out WindowRectangle rect);
 
-        private void Reset() { _candidate = ""; _fired = false; }
+        private void Reset() { _candidate = _candidateDisplay = ""; _candidateAction = null; _fired = false; }
         private static void SendWindowsShortcut(byte key)
         {
             // Key-up in finally prevents a stuck Windows key if the send fails.

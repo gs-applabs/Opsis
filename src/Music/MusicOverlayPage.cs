@@ -191,6 +191,9 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         preview = Button(L("Προεπισκόπηση στο wallpaper", "Preview on wallpaper"), emphasized: true);
         reset = Button(L("Προεπιλεγμένη θέση", "Default position"));
         actions.Controls.Add(preview);
+        var stopPreview = Button(L("Διακοπή προεπισκόπησης", "Stop preview"));
+        stopPreview.Click += (_, _) => getController()?.StopPreview();
+        actions.Controls.Add(stopPreview);
         actions.Controls.Add(reset);
         Add(actions);
         Add(new Label

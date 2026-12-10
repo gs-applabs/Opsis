@@ -200,9 +200,9 @@ public static class OpsisAutomationStudio
             case "ThemeMode": ApplyThemeAction(r.Target); return;
             case "HotCorners":
                 {
-                    var settings = AppSettings.Load();
-                    settings.HotCornersEnabled = r.Target == "On";
-                    settings.Save();
+                    bool enabled = r.Target == "On";
+                    if (AppSettings.Peek().HotCornersEnabled != enabled)
+                        AppSettings.Update(settings => settings.HotCornersEnabled = enabled);
                     return;
                 }
             default: throw new InvalidOperationException("Unknown automation action.");
