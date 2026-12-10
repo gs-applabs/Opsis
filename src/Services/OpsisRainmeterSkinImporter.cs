@@ -80,6 +80,85 @@ public static class OpsisRainmeterSkinImporter
         return n;
     }
 
+    // DEV-D03: bounded literal arithmetic in visual geometry only.
+    // No dynamic Calc measure, functions, identifiers, scripts or runtime polling.
+    private static int VisualNumber(string value, int fallback, int min, int max)
+    {
+        value = value.Trim();
+        if (!value.StartsWith('(')) return Number(value, fallback, min, max);
+        if (value.Length > 64 || !value.EndsWith(')'))
+            throw new InvalidDataException("Unsupported Rainmeter visual expression.");
+        int pos = 0;
+        InvalidDataException Invalid() => new("Unsupported or out-of-range Rainmeter visual expression.");
+        void Space() { while (pos < value.Length && value[pos] == ' ') pos++; }
+        bool Take(char c)
+        {
+            Space();
+            if (pos >= value.Length || value[pos] != c) return false;
+            pos++; return true;
+        }
+        decimal Bound(decimal n) => Math.Abs(n) <= 1000000m ? n : throw Invalid();
+        decimal Factor(int depth)
+        {
+            if (depth > 8) throw Invalid();
+            bool negative = Take('-');
+            if (!negative) _ = Take('+');
+            decimal n;
+            if (Take('('))
+            {
+                n = Expression(depth + 1);
+                if (!Take(')')) throw Invalid();
+            }
+            else
+            {
+                Space();
+                int start = pos;
+                while (pos < value.Length && char.IsAsciiDigit(value[pos])) pos++;
+                if (pos == start || pos - start > 7 ||
+                    !decimal.TryParse(value.AsSpan(start, pos - start), NumberStyles.None, CultureInfo.InvariantCulture, out n))
+                    throw Invalid();
+            }
+            return Bound(negative ? -n : n);
+        }
+        decimal Product(int depth)
+        {
+            decimal n = Factor(depth);
+            while (true)
+            {
+                if (Take('*')) n = Bound(n * Factor(depth));
+                else if (Take('/'))
+                {
+                    decimal divisor = Factor(depth);
+                    if (divisor == 0) throw Invalid();
+                    n = Bound(n / divisor);
+                }
+                else return n;
+            }
+        }
+        decimal Expression(int depth)
+        {
+            decimal n = Product(depth);
+            while (true)
+            {
+                if (Take('+')) n = Bound(n + Product(depth));
+                else if (Take('-')) n = Bound(n - Product(depth));
+                else return n;
+            }
+        }
+        try
+        {
+            // Require one outer parenthesized expression.
+            if (!Take('(')) throw Invalid();
+            decimal result = Expression(1);
+            if (!Take(')')) throw Invalid();
+            Space();
+            if (pos != value.Length || result != decimal.Truncate(result) || result < min || result > max)
+                throw Invalid();
+            return (int)result;
+        }
+        catch (OverflowException) { throw Invalid(); }
+    }
+
     private static string Color(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "#00D2FF";
@@ -105,7 +184,7 @@ public static class OpsisRainmeterSkinImporter
     }
 
     // Only literal user-defined variables in whitelisted visual meter fields.
-    // No nesting, system variables, includes, measures, expressions or actions.
+    // No nesting, system variables, includes, measures or actions; visual arithmetic checked separately.
     private static readonly HashSet<string> LiteralFields = new(StringComparer.OrdinalIgnoreCase)
     { "Text", "FontColor", "FontSize", "FontFace", "StringStyle", "StringAlign", "W", "H" };
     private static readonly Regex VariableToken = new(@"#[A-Za-z][A-Za-z0-9_]{0,39}#", RegexOptions.CultureInvariant);
@@ -234,8 +313,8 @@ public static class OpsisRainmeterSkinImporter
                 var subset = sections.Where(x => HeaderSections.Contains(x.Key))
                     .ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
                 var options = new Dictionary<string, string>(meter.Value, StringComparer.OrdinalIgnoreCase);
-                int x = options.Remove("X", out var xText) ? Number(xText, 0, 0, 1200) : 0;
-                int y = options.Remove("Y", out var yText) ? Number(yText, 0, 0, 700) : 0;
+                int x = options.Remove("X", out var xText) ? VisualNumber(xText, 0, 0, 1200) : 0;
+                int y = options.Remove("Y", out var yText) ? VisualNumber(yText, 0, 0, 700) : 0;
                 subset.Add(meter.Key, options);
                 var part = PreviewShapes(subset, new KeyValuePair<string, Dictionary<string, string>>(meter.Key, options), importedName);
                 foreach (var shape in part.Shapes!)
@@ -246,9 +325,9 @@ public static class OpsisRainmeterSkinImporter
                     shapes.Add(moved);
                 }
                 canvasWidth = Math.Max(canvasWidth, x + (options.ContainsKey("W") ?
-                    Number(options["W"], 190, 1, 1200) : part.Shapes!.Max(s => s.X + s.Width)));
+                    VisualNumber(options["W"], 190, 1, 1200) : part.Shapes!.Max(s => s.X + s.Width)));
                 canvasHeight = Math.Max(canvasHeight, y + (options.ContainsKey("H") ?
-                    Number(options["H"], 80, 1, 700) : part.Shapes!.Max(s => s.Y + s.Height)));
+                    VisualNumber(options["H"], 80, 1, 700) : part.Shapes!.Max(s => s.Y + s.Height)));
             }
             if (sections.Keys.Any(k => !HeaderSections.Contains(k) && !meters.Any(m => m.Key.Equals(k, StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidDataException("Unrecognized active skin section.");
@@ -321,8 +400,8 @@ public static class OpsisRainmeterSkinImporter
         if (count > OpsisWidgetDesigner.WidgetImageSourceLimit) throw new InvalidDataException("Skin image exceeds source quota.");
         string data = OpsisWidgetDesigner.EncodeWidgetWebp(bytes.AsSpan(0,count).ToArray(),Path.GetExtension(file));
         using var bitmap = OpsisWidgetDesigner.DecodeWidgetWebp(data);
-        int width = opts.TryGetValue("W",out var w) ? Number(w,bitmap.Width,1,1200) : bitmap.Width;
-        int height = opts.TryGetValue("H",out var h) ? Number(h,bitmap.Height,1,700) : bitmap.Height;
+        int width = opts.TryGetValue("W",out var w) ? VisualNumber(w,bitmap.Width,1,1200) : bitmap.Width;
+        int height = opts.TryGetValue("H",out var h) ? VisualNumber(h,bitmap.Height,1,700) : bitmap.Height;
         return new Preview(name,"Text","","#00D2FF",30,Math.Max(190,width),Math.Max(80,height),WebpBase64:data);
     }
 
@@ -355,7 +434,7 @@ public static class OpsisRainmeterSkinImporter
             if (first.Length != 2) throw new InvalidDataException("Missing shape coordinates.");
             var coords = first[1].Split(',');
             if (coords.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("Empty shape coordinate.");
-            var n = coords.Select(c => Number(c, -1, 0, 1200)).ToArray();
+            var n = coords.Select(c => VisualNumber(c, -1, 0, 1200)).ToArray();
             string kind; int x, y, w, h;
             if (first[0].Equals("Rectangle", StringComparison.OrdinalIgnoreCase) && n.Length == 4)
             { kind = "Rectangle"; x = n[0]; y = n[1]; w = n[2]; h = n[3]; }
@@ -371,15 +450,15 @@ public static class OpsisRainmeterSkinImporter
                 string modifier;
                 if (part.StartsWith("Fill Color ", StringComparison.OrdinalIgnoreCase)) { modifier = "Fill"; fill = ShapeColor(part[11..]); }
                 else if (part.StartsWith("Stroke Color ", StringComparison.OrdinalIgnoreCase)) { modifier = "Stroke"; stroke = ShapeColor(part[13..]); }
-                else if (part.StartsWith("StrokeWidth ", StringComparison.OrdinalIgnoreCase)) { modifier = "Width"; strokeWidth = Number(part[12..], -1, 0, 20); }
+                else if (part.StartsWith("StrokeWidth ", StringComparison.OrdinalIgnoreCase)) { modifier = "Width"; strokeWidth = VisualNumber(part[12..], -1, 0, 20); }
                 else throw new InvalidDataException("Unsupported shape modifier.");
                 if (!seen.Add(modifier)) throw new InvalidDataException("Duplicate shape modifier.");
             }
             shapes.Add(new(kind, x, y, w, h, fill, stroke, strokeWidth));
         }
         if (shapes.Count == 0) throw new InvalidDataException("Missing Shape definition.");
-        int width = opts.TryGetValue("W", out var wValue) ? Number(wValue, 190, 1, 1200) : shapes.Max(s => s.X + s.Width);
-        int height = opts.TryGetValue("H", out var hValue) ? Number(hValue, 80, 1, 700) : shapes.Max(s => s.Y + s.Height);
+        int width = opts.TryGetValue("W", out var wValue) ? VisualNumber(wValue, 190, 1, 1200) : shapes.Max(s => s.X + s.Width);
+        int height = opts.TryGetValue("H", out var hValue) ? VisualNumber(hValue, 80, 1, 700) : shapes.Max(s => s.Y + s.Height);
         if (shapes.Any(s => s.X + s.Width > width || s.Y + s.Height > height))
             throw new InvalidDataException("Shape clipping is unsupported.");
         return new Preview(name, "Text", "", "#00D2FF", 30, Math.Max(190, width), Math.Max(80, height), Shapes: shapes.ToArray());
@@ -391,7 +470,7 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Keys.Any(s => s.Contains("Script", StringComparison.OrdinalIgnoreCase) ||
             s.Contains("Plugin", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Executable/plugin skin components are unsupported.");
-        // Do not attempt to execute Rainmeter expressions/variables/bangs.
+        // Dynamic expressions, variables and bangs remain unsupported.
         if (text.Contains("[#", StringComparison.Ordinal) ||
             text.Contains("[!", StringComparison.Ordinal) ||
             text.Contains("!Execute", StringComparison.OrdinalIgnoreCase))
@@ -479,9 +558,9 @@ public static class OpsisRainmeterSkinImporter
         if (display.Length > 250) throw new InvalidDataException("String meter text exceeds widget layout quota.");
         if (binding == "Text" && string.IsNullOrWhiteSpace(display))
             throw new InvalidDataException("Static String skin has no content.");
-        var font = Number(Read("FontSize"), 30, 12, 80);
-        var w = Number(Read("W"), 330, 190, 1200);
-        var h = Number(Read("H"), 135, 80, 700);
+        var font = VisualNumber(Read("FontSize"), 30, 12, 80);
+        var w = VisualNumber(Read("W"), 330, 190, 1200);
+        var h = VisualNumber(Read("H"), 135, 80, 700);
         var accent = Color(histogram ? Read("PrimaryColor", "0,128,0") : bar ? Read("BarColor", "0,128,0") : Read("FontColor"));
         string? histogramStart = histogram ? Read("GraphStart", "Right").ToLowerInvariant() switch { "left" => "Left", "right" => "Right", _ => throw new InvalidDataException("Unsupported GraphStart.") } : null;
         if (histogram && (!Read("GraphOrientation", "Vertical").Equals("Vertical", StringComparison.OrdinalIgnoreCase) || Read("AutoScale", "0") != "0"))

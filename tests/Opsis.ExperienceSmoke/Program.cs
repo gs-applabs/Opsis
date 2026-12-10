@@ -3840,6 +3840,17 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nM=Time\n[Measure]\nMeasure=#M#\n[Meter]\nMeter=String\nMeasureName=Measure", "Active"); }
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
+    var arithmeticRain = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nBase=150\n[Meter]\nMeter=String\nText=Dimensions\nFontSize=(12+4*3)\nW=(#Base#*2+30)\nH=((200+40)/2)", "Literal Arithmetic");
+    Check(arithmeticRain.Width == 330 && arithmeticRain.Height == 120 && arithmeticRain.FontSize == 24,
+        "DEV-D03 literal Rainmeter arithmetic preserves precedence and reviewed variable dimensions");
+    foreach (string unsafeExpression in new[]{"(300/0)", "(300+Process)", "(300/7)", "(1000000*1000000)", "(300)+1", "((((((((((300))))))))))"})
+    {
+        bool refusedFormula = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=String\nText=Sample\nW=" + unsafeExpression, "Refused Arithmetic"); }
+        catch (InvalidDataException) { refusedFormula = true; }
+        Check(refusedFormula, "DEV-D03 unsupported literal arithmetic refused: " + unsafeExpression);
+    }
     var rainPreview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter, "Converted Clock");
     var imageSkinRoot = Path.Combine(folder,"rain-image-fixture");
     Directory.CreateDirectory(imageSkinRoot);
