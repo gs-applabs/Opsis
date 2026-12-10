@@ -94,15 +94,29 @@ namespace MotionDesk.Services
             return false;
         }
 
-        public static bool IsWingetAvailable()
+        // Shared short-lived executable probe: no redirected pipes to fill while
+        // waiting, and a timed-out child is terminated instead of being abandoned.
+        internal static bool ProbeExecutable(string executable, string argument, int timeoutMilliseconds, params int[] acceptedExitCodes)
         {
             try
             {
-                var psi = new ProcessStartInfo("winget", "--version") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-                using var p = Process.Start(psi);
-                return p != null && p.WaitForExit(3000) && p.ExitCode == 0;
+                var psi = new ProcessStartInfo(executable, argument)
+                    { UseShellExecute = false, CreateNoWindow = true };
+                using var process = Process.Start(psi);
+                if (process == null) return false;
+                if (!process.WaitForExit(timeoutMilliseconds))
+                {
+                    try { process.Kill(entireProcessTree: true); process.WaitForExit(1000); } catch { }
+                    return false;
+                }
+                return acceptedExitCodes.Contains(process.ExitCode);
             }
             catch { return false; }
+        }
+
+        public static bool IsWingetAvailable()
+        {
+            return ProbeExecutable("winget", "--version", 3000, 0);
         }
 
         // Τρέχει ένα "winget install" σιωπηλά για το δοσμένο package id. Επιστρέφει true μόνο αν
