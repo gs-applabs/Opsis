@@ -2904,9 +2904,9 @@ try
             """{"Schema":1,"schema":1,"Enabled":{}}"""})
         {
             File.WriteAllText(modulePath,bad);
-            bool duplicateDenied=false;
-            try{_=OpsisModCore.Read();}catch(InvalidDataException){duplicateDenied=true;}
-            Check(duplicateDenied && File.ReadAllText(modulePath)==bad,"3750 ambiguous module JSON rejected without rewrite");
+            bool moduleDuplicateDenied=false;
+            try{_=OpsisModCore.Read();}catch(InvalidDataException){moduleDuplicateDenied=true;}
+            Check(moduleDuplicateDenied && File.ReadAllText(modulePath)==bad,"3750 ambiguous module JSON rejected without rewrite");
         }
         File.WriteAllBytes(modulePath,moduleOriginal);
         OpsisModCore.SetModule("windows.hot-corners",true,22631,false);
