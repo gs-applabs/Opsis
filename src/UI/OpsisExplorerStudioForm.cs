@@ -111,7 +111,8 @@ public sealed class OpsisExplorerStudioForm : Form
             var importNamed = new Button { Text = "Import JSON / Εισαγωγή", AutoSize = true };
             var exportNamed = new Button { Text = "Export JSON / Εξαγωγή", AutoSize = true };
             var duplicateNamed = new Button { Text = "Duplicate / Αντιγραφή", AutoSize = true };
-            namedBar.Controls.AddRange([saveNamed, loadNamed, renameNamed, duplicateNamed, deleteNamed, importNamed, exportNamed]);
+            var mergeNamed = new Button { Text = "Append saved / Προσθήκη συνεδρίας", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, mergeNamed, renameNamed, duplicateNamed, deleteNamed, importNamed, exportNamed]);
             namedBar.Height = 108;
             var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
             var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
@@ -166,6 +167,21 @@ public sealed class OpsisExplorerStudioForm : Form
                 RefreshNamed(name);
             });
             loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
+            mergeNamed.Click += (_, _) => TryAction(() =>
+            {
+                var old = folders.Items.Cast<string>().ToArray();
+                var checkedBefore = SelectedFolders().ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var existing = old.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var merged = ExplorerSessionStore.MergeFolderPreview(old, ExplorerSessionStore.ReadNamed(named.Text.Trim()));
+                folders.BeginUpdate();
+                try
+                {
+                    folders.Items.Clear();
+                    foreach (var path in merged) folders.Items.Add(path, !existing.Contains(path) || checkedBefore.Contains(path));
+                }
+                finally { folders.EndUpdate(); }
+                // Review and explicitly save or restore using the existing buttons.
+            });
             importNamed.Click += (_, _) => TryAction(() =>
             {
                 using var picker = new OpenFileDialog { Filter = "Explorer session (*.json)|*.json", CheckFileExists = true };

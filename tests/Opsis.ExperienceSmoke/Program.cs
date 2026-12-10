@@ -3518,6 +3518,13 @@ try
     bool copyCollision = false;
     try { ExplorerSessionStore.DuplicateNamed("Work", "work copy"); } catch (InvalidOperationException) { copyCollision = true; }
     Check(copyCollision, "Explorer duplicate refuses case-insensitive collision");
+    var mergedPreview = ExplorerSessionStore.MergeFolderPreview(new[]{localFolder}, new[]{localFolder.ToUpperInvariant(), System.IO.Path.Combine(localFolder,"new-folder")});
+    Check(mergedPreview.SequenceEqual(new[]{localFolder,System.IO.Path.Combine(localFolder,"new-folder")}), "Explorer merge preview preserves order and deduplicates");
+    Check(ExplorerSessionStore.ReadNamed("Work").SequenceEqual(new[]{localFolder}), "Explorer merge preview does not modify saved session");
+    bool mergeLimit = false;
+    try { ExplorerSessionStore.MergeFolderPreview(Array.Empty<string>(), Enumerable.Range(0,65).Select(i=>System.IO.Path.Combine(localFolder,"folder"+i))); }
+    catch(InvalidOperationException) { mergeLimit = true; }
+    Check(mergeLimit, "Explorer merge preview refuses over-quota result");
     ExplorerSessionStore.DeleteNamed("Work Copy");
     ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder},replace:true);
     Check(ExplorerSessionStore.DeleteNamed("work") && ExplorerSessionStore.ListNamed().Length==0,
@@ -3866,6 +3873,8 @@ try
     var constantCalc = OpsisRainmeterSkinImporter.PreviewIni(
         "[Calc]\nMeasure=Calc\nFormula=2+3*(4+1)\n[Meter]\nMeter=String\nMeasureName=Calc\nText=%1", "Constant Calc");
     Check(constantCalc.Binding == "Text" && constantCalc.Text == "17", "DEV-D02 constant Calc converts once into native static text");
+    var variableCalc = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nBase=7\n[Calc]\nMeasure=Calc\nFormula=#Base#*3\n[Meter]\nMeter=String\nMeasureName=Calc\nText=%1", "Literal Calc");
+    Check(variableCalc.Binding == "Text" && variableCalc.Text == "21", "DEV-D02 literal variable Calc uses existing bounded arithmetic");
     foreach (string formula in new[]{"CPU+1", "1/0", "random()", "2/3"})
     {
         bool badCalc = false;

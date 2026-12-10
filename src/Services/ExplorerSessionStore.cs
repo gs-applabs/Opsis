@@ -177,6 +177,23 @@ public static class ExplorerSessionStore
         stream.Flush(true);
     }
 
+    // Preview only: preserve current order and append distinct folders from
+    // the selected saved session. No persistence or Explorer action here.
+    public static string[] MergeFolderPreview(IEnumerable<string> current, IEnumerable<string> incoming)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var paths in new[] { current, incoming })
+            foreach (var path in paths)
+            {
+                if (!IsLocalFolderSyntax(path)) throw new InvalidDataException("Invalid local session folder.");
+                if (!seen.Add(path)) continue;
+                if (result.Count >= MaximumFolders) throw new InvalidOperationException("Maximum 64 folders.");
+                result.Add(path);
+            }
+        return result.ToArray();
+    }
+
     public static void DuplicateNamed(string source, string destination)
     {
         if (!ValidSessionName(source) || !ValidSessionName(destination))

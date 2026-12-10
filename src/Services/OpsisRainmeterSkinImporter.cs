@@ -224,7 +224,9 @@ public static class OpsisRainmeterSkinImporter
                     bool shapeField = kind != null && kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) &&
                         (key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase) ||
                          Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
-                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField)
+                    bool constantCalcField = options.TryGetValue("Measure", out var measureKind) &&
+                        measureKind.Equals("Calc", StringComparison.OrdinalIgnoreCase) && key.Equals("Formula", StringComparison.OrdinalIgnoreCase);
+                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField && !constantCalcField)
                         throw new InvalidDataException("Variables are only supported in whitelisted visual meter fields.");
                     value = VariableToken.Replace(raw, match =>
                     {
