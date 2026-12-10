@@ -223,6 +223,7 @@ public static class OpsisRainmeterSkinImporter
                          key.Equals("AutoScale", StringComparison.OrdinalIgnoreCase) || key.Equals("Flip", StringComparison.OrdinalIgnoreCase));
                     bool shapeField = kind != null && kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) &&
                         (key.Equals("W", StringComparison.OrdinalIgnoreCase) || key.Equals("H", StringComparison.OrdinalIgnoreCase) ||
+                         key.Equals("X", StringComparison.OrdinalIgnoreCase) || key.Equals("Y", StringComparison.OrdinalIgnoreCase) ||
                          Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
                     bool constantCalcField = options.TryGetValue("Measure", out var measureKind) &&
                         measureKind.Equals("Calc", StringComparison.OrdinalIgnoreCase) && key.Equals("Formula", StringComparison.OrdinalIgnoreCase);

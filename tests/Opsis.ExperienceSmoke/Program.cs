@@ -3992,6 +3992,10 @@ try
         "[A]\nMeter=Shape\nShape=Rectangle 5,5,20,20\n[B]\nMeter=Shape\nX=100\nY=50\nShape=Rectangle 2,3,20,20", "Ordered Shapes"));
     Check(offsetShape.Shapes is { Length: 2 } && offsetShape.Shapes[0].X == 5 &&
         offsetShape.Shapes[1].X == 102 && offsetShape.Shapes[1].Y == 53, "Multi-shape Rainmeter conversion preserves offsets and paint order");
+    var variableOffset = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nLeft=100\nTop=50\n[A]\nMeter=Shape\nShape=Rectangle 5,5,20,20\n[B]\nMeter=Shape\nX=#Left#\nY=(#Top#+5)\nShape=Rectangle 2,3,20,20", "Variable Shape Offsets"));
+    Check(variableOffset.Shapes is { Length: 2 } && variableOffset.Shapes[1].X == 102 && variableOffset.Shapes[1].Y == 58,
+        "DEV-D04 literal shape offsets preserve native geometry");
     bool combinedShapeClipped = false;
     try { OpsisRainmeterSkinImporter.PreviewIni("[A]\nMeter=Shape\nX=1190\nShape=Rectangle 0,0,20,20", "Clipped Combined"); }
     catch (InvalidDataException) { combinedShapeClipped = true; }
