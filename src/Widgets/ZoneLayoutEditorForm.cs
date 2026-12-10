@@ -37,6 +37,8 @@ namespace MotionDesk.Widgets
             _selectedScreen = initialScreen ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
             _selectedTemplate = ZoneLayoutStore.GetLayout(_selectedScreen.DeviceName).Template;
             LoadStepperValuesFromLayout();
+            // The stored geometry is authoritative until the user deliberately edits it.
+            _importedLayout = ZoneLayoutStore.GetLayout(_selectedScreen.DeviceName);
 
             Text = LocalizationManager.T("DeskZones.EditorTitle");
             StartPosition = FormStartPosition.CenterParent;
@@ -65,7 +67,7 @@ namespace MotionDesk.Widgets
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(root);
 
             // ---- Screen selector (αν υπάρχουν >1 οθόνες) ----
@@ -83,6 +85,8 @@ namespace MotionDesk.Widgets
                         LoadStepperValuesFromLayout();
                         if (_colsStepper != null) _colsStepper.Value = _cols;
                         if (_rowsStepper != null) _rowsStepper.Value = _rows;
+                        // ValueChanged may clear the preview during programmatic initialization.
+                        _importedLayout = ZoneLayoutStore.GetLayout(screen.DeviceName);
                         foreach (Control c in screenRow.Controls) if (c is ScreenTile t) t.SetSelected(t == tile);
                         RefreshBigPreview();
                         RefreshCardSelection();
@@ -149,7 +153,7 @@ namespace MotionDesk.Widgets
             root.SetRowSpan(_cardGrid, 2);
 
             // ---- Κουμπιά ----
-            var buttonRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+            var buttonRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, FlowDirection = FlowDirection.RightToLeft };
             var applyBtn = new PillButton { Text = LocalizationManager.T("DeskZones.EditorApply"), Width = 140, Height = 34, BackColor = UiTheme.AccentCyan, ForeColor = Color.Black };
             applyBtn.Click += (_, _) =>
             {
@@ -211,6 +215,40 @@ namespace MotionDesk.Widgets
             };
             buttonRow.Controls.Add(exportBtn);
             buttonRow.Controls.Add(importBtn);
+            var copyMonitor = new PillButton
+            {
+                Text = MainWindow.StudioText("Copy monitor layout…", "Αντιγραφή διάταξης οθόνης…"),
+                Width = 178, Height = 34, BackColor = UiTheme.SurfaceHover, ForeColor = UiTheme.TextPrimary,
+                Enabled = Screen.AllScreens.Length > 1
+            };
+            copyMonitor.Click += (_, _) =>
+            {
+                var sources = Screen.AllScreens.Where(screen => screen.DeviceName != _selectedScreen.DeviceName).ToArray();
+                if (sources.Length == 0) return;
+                using var picker = new Form { Text = copyMonitor.Text, StartPosition = FormStartPosition.CenterParent,
+                    ClientSize = new Size(420, 200), BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary };
+                var list = new ListBox { Dock = DockStyle.Fill };
+                foreach (var source in sources)
+                    list.Items.Add(source.DeviceName + " · " + source.Bounds.Width + "×" + source.Bounds.Height);
+                var use = new Button { Dock = DockStyle.Bottom, Text = MainWindow.StudioText("Preview only", "Μόνο προεπισκόπηση"),
+                    DialogResult = DialogResult.OK, Height = 36 };
+                picker.Controls.Add(list); picker.Controls.Add(use); picker.AcceptButton = use;
+                list.SelectedIndex = 0;
+                if (picker.ShowDialog(this) != DialogResult.OK || list.SelectedIndex < 0) return;
+                try
+                {
+                    var source = ZoneLayoutStore.GetLayout(sources[list.SelectedIndex].DeviceName);
+                    // Round-trip through the same validated portable geometry contract.
+                    if (!ZoneLayoutStore.TryImportLayoutJson(ZoneLayoutStore.ExportLayoutJson(source), out var copied, out var error))
+                        throw new InvalidDataException(error);
+                    _selectedTemplate = copied.Template;
+                    _importedLayout = copied;
+                    RefreshCardSelection(); RefreshBigPreview(); RefreshStepperVisibility();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+                { MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            };
+            buttonRow.Controls.Add(copyMonitor);
             var borderButton = new PillButton { Text = MainWindow.StudioText("Move shared border…", "Μετακίνηση κοινού ορίου…"),
                 Width = 172, Height = 34, BackColor = UiTheme.SurfaceHover, ForeColor = UiTheme.TextPrimary };
             borderButton.Click += (_, _) =>
