@@ -337,17 +337,24 @@ namespace MotionDesk.Widgets
                 MessageBox.Show(owner, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            string? safetyReason = state is "safety-hold" or "held" ? host.CrawlerSafetyHoldReason() : null;
             string reason = state switch
             {
                 "global-disabled" => greek ? "Η γενική φόρτωση plugins είναι απενεργοποιημένη. Ενεργοποιήστε την στις Ρυθμίσεις και επανεκκινήστε." : "Global plugins are disabled. Enable them in Settings and restart.",
                 "restart-required" => greek ? "Απαιτείται πλήρης επανεκκίνηση του OPSIS. Το πακέτο δεν μπορεί να ξαναφορτωθεί με ασφάλεια στην τρέχουσα διεργασία." : "A full OPSIS restart is required; the package cannot be safely reloaded in this process.",
-                "safety-hold" or "held" => greek ? "Υπάρχει ενεργή αναστολή ασφαλείας ή συμβατότητας Windows." : "A safety or Windows compatibility hold is active.",
+                "safety-hold" or "held" => safetyReason switch
+                {
+                    "safe-mode" => greek ? "Το OPSIS είναι σε ασφαλή λειτουργία. Αφού σταθεροποιηθεί, κλείστε το κανονικά και ανοίξτε το ξανά χωρίς πατημένο Shift." : "OPSIS is in Safe Mode. After a stable session, exit normally and start again without holding Shift.",
+                    "windows-review" => greek ? "Απαιτείται έλεγχος συμβατότητας Windows. Ανοίξτε Εξατομίκευση → Ανάκτηση & ασφάλεια και ελέγξτε τις αλλαγές πριν την έγκριση." : "Windows compatibility review required. Open Personalization → Recovery & safety and review changes before approval.",
+                    "compatibility-restart" => greek ? "Απαιτείται επανεκκίνηση του OPSIS μετά την έγκριση συμβατότητας." : "Restart OPSIS after compatibility approval.",
+                    _ => greek ? "Υπάρχει ενεργή αναστολή ασφαλείας ή συμβατότητας Windows." : "A safety or Windows compatibility hold is active."
+                },
                 "approval" => greek ? "Το πακέτο περιμένει έγκριση." : "The package is waiting for approval.",
                 "quarantined" => greek ? "Το plugin έχει απομονωθεί λόγω αποτυχιών." : "The plugin is quarantined after failures.",
                 _ => greek ? "Το plugin δεν φορτώθηκε. Δείτε το plugins.log για την ακριβή αιτία." : "The plugin did not load. Inspect plugins.log for the exact reason."
             };
-            MessageBox.Show(owner, reason + Environment.NewLine + "Status: " + state, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            TrayApplicationContext.OpenPage?.Invoke("About");
+            MessageBox.Show(owner, reason + Environment.NewLine + "Status: " + (safetyReason ?? state), "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            TrayApplicationContext.OpenPage?.Invoke(safetyReason is "windows-review" or "compatibility-restart" ? "RecoverySafety" : "About");
         }
 
         private static async Task InstallFamilyAppAsync(FamilyApp app, Control card, Opsis.UI.FlatButton button, Label state, bool greek)

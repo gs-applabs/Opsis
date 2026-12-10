@@ -6,3 +6,5 @@
 - Tray opening uses captured plugin menu descriptors, avoids repeated synchronous menu enumeration and sleep-based retries, and checks current dispatch permissions on click.
 - No changes to SDK2, the approved intro, or the 3.6 development branch.
 - Publication blocked until exact candidate evidence and release gates are complete. Windows physical tray responsiveness is not yet certified.
+
+- Native tray menu uses live Opsis.UI theme tokens and high-contrast fallback; safety-hold messages distinguish Safe Mode, Windows review and required restart, with direct recovery navigation. Safety admission rules remain intact.

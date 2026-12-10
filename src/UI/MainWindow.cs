@@ -766,6 +766,12 @@ namespace MotionDesk.UI
 
         public void NavigateTo(string pageKey)
         {
+            if (pageKey == "RecoverySafety")
+            {
+                _personalizationSection = "recovery";
+                _lastPageKey = null;
+                pageKey = "Personalization";
+            }
             if (pageKey == "Profiles") pageKey = "Automation";
             if (pageKey.StartsWith("plugin:", StringComparison.Ordinal) && !_navButtons.ContainsKey(pageKey) &&
                 Services.PluginHost.Instance.GetNavigationItems().Any(item => "plugin:" + item.Key == pageKey))

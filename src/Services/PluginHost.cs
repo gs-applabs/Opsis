@@ -346,6 +346,15 @@ namespace MotionDesk.Services
             Changed?.Invoke();
         }
 
+        internal string? CrawlerSafetyHoldReason()
+        {
+            if (SafeModeService.IsSafeMode) return "safe-mode";
+            if (WindowsUpdateGuard.RestartRequired) return "compatibility-restart";
+            if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return "windows-review";
+            if (_compatibilitySuspended) return "compatibility-restart";
+            return null;
+        }
+
         // Called only after an explicit user request to activate the supported Crawler.
         // Reconcile package-folder exclusion and per-ID preference together, without
         // clearing unrelated exclusions, approvals, or host safety holds.
@@ -354,8 +363,11 @@ namespace MotionDesk.Services
             string? folder = CurrentCrawlerFolder();
             if (folder == null) return "not-installed";
             if (!AppSettings.Peek().PluginsEnabled) return "global-disabled";
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview ||
-                WindowsUpdateGuard.RuntimeHold || _compatibilitySuspended) return "safety-hold";
+            if (CrawlerSafetyHoldReason() is { } hold)
+            {
+                Log($"Crawler activation held: {hold}; startupFailures={SafeModeService.ConsecutiveFailedStartups}; shift={SafeModeService.TriggeredByShift}");
+                return "safety-hold";
+            }
             if (_shutdownRequested || _globalHoldUntilRestart) return "restart-required";
             var settings = AppSettings.Load();
             settings.ExcludedPluginFolders ??= new();

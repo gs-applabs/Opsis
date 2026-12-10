@@ -190,3 +190,20 @@ test('tray opening reads activation snapshots, avoids sleeping and preserves cal
   assert.match(rebuild, /_lastPluginMenuGroups\.SequenceEqual\(groups\)/);
   assert.match(source('src/Services/DesktopDiagnostics.cs'), /crawlerTrayReady/);
 });
+
+
+test('tray uses live Opsis.UI tokens and safety holds lead to recovery without bypass', () => {
+  const renderer = source('src/UI/OpsisTrayMenu.cs');
+  const tray = source('src/Widgets/TrayApplicationContext.cs');
+  const host = source('src/Services/PluginHost.cs');
+  const family = source('src/Widgets/FamilyWindow.cs');
+  assert.match(renderer, /OpsisUiTokens/);
+  assert.match(renderer, /SystemInformation\.HighContrast/);
+  assert.match(renderer, /Attach\(submenu\.DropDown\)/);
+  assert.match(tray, /OpsisTrayMenu\.Attach\(contextMenu\)/);
+  assert.match(tray, /OpsisTrayMenu\.Attach\(menu\)/);
+  assert.match(host, /CrawlerSafetyHoldReason\(\) is \{ \} hold/);
+  assert.match(host, /WindowsUpdateGuard\.RequiresReview \|\| WindowsUpdateGuard\.RuntimeHold/);
+  assert.match(family, /"RecoverySafety"/);
+  assert.match(source('src/UI/MainWindow.cs'), /_personalizationSection = "recovery"/);
+});
