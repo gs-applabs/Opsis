@@ -232,6 +232,8 @@ internal static class AutoTileService
             for (int i = 0; i < slots.Length; i++)
             {
                 var slot = ResolveRuleRect(selected[i],screen,slots[i],settings);
+                if (GetWindowRect(selected[i].Handle, out var current) &&
+                    Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) == slot) continue;
                 SetWindowPos(selected[i].Handle, IntPtr.Zero, slot.X, slot.Y, slot.Width, slot.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000);
             }
         }

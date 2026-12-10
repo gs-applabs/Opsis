@@ -1405,6 +1405,8 @@ namespace MotionDesk.Widgets
             int visited = 0;
             uint me = (uint)Environment.ProcessId;
             var cls = new StringBuilder(128); var title = new StringBuilder(256);
+            // Scope the process path cache to one enumeration, never across generations.
+            var processPaths = new Dictionary<uint, string>();
             EnumWindows((h, _) =>
             {
                 if (visited >= maxVisited || list.Count >= maxResults) return false;
@@ -1422,8 +1424,12 @@ namespace MotionDesk.Widgets
                     if (title.Length == 0) return true;
                     GetWindowThreadProcessId(h, out uint pid);
                     if (pid == me && title.ToString() != "Opsis") return true;           // τα δικά μας widgets/overlays όχι
-                    string? exe = ImagePath(pid);
-                    if (exe == null) return true;
+                    if (!processPaths.TryGetValue(pid, out var exe))
+                    {
+                        exe = ImagePath(pid);
+                        if (exe == null) return true;
+                        processPaths[pid] = exe;
+                    }
                     list.Add(new AppWindow(h, title.ToString(), exe));
                 }
                 catch (Exception) { }
