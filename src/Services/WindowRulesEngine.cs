@@ -179,7 +179,7 @@ public sealed class WindowRulesEngine : IDisposable
         if (!Admission) { Stop(); return; }
         // Retire closed/reused handles to bound the journal over long sessions.
         foreach (var state in _applied.Values.ToArray())
-            if (!IsWindow(state.Handle) || GetWindowThreadProcessId(state.Handle, out var owner) == 0 || owner != state.ProcessId || GetWindowThreadProcessId(state.Handle, out _) != state.ThreadId)
+            if (!IsWindow(state.Handle) || GetWindowThreadProcessId(state.Handle, out var owner) != state.ThreadId || owner != state.ProcessId)
                 _applied.Remove(state.Handle);
         if (_applied.Count >= 1024) return; // retain existing restoration records rather than losing them
         try
@@ -188,12 +188,18 @@ public sealed class WindowRulesEngine : IDisposable
             if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) return;
             uint thread = GetWindowThreadProcessId(hwnd, out var pid);
             if (thread == 0 || pid == 0 || pid == (uint)Environment.ProcessId) return;
+            // A recorded placement is not reapplied each timer tick; avoid
+            // opening the process and copying the rule list for that path.
+            if (_applied.ContainsKey(hwnd)) return;
+            var rules = Read();
+            if (!rules.Any(x => x.Enabled && (x.MoveAndResize || x.AlwaysOnTop))) return;
             using var process = Process.GetProcessById((int)pid);
-            if (Protected.Contains(process.ProcessName)) return;
+            string processName = process.ProcessName;
+            if (Protected.Contains(processName)) return;
+            var rule = rules.FirstOrDefault(x => x.Enabled &&
+                string.Equals(NormalizeProcess(x.Process), processName, StringComparison.OrdinalIgnoreCase));
+            if (rule == null || (!rule.MoveAndResize && !rule.AlwaysOnTop)) return;
             long started = process.StartTime.ToUniversalTime().Ticks;
-            var rule = Read().FirstOrDefault(x => x.Enabled &&
-                string.Equals(NormalizeProcess(x.Process), process.ProcessName, StringComparison.OrdinalIgnoreCase));
-            if (rule == null || (!rule.MoveAndResize && !rule.AlwaysOnTop) || _applied.ContainsKey(hwnd)) return;
             if (!GetWindowRect(hwnd, out var rect)) return;
             // Do not manipulate modal/owned windows or uncaptioned popups.
             if (GetWindow(hwnd, 4) != IntPtr.Zero) return; // GW_OWNER

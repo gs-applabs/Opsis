@@ -1225,13 +1225,17 @@ namespace MotionDesk.Widgets
                 _apiTimer.Tick += async (_, _) =>
                 {
                     var core = _webView?.CoreWebView2;
-                    if (core == null || _bridge == null || _paused || !Visible || _apiBusy) return;
+                    var bridge = _bridge;
+                    if (IsDisposed || Disposing || core == null || bridge == null || !bridge.ApiActive || _paused || !Visible || _apiBusy) return;
                     _apiBusy = true;
                     _apiTick++;
                     try
                     {
-                        if (_bridge.WantsAudio) await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'audio',bands:" + _bridge.BuildAudioJson() + "})");
-                        if (!_paused && Visible && _bridge?.ApiActive == true && (!_bridge.WantsAudio || _apiTick % 10 == 0)) await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'system',data:" + _bridge.BuildSystemJson() + "})");
+                        if (bridge.WantsAudio) await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'audio',bands:" + bridge.BuildAudioJson() + "})");
+                        if (IsDisposed || Disposing || _paused || !Visible || !ReferenceEquals(_bridge, bridge) ||
+                            !ReferenceEquals(_webView?.CoreWebView2, core) || !bridge.ApiActive) return;
+                        if (!bridge.WantsAudio || _apiTick % 10 == 0)
+                            await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'system',data:" + bridge.BuildSystemJson() + "})");
                     }
                     catch (Exception) { }
                     finally { _apiBusy = false; }

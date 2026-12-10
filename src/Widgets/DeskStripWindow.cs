@@ -928,22 +928,29 @@ namespace MotionDesk.Widgets
                 {
                     try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true }); } catch (Exception) { }
                 });
-            if (it.Windows.Count > 1)
+            // The context menu uses the same background observation as the dock.
+            // Never enumerate processes and HWNDs on the menu-opening UI callback.
+            var handles = it.Windows.ToHashSet();
+            var visible = handles.Count == 0 ? Array.Empty<WinApi.AppWindow>() :
+                TaskWindowSnapshot.ReadOrRequest().Where(w => handles.Contains(w.Handle) && WinApi.SameWindowOwner(w)).ToArray();
+            if (visible.Length > 1)
             {
                 var windowsMenu = new ToolStripMenuItem("Παράθυρα εφαρμογής / App windows");
-                var visible = WinApi.EnumerateAppWindows()
-                    .Where(w => it.Windows.Contains(w.Handle)).ToArray();
                 for (var i = 0; i < visible.Length; i++)
                 {
                     var window = visible[i];
                     var title = string.IsNullOrWhiteSpace(window.Title) ? $"Window {i+1}" : window.Title;
                     windowsMenu.DropDownItems.Add(new ToolStripMenuItem(title.Length > 90 ? title[..90] + "…" : title,
-                        null, (_, _) => WinApi.BringToFront(window.Handle)));
+                        null, (_, _) => { if (WinApi.SameWindowOwner(window)) WinApi.BringToFront(window.Handle); }));
                 }
                 menu.Items.Add(windowsMenu);
             }
-            if (it.Windows.Count > 0)
-                menu.Items.Add(it.Windows.Count > 1 ? "Κλείσιμο όλων των παραθύρων / Close all windows" : "Κλείσιμο παραθύρου / Close window", null, (_, _) => { foreach (var w in it.Windows.ToList()) WinApi.Close(w); });
+            if (visible.Length > 0)
+                menu.Items.Add(visible.Length > 1 ? "Κλείσιμο όλων των παραθύρων / Close all windows" : "Κλείσιμο παραθύρου / Close window", null, (_, _) =>
+                {
+                    foreach (var window in visible)
+                        if (WinApi.SameWindowOwner(window)) WinApi.Close(window.Handle);
+                });
             menu.Items.Add(new ToolStripSeparator());
             var launchMenu = new ToolStripMenuItem("Ομάδες εκκίνησης / Launch groups");
             foreach (var group in _s.LaunchGroups.ToArray())
@@ -959,6 +966,7 @@ namespace MotionDesk.Widgets
             {
                 if (it.Pinned) UnpinApp(it.Key); else PinApp(it.Target ?? it.Key);
             });
+            OpsisTrayMenu.Attach(menu);
             _contextOpen = true;
             menu.Closed += (_, _) => { _contextOpen = false; menu.Dispose(); };
             menu.Show(this, at);
