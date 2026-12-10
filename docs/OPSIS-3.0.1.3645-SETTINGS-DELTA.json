@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "baseline": "2.8.0.2510",
+  "target": "3.0.1.3645",
+  "branch": "fix/3.0.1.3645-crawler-tray",
+  "baseline_properties": 205,
+  "current_properties": 232,
+  "additions": [
+    {
+      "owner": "AppSettings",
+      "name": "ContainersOnlyStartup",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 46
+    },
+    {
+      "owner": "AppSettings",
+      "name": "CursorFxEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 209
+    },
+    {
+      "owner": "AppSettings",
+      "name": "CursorFxIntensity",
+      "type": "int",
+      "source": "src/Services/AppSettings.cs",
+      "line": 211
+    },
+    {
+      "owner": "AppSettings",
+      "name": "CursorFxStyle",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 210
+    },
+    {
+      "owner": "AppSettings",
+      "name": "DeferPluginsUntilRequested",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 91
+    },
+    {
+      "owner": "AppSettings",
+      "name": "ExcludedPluginFolders",
+      "type": "HashSet<string>",
+      "source": "src/Services/AppSettings.cs",
+      "line": 92
+    },
+    {
+      "owner": "AppSettings",
+      "name": "FamilySuggested",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 73
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerBottomLeft",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 216
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerBottomRight",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 217
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerDwellMilliseconds",
+      "type": "int",
+      "source": "src/Services/AppSettings.cs",
+      "line": 219
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerEdgePixels",
+      "type": "int",
+      "source": "src/Services/AppSettings.cs",
+      "line": 220
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornersEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 213
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornersPauseOnFullscreen",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 221
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerTopLeft",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 214
+    },
+    {
+      "owner": "AppSettings",
+      "name": "HotCornerTopRight",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 215
+    },
+    {
+      "owner": "AppSettings",
+      "name": "MouseTrailsOriginalCount",
+      "type": "int?",
+      "source": "src/Services/AppSettings.cs",
+      "line": 224
+    },
+    {
+      "owner": "AppSettings",
+      "name": "OpsisAutomationsEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 206
+    },
+    {
+      "owner": "AppSettings",
+      "name": "PendingPluginRemovalHashes",
+      "type": "Dictionary<string, string>",
+      "source": "src/Services/AppSettings.cs",
+      "line": 104
+    },
+    {
+      "owner": "AppSettings",
+      "name": "ReducedStartup",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 45
+    },
+    {
+      "owner": "AppSettings",
+      "name": "SeasonalBrandingEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 63
+    },
+    {
+      "owner": "AppSettings",
+      "name": "StartupCustomWidgets",
+      "type": "List<string>",
+      "source": "src/Services/AppSettings.cs",
+      "line": 43
+    },
+    {
+      "owner": "AppSettings",
+      "name": "WallpaperAccentEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 69
+    },
+    {
+      "owner": "AppSettings",
+      "name": "WallpaperAccentHex",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 70
+    },
+    {
+      "owner": "AppSettings",
+      "name": "WelcomeGuideShownFor",
+      "type": "string",
+      "source": "src/Services/AppSettings.cs",
+      "line": 72
+    },
+    {
+      "owner": "AppSettings",
+      "name": "WindowRulesEnabled",
+      "type": "bool",
+      "source": "src/Services/AppSettings.cs",
+      "line": 207
+    },
+    {
+      "owner": "WallpaperSettings",
+      "name": "WeatherInfoCard",
+      "type": "bool",
+      "source": "src/Widgets/WallpaperWindow.cs",
+      "line": 561
+    },
+    {
+      "owner": "WallpaperSettings",
+      "name": "WeatherSpatialMode",
+      "type": "string",
+      "source": "src/Widgets/WallpaperWindow.cs",
+      "line": 543
+    }
+  ],
+  "missing": [],
+  "typeChanges": [],
+  "duplicate_count": 0,
+  "release_blockers": 0
+}

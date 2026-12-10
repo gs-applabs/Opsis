@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "baseline": "2.8.0.2510",
+  "targetVersion": "3.0.1.3645",
+  "currentPublishedVersion": "3.0.0.3625",
+  "state": "rc-validation",
+  "branch": "fix/3.0.1.3645-crawler-tray",
+  "releaseBlocked": true,
+  "requireAllGatesPassed": true,
+  "gates": [
+    {
+      "id": "baseline-source-settings-inventory",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "source-setting-schema-preservation",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "p0-p1-p2-p3-p5-code-stacked",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "weather-pr8-code-stacked",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "plugin-runtime-and-gallery-collision-audit",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "unified-win2022-win2025-build-tests",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "webview2-gpu-weather-renderer-captures",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "installer-install-reinstall-uninstall-windows-vm",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "integrated-plugins-e2e",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "windows11-visual-dpi-multimonitor-performance",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "complete-original-feature-list",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "approved-version-bump-and-production-release",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "published-crawler-0310-and-wallpaper-addon-coexistence",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "published-family-bridges-and-independent-app-ownership",
+      "status": "pending",
+      "evidence": "Exact 3645 candidate evidence required; earlier release evidence is historical."
+    },
+    {
+      "id": "tray-menu-responsive-and-crawler-command-regression",
+      "status": "pending",
+      "evidence": "Exact candidate Crawler tray snapshot and physical Windows tray responsiveness required."
+    }
+  ],
+  "channel": "RC3645",
+  "candidateSourceBase": "c781e8db47a51131b1c9b89425425362e1a598b0"
+}

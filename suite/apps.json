@@ -7,7 +7,7 @@
       "id": "opsis",
       "name": "Opsis",
       "repo": "Opsis",
-      "installerAsset": "^OpsisSetup(?:-3\\.0\\.0\\.3630)?\\.exe$",
+      "installerAsset": "^OpsisSetup(?:-3\\.0\\.1\\.3645)?\\.exe$",
       "checksumAsset": "OpsisSetup.exe.sha256",
       "uninstallDisplayName": "Opsis - Desktop Customization",
       "paths": [
