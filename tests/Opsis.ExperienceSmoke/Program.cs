@@ -2894,6 +2894,29 @@ try
         OpsisModCore.Read().Options["widgets.opsis"].Count == 1, "case-insensitive module and option identity preserved after JSON round trip");
     OpsisModCore.SetModule("WINDOWS.HOT-CORNERS", false, 22631, false);
     Check(OpsisModCore.Read().Enabled.Count == 1, "case aliases do not duplicate module flags");
+    var modulePath=Path.Combine(AppPaths.AppDataFolder,"module-core.json");
+    var moduleOriginal=File.ReadAllBytes(modulePath);
+    try
+    {
+        foreach(var bad in new[]{
+            """{"Schema":1,"Enabled":{"windows.hot-corners":true,"windows.hot-corners":false}}""",
+            """{"Schema":1,"Enabled":{},"Options":{"widgets.opsis":{"name":"a","NAME":"b"}}}""",
+            """{"Schema":1,"schema":1,"Enabled":{}}"""})
+        {
+            File.WriteAllText(modulePath,bad);
+            bool duplicateDenied=false;
+            try{_=OpsisModCore.Read();}catch(InvalidDataException){duplicateDenied=true;}
+            Check(duplicateDenied && File.ReadAllText(modulePath)==bad,"3750 ambiguous module JSON rejected without rewrite");
+        }
+        File.WriteAllBytes(modulePath,moduleOriginal);
+        OpsisModCore.SetModule("windows.hot-corners",true,22631,false);
+        OpsisModCore.SetModule("desktop.lock-screen",true,22631,false);
+        OpsisModCore.SetModule("windows.hot-corners",false,22631,true);
+        Check(!OpsisModCore.Read().Enabled["windows.hot-corners"]&&OpsisModCore.Read().Enabled["desktop.lock-screen"],
+            "3750 safe-mode permits independent feature reduction while other flags remain held");
+    }
+    finally{File.WriteAllBytes(modulePath,moduleOriginal);}
+
     Check(MotionDesk.Widgets.DeskFlipEngine.Style == "Flip 3D", "DeskFlip default remains compatible");
     foreach (var style in new[] { "Flip 3D", "Thumbnail grid", "Compact list" })
     {

@@ -89,9 +89,14 @@ public static class OpsisModCore
         lock (Sync)
         {
             if (!File.Exists(ConfigPath)) return new ModuleConfiguration();
-            var info = new FileInfo(ConfigPath);
-            if (info.Length > 256 * 1024) throw new InvalidDataException("Module configuration too large.");
-            var state = JsonSerializer.Deserialize<ModuleConfiguration>(File.ReadAllText(ConfigPath))
+            using var input = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (input.Length > 256 * 1024) throw new InvalidDataException("Module configuration too large.");
+            var bytes = new byte[(int)input.Length];
+            input.ReadExactly(bytes);
+            if (input.ReadByte() != -1) throw new InvalidDataException("Module configuration changed during read.");
+            using var document = JsonDocument.Parse(bytes);
+            RejectDuplicateProperties(document.RootElement);
+            var state = document.RootElement.Deserialize<ModuleConfiguration>()
                 ?? throw new InvalidDataException("Invalid Opsis module configuration.");
             if (state.Schema != 1) throw new InvalidDataException("Unsupported module schema.");
             // System.Text.Json may replace the initialized dictionaries with ordinal ones.
@@ -102,6 +107,23 @@ public static class OpsisModCore
                 state.Options[key] = Normalize(state.Options[key]);
             return state;
         }
+    }
+
+    // The serializer otherwise silently keeps the last exact duplicate, even
+    // before dictionary normalization can detect case aliases.
+    private static void RejectDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name)) throw new InvalidDataException("Ambiguous module configuration property: " + property.Name);
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray()) RejectDuplicateProperties(item);
     }
 
     private static Dictionary<string, T> Normalize<T>(Dictionary<string, T>? source)
@@ -165,9 +187,14 @@ public static class OpsisModCore
                 throw new ArgumentException("Unregistered module", nameof(id));
             var state = Read();
             bool unchanged = state.Enabled.TryGetValue(id, out var previous) && previous == enabled;
+            // Under a hold, permit a reduction in enabled features even if
+            // unrelated enabled modules still fail admission. Do not admit a
+            // newly broken dependency or enable anything in Safe Mode.
+            var before = Validate(state, build, safeMode).ToHashSet(StringComparer.Ordinal);
             state.Enabled[id] = enabled;
             var problems = Validate(state, build, safeMode);
-            if (problems.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, problems));
+            var introduced = enabled ? problems : problems.Where(p => !before.Contains(p)).ToArray();
+            if (introduced.Count() > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, introduced));
             if (unchanged) return;
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
