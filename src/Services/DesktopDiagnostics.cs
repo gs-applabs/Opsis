@@ -1355,12 +1355,18 @@ namespace MotionDesk.Services
                 var crawler = MotionDesk.Widgets.FamilyApp.Load().Single(x => x.IsCrawler);
                 var nav = PluginHost.Instance.CurrentCrawlerPageKey();
                 var instances = PluginHost.Instance.Plugins.Where(x => PluginHost.SamePluginId(x.Id, PluginHost.CurrentCrawlerId)).ToArray();
+                var menuGroups = PluginHost.Instance.GetTrayMenuGroups();
+                var trayKeys = menuGroups.SelectMany(x => x.Items).Select(x => x.Key).ToArray();
+                bool traySnapshotStable = menuGroups.SequenceEqual(PluginHost.Instance.GetTrayMenuGroups());
+                bool crawlerTrayReady = new[] { "news.settings", "news.refresh", "news.pause", "news.close", "news.open" }
+                    .All(key => trayKeys.Count(x => x == key) == 1) && traySnapshotStable;
+                File.WriteAllText(Path.Combine(folder, "crawler-tray.json"), System.Text.Json.JsonSerializer.Serialize(new { trayKeys, traySnapshotStable, crawlerTrayReady }));
                 var result = new { active = crawler.PluginActive, installed = crawler.PluginPresent,
                     standaloneLaunch = crawler.InstalledPath, navigationKey = nav,
                     owners = instances.Length, version = instances.SingleOrDefault()?.Version };
                 File.WriteAllText(Path.Combine(folder, "crawler-family.json"), System.Text.Json.JsonSerializer.Serialize(result));
                 return result.active && result.installed && result.standaloneLaunch == null && !string.IsNullOrEmpty(nav)
-                    && result.owners == 1 && PluginHost.IsCurrentCrawlerProduct(result.version) && defaultContext && sameName.Length == 1 ? 0 : 1;
+                    && result.owners == 1 && PluginHost.IsCurrentCrawlerProduct(result.version) && defaultContext && sameName.Length == 1 && crawlerTrayReady ? 0 : 1;
             }
             return replacement != null && defaultContext && sameName.Length == 1 && uiSha256 != null ? 0 : 1;
             }

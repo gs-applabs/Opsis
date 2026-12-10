@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MotionDesk.Services;
 using MotionDesk.UI;
+using OpsisNewsCrawler.Plugin.Abstractions;
 
 namespace MotionDesk.Widgets
 {
@@ -313,7 +314,7 @@ namespace MotionDesk.Widgets
             profilesMenu.DropDownItems.Add("Focus", null, (s, e) => ApplyProfile("Focus"));
             contextMenu.Items.Add(profilesMenu);
 
-            // ---- Plugins: one submenu per plugin, rebuilt every time the menu opens (a plugin approved or started after start-up appears without a restart)
+            // ---- Plugins: read activation snapshots; unchanged menus need no rebuild.
             _pluginMenuHost = contextMenu;
             _pluginMenuIndex = contextMenu.Items.Count;
             RebuildPluginMenu();
@@ -717,38 +718,48 @@ namespace MotionDesk.Widgets
         private int _pluginMenuIndex;
         private readonly List<ToolStripItem> _pluginMenuItems = new();
 
-        // The plugin part of the tray menu: built from SNAPSHOTS of the plugin state (PluginHost), retried when a plugin changes while it is read, and never allowed to throw into the UI.
+        private IReadOnlyList<(string PluginName, IReadOnlyList<PluginMenuItem> Items)>? _lastPluginMenuGroups;
+        private string? _lastPluginMenuLanguage;
+
+        // Menu Opening is a UI callback: never retry with Thread.Sleep or enumerate plugin code here.
         private void RebuildPluginMenu()
         {
             if (_pluginMenuHost == null) return;
-            for (int attempt = 1; attempt <= 3; attempt++)
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            try
             {
-                try
+                var groups = PluginHost.Instance.GetTrayMenuGroups();
+                string language = LocalizationManager.CurrentLanguage;
+                if (_lastPluginMenuGroups != null && language == _lastPluginMenuLanguage &&
+                    _lastPluginMenuGroups.SequenceEqual(groups)) return;
+                _lastPluginMenuGroups = null;
+                foreach (var old in _pluginMenuItems) { _pluginMenuHost.Items.Remove(old); old.Dispose(); }
+                _pluginMenuItems.Clear();
+                int at = Math.Min(_pluginMenuIndex, _pluginMenuHost.Items.Count);
+                if (groups.Count > 0)
                 {
-                    var groups = PluginHost.Instance.GetTrayMenuGroups();
-                    foreach (var old in _pluginMenuItems) { _pluginMenuHost.Items.Remove(old); old.Dispose(); }
-                    _pluginMenuItems.Clear();
-                    int at = Math.Min(_pluginMenuIndex, _pluginMenuHost.Items.Count);
-                    if (groups.Count > 0)
+                    var sep = new ToolStripSeparator(); _pluginMenuHost.Items.Insert(at++, sep); _pluginMenuItems.Add(sep);
+                    foreach (var (pluginName, items) in groups)
                     {
-                        var sep = new ToolStripSeparator(); _pluginMenuHost.Items.Insert(at++, sep); _pluginMenuItems.Add(sep);
-                        foreach (var (pluginName, items) in groups)
+                        var sub = new ToolStripMenuItem(pluginName);
+                        foreach (var pluginMenu in items)
                         {
-                            var sub = new ToolStripMenuItem(pluginName);
-                            foreach (var pluginMenu in items)
-                            {
-                                if (pluginMenu.IsSeparator) { sub.DropDownItems.Add(new ToolStripSeparator()); continue; }
-                                var invoke = pluginMenu.Invoke;
-                                sub.DropDownItems.Add(LocalizationManager.CurrentLanguage == "el" ? pluginMenu.TitleEl : pluginMenu.TitleEn, null,
-                                    (s, e) => { try { invoke(); } catch (Exception ex) { RotatingLogger.Write("Plugin menu item failed: " + ex.Message); } });
-                            }
-                            _pluginMenuHost.Items.Insert(at++, sub); _pluginMenuItems.Add(sub);
+                            if (pluginMenu.IsSeparator) { sub.DropDownItems.Add(new ToolStripSeparator()); continue; }
+                            var invoke = pluginMenu.Invoke;
+                            sub.DropDownItems.Add(language == "el" ? pluginMenu.TitleEl : pluginMenu.TitleEn, null,
+                                (s, e) => { try { invoke(); } catch (Exception ex) { RotatingLogger.Write("Plugin menu item failed: " + ex.Message); } });
                         }
+                        _pluginMenuHost.Items.Insert(at++, sub); _pluginMenuItems.Add(sub);
                     }
-                    return;
                 }
-                catch (Exception ex) when (attempt < 3) { RotatingLogger.Write($"Tray plugin menu, attempt {attempt}: {ex.Message}"); System.Threading.Thread.Sleep(20 * attempt); }
-                catch (Exception ex) { RotatingLogger.Write("Tray plugin menu failed: " + ex.Message); }
+                _lastPluginMenuGroups = groups;
+                _lastPluginMenuLanguage = language;
+            }
+            catch (Exception ex) { RotatingLogger.Write("Tray plugin menu failed: " + ex.Message); }
+            finally
+            {
+                if (elapsed.ElapsedMilliseconds > 100)
+                    RotatingLogger.Write($"Tray plugin menu opening took {elapsed.ElapsedMilliseconds} ms");
             }
         }
 

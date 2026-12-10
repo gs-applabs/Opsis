@@ -175,3 +175,18 @@ test('retired Appearance is absent from active catalogs but its exact negative f
   assert.ok(workflow.includes('$lock.legacyProviders | Where-Object id -eq $spec.id'));
   assert.ok(workflow.includes("Legacy Appearance exclusion not evidenced"));
 });
+
+
+test('tray opening reads activation snapshots, avoids sleeping and preserves callback admission', () => {
+  const host = source('src/Services/PluginHost.cs');
+  const tray = source('src/Widgets/TrayApplicationContext.cs');
+  const group = host.slice(host.indexOf('public IReadOnlyList<(string PluginName, IReadOnlyList<PluginMenuItem> Items)> GetTrayMenuGroups()'), host.indexOf('public IReadOnlyList<PluginMenuItem> GetTrayMenuItems()'));
+  assert.doesNotMatch(group, /\.GetTrayMenuItems\(/);
+  assert.match(group, /owner\.TrayMenu/);
+  assert.match(host, /CaptureTrayMenu\(p\)/);
+  assert.match(host, /if \(CanDispatch\(owner\)\) item\.Invoke\(\)/);
+  const rebuild = tray.slice(tray.indexOf('private void RebuildPluginMenu()'), tray.indexOf('private ToolStripMenuItem? _pluginApprovalItem;'));
+  assert.doesNotMatch(rebuild, /Thread\.Sleep\(/);
+  assert.match(rebuild, /_lastPluginMenuGroups\.SequenceEqual\(groups\)/);
+  assert.match(source('src/Services/DesktopDiagnostics.cs'), /crawlerTrayReady/);
+});
