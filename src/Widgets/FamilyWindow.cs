@@ -151,6 +151,11 @@ namespace MotionDesk.Widgets
             f.Controls.Add(header);
             list.BringToFront();
             f.Load += (_, _) => LockToColumns(f, list, screen);
+            f.DpiChanged += (_, _) =>
+            {
+                f.MinimumSize = f.MaximumSize = Size.Empty;
+                f.BeginInvoke(new Action(() => LockToColumns(f, list, Screen.FromControl(f).WorkingArea)));
+            };
             f.Shown += (_, _) => { f.ActiveControl = close; list.AutoScrollPosition = Point.Empty; };   // open at the first row
             f.Show();
             GlassBlur.ApplyScrollbarTheme(list, ThemeManager.Current.IsDark);

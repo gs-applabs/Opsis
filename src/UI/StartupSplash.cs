@@ -37,6 +37,7 @@ internal sealed class StartupSplash : Form
         _main.SizeChanged += OnMainChanged;
         _main.DpiChanged += OnMainDpiChanged;
         _main.FormClosed += OnMainClosed;
+        _main.VisibleChanged += OnMainVisibility;
         _timer.Tick += (_, _) => Step();
     }
 
@@ -77,6 +78,7 @@ internal sealed class StartupSplash : Form
 
     private void OnMainDpiChanged(object? sender, DpiChangedEventArgs e) => FitToMain();
     private void OnMainClosed(object? sender, FormClosedEventArgs e) => Close();
+    private void OnMainVisibility(object? sender, EventArgs e) { if (!_main.Visible) Close(); }
 
     private void FitToMain()
     {
@@ -157,6 +159,7 @@ internal sealed class StartupSplash : Form
             _main.SizeChanged -= OnMainChanged;
             _main.DpiChanged -= OnMainDpiChanged;
             _main.FormClosed -= OnMainClosed;
+            _main.VisibleChanged -= OnMainVisibility;
         }
         base.Dispose(disposing);
     }

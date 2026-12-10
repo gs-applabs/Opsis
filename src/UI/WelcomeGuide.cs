@@ -80,6 +80,7 @@ internal sealed class WelcomeGuide : Form
         _main.LocationChanged += OnMainChanged;
         _main.SizeChanged += OnMainChanged;
         _main.FormClosed += OnMainClosed;
+        _main.VisibleChanged += OnMainVisibility;
 
         ApplyColors();
         ApplyTexts();
@@ -367,6 +368,9 @@ internal sealed class WelcomeGuide : Form
 
     private void OnMainClosed(object? sender, FormClosedEventArgs e) => Close();
 
+    // Sent to the tray while the guide is open: it leaves with the window and comes back at the next normal start.
+    private void OnMainVisibility(object? sender, EventArgs e) { if (!_main.Visible) Close(); }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -380,6 +384,7 @@ internal sealed class WelcomeGuide : Form
             _main.LocationChanged -= OnMainChanged;
             _main.SizeChanged -= OnMainChanged;
             _main.FormClosed -= OnMainClosed;
+            _main.VisibleChanged -= OnMainVisibility;
         }
         base.Dispose(disposing);
     }

@@ -483,6 +483,12 @@ internal sealed class HelpForm : OpsisWindow
             if (!_licenseLoaded) WriteLicense();
             Collect(_license.Text, (int)HelpSection.License);
         }
+        // F1 lands on the line that is about the topic, not merely the first one that mentions the word
+        if (_instructionsOnly)
+        {
+            string page = _instructions.Text.Replace("\r\n", "\n");
+            matches = matches.OrderBy(m => page.Substring(m.Offset, m.Length).TrimStart('•', ' ').StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ToList();
+        }
         if (matches.Count == 0)
         {
             _lastQuery = query;
