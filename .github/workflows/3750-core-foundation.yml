@@ -36,6 +36,10 @@ jobs:
         if: (github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified')
         run: |
           & tests/integration/Test-PhysicalQaContract.ps1
+      - name: Verify published 3625 weather sky-boundary regression in 3750
+        run: |
+          node --test tests/WeatherSkyMask.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run pure core policies (no UI or renderer)
         run: |
           dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release
