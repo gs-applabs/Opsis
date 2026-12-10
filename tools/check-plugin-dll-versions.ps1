@@ -1,5 +1,5 @@
-# PowerShell 7: validate the published .NET plugin DLL identities (not product versions).
-# Usage: pwsh tools/check-plugin-dll-versions.ps1 -CrawlerDir <publish> -ChronikologioDir <publish> -HostDir <publish>
+# Windows PowerShell 5.1: validate the published .NET plugin DLL identities (not product versions).
+# Usage: powershell tools/check-plugin-dll-versions.ps1 -CrawlerDir <publish> -ChronikologioDir <publish> -HostDir <publish>
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][string]$CrawlerDir,

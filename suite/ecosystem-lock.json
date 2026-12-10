@@ -118,14 +118,14 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "5326fe784a7ed8531032ffa01e507e13184c1482",
+      "source": "f405e945c65a1ee95b1dc9951aaea396f2dab391",
       "productVersion": "0.31.0",
       "pluginTests": 112,
       "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
       "priorGuardCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
       "priorPluginGate": 47555378256,
       "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending.",
-      "candidateValidation": "Windows and installer CI passed for exact source; combined host pending"
+      "candidateValidation": "Exact Windows CI 48515779295 and installer E2E 48515779603 passed; combined OPSIS 3645 host pending."
     },
     "chronikologio": {
       "source": "b34296bbf798bec98cddb85540207994719727a3",
