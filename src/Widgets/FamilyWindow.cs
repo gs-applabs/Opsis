@@ -297,7 +297,7 @@ namespace MotionDesk.Widgets
             return card;
         }
 
-        private static void OpenIntegratedCrawler(Control card, bool greek)
+        internal static void OpenIntegratedCrawler(Control card, bool greek, bool closeFamily = true)
         {
             var owner = card.FindForm();
             var host = PluginHost.Instance;
@@ -309,34 +309,44 @@ namespace MotionDesk.Widgets
                 OpenTarget("https://github.com/gs-applabs/OpsisNewsCrawler/releases/tag/v0.31.0");
                 return;
             }
+            string state = "not-loaded";
             try
             {
                 if (host.CurrentCrawlerPageKey() == null)
                 {
                     if (MessageBox.Show(owner, greek
-                        ? "Να γίνει φόρτωση και ενεργοποίηση του News Crawler 0.31.0 με τους υπάρχοντες ελέγχους ασφαλείας;"
-                        : "Discover and activate News Crawler 0.31.0 using the existing security checks?",
+                        ? "Να επιτραπεί η φόρτωση του συγκεκριμένου πακέτου News Crawler 0.31.0, να αφαιρεθεί τυχόν αποκλεισμός του και να ενεργοποιηθεί; Θα διατηρηθούν οι έλεγχοι ασφαλείας και η έγκριση του πακέτου."
+                        : "Allow this News Crawler 0.31.0 package, remove its startup exclusion and activate it? Existing security checks and package approval are retained.",
                         "OPSIS", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                    host.SetPluginEnabled(PluginHost.CurrentCrawlerId, true);
-                    host.DiscoverCurrentCrawlerForUser();
-                    if (host.PendingApprovals.Count > 0 && owner != null)
-                        TrayApplicationContext.ReviewPendingPlugins(owner);
-                    if (host.CurrentCrawlerPageKey() == null && host.Plugins.Any(p => PluginHost.SamePluginId(p.Id, PluginHost.CurrentCrawlerId)))
-                        host.SetPluginEnabled(PluginHost.CurrentCrawlerId, true);
+                    state = host.ActivateCurrentCrawlerForUser(folder =>
+                    {
+                        if (owner != null) TrayApplicationContext.ReviewPendingPlugins(owner, folder);
+                    });
                 }
                 var key = host.CurrentCrawlerPageKey();
                 if (key != null)
                 {
-                    owner?.Close();
+                    if (closeFamily && owner?.Tag as string == "opsis-family") owner.Close();
                     TrayApplicationContext.OpenPage?.Invoke("plugin:" + key);
                     return;
                 }
             }
-            catch (Exception ex) { RotatingLogger.Write("Crawler activation: " + ex.Message); }
-            MessageBox.Show(owner, greek
-                ? "Ο Crawler 0.31.0 δεν ενεργοποιήθηκε. Ελέγξτε Σχετικά → Plugins για έγκριση, αποκλεισμό ή αναστολή ασφαλείας. Αν το πακέτο άλλαξε ενώ το OPSIS έτρεχε, επανεκκινήστε το OPSIS."
-                : "Crawler 0.31.0 is not active. Check About → Plugins for approval, exclusion or safety holds. If the package changed while OPSIS was running, restart OPSIS.",
-                "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            catch (Exception ex)
+            {
+                RotatingLogger.Write("Crawler activation: " + ex);
+                MessageBox.Show(owner, ex.Message, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string reason = state switch
+            {
+                "global-disabled" => greek ? "Η γενική φόρτωση plugins είναι απενεργοποιημένη. Ενεργοποιήστε την στις Ρυθμίσεις και επανεκκινήστε." : "Global plugins are disabled. Enable them in Settings and restart.",
+                "restart-required" => greek ? "Απαιτείται πλήρης επανεκκίνηση του OPSIS. Το πακέτο δεν μπορεί να ξαναφορτωθεί με ασφάλεια στην τρέχουσα διεργασία." : "A full OPSIS restart is required; the package cannot be safely reloaded in this process.",
+                "safety-hold" or "held" => greek ? "Υπάρχει ενεργή αναστολή ασφαλείας ή συμβατότητας Windows." : "A safety or Windows compatibility hold is active.",
+                "approval" => greek ? "Το πακέτο περιμένει έγκριση." : "The package is waiting for approval.",
+                "quarantined" => greek ? "Το plugin έχει απομονωθεί λόγω αποτυχιών." : "The plugin is quarantined after failures.",
+                _ => greek ? "Το plugin δεν φορτώθηκε. Δείτε το plugins.log για την ακριβή αιτία." : "The plugin did not load. Inspect plugins.log for the exact reason."
+            };
+            MessageBox.Show(owner, reason + Environment.NewLine + "Status: " + state, "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             TrayApplicationContext.OpenPage?.Invoke("About");
         }
 

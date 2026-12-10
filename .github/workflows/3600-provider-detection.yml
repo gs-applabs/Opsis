@@ -78,6 +78,8 @@ jobs:
           $result=Get-Content evidence/crawler-family.json -Raw | ConvertFrom-Json
           if(!$result.active -or !$result.installed -or $result.standaloneLaunch -or !$result.navigationKey -or $result.owners -ne 1){throw 'Family navigation or ownership regression'}
           Get-Content evidence/crawler-family.json
+          if(!(Test-Path evidence/crawler-existing-profile.txt)){throw 'Missing existing profile regression evidence'}
+          Get-Content evidence/crawler-existing-profile.txt
           Copy-Item (Join-Path $env:OPSIS_APPDATA 'plugins.log') evidence/
       - uses: actions/upload-artifact@v4
         if: always()

@@ -5467,6 +5467,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
             }
 
+            if (PluginHost.CurrentCrawlerFolder() != null && PluginHost.Instance.CurrentCrawlerPageKey() == null)
+                pluginCard.Controls.Add(NewHoverButton(StudioText("Activate installed News Crawler", "Ενεργοποίηση εγκατεστημένου News Crawler"),
+                    () => FamilyWindows.OpenIntegratedCrawler(this, LocalizationManager.CurrentLanguage == "el", closeFamily: false)));
             var pendingPackages = PluginHost.Instance.PendingApprovals;
             if (pendingPackages.Count > 0)
             {
@@ -5517,7 +5520,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     enableToggle.CheckedChanged += (_, _) =>
                     {
                         if (refreshingPluginToggle) return;
-                        try { Services.PluginHost.Instance.SetPluginEnabled(capturedId, enableToggle.Checked); }
+                        try
+                        {
+                            if (enableToggle.Checked && PluginHost.SamePluginId(capturedId, PluginHost.CurrentCrawlerId))
+                                FamilyWindows.OpenIntegratedCrawler(this, LocalizationManager.CurrentLanguage == "el", closeFamily: false);
+                            else Services.PluginHost.Instance.SetPluginEnabled(capturedId, enableToggle.Checked);
+                        }
                         catch (Exception ex)
                         {
                             refreshingPluginToggle = true;
@@ -6984,6 +6992,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     dialog.ShowDialog(this);
                 });
                 integrations.Controls.Add(packageSelection);
+                // The family and Settings invoke precisely the same explicit activation flow.
+                integrations.Controls.Add(NewHoverButton(StudioText("Activate News Crawler 0.31.0", "Ενεργοποίηση News Crawler 0.31.0"),
+                    () => FamilyWindows.OpenIntegratedCrawler(this, LocalizationManager.CurrentLanguage == "el", closeFamily: false)));
                 var maintenance = NewHoverButton(StudioText("Local plugin update / rollback", "Τοπική ενημέρωση / επαναφορά plugin"), () =>
                 {
                     using var dialog = new Form { Text = StudioText("Plugin package maintenance", "Συντήρηση πακέτων plugin"),

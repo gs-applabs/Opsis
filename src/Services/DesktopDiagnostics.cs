@@ -1272,9 +1272,34 @@ namespace MotionDesk.Services
             try
             {
                 bool crawlerOnly = Environment.GetEnvironmentVariable("OPSIS_E2E_CRAWLER_ONLY") == "1";
-                if (crawlerOnly) PluginHost.Instance.DiscoverCurrentCrawlerForUser();
-                else PluginHost.Instance.StartAll();
-                PluginHost.Instance.ResolvePending(_ => true);          // the test mode answers the approval question "yes"
+                if (crawlerOnly)
+                {
+                    var host = PluginHost.Instance;
+                    string path = PluginHost.CurrentCrawlerFolder() ?? throw new InvalidOperationException("Current Crawler missing");
+                    // Reproduce existing user settings: disabled ID, excluded folder,
+                    // deferred startup, and an unrelated exclusion which must survive.
+                    var settings = AppSettings.Load();
+                    settings.PluginsEnabled = true;
+                    settings.DeferPluginsUntilRequested = true;
+                    settings.DisabledPluginIds.Add(PluginHost.CurrentCrawlerId);
+                    settings.ExcludedPluginFolders.Add(path);
+                    string unrelated = Path.Combine(AppPaths.AppDataFolder, "plugins", "unrelated-fixture");
+                    settings.ExcludedPluginFolders.Add(unrelated);
+                    settings.Save();
+                    host.StartAll();
+                    if (host.IsPluginActive(PluginHost.CurrentCrawlerId)) throw new InvalidOperationException("Excluded fixture unexpectedly active");
+                    string result = host.ActivateCurrentCrawlerForUser(folder => host.ResolvePendingForFolder(_ => true, folder));
+                    if (result != "active" || PluginHost.IsPackageExcluded(path, AppSettings.Peek().ExcludedPluginFolders)
+                        || !PluginHost.IsPackageExcluded(unrelated, AppSettings.Peek().ExcludedPluginFolders)
+                        || !host.IsPluginEnabled(PluginHost.CurrentCrawlerId))
+                        throw new InvalidOperationException("Persisted Crawler activation regression: " + result);
+                    File.WriteAllText(Path.Combine(folder, "crawler-existing-profile.txt"), "PASS: excluded folder + disabled ID reconciled; unrelated exclusion retained; active navigation");
+                }
+                else
+                {
+                    PluginHost.Instance.StartAll();
+                    PluginHost.Instance.ResolvePending(_ => true); // test only
+                }
             Pump(1500);
             var replacement = PluginHost.Instance.FindWidgetReplacing("calendar");
             var sc = Screen.PrimaryScreen ?? Screen.AllScreens[0];

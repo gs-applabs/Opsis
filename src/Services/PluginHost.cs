@@ -340,6 +340,34 @@ namespace MotionDesk.Services
             Changed?.Invoke();
         }
 
+        // Called only after an explicit user request to activate the supported Crawler.
+        // Reconcile package-folder exclusion and per-ID preference together, without
+        // clearing unrelated exclusions, approvals, or host safety holds.
+        internal string ActivateCurrentCrawlerForUser(Action<string> review)
+        {
+            string? folder = CurrentCrawlerFolder();
+            if (folder == null) return "not-installed";
+            if (!AppSettings.Peek().PluginsEnabled) return "global-disabled";
+            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview ||
+                WindowsUpdateGuard.RuntimeHold || _compatibilitySuspended) return "safety-hold";
+            if (_shutdownRequested || _globalHoldUntilRestart) return "restart-required";
+            var settings = AppSettings.Load();
+            settings.ExcludedPluginFolders ??= new();
+            settings.ExcludedPluginFolders.RemoveWhere(x => IsPackageExcluded(folder, new[] { x }));
+            settings.DisabledPluginIds ??= new();
+            SetDisabledId(settings.DisabledPluginIds, CurrentCrawlerId, false);
+            settings.Save();
+            // The existing SetPluginEnabled path preserves failure/revocation rules.
+            SetPluginEnabled(CurrentCrawlerId, true);
+            DiscoverCurrentCrawlerForUser();
+            if (PendingApprovals.Any(p => string.Equals(PackageIdentity(p.Folder), PackageIdentity(folder), StringComparison.OrdinalIgnoreCase)))
+                review(folder);
+            if (CurrentCrawlerPageKey() != null) return "active";
+            string state = InstalledPackageState(folder);
+            if (state == "not-loaded" && _attemptedFolders.Contains(PackageIdentity(folder))) return "restart-required";
+            return state;
+        }
+
         internal string? CurrentCrawlerPageKey()
         {
             var owner = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId) && CanDispatch(p));
@@ -1032,19 +1060,23 @@ namespace MotionDesk.Services
         }
 
         /// <summary>Asks about every pending plugin (on the UI thread, after start-up); the approved ones are loaded and started at once. Returns how many were approved.</summary>
-        public int ResolvePending(Func<PluginTrustRequest, bool> ask)
+        public int ResolvePending(Func<PluginTrustRequest, bool> ask) => ResolvePendingForFolder(ask, null);
+
+        internal int ResolvePendingForFolder(Func<PluginTrustRequest, bool> ask, string? folder)
         {
             if (!TryEnterAdmission()) return 0;
-            try { return ResolvePendingCore(ask); }
+            try { return ResolvePendingCore(ask, folder); }
             finally { LeaveAdmission(); }
         }
 
-        private int ResolvePendingCore(Func<PluginTrustRequest, bool> ask)
+        private int ResolvePendingCore(Func<PluginTrustRequest, bool> ask, string? folder)
         {
             if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode || !AppSettings.Peek().PluginsEnabled || WindowsUpdateGuard.RuntimeHold) return 0;
             int approved = 0;
             foreach (var req in PendingApprovals)
             {
+                if (folder != null && !string.Equals(PackageIdentity(req.Folder), PackageIdentity(folder), StringComparison.OrdinalIgnoreCase))
+                    continue;
                 if (PackageExcluded(req.Folder) || RejectReplacedPackage(req.Folder))
                 {
                     lock (_pending) _pending.RemoveAll(p => string.Equals(p.Folder, req.Folder, StringComparison.OrdinalIgnoreCase));
