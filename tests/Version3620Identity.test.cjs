@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root,p),'utf8');
 test('3620 candidate identity, translated history and immutable prior release', () => {
   const version = read('Version.props').match(/<OpsisAppVersion>([^<]+)<\/OpsisAppVersion>/)[1];
-  assert.equal(version,'3.0.0.3621');
+  assert.equal(version,'3.0.0.3625');
   for(const name of ['Version','FileVersion','InformationalVersion']) assert.ok(read('Version.props').includes('<'+name+'>$(OpsisAppVersion)</'+name+'>'));
   assert.ok(read('installer.iss').includes('GetFileVersion(PublishDir'));
   assert.ok(read('src/UI/MainWindow.cs').includes('("3.0.0.3600", "2026-12")'));

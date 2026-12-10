@@ -314,6 +314,16 @@ internal sealed class HelpForm : OpsisWindow
             if (_pills[i] != null) { _pills[i].Primary = i == _tabs.SelectedIndex; _pills[i].Invalidate(); }
     }
 
+    // A page is composed in an off-screen reader and handed over in one step. Written line by line into the visible one, it
+    // followed the text and scrolled by itself for seconds when its tab was first opened.
+    private static void Fill(RichTextBox box, Action<RichTextBox> write)
+    {
+        using var draft = new RichTextBox { Font = box.Font, Width = box.Width, RightToLeft = box.RightToLeft, DetectUrls = false, ScrollBars = RichTextBoxScrollBars.None };
+        write(draft);
+        box.Rtf = draft.Rtf;
+        box.Select(0, 0);
+    }
+
     // ---- page writing --------------------------------------------------------------------------------------------------
 
     private void Put(RichTextBox box, string text, Font font, Color color, int indent = 0, int hanging = 0)
@@ -360,10 +370,8 @@ internal sealed class HelpForm : OpsisWindow
         return ("", line);
     }
 
-    private void WriteInstructions()
+    private void WriteInstructions() => Fill(_instructions, box =>
     {
-        var box = _instructions;
-        box.Clear();
         string T(string key) => LocalizationManager.T(key);
         string S(string english, string greek) => MainWindow.StudioText(english, greek);
         Title(box, "Opsis - Desktop Customization");
@@ -405,13 +413,10 @@ internal sealed class HelpForm : OpsisWindow
             if (dot is > 0 and < 3) Item(box, "", line[(dot + 2)..]);
             else Heading(box, "\uE7BA", line);
         }
-        box.Select(0, 0);
-    }
+    });
 
-    private void WriteLicense()
+    private void WriteLicense() => Fill(_license, box =>
     {
-        var box = _license;
-        box.Clear();
         _licenseLoaded = true;
         Title(box, MainWindow.StudioText("License and credits", "Άδεια χρήσης και αναφορές"));
         Note(box, LocalizationManager.T("About.LicenseSummary"));
@@ -419,13 +424,10 @@ internal sealed class HelpForm : OpsisWindow
         // the legal files are shown verbatim; only the Markdown marks are taken out
         var plain = System.Text.RegularExpressions.Regex.Replace(ReadLegalText().Replace("\r", ""), @"(?m)^(#{1,6}|>) ?|\*\*|`", "");
         Put(box, plain + "\n", _monoFont, UiTheme.TextSecondary);
-        box.Select(0, 0);
-    }
+    });
 
-    private void WriteHistory()
+    private void WriteHistory() => Fill(_notes, box =>
     {
-        var box = _notes;
-        box.Clear();
         _historyLoaded = true;
         Title(box, LocalizationManager.T("Help.TabHistory"));
         if (_history.Count == 0) Note(box, LocalizationManager.T("VersionHistory.NoNotes"));
@@ -445,8 +447,7 @@ internal sealed class HelpForm : OpsisWindow
                 else Note(box, line.StartsWith("= ") ? line[2..] : line);
             }
         }
-        box.Select(0, 0);
-    }
+    });
 
     private void LoadActivePage()
     {
