@@ -20,6 +20,8 @@ internal sealed class WelcomeGuide : Form
     private readonly Panel _card = new() { Name = "welcome-card" };
     private readonly BufferedPanel _logo = new() { Name = "welcome-logo", TabStop = false };
     private readonly Panel _dots = new() { TabStop = false };
+    private readonly BufferedPanel _bullets = new() { Name = "welcome-bullets", TabStop = false };
+    private string[] _items = [];
     private readonly Label _name = Caption(), _version = Caption(), _welcome = Caption(), _title = Caption(), _body = Caption();
     private readonly CheckBox _dontShow = new() { Checked = true, AutoSize = true };
     private readonly Opsis.UI.FlatButton _back = new(), _next = new(), _skip = new(), _family = new(), _dark = new(), _light = new();
@@ -52,10 +54,11 @@ internal sealed class WelcomeGuide : Form
         Opacity = CoverOpacity;
 
         foreach (var button in new[] { _back, _next, _skip, _family, _dark, _light }) button.AutoSize = false;
-        _card.Controls.AddRange([_logo, _name, _version, _welcome, _title, _body, _languageLabel, _language, _themeLabel, _dark, _light, _family, _dots, _dontShow, _skip, _back, _next]);
+        _card.Controls.AddRange([_logo, _name, _version, _welcome, _title, _body, _bullets, _languageLabel, _language, _themeLabel, _dark, _light, _family, _dots, _dontShow, _skip, _back, _next]);
         _card.Paint += PaintCard;
         _logo.Paint += PaintLogo;
         _dots.Paint += PaintDots;
+        _bullets.Paint += PaintBullets;
         Controls.Add(_card);
 
         _back.Click += (_, _) => GoTo(Page - 1);
@@ -126,6 +129,8 @@ internal sealed class WelcomeGuide : Form
         _welcome.Text = T("Guide.Welcome");
         _title.Text = T($"Guide.Page{Page + 1}.Title");
         _body.Text = T($"Guide.Page{Page + 1}.Body");
+        _items = T($"Guide.Page{Page + 1}.Bullets").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _bullets.AccessibleName = string.Join(". ", _items);
         _back.Text = T("Guide.Back");
         _next.Text = T(Page == PageCount - 1 ? "Guide.Finish" : "Guide.Next");
         _skip.Text = T("Guide.Skip");
@@ -178,15 +183,28 @@ internal sealed class WelcomeGuide : Form
         Style(_title, 20, FontStyle.Bold); Style(_body, 14);
         foreach (var control in new Control[] { _languageLabel, _themeLabel, _language, _dontShow, _back, _next, _skip, _family, _dark, _light }) Style(control, 13);
 
-        int logo = Px(84);
-        _logo.SetBounds((width - logo) / 2, y, logo, logo);
-        y += logo + Px(6);
-        Place(_name, TextHeight(_name), 0);
-        Place(_version, TextHeight(_version), 0);
-        Place(_welcome, TextHeight(_welcome), 12);
+        bool rtl = RightToLeft == RightToLeft.Yes;
+        // header as in the GearWin guide: the logo tile with name, version and welcome beside it
+        int logo = Px(84), gap = Px(14);
+        foreach (var label in new[] { _name, _version, _welcome }) label.TextAlign = ContentAlignment.MiddleLeft;
+        Size Line(Label label) => TextRenderer.MeasureText(label.Text, label.Font, Size.Empty, TextFormatFlags.NoPrefix);
+        int column = Math.Min(inner - logo - gap, new[] { _name, _version, _welcome }.Max(l => Line(l).Width) + Px(10));
+        int start = x + (inner - logo - gap - column) / 2;
+        _logo.SetBounds(rtl ? start + column + gap : start, y, logo, logo);
+        int textX = rtl ? start : start + logo + gap, textY = y + Math.Max(0, (logo - Line(_name).Height - Line(_version).Height - Line(_welcome).Height) / 2);
+        foreach (var label in new[] { _name, _version, _welcome })
+        {
+            label.SetBounds(textX, textY, column, Line(label).Height);
+            textY = label.Bottom;
+        }
+        y += logo + Px(14);
+
+        int contentTop = y;
         Place(_title, TextHeight(_title), 6);
-        // the same height on every page, so the buttons do not jump while paging
-        Place(_body, Math.Max(Px(66), TextHeight(_body)), 8);
+        Place(_body, TextHeight(_body), 12);
+        int list = _items.Sum(item => BulletHeight(item, inner) + Px(7));
+        Place(_bullets, list, 8);
+        _bullets.Invalidate();
 
         foreach (var control in new Control[] { _languageLabel, _language, _themeLabel, _dark, _light, _family }) control.Visible = last;
         if (last)
@@ -201,20 +219,23 @@ internal sealed class WelcomeGuide : Form
             _light.SetBounds(_dark.Right + Px(8), y, theme, Px(32));
             y += Px(40);
             _family.SetBounds(x + inner / 6, y, inner * 2 / 3, Px(34));
-            y += Px(44);
+            y += Px(42);
         }
+        // the first four pages share one height, so the buttons do not jump while paging
+        y = Math.Max(y, contentTop + Px(230));
 
         _dots.SetBounds(x, y, inner, Px(16));
-        y += Px(24);
-        _dontShow.Location = new Point(x, y);
-        y += Math.Max(Px(24), _dontShow.PreferredSize.Height) + Px(10);
-        int button = Math.Max(Px(80), (inner - Px(24)) / 4);
-        bool rtl = RightToLeft == RightToLeft.Yes;
-        _skip.SetBounds(rtl ? x + inner - button : x, y, button, Px(34));
-        _next.SetBounds(rtl ? x : x + inner - button, y, button, Px(34));
-        _back.SetBounds(rtl ? x + button + Px(8) : x + inner - 2 * button - Px(8), y, button, Px(34));
-        _back.Enabled = Page > 0;
-        y += Px(34) + Px(18);
+        y += Px(28);
+        int button = Math.Max(Px(96), inner / 5);
+        _dontShow.Location = new Point(rtl ? x + inner - _dontShow.PreferredSize.Width : x, y);
+        int row = y + Math.Max(Px(24), _dontShow.PreferredSize.Height) + Px(6);
+        _skip.SetBounds(rtl ? x + inner - button : x, row, button, Px(28));
+        _skip.Visible = !last;
+        int middle = y + (row + Px(28) - y - Px(36)) / 2;
+        _next.SetBounds(rtl ? x : x + inner - button, middle, button, Px(36));
+        _back.SetBounds(rtl ? x + button + Px(8) : x + inner - 2 * button - Px(8), middle, button, Px(36));
+        _back.Visible = Page > 0;
+        y = row + Px(28) + Px(18);
 
         _card.SetBounds(Math.Max(0, (ClientSize.Width - width) / 2), Math.Max(0, (ClientSize.Height - y) / 2), width, Math.Min(y, ClientSize.Height));
         _card.AutoScroll = y > ClientSize.Height;
@@ -224,8 +245,8 @@ internal sealed class WelcomeGuide : Form
 
     private void PaintCard(object? sender, PaintEventArgs e)
     {
-        using var pen = new Pen(_main.GuidePalette.Accent, Math.Max(1, Px(2)));
-        e.Graphics.DrawRectangle(pen, 1, 1, _card.ClientSize.Width - 3, _card.ClientSize.Height - 3);
+        using var pen = new Pen(_main.GuidePalette.Accent, Math.Max(1, Px(1)));
+        e.Graphics.DrawRectangle(pen, 0, 0, _card.ClientSize.Width - 1, _card.ClientSize.Height - 1);
     }
 
     // 76x76 tile (corner 18) with the window logo, breathing 1 -> 1.07 over 1.6 s.
@@ -244,6 +265,30 @@ internal sealed class WelcomeGuide : Form
         e.Graphics.FillPath(accent, path);
         int icon = (int)(side * 0.7f);
         _main.DrawWindowLogo(e.Graphics, new Rectangle((_logo.Width - icon) / 2, (_logo.Height - icon) / 2, icon, icon));
+    }
+
+    private TextFormatFlags BulletFlags => TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
+        (RightToLeft == RightToLeft.Yes ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left);
+
+    private int BulletHeight(string item, int width) =>
+        TextRenderer.MeasureText(item, _body.Font, new Size(Math.Max(1, width - Px(22)), int.MaxValue), BulletFlags).Height;
+
+    // One accent dot per line; wrapped text stays aligned under its first word.
+    private void PaintBullets(object? sender, PaintEventArgs e)
+    {
+        var colors = _main.GuidePalette;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var accent = new SolidBrush(colors.Accent);
+        bool rtl = RightToLeft == RightToLeft.Yes;
+        int widest = _items.Length == 0 ? 0 : _items.Max(item => TextRenderer.MeasureText(item, _body.Font, Size.Empty, TextFormatFlags.NoPrefix).Width);
+        int block = Math.Min(_bullets.Width, widest + Px(30)), left = (_bullets.Width - block) / 2, top = 0;
+        foreach (var item in _items)
+        {
+            int height = BulletHeight(item, block), line = TextRenderer.MeasureText("Ag", _body.Font).Height;
+            e.Graphics.FillEllipse(accent, rtl ? left + block - Px(10) : left + Px(3), top + (line - Px(6)) / 2, Px(6), Px(6));
+            TextRenderer.DrawText(e.Graphics, item, _body.Font, new Rectangle(rtl ? left : left + Px(22), top, block - Px(22), height), colors.Text, _bullets.BackColor, BulletFlags);
+            top += height + Px(7);
+        }
     }
 
     private void PaintDots(object? sender, PaintEventArgs e)

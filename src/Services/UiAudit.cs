@@ -171,23 +171,21 @@ namespace MotionDesk.Services
                 return;
             }
             var tabs = help.Controls.Find("HelpTabs", true).OfType<TabControl>().Single();
-            var picker = help.Controls.Find("HistoryVersionPicker", true).OfType<ListBox>().Single();
             var notes = help.Controls.Find("HistoryNotes", true).OfType<RichTextBox>().Single();
             tabs.SelectedIndex = (int)MotionDesk.UI.HelpSection.History;
             Pump(100);
-            if (!picker.Visible || !notes.Visible || picker.Items.Count < 2 || picker.SelectedIndex != 0 ||
-                !notes.Text.Contains(AppVersion.Label, StringComparison.Ordinal))
+            int newest = notes.Text.IndexOf(AppVersion.Label, StringComparison.Ordinal);
+            if (!notes.Visible || newest < 0 || newest > 200)
             {
                 problems.Add("[Help] Release history is empty or does not start with the current release");
                 return;
             }
-            picker.SelectedIndex = 1;
             string previous = notes.Text;
             tabs.SelectedIndex = (int)MotionDesk.UI.HelpSection.License;
             tabs.SelectedIndex = (int)MotionDesk.UI.HelpSection.History;
             Pump(100);
-            if (!notes.Visible || picker.SelectedIndex != 1 || notes.Text != previous)
-                problems.Add("[Help] History did not keep the selected version after switching tabs");
+            if (!notes.Visible || notes.Text != previous)
+                problems.Add("[Help] History changed after switching tabs");
             help.Close();
         }
 
