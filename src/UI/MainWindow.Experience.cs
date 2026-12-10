@@ -478,10 +478,10 @@ public sealed partial class MainWindow
                         var outputName = new TextBox { Dock = DockStyle.Top, Text = info.Name, MaxLength = 60,
                             AccessibleName = StudioText("Widget name", "Όνομα widget") };
                         var report = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
-                        report.Text = StudioText("Native data-only conversion. Text, built-in measures, bars and histograms use stacked rows; standalone images and shape-only canvases are supported. No scripts, plugins, bangs or dynamic expressions. Mixed visual meter types may be refused.",
-                            "Εγγενής μετατροπή δεδομένων. Κείμενα, ενσωματωμένες μετρήσεις, μπάρες και ιστογράμματα σε γραμμές· υποστηρίζονται μεμονωμένες εικόνες και καμβάδες σχημάτων. Χωρίς scripts, plugins, bangs ή δυναμικές εκφράσεις. Μικτοί τύποι μπορεί να απορριφθούν.") +
+                        report.Text = StudioText("Native data-only conversion. Text, built-in measures, bars and histograms use stacked rows; standalone images and shape-only canvases are supported. No scripts, plugins, bangs or dynamic expressions. Mixed visual meters use stacked rows, not free-positioned Rainmeter layouts.",
+                            "Εγγενής μετατροπή δεδομένων. Κείμενα, ενσωματωμένες μετρήσεις, μπάρες και ιστογράμματα σε γραμμές· υποστηρίζονται μεμονωμένες εικόνες και καμβάδες σχημάτων. Χωρίς scripts, plugins, bangs ή δυναμικές εκφράσεις. Οι μικτοί τύποι εμφανίζονται σε διαδοχικές γραμμές, όχι σε ελεύθερες θέσεις Rainmeter.") +
                             Environment.NewLine + Environment.NewLine + $"{info.Width} × {info.Height}" + Environment.NewLine +
-                            (info.Rows != null ? string.Join(Environment.NewLine, info.Rows.Select(r => r.Binding + " · " + r.Text + " · " + r.AccentHex)) :
+                            (info.Rows != null ? string.Join(Environment.NewLine, info.Rows.Select(r => r.Shapes != null ? r.Shapes.Length + " shapes" : r.WebpBase64 != null ? "Local image → WebP" : r.Binding + " · " + r.Text + " · " + r.AccentHex)) :
                                 info.Shapes != null ? info.Shapes.Length + " shapes" : info.WebpBase64 != null ? "Local image → WebP" : info.Binding + " · " + info.Text);
                         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, WrapContents = true };
                         var preview = new Button { Text = StudioText("Preview native widget", "Προεπισκόπηση widget"), AutoSize = true };

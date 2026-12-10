@@ -12,7 +12,11 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class OpsisWidgetDesigner
 {
-    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null);
+    public sealed record Row(string Binding, string Text, string AccentHex, int FontSize, string? DisplayFormat = null, string? FontFace = null, string? StringStyle = null, string? StringAlign = null, string? BarOrientation = null, bool BarFlip = false, string? HistogramStart = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ShapeSpec[]? Shapes = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? WebpBase64 = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VisualWidth = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VisualHeight = null);
 
     public sealed record ShapeSpec(string Kind, int X, int Y, int Width, int Height, string Fill, string Stroke, int StrokeWidth);
 
@@ -130,7 +134,12 @@ public static class OpsisWidgetDesigner
         using var doc = JsonDocument.Parse(data);
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         if (doc.RootElement.TryGetProperty("Rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
-            foreach (var row in rows.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(row);
+            foreach (var row in rows.EnumerateArray())
+            {
+                PluginCapabilityManifest.RequireUniqueFields(row);
+                if (row.TryGetProperty("Shapes", out var rowShapes) && rowShapes.ValueKind == JsonValueKind.Array)
+                    foreach (var shape in rowShapes.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(shape);
+            }
         if (doc.RootElement.TryGetProperty("Shapes", out var shapes) && shapes.ValueKind == JsonValueKind.Array)
             foreach (var shape in shapes.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(shape);
         var layout = doc.RootElement.Deserialize<Layout>() ?? throw new InvalidDataException("Invalid widget layout.");
@@ -244,6 +253,18 @@ public static class OpsisWidgetDesigner
         return value.ToString(pattern, System.Globalization.CultureInfo.CurrentCulture);
     }
 
+    private static bool ValidVisualRow(Row row)
+    {
+        if (row.Shapes == null && row.WebpBase64 == null)
+            return row.VisualWidth == null && row.VisualHeight == null;
+        if (row.Binding != "Text" || row.BarOrientation != null || row.Shapes != null && row.WebpBase64 != null ||
+            row.VisualWidth is not (>= 190 and <= 1200) || row.VisualHeight is not (>= 80 and <= 700))
+            return false;
+        var visual = new Layout { Binding = "Text", Width = row.VisualWidth.Value, Height = row.VisualHeight.Value,
+            Shapes = row.Shapes, WebpBase64 = row.WebpBase64 };
+        return ValidShapes(visual) && ValidWebp(visual);
+    }
+
     public static void Validate(Layout? layout)
     {
         if (layout == null) throw new InvalidDataException("Null layout.");
@@ -260,12 +281,14 @@ public static class OpsisWidgetDesigner
             throw new InvalidDataException("Unsupported widget layout field.");
         if (layout.Rows != null && (layout.Rows.Length is < 2 or > 8 || layout.Rows.Any(row => row == null ||
             row.Binding is not ("Clock" or "Date" or "Text" or "CPU" or "RAM" or "Battery") ||
-            !ValidBar(row.Binding, row.BarOrientation, row.BarFlip) || !ValidHistogram(row.BarOrientation, row.HistogramStart) || !ValidDisplayFormat(row.Binding, row.DisplayFormat) || !ValidTypography(row.FontFace, row.StringStyle, row.StringAlign) ||
+            !ValidVisualRow(row) || !ValidBar(row.Binding, row.BarOrientation, row.BarFlip) || !ValidHistogram(row.BarOrientation, row.HistogramStart) || !ValidDisplayFormat(row.Binding, row.DisplayFormat) || !ValidTypography(row.FontFace, row.StringStyle, row.StringAlign) ||
             row.Text == null || row.Text.Length > 250 || row.FontSize is < 12 or > 80 ||
             row.AccentHex == null || row.AccentHex.Length != 7 || row.AccentHex[0] != '#' ||
             !int.TryParse(row.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,
                 System.Globalization.CultureInfo.InvariantCulture, out _))))
             throw new InvalidDataException("Unsupported composite widget row.");
+        if (System.Text.Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(layout, new JsonSerializerOptions { WriteIndented = true })) > 32768)
+            throw new InvalidDataException("Widget exceeds portable 32 KiB quota.");
     }
 
     public static IReadOnlyList<string> List()

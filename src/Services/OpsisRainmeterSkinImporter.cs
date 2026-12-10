@@ -296,7 +296,12 @@ public static class OpsisRainmeterSkinImporter
         if (sections.Values.Any(options => options.Values.Any(value => VariableToken.IsMatch(value))))
             throw new InvalidDataException("Unresolved or unsupported skin variable.");
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
-        if (meters.Any(x => x.Value["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase)))
+        bool hasImage = meters.Any(x => x.Value["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase));
+        bool hasShape = meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase));
+        if (meters.Length > 1 && (hasImage || hasShape) &&
+            (hasImage || meters.Any(x => !x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase))))
+            return PreviewMixed(sections, meters, importedName, sourceDirectory);
+        if (hasImage)
         {
             if (meters.Length != 1 || sourceDirectory == null) throw new InvalidDataException("Image requires a standalone local INI and sibling WebP or legacy PNG/JPEG.");
             return PreviewImage(sections, meters[0], importedName, sourceDirectory);
@@ -368,6 +373,64 @@ public static class OpsisRainmeterSkinImporter
         if (totalHeight > 700) throw new InvalidDataException("Combined rows exceed native canvas height; refusing clipped conversion.");
         return first with { Width = previews.Max(x => x.Width), Height = totalHeight,
             Rows = previews.Select(x => new OpsisWidgetDesigner.Row(x.Binding, x.Text, x.AccentHex, x.FontSize, x.DisplayFormat, x.FontFace, x.StringStyle, x.StringAlign, x.BarOrientation, x.BarFlip, x.HistogramStart)).ToArray() };
+    }
+
+    // Mixed compositions use the native stacked row renderer, not Rainmeter's
+    // arbitrary positioning. Explicit review is required; external resources
+    // and unsupported active sections remain fail-closed.
+    private static Preview PreviewMixed(Dictionary<string, Dictionary<string, string>> sections,
+        KeyValuePair<string, Dictionary<string, string>>[] meters, string name, string? directory)
+    {
+        if (meters.Length is < 2 or > 8) throw new InvalidDataException("Mixed widget requires 2–8 meters.");
+        var used = new HashSet<string>(sections.Keys.Where(HeaderSections.Contains), StringComparer.OrdinalIgnoreCase);
+        var converted = new List<Preview>();
+        foreach (var meter in meters)
+        {
+            if (HeaderSections.Contains(meter.Key)) throw new InvalidDataException("Invalid meter header.");
+            used.Add(meter.Key);
+            var options = new Dictionary<string, string>(meter.Value, StringComparer.OrdinalIgnoreCase);
+            var subset = sections.Where(x => HeaderSections.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+            var kind = options["Meter"];
+            if (kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) || kind.Equals("Image", StringComparison.OrdinalIgnoreCase))
+            {
+                // Refuse absolute mixed positions that cannot be represented by stacked rows.
+                if (options.Remove("X", out var x) && VisualNumber(x, 0, 0, 1200) != 0 ||
+                    options.Remove("Y", out var y) && VisualNumber(y, 0, 0, 700) != 0)
+                    throw new InvalidDataException("Mixed visual meters support stacked rows only, not absolute offsets.");
+                var part = new KeyValuePair<string, Dictionary<string, string>>(meter.Key, options);
+                subset.Add(meter.Key, options);
+                converted.Add(kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) ? PreviewShapes(subset, part, name) :
+                    directory == null ? throw new InvalidDataException("Image requires a local INI file.") : PreviewImage(subset, part, name, directory));
+            }
+            else
+            {
+                if (!SupportedMeter(kind)) throw new InvalidDataException("Unsupported mixed meter type.");
+                if (options.TryGetValue("MeasureName", out var measure) && measure.Length > 0)
+                {
+                    if (!sections.TryGetValue(measure, out var measureOptions) || HeaderSections.Contains(measure) || measureOptions.ContainsKey("Meter"))
+                        throw new InvalidDataException("Invalid linked measure.");
+                    used.Add(measure); subset.Add(measure, measureOptions);
+                }
+                subset.Add(meter.Key, options);
+                var ini = new StringBuilder();
+                foreach (var (section, values) in subset)
+                {
+                    ini.Append('[').Append(section).AppendLine("]");
+                    foreach (var (key, value) in values) ini.Append(key).Append('=').AppendLine(value);
+                }
+                converted.Add(PreviewSingle(ini.ToString(), name));
+            }
+        }
+        if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
+        int height = converted.Sum(x => x.Height);
+        if (height > 700) throw new InvalidDataException("Mixed rows exceed native canvas height.");
+        var rows = converted.Select(p => new OpsisWidgetDesigner.Row(p.Binding, p.Text, p.AccentHex, p.FontSize, p.DisplayFormat,
+            p.FontFace, p.StringStyle, p.StringAlign, p.BarOrientation, p.BarFlip, p.HistogramStart,
+            p.Shapes, p.WebpBase64, p.Shapes != null || p.WebpBase64 != null ? p.Width : null,
+            p.Shapes != null || p.WebpBase64 != null ? p.Height : null)).ToArray();
+        var result = new Preview(name, "Text", "", "#00D2FF", 30, converted.Max(x => x.Width), height, Rows: rows);
+        _ = ToLayout(result);
+        return result;
     }
 
     private static Preview PreviewImage(Dictionary<string, Dictionary<string, string>> sections,

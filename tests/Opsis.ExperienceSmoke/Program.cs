@@ -3818,6 +3818,10 @@ try
     var variableSkin = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\nCaption=Welcome\nSize=28\n[Meter]\nMeter=String\nText=#Caption#\nFontColor=#Ink#\nFontSize=#Size#", "Literal Variables");
     Check(variableSkin.Text == "Welcome" && variableSkin.AccentHex == "#40A0E0" && variableSkin.FontSize == 28,
         "R114 bounded literal Rainmeter variable expansion");
+    var mixedRows = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[Title]\nMeter=String\nText=Mixed\nW=330\nH=100\n[Art]\nMeter=Shape\nShape=Rectangle 5,5,80,40\nW=190\nH=80", "Mixed safe widget")));
+    Check(mixedRows.Rows?.Length == 2 && mixedRows.Rows[0].Text == "Mixed" &&
+        mixedRows.Rows[1].Shapes?.Length == 1 && mixedRows.Rows[1].VisualHeight == 80, "Mixed Rainmeter string and shape rows survive native serialization");
     var styleRain = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\n[Base]\nFontColor=#Ink#\nFontSize=24\n[Large]\nFontSize=30\n[Meter]\nMeter=String\nMeterStyle=Base|Large\nText=Styled\nFontSize=28", "Meter styles");
     Check(styleRain.Text == "Styled" && styleRain.AccentHex == "#40A0E0" && styleRain.FontSize == 28,
         "MeterStyle supports literal inheritance and local overrides without executing style data");

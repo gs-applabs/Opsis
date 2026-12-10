@@ -267,8 +267,13 @@ public sealed class OpsisCustomWidgetWindow : Form
                 var row = rows[i];
                 var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, HistogramStart = row.HistogramStart, Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
                     ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = WidgetFont(row.FontFace, row.FontSize, row.StringStyle),
-                    BackColor = UiTheme.Surface };
-                table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows.Length));
+                    BackColor = UiTheme.Surface,
+                    Shapes = row.Shapes, ShapeWidth = row.VisualWidth ?? layout.Width,
+                    ShapeHeight = row.VisualHeight ?? layout.Height,
+                    SkinImage = row.WebpBase64 == null ? null : OpsisWidgetDesigner.DecodeWidgetWebp(row.WebpBase64),
+                    AccessibleName = row.Shapes != null ? "Shape meter" : row.WebpBase64 != null ? "Image meter" : row.Binding };
+                float totalWeight = rows.Sum(r => r.VisualHeight ?? 100);
+                table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f * (row.VisualHeight ?? 100) / totalWeight));
                 table.Controls.Add(label, 0, i);
                 _rows.Add((label, row));
             }

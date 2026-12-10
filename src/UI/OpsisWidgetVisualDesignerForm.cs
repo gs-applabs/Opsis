@@ -223,7 +223,17 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.Columns.Add("FontFace", "Font family"); grid.Columns.Add("StringStyle", "Style"); grid.Columns.Add("StringAlign", "Alignment");
         grid.Columns.Add("BarOrientation", "Bar orientation"); grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "BarFlip", HeaderText = "Flip bar" });
         grid.Columns.Add("HistogramStart", "Histogram start");
-        foreach (var row in _layout.Rows!) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart);
+        void AddExisting(OpsisWidgetDesigner.Row row)
+        {
+            int index = grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart);
+            if (row.Shapes != null || row.WebpBase64 != null)
+            {
+                grid.Rows[index].Tag = row;
+                grid.Rows[index].ReadOnly = true;
+                grid.Rows[index].Cells[1].Value = row.Shapes != null ? "[Shape meter]" : "[Image meter]";
+            }
+        }
+        foreach (var row in _layout.Rows!) AddExisting(row);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 108, WrapContents = true, Padding = new Padding(6), AutoScroll = true };
         _compositeWidth = new NumericUpDown { Minimum = 190, Maximum = 1200, Value = _layout.Width, Width = 75 };
         _compositeHeight = new NumericUpDown { Minimum = 80, Maximum = 700, Value = _layout.Height, Width = 75 };
@@ -244,7 +254,10 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             int index = grid.SelectedRows[0].Index, next = index + direction;
             if (next < 0 || next >= grid.Rows.Count) return;
             var values = grid.Rows[index].Cells.Cast<DataGridViewCell>().Select(c => c.Value!).ToArray();
+            var tag = grid.Rows[index].Tag;
+            bool readOnly = grid.Rows[index].ReadOnly;
             grid.Rows.RemoveAt(index); grid.Rows.Insert(next, values);
+            grid.Rows[next].Tag = tag; grid.Rows[next].ReadOnly = readOnly;
             grid.ClearSelection(); grid.Rows[next].Selected = true;
         }
         Button("+ Row", () => { if (grid.Rows.Count < 8) grid.Rows.Add("Text", "New row", "#00D2FF", 24); });
@@ -260,8 +273,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             var saved = OpsisWidgetDesigner.Read(_originalName);
             if (saved.Rows == null) throw new InvalidOperationException("The saved layout changed type. Reopen the designer.");
             grid.CancelEdit(); grid.Rows.Clear();
-            foreach (var row in saved.Rows) grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize,
-                row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart);
+            foreach (var row in saved.Rows) AddExisting(row);
             _compositeWidth.Value = saved.Width; _compositeHeight.Value = saved.Height; _opacity.Value = saved.OpacityPercent;
         });
         Controls.Add(grid); Controls.Add(tools);
@@ -324,6 +336,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             _composite.EndEdit();
             _layout.Rows = _composite.Rows.Cast<DataGridViewRow>().Select(r =>
             {
+                if (r.Tag is OpsisWidgetDesigner.Row visual) return visual;
                 if (!int.TryParse(Convert.ToString(r.Cells[3].Value), out int size)) throw new InvalidDataException("Invalid row font size.");
                 return new OpsisWidgetDesigner.Row(Convert.ToString(r.Cells[0].Value) ?? "", Convert.ToString(r.Cells[1].Value) ?? "",
                     Convert.ToString(r.Cells[2].Value) ?? "", size,
