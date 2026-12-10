@@ -94,3 +94,21 @@ test('ships a valid sky profile or explicit fallback for every catalogue photo',
         assert.ok(rows.filter(Boolean).length >= rows.length / 4, file);
     }
 });
+
+test('ships a photo-resolution outline for every photo that has a sky profile, and the wallpaper loads it', () => {
+    const { readFileSync } = require('node:fs');
+    const { join } = require('node:path');
+    const { runInNewContext } = require('node:vm');
+    const wallpaper = join(__dirname, '../src/Widgets/wallpaper');
+    const context = { window: {} };
+    for (const script of ['scene-sky-profiles.js', 'scene-sky-fine.js'])
+        runInNewContext(readFileSync(join(wallpaper, script), 'utf8'), context);
+    const { OpsisSceneSkyProfiles: coarse, OpsisSceneSkyFine: fine } = context.window;
+    assert.deepEqual(Object.keys(fine).sort(), Object.keys(coarse).filter(file => coarse[file]).sort());
+    for (const [file, [width, height, rows]] of Object.entries(fine)) {
+        assert.equal(rows.length, width * 2, file);
+        for (let x = 0; x < width; x++) assert.ok(parseInt(rows.substr(x * 2, 2), 36) < height, file);
+    }
+    assert.match(readFileSync(join(wallpaper, 'index.html'), 'utf8'), /scene-sky-fine\.js/);
+    assert.match(readFileSync(join(wallpaper, 'weather.js'), 'utf8'), /OpsisSkyMask\.precise/);
+});
