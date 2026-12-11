@@ -1085,7 +1085,7 @@ namespace MotionDesk.Services
             var requested = PluginCapabilityManifest.Read(folder); // malformed declaration fails before assembly loading
             // Protected legacy packages keep their established admission path.
             // A package explicitly requesting capabilities requires consent even there.
-            if (!trustedRoot || requested.Length > 0 || worker != null)
+            if ((!trustedRoot || requested.Length > 0 || worker != null) && !IsBundledCrawlerPackage(folder, trustedRoot, worker != null))
             {
                 string name = Path.GetFileName(folder), hash;
                 try { hash = PluginTrust.HashFolder(folder); }
@@ -1099,6 +1099,20 @@ namespace MotionDesk.Services
             }
             if (PackageExcluded(folder)) return false;
             return LoadOnce(folder);
+        }
+
+        // User decision 2026-12-11: the News Crawler that setup puts under the protected Opsis folder (writable by administrators only) needs no
+        // second approval after every update. Any other folder, package or extra entrypoint is still asked about.
+        internal static bool IsBundledCrawlerPackage(string folder, bool trustedRoot, bool isWorker)
+        {
+            if (!trustedRoot || isWorker) return false;
+            try
+            {
+                var entrypoints = Directory.EnumerateFiles(folder, "*Plugin.dll").Take(2).ToArray();
+                return entrypoints.Length == 1 && Path.GetFileName(entrypoints[0]).Equals(CurrentCrawlerDll, StringComparison.OrdinalIgnoreCase)
+                    && IsCurrentCrawlerPackage(entrypoints[0]);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
         }
 
         private void RefreshPending(string folder, string name, string hash)

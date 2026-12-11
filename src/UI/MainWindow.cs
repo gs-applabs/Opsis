@@ -2045,8 +2045,6 @@ namespace MotionDesk.UI
                 v => { var a = AppSettings.Load(); a.PauseOnRemoteSession = v; a.Save(); }));
             performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.PauseOnBatterySaver"), AppSettings.Load().PauseOnBatterySaver,
                 v => { var a = AppSettings.Load(); a.PauseOnBatterySaver = v; a.Save(); }));
-            performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.HeavyPause"), AppSettings.Load().WallpaperHeavyPause,
-                v => { var a = AppSettings.Load(); a.WallpaperHeavyPause = v; a.Save(); }));
             BuildLoadPauseRows(performance);
             performance.Controls.Add(SettingsView.BuildHardwareProfileRow());
             BuildPerformanceRows(performance);

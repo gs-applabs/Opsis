@@ -1291,7 +1291,7 @@ namespace MotionDesk.Widgets
             try
             {
                 // Πρώτα ξυπνάμε ένα ενδεχομένως suspended WebView2 — αλλιώς το script δεν εκτελείται.
-                if (!paused) { ProcessFreezer.Thaw(); try { core.Resume(); } catch { } }
+                if (!paused) { try { core.Resume(); } catch { } }
                 await core.ExecuteScriptAsync($"window.motionDeskSetPaused?.({(paused ? "true" : "false")});");
                 // Σε κρυμμένο παράθυρο (wallpaper απενεργοποιημένο) το TrySuspend παγώνει πλήρως τη
                 // διεργασία rendering (0% CPU/GPU, λιγότερη RAM). Απαιτεί IsVisible=false — αν το
@@ -1590,9 +1590,7 @@ namespace MotionDesk.Widgets
         private void ReleaseInactiveScene()
         {
             if (Active) return;
-            ProcessFreezer.Thaw();
             DisposeTimer(ref _fullscreenCheckTimer);
-            DisposeTimer(ref _heavyTimer);
             DisposeTimer(ref _refreshDebounce);
             DisposeTimer(ref _retirementTimer);
             DetachSceneWatchers();
@@ -1612,7 +1610,6 @@ namespace MotionDesk.Widgets
         private void OnActivityChanged(bool fullscreen)
         {
             if (!Active) return;
-            ApplyHeavyPause();
             foreach (var w in _windows.Concat(_retiringWindows).Distinct().ToArray())
                 if (!w.IsDisposed) _ = w.SetPausedAsync(AppActivity.IsPausedFor(w.TargetScreen) || UserPaused);
         }
@@ -1681,34 +1678,8 @@ namespace MotionDesk.Widgets
             _fullscreenCheckTimer.Start();
         }
 
-        // Heavy pause: when EVERY wallpaper window is paused (lock, RDP, battery saver, or a fullscreen app with nothing else to show) for 15 s,
-        // the WebView2 process tree is suspended. The runtime is shared with the web widgets; they are paused by the same state, and Thaw() runs
-        // before any call into the WebView (SetPausedAsync(false)) and at exit.
-        private System.Windows.Forms.Timer? _heavyTimer;
-        private void ApplyHeavyPause()
-        {
-            bool all = Active && _windows.Count > 0 && _windows.All(w => w.IsDisposed || AppActivity.IsPausedFor(w.TargetScreen));
-            if (!all || !AppSettings.Load().WallpaperHeavyPause)
-            {
-                _heavyTimer?.Stop(); _heavyTimer?.Dispose(); _heavyTimer = null;
-                ProcessFreezer.Thaw();
-                return;
-            }
-            if (_heavyTimer != null || ProcessFreezer.IsFrozen) return;
-            _heavyTimer = new System.Windows.Forms.Timer { Interval = 15000 };
-            _heavyTimer.Tick += (_, _) =>
-            {
-                _heavyTimer?.Stop(); _heavyTimer?.Dispose(); _heavyTimer = null;
-                try
-                {
-                    int pid = _windows.Where(w => !w.IsDisposed).Select(w => w.BrowserProcessId).FirstOrDefault(x => x > 0);
-                    bool stillAll = Active && _windows.All(w => w.IsDisposed || AppActivity.IsPausedFor(w.TargetScreen));
-                    if (stillAll && pid > 0) ProcessFreezer.Freeze(pid);
-                }
-                catch (Exception ex) { MotionDesk.Services.AttachLog.Write("heavy pause failed: " + ex.Message); ProcessFreezer.Thaw(); }
-            };
-            _heavyTimer.Start();
-        }
+        // The WebView2 process tree is never suspended (3.0.1.3646). Its windows are children of the Explorer desktop and the runtime is shared with the widgets,
+        // the main window and plugins, so a suspended browser froze Opsis shortly after start and could freeze Explorer. Pausing stays inside WebView2.
 
         public void EnsureStarted() => Enable();
 
@@ -1827,7 +1798,6 @@ namespace MotionDesk.Widgets
         {
             if (_exiting) return;
             _enabled = false;
-            ProcessFreezer.Thaw();
             // Old animated generations must not survive the user's OFF action.
             DisposeTimer(ref _retirementTimer);
             RetirePreviousWindows();
@@ -1849,8 +1819,7 @@ namespace MotionDesk.Widgets
                 try { action(); }
                 catch (Exception ex) { try { MotionDesk.Services.RotatingLogger.Write("Wallpaper exit " + label + ": " + ex.Message); } catch { } }
             }
-            Cleanup("thaw WebView2", () => ProcessFreezer.Thaw());
-            foreach (var timer in new[] { _fullscreenCheckTimer, _lockScreenSyncTimer, _autoMuteTimer, _heavyTimer, _scheduleTimer, _refreshDebounce })
+            foreach (var timer in new[] { _fullscreenCheckTimer, _lockScreenSyncTimer, _autoMuteTimer, _scheduleTimer, _refreshDebounce })
                 if (timer != null) Cleanup("timer", () => { timer.Stop(); timer.Dispose(); });
             Cleanup("scene watchers", DetachSceneWatchers);
             Cleanup("retirement timer", () => DisposeTimer(ref _retirementTimer));

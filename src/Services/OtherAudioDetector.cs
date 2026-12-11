@@ -28,7 +28,7 @@ public sealed class OtherAudioDetector : IDisposable
                 if (s.State != AudioSessionState.AudioSessionStateActive || s.IsSystemSoundsSession) continue;
                 if (s.AudioMeterInformation.MasterPeakValue < AudibleThreshold) continue;
                 int pid = (int)s.GetProcessID;
-                ours ??= MotionDesk.Widgets.ProcessFreezer.TreeOf(Environment.ProcessId).ToHashSet();
+                ours ??= MotionDesk.Widgets.ProcessTree.Of(Environment.ProcessId).ToHashSet();
                 if (!ours.Contains(pid)) return true;
             }
         }
