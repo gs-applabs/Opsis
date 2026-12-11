@@ -49,6 +49,16 @@ try
     // Make target ordering deterministic for a crash after the first replacement.
     target.Files = target.Files.OrderBy(x => x.RelativePath == "settings.json" ? 0 : 1).ToList();
     File.WriteAllText(Path.Combine(root,"RecoveryHub","snapshots",target.Id,"manifest.json"), JsonSerializer.Serialize(target));
+    string manifestPath = Path.Combine(root,"RecoveryHub","snapshots",target.Id,"manifest.json");
+    var validManifest = File.ReadAllText(manifestPath);
+    Check(OpsisRecoveryHub.List().Any(x=>x.Id==target.Id), "valid snapshot is visible in recovery list");
+    target.Files.Add(target.Files[0]);
+    File.WriteAllText(manifestPath,JsonSerializer.Serialize(target));
+    Check(!OpsisRecoveryHub.List().Any(x=>x.Id==target.Id), "duplicate destination manifest excluded from recovery list");
+    Check(Child(null,"--restore",target.Id)!=0 && !File.Exists(journal), "duplicate destination rejected before restore intent");
+    target.Files.RemoveAt(target.Files.Count-1);
+    File.WriteAllText(manifestPath,validManifest);
+    Check(OpsisRecoveryHub.List().Any(x=>x.Id==target.Id), "corrected snapshot visible again");
     File.WriteAllText(settings, "{\"before\":1}", new UTF8Encoding(true));
     byte[] before = File.ReadAllBytes(settings);
     File.Delete(module);

@@ -143,7 +143,10 @@ public static partial class OpsisRecoveryHub
                 File.Copy(source, destination, false);
                 manifest.Files.Add(new FileEntry(relative, Sha(destination)));
             }
-            AtomicFile.WriteAllText(Path.Combine(directory, "manifest.json"), JsonSerializer.Serialize(manifest));
+            var serialized = JsonSerializer.Serialize(manifest);
+            if (manifest.Files.Count > 600 || System.Text.Encoding.UTF8.GetByteCount(serialized) > 128 * 1024)
+                throw new InvalidDataException("Snapshot manifest quota exceeded.");
+            AtomicFile.WriteAllText(Path.Combine(directory, "manifest.json"), serialized);
             return manifest;
         }
     }
@@ -156,14 +159,40 @@ public static partial class OpsisRecoveryHub
         {
             try
             {
-                var path = Path.Combine(folder, "manifest.json");
-                if (!File.Exists(path) || new FileInfo(path).Length > 128 * 1024) continue;
-                var value = JsonSerializer.Deserialize<SnapshotManifest>(File.ReadAllText(path));
-                if (value != null && value.Id == Path.GetFileName(folder)) list.Add(value);
+                list.Add(ReadSnapshotManifest(Path.GetFileName(folder)));
             }
-            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+            catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
         }
         return list.OrderByDescending(x => x.CreatedUtc).ToArray();
+    }
+
+    // List and restore share the same bounded manifest admission; no payload writes during listing.
+    private static SnapshotManifest ReadSnapshotManifest(string id)
+    {
+        if (id.Length is < 1 or > 60 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+            throw new InvalidDataException("Invalid snapshot identifier.");
+        var path = Path.Combine(SnapshotsRoot, id, "manifest.json");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 or > 128 * 1024) throw new InvalidDataException("Invalid manifest size.");
+        using var doc = JsonDocument.Parse(stream);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("Files", out var entries) || entries.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Malformed manifest.");
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid manifest entry.");
+            PluginCapabilityManifest.RequireUniqueFields(entry);
+        }
+        var manifest = doc.RootElement.Deserialize<SnapshotManifest>() ?? throw new InvalidDataException("Missing manifest.");
+        if (manifest.Id != id || manifest.Reason is not { Length: >0 and <=120 } || manifest.Files == null || manifest.Files.Count > 600)
+            throw new InvalidDataException("Malformed manifest.");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in manifest.Files)
+            if (entry == null || !IsAllowed(entry.RelativePath) || !VerifiedRollbackService.ValidDigest(entry.Sha256) ||
+                !seen.Add(Path.GetFullPath(SourceFor(entry.RelativePath))))
+                throw new InvalidDataException("Unsupported or duplicate restore path or digest.");
+        return manifest;
     }
 
     public static void RestoreOwnedSettings(string id)
@@ -175,13 +204,7 @@ public static partial class OpsisRecoveryHub
             if (id.Length is < 1 or > 60 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
                 throw new ArgumentException("Invalid snapshot identifier.", nameof(id));
             var folder = Path.Combine(SnapshotsRoot, id);
-            var path = Path.Combine(folder, "manifest.json");
-            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
-            if (new FileInfo(path).Length > 128 * 1024) throw new InvalidDataException("Invalid manifest size.");
-            var manifest = JsonSerializer.Deserialize<SnapshotManifest>(File.ReadAllText(path))
-                ?? throw new InvalidDataException("Missing manifest.");
-            if (manifest.Id != id || manifest.Files == null || manifest.Files.Count > 600)
-                throw new InvalidDataException("Malformed manifest.");
+            var manifest = ReadSnapshotManifest(id);
             var validated = new List<(byte[] bytes, string dest, string relative)>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
