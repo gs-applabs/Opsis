@@ -4763,23 +4763,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // launcher — ΧΩΡΙΣ να πειράζει το πραγματικό Start. Πρώτα οι καρφιτσωμένες της taskbar,
             // μετά οι συντομεύσεις του Start Menu· Enter τις εκκινεί (όπως ένα διπλό-κλικ σε .lnk).
             var appByLabel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                var roots = new[]
-                {
-                    Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-                    Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)
-                };
-                var lnks = TaskbarPinsReader.GetPinnedAppPaths().Concat(roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*.lnk", SearchOption.AllDirectories)));
-                foreach (var lnk in lnks)
-                {
-                    string name = Path.GetFileNameWithoutExtension(lnk);
-                    if (name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || commandList.Any(c => c.Label.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
-                    appByLabel.TryAdd(name, lnk);
-                }
-            }
-            catch (Exception) { }
-            foreach (var appLabel in appByLabel.Keys) commandList.Add(("app:" + appLabel, appLabel));
+            using var paletteScan = new System.Threading.CancellationTokenSource();
+            var paletteToken = paletteScan.Token;
+            dialog.FormClosing += (_, _) => paletteScan.Cancel();
+            var appScanStatus = new Label { Dock=DockStyle.Bottom, Height=26,
+                AutoEllipsis=true, Text=StudioText("Loading application shortcuts…","Φόρτωση συντομεύσεων εφαρμογών…"),
+                AccessibleName=StudioText("Application scan status","Κατάσταση σάρωσης εφαρμογών") };
             // Roadmap #62/#63: display the actual keyboard shortcut and keep an
             // editable, bounded LOCAL recent-command list (no filenames/arguments).
             var shortcutHints = new Dictionary<string, string>
@@ -4908,11 +4897,49 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 dialog.Close();
             }
-            box.TextChanged += (_, _) =>
+            void RenderPaletteResults()
             {
-                list.Items.Clear();
-                list.Items.AddRange(orderedCommands.Where(c => PageSearch.Matches(c.Label, box.Text)).ToArray());
-                if (list.Items.Count > 0) list.SelectedIndex = 0;
+                var selected=(list.SelectedItem as PaletteCommand)?.Id;
+                list.BeginUpdate();
+                try
+                {
+                    list.Items.Clear();
+                    list.Items.AddRange(orderedCommands.Where(c => PageSearch.Matches(c.Label, box.Text)).ToArray());
+                    int index=Array.FindIndex(list.Items.Cast<PaletteCommand>().ToArray(),
+                        c=>string.Equals(c.Id,selected,StringComparison.OrdinalIgnoreCase));
+                    if(list.Items.Count>0)list.SelectedIndex=Math.Max(0,index);
+                }
+                finally { list.EndUpdate(); }
+            }
+            box.TextChanged += (_, _) => RenderPaletteResults();
+            dialog.Shown += async (_,_) =>
+            {
+                var reserved=commandList.Select(c=>c.Label).ToArray();
+                try
+                {
+                    var scanned=await Task.Run(() =>
+                    {
+                        paletteToken.ThrowIfCancellationRequested();
+                        var pinned=TaskbarPinsReader.GetPinnedAppPaths();
+                        var installed=StartStudioPreferences.ScanShortcuts(paletteToken);
+                        paletteToken.ThrowIfCancellationRequested();
+                        return StartStudioPreferences.PaletteApps(pinned,installed.Select(s=>s.Path),reserved);
+                    },paletteToken);
+                    if(paletteToken.IsCancellationRequested||dialog.IsDisposed||dialog.Disposing)return;
+                    appByLabel=scanned;
+                    displayCommands=displayCommands.Concat(scanned.Keys.Select(name=>new PaletteCommand("app:"+name,
+                        name+"    ·    "+StudioText("Enter (palette)","Enter (παλέτα)")))).ToArray();
+                    orderedCommands=OrderCommands();
+                    RenderPaletteResults();
+                    appScanStatus.Text=StudioText("Application shortcuts: ","Συντομεύσεις εφαρμογών: ")+scanned.Count;
+                }
+                catch(OperationCanceledException) when(paletteToken.IsCancellationRequested) { }
+                catch(Exception ex)
+                {
+                    RotatingLogger.Write("Palette shortcut scan: "+ex.GetType().Name);
+                    if(!paletteToken.IsCancellationRequested&&!dialog.IsDisposed&&!dialog.Disposing)
+                        appScanStatus.Text=StudioText("Application scan unavailable; commands remain usable.","Η σάρωση εφαρμογών δεν είναι διαθέσιμη. Οι εντολές λειτουργούν.");
+                }
             };
             list.DoubleClick += (_, _) => Execute();
             list.KeyDown += (_, e) =>
@@ -4927,7 +4954,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 else if (e.KeyCode == Keys.Up && list.Items.Count > 0) { list.SelectedIndex = Math.Max(list.SelectedIndex - 1, 0); e.SuppressKeyPress = true; }
                 else if (e.KeyCode == Keys.Escape) dialog.Close();
             };
-            dialog.Controls.Add(list); dialog.Controls.Add(box);
+            dialog.Controls.Add(list); dialog.Controls.Add(appScanStatus); dialog.Controls.Add(box);
             box.Text = initial;
             box.Focus();
             dialog.ShowDialog(this);

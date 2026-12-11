@@ -47,6 +47,25 @@ public static class StartStudioPreferences
             .ThenBy(x=>x.Group,StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
+    // The palette shares the existing bounded Start scanner. Taskbar shortcuts
+    // are offered first; no path from a search string ever becomes a launch target.
+    internal static Dictionary<string,string> PaletteApps(IEnumerable<string> pinned,
+        IEnumerable<string> installed, IEnumerable<string> reservedLabels)
+    {
+        var result = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var reserved = reservedLabels.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in pinned.Take(250).Concat(installed.Take(3000)))
+        {
+            if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
+                !path.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)) continue;
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (string.IsNullOrWhiteSpace(name) || name.Contains("uninstall",StringComparison.OrdinalIgnoreCase) ||
+                reserved.Contains(name)) continue;
+            result.TryAdd(name,path);
+        }
+        return result;
+    }
+
     private static int _scanBusy;
     private static string[] Roots() => new[]
     {

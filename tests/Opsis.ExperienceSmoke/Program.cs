@@ -532,6 +532,14 @@ try
     Check(CommandHistoryStore.RecentIds().SequenceEqual(new[] { "DeskStrip" }),
         "3625 forward-port corrupt history entries cannot prevent command palette opening");
     File.Delete(malformedHistory);
+    string palettePinned = Path.Combine(folder,"Pinned","Editor.lnk");
+    string paletteOther = Path.Combine(folder,"Start","Editor.lnk");
+    string paletteNew = Path.Combine(folder,"Start","Reader.lnk");
+    var paletteApps = StartStudioPreferences.PaletteApps(new[]{palettePinned},
+        new[]{paletteOther,paletteNew,Path.Combine(folder,"Start","Uninstall Tool.lnk"),Path.Combine(folder,"Start","Settings.lnk"),"relative.lnk"},
+        new[]{"Settings"});
+    Check(paletteApps.Count==2 && paletteApps["Editor"]==palettePinned && paletteApps["Reader"]==paletteNew,
+        "3750 command palette shortcut projection preserves pinned priority and excludes duplicates, reserved and relative paths");
     string auditZipRoot = Path.Combine(folder, "archive-regression");
     Directory.CreateDirectory(auditZipRoot);
     string MakeAuditZip(string name, params string[] entries)
