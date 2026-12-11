@@ -249,6 +249,29 @@ namespace MotionDesk.Widgets
                 { MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             };
             buttonRow.Controls.Add(copyMonitor);
+            var applyMonitors=new PillButton { Text=MainWindow.StudioText("Apply to monitors…","Εφαρμογή σε οθόνες…"),
+                Width=180,Height=34,BackColor=UiTheme.SurfaceHover,ForeColor=UiTheme.TextPrimary };
+            applyMonitors.Click+=(_,_) =>
+            {
+                try
+                {
+                    var layout=BuildSelected();
+                    var targets=Screen.AllScreens.Select(x=>(Device:x.DeviceName,Width:x.Bounds.Width,Height:x.Bounds.Height)).ToArray();
+                    using var review=new Form { Text=applyMonitors.Text,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(500,340),BackColor=UiTheme.Background,ForeColor=UiTheme.TextPrimary };
+                    var list=new CheckedListBox { Dock=DockStyle.Fill,CheckOnClick=true };
+                    foreach(var target in targets)list.Items.Add($"{target.Device} · {target.Width}×{target.Height}",target.Device==_selectedScreen.DeviceName);
+                    var info=new Label { Dock=DockStyle.Top,Height=55,Text=MainWindow.StudioText("Apply the current preview to checked monitors. Existing windows are not moved.","Εφαρμογή της προεπισκόπησης στις επιλεγμένες οθόνες. Δεν μετακινούνται παράθυρα.") };
+                    var apply=new Button { Dock=DockStyle.Bottom,Height=36,Text=MainWindow.StudioText("Apply checked","Εφαρμογή επιλογής"),DialogResult=DialogResult.OK };
+                    review.Controls.Add(list);review.Controls.Add(info);review.Controls.Add(apply);review.AcceptButton=apply;
+                    if(review.ShowDialog(this)!=DialogResult.OK)return;
+                    var selected=list.CheckedIndices.Cast<int>().Select(i=>targets[i]).ToArray();
+                    if(selected.Length==0)return;
+                    ZoneLayoutStore.ApplyReviewedMonitorLayouts(layout,selected);
+                    DialogResult=DialogResult.OK;Close();
+                }
+                catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+            };
+            buttonRow.Controls.Add(applyMonitors);
             var libraryButton = new PillButton
             {
                 Text = MainWindow.StudioText("Layout library…", "Βιβλιοθήκη διατάξεων…"),

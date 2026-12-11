@@ -311,6 +311,43 @@ namespace MotionDesk.Widgets
             Save();
         }
 
+        // Apply the same normalized layout to explicitly reviewed monitor identities.
+        // Build independent geometry for every screen and publish the cache only after disk commit.
+        internal static Dictionary<string, ZoneLayoutData> PlanMonitorLayouts(
+            IReadOnlyDictionary<string, ZoneLayoutData> existing, ZoneLayoutData layout,
+            IEnumerable<(string Device, int Width, int Height)> targets)
+        {
+            string portable = ExportLayoutJson(layout);
+            var requested = targets.Take(33).ToArray();
+            if (requested.Length is < 1 or > 32 ||
+                requested.Select(x=>x.Device).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=requested.Length ||
+                requested.Any(x=>string.IsNullOrWhiteSpace(x.Device)||x.Width<=0||x.Height<=0))
+                throw new InvalidDataException("Invalid monitor selection.");
+            var next = new Dictionary<string, ZoneLayoutData>(StringComparer.OrdinalIgnoreCase);
+            foreach(var pair in existing) next.Add(pair.Key,pair.Value);
+            foreach(var target in requested)
+            {
+                if(!TryImportLayoutJson(portable,out var copy,out var error))throw new InvalidDataException(error);
+                copy.Resolution=$"{target.Width}x{target.Height}";
+                next[target.Device]=copy;
+            }
+            return next;
+        }
+
+        public static void ApplyReviewedMonitorLayouts(ZoneLayoutData layout,
+            IReadOnlyList<(string Device, int Width, int Height)> reviewed)
+        {
+            var current=Screen.AllScreens.Select(x=>(Device:x.DeviceName,Width:x.Bounds.Width,Height:x.Bounds.Height)).ToArray();
+            if(reviewed.Any(x=>!current.Contains(x)))
+                throw new InvalidOperationException("Monitor topology changed; review again.");
+            var next=PlanMonitorLayouts(Load(),layout,reviewed);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
+            Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+            MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath,JsonSerializer.Serialize(next,new JsonSerializerOptions{WriteIndented=true}));
+            _cache=next;
+        }
+
         public static bool AnyLayoutActive() => Load().Values.Any(d => d.Zones.Count > 0);
 
         // Δημιουργεί ένα layout από ένα από τα 6 templates του πραγματικού FancyZones Editor.

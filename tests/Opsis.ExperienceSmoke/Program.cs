@@ -1688,6 +1688,14 @@ try
     Check(workspaceCopies!=null && workspaceCopies.Select(x=>x.Id).SequenceEqual(new[]{"two","one"}) && !ReferenceEquals(workspaceCopies[0],copySources[1]),"DeskContainers batch workspace copy is ordered and independent");
     workspaceCopies![0].Title="Changed copy";
     Check(copySources[1].Title=="Second" && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","missing"})==null && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","one"})==null,"DeskContainers batch rejects missing and duplicate identities without mutating sources");
+    var zoneExisting=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData>{{"other",MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Rows",2,2)}};
+    var zoneBatch=MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",3,2),new[]{("A",1920,1080),("B",2560,1440)});
+    Check(zoneBatch.Count==3 && zoneBatch["A"].Resolution=="1920x1080" && zoneBatch["B"].Resolution=="2560x1440" && zoneExisting.Count==1 && !ReferenceEquals(zoneBatch["A"].Zones,zoneBatch["B"].Zones),"DeskZones multi-monitor layout plan preserves unrelated layout and independent geometry");
+    bool duplicateMonitor=false;try{MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,zoneBatch["A"],new[]{("A",1920,1080),("a",1920,1080)});}catch(InvalidDataException){duplicateMonitor=true;}
+    Check(duplicateMonitor,"DeskZones duplicate reviewed monitor identity rejected");
+    Check(MotionDesk.Widgets.DeskStripWindow.CombineLaunchGroups(new[]{new[]{"one","two"},new[]{"TWO","three"}}).SequenceEqual(new[]{"one","two","three"}),"DeskStrip combines launch groups preserving first occurrence and order");
+    bool groupOverflow=false;try{MotionDesk.Widgets.DeskStripWindow.CombineLaunchGroups(new[]{Enumerable.Range(0,51).Select(i=>i.ToString())});}catch(InvalidOperationException){groupOverflow=true;}
+    Check(groupOverflow,"DeskStrip combine refuses overflowing group rather than dropping apps");
     var organizerPins=new[]{"first","missing","last"};
     Check(StartStudioPreferences.ReviewPinOrder(organizerPins,organizerPins,new[]{"last","missing"}).SequenceEqual(new[]{"last","missing"}),"Start organizer can reorder across pages and preserve missing pins");
     bool staleOrganizer=false;try{StartStudioPreferences.ReviewPinOrder(organizerPins,new[]{"first"},new[]{"first"});}catch(InvalidOperationException){staleOrganizer=true;}

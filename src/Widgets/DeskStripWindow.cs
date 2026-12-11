@@ -1037,11 +1037,29 @@ namespace MotionDesk.Widgets
             using var dialog = new Form { Text = "Opsis · Launch groups", ClientSize = new Size(480, 320),
                 StartPosition = FormStartPosition.CenterParent };
             var list = new ListBox { Dock = DockStyle.Fill };
-            var row = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44 };
+            var row = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 80, AutoScroll = true };
             void RefreshList() { list.Items.Clear(); list.Items.AddRange(_s.LaunchGroups.Keys.OrderBy(x => x).Cast<object>().ToArray()); if (list.Items.Count > 0) list.SelectedIndex = 0; }
             void Add(string text, Action run) { var button = new Button { Text = text, AutoSize = true }; button.Click += (_, _) => run(); row.Controls.Add(button); }
             Add("New / Νέα", () => { EditLaunchGroup(null); RefreshList(); });
             Add("Edit / Επεξεργασία", () => { if (list.SelectedItem is string name) { EditLaunchGroup(name); RefreshList(); } });
+            Add("Combine / Συνένωση", () =>
+            {
+                using var review=new Form { Text="Combine launch groups / Συνένωση ομάδων",ClientSize=new Size(520,360),StartPosition=FormStartPosition.CenterParent };
+                var names=_s.LaunchGroups.Keys.OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase).ToArray();
+                var selected=new CheckedListBox { Dock=DockStyle.Fill,CheckOnClick=true };
+                foreach(var name in names)selected.Items.Add(name,name.Equals(list.SelectedItem as string,StringComparison.OrdinalIgnoreCase));
+                var apply=new Button { Dock=DockStyle.Bottom,Height=36,Text="Review applications / Έλεγχος εφαρμογών",DialogResult=DialogResult.OK };
+                review.Controls.Add(selected);review.Controls.Add(apply);review.AcceptButton=apply;
+                if(review.ShowDialog(dialog)!=DialogResult.OK)return;
+                try
+                {
+                    var groups=selected.CheckedItems.Cast<string>().Select(name=>_s.LaunchGroups.TryGetValue(name,out var paths)?paths.ToArray():throw new InvalidOperationException("Group changed; review again."));
+                    var merged=CombineLaunchGroups(groups);
+                    if(merged.Count>0)EditLaunchGroup(null,merged);
+                    RefreshList();
+                }
+                catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Opsis");}
+            });
             Add("Delete / Διαγραφή", () =>
             {
                 if (list.SelectedItem is not string name || MessageBox.Show(dialog, name + "?", "Opsis",
@@ -1051,7 +1069,20 @@ namespace MotionDesk.Widgets
             dialog.Controls.Add(list); dialog.Controls.Add(row); RefreshList(); dialog.ShowDialog(this);
         }
 
-        private void EditLaunchGroup(string? existing)
+        internal static List<string> CombineLaunchGroups(IEnumerable<IEnumerable<string>> groups)
+        {
+            var merged=new List<string>();var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var paths in groups)
+                foreach(var path in paths)
+                {
+                    if(!seen.Add(path))continue;
+                    if(merged.Count>=50)throw new InvalidOperationException("Maximum 50 applications per group.");
+                    merged.Add(path);
+                }
+            return merged;
+        }
+
+        private void EditLaunchGroup(string? existing, IReadOnlyList<string>? seed = null)
         {
             using var prompt = new Form { Text = "Opsis · Launch group", Width = 450, Height = 410,
                 StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -1063,6 +1094,8 @@ namespace MotionDesk.Widgets
                 name.Text = existing;
                 foreach (var path in saved.Distinct(StringComparer.OrdinalIgnoreCase).Take(50)) list.Items.Add(path, true);
             }
+            if(existing==null && seed!=null)
+                foreach(var path in seed)list.Items.Add(path,true);
             foreach (var path in _s.Paths)
             {
                 string? executable = ResolveTarget(path);
