@@ -112,13 +112,33 @@ internal sealed partial class ContainerHost
 
     /// <summary>Create another imported workspace with only the selected container's references,
     /// keeping the current full layout. This is a metadata operation: no user file is copied.</summary>
-    internal bool CopyContainerIntoNewLayout(string id, string? name)
+    internal bool CopyContainerIntoNewLayout(string id, string? name) => CopyContainersIntoNewLayout(new[]{id},name);
+
+    internal static List<Container>? SelectWorkspaceCopies(IEnumerable<Container> models,IEnumerable<string> ids)
+    {
+        var requested=ids.Take(301).ToArray();
+        if(requested.Length is <1 or >300 || requested.Distinct(StringComparer.Ordinal).Count()!=requested.Length)return null;
+        var byId=models.ToDictionary(c=>c.Id,StringComparer.Ordinal);
+        var result=new List<Container>();
+        foreach(var id in requested)
+        {
+            if(!byId.TryGetValue(id,out var source))return null;
+            var clone=JsonSerializer.Deserialize<Container>(JsonSerializer.Serialize(source))!;
+            (clone.Extra??=new())[LayoutImport.OwnerKey]=JsonSerializer.SerializeToElement("opsis-workspace");
+            result.Add(clone);
+        }
+        return result;
+    }
+
+    // Create a workspace from a reviewed group in one metadata transaction.
+    // Never switch the active layout or move/duplicate the user's actual files.
+    internal bool CopyContainersIntoNewLayout(IEnumerable<string> ids, string? name)
     {
         name = name?.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80) return false;
         Flush();
         var document = _service.Snapshot();
-        var selected = document.Containers.FirstOrDefault(c => c.Id == id);
+        var selected = SelectWorkspaceCopies(document.Containers,ids);
         if (selected == null) return false;
         var package = _organizationPackage;
         if (package?.Layouts.Length >= 60 ||
@@ -130,14 +150,13 @@ internal sealed partial class ContainerHost
             (model.Extra ??= new())[LayoutImport.OwnerKey] = JsonSerializer.SerializeToElement("opsis-workspace");
             return model;
         }
-        var clonedTarget = CloneManaged(selected);
         var existingLayouts = package == null
             ? new[] { new DesktopLayout("Current workspace", document.Containers.Select(CloneManaged).ToList()) }
             : package.Layouts;
         if (existingLayouts.Length >= 60) return false;
         var updated = (package ?? EmptyOrganization) with
         {
-            Layouts = existingLayouts.Append(new DesktopLayout(name, [clonedTarget])).ToArray(),
+            Layouts = existingLayouts.Append(new DesktopLayout(name, selected)).ToArray(),
             Selected = package?.Selected ?? 0
         };
         try { Backup(force: true); } catch (IOException) { }

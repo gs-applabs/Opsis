@@ -1683,6 +1683,11 @@ try
     ExplorerSessionStore.DeleteNamed("Rolling13 fixture");
     bool duplicateLibrary=false;try{ExplorerSessionStore.ParseLibrary(JsonSerializer.Serialize(new ExplorerSessionStore.SessionLibrary(1,new[]{libraryRows.Sessions[0],libraryRows.Sessions[0]})));}catch(InvalidDataException){duplicateLibrary=true;}
     Check(duplicateLibrary,"Explorer library refuses duplicate names before persistence");
+    var copySources=new[]{new Opsis.Containers.Container{Id="one",Title="First"},new Opsis.Containers.Container{Id="two",Title="Second"}};
+    var workspaceCopies=MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"two","one"});
+    Check(workspaceCopies!=null && workspaceCopies.Select(x=>x.Id).SequenceEqual(new[]{"two","one"}) && !ReferenceEquals(workspaceCopies[0],copySources[1]),"DeskContainers batch workspace copy is ordered and independent");
+    workspaceCopies![0].Title="Changed copy";
+    Check(copySources[1].Title=="Second" && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","missing"})==null && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","one"})==null,"DeskContainers batch rejects missing and duplicate identities without mutating sources");
     var organizerPins=new[]{"first","missing","last"};
     Check(StartStudioPreferences.ReviewPinOrder(organizerPins,organizerPins,new[]{"last","missing"}).SequenceEqual(new[]{"last","missing"}),"Start organizer can reorder across pages and preserve missing pins");
     bool staleOrganizer=false;try{StartStudioPreferences.ReviewPinOrder(organizerPins,new[]{"first"},new[]{"first"});}catch(InvalidOperationException){staleOrganizer=true;}
