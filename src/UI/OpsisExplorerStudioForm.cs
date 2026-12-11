@@ -208,7 +208,7 @@ public sealed class OpsisExplorerStudioForm : Form
             renameNamed.Click += (_, _) => TryAction(() =>
             {
                 string oldName = named.Text.Trim();
-                _ = ExplorerSessionStore.ReadNamed(oldName);
+                var expected = ExplorerSessionStore.ReadNamed(oldName);
                 using var rename = new Form { Text = "Rename session / Μετονομασία", StartPosition = FormStartPosition.CenterParent,
                     ClientSize = new Size(420, 108), MinimumSize = new Size(350, 145),
                     BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
@@ -223,7 +223,7 @@ public sealed class OpsisExplorerStudioForm : Form
                 newName.SelectAll();
                 if (rename.ShowDialog(dialog) != DialogResult.OK) return;
                 string requested = newName.Text.Trim();
-                ExplorerSessionStore.RenameNamed(oldName, requested);
+                ExplorerSessionStore.RenameReviewedNamed(oldName, requested, expected);
                 RefreshNamed(requested);
             });
             duplicateNamed.Click += (_, _) => TryAction(() =>
@@ -590,8 +590,13 @@ public sealed class OpsisExplorerStudioForm : Form
             else
             {
                 bool exists=ExplorerSessionStore.ListNamed().Contains(requested,StringComparer.OrdinalIgnoreCase);
-                if(exists && !Confirm("Replace named session / Αντικατάσταση: "+requested+"?"))return;
-                ExplorerSessionStore.SaveNamed(requested,paths,exists);
+                if(exists)
+                {
+                    var expected=ExplorerSessionStore.ReadNamed(requested);
+                    if(!Confirm("Replace named session / Αντικατάσταση: "+requested+"?\n\n"+string.Join("\n",expected)))return;
+                    ExplorerSessionStore.ReplaceReviewedNamed(requested,paths,expected);
+                }
+                else ExplorerSessionStore.SaveNamed(requested,paths);
             }
             status.Text="Saved verified folder order / Αποθηκεύτηκαν "+paths.Length+" φάκελοι: "+(requested.Length==0?"Default":requested);
         });

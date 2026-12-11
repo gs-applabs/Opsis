@@ -114,6 +114,19 @@ public static class ExplorerSessionStore
 
     /// <summary>Rename one saved session atomically, retaining its original folder order.
     /// No replacement, folder access or native shell writes are performed.</summary>
+    public static void RenameReviewedNamed(string name, string newName, string[] expected)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.TryGetValue(name, out var actual) ||
+                !actual.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Saved session changed; load and review again.");
+            RenameNamed(name, newName);
+        }
+    }
+
     public static void RenameNamed(string name, string newName)
     {
         if (!ValidSessionName(name) || !ValidSessionName(newName))

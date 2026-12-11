@@ -3539,6 +3539,13 @@ try
     try { ExplorerSessionStore.ReplaceReviewedNamed("Work Copy", new[]{localFolder}, oldCopy); }
     catch (InvalidOperationException) { staleSession = true; }
     Check(staleSession && ExplorerSessionStore.ReadNamed("Work Copy").Single() != localFolder, "Explorer reviewed replacement refuses changed saved session");
+    bool staleRename = false;
+    try { ExplorerSessionStore.RenameReviewedNamed("Work Copy", "Changed Copy", oldCopy); }
+    catch (InvalidOperationException) { staleRename = true; }
+    Check(staleRename && ExplorerSessionStore.ListNamed().Contains("Work Copy") &&
+        !ExplorerSessionStore.ListNamed().Contains("Changed Copy"), "Explorer reviewed rename refuses changed saved session");
+    ExplorerSessionStore.RenameReviewedNamed("Work Copy", "Changed Copy", ExplorerSessionStore.ReadNamed("Work Copy"));
+    ExplorerSessionStore.RenameReviewedNamed("Changed Copy", "Work Copy", ExplorerSessionStore.ReadNamed("Changed Copy"));
     bool staleDelete = false;
     try { ExplorerSessionStore.DeleteReviewedNamed("Work Copy", oldCopy); }
     catch (InvalidOperationException) { staleDelete = true; }
