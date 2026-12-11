@@ -4093,7 +4093,9 @@ try
         OpsisWidgetDesigner.FormatTemporal("Date", dateRain.DisplayFormat, fixedTime) == "24/11/2026",
         "Rainmeter numeric date preserves literal separators");
     foreach (var dateCase in new[] { (Rain: "%Y-%m-%d", Native: "yyyy-MM-dd", Expected: "2026-11-24"),
-        (Rain: "%m/%d/%Y", Native: "MM/dd/yyyy", Expected: "11/24/2026") })
+        (Rain: "%m/%d/%Y", Native: "MM/dd/yyyy", Expected: "11/24/2026"),
+        (Rain: "%Y/%m/%d", Native: "yyyy/MM/dd", Expected: "2026/11/24"),
+        (Rain: "%Y.%m.%d", Native: "yyyy.MM.dd", Expected: "2026.11.24") })
     {
         var preview = OpsisRainmeterSkinImporter.PreviewIni(supportedRainmeter.Replace("%H:%M", dateCase.Rain), "Numeric Date");
         var layout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(preview));

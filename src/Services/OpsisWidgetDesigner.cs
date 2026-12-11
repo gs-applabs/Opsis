@@ -239,7 +239,7 @@ public static class OpsisWidgetDesigner
 
     // One allowlist for importer validation, editor selection and native renderer.
     private static readonly string[] ClockFormats = ["HH:mm", "HH:mm:ss", "hh:mm tt", "hh:mm:ss tt"];
-    private static readonly string[] DateFormats = ["dd/MM/yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dddd, dd MMMM yyyy", "dd.MM.yyyy", "dd-MM-yyyy"];
+    private static readonly string[] DateFormats = ["dd/MM/yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dddd, dd MMMM yyyy", "dd.MM.yyyy", "dd-MM-yyyy", "yyyy/MM/dd", "yyyy.MM.dd"];
     private static string[] AllowedFormats(string binding) => binding switch
     {
         "Clock" => ClockFormats, "Date" => DateFormats, _ => Array.Empty<string>()
@@ -259,6 +259,7 @@ public static class OpsisWidgetDesigner
             "dd.MM.yyyy" => "dd'.'MM'.'yyyy", "dd-MM-yyyy" => "dd'-'MM'-'yyyy",
             "dd/MM/yyyy" => "dd'/'MM'/'yyyy", "yyyy-MM-dd" => "yyyy'-'MM'-'dd",
             "MM/dd/yyyy" => "MM'/'dd'/'yyyy", "dddd, dd MMMM yyyy" => "dddd, dd MMMM yyyy",
+            "yyyy/MM/dd" => "yyyy'/'MM'/'dd", "yyyy.MM.dd" => "yyyy'.'MM'.'dd",
             _ => binding == "Clock" ? "HH:mm:ss" : "dddd, dd MMMM yyyy" };
         return value.ToString(pattern, System.Globalization.CultureInfo.CurrentCulture);
     }

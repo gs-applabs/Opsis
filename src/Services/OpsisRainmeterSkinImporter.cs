@@ -576,6 +576,8 @@ public static class OpsisRainmeterSkinImporter
                     "%m/%d/%Y" => ("Date", "MM/dd/yyyy"),
                     "%d.%m.%Y" => ("Date", "dd.MM.yyyy"),
                     "%d-%m-%Y" => ("Date", "dd-MM-yyyy"),
+                    "%Y/%m/%d" => ("Date", "yyyy/MM/dd"),
+                    "%Y.%m.%d" => ("Date", "yyyy.MM.dd"),
                     "%A, %d %B %Y" => ("Date", "dddd, dd MMMM yyyy"),
                     _ => throw new InvalidDataException("Unsupported Rainmeter Time format.")
                 };
