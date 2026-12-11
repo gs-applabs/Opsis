@@ -3539,7 +3539,11 @@ try
     try { ExplorerSessionStore.ReplaceReviewedNamed("Work Copy", new[]{localFolder}, oldCopy); }
     catch (InvalidOperationException) { staleSession = true; }
     Check(staleSession && ExplorerSessionStore.ReadNamed("Work Copy").Single() != localFolder, "Explorer reviewed replacement refuses changed saved session");
-    ExplorerSessionStore.DeleteNamed("Work Copy");
+    bool staleDelete = false;
+    try { ExplorerSessionStore.DeleteReviewedNamed("Work Copy", oldCopy); }
+    catch (InvalidOperationException) { staleDelete = true; }
+    Check(staleDelete && ExplorerSessionStore.ListNamed().Contains("Work Copy"), "Explorer reviewed deletion refuses changed saved session");
+    Check(ExplorerSessionStore.DeleteReviewedNamed("Work Copy", ExplorerSessionStore.ReadNamed("Work Copy")), "Explorer reviewed deletion removes only reviewed metadata");
     ExplorerSessionStore.SaveNamed("WORK",new[]{localFolder},replace:true);
     Check(ExplorerSessionStore.DeleteNamed("work") && ExplorerSessionStore.ListNamed().Length==0,
         "Explorer named session deletion only removes metadata");

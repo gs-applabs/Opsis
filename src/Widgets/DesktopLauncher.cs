@@ -22,6 +22,9 @@ internal sealed class DesktopLauncher : Form
     private Entry[] _index = [];
     private readonly CheckBox _pinnedOnly = new() { AutoSize = true };
     private readonly ComboBox _startFolder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+    private readonly Button _moreResults = new() { AutoSize = true, Visible = false };
+    private int _startResultLimit = 75;
+    private const int MaximumStartResults = 1000;
     private readonly Button _pin = new() { AutoSize = true, Enabled = false };
     private readonly Button _pinUp = new() { AutoSize = true, Enabled = false };
     private readonly Button _pinDown = new() { AutoSize = true, Enabled = false };
@@ -146,13 +149,17 @@ internal sealed class DesktopLauncher : Form
                 shortcuts.Controls.Add(button);
             }
             _pinnedOnly.Text = MainWindow.StudioText("Pinned only", "Μόνο καρφιτσωμένα");
-            _pinnedOnly.CheckedChanged += (_, _) => Filter();
+            _pinnedOnly.CheckedChanged += (_, _) => { _startResultLimit = 75; Filter(); };
             shortcuts.Controls.Add(_pinnedOnly);
             _startFolder.AccessibleName = MainWindow.StudioText("Start menu folder", "Φάκελος μενού Έναρξη");
             _startFolder.Items.Add(MainWindow.StudioText("All folders", "Όλοι οι φάκελοι"));
             _startFolder.SelectedIndex = 0;
-            _startFolder.SelectedIndexChanged += (_, _) => Filter();
+            _startFolder.SelectedIndexChanged += (_, _) => { _startResultLimit = 75; Filter(); };
             shortcuts.Controls.Add(_startFolder);
+            _moreResults.Text = MainWindow.StudioText("Show more", "Περισσότερα");
+            _moreResults.Click += (_, _) => { _startResultLimit = Math.Min(MaximumStartResults, _startResultLimit + 75); Filter(); };
+            StyleShortcut(_moreResults);
+            shortcuts.Controls.Add(_moreResults);
             _pin.Text = MainWindow.StudioText("Pin", "Καρφίτσωμα");
             _pin.Click += (_, _) => ToggleSelectedPin();
             StyleShortcut(_pin);
@@ -218,7 +225,7 @@ internal sealed class DesktopLauncher : Form
         conflicts.Click += (_, _) => HotkeyDiagnosticDialog.Open(this);
         launcherTools.Controls.Add(conflicts);
         layout.Controls.Add(launcherTools, 0, nextRow);
-        _query.TextChanged += (_, _) => Filter();
+        _query.TextChanged += (_, _) => { _startResultLimit = 75; Filter(); };
         _results.DoubleClick += (_, _) => LaunchSelection();
         KeyDown += (_, e) =>
         {
@@ -368,7 +375,12 @@ internal sealed class DesktopLauncher : Form
             .Where(pair => pair.score >= 0)
             .OrderByDescending(pair => pair.score).ThenBy(pair => pair.entry.PinRank).ThenByDescending(pair => pair.entry.Window != IntPtr.Zero)
             .ThenBy(pair => pair.entry.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Take(ResultLimit(_startMenu && _pinnedOnly.Checked)).Select(pair => pair.entry).ToList();
+            .Take((_startMenu && !_pinnedOnly.Checked ? _startResultLimit : ResultLimit(_startMenu && _pinnedOnly.Checked)) + 1)
+            .Select(pair => pair.entry).ToList();
+        int limit = _startMenu && !_pinnedOnly.Checked ? _startResultLimit : ResultLimit(_startMenu && _pinnedOnly.Checked);
+        bool hasMore = matches.Count > limit;
+        if (hasMore) matches.RemoveAt(matches.Count - 1);
+        _moreResults.Visible = _startMenu && !_pinnedOnly.Checked && hasMore && limit < MaximumStartResults;
         if (groupFilter == null && (!_startMenu || !_pinnedOnly.Checked) && query.Length > 0 && Path.IsPathFullyQualified(query) && !query.StartsWith(@"\") && (File.Exists(query) || Directory.Exists(query)))
             matches.Insert(0, new Entry(query, query));
         _results.BeginUpdate();
@@ -408,7 +420,7 @@ internal sealed class DesktopLauncher : Form
         if (!_startMenu || _pinUpdate || IsDisposed) return;
         var entry = SelectedEntry;
         _pin.Enabled = entry != null && entry.Window == IntPtr.Zero && entry.Group.Length > 0;
-        bool ordered = _pin.Enabled && entry!.PinRank != int.MaxValue && _pinnedOnly.Checked && string.IsNullOrWhiteSpace(_query.Text);
+        bool ordered = _pin.Enabled && entry!.PinRank != int.MaxValue && _pinnedOnly.Checked && _startFolder.SelectedIndex <= 0 && string.IsNullOrWhiteSpace(_query.Text);
         _pinUp.Enabled = ordered && _index.Any(x => x.PinRank < entry!.PinRank);
         _pinDown.Enabled = ordered && _index.Any(x => x.PinRank != int.MaxValue && x.PinRank > entry!.PinRank);
         _pin.Text = entry != null && entry.PinRank != int.MaxValue

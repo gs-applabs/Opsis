@@ -241,9 +241,10 @@ public sealed class OpsisExplorerStudioForm : Form
             deleteNamed.Click += (_, _) => TryAction(() =>
             {
                 string name = named.Text.Trim();
-                if (MessageBox.Show(dialog, "Delete saved session " + name + "? No actual files will be deleted.", "Opsis",
+                var expected = ExplorerSessionStore.ReadNamed(name);
+                if (MessageBox.Show(dialog, "Delete saved session " + name + "? No actual files will be deleted.\n\n" + string.Join("\n", expected), "Opsis",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                ExplorerSessionStore.DeleteNamed(name);
+                ExplorerSessionStore.DeleteReviewedNamed(name, expected);
                 RefreshNamed();
             });
             async Task RunSessionAction(Func<Task> action)

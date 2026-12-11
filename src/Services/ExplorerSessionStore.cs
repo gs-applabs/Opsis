@@ -226,6 +226,19 @@ public static class ExplorerSessionStore
         }
     }
 
+    public static bool DeleteReviewedNamed(string name, string[] expected)
+    {
+        if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.");
+        lock (SessionGate)
+        {
+            var sessions = ReadNamedCore();
+            if (!sessions.TryGetValue(name, out var actual) ||
+                !actual.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Saved session changed; load and review again.");
+            return DeleteNamed(name);
+        }
+    }
+
     public static bool DeleteNamed(string name)
     {
         if (!ValidSessionName(name)) throw new ArgumentException("Invalid session name.", nameof(name));
