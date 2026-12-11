@@ -1007,5 +1007,5 @@
   "Guide.Dark": "Sombre",
   "Guide.Light": "Clair",
   "Guide.Family": "Découvrir la famille",
-  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0 : fonctionnement intégré uniquement, corrections de l’activation et de la navigation familiale. Anciennes versions bloquées. Menus de notification plus réactifs grâce au cache des menus d’extensions et aux rappels protégés ; style Opsis.UI conservé. Diagnostic des blocages de sécurité et accès à la récupération. Suppression de la dépendance Channels du répartiteur Crawler ; libération plus sûre de WebView2 et des menus. Chronikologio 2.0.0 uniquement, ABI 1.0.0.0."
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0 : fonctionnement intégré uniquement, corrections de l’activation et de la navigation familiale. Anciennes versions bloquées. Menus de notification plus réactifs grâce au cache des menus d’extensions et aux rappels protégés ; style Opsis.UI conservé. Diagnostic des blocages de sécurité et accès à la récupération. Suppression de la dépendance Channels du répartiteur Crawler ; libération plus sûre de WebView2 et des menus. Chronikologio 2.0.0 uniquement, ABI 1.0.0.0.\n~ Correction du blocage d’Opsis et de l’Explorateur peu après le démarrage : les processus du fond animé ne sont plus suspendus. Le News Crawler installé par le programme ne redemande plus d’approbation."
 }

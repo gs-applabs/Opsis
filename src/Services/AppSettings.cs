@@ -16,7 +16,7 @@ namespace MotionDesk.Services
         public bool PauseOnRemoteSession { get; set; } = true;
         public bool PauseOnBatterySaver { get; set; } = true;
         // After a pause lasts 15 s the WebView2 process tree is suspended (0% CPU/GPU); resumed instantly when the pause ends.
-        // Unused since 3.0.1.3646 (see WallpaperWindow); kept so existing settings files keep their shape.
+        // Unused since 3.0.1.3645 (see WallpaperWindow); kept so existing settings files keep their shape.
         public bool WallpaperHeavyPause { get; set; } = true;
         public bool PauseOnScreensaver { get; set; } = true;
         // Wallpaper audio (only when the user switched it on) is muted while another application plays sound.

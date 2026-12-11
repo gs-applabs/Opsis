@@ -12,3 +12,5 @@
 - Setup explains the Windows compatibility review path after integrated Crawler installation; it does not automatically approve Windows changes or reset existing approvals. Installer regression verifies that the existing guard state survives unchanged.
 
 - Performance audit: ZoneSnap preview bounds repeated compatibility-state disk reads to a 250 ms cadence during dragging; immediate runtime holds and full commit checks remain. Avoids rebuilding default layout on each visual tick and double-rendering magnetic overlays. Actual frame-time measurements remain pending.
+
+- Fixed Opsis and Explorer hanging shortly after start: live wallpaper processes are no longer suspended. The News Crawler installed by setup no longer asks for approval again.

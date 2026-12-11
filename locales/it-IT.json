@@ -1007,5 +1007,5 @@
   "Guide.Dark": "Scuro",
   "Guide.Light": "Chiaro",
   "Guide.Family": "Scopri la famiglia",
-  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: solo modalità integrata, correzioni di attivazione e navigazione della famiglia. Versioni precedenti bloccate. Menu dell’area di notifica più reattivi con cache e callback protetti; stile Opsis.UI mantenuto. Diagnostica dei blocchi di sicurezza e accesso al ripristino. Rimossa la dipendenza Channels dal dispatcher di Crawler; rilascio più sicuro di WebView2 e dei menu. Solo Chronikologio 2.0.0 con ABI 1.0.0.0."
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: solo modalità integrata, correzioni di attivazione e navigazione della famiglia. Versioni precedenti bloccate. Menu dell’area di notifica più reattivi con cache e callback protetti; stile Opsis.UI mantenuto. Diagnostica dei blocchi di sicurezza e accesso al ripristino. Rimossa la dipendenza Channels dal dispatcher di Crawler; rilascio più sicuro di WebView2 e dei menu. Solo Chronikologio 2.0.0 con ABI 1.0.0.0.\n~ Risolto il blocco di Opsis ed Esplora risorse poco dopo l’avvio: i processi dello sfondo animato non vengono più sospesi. Il News Crawler installato dal setup non richiede di nuovo l’approvazione."
 }

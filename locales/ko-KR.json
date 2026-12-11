@@ -1007,5 +1007,5 @@
   "Guide.Dark": "어둡게",
   "Guide.Light": "밝게",
   "Guide.Family": "제품군 둘러보기",
-  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: 통합 모드 전용, 활성화 및 제품군 탐색 수정, 이전 버전 차단. 플러그인 메뉴 캐시와 보호된 콜백으로 알림 영역 응답성 개선, Opsis.UI 스타일 유지. 안전 보류 진단 및 복구 접근. Crawler 이벤트 디스패처의 Channels 종속성 제거, WebView2와 메뉴의 안전한 해제. Chronikologio 2.0.0(ABI 1.0.0.0)만 지원."
+  "VersionNotes.3.0.1.3645": "News Crawler 0.31.0: 통합 모드 전용, 활성화 및 제품군 탐색 수정, 이전 버전 차단. 플러그인 메뉴 캐시와 보호된 콜백으로 알림 영역 응답성 개선, Opsis.UI 스타일 유지. 안전 보류 진단 및 복구 접근. Crawler 이벤트 디스패처의 Channels 종속성 제거, WebView2와 메뉴의 안전한 해제. Chronikologio 2.0.0(ABI 1.0.0.0)만 지원.\n~ 시작 직후 Opsis와 탐색기가 멈추던 문제를 해결했습니다. 라이브 배경화면 프로세스를 더 이상 일시 중단하지 않습니다. 설치 프로그램이 설치한 News Crawler는 다시 승인을 요청하지 않습니다."
 }

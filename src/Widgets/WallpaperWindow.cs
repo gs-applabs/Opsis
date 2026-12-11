@@ -1678,7 +1678,7 @@ namespace MotionDesk.Widgets
             _fullscreenCheckTimer.Start();
         }
 
-        // The WebView2 process tree is never suspended (3.0.1.3646). Its windows are children of the Explorer desktop and the runtime is shared with the widgets,
+        // The WebView2 process tree is never suspended (3.0.1.3645). Its windows are children of the Explorer desktop and the runtime is shared with the widgets,
         // the main window and plugins, so a suspended browser froze Opsis shortly after start and could freeze Explorer. Pausing stays inside WebView2.
 
         public void EnsureStarted() => Enable();
