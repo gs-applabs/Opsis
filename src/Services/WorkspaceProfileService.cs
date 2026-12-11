@@ -381,7 +381,7 @@ public static class WorkspaceProfileService
         var path = ManagedProfilePath(name);
         if (!replace && (File.Exists(path) || File.Exists(path + ".bak")))
             throw new IOException("Profile already exists; explicit replacement required.");
-        if (replace) OpsisRecoveryHub.Snapshot("Before replacing workspace profile " + name);
+        if (replace) OpsisRecoveryHub.SnapshotWorkspaceProfile(name);
         Save(name);
     }
 
@@ -389,7 +389,7 @@ public static class WorkspaceProfileService
     {
         var path = ManagedProfilePath(name);
         if (!File.Exists(path) && !File.Exists(path + ".bak")) return;
-        OpsisRecoveryHub.Snapshot("Before deleting workspace profile " + name);
+        OpsisRecoveryHub.SnapshotWorkspaceProfile(name);
         // A recovery copy cannot silently resurrect a deliberately removed profile.
         // Remove the backup first so failure leaves the primary accessible.
         if (File.Exists(path + ".bak")) File.Delete(path + ".bak");

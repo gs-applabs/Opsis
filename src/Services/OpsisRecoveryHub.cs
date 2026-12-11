@@ -60,6 +60,13 @@ public static partial class OpsisRecoveryHub
         if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json" or "gallery-managed-themes.json" or "zone-presets.json") return true;
         if (p is "native-profiles/explorer-view-before-opsis.json" or
             "native-profiles/taskbar-before-opsis.json") return true;
+        if (p.StartsWith("profiles/", StringComparison.Ordinal) && p.Count(ch => ch == '/') == 1)
+        {
+            var file = p[9..];
+            if (file.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)) file = file[..^4];
+            return file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                file.Length > 5 && AutomationService.IsExactProfileName(file[..^5]);
+        }
         if (p.StartsWith("widget-designs/", StringComparison.OrdinalIgnoreCase) &&
             p.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && p.Count(ch => ch == '/') == 1)
             return true;
@@ -115,7 +122,17 @@ public static partial class OpsisRecoveryHub
             yield return "appearance-presets/" + Path.GetFileName(path);
     }
 
-    public static SnapshotManifest Snapshot(string reason)
+    public static SnapshotManifest Snapshot(string reason) => SnapshotCore(reason, OwnedFiles().Where(IsAllowed));
+
+    // A profile-specific restore must not roll back unrelated desktop settings.
+    internal static SnapshotManifest SnapshotWorkspaceProfile(string name)
+    {
+        var relative = "profiles/" + name + ".json";
+        if (!IsAllowed(relative)) throw new InvalidDataException("Invalid workspace recovery path.");
+        return SnapshotCore("Workspace profile: " + name, new[] { relative, relative + ".bak" });
+    }
+
+    private static SnapshotManifest SnapshotCore(string reason, IEnumerable<string> files)
     {
         lock (Sync)
         {
@@ -129,9 +146,11 @@ public static partial class OpsisRecoveryHub
                 Id = id, Reason = reason, WindowsBuild = WindowsFingerprint(), CreatedUtc = DateTime.UtcNow
             };
             long total = 0;
-            foreach (var relative in OwnedFiles().Where(IsAllowed).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var relative in files.Distinct(StringComparer.OrdinalIgnoreCase))
             {
+                if (!IsAllowed(relative)) throw new InvalidDataException("Unsupported snapshot path.");
                 var source = SourceFor(relative);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
                 if (!File.Exists(source)) continue;
                 MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
                 var info = new FileInfo(source);
@@ -229,7 +248,7 @@ public static partial class OpsisRecoveryHub
                 // Retain exactly the verified bytes, including any original BOM.
                 validated.Add((bytes, destination, entry.RelativePath));
             }
-            var safety = Snapshot("Automatic backup before settings restore");
+            var safety = SnapshotCore("Automatic backup before settings restore", validated.Select(item => item.relative));
             var safetyEntries = safety.Files.ToDictionary(e => Path.GetFullPath(SourceFor(e.RelativePath)),
                 StringComparer.OrdinalIgnoreCase);
             var original = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);

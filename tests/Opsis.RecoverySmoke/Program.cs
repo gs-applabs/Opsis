@@ -86,5 +86,16 @@ try
         "successful multi-file commit");
     Check(Child(null, "--recover") == 0 && Phase() == "Committed" &&
         File.ReadAllText(settings) == "{\"target\":1}", "committed restore is not replayed");
+    var profileDir=Path.Combine(root,"profiles"); Directory.CreateDirectory(profileDir);
+    var profileFile=Path.Combine(profileDir,"Recovery fixture.json");
+    File.WriteAllText(profileFile,"{\"original\":true}");
+    File.WriteAllText(profileFile+".bak","{\"backup\":true}");
+    WorkspaceProfileService.DeleteReviewed("Recovery fixture");
+    Check(!File.Exists(profileFile)&&!File.Exists(profileFile+".bak"),"reviewed deletion removes profile and backup");
+    var profileSnapshot=OpsisRecoveryHub.List().First(x=>x.Reason=="Workspace profile: Recovery fixture");
+    Check(profileSnapshot.Files.Count==2 && profileSnapshot.Files.All(x=>x.RelativePath.StartsWith("profiles/")),"profile recovery snapshot contains only selected profile and backup");
+    File.WriteAllText(settings,"{\"unrelated\":true}");
+    Check(Child(null,"--restore",profileSnapshot.Id)==0 && File.ReadAllText(profileFile)=="{\"original\":true}" &&
+        File.ReadAllText(profileFile+".bak")=="{\"backup\":true}" && File.ReadAllText(settings)=="{\"unrelated\":true}","deleted workspace restores both copies without touching unrelated settings");
 }
 finally { Directory.Delete(root, true); }
