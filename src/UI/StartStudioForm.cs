@@ -62,6 +62,8 @@ public sealed class StartStudioForm : Form
         pinUp.Click += (_, _) => MoveSelectedPin(-1);
         pinDown.Click += (_, _) => MoveSelectedPin(1);
         _toolbar.Controls.Add(pinUp); _toolbar.Controls.Add(pinDown);
+        var organizePins=new Button { Text="Organize pins / Οργάνωση", AutoSize=true };
+        organizePins.Click+=(_,_)=>OrganizePins();_toolbar.Controls.Add(organizePins);
         _toolbar.Controls.Add(_refreshButton);
         _groupFilter.Items.Add(new GroupChoice(null,"All groups / Όλες οι ομάδες"));
         _groupFilter.SelectedIndex=0;
@@ -353,6 +355,39 @@ public sealed class StartStudioForm : Form
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
+
+    private void OrganizePins()
+    {
+        try
+        {
+            var expected=StartStudioPreferences.Read().PinnedShortcuts.ToArray();
+            using var dialog=new Form { Text="Organize all pins / Οργάνωση καρφιτσωμένων", StartPosition=FormStartPosition.CenterParent, ClientSize=new System.Drawing.Size(620,430), MinimumSize=new System.Drawing.Size(480,350), BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
+            var list=new ListBox { Dock=DockStyle.Fill, HorizontalScrollbar=true, DisplayMember="Label" };
+            foreach(var path in expected)
+            {
+                var entry=_entries.FirstOrDefault(x=>string.Equals(x.Path,path,StringComparison.OrdinalIgnoreCase));
+                list.Items.Add(new PinReviewRow(path,entry==null?Path.GetFileNameWithoutExtension(path)+" (not indexed / εκτός ευρετηρίου)":entry.Name+" — "+entry.Group));
+            }
+            var controls=new FlowLayoutPanel { Dock=DockStyle.Bottom, Height=75, AutoScroll=true };
+            void Move(int offset)
+            {
+                int from=list.SelectedIndex,to=from+offset;
+                if(from<0||to<0||to>=list.Items.Count)return;
+                var item=list.Items[from];list.Items.RemoveAt(from);list.Items.Insert(to,item);list.SelectedIndex=to;
+            }
+            var up=new Button{Text="↑",AutoSize=true,AccessibleName="Move pin up"};up.Click+=(_,_)=>Move(-1);
+            var down=new Button{Text="↓",AutoSize=true,AccessibleName="Move pin down"};down.Click+=(_,_)=>Move(1);
+            var remove=new Button{Text="Remove pin / Αφαίρεση",AutoSize=true};remove.Click+=(_,_)=>{if(list.SelectedIndex>=0)list.Items.RemoveAt(list.SelectedIndex);};
+            var save=new Button{Text="Save / Αποθήκευση",AutoSize=true,DialogResult=DialogResult.OK};
+            var cancel=new Button{Text="Cancel / Ακύρωση",AutoSize=true,DialogResult=DialogResult.Cancel};
+            controls.Controls.AddRange([up,down,remove,save,cancel]);dialog.Controls.Add(list);dialog.Controls.Add(controls);dialog.AcceptButton=save;dialog.CancelButton=cancel;
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            StartStudioPreferences.SaveReviewedPinOrder(expected,list.Items.Cast<PinReviewRow>().Select(x=>x.Path).ToArray());
+            _pinOrder=StartStudioPreferences.Read().PinnedShortcuts.ToList();_pinned=_pinOrder.ToHashSet(StringComparer.OrdinalIgnoreCase);RefreshResults();
+        }
+        catch(Exception ex){MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+    }
+    private sealed record PinReviewRow(string Path,string Label);
 
     private void MoveSelectedPin(int direction)
     {

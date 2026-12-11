@@ -181,6 +181,66 @@ public static class ExplorerSessionStore
         return ParsePortableNamed(ReadSessionText(path, 512 * 1024));
     }
 
+    public sealed record SessionLibrary(int Schema, PortableSession[] Sessions);
+    public sealed record LibraryImportResult(int Added, int Existing);
+
+    internal static SessionLibrary ParseLibrary(string json)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024)
+            throw new InvalidDataException("Explorer library exceeds quota.");
+        using var doc = JsonDocument.Parse(json);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+            doc.RootElement.EnumerateObject().Any(p=>p.Name is not ("Schema" or "Sessions")) ||
+            !doc.RootElement.TryGetProperty("Schema",out var schema) || schema.ValueKind!=JsonValueKind.Number || !schema.TryGetInt32(out int version) || version!=1 ||
+            !doc.RootElement.TryGetProperty("Sessions",out var rows) || rows.ValueKind!=JsonValueKind.Array || rows.GetArrayLength()>MaximumNamedSessions)
+            throw new InvalidDataException("Invalid Explorer session library.");
+        var sessions=rows.EnumerateArray().Select(row=>ParsePortableNamed(row.GetRawText())).ToArray();
+        if (sessions.Select(x=>x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=sessions.Length)
+            throw new InvalidDataException("Duplicate session names in library.");
+        return new SessionLibrary(1,sessions);
+    }
+
+    public static SessionLibrary ReadLibrary(string source)
+    {
+        RequirePortableSessionPath(source);
+        return ParseLibrary(ReadSessionText(source,4*1024*1024));
+    }
+
+    public static void ExportLibrary(string destination)
+    {
+        RequirePortableSessionPath(destination);
+        string json;
+        lock (SessionGate)
+        {
+            var rows=ReadNamedCore().Select(x=>new PortableSession(1,x.Key,x.Value)).ToArray();
+            json=JsonSerializer.Serialize(new SessionLibrary(1,rows));
+            _=ParseLibrary(json);
+        }
+        using var stream=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        using var writer=new StreamWriter(stream,new System.Text.UTF8Encoding(false),leaveOpen:true);
+        writer.Write(json);writer.Flush();stream.Flush(true);
+    }
+
+    // Non-destructive import. Validate the entire reviewed library before any write;
+    // existing session names always win and capacity overflow rejects the whole batch.
+    public static LibraryImportResult MergeLibrary(SessionLibrary library)
+    {
+        var incoming=ParseLibrary(JsonSerializer.Serialize(library));
+        lock(SessionGate)
+        {
+            var sessions=ReadNamedCore();int added=0,existing=0;
+            foreach(var row in incoming.Sessions)
+            {
+                if(sessions.ContainsKey(row.Name)){existing++;continue;}
+                sessions.Add(row.Name,row.Folders.ToArray());added++;
+            }
+            if(sessions.Count>MaximumNamedSessions)throw new InvalidOperationException("Maximum 32 named sessions; no sessions imported.");
+            if(added>0){OpsisRecoveryHub.Snapshot("Before importing Explorer session library");WriteNamedCore(sessions);}
+            return new LibraryImportResult(added,existing);
+        }
+    }
+
     public static void ExportPortableNamed(string name, string destination)
     {
         RequirePortableSessionPath(destination);

@@ -197,6 +197,30 @@ public static class StartStudioPreferences
         }
     }
 
+    // Review the full pin order, including shortcuts temporarily absent from the scan.
+    // Reordering/removal never admits new paths. Refuse stale dialogs rather than overwrite newer changes.
+    internal static List<string> ReviewPinOrder(IEnumerable<string> current, IEnumerable<string> expected, IEnumerable<string> requested)
+    {
+        var original=current.ToArray();var before=expected.ToArray();var next=requested.ToArray();
+        if(!original.SequenceEqual(before,StringComparer.OrdinalIgnoreCase))throw new InvalidOperationException("Pins changed; reopen the organizer.");
+        var known=original.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if(next.Length>250 || next.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=next.Length || next.Any(x=>!known.Contains(x)))
+            throw new InvalidDataException("Only existing pins may be reordered or removed.");
+        return next.Select(x=>original.First(y=>string.Equals(x,y,StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
+    internal static void SaveReviewedPinOrder(string[] expected,string[] requested)
+    {
+        lock(Gate)
+        {
+            var data=Read();var next=ReviewPinOrder(data.PinnedShortcuts,expected,requested);
+            if(data.PinnedShortcuts.SequenceEqual(next,StringComparer.OrdinalIgnoreCase))return;
+            OpsisRecoveryHub.Snapshot("Before organizing Start pins");
+            data.PinnedShortcuts=next;
+            AtomicFile.WriteAllText(Config,JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true}));
+        }
+    }
+
     public static bool MovePinned(string path, int direction)
     {
         lock (Gate)

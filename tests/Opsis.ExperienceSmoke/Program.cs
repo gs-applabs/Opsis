@@ -1675,6 +1675,20 @@ try
     bool missingDependencyDenied = false;
     try { PluginCapabilityManifest.RequireCompatibleApi(sdkFixture); } catch (InvalidDataException) { missingDependencyDenied = true; }
     Check(missingDependencyDenied, "R118 missing declared dependency fails before loading");
+    var libraryRows=new ExplorerSessionStore.SessionLibrary(1,new[]{new ExplorerSessionStore.PortableSession(1,"Rolling13 fixture",new[]{@"C:\Windows",@"C:\Temp"})});
+    Check(ExplorerSessionStore.ParseLibrary(JsonSerializer.Serialize(libraryRows)).Sessions[0].Folders.SequenceEqual(libraryRows.Sessions[0].Folders),"Explorer library preserves ordered folders");
+    var mergedLibrary=ExplorerSessionStore.MergeLibrary(libraryRows);
+    Check(mergedLibrary.Added==1 && ExplorerSessionStore.MergeLibrary(libraryRows).Existing==1,"Explorer library import is non-destructive and idempotent");
+    Check(ExplorerSessionStore.ReadNamed("Rolling13 fixture").SequenceEqual(libraryRows.Sessions[0].Folders),"Explorer library persisted through existing named store");
+    ExplorerSessionStore.DeleteNamed("Rolling13 fixture");
+    bool duplicateLibrary=false;try{ExplorerSessionStore.ParseLibrary(JsonSerializer.Serialize(new ExplorerSessionStore.SessionLibrary(1,new[]{libraryRows.Sessions[0],libraryRows.Sessions[0]})));}catch(InvalidDataException){duplicateLibrary=true;}
+    Check(duplicateLibrary,"Explorer library refuses duplicate names before persistence");
+    var organizerPins=new[]{"first","missing","last"};
+    Check(StartStudioPreferences.ReviewPinOrder(organizerPins,organizerPins,new[]{"last","missing"}).SequenceEqual(new[]{"last","missing"}),"Start organizer can reorder across pages and preserve missing pins");
+    bool staleOrganizer=false;try{StartStudioPreferences.ReviewPinOrder(organizerPins,new[]{"first"},new[]{"first"});}catch(InvalidOperationException){staleOrganizer=true;}
+    Check(staleOrganizer,"Start organizer rejects stale reviewed pin order");
+    bool injectedOrganizer=false;try{StartStudioPreferences.ReviewPinOrder(organizerPins,organizerPins,new[]{"new"});}catch(InvalidDataException){injectedOrganizer=true;}
+    Check(injectedOrganizer,"Start organizer cannot add unreviewed shortcuts");
     var originalPagePins = new List<string> { "existing", "outside-page" };
     var addedPagePins = StartStudioPreferences.BuildPinBatch(originalPagePins, new[] { "EXISTING", "new", "NEW" }, true);
     Check(addedPagePins.SequenceEqual(new[] { "existing", "outside-page", "new" }) &&

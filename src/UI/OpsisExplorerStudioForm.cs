@@ -112,7 +112,9 @@ public sealed class OpsisExplorerStudioForm : Form
             var exportNamed = new Button { Text = "Export JSON / Εξαγωγή", AutoSize = true };
             var duplicateNamed = new Button { Text = "Duplicate / Αντιγραφή", AutoSize = true };
             var mergeNamed = new Button { Text = "Append saved / Προσθήκη συνεδρίας", AutoSize = true };
-            namedBar.Controls.AddRange([saveNamed, loadNamed, mergeNamed, renameNamed, duplicateNamed, deleteNamed, importNamed, exportNamed]);
+            var importLibrary = new Button { Text = "Import library / Εισαγωγή βιβλιοθήκης", AutoSize = true };
+            var exportLibrary = new Button { Text = "Export library / Εξαγωγή βιβλιοθήκης", AutoSize = true };
+            namedBar.Controls.AddRange([saveNamed, loadNamed, mergeNamed, renameNamed, duplicateNamed, deleteNamed, importNamed, exportNamed, importLibrary, exportLibrary]);
             namedBar.Height = 108;
             var addFolder = new Button { Text = "Add folder / Προσθήκη", AutoSize = true };
             var removeFolder = new Button { Text = "Remove selected / Αφαίρεση", AutoSize = true };
@@ -218,6 +220,26 @@ public sealed class OpsisExplorerStudioForm : Form
                     FileName = "opsis-explorer-session.json", OverwritePrompt = false };
                 if (picker.ShowDialog(dialog) != DialogResult.OK) return;
                 ExplorerSessionStore.ExportPortableNamed(name, picker.FileName);
+            });
+            exportLibrary.Click += (_,_) => TryAction(() =>
+            {
+                using var picker=new SaveFileDialog { Filter="Explorer library (*.json)|*.json", FileName="opsis-explorer-library.json", OverwritePrompt=false };
+                if(picker.ShowDialog(dialog)==DialogResult.OK) ExplorerSessionStore.ExportLibrary(picker.FileName);
+            });
+            importLibrary.Click += (_,_) => TryAction(() =>
+            {
+                using var picker=new OpenFileDialog { Filter="Explorer library (*.json)|*.json", CheckFileExists=true };
+                if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
+                var library=ExplorerSessionStore.ReadLibrary(picker.FileName);
+                using var review=new Form { Text="Review library / Έλεγχος βιβλιοθήκης", StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(650,420), BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
+                var entries=new CheckedListBox { Dock=DockStyle.Fill, CheckOnClick=true, HorizontalScrollbar=true };
+                foreach(var item in library.Sessions)entries.Items.Add($"{item.Name} — {item.Folders.Length} folders",true);
+                var apply=new Button { Dock=DockStyle.Bottom, Height=38, Text="Import checked; keep existing / Εισαγωγή χωρίς αντικατάσταση", DialogResult=DialogResult.OK };
+                review.Controls.Add(entries);review.Controls.Add(apply);review.AcceptButton=apply;
+                if(review.ShowDialog(dialog)!=DialogResult.OK)return;
+                var checkedRows=entries.CheckedIndices.Cast<int>().Select(i=>library.Sessions[i]).ToArray();
+                var result=ExplorerSessionStore.MergeLibrary(new ExplorerSessionStore.SessionLibrary(1,checkedRows));
+                RefreshNamed();MessageBox.Show(dialog,$"Added / Προστέθηκαν: {result.Added}\nExisting retained / Διατηρήθηκαν: {result.Existing}","Opsis");
             });
             renameNamed.Click += (_, _) => TryAction(() =>
             {
