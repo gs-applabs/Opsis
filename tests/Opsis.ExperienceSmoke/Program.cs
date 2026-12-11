@@ -1667,6 +1667,22 @@ try
     bool missingDependencyDenied = false;
     try { PluginCapabilityManifest.RequireCompatibleApi(sdkFixture); } catch (InvalidDataException) { missingDependencyDenied = true; }
     Check(missingDependencyDenied, "R118 missing declared dependency fails before loading");
+    var ffmpegFixture = Path.Combine(folder, "ffmpeg-fallback-fixture");
+    Directory.CreateDirectory(ffmpegFixture);
+    var staleFfmpeg = Path.Combine(ffmpegFixture, "stale.exe");
+    var validFfmpeg = Path.Combine(ffmpegFixture, "valid.exe");
+    File.WriteAllText(staleFfmpeg, "not an executable");
+    File.WriteAllText(validFfmpeg, "probe fixture");
+    var ffmpegProbes = new List<string>();
+    Check(WmvConversionService.SelectWorkingCandidate(
+        new[] { Path.Combine(ffmpegFixture, "missing.exe"), staleFfmpeg, staleFfmpeg, validFfmpeg },
+        candidate => { ffmpegProbes.Add(candidate); return candidate == validFfmpeg; }) == validFfmpeg &&
+        ffmpegProbes.SequenceEqual(new[] { staleFfmpeg, validFfmpeg }),
+        "3750 FFmpeg fallback skips missing, duplicate and failed candidates");
+    Check(WmvConversionService.SelectWorkingCandidate(new[] { staleFfmpeg }, _ => false) == null &&
+        !DependencyManagerService.ProbeExecutable(staleFfmpeg, "-version", 2000, 0),
+        "3750 corrupt FFmpeg candidate rejected without blocking host");
+    Directory.Delete(ffmpegFixture, true);
     Check(PluginHost.DependencyIdentityMatches(new System.Reflection.AssemblyName("Example, Version=1.0.0.0"), new System.Reflection.AssemblyName("Example, Version=2.0.0.0")) &&
         !PluginHost.DependencyIdentityMatches(new System.Reflection.AssemblyName("Example, Version=2.0.0.0"), new System.Reflection.AssemblyName("Example, Version=1.0.0.0")) &&
         !PluginHost.DependencyIdentityMatches(new System.Reflection.AssemblyName("Example, Version=1.0.0.0"), new System.Reflection.AssemblyName("Other, Version=1.0.0.0")),

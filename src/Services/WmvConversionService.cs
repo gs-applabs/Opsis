@@ -74,14 +74,34 @@ namespace MotionDesk.Services
             {
                 try
                 {
-                    string? found = Directory.EnumerateFiles(wingetPackages, "ffmpeg.exe", SearchOption.AllDirectories).FirstOrDefault();
-                    if (found != null && TryProbe(found)) return CacheFfmpeg(found);
+                    // Skip inaccessible folders and junctions; a stale first candidate must
+                    // not hide a later working FFmpeg. Bound both traversal and probes.
+                    var candidates = Directory.EnumerateDirectories(wingetPackages, "Gyan.FFmpeg_*", SearchOption.TopDirectoryOnly)
+                        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Take(16)
+                        .SelectMany(p => Directory.EnumerateFiles(p, "ffmpeg.exe", new EnumerationOptions
+                        {
+                            RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true,
+                            AttributesToSkip = FileAttributes.ReparsePoint
+                        }));
+                    string? found = SelectWorkingCandidate(candidates, TryProbe);
+                    if (found != null) return CacheFfmpeg(found);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
 
             _notFoundUntil = DateTime.UtcNow.AddSeconds(30);
+            return null;
+        }
+
+        // Shared fallback policy; a bounded number of distinct probes, no execution
+        // of a directory or missing candidate. Tests inject only the probe.
+        internal static string? SelectWorkingCandidate(IEnumerable<string> candidates, Func<string, bool> probe)
+        {
+            foreach (var candidate in candidates.Take(64).Distinct(StringComparer.OrdinalIgnoreCase).Take(8))
+            {
+                if (File.Exists(candidate) && probe(candidate)) return candidate;
+            }
             return null;
         }
 
