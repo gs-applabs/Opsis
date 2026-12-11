@@ -119,6 +119,9 @@ public sealed class OpsisExplorerStudioForm : Form
             var upFolder = new Button { Text = "↑", AutoSize = true, AccessibleName = "Move folder up" };
             var downFolder = new Button { Text = "↓", AutoSize = true, AccessibleName = "Move folder down" };
             var capture = new Button { Text = "Capture open folders", AutoSize = true };
+            var appendCapture = new Button { Text = "Append open folders / Προσθήκη ανοικτών", AutoSize = true };
+            var selectAll = new Button { Text = "Select all / Επιλογή όλων", AutoSize = true };
+            var selectNone = new Button { Text = "Deselect all / Αποεπιλογή", AutoSize = true };
             var save = new Button { Text = "Save checked", AutoSize = true };
             var load = new Button { Text = "Load saved", AutoSize = true };
             var restoreSession = new Button { Text = "Open checked folders", AutoSize = true };
@@ -127,6 +130,27 @@ public sealed class OpsisExplorerStudioForm : Form
             cancelRestore.Click += (_, _) => activeRestore?.Cancel();
             void Display(string[] paths) { folders.Items.Clear(); foreach (var path in paths) folders.Items.Add(path, true); }
             string[] SelectedFolders() => folders.CheckedItems.Cast<string>().ToArray();
+            void SelectFolders(bool selected)
+            {
+                folders.BeginUpdate();
+                try { for(int i=0;i<folders.Items.Count;i++) folders.SetItemChecked(i, selected); }
+                finally { folders.EndUpdate(); }
+            }
+            selectAll.Click += (_,_) => SelectFolders(true);
+            selectNone.Click += (_,_) => SelectFolders(false);
+            void AppendPreview(string[] paths)
+            {
+                var old = folders.Items.Cast<string>().Select((path,i) =>
+                    new ExplorerSessionStore.SessionPreviewRow(path,folders.GetItemChecked(i))).ToArray();
+                var merged = ExplorerSessionStore.MergeReviewedFolders(old, paths);
+                folders.BeginUpdate();
+                try
+                {
+                    folders.Items.Clear();
+                    foreach(var row in merged) folders.Items.Add(row.Path,row.Checked);
+                }
+                finally { folders.EndUpdate(); }
+            }
             void TryAction(Action action) { try { action(); } catch (Exception err) { MessageBox.Show(dialog, err.Message, "Opsis"); } }
             void RefreshNamed(string? select = null)
             {
@@ -174,17 +198,7 @@ public sealed class OpsisExplorerStudioForm : Form
             loadNamed.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.ReadNamed(named.Text.Trim())));
             mergeNamed.Click += (_, _) => TryAction(() =>
             {
-                var old = folders.Items.Cast<string>().ToArray();
-                var checkedBefore = SelectedFolders().ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var existing = old.ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var merged = ExplorerSessionStore.MergeFolderPreview(old, ExplorerSessionStore.ReadNamed(named.Text.Trim()));
-                folders.BeginUpdate();
-                try
-                {
-                    folders.Items.Clear();
-                    foreach (var path in merged) folders.Items.Add(path, !existing.Contains(path) || checkedBefore.Contains(path));
-                }
-                finally { folders.EndUpdate(); }
+                AppendPreview(ExplorerSessionStore.ReadNamed(named.Text.Trim()));
                 // Review and explicitly save or restore using the existing buttons.
             });
             importNamed.Click += (_, _) => TryAction(() =>
@@ -249,14 +263,14 @@ public sealed class OpsisExplorerStudioForm : Form
             });
             async Task RunSessionAction(Func<Task> action)
             {
-                capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
+                capture.Enabled = appendCapture.Enabled = selectAll.Enabled = selectNone.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
                     namedBar.Enabled = addFolder.Enabled = removeFolder.Enabled = upFolder.Enabled = downFolder.Enabled = folders.Enabled = false;
                 try { await action(); }
                 catch (Exception err) { if (!dialog.IsDisposed && !dialog.Disposing) MessageBox.Show(dialog, err.Message, "Opsis"); }
                 finally
                 {
                     if (!dialog.IsDisposed && !dialog.Disposing)
-                        capture.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
+                        capture.Enabled = appendCapture.Enabled = selectAll.Enabled = selectNone.Enabled = save.Enabled = load.Enabled = restoreSession.Enabled =
                             namedBar.Enabled = addFolder.Enabled = removeFolder.Enabled = upFolder.Enabled = downFolder.Enabled = folders.Enabled = true;
                 }
             }
@@ -264,6 +278,12 @@ public sealed class OpsisExplorerStudioForm : Form
             {
                 var paths = await Task.Run(ExplorerSessionStore.Capture);
                 if (!dialog.IsDisposed && !dialog.Disposing) Display(paths);
+            });
+            appendCapture.Click += async (_,_) => await RunSessionAction(async () =>
+            {
+                var paths = await Task.Run(ExplorerSessionStore.Capture);
+                if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
+                    AppendPreview(paths);
             });
             save.Click += (_, _) => TryAction(() => ExplorerSessionStore.Save(SelectedFolders()));
             load.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.Read()));
@@ -290,7 +310,7 @@ public sealed class OpsisExplorerStudioForm : Form
                     }
                 });
             };
-            footerSession.Controls.AddRange([capture, save, load, restoreSession, cancelRestore, addFolder, removeFolder, upFolder, downFolder]);
+            footerSession.Controls.AddRange([capture, appendCapture, save, load, restoreSession, cancelRestore, addFolder, removeFolder, upFolder, downFolder, selectAll, selectNone]);
             dialog.Controls.Add(folders); dialog.Controls.Add(footerSession); dialog.Controls.Add(namedBar);
             TryAction(() => Display(ExplorerSessionStore.Read()));
             TryAction(() => RefreshNamed());

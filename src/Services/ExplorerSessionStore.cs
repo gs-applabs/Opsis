@@ -222,6 +222,18 @@ public static class ExplorerSessionStore
         return result.ToArray();
     }
 
+    internal sealed record SessionPreviewRow(string Path, bool Checked);
+    // Shared review projection for captured folders and named sessions. Existing
+    // unchecked rows are never implicitly reselected, even if captured again.
+    internal static SessionPreviewRow[] MergeReviewedFolders(IEnumerable<SessionPreviewRow> current, IEnumerable<string> incoming)
+    {
+        var existing = current.ToArray();
+        var merged = MergeFolderPreview(existing.Select(x => x.Path), incoming);
+        var selected = existing.Where(x => x.Checked).Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = existing.Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return merged.Select(path => new SessionPreviewRow(path, !known.Contains(path) || selected.Contains(path))).ToArray();
+    }
+
     public static void DuplicateNamed(string source, string destination)
     {
         if (!ValidSessionName(source) || !ValidSessionName(destination))

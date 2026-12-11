@@ -3575,6 +3575,10 @@ try
     Check(copyCollision, "Explorer duplicate refuses case-insensitive collision");
     var mergedPreview = ExplorerSessionStore.MergeFolderPreview(new[]{localFolder}, new[]{localFolder.ToUpperInvariant(), System.IO.Path.Combine(localFolder,"new-folder")});
     Check(mergedPreview.SequenceEqual(new[]{localFolder,System.IO.Path.Combine(localFolder,"new-folder")}), "Explorer merge preview preserves order and deduplicates");
+    var reviewedMerge = ExplorerSessionStore.MergeReviewedFolders(new[]{new ExplorerSessionStore.SessionPreviewRow(localFolder,false)},
+        new[]{localFolder.ToUpperInvariant(),System.IO.Path.Combine(localFolder,"new-folder")});
+    Check(reviewedMerge.Length==2 && !reviewedMerge[0].Checked && reviewedMerge[1].Checked &&
+        reviewedMerge[0].Path==localFolder,"Explorer append captured or named session retains unchecked rows and selects only new entries");
     Check(ExplorerSessionStore.ReadNamed("Work").SequenceEqual(new[]{localFolder}), "Explorer merge preview does not modify saved session");
     bool mergeLimit = false;
     try { ExplorerSessionStore.MergeFolderPreview(Array.Empty<string>(), Enumerable.Range(0,65).Select(i=>System.IO.Path.Combine(localFolder,"folder"+i))); }
