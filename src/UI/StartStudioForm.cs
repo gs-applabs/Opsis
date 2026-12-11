@@ -24,6 +24,8 @@ public sealed class StartStudioForm : Form
     private List<string> _pinOrder = new();
     private readonly CheckBox _pinnedOnly = new() { Text = "Pinned only / Μόνο καρφιτσωμένα", AutoSize = true, Margin = new Padding(7, 10, 10, 6) };
     private readonly Button _pinButton = new() { Text = "Pin / Unpin", Width = 120, Height = 30 };
+    private readonly Button _pinPage = new() { Text = "Pin page / Καρφίτσωμα σελίδας", AutoSize = true, AccessibleName = "Pin current results page", Enabled=false };
+    private readonly Button _unpinPage = new() { Text = "Unpin page / Ξεκαρφίτσωμα", AutoSize = true, AccessibleName = "Unpin current results page", Enabled=false };
     private readonly Button _refreshButton = new() { Text = "Refresh / Ανανέωση", Width = 160, Height = 30 };
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Top, Height = 90, WrapContents = true };
     private readonly ComboBox _layoutStyle = new() { Width = 112, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -52,6 +54,9 @@ public sealed class StartStudioForm : Form
         Controls.Add(_search);
         _toolbar.Controls.Add(_pinnedOnly);
         _toolbar.Controls.Add(_pinButton);
+        _toolbar.Controls.Add(_pinPage); _toolbar.Controls.Add(_unpinPage);
+        _pinPage.Click += (_, _) => ChangePagePins(true);
+        _unpinPage.Click += (_, _) => ChangePagePins(false);
         var pinUp = new Button { Text = "↑ Pin", AutoSize = true, AccessibleName = "Move pinned application earlier" };
         var pinDown = new Button { Text = "↓ Pin", AutoSize = true, AccessibleName = "Move pinned application later" };
         pinUp.Click += (_, _) => MoveSelectedPin(-1);
@@ -161,7 +166,7 @@ public sealed class StartStudioForm : Form
     {
         if (_scanning || IsDisposed) return;
         _scanning = true;
-        _refreshButton.Enabled = _pinButton.Enabled = false;
+        _refreshButton.Enabled = _pinButton.Enabled = _pinPage.Enabled = _unpinPage.Enabled = false;
         var token = _scanCancellation.Token;
         try
         {
@@ -189,7 +194,11 @@ public sealed class StartStudioForm : Form
         finally
         {
             _scanning = false;
-            if (!IsDisposed && !Disposing) _refreshButton.Enabled = _pinButton.Enabled = true;
+            if (!IsDisposed && !Disposing)
+            {
+                _refreshButton.Enabled = _pinButton.Enabled = true;
+                UpdatePagePinActions();
+            }
         }
         RefreshResults();
     }
@@ -315,6 +324,36 @@ public sealed class StartStudioForm : Form
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Start Studio", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
+    private string[] PagePaths() => _results.Items.Cast<ListViewItem>()
+        .Select(item => item.Tag as string).OfType<string>().ToArray();
+
+    private void UpdatePagePinActions()
+    {
+        var page = PagePaths();
+        _pinPage.Enabled = !_scanning && page.Any(path => !_pinned.Contains(path));
+        _unpinPage.Enabled = !_scanning && page.Any(_pinned.Contains);
+    }
+
+    private void ChangePagePins(bool pinned)
+    {
+        if (_scanning) return;
+        var selected = PagePaths().Where(path => _pinned.Contains(path) != pinned).ToArray();
+        if (selected.Length == 0) return;
+        string message = pinned
+            ? $"Pin {selected.Length} visible shortcuts? / Καρφίτσωμα {selected.Length} συντομεύσεων;"
+            : $"Unpin {selected.Length} visible shortcuts? / Ξεκαρφίτσωμα {selected.Length} συντομεύσεων;";
+        if (MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (_scanning || !selected.All(path => PagePaths().Contains(path, StringComparer.OrdinalIgnoreCase))) return;
+        try
+        {
+            StartStudioPreferences.SetPinnedBatch(selected, pinned);
+            _pinOrder = StartStudioPreferences.Read().PinnedShortcuts.ToList();
+            _pinned = _pinOrder.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            RefreshResults();
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    }
+
     private void MoveSelectedPin(int direction)
     {
         if (_results.SelectedItems.Count != 1 || _results.SelectedItems[0].Tag is not string path || !_pinned.Contains(path)) return;
@@ -364,6 +403,7 @@ public sealed class StartStudioForm : Form
             _info.Text = $"{matches.Length} matches / {_entries.Count} indexed · {_page+1}/{pageCount} — Enter to launch / Άνοιγμα";
         }
         finally { _results.EndUpdate(); }
+        UpdatePagePinActions();
     }
 
     private void OpenSelected()

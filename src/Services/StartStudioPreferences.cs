@@ -221,6 +221,40 @@ public static class StartStudioPreferences
         }
     }
 
+    // Build the complete next state before writing; never drop existing pins to
+    // make room and never partially apply a selection that exceeds capacity.
+    internal static List<string> BuildPinBatch(IEnumerable<string> current, IEnumerable<string> selected, bool pinned)
+    {
+        var next = current.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var paths = selected.Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (pinned)
+        {
+            var known = next.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in paths) if (known.Add(path)) next.Add(path);
+        }
+        else next.RemoveAll(paths.Contains);
+        if (next.Count > 250) throw new InvalidOperationException("Maximum 250 pinned shortcuts.");
+        return next;
+    }
+
+    internal static bool SetPinnedBatch(IEnumerable<string> selected, bool pinned)
+    {
+        var paths = selected.Distinct(StringComparer.OrdinalIgnoreCase).Take(151).ToArray();
+        if (paths.Length == 0) return false;
+        if (paths.Length > 150 || paths.Any(path => !SafePath(path) || (pinned && !CanLaunchShortcut(path))))
+            throw new InvalidOperationException("One or more shortcuts are no longer available.");
+        lock (Gate)
+        {
+            var data = Read();
+            var next = BuildPinBatch(data.PinnedShortcuts, paths, pinned);
+            if (data.PinnedShortcuts.SequenceEqual(next, StringComparer.OrdinalIgnoreCase)) return false;
+            data.PinnedShortcuts = next;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            return true;
+        }
+    }
+
     public static void SetPinned(string path, bool pinned)
     {
         if (!SafePath(path) || (pinned && !CanLaunchShortcut(path))) throw new InvalidOperationException("Shortcut is not in the Windows Start Menu.");

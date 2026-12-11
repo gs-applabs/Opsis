@@ -1667,6 +1667,19 @@ try
     bool missingDependencyDenied = false;
     try { PluginCapabilityManifest.RequireCompatibleApi(sdkFixture); } catch (InvalidDataException) { missingDependencyDenied = true; }
     Check(missingDependencyDenied, "R118 missing declared dependency fails before loading");
+    var originalPagePins = new List<string> { "existing", "outside-page" };
+    var addedPagePins = StartStudioPreferences.BuildPinBatch(originalPagePins, new[] { "EXISTING", "new", "NEW" }, true);
+    Check(addedPagePins.SequenceEqual(new[] { "existing", "outside-page", "new" }) &&
+        originalPagePins.SequenceEqual(new[] { "existing", "outside-page" }),
+        "3750 Start Studio page pin preserves existing and deduplicates selected shortcuts");
+    Check(StartStudioPreferences.BuildPinBatch(addedPagePins, new[] { "NEW", "existing" }, false)
+        .SequenceEqual(new[] { "outside-page" }), "3750 Start Studio page unpin preserves off-page pins");
+    var fullPagePins = Enumerable.Range(0,250).Select(i=>i.ToString()).ToList();
+    bool pagePinLimitRejected = false;
+    try { StartStudioPreferences.BuildPinBatch(fullPagePins,new[] { "overflow" },true); }
+    catch (InvalidOperationException) { pagePinLimitRejected = true; }
+    Check(pagePinLimitRejected && fullPagePins.Count==250 && !fullPagePins.Contains("overflow"),
+        "3750 Start Studio page pin limit rejects entire selection without mutating saved list");
     var ffmpegFixture = Path.Combine(folder, "ffmpeg-fallback-fixture");
     Directory.CreateDirectory(ffmpegFixture);
     var staleFfmpeg = Path.Combine(ffmpegFixture, "stale.exe");
