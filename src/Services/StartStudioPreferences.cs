@@ -36,6 +36,17 @@ public static class StartStudioPreferences
     }
 
     internal sealed record Shortcut(string Name, string Path, string Group);
+    internal static Shortcut[] FilterShortcuts(IEnumerable<Shortcut> entries, IEnumerable<string> pins, string? group, bool pinnedOnly, string term)
+    {
+        var ranks = pins.Select((path,index)=>(path,index)).GroupBy(x=>x.path,StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g=>g.Key,g=>g.First().index,StringComparer.OrdinalIgnoreCase);
+        return entries.Where(x=>(!pinnedOnly||ranks.ContainsKey(x.Path)) &&
+            (group==null||string.Equals(group,x.Group,StringComparison.CurrentCultureIgnoreCase)) &&
+            MotionDesk.Widgets.DesktopLauncher.MatchesStartShortcut(x.Name,x.Group,term))
+            .OrderBy(x=>ranks.TryGetValue(x.Path,out int rank)?rank:int.MaxValue)
+            .ThenBy(x=>x.Group,StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
     private static int _scanBusy;
     private static string[] Roots() => new[]
     {

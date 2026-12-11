@@ -32,6 +32,13 @@ public sealed class StartStudioForm : Form
     private readonly Button _startPreview = new() { Width = 46, Height = 40, Text = "", AccessibleName = "Selected Opsis Start button preview" };
     private readonly System.Drawing.Icon? _startIcon = GetOpsisIcon();
     private bool _loadingPresentation;
+    private const int PageSize = 150;
+    private int _page;
+    private bool _loadingGroups;
+    private sealed record GroupChoice(string? Key, string Caption) { public override string ToString()=>Caption; }
+    private readonly ComboBox _groupFilter = new() { Width = 180, DropDownStyle=ComboBoxStyle.DropDownList, AccessibleName="Application group / Ομάδα εφαρμογών" };
+    private readonly Button _previous = new() { Text="← Page", AutoSize=true, AccessibleName="Previous results page", Enabled=false };
+    private readonly Button _next = new() { Text="Page →", AutoSize=true, AccessibleName="Next results page", Enabled=false };
 
     public StartStudioForm()
     {
@@ -51,6 +58,13 @@ public sealed class StartStudioForm : Form
         pinDown.Click += (_, _) => MoveSelectedPin(1);
         _toolbar.Controls.Add(pinUp); _toolbar.Controls.Add(pinDown);
         _toolbar.Controls.Add(_refreshButton);
+        _groupFilter.Items.Add(new GroupChoice(null,"All groups / Όλες οι ομάδες"));
+        _groupFilter.SelectedIndex=0;
+        _toolbar.Controls.Add(_groupFilter);
+        _toolbar.Controls.Add(_previous); _toolbar.Controls.Add(_next);
+        _groupFilter.SelectedIndexChanged+=(_,_)=>{if(!_loadingGroups){_page=0;RefreshResults();}};
+        _previous.Click+=(_,_)=>{if(_page>0){_page--;RefreshResults();}};
+        _next.Click+=(_,_)=>{_page++;RefreshResults();};
         _layoutStyle.Items.AddRange(new object[] { "List", "Tiles", "Compact" });
         _toolbar.Controls.Add(_layoutStyle);
         _toolbar.Controls.Add(_groupByFolder);
@@ -94,7 +108,7 @@ public sealed class StartStudioForm : Form
         Controls.Add(_toolbar);
         Controls.Add(_info);
         LoadSavedPresentation();
-        _pinnedOnly.CheckedChanged += (_, _) => RefreshResults();
+        _pinnedOnly.CheckedChanged += (_, _) => { _page=0; RefreshResults(); };
         _pinButton.Click += (_, _) => TogglePinned();
         _refreshButton.Click += async (_, _) => await LoadShortcutsAsync();
         // the saved layout and emblem are shown at once (a cheap local read): the pickers must not show defaults until the shortcut scan ends,
@@ -110,7 +124,7 @@ public sealed class StartStudioForm : Form
         _startStyle.SelectedIndexChanged += (_, _) => ChangeStartButton();
         _layoutStyle.SelectedIndexChanged += (_, _) => ChangePresentation();
         _groupByFolder.CheckedChanged += (_, _) => ChangePresentation();
-        _search.TextChanged += (_, _) => RefreshResults();
+        _search.TextChanged += (_, _) => { _page=0; RefreshResults(); };
         _results.DoubleClick += (_, _) => OpenSelected();
         _results.KeyDown += (_, e) =>
         {
@@ -154,6 +168,17 @@ public sealed class StartStudioForm : Form
             var items = await System.Threading.Tasks.Task.Run(() => StartStudioPreferences.ScanShortcuts(token), token);
             if (token.IsCancellationRequested || IsDisposed || Disposing) return;
             _entries = items.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var oldGroup=(_groupFilter.SelectedItem as GroupChoice)?.Key;
+            _loadingGroups=true;
+            try
+            {
+                _groupFilter.Items.Clear();
+                _groupFilter.Items.Add(new GroupChoice(null,"All groups / Όλες οι ομάδες"));
+                foreach(var group in _entries.Select(x=>x.Group).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase))
+                    _groupFilter.Items.Add(new GroupChoice(group,string.IsNullOrWhiteSpace(group)?"Ungrouped / Χωρίς ομάδα":group));
+                _groupFilter.SelectedIndex=Math.Max(0,Array.FindIndex(_groupFilter.Items.Cast<GroupChoice>().ToArray(),x=>string.Equals(x.Key,oldGroup,StringComparison.CurrentCultureIgnoreCase)));
+            }
+            finally{_loadingGroups=false;_page=0;}
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -295,7 +320,8 @@ public sealed class StartStudioForm : Form
         if (_results.SelectedItems.Count != 1 || _results.SelectedItems[0].Tag is not string path || !_pinned.Contains(path)) return;
         try
         {
-            if (!StartStudioPreferences.MovePinned(path, direction)) return;
+            if (!StartStudioPreferences.MoveVisiblePinned(path, direction, _results.Items.Cast<ListViewItem>()
+                .Select(x=>x.Tag as string).OfType<string>())) return;
             _pinOrder = StartStudioPreferences.Read().PinnedShortcuts.ToList();
             RefreshResults();
         }
@@ -306,19 +332,17 @@ public sealed class StartStudioForm : Form
     {
         var term = _search.Text.Trim();
         var selected = _results.SelectedItems.Count == 1 ? _results.SelectedItems[0].Tag as string : null;
-        var ranks = _pinOrder.Select((path, index) => (path, index)).GroupBy(x => x.path, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().index, StringComparer.OrdinalIgnoreCase);
+        var matches=StartStudioPreferences.FilterShortcuts(_entries,_pinOrder,(_groupFilter.SelectedItem as GroupChoice)?.Key,_pinnedOnly.Checked,term);
+        int pageCount=Math.Max(1,(matches.Length+PageSize-1)/PageSize);
+        _page=Math.Clamp(_page,0,pageCount-1);
+        _previous.Enabled=_page>0;_next.Enabled=_page+1<pageCount;
         _results.BeginUpdate();
         try
         {
             _results.Items.Clear();
             _results.Groups.Clear();
             var groups = new Dictionary<string, ListViewGroup>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in _entries.Where(x => (!_pinnedOnly.Checked || _pinned.Contains(x.Path)) &&
-                MotionDesk.Widgets.DesktopLauncher.MatchesStartShortcut(x.Name, x.Group, term))
-                .OrderBy(x => ranks.TryGetValue(x.Path, out int rank) ? rank : int.MaxValue)
-                .ThenBy(x => x.Group, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Take(300))
+            foreach (var entry in matches.Skip(_page*PageSize).Take(PageSize))
             {
                 var item = new ListViewItem((_pinned.Contains(entry.Path) ? "★ " : "") + entry.Name);
                 item.SubItems.Add(entry.Group);
@@ -337,7 +361,7 @@ public sealed class StartStudioForm : Form
                 _results.Items.Add(item);
                 if (string.Equals(selected, entry.Path, StringComparison.OrdinalIgnoreCase)) { item.Selected = true; item.Focused = true; }
             }
-            _info.Text = $"{_results.Items.Count} displayed / {_entries.Count} indexed — double click or Enter to launch";
+            _info.Text = $"{matches.Length} matches / {_entries.Count} indexed · {_page+1}/{pageCount} — Enter to launch / Άνοιγμα";
         }
         finally { _results.EndUpdate(); }
     }

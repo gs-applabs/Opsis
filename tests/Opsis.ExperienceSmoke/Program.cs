@@ -2650,6 +2650,15 @@ try
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Glass") &&
         !MotionDesk.UI.OpsisStartButtonArt.IsValid("not-a-design"),
         "P1 Start button gallery has eleven validated design choices");
+    var filterFixture = new[] { new StartStudioPreferences.Shortcut("Editor","a.lnk","Tools"),
+        new StartStudioPreferences.Shortcut("Browser","b.lnk","Web"), new StartStudioPreferences.Shortcut("Editor Pro","c.lnk","Tools") };
+    Check(StartStudioPreferences.FilterShortcuts(filterFixture,new[]{"c.lnk"}, "tools",false,"Editor").Select(x=>x.Path)
+        .SequenceEqual(new[]{"c.lnk","a.lnk"}),"Start Studio filters groups and search while preserving pin order");
+    Check(StartStudioPreferences.FilterShortcuts(filterFixture,new[]{"c.lnk"},null,true,"").Single().Path=="c.lnk",
+        "Start Studio pinned-only filter retains exact indexed identity");
+    var manyShortcuts=Enumerable.Range(0,401).Select(i=>new StartStudioPreferences.Shortcut("Application "+i,i+".lnk","Tools"));
+    Check(StartStudioPreferences.FilterShortcuts(manyShortcuts,Array.Empty<string>(),null,false,"").Length==401,
+        "Start Studio filtering does not silently truncate indexed results");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Opsis Glass",
         "existing users default to the Opsis Glass emblem");
     StartStudioPreferences.SetStartButton("Aurora");
