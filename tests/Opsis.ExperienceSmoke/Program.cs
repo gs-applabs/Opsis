@@ -1466,6 +1466,7 @@ try
     var beforeLayout = new[] { new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "clock", X = 10, Width = 200, Height = 100 } };
     var afterLayout = new[] { new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "clock", X = 30, Width = 200, Height = 100 },
         new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "network", Width = 200, Height = 100 } };
+    Check(WorkspaceProfileService.ProfileNames(new[] { "Alpha.json", "alpha.json.bak", "Recovered.json.bak", "ignored.tmp" }).SequenceEqual(new[] { "Alpha", "Recovered" }), "workspace lists backup-only profiles without duplicate entries");
     var changes = WorkspaceProfileService.CompareLayouts(beforeLayout, afterLayout,
         w => new System.Drawing.Rectangle(w.X, w.Y, w.Width, w.Height));
     Check(changes.Count == 2 && changes.Any(x => x.Id == "network" && x.Before == null), "R126 profile preview lists actual widget additions and moves");

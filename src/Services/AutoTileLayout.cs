@@ -1,10 +1,11 @@
+using System.Drawing;
 namespace MotionDesk.Services;
 
 internal static class AutoTileLayout
 {
     internal static Rectangle[] Arrange(Rectangle area, int count, string mode, int padding = 8)
     {
-        if (count <= 0 || area.Width < 80 || area.Height < 80) return [];
+        if (count is <= 0 or > 12 || area.Width < 80 || area.Height < 80) return [];
         int gap = Math.Clamp(padding, 0, Math.Min(area.Width, area.Height) / Math.Max(4, count * 4));
         Rectangle Slot(int x1, int y1, int x2, int y2) => Rectangle.FromLTRB(x1 + gap, y1 + gap, x2 - gap, y2 - gap);
         if (mode == "Split")

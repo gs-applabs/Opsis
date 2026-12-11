@@ -15,6 +15,7 @@ namespace MotionDesk.Services
         private string _candidateDisplay = "";
         private string? _candidateAction;
         private long _enteredAt;
+        private int _candidateDwell, _candidateEdge;
         private bool _fired;
         public HotCornersService(Action openOpsis)
         {
@@ -58,11 +59,13 @@ namespace MotionDesk.Services
                 _ => settings.HotCornerBottomRight
             };
             if (corner == "" || action is not ("OpenOpsis" or "ShowDesktop" or "TaskView")) { Reset(); return; }
-            if (corner != _candidate || screen.DeviceName != _candidateDisplay || action != _candidateAction)
+            if (corner != _candidate || screen.DeviceName != _candidateDisplay || action != _candidateAction || dwell != _candidateDwell || edge != _candidateEdge)
             {
                 _candidate = corner;
                 _candidateDisplay = screen.DeviceName;
                 _candidateAction = action;
+                _candidateDwell = dwell;
+                _candidateEdge = edge;
                 _enteredAt = Environment.TickCount64;
                 _fired = false;
             }

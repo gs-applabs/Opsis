@@ -36,12 +36,14 @@ public static class WorkspaceProfileService
     public static IReadOnlyList<string> ListProfiles()
     {
         Directory.CreateDirectory(Root);
-        return Directory.GetFiles(Root, "*.json")
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .OrderBy(x => x)
-            .ToArray()!;
+        return ProfileNames(Directory.EnumerateFiles(Root));
     }
+
+    internal static IReadOnlyList<string> ProfileNames(IEnumerable<string> files) => files.Select(Path.GetFileName)
+        .Where(x => x != null && (x.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".json.bak", StringComparison.OrdinalIgnoreCase)))
+        .Select(x => x!.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ? x[..^9] : x[..^5])
+        .Where(x => !string.IsNullOrWhiteSpace(x))
+        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToArray();
 
     // True αφού αποθηκεύτηκε το "Last Session" στην έξοδο (tray Exit) ΠΡΙΝ κλείσουν τα παράθυρα. Το
     // Application.Exit() κλείνει τα Forms με τυχαία σειρά — αν τα widgets έκλειναν πρώτα, το αποθηκευμένο
@@ -257,8 +259,8 @@ public static class WorkspaceProfileService
     public static void ExportPortable(string name, string destination)
     {
         var source = Path.Combine(Root, Sanitize(name) + ".json");
-        if (!File.Exists(source)) throw new FileNotFoundException("Profile not found", source);
-        File.Copy(source, destination, true);
+        var profile = ReadValidated(source) ?? throw new InvalidDataException("No valid current or previous profile.");
+        File.WriteAllText(destination, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     internal static WorkspaceProfile ParsePortable(byte[] data)

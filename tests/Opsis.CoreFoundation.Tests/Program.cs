@@ -60,6 +60,18 @@ group.Apply(2, "next", () => called++, _ => {});
 Check(called == 3 && group.FailedMask == 3 && group.Failures.Count == 1, "group retry and diagnostics isolation");
 Check(DependencyManifest.DesktopRuntimeMajor == 11 && DependencyManifest.DesktopRuntimeArchitecture == "x64", "manifest runtime identity");
 Check(!DependencyAdmission.IsRegisteredVersion(" 1.2.3.4") && !DependencyAdmission.IsRegisteredVersion("1.2.3.2147483648"), "registration whitespace and overflow refused");
+// Real layout engine, deterministic geometry with negative secondary-display origins.
+foreach (var mode in new[] {"Grid","Split","Stack","Columns"})
+foreach (int count in Enumerable.Range(1,12))
+{
+    var area = new System.Drawing.Rectangle(-1920, -200, 1920, 1080);
+    var slots = AutoTileLayout.Arrange(area,count,mode,12);
+    Check(slots.Length==count && slots.All(x=>x.Width>0 && x.Height>0 && area.Contains(x)) &&
+        slots.SelectMany((x,i)=>slots.Skip(i+1).Select(y=>!x.IntersectsWith(y))).All(x=>x),
+        "tiling bounded non-overlap "+mode+" "+count);
+}
+Check(AutoTileLayout.Arrange(new System.Drawing.Rectangle(0,0,1920,1080),13,"Grid").Length==0,
+    "tiling refuses excessive window count");
 var trace = new List<string>();
 using (var scope = new CoreStartupScope(CancellationToken.None, (name, ex) => trace.Add("error:" + name)))
 {

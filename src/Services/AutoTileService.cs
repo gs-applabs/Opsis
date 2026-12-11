@@ -66,14 +66,19 @@ internal static class AutoTileService
 
     // #44: one-shot temporary span; automatic tile enforcement is suspended while
     // a span is active, then the user can restore the original rectangle explicitly.
-    private static readonly Dictionary<IntPtr, Rectangle> SpanUndo = new();
+    private static readonly Dictionary<IntPtr, TilePreview> SpanUndo = new();
     private static bool RestoreAutoTileAfterSpans;
 
     internal static bool TrySpanWindow(IntPtr window, Screen monitor, ZoneLayoutData layout, int a, int b)
     {
-        if (!IsTilingCandidate(window) || a < 0 || b < 0 || a >= layout.Zones.Count || b >= layout.Zones.Count ||
+        if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+            !IsTilingCandidate(window) || a < 0 || b < 0 || a >= layout.Zones.Count || b >= layout.Zones.Count ||
             !ZoneLayoutStore.TryJoinAdjacent(layout.Zones[a], layout.Zones[b], out var merged) ||
             Screen.FromHandle(window).DeviceName != monitor.DeviceName || !GetWindowRect(window, out var before)) return false;
+        uint thread = GetWindowThreadProcessId(window, out uint pid);
+        if (thread == 0 || pid == 0) return false;
+        var original = Rectangle.FromLTRB(before.Left,before.Top,before.Right,before.Bottom);
+        if (SpanUndo.TryGetValue(window, out var saved) && (!SameOwner(saved) || original != saved.After)) return false;
         var bounds = merged.ToAbsolute(DesktopToolbar.WorkAreaForTiling(monitor));
         if (bounds.Width < 120 || bounds.Height < 90) return false;
         // Keep the FIRST position for Undo, even if the user changes the joined zones.
@@ -84,16 +89,21 @@ internal static class AutoTileService
         bool moved = SetWindowPos(window, IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,
             0x0010 | 0x0004 | 0x0200 | 0x4000);
         if (moved)
-            SpanUndo.TryAdd(window, Rectangle.FromLTRB(before.Left,before.Top,before.Right,before.Bottom));
+            SpanUndo[window] = new TilePreview(string.Empty, window, saved?.Before ?? original, bounds, monitor.DeviceName)
+            { ProcessId = pid, ThreadId = thread };
         else if (firstSpan) ResumeAutomaticTilingAfterSpans();
         return moved;
     }
 
     internal static bool RestoreSpan(IntPtr hwnd)
     {
-        if (!SpanUndo.Remove(hwnd, out var before)) return false;
-        bool restored = IsWindow(hwnd) && SetWindowPos(hwnd,IntPtr.Zero,before.X,before.Y,before.Width,before.Height,
-            0x0010 | 0x0004 | 0x0200 | 0x4000);
+        if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return false;
+        if (!SpanUndo.Remove(hwnd, out var tile)) return false;
+        var before = tile.Before;
+        bool restored = SameOwner(tile) && IsTilingCandidate(hwnd) && GetWindowRect(hwnd, out var current) &&
+            Rectangle.FromLTRB(current.Left,current.Top,current.Right,current.Bottom) == tile.After &&
+            Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(before)) &&
+            SetWindowPos(hwnd,IntPtr.Zero,before.X,before.Y,before.Width,before.Height,0x0010 | 0x0004 | 0x0200 | 0x4000);
         if (SpanUndo.Count == 0) ResumeAutomaticTilingAfterSpans();
         return restored;
     }
@@ -152,7 +162,7 @@ internal static class AutoTileService
         foreach (var tile in approved.Take(48))
         {
             if (WindowsUpdateGuard.RuntimeHold || RuntimeSessionPolicy.IsTerminating) break;
-            if (!screens.TryGetValue(tile.Monitor, out var screen) || !SameOwner(tile) ||
+            if (!screens.TryGetValue(tile.Monitor, out var screen) || AppActivity.IsFullscreenOn(screen) || !SameOwner(tile) ||
                 !IsTilingCandidate(tile.Window) ||
                 Screen.FromHandle(tile.Window).DeviceName != screen.DeviceName ||
                 !GetWindowRect(tile.Window, out var current)) continue;
@@ -259,6 +269,7 @@ internal static class AutoTileService
                 if (WindowsUpdateGuard.RuntimeHold || (!force && !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AutoTile))) return;
                 if (!WinApi.SameWindowOwner(selected[i]) || !IsTilingCandidate(selected[i].Handle)) { applied = false; continue; }
                 var slot = ResolveRuleRect(selected[i],screen,slots[i],settings);
+                if (slot.Width < 120 || slot.Height < 90) { applied = false; continue; }
                 if (GetWindowRect(selected[i].Handle, out var current) &&
                     Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) == slot) continue;
                 if (!SetWindowPos(selected[i].Handle, IntPtr.Zero, slot.X, slot.Y, slot.Width, slot.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000)) applied = false;
