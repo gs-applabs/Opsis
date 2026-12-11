@@ -697,6 +697,29 @@ public static class OpsisRainmeterSkinImporter
         return PreviewCore(reader.ReadToEnd(), SafeName(filename), Path.GetDirectoryName(filename));
     }
 
+    public sealed record BatchPreview(string FileName, Preview? Conversion, string? Error);
+
+    public static IReadOnlyList<BatchPreview> PreviewBatch(IEnumerable<string> filenames, System.Threading.CancellationToken token)
+    {
+        var files=filenames.Distinct(StringComparer.OrdinalIgnoreCase).Take(13).ToArray();
+        if(files.Length is <1 or >12)throw new InvalidDataException("Choose 1–12 Rainmeter INI files.");
+        var result=new List<BatchPreview>();
+        foreach(var file in files)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var preview=PreviewFile(file);
+                _=ToLayout(preview);
+                result.Add(new BatchPreview(Path.GetFileName(file),preview,null));
+            }
+            catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { result.Add(new BatchPreview(Path.GetFileName(file),null,ex.Message)); }
+        }
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+
     public static string Import(string filename, string? nameOverride = null)
     {
         return ImportPreview(PreviewFile(filename), nameOverride);

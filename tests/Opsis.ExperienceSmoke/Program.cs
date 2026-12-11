@@ -3938,6 +3938,17 @@ try
 
 
     const string supportedRainmeter = "[Rainmeter]\nUpdate=1000\n[MeasureClock]\nMeasure=Time\nFormat=%H:%M\n[MeterClock]\nMeter=String\nMeasureName=MeasureClock\nFontColor=64,160,224\nFontSize=28\nW=350\nH=160";
+    var batchRainDir=Path.Combine(folder,"rolling14-rainmeter-batch");Directory.CreateDirectory(batchRainDir);
+    var batchRainGood=Path.Combine(batchRainDir,"Batch safe.ini");var batchRainBad=Path.Combine(batchRainDir,"Batch unsafe.ini");
+    File.WriteAllText(batchRainGood,"[Meter]\nMeter=String\nText=Reviewed");
+    File.WriteAllText(batchRainBad,"[Meter]\nMeter=String\nLeftMouseUpAction=[!Quit]");
+    var batchRain=OpsisRainmeterSkinImporter.PreviewBatch(new[]{batchRainGood,batchRainBad,batchRainGood},System.Threading.CancellationToken.None);
+    Check(batchRain.Count==2 && batchRain[0].Conversion?.Text=="Reviewed" && batchRain[1].Conversion==null && batchRain[1].Error!=null,"Rainmeter batch isolates unsupported files and deduplicates selected paths");
+    Check(!OpsisWidgetDesigner.List().Contains("Batch safe"),"Rainmeter batch review does not install widgets");
+    File.WriteAllText(batchRainGood,"[Meter]\nMeter=String\nText=Changed");
+    string batchName=OpsisRainmeterSkinImporter.ImportPreview(batchRain[0].Conversion!,"Rolling14 batch fixture");
+    Check(OpsisWidgetDesigner.Read(batchName).Text=="Reviewed","Rainmeter batch imports exact reviewed data instead of changed source");
+    OpsisWidgetDesigner.Delete(batchName);
     var cpuRain = OpsisRainmeterSkinImporter.PreviewIni("[CPU]\nMeasure=CPU\nProcessor=0\n[Meter]\nMeter=String\nMeasureName=CPU", "CPU");
     var ramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=String\nMeasureName=RAM", "RAM");
     Check(cpuRain.Binding == "CPU" && ramRain.Binding == "RAM", "Rainmeter CPU and used physical memory mapped to existing percentage widgets");

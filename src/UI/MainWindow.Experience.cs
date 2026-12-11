@@ -505,6 +505,74 @@ public sealed partial class MainWindow
                             MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }));
+            AddButtonGrid(widgetCard,
+                (StudioText("Batch Rainmeter conversion", "Μαζική μετατροπή Rainmeter"), (_, _) =>
+                {
+                    using var chooser=new OpenFileDialog { Filter="Rainmeter skin (*.ini)|*.ini",CheckFileExists=true,Multiselect=true };
+                    if(chooser.ShowDialog(this)!=DialogResult.OK)return;
+                    using var review=new Form { Text=StudioText("Rainmeter batch review","Έλεγχος μαζικής μετατροπής"),StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,480),BackColor=UiTheme.PageBackground,ForeColor=UiTheme.TextPrimary };
+                    using var cancellation=new System.Threading.CancellationTokenSource();
+                    var token=cancellation.Token;var files=chooser.FileNames;
+                    review.FormClosing+=(_,_)=>cancellation.Cancel();
+                    var items=new CheckedListBox { Dock=DockStyle.Fill,CheckOnClick=true,HorizontalScrollbar=true };
+                    var details=new TextBox { Dock=DockStyle.Bottom,Height=100,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical };
+                    var buttons=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=48,AutoScroll=true };
+                    var preview=new Button { Text=StudioText("Preview widget","Προεπισκόπηση widget"),AutoSize=true,Enabled=false };
+                    var apply=new Button { Text=StudioText("Import checked","Εισαγωγή επιλογής"),AutoSize=true,Enabled=false };
+                    var close=new Button { Text=StudioText("Close","Κλείσιμο"),AutoSize=true };
+                    buttons.Controls.AddRange([preview,apply,close]);review.Controls.Add(items);review.Controls.Add(details);review.Controls.Add(buttons);
+                    IReadOnlyList<OpsisRainmeterSkinImporter.BatchPreview> rows=Array.Empty<OpsisRainmeterSkinImporter.BatchPreview>();
+                    var completed=new HashSet<int>();
+                    details.Text=StudioText("Analyzing selected INI files…","Ανάλυση επιλεγμένων INI…");
+                    close.Click+=(_,_)=>review.Close();
+                    items.SelectedIndexChanged+=(_,_) =>
+                    {
+                        if(items.SelectedIndex<0||items.SelectedIndex>=rows.Count)return;
+                        var row=rows[items.SelectedIndex];
+                        details.Text=row.Error??$"{row.Conversion!.Name} · {row.Conversion.Width} × {row.Conversion.Height} · {row.Conversion.Binding}";
+                        preview.Enabled=row.Conversion!=null;
+                    };
+                    items.ItemCheck+=(_,e)=>{if(e.NewValue==CheckState.Checked&&(e.Index>=rows.Count||rows[e.Index].Conversion==null||completed.Contains(e.Index)))e.NewValue=CheckState.Unchecked;};
+                    preview.Click+=(_,_) =>
+                    {
+                        if(items.SelectedIndex<0||rows[items.SelectedIndex].Conversion is not {} conversion)return;
+                        try{using var widget=new OpsisCustomWidgetWindow(OpsisRainmeterSkinImporter.ToLayout(conversion));widget.ShowDialog(review);}
+                        catch(Exception ex){MessageBox.Show(review,ex.Message,"Opsis");}
+                    };
+                    apply.Click+=(_,_) =>
+                    {
+                        var selected=items.CheckedIndices.Cast<int>().ToArray();
+                        var report=new List<string>();
+                        foreach(int i in selected)
+                        {
+                            if(completed.Contains(i)||rows[i].Conversion is not {} conversion)continue;
+                            try
+                            {
+                                string name=OpsisRainmeterSkinImporter.ImportPreview(conversion);
+                                completed.Add(i);items.SetItemChecked(i,false);report.Add("OK · "+name);
+                            }
+                            catch(Exception ex){report.Add(rows[i].FileName+" · "+ex.Message);}
+                        }
+                        if(!IsDisposed&&!Disposing)RefreshWidgets();
+                        details.Text=string.Join(Environment.NewLine,report);
+                        apply.Enabled=rows.Where((row,i)=>row.Conversion!=null&&!completed.Contains(i)).Any();
+                    };
+                    review.Shown+=async (_,_) =>
+                    {
+                        try
+                        {
+                            var result=await Task.Run(()=>OpsisRainmeterSkinImporter.PreviewBatch(files,token));
+                            if(review.IsDisposed||review.Disposing||token.IsCancellationRequested)return;
+                            rows=result;
+                            foreach(var row in rows)items.Items.Add((row.Conversion!=null?"✓ ":"× ")+row.FileName,row.Conversion!=null);
+                            apply.Enabled=rows.Any(row=>row.Conversion!=null);
+                            details.Text=StudioText("Select supported skins. Existing widget names are not overwritten. Imports are independent.","Επίλεξε συμβατά skins. Τα υπάρχοντα ονόματα δεν αντικαθίστανται. Οι εισαγωγές είναι ανεξάρτητες.");
+                        }
+                        catch(OperationCanceledException){}
+                        catch(Exception ex){if(!review.IsDisposed&&!review.Disposing)details.Text=ex.Message;}
+                    };
+                    review.ShowDialog(this);
+                }));
         }
 
         if (section == "shell")
