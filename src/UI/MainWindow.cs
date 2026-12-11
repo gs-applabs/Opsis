@@ -3866,7 +3866,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     : "Discovers declared wallpaper, widget, theme and related plugin assets without executing a plugin.");
                 var ecosystemList = new ListView
                 {
-                    Width = 720, Height = 190, View = View.Details, FullRowSelect = true
+                    Width = 720, Height = 190, View = View.Details, FullRowSelect = true, ShowItemToolTips = true
                 };
                 ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Τύπος" : "Type", 135);
                 ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Κατηγορία" : "Category", 155);
@@ -3895,6 +3895,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ecosystemCard.Controls.Add(ecosystemList);
                 System.Collections.Generic.IReadOnlyList<OpsisEcosystemGallery.Item> contributions =
                     Array.Empty<OpsisEcosystemGallery.Item>();
+                OpsisThemeBundle.ManagedVersion[]? galleryReceipts = null;
+
+                void RefreshGalleryReceipts()
+                {
+                    try { galleryReceipts = OpsisThemeBundle.ListManaged(); }
+                    catch (Exception ex) { galleryReceipts = null; RotatingLogger.Write("Gallery receipts: " + ex.GetType().Name); }
+                }
 
                 void DrawContributions()
                 {
@@ -3914,7 +3921,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             (search.Length == 0 ||
                                 x.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
                                 x.PluginId.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
-                                x.Category.Contains(search, StringComparison.CurrentCultureIgnoreCase))))
+                                x.Category.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                                x.Description.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+                                x.Author.Contains(search, StringComparison.CurrentCultureIgnoreCase))))
                         {
                             var groupKey = item.Type + " / " + item.Category;
                             if (!groups.TryGetValue(groupKey, out var group))
@@ -3925,8 +3934,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             }
                             var line = new ListViewItem(item.Type, group);
                             line.SubItems.Add(item.Category);
-                            line.SubItems.Add(item.Title + " [" + item.PluginId + "] · " + item.Version + " · " + item.Origin);
-                            line.ToolTipText = item.Description;
+                            var receiptStatus = OpsisEcosystemGallery.OfficialVersionStatus(item, galleryReceipts) switch
+                            {
+                                "Recorded" => StudioText("Version recorded locally", "Η έκδοση έχει καταχωριστεί"),
+                                "Update" => StudioText("Update available", "Διαθέσιμη ενημέρωση"),
+                                "New" => StudioText("New theme", "Νέο θέμα"),
+                                "OtherVersion" => StudioText("Other version recorded", "Καταχωρισμένη άλλη έκδοση"),
+                                "Unknown" => StudioText("Local status unknown", "Άγνωστη τοπική κατάσταση"),
+                                _ => ""
+                            };
+                            line.SubItems.Add(item.Title + " [" + item.PluginId + "] · " + item.Version + " · " + item.Origin +
+                                (receiptStatus.Length == 0 ? "" : " · " + receiptStatus));
+                            line.ToolTipText = item.Description + (receiptStatus.Length == 0 ? "" : "\n" + receiptStatus);
                             line.Tag = item;
                             ecosystemList.Items.Add(line);
                         }
@@ -3937,6 +3956,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 void RefreshContributions()
                 {
                     contributions = OpsisEcosystemGallery.Discover().Concat(OpsisEcosystemGallery.OfficialThemeItems()).ToArray();
+                    RefreshGalleryReceipts();
                     var category = galleryCategory.SelectedItem?.ToString() ?? "All";
                     galleryCategory.BeginUpdate();
                     try
@@ -3997,6 +4017,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                             var name = official == null ? OpsisThemeBundle.ImportReviewed(reviewed) :
                                 OpsisThemeBundle.InstallManaged(reviewed, official.Item.Id, official.Item.Version);
+                            RefreshGalleryReceipts(); DrawContributions();
                             MessageBox.Show(this, StudioText("Theme added to available profiles: ",
                                 "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
                                 "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -4032,6 +4053,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
                             };
                             dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove); Reload(); dialog.ShowDialog(this);
+                            RefreshGalleryReceipts(); DrawContributions();
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                     }),

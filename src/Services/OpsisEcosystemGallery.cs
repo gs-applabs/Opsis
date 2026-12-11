@@ -284,6 +284,17 @@ public static class OpsisEcosystemGallery
         catch (Exception ex) { RotatingLogger.Write("Official theme cache: " + ex.GetType().Name); return Array.Empty<Item>(); }
     }
 
+    // Receipt status is browsing metadata only, not integrity or publisher certification.
+    internal static string OfficialVersionStatus(Item item, IReadOnlyList<OpsisThemeBundle.ManagedVersion>? receipts)
+    {
+        if (item.Origin != "Official online") return "";
+        if (receipts == null || !Version.TryParse(item.Version, out var available)) return "Unknown";
+        var versions = receipts.Where(x => x.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (versions.Any(x => x.Version == item.Version)) return "Recorded";
+        if (versions.Length == 0) return "New";
+        return versions.Any(x => Version.Parse(x.Version) >= available) ? "OtherVersion" : "Update";
+    }
+
     public sealed record ReviewedOfficialTheme(Item Item, OpsisThemeBundle.ReviewedTheme Theme);
     public static async System.Threading.Tasks.Task<ReviewedOfficialTheme> ReviewOfficialThemeAsync(Item item, System.Threading.CancellationToken token)
     {

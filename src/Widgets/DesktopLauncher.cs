@@ -231,9 +231,14 @@ internal sealed class DesktopLauncher : Form
         {
             switch (e.KeyCode)
             {
-                case Keys.Escape: Close(); break;
+                case Keys.Escape:
+                    if (_startMenu && _query.Text.Length > 0) { _query.Clear(); _query.Focus(); }
+                    else Close();
+                    break;
                 case Keys.Enter when _query.Focused || _results.Focused: LaunchSelection(); break;
                 case Keys.F3: PreviewSelection(); break;
+                case Keys.Home when e.Control && _results.Items.Count > 0: SelectResultAt(0); break;
+                case Keys.End when e.Control && _results.Items.Count > 0: SelectResultAt(_results.Items.Count - 1); break;
                 case Keys.Up when _query.Focused && _results.Items.Count > 0: MoveSelection(-1); break;
                 case Keys.Down when _query.Focused && _results.Items.Count > 0: MoveSelection(1); break;
                 default: return;
@@ -286,9 +291,15 @@ internal sealed class DesktopLauncher : Form
     {
         int selected = _results.SelectedIndices.Count > 0 ? _results.SelectedIndices[0] : -1;
         int next = Math.Clamp(selected + direction, 0, _results.Items.Count - 1);
-        _results.Items[next].Selected = true;
-        _results.Items[next].Focused = true;
-        _results.EnsureVisible(next);
+        SelectResultAt(next);
+    }
+
+    private void SelectResultAt(int index)
+    {
+        if (index < 0 || index >= _results.Items.Count) return;
+        _results.Items[index].Selected = true;
+        _results.Items[index].Focused = true;
+        _results.EnsureVisible(index);
     }
 
     private void StyleShortcut(Button button)

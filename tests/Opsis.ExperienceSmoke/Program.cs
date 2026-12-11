@@ -3074,6 +3074,14 @@ try
     var v2 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","2.0");
     Check(v1 != v2 && OpsisThemeBundle.ListManaged().Count(x=>x.Id=="fixture.official")==2 &&
         OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","1.0")==v1,"Official themes preserve versions and repeat install is idempotent");
+    var galleryVersion = new OpsisEcosystemGallery.Item("gs-applabs","fixture.official","theme","Appearance","Fixture","GS","","fixture.opsis-theme","Official online","2.0");
+    var galleryReceiptFixture = OpsisThemeBundle.ListManaged();
+    Check(OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion,galleryReceiptFixture)=="Recorded" &&
+        OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion with { Version="3.0" },galleryReceiptFixture)=="Update" &&
+        OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion with { Version="0.9" },galleryReceiptFixture)=="OtherVersion" &&
+        OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion with { Id="new" },galleryReceiptFixture)=="New" &&
+        OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion,null)=="Unknown",
+        "Marketplace distinguishes recorded, update, other, new and unavailable local receipt status");
     OpsisThemeBundle.RemoveManaged(OpsisThemeBundle.ListManaged().Single(x=>x.Name==v2));
     Check(AppearancePresets.List().Contains(v1) && WeatherSceneComposer.List().Contains(v1) &&
         !AppearancePresets.List().Contains(v2) && !WeatherSceneComposer.List().Contains(v2),"Managed removal preserves the earlier version");
@@ -3914,6 +3922,15 @@ try
         try { OpsisRainmeterSkinImporter.PreviewIni("[Calc]\nMeasure=Calc\nFormula=" + formula + "\n[Meter]\nMeter=String\nMeasureName=Calc", "Bad Calc"); }
         catch (InvalidDataException) { badCalc = true; }
         Check(badCalc, "DEV-D02 unsupported Calc refused: " + formula);
+    }
+    foreach (var dateFormat in new[]{ (Rain:"%d %b %Y", Native:"dd MMM yyyy"), (Rain:"%a, %d %b %Y", Native:"ddd, dd MMM yyyy"), (Rain:"%d %B %Y", Native:"dd MMMM yyyy") })
+    {
+        var namedDatePreview = OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=Time\nFormat="+dateFormat.Rain+"\n[T]\nMeter=String\nMeasureName=M", "Named Date");
+        var namedDateLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(namedDatePreview));
+        Check(namedDateLayout.DisplayFormat == dateFormat.Native &&
+            OpsisWidgetDesigner.FormatTemporal("Date",namedDateLayout.DisplayFormat,new DateTime(2026,12,11)) ==
+            new DateTime(2026,12,11).ToString(dateFormat.Native,System.Globalization.CultureInfo.CurrentCulture),
+            "Rainmeter named date format survives native conversion: "+dateFormat.Rain);
     }
     var extraDate = OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=Time\nFormat=%d.%m.%Y\n[T]\nMeter=String\nMeasureName=M", "Dotted Date");
     var extraClock = OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=Time\nFormat=%I:%M %p\n[T]\nMeter=String\nMeasureName=M", "Twelve Hour");
