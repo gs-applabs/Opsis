@@ -265,7 +265,7 @@ internal static class Program
             try { return e.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("OpsisShell.dll", StringComparison.OrdinalIgnoreCase)); }
             catch { return false; }
         });
-        var file = Path.Combine(Path.GetTempPath(), "OpsisShell-tree.txt");
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Opsis", "OpsisShell-tree.txt");
         string[] lines = Array.Empty<string>();
         if (File.Exists(file))
         {
