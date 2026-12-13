@@ -6,9 +6,11 @@
 //  * it does nothing without a living Opsis process: when the owner exits, the original look is restored;
 //  * no exception may leave a callback: a failure here must never take Explorer down.
 #include <windows.h>
+#include <share.h>
 #include <ocidl.h>
 #include <xamlom.h>
 #include <unknwn.h>
+#include <cstdio>
 #include <map>
 #include <mutex>
 #include <string>
@@ -62,6 +64,17 @@ static thread_local bool t_painting = false;
 static std::map<InstanceHandle, Target> g_targets;
 static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
 static Config g_config;
+static FILE* g_trace = nullptr;   // HKCU ...\ShellEngine Trace=1: the element tree goes to %TEMP% (support for new builds)
+
+static void OpenTrace() noexcept
+{
+    if (!ReadValue(L"Trace")) return;
+    wchar_t path[MAX_PATH]{};
+    DWORD length = GetTempPathW(MAX_PATH, path);
+    if (!length || length > MAX_PATH - 32) return;
+    std::wstring file = std::wstring(path) + L"OpsisShell-tree.txt";
+    g_trace = _wfsopen(file.c_str(), L"w, ccs=UTF-8", _SH_DENYNO);
+}
 
 static winrt::Windows::UI::Color ToColor(DWORD argb)
 {
@@ -199,6 +212,7 @@ public:
             std::wstring type = element.Type ? element.Type : L"";
             std::wstring name = element.Name ? element.Name : L"";
             g_tree[element.Handle] = { type, relation.Parent };
+            if (g_trace) { fwprintf(g_trace, L"%llu\t%llu\t%ls\t%ls\n", element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
             bool fill = name == L"BackgroundFill", stroke = name == L"BackgroundStroke";
             if ((!fill && !stroke) || type != L"Windows.UI.Xaml.Shapes.Rectangle" || !InsideTaskbarBackground(relation.Parent)) return S_OK;
 
@@ -238,8 +252,11 @@ static DWORD WINAPI Worker(LPVOID parameter) noexcept
         }
         auto service = diagnostics.as<IVisualTreeService3>();
         auto watcher = winrt::make<Watcher>(diagnostics);
+        OpenTrace();
         // Must not run on the thread that called SetSite, or Explorer's UI thread deadlocks.
-        if (FAILED(service->AdviseVisualTreeChange(watcher.as<IVisualTreeServiceCallback>().get()))) return 1;
+        HRESULT advised = service->AdviseVisualTreeChange(watcher.as<IVisualTreeServiceCallback>().get());
+        if (g_trace) { fwprintf(g_trace, L"advise 0x%08X\n", advised); fflush(g_trace); }
+        if (FAILED(advised)) return 1;
         Report();
         for (;;)
         {
