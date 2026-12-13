@@ -64,15 +64,18 @@ static thread_local bool t_painting = false;
 static std::map<InstanceHandle, Target> g_targets;
 static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
 static Config g_config;
-static FILE* g_trace = nullptr;   // HKCU ...\ShellEngine Trace=1: the element tree goes to %TEMP% (support for new builds)
+static FILE* g_trace = nullptr;   // HKCU ...\ShellEngine Trace=1: the element tree goes to %LOCALAPPDATA%\Opsis
 
 static void OpenTrace() noexcept
 {
     if (!ReadValue(L"Trace")) return;
+    // Not %TEMP%: on servers Explorer has its own per-session temporary folder.
     wchar_t path[MAX_PATH]{};
-    DWORD length = GetTempPathW(MAX_PATH, path);
-    if (!length || length > MAX_PATH - 32) return;
-    std::wstring file = std::wstring(path) + L"OpsisShell-tree.txt";
+    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
+    if (!length || length > MAX_PATH - 40) return;
+    std::wstring file = std::wstring(path) + L"\\Opsis";
+    CreateDirectoryW(file.c_str(), nullptr);
+    file += L"\\OpsisShell-tree.txt";
     g_trace = _wfsopen(file.c_str(), L"w, ccs=UTF-8", _SH_DENYNO);
 }
 
