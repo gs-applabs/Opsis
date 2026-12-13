@@ -6,6 +6,7 @@
 //  * it does nothing without a living Opsis process: when the owner exits, the original look is restored;
 //  * no exception may leave a callback: a failure here must never take Explorer down.
 #include <windows.h>
+#undef GetCurrentTime   // the macro breaks Storyboard::GetCurrentTime in the XAML headers
 #include <share.h>
 #include <ocidl.h>
 #include <xamlom.h>
