@@ -79,6 +79,8 @@ require(bool(re.search(r"(?m)^MinVersion=10\.0\.26100\s*$", installer)), "Instal
 require("#define MyAppVersion GetFileVersion(" in installer and "AppVersion={#MyAppVersion}" in installer, "Installer release identity must come from published executable")
 version = ET.fromstring(read("Version.props")).findtext(".//OpsisAppVersion")
 require(bool(version and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", version)), "Invalid canonical application version")
+require(json.loads(read("suite/ecosystem-lock.json"))["host"] == version, "Ecosystem host version differs from canonical app version")
+require(json.loads(read("suite/plugin-compatibility.json"))["releaseTarget"] == version, "Plugin target version differs from canonical app version")
 project = read("Opsis.csproj")
 require('Import Project="Version.props"' in project, "Application does not import canonical release identity")
 registry = read("src/Services/OpsisModCore.cs")

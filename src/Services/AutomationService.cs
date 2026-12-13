@@ -299,6 +299,11 @@ public sealed class AutomationService : IDisposable
             {
                 if (WorkspaceProfileService.Load(winner.Profile))
                     StatusChanged?.Invoke(this, $"Automation: loaded {winner.Profile}");
+                else
+                {
+                    RotatingLogger.Write("Profile automation: workspace load failed.");
+                    StatusChanged?.Invoke(this, $"Automation: failed to load {winner.Profile}");
+                }
             }
             catch (Exception ex) { RotatingLogger.Write("Profile automation: " + ex.GetType().Name); }
         }

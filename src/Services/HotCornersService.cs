@@ -72,12 +72,22 @@ namespace MotionDesk.Services
             if (_fired || Environment.TickCount64 - _enteredAt < dwell) return;
             if (!Admission) { Stop(); return; }
             _fired = true;
-            switch (action)
+            RunAction(() =>
             {
-                case "OpenOpsis": _openOpsis(); break;
-                case "ShowDesktop": SendWindowsShortcut(0x44); break; // Win+D
-                case "TaskView": VirtualWorkspaces.OpenTaskView(); break;
-            }
+                switch (action)
+                {
+                    case "OpenOpsis": _openOpsis(); break;
+                    case "ShowDesktop": SendWindowsShortcut(0x44); break; // Win+D
+                    case "TaskView": VirtualWorkspaces.OpenTaskView(); break;
+                }
+            });
+        }
+
+        // A single action failure must not escape the WinForms timer or repeat every tick.
+        internal static bool RunAction(Action action)
+        {
+            try { action(); return true; }
+            catch (Exception ex) { RotatingLogger.WriteException("Hot corner action failed", ex); return false; }
         }
 
         // Avoid intrusive corner activation while a fullscreen app or game is in focus.

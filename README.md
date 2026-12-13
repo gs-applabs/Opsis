@@ -23,7 +23,7 @@
 
 <sub>Actual UI previews from development commit `e1031e5c4646`; may differ from the latest published installer. / Πραγματικές εικόνες συγκεκριμένου build ανάπτυξης, ενδέχεται να διαφέρουν από τη δημοσιευμένη έκδοση.</sub>
 
-> **Development 3.6.0.3750:** Windows 11 24H2 (build 26100) or later, x64. Published-release badges and older release notes below remain historical. Hosted Server CI is not client desktop certification. [Compatibility policy](docs/OPSIS-3750-24H2-CORE-PRIORITIES.md).
+> **Development 3.6.0.3800:** Windows 11 24H2 (build 26100) or later, x64. Published-release badges and older release notes below remain historical. Hosted Server CI is not client desktop certification. [Compatibility policy](docs/OPSIS-3750-24H2-CORE-PRIORITIES.md).
 
 ## At a glance / Με μια ματιά
 

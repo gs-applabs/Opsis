@@ -26,7 +26,7 @@ foreach ($path in @('src/Services/UiAudit.cs','src/Services/UiResourceAudit.cs')
 }
 $cases=@{
   baseline=@{source=$work;sha=$baselineSha;version=$baselineVersion}
-  candidate=@{source=$root;sha=$candidate;version='3.6.0.3750'}
+  candidate=@{source=$root;sha=$candidate;version=([xml](Get-Content -LiteralPath (Join-Path $root 'Version.props') -Raw)).Project.PropertyGroup.OpsisAppVersion}
 }
 $pages='Dashboard,Wallpaper,Widgets,Performance'
 $env:OPSIS_E2E='1'

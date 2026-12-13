@@ -1,0 +1,7 @@
+# OPSIS 3.6.0.3800 — development transition and global consistency audit 03
+
+Parent: 22150b956483ea7710e29b3744972832be58fc71. The 3750 development branch remains unchanged; no 3.0 mutation, no stable release, no cancellation of prior workflows. Active application identity, compatibility locks, candidate CI and installer output now target 3.6.0.3800. Historical 3750 test fixtures and pinned previous binary evidence are preserved; Windows 11 24H2 (26100), x64 minimum remains unchanged. Existing CI filenames remain for continuity. The core workflow now archives the actual compiled development installer and its SHA256 evidence; this is not distribution approval.
+
+Scoped runtime fixes: hot-corner action exceptions are contained and logged at the action boundary (one attempt per dwell); workspace automation now reports false return from the existing loader instead of silently consuming a failed activation. Smoke checks added for hot-corner dispatch; version assertions retained and updated for new target. Product audit checks both active compatibility locks against Version.props. Paired resource audit uses the candidate version from Version.props without changing historical baseline identity.
+
+The four remaining core packages (Start replacement, Explorer Studio, Rainmeter, Theme Marketplace) remain open. No claim of exhaustive semantic review, obsolete-setting cleanup, complete UI wiring, physical QA or new package acceptance. New exact CI must pass before any certification credit.

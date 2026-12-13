@@ -1,7 +1,7 @@
-name: OPSIS 3750 actual installer upgrade acceptance
+name: OPSIS 3800 actual installer upgrade acceptance
 on:
   push:
-    branches: [codex/3750-25-installer-acceptance, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, develop/3.6.0.3750, codex/3750-r3-next-12-unified]
+    branches: [codex/3750-25-installer-acceptance, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, develop/3.6.0.3800, codex/3750-r3-next-12-unified]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           $p = Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $dir + '"') -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Inno install failed' }
           [IO.File]::AppendAllText($env:GITHUB_ENV, "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
-      - name: Compile exact 3750 candidate
+      - name: Compile exact 3800 candidate
         run: |
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong candidate source' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
@@ -43,7 +43,7 @@ jobs:
           if (!(Test-Path publish/OpsisExplorer.dll)) { throw 'Native Explorer extension missing' }
           & $env:ISCC_EXE installer.iss
           if ($LASTEXITCODE -ne 0) { throw 'Candidate compile failed' }
-          if (!(Test-Path Output/OpsisSetup-3.6.0.3750.exe)) { throw 'Wrong candidate installer' }
+          if (!(Test-Path Output/OpsisSetup-3.6.0.3800.exe)) { throw 'Wrong candidate installer' }
           New-Item -ItemType Directory -Force Output/upgrade-evidence | Out-Null
       - uses: actions/checkout@v4
         with:
@@ -63,7 +63,7 @@ jobs:
           if (!(Test-Path Output/OpsisSetup-3.0.0.3600.exe)) { throw 'Wrong baseline installer' }
       - name: Actual upgrade rollback interrupted copy settings and uninstall
         run: |
-          $candidate = (Resolve-Path Output/OpsisSetup-3.6.0.3750.exe).Path
+          $candidate = (Resolve-Path Output/OpsisSetup-3.6.0.3800.exe).Path
           $baseline = (Resolve-Path _compat/prior3600/Output/OpsisSetup-3.0.0.3600.exe).Path
           # Use the same authored master and digest already enforced by the build.
           [xml]$intro = Get-Content -LiteralPath tools/intro/r5/IntroR5.targets -Raw
@@ -71,7 +71,7 @@ jobs:
           if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
           if ((Get-FileHash tools/intro/r5/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
           if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
-          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3750' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
+          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
           $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
           if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }
           [ordered]@{
@@ -82,6 +82,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: installer-upgrade-3750-${{ matrix.os }}
+          name: installer-upgrade-3800-${{ matrix.os }}
           path: Output/upgrade-evidence/**
           if-no-files-found: warn

@@ -1910,6 +1910,9 @@ try
     Check(RuntimeSessionPolicy.Allows(SessionBackgroundService.ZoneSnap, SessionBackgroundService.ZoneSnap, true, false) &&
         !RuntimeSessionPolicy.Allows(SessionBackgroundService.AutoTile, SessionBackgroundService.ZoneSnap, true, false),
         "P0 zone snapping independent of automatic tiling");
+    Check(HotCornersService.RunAction(() => { }) &&
+        !HotCornersService.RunAction(() => throw new InvalidOperationException("fixture hot corner failure")),
+        "Hot corner dispatch contains action failures without terminating UI timer");
     Check(HotCornersService.MayRun(true,true,false,false,false) && !HotCornersService.MayRun(false,true,false,false,false) &&
         !HotCornersService.MayRun(true,false,false,false,false) && !HotCornersService.MayRun(true,true,false,false,true), "P0 hot corners timer only on admitted demand");
     Check(WindowRulesEngine.MayRun(true,true,false,false,false) && !WindowRulesEngine.MayRun(true,true,false,false,true) &&
