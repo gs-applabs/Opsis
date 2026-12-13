@@ -28,7 +28,8 @@ namespace MotionDesk.Services
         public static async Task<(string Path, string Sha256)> DownloadAsync(
             UpdateCheckService.UpdateInfo update, IProgress<double>? progress = null, CancellationToken ct = default)
         {
-            if (update.SetupUrl is null || !UpdateCheckService.IsReleaseAssetUrl(update.SetupUrl, update.Tag, "OpsisSetup.exe"))
+            var setupAsset = UpdateCheckService.ResolveSetupAssetName(update.SetupUrl, update.Tag);
+            if (update.SetupUrl is null || setupAsset is null)
                 throw new InvalidOperationException("untrusted-url");
 
             if (update.SetupBytes is long bytes && (bytes <= 0 || bytes > MaxSetupBytes))
@@ -43,7 +44,7 @@ namespace MotionDesk.Services
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Opsis-Update");
 
             var expected = update.Sha256;
-            if (expected is null && update.ChecksumUrl is not null && UpdateCheckService.IsReleaseAssetUrl(update.ChecksumUrl, update.Tag, "OpsisSetup.exe.sha256"))
+            if (expected is null && update.ChecksumUrl is not null && UpdateCheckService.IsReleaseAssetUrl(update.ChecksumUrl, update.Tag, setupAsset + ".sha256"))
             {
                 using var checksumResponse = await http.GetAsync(update.ChecksumUrl, HttpCompletionOption.ResponseHeadersRead, ct);
                 checksumResponse.EnsureSuccessStatusCode();

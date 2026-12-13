@@ -17,6 +17,19 @@ namespace MotionDesk.Services
     {
         public const string Repository = "gs-applabs/Opsis";
         private const string SetupName = "OpsisSetup.exe";
+
+        // The installer names development/release output using its compiled
+        // four-part version. Accept that exact release identity as well as the
+        // historical canonical asset; never accept an arbitrary EXE name.
+        private static string? VersionedSetupName(string tag) =>
+            TryParseVersion(tag, out var version) ? "OpsisSetup-" + version.ToString() + ".exe" : null;
+
+        internal static string? ResolveSetupAssetName(string? url, string tag)
+        {
+            if (IsReleaseAssetUrl(url, tag, SetupName)) return SetupName;
+            var versioned = VersionedSetupName(tag);
+            return versioned != null && IsReleaseAssetUrl(url, tag, versioned) ? versioned : null;
+        }
         private static readonly string DownloadPrefix = $"https://github.com/{Repository}/releases/download/";
         // the account was renamed: GitHub redirects the old name, so older releases and links stay trusted too (this check only)
         private static readonly string OldDownloadPrefix = "https://github.com/giorstergiopoulos-design/Opsis/releases/download/";
@@ -155,7 +168,8 @@ namespace MotionDesk.Services
                 }
                 if (!IsReleasePageUrl(page, tag)) return null;
 
-                string? setup = null, sum = null, digest = null;
+                string? setup = null, sum = null, digest = null, setupAssetName = null, sumAssetName = null;
+                string? versionedName = VersionedSetupName(tag);
                 long? setupBytes = null;
                 bool setupSeen = false, sumSeen = false;
                 if (root.TryGetProperty("assets", out var assets))
@@ -166,9 +180,11 @@ namespace MotionDesk.Services
                         PluginCapabilityManifest.RequireUniqueFields(asset);
                         if (!asset.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String) return null;
                         var name = n.GetString();
-                        if (!string.Equals(name, SetupName, StringComparison.OrdinalIgnoreCase) &&
-                            !string.Equals(name, SetupName + ".sha256", StringComparison.OrdinalIgnoreCase)) continue;
-                        bool isSetup = string.Equals(name, SetupName, StringComparison.OrdinalIgnoreCase);
+                        bool isSetup = string.Equals(name, SetupName, StringComparison.OrdinalIgnoreCase) ||
+                            (versionedName != null && string.Equals(name, versionedName, StringComparison.OrdinalIgnoreCase));
+                        bool isChecksum = string.Equals(name, SetupName + ".sha256", StringComparison.OrdinalIgnoreCase) ||
+                            (versionedName != null && string.Equals(name, versionedName + ".sha256", StringComparison.OrdinalIgnoreCase));
+                        if (!isSetup && !isChecksum) continue;
                         if ((isSetup && setupSeen) || (!isSetup && sumSeen)) return null;
                         if (isSetup) setupSeen = true; else sumSeen = true;
                         if (!asset.TryGetProperty("browser_download_url", out var du) || du.ValueKind != JsonValueKind.String ||
@@ -183,11 +199,14 @@ namespace MotionDesk.Services
                         if (isSetup)
                         {
                             setup = du.GetString();
+                            setupAssetName = name;
                             digest = ParseDigest(asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null);
                         }
-                        else sum = du.GetString();
+                        else { sum = du.GetString(); sumAssetName = name; }
                     }
                 }
+                // A sidecar must belong to the selected installer, not merely the release.
+                if (setupAssetName == null || sumAssetName != setupAssetName + ".sha256") sum = null;
                 return new UpdateInfo(latest, page, setup, sum, digest, tag) { SetupBytes = setupBytes };
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { return null; }
@@ -208,10 +227,17 @@ namespace MotionDesk.Services
         internal static bool IsReleaseAssetUrl(string? url, string tag, string asset)
         {
             if (!IsTrustedDownloadUrl(url) || string.IsNullOrWhiteSpace(tag) || tag.Contains('/') || tag.Contains('\\') ||
-                (asset != SetupName && asset != SetupName + ".sha256")) return false;
+                !AllowedSetupAsset(tag, asset)) return false;
             string suffix = Uri.EscapeDataString(tag) + "/" + asset;
             return string.Equals(url, DownloadPrefix + suffix, StringComparison.Ordinal) ||
                 string.Equals(url, OldDownloadPrefix + suffix, StringComparison.Ordinal);
+        }
+
+        private static bool AllowedSetupAsset(string tag, string asset)
+        {
+            if (asset == SetupName || asset == SetupName + ".sha256") return true;
+            var versioned = VersionedSetupName(tag);
+            return versioned != null && (asset == versioned || asset == versioned + ".sha256");
         }
 
         // "sha256:ABC..." -> "abc..." (64 hex digits), οτιδήποτε άλλο null.

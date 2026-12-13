@@ -7,7 +7,7 @@
       "id": "opsis",
       "name": "Opsis",
       "repo": "Opsis",
-      "installerAsset": "^OpsisSetup(?:-3\\.0\\.0\\.3600)?\\.exe$",
+      "installerAsset": "^OpsisSetup(?:-\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}\\.\\d{1,5})?\\.exe$",
       "checksumAsset": "OpsisSetup.exe.sha256",
       "uninstallDisplayName": "Opsis - Desktop Customization",
       "paths": [
@@ -15,8 +15,8 @@
         "%LocalAppData%\\Programs\\Opsis - Desktop Customization\\Opsis.exe"
       ],
       "tagline": {
-        "en": "Desktop customisation for Windows 11",
-        "el": "Εξατομίκευση επιφάνειας εργασίας για Windows 11"
+        "en": "Desktop customisation for Windows 11 24H2 or later (x64)",
+        "el": "Εξατομίκευση επιφάνειας εργασίας για Windows 11 24H2 ή νεότερα (x64)"
       },
       "capabilities": {
         "en": [

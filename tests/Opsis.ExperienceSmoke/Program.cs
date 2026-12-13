@@ -1309,6 +1309,24 @@ try
         UpdateCheckService.ReadCrawlerProductVersion("0.31.0-beta") == null &&
         UpdateCheckService.ReadCrawlerProductVersion("v99999999999.0.1") == null,
         "Crawler release product identity is checked independently of the pinned ABI");
+    const string versionedTag = "v3.6.0.3750";
+    const string versionedAsset = "OpsisSetup-3.6.0.3750.exe";
+    string versionedUrl = "https://github.com/gs-applabs/Opsis/releases/download/" + versionedTag + "/" + versionedAsset;
+    string versionedJson = JsonSerializer.Serialize(new { tag_name = versionedTag, draft = false, prerelease = false,
+        assets = new[] { new { name = versionedAsset, browser_download_url = versionedUrl, digest = "sha256:" + familyDigest } } });
+    Check(UpdateCheckService.Parse(versionedJson, u83Current)?.CanInstallAutomatically == true &&
+        UpdateCheckService.ResolveSetupAssetName(versionedUrl, versionedTag) == versionedAsset &&
+        UpdateCheckService.ResolveSetupAssetName(versionedUrl, "v3.6.0.3751") == null &&
+        UpdateCheckService.ResolveSetupAssetName(versionedUrl.Replace("3750.exe", "3751.exe"), versionedTag) == null,
+        "versioned installer output matches the exact release identity");
+    var versionedSidecar = new { name = versionedAsset + ".sha256", browser_download_url = versionedUrl + ".sha256" };
+    var versionedSetupNoDigest = new { name = versionedAsset, browser_download_url = versionedUrl };
+    string SidecarMetadata(string name, string url) => JsonSerializer.Serialize(new { tag_name = versionedTag,
+        assets = new[] { versionedSetupNoDigest, new { name, browser_download_url = url } } });
+    Check(UpdateCheckService.Parse(SidecarMetadata(versionedSidecar.name, versionedSidecar.browser_download_url), u83Current)?.CanInstallAutomatically == true &&
+        UpdateCheckService.Parse(SidecarMetadata("OpsisSetup.exe.sha256", versionedUrl.Replace(versionedAsset, "OpsisSetup.exe.sha256")), u83Current)?.CanInstallAutomatically == false &&
+        UpdateCheckService.Parse(SidecarMetadata("OpsisSetup.exe", versionedUrl.Replace(versionedAsset, "OpsisSetup.exe")), u83Current) == null,
+        "versioned updater pairs only exact sidecar and rejects ambiguous aliases");
     string u129SizedMetadata = u83Metadata.Replace("\"name\":", "\"size\":12345,\"name\":");
     Check(UpdateCheckService.Parse(u129SizedMetadata, u83Current)?.SetupBytes == 12345 &&
         UpdateCheckService.Parse(u83Metadata, u83Current)?.SetupBytes == null,
