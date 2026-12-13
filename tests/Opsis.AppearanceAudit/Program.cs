@@ -269,6 +269,10 @@ internal static class Program
             try { return e.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("OpsisShell.dll", StringComparison.OrdinalIgnoreCase)); }
             catch { return false; }
         });
+        Console.WriteLine($"TREE taskbar-thread={GetWindowThreadProcessId(FindWindow("Shell_TrayWnd", null), out var owner)} owner={owner} explorers={string.Join(",", Process.GetProcessesByName("explorer").Select(x => x.Id))}");
+        // A new window changes the taskbar: do its elements show up then?
+        var extra = new Form { Text = "Opsis audit window after attach", Size = new Size(300, 200) };
+        extra.Show(); Pump(4000); extra.Close(); Pump(2000);
         var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Opsis", "OpsisShell-tree.txt");
         string[] lines = Array.Empty<string>();
         if (File.Exists(file))
