@@ -42,6 +42,6 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 
 ## Platform limits
 
-- The engine is x64 Windows 11 only. ARM64 needs its own build of `OpsisShell.dll`; Windows 10 keeps the
-  Windows-settings options and the replacement taskbar.
+- 3.3.0.3700 supports Windows 11 x64 only (owner decision, 2026-12-13): the installer refuses Windows 10 and
+  ARM64. Those systems stay on 3.0.1.3645.
 - The installer and binaries are not code-signed, so antivirus products may question a module loaded into Explorer.
