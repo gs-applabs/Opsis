@@ -48,6 +48,7 @@ public static class ShellEngine
             var settings = AppSettings.Load();
             if (look == Look.Windows)
             {
+                _watch?.Dispose(); _watch = null;   // nothing to protect or put back
                 Publish(look);
                 settings.TaskbarEngineLook = 0; settings.TaskbarEngineLoading = false; settings.TaskbarEnginePlainPaint = false;
                 settings.Save();
@@ -164,7 +165,7 @@ public static class ShellEngine
     {
         int explorer = TaskbarProcess();
         if (explorer == 0) throw new InvalidOperationException("Native taskbar is not available (Explorer is not running).");
-        if (explorer == _injectedInto) return;
+        if (explorer == _injectedInto && _watch != null) return;   // a suspended engine needs its watch again
         if (!IsLoaded(explorer)) Inject(explorer);
         _injectedInto = explorer;
         Watch(explorer);
