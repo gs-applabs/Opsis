@@ -19,6 +19,7 @@
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -94,10 +95,20 @@ static void OpenTrace() noexcept
     if (!ReadValue(L"Trace")) return;
     // Not %TEMP%: on servers Explorer has its own per-session temporary folder.
     wchar_t path[MAX_PATH]{};
-    // The Start menu may write only inside its own package folder: its temporary path is there.
-    DWORD length = g_start ? GetTempPathW(MAX_PATH, path) : GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
-    if (!length || length > MAX_PATH - 40) return;
-    std::wstring file = std::wstring(path) + L"\\Opsis";
+    // The Start menu may write only inside its own package folder.
+    std::wstring folder;
+    if (g_start)
+    {
+        try { folder = winrt::Windows::Storage::ApplicationData::Current().TemporaryFolder().Path(); }
+        catch (...) { return; }
+    }
+    else
+    {
+        DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
+        if (!length || length > MAX_PATH - 40) return;
+        folder = path;
+    }
+    std::wstring file = folder + L"\\Opsis";
     CreateDirectoryW(file.c_str(), nullptr);
     file += L"\\OpsisShell-tree.txt";
     g_trace = _wfsopen(file.c_str(), L"w, ccs=UTF-8", _SH_DENYNO);
