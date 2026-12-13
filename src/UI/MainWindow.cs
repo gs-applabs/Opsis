@@ -3493,10 +3493,25 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 else
                 {
                     AddShellOption(isEl ? "Taskbar: εμφάνιση (μηχανή Opsis)" : "Taskbar: look (Opsis engine)",
-                        isEl ? new[] { "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης" }
-                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour" },
-                        new[] { 0, 1, 2, 3, 4 }, () => (int)ShellEngine.Current,
-                        (value, _) => ShellEngine.Apply((ShellEngine.Look)value), ShellEngine.IsAvailable);
+                        isEl ? new[] { "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα…" }
+                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour…" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => (int)ShellEngine.Current,
+                        (value, _) =>
+                        {
+                            if (value == (int)ShellEngine.Look.Custom)
+                            {
+                                int rgb = AppSettings.Peek().TaskbarEngineColor;
+                                using var picker = new ColorDialog { FullOpen = true, Color = Color.FromArgb(255, Color.FromArgb(rgb)) };
+                                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                                ShellEngine.SetCustomColour(picker.Color.ToArgb() & 0xFFFFFF);
+                            }
+                            ShellEngine.Apply((ShellEngine.Look)value);
+                        }, ShellEngine.IsAvailable);
+                    AddShellOption(isEl ? "Taskbar: με μεγιστοποιημένο παράθυρο" : "Taskbar: while a window is maximized",
+                        isEl ? new[] { "Ίδια", "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
+                             : new[] { "Same", "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
+                        new[] { -1, 0, 1, 2, 3, 4, 5 }, () => (int?)ShellEngine.MaximizedLook ?? -1,
+                        (value, _) => ShellEngine.MaximizedLook = value < 0 ? null : (ShellEngine.Look)value, ShellEngine.IsAvailable);
                     AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
                         isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),

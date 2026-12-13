@@ -11,7 +11,7 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class ShellEngine
 {
-    public enum Look { Windows = 0, Clear = 1, DarkBlur = 2, LightBlur = 3, Accent = 4 }
+    public enum Look { Windows = 0, Clear = 1, DarkBlur = 2, LightBlur = 3, Accent = 4, Custom = 5 }
 
     private const string Key = @"Software\Opsis\ShellEngine";
     private const string ChangedEvent = @"Local\Opsis.ShellEngine.Changed";
@@ -20,6 +20,8 @@ public static class ShellEngine
     private static readonly object Gate = new();
     private static int _injectedInto;
     private static System.Threading.Timer? _watch;
+    private static System.Threading.Timer? _states;
+    private static Look _shown;
     private static readonly List<DateTime> Exits = new();
 
     public static string DllPath => Path.Combine(AppContext.BaseDirectory, "OpsisShell.dll");
@@ -49,6 +51,7 @@ public static class ShellEngine
             if (look == Look.Windows)
             {
                 _watch?.Dispose(); _watch = null;   // nothing to protect or put back
+                _states?.Dispose(); _states = null;
                 Publish(look);
                 settings.TaskbarEngineLook = 0; settings.TaskbarEngineLoading = false; settings.TaskbarEnginePlainPaint = false;
                 settings.Save();
@@ -58,7 +61,7 @@ public static class ShellEngine
             try
             {
                 Forget();
-                Publish(look);
+                Publish(Effective(look));
                 Load();
                 if (!Painted(TimeSpan.FromSeconds(5)))
                     throw new InvalidOperationException("The taskbar of this Windows version was not recognised; nothing was changed.");
@@ -70,7 +73,58 @@ public static class ShellEngine
                 throw;
             }
             settings = AppSettings.Load(); settings.TaskbarEngineLook = (int)look; settings.Save();
+            FollowWindows();
         }
+    }
+
+    /// <summary>The look used while a window is maximized; null = the same as always.</summary>
+    public static Look? MaximizedLook
+    {
+        get { int v = AppSettings.Peek().TaskbarEngineMaximizedLook; return v >= 0 && Enum.IsDefined((Look)v) ? (Look)v : null; }
+        set
+        {
+            lock (Gate)
+            {
+                var settings = AppSettings.Load(); settings.TaskbarEngineMaximizedLook = value is { } look ? (int)look : -1; settings.Save();
+                if (_injectedInto != 0 && Current != Look.Windows) { Publish(Effective(Current)); FollowWindows(); }
+            }
+        }
+    }
+
+    /// <summary>Own colour (RGB) of <see cref="Look.Custom"/>.</summary>
+    public static void SetCustomColour(int rgb)
+    {
+        lock (Gate)
+        {
+            var settings = AppSettings.Load(); settings.TaskbarEngineColor = rgb & 0xFFFFFF; settings.Save();
+            if (_injectedInto != 0 && Current != Look.Windows) Publish(Effective(Current));
+        }
+    }
+
+    private static Look Effective(Look look) => MaximizedLook is { } other && ForegroundIsMaximized() ? other : look;
+
+    private static bool ForegroundIsMaximized()
+    {
+        var window = GetForegroundWindow();
+        return window != IntPtr.Zero && IsZoomed(window) && IsWindowVisible(window);
+    }
+
+    private static void FollowWindows()
+    {
+        _states?.Dispose(); _states = null;
+        if (MaximizedLook == null) return;
+        _states = new System.Threading.Timer(_ =>
+        {
+            if (!Monitor.TryEnter(Gate)) return;
+            try
+            {
+                if (_states == null || _injectedInto == 0 || Current == Look.Windows) return;
+                var wanted = Effective(Current);
+                if (wanted != _shown) Publish(wanted);
+            }
+            catch (Exception ex) { RotatingLogger.Write("Shell engine: window state: " + ex.Message); }
+            finally { Monitor.Exit(Gate); }
+        }, null, 400, 400);
     }
 
     private static void Forget()
@@ -123,6 +177,7 @@ public static class ShellEngine
         lock (Gate)
         {
             _watch?.Dispose(); _watch = null;
+            _states?.Dispose(); _states = null;
             if (_injectedInto != 0) Publish(Look.Windows);
             if (AppSettings.Peek().TaskbarEngineLoading) { var settings = AppSettings.Load(); settings.TaskbarEngineLoading = false; settings.Save(); }
         }
@@ -134,6 +189,7 @@ public static class ShellEngine
         Look.DarkBlur => (3, 0x99101418u),
         Look.LightBlur => (3, 0x99F2F4F8u),
         Look.Accent => (2, 0xE0000000u | AccentRgb()),
+        Look.Custom => (2, 0xD0000000u | ((uint)AppSettings.Peek().TaskbarEngineColor & 0xFFFFFFu)),
         _ => (0, 0u)
     };
 
@@ -145,9 +201,12 @@ public static class ShellEngine
         return ((abgr & 0xFF) << 16) | (abgr & 0xFF00) | ((abgr >> 16) & 0xFF);
     }
 
+    private static bool IsLight(uint argb) => (((argb >> 16) & 0xFF) * 299 + ((argb >> 8) & 0xFF) * 587 + (argb & 0xFF) * 114) / 1000 > 140;
+
     private static void Publish(Look look)
     {
         var (mode, argb) = Paint(look);
+        _shown = look;
         if (mode == 3 && AppSettings.Peek().TaskbarEnginePlainPaint) mode = 2;
         using (var key = Registry.CurrentUser.CreateSubKey(Key))
         {
@@ -155,7 +214,7 @@ public static class ShellEngine
             key.SetValue("Color", unchecked((int)argb), RegistryValueKind.DWord);
             key.SetValue("Owner", Environment.ProcessId, RegistryValueKind.DWord);
             // Clock and icons must stay readable on the chosen background, whatever the Windows theme is.
-            key.SetValue("Text", look switch { Look.Windows => 0, Look.LightBlur => 2, _ => 1 }, RegistryValueKind.DWord);
+            key.SetValue("Text", look switch { Look.Windows => 0, Look.LightBlur => 2, Look.Custom when IsLight(argb) => 2, _ => 1 }, RegistryValueKind.DWord);
         }
         if (EventWaitHandle.TryOpenExisting(ChangedEvent, out var changed))
             using (changed) changed.Set();
@@ -264,5 +323,8 @@ public static class ShellEngine
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? windowName);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
 }
