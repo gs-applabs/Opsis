@@ -1199,6 +1199,36 @@ try
     }
     finally { EqualizerApoService.ConfigDirOverride = oldApoOverride; }
     {
+        var prism = DesktopMaterial.Preset("PrismVeil").Normalized();
+        Check(prism.Mode == "PrismVeil" && prism.WantsGlass && prism.UsesCustom &&
+            prism.Opacity == 26 && prism.Blur == 18 && prism.Refraction == 150 && prism.Rim == 115,
+            "OPSIS PrismVeil is an original normalized glass preset");
+        Check(JsonSerializer.Deserialize<DesktopMaterial>(JsonSerializer.Serialize(prism))?.Normalized() == prism,
+            "OPSIS PrismVeil preserves its identity and settings in JSON");
+        var priorMaterials = Enum.GetValues<DesktopSurface>().ToDictionary(surface => surface, DesktopMaterials.Get);
+        var priorSettings = AppSettings.Load();
+        var priorWidgetTheme = priorSettings.WidgetsThemeMode;
+        var priorWidgetTint = priorSettings.WidgetsTintPercent;
+        var priorWidgetColor = priorSettings.WidgetsTintColor;
+        try
+        {
+            foreach (var surface in Enum.GetValues<DesktopSurface>())
+            {
+                DesktopMaterials.Set(surface, prism);
+                Check(DesktopMaterials.Get(surface) == prism, "OPSIS PrismVeil persists for " + surface);
+            }
+            Check(AppSettings.Load().WidgetsThemeMode == "Transparent",
+                "OPSIS PrismVeil widgets use the existing transparent host path");
+        }
+        finally
+        {
+            foreach (var entry in priorMaterials) DesktopMaterials.Set(entry.Key, entry.Value);
+            var restore = AppSettings.Load();
+            restore.WidgetsThemeMode = priorWidgetTheme;
+            restore.WidgetsTintPercent = priorWidgetTint;
+            restore.WidgetsTintColor = priorWidgetColor;
+            restore.Save();
+        }
         // Changing the theme must never put the container material (corner radius, glass, fonts) back to the default
         var chosen = (DesktopMaterial.Preset("Frosted") with { Radius = 27, RadiusSet = true, ItemFontSize = 13 }).Normalized();
         DesktopMaterials.Set(DesktopSurface.Containers, chosen);

@@ -14,12 +14,12 @@ public sealed record DesktopMaterial(string Mode = "Default", string Tint = "#1E
     internal bool UsesCustom => Mode != "Default";
     /// <summary>The corner radius to draw: the chosen one for a custom material, or in the Default look when the person set the radius on its own (RadiusSet); otherwise the built-in value.</summary>
     internal int EffectiveRadius(int builtIn) => UsesCustom || RadiusSet ? Radius : builtIn;
-    internal bool WantsGlass => Mode is "Clear" or "Frosted" or "Custom";
+    internal bool WantsGlass => Mode is "Clear" or "Frosted" or "PrismVeil" or "Custom";
     internal Color Color => ColorTranslator.FromHtml(Tint);
 
     internal DesktopMaterial Normalized() => this with
     {
-        Mode = Mode is "Clear" or "Frosted" or "Solid" or "Custom" ? Mode : "Default",
+        Mode = Mode is "Clear" or "Frosted" or "PrismVeil" or "Solid" or "Custom" ? Mode : "Default",
         Tint = TryTint(Tint, out var tint, out _) ? tint : "#1E2128",
         Opacity = Math.Clamp(Opacity, 0, 100), Blur = Math.Clamp(Blur, 0, 60),
         Refraction = Math.Clamp(Refraction, 0, 200), Rim = Math.Clamp(Rim, 0, 300),
@@ -32,6 +32,9 @@ public sealed record DesktopMaterial(string Mode = "Default", string Tint = "#1E
     {
         "Clear" => new(mode, Opacity: 16, Blur: 2, Refraction: 100, Radius: 16),
         "Frosted" => new(mode, Opacity: 38, Blur: 26, Refraction: 40, Radius: 22),
+        // Original Opsis material tuning; the existing renderer and adaptive policy
+        // remain authoritative. This is not a DWM replacement or Windows Aero asset.
+        "PrismVeil" => new(mode, Tint: "#25425E", Opacity: 26, Blur: 18, Refraction: 150, Rim: 115, Radius: 16),
         "Solid" => new(mode, Opacity: 100, Blur: 0, Refraction: 0, Rim: 20, Radius: 8),
         _ => new()
     };

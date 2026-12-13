@@ -12,11 +12,11 @@ public sealed partial class MainWindow
             FlowDirection = FlowDirection.TopDown, WrapContents = false,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty
         };
-        var modes = new[] { "Default", "Clear", "Frosted", "Solid", "Custom" };
+        var modes = new[] { "Default", "Clear", "Frosted", "PrismVeil", "Solid", "Custom" };
         var names = new[]
         {
             StudioText("App default", "Προεπιλογή εφαρμογής"), StudioText("Clear glass", "Διάφανο glass"),
-            StudioText("Frosted glass", "Θαμπό glass"), StudioText("Solid", "Συμπαγές"),
+            StudioText("Frosted glass", "Θαμπό glass"), "OPSIS PrismVeil", StudioText("Solid", "Συμπαγές"),
             StudioText("Custom", "Προσαρμοσμένο")
         };
         bool refreshing = false;
@@ -34,6 +34,8 @@ public sealed partial class MainWindow
             Save(next, rebuild: true);
         });
         card.Controls.Add(propertyRows);
+        AddText(card, StudioText("OPSIS PrismVeil: translucent tint, soft blur, lens gloss and luminous edges on Opsis surfaces. Existing performance and accessibility limits apply.",
+            "OPSIS PrismVeil: ημιδιαφανής απόχρωση, απαλό θάμπωμα, γυαλάδα και φωτεινά περιγράμματα στις επιφάνειες Opsis. Ισχύουν τα υπάρχοντα όρια απόδοσης και προσβασιμότητας."));
         if (target == DesktopSurface.Widgets)
             AddText(card, StudioText("Glass presets switch the widgets to transparent mode.", "Τα προφίλ glass ενεργοποιούν τη διαφανή λειτουργία των widgets."));
         var status = new Label { AutoSize = true, MaximumSize = new Size(690, 0), ForeColor = UiTheme.TextSecondary };
