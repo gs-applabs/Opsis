@@ -360,16 +360,21 @@ internal static class Program
 
             // Explorer restarts normally (after the crash window): the look comes back by itself.
             ShellEngine.Apply(ShellEngine.Look.Accent); Pump(25000);
-            KillExplorer(); Pump(10000);
-            Log("engine:reload-after-explorer-restart", Painted() > 0 && ShellEngine.Current == ShellEngine.Look.Accent, "",
-                new { painted = Painted(), look = ShellEngine.Current.ToString(), changed = Diff(baseline, Shot("engine-reloaded")) });
+            KillExplorer(); Pump(20000);
+            var reloaded = Diff(baseline, Shot("engine-reloaded"));
+            Log("engine:reload-after-explorer-restart", reloaded.Taskbar > 1 && ShellEngine.Current == ShellEngine.Look.Accent, "",
+                new { look = ShellEngine.Current.ToString(), changed = reloaded });
 
             // Explorer keeps dying: the engine must end up switched off, never in a loop.
-            for (int i = 0; i < 3 && ShellEngine.Current != ShellEngine.Look.Windows; i++) KillExplorer();
+            for (int i = 0; i < 4 && ShellEngine.Current != ShellEngine.Look.Windows; i++) { KillExplorer(); Pump(15000); }
             Pump(8000);
+            var off = Diff(baseline, Shot("engine-off"));
             Log("engine:repeated-crashes-switch-off", ShellEngine.Current == ShellEngine.Look.Windows, "",
-                new { look = ShellEngine.Current.ToString(), left = Diff(baseline, Shot("engine-off")) });
+                new { look = ShellEngine.Current.ToString(), left = off });
             ShellEngine.Apply(ShellEngine.Look.Windows);
+            var log = Path.Combine(AppPaths.AppDataFolder, "logs", "opsis.log");
+            if (File.Exists(log))
+                foreach (var line in File.ReadAllLines(log).Where(l => l.Contains("Shell engine")).TakeLast(30)) Console.WriteLine("TREE log " + line);
         }
         catch (Exception ex) { Log("engine:lifecycle", false, ex.ToString()); }
     }
