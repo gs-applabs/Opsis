@@ -22,6 +22,6 @@ test('About update action follows the GearWin check/install/notes/progress model
 test('compatibility workflow selects target branch, not synthetic PR ref', () => {
     const workflow = read('.github/workflows/plugin-compatibility.yml');
     assert.match(workflow, /\$targetBranch = if \(\$env:GITHUB_BASE_REF\)/);
-    assert.match(workflow, /\$expectedHost = if \(\$targetBranch -eq 'develop\/3\.6\.0\.3800'\)/);
+    assert.match(workflow, /\$expectedHost = if \(\$targetBranch -eq 'develop\/3\.6\.0\.3750'\)/);
     assert.match(workflow, /VersionInfo\.FileVersion -ne \$expectedHost/);
 });
