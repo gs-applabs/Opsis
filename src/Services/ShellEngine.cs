@@ -165,17 +165,18 @@ public static class ShellEngine
         if (explorer == _injectedInto) return;
         if (!IsLoaded(explorer))
         {
-            const int NoSuchConnection = unchecked((int)0x80070490);
             int result = 0, attached = 0;
-            // Each XAML UI thread of Explorer has its own numbered connection; the taskbar is not on the first one.
+            var answers = new List<string>();
+            // Each XAML UI thread of Explorer has its own numbered connection and the numbers can have gaps.
             for (int i = 1; i <= 32; i++)
             {
                 result = InitializeXamlDiagnosticsEx("VisualDiagConnection" + i, (uint)explorer, null, DllPath, Tap, null);
                 if (result >= 0) attached++;
-                else if (result == NoSuchConnection && attached > 0) break;
+                if (result != unchecked((int)0x80070490)) answers.Add($"{i}={result:X}");   // 80070490: no such connection
             }
+            using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.SetValue("Connections", string.Join(" ", answers));
             if (attached == 0) throw new InvalidOperationException($"The shell engine could not be loaded (0x{result:X8}).");
-            RotatingLogger.Write($"Shell engine: loaded into Explorer {explorer}, {attached} XAML threads.");
+            RotatingLogger.Write($"Shell engine: loaded into Explorer {explorer}; connections {string.Join(" ", answers)}.");
         }
         _injectedInto = explorer;
         Watch(explorer);
