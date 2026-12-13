@@ -197,7 +197,8 @@ static bool InsideTaskbarBackground(InstanceHandle handle)
     return false;
 }
 
-class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback, winrt::non_agile>
+// Version 2 of the callback and an agile object: with less, only the empty window root of the thread is reported, not the XAML islands.
+class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback2, IVisualTreeServiceCallback>
 {
 public:
     explicit Watcher(winrt::com_ptr<IXamlDiagnostics> diagnostics) : m_diagnostics(std::move(diagnostics)) {}
@@ -234,6 +235,8 @@ public:
         return S_OK;
     }
 
+
+    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override { return S_OK; }
 
 private:
     winrt::com_ptr<IXamlDiagnostics> m_diagnostics;
