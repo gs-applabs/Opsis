@@ -56,7 +56,7 @@ internal static class Program
             Environment_();
             _original = Snapshot();
             OpenSources();
-            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") Engine();
+            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); }
             else
             {
                 Taskbar();
@@ -67,6 +67,7 @@ internal static class Program
                 ReplacementBar();
                 Effects();
                 Engine();
+                EngineStart();
                 if (args.Length > 1) FullApp(args[1]);
             }
             var left = Differences(_original, Snapshot());
@@ -299,6 +300,68 @@ internal static class Program
         Console.WriteLine($"TREE module={module} lines={lines.Length} painted={Painted()} connections={Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine")?.GetValue("Connections")}");
         foreach (var line in lines.Take(400))
             Console.WriteLine("TREE " + line.TrimEnd());
+    }
+
+    private static IntPtr StartHostWindow()
+    {
+        for (var window = IntPtr.Zero; (window = FindWindowEx(IntPtr.Zero, window, "Windows.UI.Core.CoreWindow", null)) != IntPtr.Zero;)
+        {
+            GetWindowThreadProcessId(window, out int process);
+            try { if (Process.GetProcessById(process).ProcessName == "StartMenuExperienceHost") return window; }
+            catch (ArgumentException) { }
+        }
+        return IntPtr.Zero;
+    }
+
+    // The Start menu half of the engine: the open menu really changes, and comes back.
+    private static void EngineStart()
+    {
+        if (!ShellEngine.IsAvailable) return;
+        // An app container may only load modules that "all application packages" can read (Program Files allows it).
+        Process.Start("icacls.exe", "\"" + AppContext.BaseDirectory.TrimEnd('\\') + "\" /grant *S-1-15-2-1:(OI)(CI)(RX) /T /Q")!.WaitForExit();
+        try
+        {
+            OpenStart(); Pump(3000);
+            var window = StartHostWindow();
+            var baseline = Shot("start-engine-baseline");
+            CloseStart(); Pump(1500);
+            Console.WriteLine($"TREE start window={window}");
+            if (window != IntPtr.Zero) SetProp(window, "OpsisShell.Trace", (IntPtr)1);
+            ShellStartEngine.Apply(ShellEngine.Look.Accent); Pump(2000);
+            OpenStart(); Pump(8000);
+            var changed = Diff(baseline, Shot("start-engine-Accent"));
+            int painted = ShellStartEngine.Painted();
+            Log("engine:start-menu", changed.Screen > 2, changed.Screen > 2 ? "" : "nothing visible changed", new { changed, painted });
+            CloseStart(); Pump(1500);
+            ShellStartEngine.Apply(ShellEngine.Look.Windows); Pump(2000);
+            OpenStart(); Pump(4000);
+            var left = Diff(baseline, Shot("start-engine-restored"));
+            Log("engine:start-menu:restore", left.Screen < 2, "", new { left });
+            CloseStart(); Pump(1500);
+
+            // Opsis stops (exit): the menu goes back by itself.
+            ShellStartEngine.Apply(ShellEngine.Look.Accent); Pump(2000); OpenStart(); Pump(3000);
+            ShellStartEngine.Suspend(); Pump(3000);
+            var suspended = Diff(baseline, Shot("start-engine-suspended"));
+            Log("engine:start-menu:suspend", suspended.Screen < 2, "", new { suspended });
+            CloseStart(); ShellStartEngine.Apply(ShellEngine.Look.Windows);
+        }
+        catch (Exception ex) { Log("engine:start-menu", false, ex.ToString()); }
+        var tree = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Packages", "Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy", "AC", "Opsis", "OpsisShell-tree.txt");
+        var lines = Array.Empty<string>();
+        if (File.Exists(tree))
+        {
+            using var stream = new FileStream(tree, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            lines = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            File.WriteAllLines(Path.Combine(_out, "start-tree.txt"), lines);
+        }
+        Console.WriteLine($"TREE start lines={lines.Length}");
+        foreach (var line in lines.Where(l => l.StartsWith("advise") || l.Contains("Acrylic") || l.Contains("Frame") || l.Contains("StartMenu.") || l.Contains("StartDocked.")).Take(120))
+            Console.WriteLine("TREE start " + line.TrimEnd());
+        var log = Path.Combine(AppPaths.AppDataFolder, "logs", "opsis.log");
+        if (File.Exists(log))
+            foreach (var line in File.ReadAllLines(log).Where(l => l.Contains("Start engine")).TakeLast(10)) Console.WriteLine("TREE start log " + line);
     }
 
     private static void KillExplorer()
@@ -587,6 +650,8 @@ internal static class Program
 
     private delegate bool Visitor(IntPtr h, IntPtr p);
     private delegate bool ChildProc(IntPtr window, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? className, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetProp(IntPtr window, string name, IntPtr value);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, ChildProc callback, IntPtr data);
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
