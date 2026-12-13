@@ -1762,6 +1762,12 @@ try
     Check(zoneBatch.Count==3 && zoneBatch["A"].Resolution=="1920x1080" && zoneBatch["B"].Resolution=="2560x1440" && zoneExisting.Count==1 && !ReferenceEquals(zoneBatch["A"].Zones,zoneBatch["B"].Zones),"DeskZones multi-monitor layout plan preserves unrelated layout and independent geometry");
     bool duplicateMonitor=false;try{MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,zoneBatch["A"],new[]{("A",1920,1080),("a",1920,1080)});}catch(InvalidDataException){duplicateMonitor=true;}
     Check(duplicateMonitor,"DeskZones duplicate reviewed monitor identity rejected");
+    var zoneRestore=MotionDesk.Widgets.ZoneLayoutStore.PlanExplicit(zoneExisting,new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>{{"A",zoneBatch["A"]},{"other",null}});
+    Check(zoneRestore.Count==1 && zoneRestore.ContainsKey("A") && zoneExisting.ContainsKey("other"),"Profile explicit zones can restore absence without mutating original state");
+    var zoneDisplay=new MonitorTopologyService.Display("panel-A","DISPLAY9",new Rectangle(0,0,1920,1080),new Rectangle(0,0,1920,1040),96,true);
+    Check(WorkspaceProfileService.ResolveZones(new List<ProfileZone>{new("panel-A",zoneBatch["A"])},new[]{zoneDisplay}).ContainsKey("DISPLAY9"),"Profile DeskZones targets stable display identity after renumbering");
+    bool missingProfileZone=false;try{WorkspaceProfileService.ResolveZones(new List<ProfileZone>{new("missing",null)},new[]{zoneDisplay});}catch(InvalidOperationException){missingProfileZone=true;}
+    Check(missingProfileZone,"Profile rejects missing zone monitor rather than guessing");
     zoneBatch["other"].Zones[0].X=.25;
     Check(zoneExisting["other"].Zones[0].X==0,"DeskZones independent clone protects prior committed geometry");
     Check(AutoTileService.FitsWorkArea(new Rectangle(-1920,0,960,500),new Rectangle(-1920,0,1920,1080)) && !AutoTileService.FitsWorkArea(new Rectangle(-1930,0,960,500),new Rectangle(-1920,0,1920,1080)),"AutoTile rejects targets outside negative-origin monitors");

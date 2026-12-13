@@ -1562,7 +1562,7 @@ namespace MotionDesk.UI
             FitStandaloneActionCaption(endUnlock);
             AddIconButtonGrid(panel,
                 ("Save", LocalizationManager.T("Widgets.SaveLayout"), (_, _) => { WorkspaceProfileService.Save("Last Session"); _statusLabel.Text = LocalizationManager.T("Widgets.LayoutSavedStatus"); }),
-                ("Restore", LocalizationManager.T("Widgets.RestoreLayout"), (_, _) => { if (ConfirmProfileChanges("Last Session")) { if (WorkspaceProfileService.Load("Last Session")) _statusLabel.Text = LocalizationManager.T("Widgets.WorkspaceRestoredStatus"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
+                ("Restore", LocalizationManager.T("Widgets.RestoreLayout"), (_, _) => { if (ConfirmProfileChanges("Last Session",out var reviewed)) { if (WorkspaceProfileService.LoadReviewed("Last Session",reviewed)) _statusLabel.Text = LocalizationManager.T("Widgets.WorkspaceRestoredStatus"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
                 ("Close", LocalizationManager.T("Widgets.CloseAllWidgets"), (_, _) => { WidgetHostEngine.Instance.CloseAll(); }));
 
             AddSection(panel, LocalizationManager.T("Widgets.SectionActiveWidgets"));
@@ -5053,7 +5053,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     WorkspaceProfileService.SaveReviewed(requested, exists); Refresh(requested);
                 })),
-                ("Restore", LocalizationManager.T("Profiles.LoadSelected"), (_, _) => { if (list.SelectedItem is string p && ConfirmProfileChanges(p)) { if (WorkspaceProfileService.Load(p)) NavigateTo("Dashboard"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
+                ("Restore", LocalizationManager.T("Profiles.LoadSelected"), (_, _) => { if (list.SelectedItem is string p && ConfirmProfileChanges(p,out var reviewed)) { if (WorkspaceProfileService.LoadReviewed(p,reviewed)) NavigateTo("Dashboard"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
                 ("Preview", StudioText("Preview for 30 seconds", "Προεπισκόπηση 30 δευτερολέπτων"), (_, _) =>
                 {
                     if (list.SelectedItem is string p) PreviewProfileWithRollback(p);
@@ -5126,11 +5126,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         }
 
         /// <summary>Keep the original workspace in a temporary profile and revert if not confirmed within 30 seconds.</summary>
-        private bool ConfirmProfileChanges(string profile)
+        private bool ConfirmProfileChanges(string profile,out string? reviewed)
         {
+            reviewed=null;
             try
             {
-                var changes = WorkspaceProfileService.PreviewChanges(profile);
+                var review=WorkspaceProfileService.Review(profile);
+                var changes=review.Changes;
                 string BoundsText(Rectangle? bounds) => bounds is Rectangle r
                     ? $"({r.X}, {r.Y}) · {r.Width} × {r.Height}" : "—";
                 string details = string.Join(Environment.NewLine, changes.Select(x =>
@@ -5142,17 +5144,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false
                 };
                 var note = new Label { Dock = DockStyle.Top, Height = 76, Padding = new Padding(12),
-                    Text = StudioText("Opsis widgets only: added, removed or moved. External application windows are not moved by this profile. Wallpaper and snap settings may also change.",
-                        "Μόνο widgets OPSIS: προσθήκη, αφαίρεση ή μετακίνηση. Το προφίλ δεν μετακινεί παράθυρα άλλων εφαρμογών. Ενδέχεται να αλλάξει το φόντο και οι ρυθμίσεις στοίχισης.") };
+                    Text = StudioText("Widget positions, DeskZones layouts, wallpaper and snap settings may change. Existing AutoTile policy remains in effect.",
+                        "Ενδέχεται να αλλάξουν widgets, διατάξεις DeskZones, φόντο και στοίχιση. Η υπάρχουσα πολιτική AutoTile παραμένει ενεργή.") };
                 var list = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both,
-                    WordWrap = false, Text = changes.Count == 0 ? StudioText("No widget geometry changes.", "Καμία αλλαγή γεωμετρίας widgets.") : details };
+                    WordWrap = false, Text = (changes.Count == 0 ? StudioText("No widget geometry changes.", "Καμία αλλαγή γεωμετρίας widgets.") : details) + Environment.NewLine + Environment.NewLine + StudioText("DeskZones targets:", "Οθόνες DeskZones:") + Environment.NewLine + string.Join(Environment.NewLine,review.ZoneTargets) };
                 var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
                 var cancel = new Button { Text = StudioText("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel, AutoSize = true };
                 var proceed = new Button { Text = StudioText("Continue", "Συνέχεια"), DialogResult = DialogResult.OK, AutoSize = true };
                 buttons.Controls.Add(cancel); buttons.Controls.Add(proceed);
                 dialog.Controls.Add(list); dialog.Controls.Add(note); dialog.Controls.Add(buttons);
                 dialog.CancelButton = cancel;
-                return dialog.ShowDialog(this) == DialogResult.OK;
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return false;
+                reviewed=review.Digest;return true;
             }
             catch (Exception ex)
             {
@@ -5163,7 +5166,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         private void PreviewProfileWithRollback(string profile)
         {
-            if (!ConfirmProfileChanges(profile)) return;
+            if (!ConfirmProfileChanges(profile,out var reviewed)) return;
             string backupName = "__opsis-preview-" + Guid.NewGuid().ToString("N");
             bool mayDeleteBackup = false;
             bool backupSaved = false;
@@ -5171,9 +5174,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 WorkspaceProfileService.Save(backupName);
                 backupSaved = true;
-                if (!WorkspaceProfileService.Load(profile))
+                if (!WorkspaceProfileService.LoadReviewed(profile,reviewed))
                 {
-                    ReportStatus(StudioText("Profile could not be previewed.", "Αποτυχία προεπισκόπησης προφίλ."), StatusKind.Error);
+                    ReportStatus(StudioText("Profile could not be previewed. Recovery copy: ", "Αποτυχία προεπισκόπησης προφίλ. Αντίγραφο ανάκτησης: ")+backupName, StatusKind.Error);
                     return;
                 }
                 using var prompt = new MotionDesk.UI.AppDialog

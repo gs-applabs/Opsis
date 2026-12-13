@@ -57,6 +57,7 @@ namespace MotionDesk.Widgets
 
         private static Dictionary<string, ZoneLayoutData>? _cache;
         private static readonly object LayoutGate=new();
+        private static bool _invalidStorage;
         private static string NamedPath => Path.Combine(Services.AppPaths.AppDataFolder, "zone-presets.json");
         private static readonly object NamedGate = new();
 
@@ -210,12 +211,14 @@ namespace MotionDesk.Widgets
                 if (File.Exists(ConfigPath))
                 {
                     var loaded = JsonSerializer.Deserialize<Dictionary<string, ZoneLayoutData>>(MotionDesk.Services.AtomicFile.ReadAllText(ConfigPath));
-                    if (loaded != null) { _cache = loaded; return _cache; }
+                    if(loaded!=null && loaded.Count<=128 && loaded.All(x=>!string.IsNullOrWhiteSpace(x.Key)&&IsValidPortableLayout(x.Value)))
+                    { _cache=new(loaded,StringComparer.OrdinalIgnoreCase);return _cache; }
+                    _invalidStorage=true;
                 }
             }
-            catch (JsonException) { }
-            catch (IOException) { }
-            _cache = new Dictionary<string, ZoneLayoutData>();
+            catch(Exception ex) when(ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+            { _invalidStorage=true; MotionDesk.Services.RotatingLogger.Write("Zone layout storage: "+ex.GetType().Name); }
+            _cache = new Dictionary<string, ZoneLayoutData>(StringComparer.OrdinalIgnoreCase);
             return _cache;
         }
 
@@ -228,6 +231,7 @@ namespace MotionDesk.Widgets
 
         private static void PublishLayouts(Dictionary<string,ZoneLayoutData> next)
         {
+            if(_invalidStorage)throw new InvalidDataException("Existing zone storage requires recovery before writing.");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
@@ -358,6 +362,38 @@ namespace MotionDesk.Widgets
             if(reviewed.Any(x=>!current.Contains(x)))
                 throw new InvalidOperationException("Monitor topology changed; review again.");
             lock(LayoutGate)PublishLayouts(PlanMonitorLayouts(Load(),layout,reviewed));
+        }
+
+        // Profile snapshots store only explicit per-monitor settings; absence is
+        // represented by null, not by an invented default. Other screens survive.
+        internal static Dictionary<string,ZoneLayoutData?> CaptureExplicit(IEnumerable<string> devices)
+        {
+            lock(LayoutGate)
+            {
+                var map=Load();
+                if(_invalidStorage)throw new InvalidDataException("Zone storage requires recovery.");
+                return devices.Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(d=>d,d=>map.TryGetValue(d,out var z)?CopyLayout(z):null,StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        internal static Dictionary<string,ZoneLayoutData> PlanExplicit(IReadOnlyDictionary<string,ZoneLayoutData> existing,
+            IReadOnlyDictionary<string,ZoneLayoutData?> requested)
+        {
+            if(requested.Count>16 || requested.Keys.Any(string.IsNullOrWhiteSpace))throw new InvalidDataException("Invalid profile zone targets.");
+            var next=existing.ToDictionary(x=>x.Key,x=>CopyLayout(x.Value),StringComparer.OrdinalIgnoreCase);
+            foreach(var (device,layout) in requested)
+                if(layout==null)next.Remove(device);else next[device]=CopyLayout(layout);
+            return next;
+        }
+
+        internal static void ApplyExplicit(IReadOnlyDictionary<string,ZoneLayoutData?> requested)
+        {
+            lock(LayoutGate)
+            {
+                var previous=Load();
+                var next=PlanExplicit(previous,requested);
+                if(JsonSerializer.Serialize(previous)!=JsonSerializer.Serialize(next))PublishLayouts(next);
+            }
         }
 
         public static bool AnyLayoutActive() { lock(LayoutGate)return Load().Values.Any(d=>IsValidPortableLayout(d) && d.Zones.Count>0); }

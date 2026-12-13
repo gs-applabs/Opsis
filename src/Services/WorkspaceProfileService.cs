@@ -10,7 +10,11 @@ public sealed class WorkspaceProfile
     public WallpaperSettingsSnapshot Wallpaper { get; set; } = new();
     public List<WidgetSnapshot> Widgets { get; set; } = new();
     public List<ProfileMonitor> Monitors { get; set; } = new();
+    // Legacy profiles omit this field and never change DeskZones.
+    public List<ProfileZone>? Zones { get; set; }
 }
+
+public sealed record ProfileZone(string MonitorId,ZoneLayoutData? Layout);
 
 public sealed class ProfileMonitor
 {
@@ -101,6 +105,9 @@ public static class WorkspaceProfileService
         name = Sanitize(name);
         Directory.CreateDirectory(Root);
         var wallpaper = WallpaperSettings.Load();
+        var screens=MonitorTopologyService.Current();
+        var unique=screens.Where(s=>screens.Count(m=>m.Id.Equals(s.Id,StringComparison.OrdinalIgnoreCase))==1).Take(16).ToArray();
+        var zones=ZoneLayoutStore.CaptureExplicit(unique.Select(s=>s.DeviceName));
         var profile = new WorkspaceProfile
         {
             Name = name,
@@ -112,11 +119,15 @@ public static class WorkspaceProfileService
                 Enabled = WallpaperHostEngine.Instance.IsEnabled
             },
             Widgets = WidgetHostEngine.Instance.GetSnapshots().ToList(),
-            Monitors = MonitorTopologyService.Current().Select(x => new ProfileMonitor
-            { Id=x.Id, DeviceName=x.DeviceName, Width=x.Bounds.Width, Height=x.Bounds.Height }).ToList()
+            Monitors = screens.Select(x => new ProfileMonitor
+            { Id=x.Id, DeviceName=x.DeviceName, Width=x.Bounds.Width, Height=x.Bounds.Height }).ToList(),
+            Zones=unique.Select(x=>new ProfileZone(x.Id,zones[x.DeviceName])).ToList()
         };
 
-        MotionDesk.Services.AtomicFile.WriteAllText(Path.Combine(Root, name + ".json"), JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
+        var target=Path.Combine(Root,name+".json");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(target);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(target+".bak");
+        MotionDesk.Services.AtomicFile.WriteAllText(target, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     internal static WorkspaceProfile? ReadValidated(string path)
@@ -162,12 +173,37 @@ public static class WorkspaceProfileService
                         w.WidgetId.Length > 255 || w.Width < 1 || w.Height < 1 ||
                         w.Width > 16384 || w.Height > 16384)) continue;
                 _ = WidgetHostEngine.CopyLayout(profile.Widgets);
+                ValidateZones(profile.Zones);
                 return profile;
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
             { /* try the previous saved copy without rewriting either file */ }
         }
         return null;
+    }
+
+    internal static void ValidateZones(List<ProfileZone>? zones)
+    {
+        if(zones==null)return;
+        if(zones.Count>16 || zones.Any(z=>z==null || string.IsNullOrWhiteSpace(z.MonitorId)||z.MonitorId.Length>255) ||
+            zones.Select(z=>z.MonitorId).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=zones.Count)
+            throw new InvalidDataException("Invalid profile zone identities.");
+        foreach(var z in zones)if(z.Layout!=null)_=ZoneLayoutStore.CopyLayout(z.Layout);
+    }
+
+    internal static Dictionary<string,ZoneLayoutData?> ResolveZones(List<ProfileZone>? zones,IReadOnlyList<MonitorTopologyService.Display> screens)
+    {
+        ValidateZones(zones);
+        var result=new Dictionary<string,ZoneLayoutData?>(StringComparer.OrdinalIgnoreCase);
+        foreach(var zone in zones??new())
+        {
+            var matches=screens.Where(s=>s.Id.Equals(zone.MonitorId,StringComparison.OrdinalIgnoreCase)).ToArray();
+            if(matches.Length!=1 || result.ContainsKey(matches[0].DeviceName))throw new InvalidOperationException("Profile zone monitor unavailable or ambiguous. Remap the profile first.");
+            var layout=zone.Layout==null?null:ZoneLayoutStore.CopyLayout(zone.Layout);
+            if(layout!=null)layout.Resolution=$"{matches[0].Bounds.Width}x{matches[0].Bounds.Height}";
+            result.Add(matches[0].DeviceName,layout);
+        }
+        return result;
     }
 
     internal sealed record WidgetChange(string Id, Rectangle? Before, Rectangle? After);
@@ -190,16 +226,30 @@ public static class WorkspaceProfileService
             WidgetHostEngine.ResolveSnapshotPlacement);
     }
 
+    internal sealed record ProfileReview(string Digest,IReadOnlyList<WidgetChange> Changes,string[] ZoneTargets);
+    private static string ReviewDigest(WorkspaceProfile profile,string topology) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {profile,topology})));
+    internal static ProfileReview Review(string name)
+    {
+        var profile=ReadValidated(Path.Combine(Root,Sanitize(name)+".json"))??throw new InvalidDataException("No valid current or previous profile.");
+        var screens=MonitorTopologyService.Current();
+        var zones=ResolveZones(profile.Zones,screens);
+        var changes=CompareLayouts(WidgetHostEngine.Instance.GetSnapshots(),profile.Widgets,WidgetHostEngine.ResolveSnapshotPlacement);
+        return new(ReviewDigest(profile,MonitorTopologyService.Fingerprint(screens)),changes,zones.Select(x=>x.Key+": "+(x.Value==null?"Default":x.Value.Template+" / "+x.Value.Zones.Count)).ToArray());
+    }
+
     private static int _loadBusy;
 
-    public static bool Load(string name)
+    public static bool Load(string name) => LoadReviewed(name,null);
+
+    internal static bool LoadReviewed(string name,string? expectedDigest)
     {
         if (RuntimeSessionPolicy.IsTerminating || System.Threading.Interlocked.CompareExchange(ref _loadBusy, 1, 0) != 0) return false;
-        try { return LoadCore(name); }
+        try { return LoadCore(name,expectedDigest); }
         finally { System.Threading.Volatile.Write(ref _loadBusy, 0); }
     }
 
-    private static bool LoadCore(string name)
+    private static bool LoadCore(string name,string? expectedDigest)
     {
         var path = Path.Combine(Root, Sanitize(name) + ".json");
         var profile = ReadValidated(path);
@@ -215,8 +265,14 @@ public static class WorkspaceProfileService
         WallpaperSettings wallpaper;
         IReadOnlyList<WidgetSnapshot> previousWidgets;
         bool previousEnabled;
+        Dictionary<string,ZoneLayoutData?> targetZones,previousZones;
+        bool zonesApplied=false;
         try
         {
+            var screens=MonitorTopologyService.Current();
+            if(expectedDigest!=null && expectedDigest!=ReviewDigest(profile,MonitorTopologyService.Fingerprint(screens)))throw new InvalidOperationException("Profile or monitor topology changed since review.");
+            targetZones=ResolveZones(profile.Zones,screens);
+            previousZones=ZoneLayoutStore.CaptureExplicit(targetZones.Keys);
             currentApp = AppSettings.Load();
             wallpaper = WallpaperSettings.Load();
             previousWidgets = WidgetHostEngine.Instance.GetSnapshots().ToArray();
@@ -243,6 +299,7 @@ public static class WorkspaceProfileService
             WidgetSnapEngine.EnableGridSnap = currentApp.GridSnap;
             WidgetSnapEngine.SnapThreshold = currentApp.SnapThreshold;
             WidgetSnapEngine.GridSize = currentApp.GridSize;
+            if(targetZones.Count>0) { ZoneLayoutStore.ApplyExplicit(targetZones);zonesApplied=true; }
             WidgetHostEngine.Instance.RestoreSnapshots(profile.Widgets);
             WallpaperHostEngine.Instance.SetPerformanceMode(wallpaper.PerformanceMode);
             if (profile.Wallpaper.Enabled) WallpaperHostEngine.Instance.Enable();
@@ -262,6 +319,7 @@ public static class WorkspaceProfileService
             RestorePart("settings",()=>AppSettings.Update(s=>{s.GridSnap=oldGridSnap;s.SnapThreshold=oldThreshold;s.GridSize=oldGridSize;}));
             RestorePart("snap",()=>{WidgetSnapEngine.EnableGridSnap=oldGridSnap;WidgetSnapEngine.SnapThreshold=oldThreshold;WidgetSnapEngine.GridSize=oldGridSize;});
             RestorePart("wallpaper settings",()=>{wallpaper.VideoPath=oldVideo;wallpaper.PerformanceMode=oldPerformance;wallpaper.Save();});
+            if(zonesApplied)RestorePart("zones",()=>ZoneLayoutStore.ApplyExplicit(previousZones));
             RestorePart("widgets",()=>WidgetHostEngine.Instance.RestoreSnapshots(previousWidgets));
             RestorePart("wallpaper mode",()=>WallpaperHostEngine.Instance.SetPerformanceMode(oldPerformance));
             RestorePart("wallpaper enabled",()=>{if(previousEnabled)WallpaperHostEngine.Instance.Enable();else WallpaperHostEngine.Instance.Disable();});
@@ -311,6 +369,7 @@ public static class WorkspaceProfileService
             profile.Monitors.GroupBy(m=>m.Id,StringComparer.OrdinalIgnoreCase).Any(g=>g.Count()>1))
             throw new InvalidDataException("Invalid portable profile content");
         _ = WidgetHostEngine.CopyLayout(profile.Widgets);
+        ValidateZones(profile.Zones);
         return profile;
     }
 
@@ -344,6 +403,11 @@ public static class WorkspaceProfileService
                 widget.MonitorId=match.Id; widget.MonitorDevice=match.DeviceName;
                 widget.MonitorWidth=match.Bounds.Width; widget.MonitorHeight=match.Bounds.Height;
             }
+        }
+        if(profile.Zones!=null)
+        {
+            profile.Zones=profile.Zones.Select(z=>map.TryGetValue(z.MonitorId,out var assigned)?z with {MonitorId=assigned}:z).ToList();
+            ValidateZones(profile.Zones);
         }
         profile.Monitors=connected.Select(x=>new ProfileMonitor
             { Id=x.Id,DeviceName=x.DeviceName,Width=x.Bounds.Width,Height=x.Bounds.Height }).ToList();
