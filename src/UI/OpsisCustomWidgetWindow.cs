@@ -343,11 +343,13 @@ public sealed class OpsisCustomWidgetWindow : Form
         {
             void Sample(Label label, string binding, string text, string? format)
             {
-                label.Text = binding switch
+                string value = binding switch
                 {
                     "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, format, new DateTime(2026, 6, 15, 14, 30, 0)),
-                    "CPU" => "CPU 42.0%", "RAM" => "RAM 58.0%", "Battery" => "Battery 76%", _ => text
+                    "CPU" => "42.0", "RAM" => "58.0", "Battery" => "76", _ => text
                 };
+                string fallback = binding is "CPU" or "RAM" or "Battery" ? binding + " " + value + "%" : value;
+                label.Text = OpsisWidgetDesigner.FormatMeasureText(binding, text, value, fallback);
                 if (label is MeterLabel { Orientation: not null } meter)
                 {
                     double percent = binding == "CPU" ? 42 : 58;
@@ -365,18 +367,22 @@ public sealed class OpsisCustomWidgetWindow : Form
             var needsSystem = _rows.Count > 0 ? _rows.Any(x => x.Row.Binding is "CPU" or "RAM") : _layout.Binding is "CPU" or "RAM";
             var system = needsSystem ? SystemMonitorService.Instance.GetSnapshot() : default;
             var now = DateTime.Now;
-            string Value(string binding, string text, string? format) => binding switch
+            string Value(string binding, string text, string? format)
             {
-                "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, format, now),
-                "CPU" => $"CPU {system.CpuPercent:0.0}%",
-                "RAM" => system.TotalMemoryMb > 0
-                    ? $"RAM {(system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100:0.0}%"
-                    : "RAM —",
-                "Battery" => SystemInformation.PowerStatus.BatteryLifePercent is >= 0 and <= 1
-                    ? $"Battery {SystemInformation.PowerStatus.BatteryLifePercent * 100:0}%"
-                    : "Battery —",
-                _ => text
-            };
+                string value = binding switch
+                {
+                    "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, format, now),
+                    "CPU" => $"{system.CpuPercent:0.0}",
+                    "RAM" => system.TotalMemoryMb > 0
+                        ? $"{(system.TotalMemoryMb - system.AvailableMemoryMb) / system.TotalMemoryMb * 100:0.0}" : "—",
+                    "Battery" => SystemInformation.PowerStatus.BatteryLifePercent is >= 0 and <= 1
+                        ? $"{SystemInformation.PowerStatus.BatteryLifePercent * 100:0}" : "—",
+                    _ => text
+                };
+                string fallback = binding is "CPU" or "RAM" or "Battery"
+                    ? binding + " " + value + (value == "—" ? "" : "%") : value;
+                return OpsisWidgetDesigner.FormatMeasureText(binding, text, value, fallback);
+            }
             void Update(Label label, string binding, string text, string? format)
             {
                 label.Text = Value(binding, text, format);

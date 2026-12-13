@@ -4002,6 +4002,24 @@ try
     var cpuRain = OpsisRainmeterSkinImporter.PreviewIni("[CPU]\nMeasure=CPU\nProcessor=0\n[Meter]\nMeter=String\nMeasureName=CPU", "CPU");
     var ramRain = OpsisRainmeterSkinImporter.PreviewIni("[RAM]\nMeasure=PhysicalMemory\n[Meter]\nMeter=String\nMeasureName=RAM", "RAM");
     Check(cpuRain.Binding == "CPU" && ramRain.Binding == "RAM", "Rainmeter CPU and used physical memory mapped to existing percentage widgets");
+    var labelledCpu = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[M]\nMeasure=CPU\n[Mtr]\nMeter=String\nMeasureName=M\nText=Processor: %1%", "Labeled CPU"));
+    Check(OpsisWidgetDesigner.Copy(labelledCpu).Text == "Processor: %1%" &&
+        OpsisWidgetDesigner.FormatMeasureText("CPU", labelledCpu.Text, "42.0", "CPU 42.0%") == "Processor: 42.0%",
+        "Rainmeter dynamic CPU template survives native layout and formats exact literal label");
+    var labelledClock = OpsisRainmeterSkinImporter.PreviewIni(
+        "[M]\nMeasure=Time\nFormat=%H:%M\n[Mtr]\nMeter=String\nMeasureName=M\nText=Time: %1", "Labeled Clock");
+    Check(OpsisWidgetDesigner.FormatMeasureText("Clock", labelledClock.Text, "14:30", "14:30") == "Time: 14:30",
+        "Rainmeter temporal String label uses same native template");
+    foreach (string invalidTemplate in new[]{"%1 %2","%10","%1 %1","[!Quit] %1","Ignored literal"})
+    {
+        bool refused=false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[M]\nMeasure=CPU\n[Mtr]\nMeter=String\nMeasureName=M\nText="+invalidTemplate, "Invalid template"); }
+        catch(InvalidDataException){refused=true;}
+        Check(refused,"Unsupported dynamic template rejected: "+invalidTemplate);
+    }
+    Check(OpsisWidgetDesigner.FormatMeasureText("CPU", "old unused text", "42.0", "CPU 42.0%") == "CPU 42.0%",
+        "Legacy dynamic layouts retain fallback formatting");
     var variableSkin = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\nCaption=Welcome\nSize=28\n[Meter]\nMeter=String\nText=#Caption#\nFontColor=#Ink#\nFontSize=#Size#", "Literal Variables");
     Check(variableSkin.Text == "Welcome" && variableSkin.AccentHex == "#40A0E0" && variableSkin.FontSize == 28,
         "R114 bounded literal Rainmeter variable expansion");

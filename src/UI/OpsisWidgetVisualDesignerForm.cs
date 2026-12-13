@@ -218,7 +218,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.DefaultCellStyle.BackColor = UiTheme.Surface;
         grid.DefaultCellStyle.ForeColor = UiTheme.TextPrimary;
         grid.Columns.Add(new DataGridViewComboBoxColumn { HeaderText = "Binding", DataSource = new[] { "Clock", "Date", "Text", "CPU", "RAM", "Battery" } });
-        grid.Columns.Add("Text", "Text"); grid.Columns.Add("Accent", "Accent #RRGGBB"); grid.Columns.Add("Size", "Font");
+        grid.Columns.Add("Text", "Text / %1 template"); grid.Columns.Add("Accent", "Accent #RRGGBB"); grid.Columns.Add("Size", "Font");
         grid.Columns.Add("DisplayFormat", "Time/date format (blank = default)");
         grid.Columns.Add("FontFace", "Font family"); grid.Columns.Add("StringStyle", "Style"); grid.Columns.Add("StringAlign", "Alignment");
         grid.Columns.Add("BarOrientation", "Bar orientation"); grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "BarFlip", HeaderText = "Flip bar" });
@@ -308,12 +308,14 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
     private void RefreshPreview()
     {
         if (_layout.Shapes != null || _layout.WebpBase64 != null) { _canvas.Invalidate(); return; }
-        _element.Text = _binding.SelectedItem?.ToString() switch
+        string binding = _binding.SelectedItem?.ToString() ?? "Text";
+        string value = binding switch
         {
-            "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(_binding.SelectedItem!.ToString()!, SelectedFormat, new DateTime(2026, 11, 24, 12, 34, 56)),
-            "CPU" => "CPU 37%", "RAM" => "RAM 62%",
-            "Battery" => "Battery 85%", _ => _text.Text
+            "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, SelectedFormat, new DateTime(2026, 11, 24, 12, 34, 56)),
+            "CPU" => "37.0", "RAM" => "62.0", "Battery" => "85", _ => _text.Text
         };
+        string fallback = binding is "CPU" or "RAM" or "Battery" ? binding + " " + value + "%" : value;
+        _element.Text = OpsisWidgetDesigner.FormatMeasureText(binding, _text.Text, value, fallback);
         try { _element.ForeColor = TextContrast.Readable(ColorTranslator.FromHtml(_color.Text), _element.BackColor); }
         catch (ArgumentException) { _element.ForeColor = UiTheme.TextSecondary; }
         if (_previewFont == null || Math.Abs(_previewFont.Size - (float)_fontSize.Value) > 0.05f)

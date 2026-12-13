@@ -658,6 +658,8 @@ public static class OpsisRainmeterSkinImporter
             }
             else throw new InvalidDataException("Unknown active Rainmeter skin section.");
         }
+        if (!bar && binding != "Text" && display.Length > 0 && !OpsisWidgetDesigner.ValidMeasureText(display))
+            throw new InvalidDataException("Dynamic String text requires exactly one supported %1 placeholder.");
         if (Read("Hidden", "0") != "0") throw new InvalidDataException("Hidden String meters cannot be represented faithfully.");
         if (display.Length > 250) throw new InvalidDataException("String meter text exceeds widget layout quota.");
         if (binding == "Text" && string.IsNullOrWhiteSpace(display))

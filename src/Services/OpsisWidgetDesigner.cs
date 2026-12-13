@@ -246,6 +246,22 @@ public static class OpsisWidgetDesigner
     };
     internal static string[] TemporalFormats(string binding) => AllowedFormats(binding).ToArray();
 
+    // Dynamic widget text is opt-in via exactly one literal %1 token.
+    // Existing layouts without a valid template keep their previous display.
+    public static bool ValidMeasureText(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length > 250 ||
+            text.Any(c => char.IsControl(c) || c is '[' or ']' or '!')) return false;
+        int marker = text.IndexOf("%1", StringComparison.Ordinal);
+        if (marker < 0 || (marker + 2 < text.Length && char.IsAsciiDigit(text[marker + 2]))) return false;
+        for (int i = 0; i + 1 < text.Length; i++)
+            if (text[i] == '%' && char.IsAsciiDigit(text[i + 1]) && i != marker) return false;
+        return true;
+    }
+
+    public static string FormatMeasureText(string binding, string text, string value, string fallback) =>
+        binding != "Text" && ValidMeasureText(text) ? text.Replace("%1", value, StringComparison.Ordinal) : fallback;
+
     public static bool ValidDisplayFormat(string binding, string? format) =>
         format == null || AllowedFormats(binding).Contains(format, StringComparer.Ordinal);
 
