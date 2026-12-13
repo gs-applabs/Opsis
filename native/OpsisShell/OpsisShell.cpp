@@ -84,7 +84,8 @@ static std::recursive_mutex g_lock;
 static std::map<InstanceHandle, Target> g_targets;
 
 // Taskbar and tray roots: their theme decides the colour of the clock, icons and labels.
-struct ThemeTarget { winrt::weak_ref<wux::FrameworkElement> element; wux::ElementTheme original{ wux::ElementTheme::Default }; bool changed = false; };
+struct ThemeTarget { winrt::weak_ref<wux::FrameworkElement> element; wux::ElementTheme original{ wux::ElementTheme::Default }; bool changed = false; bool watched = false; };
+static thread_local bool t_theming = false;
 static std::map<InstanceHandle, ThemeTarget> g_themes;
 static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
 static Config g_config;
@@ -172,6 +173,7 @@ static void Theme(wux::FrameworkElement const& element, ThemeTarget& target, Con
 {
     try
     {
+        struct Theming { Theming() { t_theming = true; } ~Theming() { t_theming = false; } } theming;
         DWORD text = config.mode == Mode::Windows ? 0 : config.text;
         if (text == 0)
         {
@@ -268,7 +270,9 @@ public:
             std::wstring name = element.Name ? element.Name : L"";
             g_tree[element.Handle] = { type, relation.Parent };
             if (g_trace) { fwprintf(g_trace, L"%lu\t%llu\t%llu\t%ls\t%ls\n", GetCurrentThreadId(), element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
-            bool startRoot = g_start && type.compare(0, 5, L"Start") == 0 && type.size() > 5 && type.compare(type.size() - 5, 5, L"Frame") == 0;
+            // FrameRoot: the Start menu sets its own theme there, below its outer frame.
+            bool startRoot = g_start && (name == L"FrameRoot" ||
+                (type.compare(0, 5, L"Start") == 0 && type.size() > 5 && type.compare(type.size() - 5, 5, L"Frame") == 0));
             if (startRoot || type == L"Taskbar.TaskbarFrame" || type == L"SystemTray.SystemTrayFrame")
             {
                 winrt::Windows::Foundation::IInspectable frame;
@@ -278,6 +282,26 @@ public:
                     ThemeTarget& target = g_themes[element.Handle];
                     target.element = winrt::make_weak(root);
                     Theme(root, target, g_config);
+                    if (g_start && !target.watched)
+                    {
+                        target.watched = true;
+                        auto key = element.Handle;
+                        root.RegisterPropertyChangedCallback(wux::FrameworkElement::RequestedThemeProperty(), [key](wux::DependencyObject const& sender, wux::DependencyProperty const&) noexcept
+                        {
+                            if (t_theming) return;
+                            try
+                            {
+                                auto changed = sender.try_as<wux::FrameworkElement>();
+                                std::lock_guard guard(g_lock);
+                                auto found = g_themes.find(key);
+                                if (!changed || found == g_themes.end() || g_config.mode == Mode::Windows) return;
+                                found->second.changed = false;
+                                Theme(changed, found->second, g_config);
+                            }
+                            catch (...) {}
+                        });
+                    }
+                    if (g_trace) { fwprintf(g_trace, L"theme %ls %ls asked=%lu requested=%d actual=%d\n", type.c_str(), name.c_str(), g_config.text, static_cast<int>(root.RequestedTheme()), static_cast<int>(root.ActualTheme())); fflush(g_trace); }
                 }
                 return S_OK;
             }
