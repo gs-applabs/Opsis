@@ -15,7 +15,7 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 | TB-05 | Windhawk mods | Icon size and taskbar height | — | NOT STARTED |
 | TB-06 | Windhawk mods | Clock and date format | — | NOT STARTED |
 | TB-07 | Windhawk mods | Volume by scroll wheel, middle click to close | — | NOT STARTED |
-| ST-01 | Windhawk Start styler | Native Start menu background and corners | — | NOT STARTED |
+| ST-01 | Windhawk Start styler | Native Start menu background and corners | Shell engine restyles the background; verified on CI and Windows 11 Sandbox. Corners not done | PARTIAL |
 | ST-02 | Windhawk Start styler | Hide Start sections (Recommended, All apps) | Windows preferences | PARTIAL |
 | ST-03 | Start11, StartAllBack | Classic Start replacement | Opsis launcher (does not replace Start) | PARTIAL |
 | NC-01 | Windhawk styler | Notification / quick settings background | — | NOT STARTED |
