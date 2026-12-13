@@ -379,9 +379,14 @@ namespace MotionDesk.Services
         private static void NotifyShell()
         {
             SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+            // Grouping, badges and alignment are re-read by the taskbar only on this message; without it
+            // the change (and the restore) waits for the next Explorer restart.
+            SendNotifyMessage(new IntPtr(0xFFFF), 0x001A /* WM_SETTINGCHANGE */, IntPtr.Zero, "TraySettings");
         }
 
         [DllImport("shell32.dll")]
         private static extern void SHChangeNotify(uint eventId, uint flags, IntPtr item1, IntPtr item2);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern bool SendNotifyMessage(IntPtr window, uint message, IntPtr wParam, string lParam);
     }
 }

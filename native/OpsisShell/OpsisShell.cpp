@@ -1,0 +1,323 @@
+// Opsis shell engine: restyles the Windows 11 taskbar from inside Explorer through the XAML Diagnostics API
+// (xamlom.h). Written for Opsis; contains no third-party mod code.
+//
+// Safety rules of this module:
+//  * it only changes the Fill of the taskbar background rectangles, and keeps their original value;
+//  * it does nothing without a living Opsis process: when the owner exits, the original look is restored;
+//  * no exception may leave a callback: a failure here must never take Explorer down.
+#include <windows.h>
+#include <ocidl.h>
+#include <xamlom.h>
+#include <unknwn.h>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Shapes.h>
+
+namespace wux = winrt::Windows::UI::Xaml;
+
+// {6B1E6F0E-9C1A-4B8E-A7B4-2F5C0D3E91A7}  (the same value is in src/Services/ShellEngine.cs)
+static constexpr CLSID CLSID_OpsisShellTap = { 0x6b1e6f0e, 0x9c1a, 0x4b8e, { 0xa7, 0xb4, 0x2f, 0x5c, 0x0d, 0x3e, 0x91, 0xa7 } };
+static constexpr wchar_t SettingsKey[] = L"Software\\Opsis\\ShellEngine";
+static constexpr wchar_t ChangedEvent[] = L"Local\\Opsis.ShellEngine.Changed";
+
+enum class Mode : DWORD { Windows = 0, Clear = 1, Colour = 2, Acrylic = 3 };
+struct Config { Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; };
+
+static DWORD ReadValue(const wchar_t* name)
+{
+    DWORD value = 0, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, SettingsKey, name, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) return 0;
+    return value;
+}
+
+static Config ReadConfig()
+{
+    Config c;
+    DWORD mode = ReadValue(L"Mode");
+    c.mode = mode <= 3 ? static_cast<Mode>(mode) : Mode::Windows;
+    c.argb = ReadValue(L"Color");
+    c.owner = ReadValue(L"Owner");
+    return c;
+}
+
+struct Target
+{
+    winrt::weak_ref<wux::Shapes::Rectangle> element;
+    winrt::Windows::Foundation::IInspectable original{ nullptr };   // local value before the first change
+    bool changed = false;
+    bool stroke = false;
+    bool watched = false;   // Windows repaints the taskbar (theme, state changes): we paint again
+};
+
+static std::recursive_mutex g_lock;            // setting Fill calls back into us on the same thread
+static thread_local bool t_painting = false;
+static std::map<InstanceHandle, Target> g_targets;
+static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
+static Config g_config;
+
+static winrt::Windows::UI::Color ToColor(DWORD argb)
+{
+    return { static_cast<uint8_t>(argb >> 24), static_cast<uint8_t>(argb >> 16), static_cast<uint8_t>(argb >> 8), static_cast<uint8_t>(argb) };
+}
+
+// Tells Opsis how many taskbar backgrounds were found, so it can say when a Windows update changed the taskbar.
+static void Report() noexcept
+{
+    DWORD count = 0;
+    {
+        std::lock_guard guard(g_lock);
+        for (auto const& entry : g_targets) if (!entry.second.stroke && entry.second.element.get()) count++;
+    }
+    RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, L"Painted", REG_DWORD, &count, sizeof(count));
+}
+
+// Runs on the element's own UI thread.
+static void Paint(wux::Shapes::Rectangle const& rectangle, Target& target, Config const& config) noexcept
+{
+    struct Painting { Painting() { t_painting = true; } ~Painting() { t_painting = false; } } painting;
+    try
+    {
+        auto property = wux::Shapes::Shape::FillProperty();
+        if (config.mode == Mode::Windows)
+        {
+            if (!target.changed) return;
+            if (target.original == wux::DependencyProperty::UnsetValue()) rectangle.ClearValue(property);
+            else rectangle.SetValue(property, target.original);
+            target.changed = false;
+            return;
+        }
+        if (!target.changed) { target.original = rectangle.ReadLocalValue(property); target.changed = true; }
+        auto colour = ToColor(config.argb);
+        if (target.stroke || config.mode == Mode::Clear) colour.A = 0;   // the separator line disappears in every custom look
+        if (config.mode == Mode::Acrylic && !target.stroke)
+        {
+            wux::Media::AcrylicBrush brush;
+            brush.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
+            auto tint = colour; tint.A = 255;
+            brush.TintColor(tint);
+            brush.TintOpacity(colour.A / 255.0);
+            brush.FallbackColor(tint);
+            rectangle.Fill(brush);
+        }
+        else rectangle.Fill(wux::Media::SolidColorBrush(colour));
+    }
+    catch (...) {}
+}
+
+// From any thread: queue the repaint of every tracked element on its UI thread.
+static void Repaint() noexcept
+{
+    try
+    {
+        std::vector<std::pair<InstanceHandle, wux::Shapes::Rectangle>> alive;
+        {
+            std::lock_guard guard(g_lock);
+            for (auto it = g_targets.begin(); it != g_targets.end();)
+            {
+                if (auto element = it->second.element.get()) { alive.emplace_back(it->first, element); ++it; }
+                else it = g_targets.erase(it);
+            }
+        }
+        for (auto& [handle, element] : alive)
+        {
+            auto key = handle;
+            auto rectangle = element;
+            rectangle.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [key, rectangle]() noexcept
+            {
+                std::lock_guard guard(g_lock);
+                auto found = g_targets.find(key);
+                if (found != g_targets.end()) Paint(rectangle, found->second, g_config);
+            });
+        }
+    }
+    catch (...) {}
+}
+
+// Windows changed the Fill itself: remember its new value and put the chosen look back.
+static void Watch(InstanceHandle key, wux::Shapes::Rectangle const& rectangle, Target& target) noexcept
+{
+    if (target.watched) return;
+    try
+    {
+        rectangle.RegisterPropertyChangedCallback(wux::Shapes::Shape::FillProperty(), [key](wux::DependencyObject const& sender, wux::DependencyProperty const&) noexcept
+        {
+            if (t_painting) return;
+            try
+            {
+                auto changed = sender.try_as<wux::Shapes::Rectangle>();
+                std::lock_guard guard(g_lock);
+                auto found = g_targets.find(key);
+                if (!changed || found == g_targets.end() || g_config.mode == Mode::Windows) return;
+                found->second.changed = false;
+                Paint(changed, found->second, g_config);
+            }
+            catch (...) {}
+        });
+        target.watched = true;
+    }
+    catch (...) {}
+}
+
+static bool InsideTaskbarBackground(InstanceHandle handle)
+{
+    for (int depth = 0; depth < 6; depth++)
+    {
+        auto found = g_tree.find(handle);
+        if (found == g_tree.end()) return false;
+        auto const& type = found->second.first;
+        // The second names are the fallback for builds that rearrange the tree.
+        if (type == L"Taskbar.TaskbarBackground" || type == L"Taskbar.TaskbarFrame" ||
+            (type.size() > 18 && type.compare(type.size() - 18, 18, L".TaskbarBackground") == 0)) return true;
+        handle = found->second.second;
+    }
+    return false;
+}
+
+class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback, winrt::non_agile>
+{
+public:
+    explicit Watcher(winrt::com_ptr<IXamlDiagnostics> diagnostics) : m_diagnostics(std::move(diagnostics)) {}
+
+    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType mutation) noexcept override
+    {
+        try
+        {
+            std::lock_guard guard(g_lock);
+            if (mutation == Remove)
+            {
+                g_tree.erase(element.Handle);
+                return S_OK;   // the rectangle's weak reference expires by itself
+            }
+            std::wstring type = element.Type ? element.Type : L"";
+            std::wstring name = element.Name ? element.Name : L"";
+            g_tree[element.Handle] = { type, relation.Parent };
+            bool fill = name == L"BackgroundFill", stroke = name == L"BackgroundStroke";
+            if ((!fill && !stroke) || type != L"Windows.UI.Xaml.Shapes.Rectangle" || !InsideTaskbarBackground(relation.Parent)) return S_OK;
+
+            winrt::Windows::Foundation::IInspectable object;
+            if (FAILED(m_diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))))) return S_OK;
+            auto rectangle = object.try_as<wux::Shapes::Rectangle>();
+            if (!rectangle) return S_OK;
+            Target& target = g_targets[element.Handle];
+            target.element = winrt::make_weak(rectangle);
+            target.stroke = stroke;
+            Paint(rectangle, target, g_config);   // this callback runs on the element's UI thread
+            Watch(element.Handle, rectangle, target);
+            Report();
+        }
+        catch (...) {}
+        return S_OK;
+    }
+
+
+private:
+    winrt::com_ptr<IXamlDiagnostics> m_diagnostics;
+};
+
+// Follows the settings and the life of the owning Opsis process.
+static DWORD WINAPI Worker(LPVOID parameter) noexcept
+{
+    try
+    {
+        winrt::com_ptr<IXamlDiagnostics> diagnostics;
+        diagnostics.attach(static_cast<IXamlDiagnostics*>(parameter));
+        // Created before the settings are read, so that no change can fall between the two.
+        HANDLE changed = CreateEventW(nullptr, FALSE, FALSE, ChangedEvent);
+        if (!changed) return 1;
+        {
+            std::lock_guard guard(g_lock);
+            g_config = ReadConfig();
+        }
+        auto service = diagnostics.as<IVisualTreeService3>();
+        auto watcher = winrt::make<Watcher>(diagnostics);
+        // Must not run on the thread that called SetSite, or Explorer's UI thread deadlocks.
+        if (FAILED(service->AdviseVisualTreeChange(watcher.as<IVisualTreeServiceCallback>().get()))) return 1;
+        Report();
+        for (;;)
+        {
+            DWORD ownerId;
+            { std::lock_guard guard(g_lock); ownerId = g_config.owner; }
+            HANDLE owner = ownerId ? OpenProcess(SYNCHRONIZE, FALSE, ownerId) : nullptr;
+            if (!owner)
+            {
+                { std::lock_guard guard(g_lock); g_config.mode = Mode::Windows; }
+                Repaint();
+            }
+            HANDLE handles[2] = { changed, owner };
+            DWORD result = WaitForMultipleObjects(owner ? 2 : 1, handles, FALSE, INFINITE);
+            if (owner) CloseHandle(owner);
+            if (result == WAIT_FAILED) return 1;
+            Config next = ReadConfig();
+            if (result == WAIT_OBJECT_0 + 1) next = Config{};   // Opsis is gone: back to Windows
+            { std::lock_guard guard(g_lock); g_config = next; }
+            Repaint();
+            Report();
+        }
+    }
+    catch (...) { return 1; }
+}
+
+class Tap : public winrt::implements<Tap, IObjectWithSite, winrt::non_agile>
+{
+public:
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) noexcept override
+    {
+        try
+        {
+            static LONG started = 0;
+            if (site && InterlockedCompareExchange(&started, 1, 0) == 0)
+            {
+                m_site.copy_from(site);
+                auto diagnostics = m_site.as<IXamlDiagnostics>();
+                HANDLE thread = CreateThread(nullptr, 0, Worker, diagnostics.detach(), 0, nullptr);
+                if (thread) CloseHandle(thread);
+            }
+        }
+        catch (...) { return E_FAIL; }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID iid, void** site) noexcept override
+    {
+        return m_site ? m_site->QueryInterface(iid, site) : E_FAIL;
+    }
+
+private:
+    winrt::com_ptr<IUnknown> m_site;
+};
+
+class Factory : public winrt::implements<Factory, IClassFactory, winrt::non_agile>
+{
+public:
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID iid, void** object) noexcept override
+    {
+        if (!object) return E_POINTER;
+        *object = nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        try { return winrt::make<Tap>()->QueryInterface(iid, object); }
+        catch (...) { return E_FAIL; }
+    }
+    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
+};
+
+_Use_decl_annotations_ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
+{
+    if (!object) return E_POINTER;
+    *object = nullptr;
+    if (!IsEqualCLSID(clsid, CLSID_OpsisShellTap)) return CLASS_E_CLASSNOTAVAILABLE;
+    // Code of this module runs on Explorer threads until Explorer ends: it must never be unloaded under them.
+    HMODULE pinned = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&DllGetClassObject), &pinned);
+    try { return winrt::make<Factory>()->QueryInterface(iid, object); }
+    catch (...) { return E_FAIL; }
+}
+
+// The worker thread lives as long as Explorer: the module must stay loaded.
+__control_entrypoint(DllExport) STDAPI DllCanUnloadNow() { return S_FALSE; }

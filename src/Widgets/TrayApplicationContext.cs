@@ -519,6 +519,7 @@ namespace MotionDesk.Widgets
                 _exitUi.Post(_ => CheckReleaseNotifications(), null);
             }
             startup.Start("desktop toolbar", DesktopToolbar.RefreshSettings, DesktopToolbar.Stop);
+            if (!reviewRequired) startup.Start("shell engine", ShellEngine.Resume, ShellEngine.Suspend);
 
             if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper))
                 startup.Start("virtual workspaces", VirtualWorkspaces.Start, VirtualWorkspaces.Stop);
@@ -858,6 +859,7 @@ namespace MotionDesk.Widgets
                 else failed = true;
             }
             Hold(ReplacementTaskbar.Stop, "taskbar");
+            Hold(ShellEngine.Suspend, "shell engine");
             Hold(DeskStripHostEngine.CloseForExitIfCreated, "desk strip");
             Hold(WindowRulesEngine.Instance.Stop, "window rules");
             Hold(AutoTileService.Stop, "auto tile");
@@ -1741,6 +1743,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 new("Discord presence", ["activity monitor", "wallpaper host"], () => MotionDesk.Services.DiscordPresence.Instance.StopForHost()),
                 new("desktop toolbar", ["activity monitor"], DesktopToolbar.Stop),
                 new("replacement taskbar", ["desk strip", "activity monitor"], ReplacementTaskbar.Stop),
+                new("shell engine", [], ShellEngine.Suspend),
                 new("virtual workspaces", ["wallpaper host"], VirtualWorkspaces.Stop),
                 new("auto tile", ["activity monitor"], AutoTileService.Stop),
                 new("desk strip", ["activity monitor"], DeskStripHostEngine.CloseForExitIfCreated),

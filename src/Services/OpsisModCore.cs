@@ -40,6 +40,7 @@ public static class OpsisModCore
         new ModuleDefinition("taskbar.native", "Taskbar", "Windows Taskbar options", Array.Empty<string>(), Array.Empty<string>(), WindowsPlatformCapabilities.MinimumProductBuild, true),
         new ModuleDefinition("taskbar.opsis-replacement", "Taskbar", "Opsis Replacement Taskbar", Array.Empty<string>(), new[] { "taskbar.external-replacement" }, WindowsPlatformCapabilities.MinimumProductBuild, true),
         new ModuleDefinition("taskbar.designer", "Taskbar", "Opsis Taskbar Visual Designer", new[] { "taskbar.opsis-replacement" }, Array.Empty<string>(), WindowsPlatformCapabilities.MinimumProductBuild, true),
+        new ModuleDefinition("taskbar.engine", "Taskbar", "Opsis shell engine (native taskbar material)", Array.Empty<string>(), Array.Empty<string>(), WindowsPlatformCapabilities.MinimumProductBuild, true),
         new ModuleDefinition("taskbar.animation", "Taskbar", "Low-frequency active app pulse", new[] { "taskbar.opsis-replacement" }, Array.Empty<string>(), WindowsPlatformCapabilities.MinimumProductBuild, true),
         new ModuleDefinition("explorer.native", "Explorer", "Explorer view preferences", Array.Empty<string>(), Array.Empty<string>(), WindowsPlatformCapabilities.MinimumProductBuild, true),
         new ModuleDefinition("explorer.advanced", "Explorer", "Explorer Studio 2.0 extensions (partial)", Array.Empty<string>(), Array.Empty<string>()),
