@@ -3507,6 +3507,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             }
                             ShellEngine.Apply((ShellEngine.Look)value);
                         }, ShellEngine.IsAvailable);
+                    AddShellOption(isEl ? "Μενού Έναρξη: φόντο (μηχανή Opsis)" : "Start menu: background (Opsis engine)",
+                        isEl ? new[] { "Windows", "Διάφανο", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
+                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => (int)ShellStartEngine.Current,
+                        (value, _) => ShellStartEngine.Apply((ShellEngine.Look)value), ShellEngine.IsAvailable);
                     AddShellOption(isEl ? "Taskbar: με μεγιστοποιημένο παράθυρο" : "Taskbar: while a window is maximized",
                         isEl ? new[] { "Ίδια", "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
                              : new[] { "Same", "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },

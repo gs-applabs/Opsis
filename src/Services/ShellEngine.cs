@@ -148,6 +148,7 @@ public static class ShellEngine
     /// <summary>At start-up: re-apply the saved look (also after Explorer was restarted).</summary>
     public static void Resume()
     {
+        ShellStartEngine.Resume();
         var look = Current;
         if (look == Look.Windows || !IsAvailable || SafeModeService.IsSafeMode || AppSettings.Peek().ReplaceWindowsTaskbar) return;
         if (AppSettings.Peek().TaskbarEngineLoading && !Downgrade("the last load did not finish")) return;
@@ -174,6 +175,7 @@ public static class ShellEngine
     /// <summary>Restores the Windows look; the saved choice stays for the next start.</summary>
     public static void Suspend()
     {
+        ShellStartEngine.Suspend();
         lock (Gate)
         {
             _watch?.Dispose(); _watch = null;
@@ -183,7 +185,7 @@ public static class ShellEngine
         }
     }
 
-    private static (int Mode, uint Argb) Paint(Look look) => look switch
+    internal static (int Mode, uint Argb) Paint(Look look) => look switch
     {
         Look.Clear => (1, 0x00000000u),
         Look.DarkBlur => (3, 0x99101418u),
@@ -201,7 +203,7 @@ public static class ShellEngine
         return ((abgr & 0xFF) << 16) | (abgr & 0xFF00) | ((abgr >> 16) & 0xFF);
     }
 
-    private static bool IsLight(uint argb) => (((argb >> 16) & 0xFF) * 299 + ((argb >> 8) & 0xFF) * 587 + (argb & 0xFF) * 114) / 1000 > 140;
+    internal static bool IsLight(uint argb) => (((argb >> 16) & 0xFF) * 299 + ((argb >> 8) & 0xFF) * 587 + (argb & 0xFF) * 114) / 1000 > 140;
 
     private static void Publish(Look look)
     {
@@ -303,7 +305,7 @@ public static class ShellEngine
         }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
 
-    private static bool IsLoaded(int process)
+    internal static bool IsLoaded(int process)
     {
         using var explorer = Process.GetProcessById(process);
         foreach (ProcessModule module in explorer.Modules)

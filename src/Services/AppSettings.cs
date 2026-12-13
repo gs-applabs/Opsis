@@ -78,6 +78,7 @@ namespace MotionDesk.Services
         public bool ReplaceWindowsTaskbar { get; set; }
         public int TaskbarEngineLook { get; set; }   // ShellEngine.Look; 0 = leave the Windows taskbar as it is
         public int TaskbarEngineMaximizedLook { get; set; } = -1;   // look while a window is maximized; -1 = the same
+        public int StartEngineLook { get; set; }   // ShellEngine.Look of the Start menu; 0 = leave it as it is
         public int TaskbarEngineColor { get; set; } = 0x202830;     // RGB of the "own colour" look
         public bool TaskbarEnginePlainPaint { get; set; }   // set after a crash with blur: the same colour without the blur
         public bool TaskbarEngineLoading { get; set; }      // still set at the next start = the last load did not finish

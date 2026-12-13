@@ -20,6 +20,7 @@
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
@@ -33,8 +34,22 @@ static constexpr wchar_t ChangedEvent[] = L"Local\\Opsis.ShellEngine.Changed";
 enum class Mode : DWORD { Windows = 0, Clear = 1, Colour = 2, Acrylic = 3 };
 struct Config { Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; DWORD text = 0; };   // text: 0 Windows, 1 light text, 2 dark text
 
+// The Start menu runs in an app container: it cannot read our registry key or see our events, so Opsis puts the
+// settings (and a heartbeat) on the Start window itself, and reads the answers from it.
+static bool g_start = false;
+static HWND g_window = nullptr;
+
+static std::wstring Property(const wchar_t* name) { return std::wstring(L"OpsisShell.") + name; }
+
+static void Answer(const wchar_t* name, DWORD value) noexcept
+{
+    if (g_start) SetPropW(g_window, Property(name).c_str(), reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(value)));
+    else RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, name, REG_DWORD, &value, sizeof(value));
+}
+
 static DWORD ReadValue(const wchar_t* name)
 {
+    if (g_start) return static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(g_window, Property(name).c_str())));
     DWORD value = 0, size = sizeof(value);
     if (RegGetValueW(HKEY_CURRENT_USER, SettingsKey, name, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) return 0;
     return value;
@@ -53,7 +68,8 @@ static Config ReadConfig()
 
 struct Target
 {
-    winrt::weak_ref<wux::Shapes::Rectangle> element;
+    winrt::weak_ref<wux::FrameworkElement> element;
+    wux::DependencyProperty property{ nullptr };   // Fill of a shape, Background of a border
     winrt::Windows::Foundation::IInspectable original{ nullptr };   // local value before the first change
     bool changed = false;
     bool stroke = false;
@@ -97,25 +113,25 @@ static void Report() noexcept
         std::lock_guard guard(g_lock);
         for (auto const& entry : g_targets) if (!entry.second.stroke && entry.second.element.get()) count++;
     }
-    RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, L"Painted", REG_DWORD, &count, sizeof(count));
+    Answer(L"Painted", count);
 }
 
 // Runs on the element's own UI thread.
-static void Paint(wux::Shapes::Rectangle const& rectangle, Target& target, Config const& config) noexcept
+static void Paint(wux::FrameworkElement const& element, Target& target, Config const& config) noexcept
 {
     struct Painting { Painting() { t_painting = true; } ~Painting() { t_painting = false; } } painting;
     try
     {
-        auto property = wux::Shapes::Shape::FillProperty();
+        auto property = target.property;
         if (config.mode == Mode::Windows)
         {
             if (!target.changed) return;
-            if (target.original == wux::DependencyProperty::UnsetValue()) rectangle.ClearValue(property);
-            else rectangle.SetValue(property, target.original);
+            if (target.original == wux::DependencyProperty::UnsetValue()) element.ClearValue(property);
+            else element.SetValue(property, target.original);
             target.changed = false;
             return;
         }
-        if (!target.changed) { target.original = rectangle.ReadLocalValue(property); target.changed = true; }
+        if (!target.changed) { target.original = element.ReadLocalValue(property); target.changed = true; }
         auto colour = ToColor(config.argb);
         if (target.stroke || config.mode == Mode::Clear) colour.A = 0;   // the separator line disappears in every custom look
         if (config.mode == Mode::Acrylic && !target.stroke)
@@ -126,9 +142,9 @@ static void Paint(wux::Shapes::Rectangle const& rectangle, Target& target, Confi
             brush.TintColor(tint);
             brush.TintOpacity(colour.A / 255.0);
             brush.FallbackColor(tint);
-            rectangle.Fill(brush);
+            element.SetValue(property, brush);
         }
-        else rectangle.Fill(wux::Media::SolidColorBrush(colour));
+        else element.SetValue(property, wux::Media::SolidColorBrush(colour));
     }
     catch (...) {}
 }
@@ -155,7 +171,7 @@ static void Repaint() noexcept
 {
     try
     {
-        std::vector<std::pair<InstanceHandle, wux::Shapes::Rectangle>> alive;
+        std::vector<std::pair<InstanceHandle, wux::FrameworkElement>> alive;
         {
             std::lock_guard guard(g_lock);
             for (auto it = g_targets.begin(); it != g_targets.end();)
@@ -200,17 +216,17 @@ static void Repaint() noexcept
 }
 
 // Windows changed the Fill itself: remember its new value and put the chosen look back.
-static void Watch(InstanceHandle key, wux::Shapes::Rectangle const& rectangle, Target& target) noexcept
+static void Watch(InstanceHandle key, wux::FrameworkElement const& rectangle, Target& target) noexcept
 {
     if (target.watched) return;
     try
     {
-        rectangle.RegisterPropertyChangedCallback(wux::Shapes::Shape::FillProperty(), [key](wux::DependencyObject const& sender, wux::DependencyProperty const&) noexcept
+        rectangle.RegisterPropertyChangedCallback(target.property, [key](wux::DependencyObject const& sender, wux::DependencyProperty const&) noexcept
         {
             if (t_painting) return;
             try
             {
-                auto changed = sender.try_as<wux::Shapes::Rectangle>();
+                auto changed = sender.try_as<wux::FrameworkElement>();
                 std::lock_guard guard(g_lock);
                 auto found = g_targets.find(key);
                 if (!changed || found == g_targets.end() || g_config.mode == Mode::Windows) return;
@@ -259,7 +275,8 @@ public:
             std::wstring name = element.Name ? element.Name : L"";
             g_tree[element.Handle] = { type, relation.Parent };
             if (g_trace) { fwprintf(g_trace, L"%lu\t%llu\t%llu\t%ls\t%ls\n", GetCurrentThreadId(), element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
-            if (type == L"Taskbar.TaskbarFrame" || type == L"SystemTray.SystemTrayFrame")
+            bool startRoot = g_start && type.compare(0, 5, L"Start") == 0 && type.size() > 5 && type.compare(type.size() - 5, 5, L"Frame") == 0;
+            if (startRoot || type == L"Taskbar.TaskbarFrame" || type == L"SystemTray.SystemTrayFrame")
             {
                 winrt::Windows::Foundation::IInspectable frame;
                 if (FAILED(m_diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(frame))))) return S_OK;
@@ -271,18 +288,21 @@ public:
                 }
                 return S_OK;
             }
-            bool fill = name == L"BackgroundFill", stroke = name == L"BackgroundStroke";
-            if ((!fill && !stroke) || type != L"Windows.UI.Xaml.Shapes.Rectangle" || !InsideTaskbarBackground(relation.Parent)) return S_OK;
+            bool fill = !g_start && name == L"BackgroundFill", stroke = !g_start && name == L"BackgroundStroke";
+            bool taskbar = (fill || stroke) && type == L"Windows.UI.Xaml.Shapes.Rectangle" && InsideTaskbarBackground(relation.Parent);
+            bool start = g_start && type == L"Windows.UI.Xaml.Controls.Border" && (name == L"AcrylicBorder" || name == L"AcrylicOverlay");
+            if (!taskbar && !start) return S_OK;
 
             winrt::Windows::Foundation::IInspectable object;
             if (FAILED(m_diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))))) return S_OK;
-            auto rectangle = object.try_as<wux::Shapes::Rectangle>();
-            if (!rectangle) return S_OK;
+            auto surface = object.try_as<wux::FrameworkElement>();
+            if (!surface) return S_OK;
             Target& target = g_targets[element.Handle];
-            target.element = winrt::make_weak(rectangle);
+            target.element = winrt::make_weak(surface);
+            target.property = start ? wux::Controls::Border::BackgroundProperty() : wux::Shapes::Shape::FillProperty();
             target.stroke = stroke;
-            Paint(rectangle, target, g_config);   // this callback runs on the element's UI thread
-            Watch(element.Handle, rectangle, target);
+            Paint(surface, target, g_config);   // this callback runs on the element's UI thread
+            Watch(element.Handle, surface, target);
             Report();
         }
         catch (...) {}
@@ -320,6 +340,27 @@ static DWORD WINAPI Worker(LPVOID parameter) noexcept
         if (g_trace) { fwprintf(g_trace, L"advise 0x%08X\n", advised); fflush(g_trace); }
         Report();
         if (!first) return SUCCEEDED(advised) ? 0 : 1;
+        if (g_start)
+        {
+            DWORD beat = ReadValue(L"Beat");
+            ULONGLONG seen = GetTickCount64();
+            Config shown = g_config;
+            for (;;)
+            {
+                Sleep(250);
+                DWORD now = ReadValue(L"Beat");
+                if (now != beat) { beat = now; seen = GetTickCount64(); }
+                Config next = ReadConfig();
+                if (GetTickCount64() - seen > 3000) next = Config{};   // Opsis is gone: back to Windows
+                if (next.mode != shown.mode || next.argb != shown.argb || next.text != shown.text)
+                {
+                    shown = next;
+                    { std::lock_guard guard(g_lock); g_config = next; }
+                    Repaint();
+                }
+                Report();
+            }
+        }
         for (;;)
         {
             DWORD ownerId;
@@ -409,10 +450,30 @@ static DWORD WINAPI Connect(LPVOID) noexcept
         }
         wchar_t answer[64]{};
         int written = swprintf_s(answer, L"%d=%08X", number, static_cast<unsigned>(result));
-        if (written > 0) RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, L"Connections", REG_SZ, answer, static_cast<DWORD>((written + 1) * sizeof(wchar_t)));
+        if (g_start) Answer(L"Connected", SUCCEEDED(result) ? 1 : 2);
+        else if (written > 0) RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, L"Connections", REG_SZ, answer, static_cast<DWORD>((written + 1) * sizeof(wchar_t)));
         return SUCCEEDED(result) ? 0 : 1;
     }
     catch (...) { return 1; }
+}
+
+// In the Start menu process: find the menu's window, which carries the settings.
+static BOOL CALLBACK FindStartWindow(HWND window, LPARAM) noexcept
+{
+    wchar_t name[64]{};
+    if (GetClassNameW(window, name, 64) && wcscmp(name, L"Windows.UI.Core.CoreWindow") == 0) { g_window = window; return FALSE; }
+    return TRUE;
+}
+
+static void DetectHost() noexcept
+{
+    wchar_t path[MAX_PATH]{};
+    DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    const wchar_t* file = wcsrchr(path, L'\\');
+    if (!file || _wcsicmp(file + 1, L"StartMenuExperienceHost.exe") != 0) return;
+    EnumThreadWindows(GetCurrentThreadId(), FindStartWindow, 0);
+    g_start = g_window != nullptr;
 }
 
 // Opsis places this hook on the taskbar thread only to get the module into Explorer, then removes it.
@@ -421,6 +482,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK OpsisShellHook(int code, WPARA
     static LONG started = 0;
     if (InterlockedCompareExchange(&started, 1, 0) == 0)
     {
+        DetectHost();
         Connect(nullptr);   // on the taskbar's own UI thread: from any other thread only part of the tree is seen
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
