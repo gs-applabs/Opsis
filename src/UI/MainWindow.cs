@@ -3795,11 +3795,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     : "Discovers declared wallpaper, widget, theme and related plugin assets without executing a plugin.");
                 var ecosystemList = new ListView
                 {
-                    Width = 720, Height = 190, View = View.Details, FullRowSelect = true, ShowItemToolTips = true
+                    Width = 720, Height = 260, View = View.Tile, TileSize = new Size(310, 78),
+                    FullRowSelect = true, ShowItemToolTips = true, MultiSelect = false, HideSelection = false
                 };
-                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Τύπος" : "Type", 135);
-                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Κατηγορία" : "Category", 155);
-                ecosystemList.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Περιεχόμενο" : "Contribution", 315);
+                ecosystemList.Columns.Add(StudioText("Contribution", "Περιεχόμενο"), 315);
+                ecosystemList.Columns.Add(StudioText("Type / category", "Τύπος / κατηγορία"), 155);
+                ecosystemList.Columns.Add(StudioText("Version / origin", "Έκδοση / προέλευση"), 185);
                 var galleryFilters = new FlowLayoutPanel
                 {
                     Width = 720, AutoSize = true, WrapContents = true
@@ -3822,6 +3823,80 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 galleryFilters.Controls.Add(gallerySearch);
                 ecosystemCard.Controls.Add(galleryFilters);
                 ecosystemCard.Controls.Add(ecosystemList);
+                var contributionPreview = new PictureBox { Name = "gallery-asset-preview", Width = 720, Height = 220,
+                    SizeMode = PictureBoxSizeMode.Zoom, BackColor = UiTheme.Surface,
+                    AccessibleName = StudioText("Selected contribution preview", "Προεπισκόπηση επιλεγμένης προσθήκης") };
+                var contributionInfo = new TextBox { Width = 720, Height = 96, ReadOnly = true, Multiline = true,
+                    ScrollBars = ScrollBars.Vertical, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
+                var reviewAsset = new Button { AutoSize = true, Enabled = false,
+                    Text = StudioText("Review selected asset", "Έλεγχος επιλεγμένου περιεχομένου") };
+                ecosystemCard.Controls.Add(contributionPreview); ecosystemCard.Controls.Add(contributionInfo);
+                ecosystemCard.Controls.Add(reviewAsset);
+                System.Threading.CancellationTokenSource? activeReview = null;
+                OpsisEcosystemGallery.Item? SelectedContribution() =>
+                    ecosystemList.SelectedItems.Count == 1 ? ecosystemList.SelectedItems[0].Tag as OpsisEcosystemGallery.Item : null;
+                void ClearContributionPreview()
+                {
+                    var image = contributionPreview.Image; contributionPreview.Image = null; image?.Dispose();
+                }
+                ecosystemList.SelectedIndexChanged += (_, _) =>
+                {
+                    activeReview?.Cancel();
+                    ClearContributionPreview();
+                    var selected = SelectedContribution();
+                    contributionInfo.Text = selected == null
+                        ? StudioText("Choose a contribution to review.", "Επίλεξε προσθήκη για έλεγχο.")
+                        : selected.Title + " · " + selected.Version + " · " + selected.Origin + Environment.NewLine +
+                          selected.Author + " · " + selected.Category + Environment.NewLine + selected.Description;
+                    reviewAsset.Enabled = selected?.Type is "widget" or "theme";
+                };
+                contributionPreview.Disposed += (_, _) => { activeReview?.Cancel(); contributionPreview.Image?.Dispose(); };
+                reviewAsset.Click += async (_, _) =>
+                {
+                    var selected = SelectedContribution();
+                    if (selected == null || selected.Type is not ("widget" or "theme")) return;
+                    if (selected.Origin == "Official online" && MessageBox.Show(this,
+                        StudioText("Download this theme for read-only preview? It will not be installed.", "Λήψη θέματος μόνο για προεπισκόπηση; Δεν θα εγκατασταθεί."),
+                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    activeReview?.Cancel();
+                    using var request = new System.Threading.CancellationTokenSource();
+                    activeReview = request; reviewAsset.Enabled = false;
+                    try
+                    {
+                        Bitmap? image = null;
+                        string description = "";
+                        if (selected.Type == "widget")
+                        {
+                            var layout = await Task.Run(() => OpsisEcosystemGallery.ReadWidgetContribution(selected), request.Token);
+                            if (request.IsCancellationRequested || ecosystemList.IsDisposed || SelectedContribution() != selected) return;
+                            image = OpsisCustomWidgetWindow.RenderPreview(layout);
+                            description = StudioText("Native widget sample — no active widget.", "Εγγενές δείγμα widget — χωρίς ενεργοποίηση.");
+                        }
+                        else
+                        {
+                            var reviewed = selected.Origin == "Official online"
+                                ? (await OpsisEcosystemGallery.ReviewOfficialThemeAsync(selected,request.Token)).Theme
+                                : await Task.Run(() => OpsisEcosystemGallery.ReviewThemeContribution(selected),request.Token);
+                            if (request.IsCancellationRequested || ecosystemList.IsDisposed || SelectedContribution() != selected) return;
+                            var settings = OpsisThemeBundle.ReadReviewedSettings(reviewed);
+                            image = AppearancePreviewForm.RenderPreview(settings.Appearance);
+                            description = StudioText("Appearance simulation; no settings changed.", "Ενδεικτική εμφάνιση· καμία αλλαγή ρυθμίσεων.") +
+                                Environment.NewLine + "SHA-256: " + reviewed.Sha256;
+                        }
+                        ClearContributionPreview(); contributionPreview.Image = image;
+                        contributionInfo.Text = selected.Title + Environment.NewLine + description + Environment.NewLine + selected.Description;
+                    }
+                    catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                    catch (Exception ex) { if (!ecosystemList.IsDisposed && !request.IsCancellationRequested) contributionInfo.Text = ex.Message; }
+                    finally
+                    {
+                        if (ReferenceEquals(activeReview,request))
+                        {
+                            activeReview = null;
+                            if (!ecosystemList.IsDisposed && !reviewAsset.IsDisposed) reviewAsset.Enabled = SelectedContribution()?.Type is "widget" or "theme";
+                        }
+                    }
+                };
                 System.Collections.Generic.IReadOnlyList<OpsisEcosystemGallery.Item> contributions =
                     Array.Empty<OpsisEcosystemGallery.Item>();
                 OpsisThemeBundle.ManagedVersion[]? galleryReceipts = null;
@@ -3861,8 +3936,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 groups[groupKey] = group;
                                 ecosystemList.Groups.Add(group);
                             }
-                            var line = new ListViewItem(item.Type, group);
-                            line.SubItems.Add(item.Category);
+                            var line = new ListViewItem(item.Title, group);
+                            line.SubItems.Add(item.Type + " / " + item.Category);
                             var receiptStatus = OpsisEcosystemGallery.OfficialVersionStatus(item, galleryReceipts) switch
                             {
                                 "Recorded" => StudioText("Version recorded locally", "Η έκδοση έχει καταχωριστεί"),
@@ -3872,7 +3947,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 "Unknown" => StudioText("Local status unknown", "Άγνωστη τοπική κατάσταση"),
                                 _ => ""
                             };
-                            line.SubItems.Add(item.Title + " [" + item.PluginId + "] · " + item.Version + " · " + item.Origin +
+                            line.SubItems.Add(item.Version + " · " + item.Origin +
                                 (receiptStatus.Length == 0 ? "" : " · " + receiptStatus));
                             line.ToolTipText = item.Description + (receiptStatus.Length == 0 ? "" : "\n" + receiptStatus);
                             line.Tag = item;
@@ -3919,8 +3994,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         var button = sender as Control; if (button != null) button.Enabled = false;
                         try
                         {
-                            await OpsisEcosystemGallery.RefreshOfficialThemesAsync(System.Threading.CancellationToken.None);
-                            if (!ecosystemList.IsDisposed) RefreshContributions();
+                            using var refreshRequest = new System.Threading.CancellationTokenSource();
+                            EventHandler cancelRefresh = (_,_)=>refreshRequest.Cancel();
+                            ecosystemList.Disposed += cancelRefresh;
+                            try
+                            {
+                                await OpsisEcosystemGallery.RefreshOfficialThemesAsync(refreshRequest.Token);
+                                if (!ecosystemList.IsDisposed && !refreshRequest.IsCancellationRequested) RefreshContributions();
+                            }
+                            catch(OperationCanceledException) when(refreshRequest.IsCancellationRequested) { }
+                            finally { ecosystemList.Disposed -= cancelRefresh; }
                         }
                         catch (Exception ex) { if (!IsDisposed) MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
                         finally { if (button is { IsDisposed: false }) button.Enabled = true; }

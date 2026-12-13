@@ -25,6 +25,16 @@ public sealed class AppearancePreviewForm : Form
         });
     }
 
+    // Inline Gallery review uses the existing appearance canvas rather than a second renderer.
+    public static Bitmap RenderPreview(AppearancePresets.Preset preset)
+    {
+        AppearancePresets.Validate(preset);
+        using var canvas = new DesktopCanvas(preset) { Size = new Size(840, 480) };
+        var bitmap = new Bitmap(canvas.Width, canvas.Height);
+        try { canvas.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); return bitmap; }
+        catch { bitmap.Dispose(); throw; }
+    }
+
     private sealed class DesktopCanvas : Control
     {
         private readonly AppearancePresets.Preset _p;

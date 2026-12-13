@@ -14,8 +14,8 @@ namespace MotionDesk.UI
             using var dialog = new Form
             {
                 Text = StudioText("Theme review", "Έλεγχος θέματος") + " — " + appearance.Name,
-                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(780, 560),
-                MinimumSize = new Size(560, 420), BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(780, 720),
+                MinimumSize = new Size(560, 500), BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary,
                 MinimizeBox = false
             };
             var summary = new TextBox
@@ -31,6 +31,9 @@ namespace MotionDesk.UI
                     StudioText("Glass / rain (landscape / glass) / info: ", "Τζάμι / βροχή (τοπίο / τζάμι) / πληροφορίες: ") +
                     scene.Glass + " / " + scene.RainLandscape + " / " + scene.RainGlass + " / " + scene.ShowInfo
             };
+            using var inlineImage = AppearancePreviewForm.RenderPreview(appearance);
+            var inline = new PictureBox { Dock = DockStyle.Bottom, Height = 230, SizeMode = PictureBoxSizeMode.Zoom,
+                Image = inlineImage, AccessibleName = StudioText("Appearance simulation", "Ενδεικτική εμφάνιση") };
             var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Padding = new Padding(6) };
             var close = new Button { AutoSize = true, Text = StudioText("Close", "Κλείσιμο"), DialogResult = DialogResult.Cancel };
             var graphic = new Button { AutoSize = true, Text = StudioText("Visual preview", "Γραφική προεπισκόπηση") };
@@ -44,6 +47,7 @@ namespace MotionDesk.UI
             actions.Controls.Add(graphic);
             dialog.CancelButton = close;
             dialog.Controls.Add(summary);
+            dialog.Controls.Add(inline);
             dialog.Controls.Add(actions);
             dialog.Shown += (_, _) => close.Focus();
             return dialog.ShowDialog(owner ?? this) == DialogResult.OK && allowInstall;

@@ -2739,6 +2739,9 @@ try
         }
     }
     Check(true, "All 48 module diagrams render without activating Windows changes");
+    using(var appearanceImage=MotionDesk.UI.AppearancePreviewForm.RenderPreview(new AppearancePresets.Preset {
+        Name="Gallery preview sample", OpsisTaskbar=OpsisTaskbarDesigner.CreatePreset("Floating Glass") }))
+        Check(appearanceImage.Width==840 && appearanceImage.Height==480,"Gallery renders the existing appearance canvas without applying preferences");
     var explorerBeforeReview = new Dictionary<string,int> { ["HideFileExt"]=1,["Hidden"]=2,
         ["UseCompactMode"]=0,["LaunchTo"]=2,["ShowStatusBar"]=1,["ShowSyncProviderNotifications"]=1,["ShowPreviewHandlers"]=1 };
     var explorerAfterReview = new Dictionary<string,int>(explorerBeforeReview) { ["HideFileExt"]=0,["ShowPreviewHandlers"]=0 };
