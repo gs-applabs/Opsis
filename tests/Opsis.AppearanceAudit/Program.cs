@@ -337,6 +337,10 @@ internal static class Program
             Log("engine:start-menu:restore", left.Screen < 2, "", new { left });
             CloseStart(); Pump(1500);
 
+            // A dark look: the screenshot shows whether the text stays readable.
+            ShellStartEngine.Apply(ShellEngine.Look.DarkBlur); Pump(2000); OpenStart(); Pump(3000);
+            Shot("start-engine-DarkBlur"); CloseStart(); ShellStartEngine.Apply(ShellEngine.Look.Windows); Pump(1500);
+
             // Opsis stops (exit): the menu goes back by itself.
             ShellStartEngine.Apply(ShellEngine.Look.Accent); Pump(2000); OpenStart(); Pump(3000);
             ShellStartEngine.Suspend(); Pump(3000);
@@ -345,10 +349,12 @@ internal static class Program
             CloseStart(); ShellStartEngine.Apply(ShellEngine.Look.Windows);
         }
         catch (Exception ex) { Log("engine:start-menu", false, ex.ToString()); }
-        var tree = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Packages", "Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy", "AC", "Opsis", "OpsisShell-tree.txt");
+        var package = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Packages", "Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy");
+        var tree = Directory.Exists(package)
+            ? Directory.EnumerateFiles(package, "OpsisShell-tree.txt", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }).FirstOrDefault() : null;
         var lines = Array.Empty<string>();
-        if (File.Exists(tree))
+        if (tree is not null)
         {
             using var stream = new FileStream(tree, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             lines = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
