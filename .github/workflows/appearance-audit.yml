@@ -49,4 +49,5 @@ jobs:
             ${{ runner.temp }}/audit/audit.jsonl
             ${{ runner.temp }}/audit/shots/**
             publish/OpsisShell.dll
+            ${{ runner.temp }}/audit/engine-tree.txt
           retention-days: 7

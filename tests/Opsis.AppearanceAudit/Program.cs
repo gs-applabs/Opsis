@@ -274,7 +274,7 @@ internal static class Program
             File.WriteAllLines(Path.Combine(_out, "engine-tree.txt"), lines);
         }
         Console.WriteLine($"TREE module={module} lines={lines.Length} painted={Painted()}");
-        foreach (var line in lines.Where(l => l.StartsWith("advise") || l.Contains("Taskbar") || l.Contains("Background")).Take(160))
+        foreach (var line in lines.Take(400))
             Console.WriteLine("TREE " + line.TrimEnd());
     }
 
