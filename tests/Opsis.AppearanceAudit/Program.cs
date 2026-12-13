@@ -56,7 +56,7 @@ internal static class Program
             Environment_();
             _original = Snapshot();
             OpenSources();
-            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); }
+            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); ClassicMenu(); }
             else
             {
                 Taskbar();
@@ -68,6 +68,7 @@ internal static class Program
                 Effects();
                 Engine();
                 EngineStart();
+                ClassicMenu();
                 if (args.Length > 1) FullApp(args[1]);
             }
             var left = Differences(_original, Snapshot());
@@ -367,6 +368,48 @@ internal static class Program
         if (File.Exists(log))
             foreach (var line in File.ReadAllLines(log).Where(l => l.Contains("Start engine")).TakeLast(10)) Console.WriteLine("TREE start log " + line);
     }
+
+    // Opsis' own Start menu: every style opens from the Windows key and the Start button, and Off gives Windows back.
+    private static void ClassicMenu()
+    {
+        try
+        {
+            foreach (var style in new[] { "XP", "Vista", "7", "8", "10" })
+            {
+                StartMenuKey.Apply(style); Pump(2500);
+                Key(0x5B); Pump(6000);
+                bool open = ClassicStartMenu.IsOpen;
+                Shot("classic-" + style);
+                Key(0x1B); Pump(1200);
+                Log("classic:" + style, open && !ClassicStartMenu.IsOpen, open ? "" : "the Windows key did not open it", new { open });
+            }
+            StartMenuKey.Apply("7"); Pump(3000);
+            var button = StartMenuKey.StartButton;
+            Click(button); Pump(3000);
+            bool byClick = ClassicStartMenu.IsOpen;
+            foreach (var c in "EDGE") Key((byte)c);
+            Pump(1200); Shot("classic-search");
+            Click(button); Pump(2000);
+            Log("classic:start-button", byClick && !ClassicStartMenu.IsOpen, byClick ? "" : "the click did not open it", new { button = button.ToString(), byClick });
+            StartMenuKey.Apply("Off"); Pump(1500);
+            var before = Shot("classic-off-before");
+            Key(0x5B); Pump(3000);
+            var windows = Diff(before, Shot("classic-off-windows-start"));
+            Log("classic:off-gives-windows-start", !ClassicStartMenu.IsOpen && windows.Screen > 10, "", new { windows });
+            Key(0x1B); Pump(1200);
+        }
+        catch (Exception ex) { Log("classic:menu", false, ex.ToString()); }
+        finally { StartMenuKey.Apply("Off"); ClassicStartMenu.CloseOpen(); }
+    }
+
+    private static void Click(Rectangle target)
+    {
+        SetCursorPos(target.Left + target.Width / 2, target.Top + target.Height / 2);
+        mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    }
+
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
 
     private static void KillExplorer()
     {
