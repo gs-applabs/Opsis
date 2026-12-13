@@ -8,9 +8,9 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 
 | Id | Reference | Capability | Opsis today | Status |
 |----|-----------|------------|-------------|--------|
-| TB-01 | TranslucentTB, Windhawk styler | Native taskbar: clear, blur, acrylic, colour | Shell engine (`native/OpsisShell`) | NOT VERIFIED |
-| TB-02 | TranslucentTB | A different look for desktop, maximized window, Start open | — | NOT STARTED |
-| TB-03 | TranslucentTB | Own colour and opacity | Fixed presets | PARTIAL |
+| TB-01 | TranslucentTB, Windhawk styler | Native taskbar: clear, blur, acrylic, colour | Shell engine; CI (Server 2025) and Windows 11 Sandbox audits pass | DONE |
+| TB-02 | TranslucentTB | A different look for desktop, maximized window, Start open | Separate look while a window is maximized; Start and search open not covered | PARTIAL |
+| TB-03 | TranslucentTB | Own colour and opacity | Own colour (fixed opacity) | PARTIAL |
 | TB-04 | Windhawk styler | Corner radius, floating/segmented shape, hide elements | Replacement taskbar only | NOT STARTED |
 | TB-05 | Windhawk mods | Icon size and taskbar height | — | NOT STARTED |
 | TB-06 | Windhawk mods | Clock and date format | — | NOT STARTED |
