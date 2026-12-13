@@ -3786,78 +3786,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 AddText(coreCard, LocalizationManager.CurrentLanguage == "el"
                     ? "Όλες οι λειτουργίες και τα πρόσθετα εμφανίζονται στον ίδιο κατάλογο. Οι ρυθμίσεις αρθρώματος ελέγχονται για συμβατότητα· δεν εκτελούν αυτόματα κώδικα ή αλλαγές Windows. Οι μη υλοποιημένες δυνατότητες εμφανίζονται ως σχεδιαζόμενες."
                     : "All capabilities and plugin contributions share a catalog. Module switches validate compatibility and do not run arbitrary code or change Windows settings. Unimplemented features are marked as planned.");
-                var coreCatalog = new ListView
-                {
-                    Width = 720, Height = 250, View = View.Details, FullRowSelect = true,
-                    HideSelection = false, MultiSelect = false
-                };
-                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Ομάδα" : "Group", 120);
-                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Λειτουργία" : "Capability", 355);
-                coreCatalog.Columns.Add(LocalizationManager.CurrentLanguage == "el" ? "Υλοποίηση" : "Implementation", 185);
-                foreach (var module in OpsisModCore.Catalog.OrderBy(x => x.Group).ThenBy(x => x.Label))
-                {
-                    var row = new ListViewItem(module.Group);
-                    row.SubItems.Add(module.Label);
-                    row.SubItems.Add(module.HasNativeImplementation ? "Built-in" : "Planned");
-                    row.Tag = module;
-                    coreCatalog.Items.Add(row);
-                }
-                coreCard.Controls.Add(coreCatalog);
-                AddButtonGrid(coreCard,
-                    (LocalizationManager.CurrentLanguage == "el" ? "Στοιχεία αρθρώματος" : "Module details", (_, _) =>
-                    {
-                        if (coreCatalog.SelectedItems.Count != 1 ||
-                            coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
-                        var state = OpsisModCore.Read();
-                        bool flag = state.Enabled.TryGetValue(module.Id, out var enabled) && enabled;
-                        var info = "ID: " + module.Id + Environment.NewLine +
-                            "Group: " + module.Group + Environment.NewLine +
-                            "Native implementation: " + module.HasNativeImplementation + Environment.NewLine +
-                            "Recorded opt-in: " + flag + Environment.NewLine +
-                            "Dependencies: " + string.Join(", ", module.Requires) + Environment.NewLine +
-                            "Conflicts: " + string.Join(", ", module.Conflicts) + Environment.NewLine +
-                            "Module preferences are metadata; the corresponding settings remain under their original sections.";
-                        MessageBox.Show(this, info, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }),
-                    (LocalizationManager.CurrentLanguage == "el" ? "Έλεγχος συμβατότητας" : "Check compatibility", (_, _) =>
-                    {
-                        try
-                        {
-                            var issues = OpsisModCore.Validate(OpsisModCore.Read(), Environment.OSVersion.Version.Build,
-                                SafeModeService.IsSafeMode);
-                            MessageBox.Show(this, issues.Count == 0
-                                ? "No catalog conflicts detected." : string.Join(Environment.NewLine, issues),
-                                "Opsis Core", MessageBoxButtons.OK,
-                                issues.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                        }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                    }));
-
-                AddButtonGrid(coreCard,
-                    (LocalizationManager.CurrentLanguage == "el" ? "Εναλλαγή λειτουργίας" : "Toggle selected feature", (_, _) =>
-                    {
-                        if (coreCatalog.SelectedItems.Count != 1 ||
-                            coreCatalog.SelectedItems[0].Tag is not OpsisModCore.ModuleDefinition module) return;
-                        if (!OpsisFeatureSwitcher.CanSwitch(module.Id))
-                        {
-                            MessageBox.Show(this,
-                                StudioText("This feature has its own dedicated settings or is still planned; there is no independent activation adapter.",
-                                    "Η λειτουργία έχει δικές της ρυθμίσεις ή βρίσκεται υπό σχεδιασμό. Δεν υπάρχει ανεξάρτητος διακόπτης."),
-                                "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return;
-                        }
-                        var next = !OpsisFeatureSwitcher.IsEnabled(module.Id);
-                        if (MessageBox.Show(this,
-                            (next ? StudioText("Enable ", "Ενεργοποίηση ") : StudioText("Disable ", "Απενεργοποίηση ")) +
-                            module.Label + "?",
-                            "Opsis Core", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try
-                        {
-                            OpsisFeatureSwitcher.Set(module.Id, next);
-                            _statusLabel.Text = "Opsis Core — " + module.Label + (next ? " enabled" : " disabled");
-                        }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                    }));
+                BuildModulePreviewGallery(coreCard);
 
                 var ecosystemCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
                     ? "Προσθήκες οικοσυστήματος — Gallery" : "Ecosystem contributions — Gallery");

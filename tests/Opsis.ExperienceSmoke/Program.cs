@@ -2710,10 +2710,19 @@ try
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(false, false, false) == 250 &&
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(true, true, true) == 500,
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
-    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 11 &&
+    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 18 &&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Glass") &&
         !MotionDesk.UI.OpsisStartButtonArt.IsValid("not-a-design"),
-        "P1 Start button gallery has eleven validated design choices");
+        "Start button gallery has eighteen validated design choices");
+    Check(OpsisModCore.Catalog.All(m => OpsisModulePreview.HasEffect(m.Id) &&
+        !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, false)) &&
+        !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, true))),
+        "Every canonical module has a bilingual expected-effect preview");
+    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Count(s => s.StartsWith("Spectrum ", StringComparison.Ordinal)) == 7,
+        "Seven canonical Spectrum color styles are available");
+    StartStudioPreferences.SetStartButton("Spectrum Violet");
+    Check(StartStudioPreferences.Read().StartButtonStyle == "Spectrum Violet", "Spectrum style persists via existing owner");
+    StartStudioPreferences.SetStartButton("Opsis Glass");
     var filterFixture = new[] { new StartStudioPreferences.Shortcut("Editor","a.lnk","Tools"),
         new StartStudioPreferences.Shortcut("Browser","b.lnk","Web"), new StartStudioPreferences.Shortcut("Editor Pro","c.lnk","Tools") };
     Check(StartStudioPreferences.FilterShortcuts(filterFixture,new[]{"c.lnk"}, "tools",false,"Editor").Select(x=>x.Path)
@@ -2739,7 +2748,7 @@ try
             MotionDesk.UI.OpsisStartButtonArt.Draw(g,
                 new System.Drawing.Rectangle(0, 0, 64, 64), design);
     }
-    Check(true, "all eleven P1/P2 button designs render on the Windows GDI+ runner");
+    Check(true, "all eighteen Start button designs render on the Windows GDI+ runner");
     StartStudioPreferences.SetStartButton("Win11 Glass");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Win11 Glass",
         "P2 rounded-square Windows 11 Start button persists");

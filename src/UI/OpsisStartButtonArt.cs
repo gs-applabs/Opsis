@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Windows.Forms;
 
 namespace MotionDesk.UI;
@@ -8,7 +9,54 @@ namespace MotionDesk.UI;
 /// <summary>Reusable, GDI+ rendered Opsis Start emblems. No shell hooks, DLL injection or bitmap assets.</summary>
 public static class OpsisStartButtonArt
 {
-    public static readonly string[] Styles = { "Opsis Glass", "Crystal", "Aurora", "Obsidian", "Minimal", "Classic", "Win11 Fluent", "Win11 Glass", "Win11 Dark", "Win11 Sharp", "Opsis Square" };
+    public static readonly string[] Styles = { "Opsis Glass", "Crystal", "Aurora", "Obsidian", "Minimal", "Classic", "Win11 Fluent", "Win11 Glass", "Win11 Dark", "Win11 Sharp", "Opsis Square",
+        "Spectrum Original", "Spectrum Blue", "Spectrum Emerald", "Spectrum Violet", "Spectrum Ruby", "Spectrum Gold", "Spectrum Silver" };
+    // Small cached color derivatives of the canonical transparent Spectrum artwork.
+    private static readonly System.Collections.Generic.Dictionary<string, Bitmap> SpectrumVariants = new(StringComparer.Ordinal);
+    private static readonly object SpectrumGate = new();
+    private static Bitmap SpectrumVariant(string style)
+    {
+        lock (SpectrumGate)
+        {
+            if (SpectrumVariants.TryGetValue(style, out var cached)) return cached;
+            var tint = style switch
+            {
+                "Spectrum Blue" => Color.FromArgb(70, 165, 255),
+                "Spectrum Emerald" => Color.FromArgb(45, 220, 145),
+                "Spectrum Violet" => Color.FromArgb(181, 100, 255),
+                "Spectrum Ruby" => Color.FromArgb(250, 85, 105),
+                "Spectrum Gold" => Color.FromArgb(255, 190, 65),
+                "Spectrum Silver" => Color.FromArgb(205, 215, 230),
+                _ => Color.White
+            };
+            var result = new Bitmap(128, 128, PixelFormat.Format32bppArgb);
+            try
+            {
+                using (var graphics = Graphics.FromImage(result))
+                {
+                    graphics.CompositingMode = CompositingMode.SourceCopy;
+                    graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(AppWindowIcon.SpectrumArtwork, new Rectangle(0, 0, 128, 128));
+                }
+                if (style != "Spectrum Original")
+                {
+                    for (int y = 0; y < result.Height; y++)
+                    for (int x = 0; x < result.Width; x++)
+                    {
+                        var source = result.GetPixel(x, y);
+                        if (source.A == 0) continue;
+                        float light = (.2126f * source.R + .7152f * source.G + .0722f * source.B) / 255f;
+                        int Channel(int channel) => Math.Clamp((int)Math.Round(light < .5f
+                            ? channel * light * 2 : channel + (255 - channel) * (light - .5f) * 2), 0, 255);
+                        result.SetPixel(x, y, Color.FromArgb(source.A, Channel(tint.R), Channel(tint.G), Channel(tint.B)));
+                    }
+                }
+                SpectrumVariants.Add(style, result);
+                return result;
+            }
+            catch { result.Dispose(); throw; }
+        }
+    }
     public static bool IsValid(string? style) => Array.IndexOf(Styles, style) >= 0;
 
     public static void Draw(Graphics graphics, Rectangle bounds, string? style, Icon? applicationIcon = null)
@@ -23,6 +71,11 @@ public static class OpsisStartButtonArt
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             var side = Math.Min(bounds.Width - 4, bounds.Height - 4);
             var rect = new Rectangle(bounds.X + (bounds.Width - side) / 2, bounds.Y + (bounds.Height - side) / 2, side, side);
+            if (style.StartsWith("Spectrum ", StringComparison.Ordinal))
+            {
+                g.DrawImage(SpectrumVariant(style), rect);
+                return;
+            }
             if (style == "Opsis Glass" && applicationIcon != null)
             {
                 g.DrawIcon(applicationIcon, rect);
