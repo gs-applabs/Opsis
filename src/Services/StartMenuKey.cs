@@ -1,0 +1,198 @@
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using MotionDesk.Widgets;
+
+namespace MotionDesk.Services;
+
+/// <summary>
+/// While a classic menu style is chosen, a tap of the Windows key and a click on the taskbar's Start button open
+/// Opsis' menu. Win+letter shortcuts, Ctrl+Esc and everything else stay with Windows. The hooks end with the
+/// process, so a closed or crashed Opsis leaves Windows Start as it was.
+/// </summary>
+internal static class StartMenuKey
+{
+    internal static readonly string[] Styles = { "Off", "XP", "Vista", "7", "8", "10" };
+
+    private static readonly object Gate = new();
+    private static readonly HookProc Keyboard = OnKey, Mouse = OnMouse;   // kept alive for the native hooks
+    private static Thread? _thread;
+    private static uint _threadId;
+    private static SynchronizationContext? _ui;
+    private static System.Threading.Timer? _locate;
+    private static int _locating;
+    private static RECT _button;                    // the taskbar's Start button, in screen pixels
+    private static bool _winDown, _alone, _swallowUp;
+
+    /// <summary>"Opsis" keeps the Opsis launcher on the Opsis bar and leaves Windows Start alone.</summary>
+    internal static string Style
+    {
+        get
+        {
+            try { var style = StartStudioPreferences.Read().MenuStyle; return style == "Off" ? "Opsis" : style; }
+            catch (Exception ex) { RotatingLogger.Write("Start menu style: " + ex.Message); return "Opsis"; }
+        }
+    }
+
+    internal static void Apply(string style)
+    {
+        StartStudioPreferences.SetMenuStyle(style);
+        ClassicStartMenu.CloseOpen();
+        if (style == "Off") Stop(); else Start();
+    }
+
+    internal static void Resume()
+    {
+        if (Style == "Opsis" || SafeModeService.IsSafeMode) return;
+        try { Start(); }
+        catch (Exception ex) { RotatingLogger.Write("Start menu key: not resumed: " + ex.Message); }
+    }
+
+    internal static void Stop()
+    {
+        lock (Gate)
+        {
+            _locate?.Dispose(); _locate = null;
+            if (_thread is { IsAlive: true }) { PostThreadMessage(_threadId, 0x0012 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero); _thread.Join(2000); }
+            _thread = null;
+        }
+    }
+
+    private static void Start()
+    {
+        lock (Gate)
+        {
+            _ui = SynchronizationContext.Current ?? _ui;
+            if (_thread is { IsAlive: true }) return;
+            _winDown = _swallowUp = false;
+            var ready = new ManualResetEventSlim();
+            // Their own thread: a busy Opsis window must never delay the mouse or keyboard of the whole system.
+            _thread = new Thread(() =>
+            {
+                _threadId = GetCurrentThreadId();
+                var keyboard = SetWindowsHookEx(13, Keyboard, GetModuleHandle(null), 0);
+                var mouse = SetWindowsHookEx(14, Mouse, GetModuleHandle(null), 0);
+                if (keyboard == IntPtr.Zero || mouse == IntPtr.Zero) RotatingLogger.Write("Start menu key: hooks not installed.");
+                PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+                ready.Set();
+                while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+                if (keyboard != IntPtr.Zero) UnhookWindowsHookEx(keyboard);
+                if (mouse != IntPtr.Zero) UnhookWindowsHookEx(mouse);
+            }) { IsBackground = true, Name = "Opsis Start key" };
+            _thread.Start();
+            ready.Wait(2000);
+            _locate = new System.Threading.Timer(_ => Locate(), null, 0, 2000);
+        }
+    }
+
+    // The button has no window of its own on Windows 11: UI Automation gives its rectangle.
+    private static void Locate()
+    {
+        if (Interlocked.Exchange(ref _locating, 1) != 0) return;
+        try
+        {
+            var tray = FindWindow("Shell_TrayWnd", null);
+            var button = tray == IntPtr.Zero ? null : AutomationElement.FromHandle(tray).FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, "StartButton"));
+            var r = button?.Current.BoundingRectangle ?? System.Windows.Rect.Empty;
+            _button = r.IsEmpty ? default : new RECT { Left = (int)r.Left, Top = (int)r.Top, Right = (int)r.Right, Bottom = (int)r.Bottom };
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException) { _button = default; }
+        finally { Volatile.Write(ref _locating, 0); }
+    }
+
+    private static void Toggle()
+    {
+        // Our own input event: it lets the menu take the foreground.
+        Send(Key(0xE8, false), Key(0xE8, true));
+        var r = _button;
+        _ui?.Post(_ =>
+        {
+            var anchor = r.Right > r.Left ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)
+                : new Rectangle(Screen.PrimaryScreen!.Bounds.Left, Screen.PrimaryScreen.Bounds.Bottom - 48, 48, 48);
+            var style = Style;
+            if (style != "Opsis") ClassicStartMenu.Toggle(style, anchor);
+        }, null);
+    }
+
+    private static IntPtr OnKey(int code, IntPtr message, IntPtr data)
+    {
+        if (code == 0)
+        {
+            var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data);
+            if ((key.Flags & 0x10 /* injected */) == 0)
+            {
+                bool down = message == 0x100 || message == 0x104, win = key.Code is 0x5B or 0x5C;
+                if (down && win) { if (!_winDown) { _winDown = true; _alone = !OtherKeyHeld(); } }
+                else if (down) _alone = false;
+                else if (win && _winDown)
+                {
+                    _winDown = false;
+                    if (_alone)
+                    {
+                        // An unused key between Win down and Win up: Windows then does not open its own menu.
+                        Send(Key(0xE8, false), Key(0xE8, true), Key((ushort)key.Code, true, extended: true));
+                        Toggle();
+                        return 1;
+                    }
+                }
+            }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, message, data);
+    }
+
+    private static bool OtherKeyHeld() => new[] { 0x10, 0x11, 0x12 }.Any(k => (GetAsyncKeyState(k) & 0x8000) != 0);
+
+    private static IntPtr OnMouse(int code, IntPtr message, IntPtr data)
+    {
+        if (code == 0 && message != 0x200 /* move */)
+        {
+            _alone = false;   // Win+click is not a tap
+            if (message == 0x201)
+            {
+                var point = Marshal.PtrToStructure<POINT>(data);
+                var r = _button;
+                // The button must really be under the pointer: a full-screen window may cover the taskbar.
+                if (point.X >= r.Left && point.X < r.Right && point.Y >= r.Top && point.Y < r.Bottom && OverTaskbar(point))
+                {
+                    _swallowUp = true;
+                    Toggle();
+                    return 1;
+                }
+            }
+            else if (message == 0x202 && _swallowUp) { _swallowUp = false; return 1; }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, message, data);
+    }
+
+    private static bool OverTaskbar(POINT point) => GetAncestor(WindowFromPoint(point), 2) == FindWindow("Shell_TrayWnd", null);
+
+    private static INPUT Key(ushort code, bool up, bool extended = false) =>
+        new() { Type = 1, Code = code, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) };
+
+    private static void Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>());
+
+    private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct KBDLLHOOKSTRUCT { public uint Code, Scan, Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr Window; public uint Message; public IntPtr W, L; public uint Time; public POINT Point; }
+    // INPUT for a keyboard event, padded to the size of the union (its mouse member is the largest).
+    [StructLayout(LayoutKind.Sequential)] private struct INPUT
+    {
+        public uint Type; public ushort Code, Scan; public uint Flags, Time; public IntPtr Extra; public long Padding;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc callback, IntPtr module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] input, int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] private static extern int GetMessage(out MSG message, IntPtr window, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool PeekMessage(out MSG message, IntPtr window, uint min, uint max, uint remove);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint message, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+}
