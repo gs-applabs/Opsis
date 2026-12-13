@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: appearance-audit
+  cancel-in-progress: true
 jobs:
   audit:
     name: Audit / ${{ matrix.os }}
@@ -28,6 +31,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish tests/Opsis.AppearanceAudit/Opsis.AppearanceAudit.csproj -c Release -r win-x64 --self-contained true -o audit-tool --nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build the native shell engine
+        run: ./installer/explorer/Build-Explorer.ps1 -OutputDirectory publish; Copy-Item publish/OpsisShell.dll audit-tool/
       - name: Run every appearance option against the real shell
         timeout-minutes: 25
         run: |

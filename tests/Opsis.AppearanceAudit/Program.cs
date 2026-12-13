@@ -63,6 +63,7 @@ internal static class Program
             Everything();
             ReplacementBar();
             Effects();
+            Engine();
             if (args.Length > 1) FullApp(args[1]);
             var left = Differences(_original, Snapshot());
             Log("final-registry-equals-original", left.Count == 0, string.Join("; ", left));
@@ -247,6 +248,82 @@ internal static class Program
         Log("effects:after-all", true, "", new { leftVsBaseline = Diff(baseline, Shot("effects-after")) });
     }
 
+    private static int TrayProcess()
+    {
+        var tray = FindWindow("Shell_TrayWnd", null);
+        return tray == IntPtr.Zero ? 0 : Process.GetProcessesByName("explorer").FirstOrDefault()?.Id ?? 0;
+    }
+
+    private static int Painted() =>
+        Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine")?.GetValue("Painted") is int n ? n : -1;
+
+    private static void KillExplorer()
+    {
+        foreach (var e in Process.GetProcessesByName("explorer")) { try { e.Kill(); e.WaitForExit(10000); } catch { } }
+        Pump(6000);
+        if (Process.GetProcessesByName("explorer").Length == 0) { Process.Start("explorer.exe"); }
+        Pump(14000);
+    }
+
+    // The native engine: every look really changes the taskbar, Explorer survives, and every way out restores Windows.
+    private static void Engine()
+    {
+        if (!ShellEngine.IsAvailable) { Log("engine:available", true, "", new { skipped = true, dll = File.Exists(ShellEngine.DllPath) }); return; }
+        Pump(3000);
+        var baseline = Shot("engine-baseline");
+        int explorer = TrayProcess();
+        foreach (var look in new[] { ShellEngine.Look.Clear, ShellEngine.Look.DarkBlur, ShellEngine.Look.LightBlur, ShellEngine.Look.Accent })
+        {
+            try
+            {
+                ShellEngine.Apply(look); Pump(2000);
+                var changed = Diff(baseline, Shot("engine-" + look));
+                Log("engine:" + look, changed.Taskbar > 1 && TrayProcess() == explorer, TrayProcess() != explorer ? "Explorer restarted" : changed.Taskbar > 1 ? "" : "nothing visible changed",
+                    new { changed, painted = Painted() });
+                ShellEngine.Apply(ShellEngine.Look.Windows); Pump(2000);
+                var left = Diff(baseline, Shot("engine-" + look + "-restored"));
+                Log("engine:" + look + ":restore", left.Taskbar < 2, left.Taskbar < 2 ? "" : "taskbar not restored", new { left });
+            }
+            catch (Exception ex) { Log("engine:" + look, false, ex.Message); }
+        }
+        try
+        {
+            for (int i = 0; i < 40; i++) { ShellEngine.Apply((ShellEngine.Look)(i % 5)); Pump(100); }
+            ShellEngine.Apply(ShellEngine.Look.Windows); Pump(2000);
+            Log("engine:40-switches", TrayProcess() == explorer && Diff(baseline, Shot("engine-after-switches")).Taskbar < 2, "");
+
+            // Opsis suspends (exit, update hold): Windows look back.
+            ShellEngine.Apply(ShellEngine.Look.Accent); Pump(1500); ShellEngine.Suspend(); Pump(2000);
+            Log("engine:suspend-restores", Diff(baseline, Shot("engine-suspended")).Taskbar < 2, "");
+
+            // The owner dies without saying goodbye: the engine restores by itself.
+            ShellEngine.Apply(ShellEngine.Look.Accent); Pump(1500);
+            var stranger = Process.Start(new ProcessStartInfo("ping.exe", "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })!;
+            using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Opsis\ShellEngine")) key.SetValue("Owner", stranger.Id, RegistryValueKind.DWord);
+            using (var signal = EventWaitHandle.OpenExisting(@"Local\Opsis.ShellEngine.Changed")) signal.Set();
+            Pump(2000);
+            var whileOwned = Diff(baseline, Shot("engine-owned"));
+            stranger.Kill(); Pump(2500);
+            var orphaned = Diff(baseline, Shot("engine-orphaned"));
+            Log("engine:owner-death-restores", whileOwned.Taskbar > 1 && orphaned.Taskbar < 2, "", new { whileOwned, orphaned });
+            ShellEngine.Apply(ShellEngine.Look.Windows);
+
+            // Explorer restarts normally (after the crash window): the look comes back by itself.
+            ShellEngine.Apply(ShellEngine.Look.Accent); Pump(25000);
+            KillExplorer(); Pump(10000);
+            Log("engine:reload-after-explorer-restart", Painted() > 0 && ShellEngine.Current == ShellEngine.Look.Accent, "",
+                new { painted = Painted(), look = ShellEngine.Current.ToString(), changed = Diff(baseline, Shot("engine-reloaded")) });
+
+            // Explorer keeps dying: the engine must end up switched off, never in a loop.
+            for (int i = 0; i < 3 && ShellEngine.Current != ShellEngine.Look.Windows; i++) KillExplorer();
+            Pump(8000);
+            Log("engine:repeated-crashes-switch-off", ShellEngine.Current == ShellEngine.Look.Windows, "",
+                new { look = ShellEngine.Current.ToString(), left = Diff(baseline, Shot("engine-off")) });
+            ShellEngine.Apply(ShellEngine.Look.Windows);
+        }
+        catch (Exception ex) { Log("engine:lifecycle", false, ex.ToString()); }
+    }
+
     // The real application with the replacement taskbar and switches on: stays up, logs no crash, and killing it leaves Windows usable.
     private static void FullApp(string exe)
     {
@@ -265,6 +342,9 @@ internal static class Program
         var p = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })!;
         try
         {
+            // Started elevated (Sandbox, CI), Opsis starts itself again with normal rights: follow that process.
+            if (p.WaitForExit(15000) && p.ExitCode == 0)
+                p = Process.GetProcessesByName("Opsis").FirstOrDefault() ?? p;
             var samples = new List<object>();
             for (int i = 0; i < 12 && !p.HasExited; i++)
             {
