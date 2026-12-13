@@ -94,7 +94,8 @@ static void OpenTrace() noexcept
     if (!ReadValue(L"Trace")) return;
     // Not %TEMP%: on servers Explorer has its own per-session temporary folder.
     wchar_t path[MAX_PATH]{};
-    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
+    // The Start menu may write only inside its own package folder: its temporary path is there.
+    DWORD length = g_start ? GetTempPathW(MAX_PATH, path) : GetEnvironmentVariableW(L"LOCALAPPDATA", path, MAX_PATH);
     if (!length || length > MAX_PATH - 40) return;
     std::wstring file = std::wstring(path) + L"\\Opsis";
     CreateDirectoryW(file.c_str(), nullptr);
