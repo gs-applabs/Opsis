@@ -557,6 +557,7 @@ public sealed class OpsisExplorerStudioForm : Form
         var closeTab = new Button { Text = "Close tab / Κλείσιμο καρτέλας", AutoSize = true };
         var status = new Label { AutoSize = true, MaximumSize = new Size(610,0) };
         var readFolder = new Button { Text = "Read folder / Διαδρομή", AutoSize = true };
+        var navigate = new Button { Text = "Navigate selected tab / Πλοήγηση καρτέλας", AutoSize = true };
         var capture = new Button { Text = "Capture tab folders / Αποθήκευση φακέλων καρτελών", AutoSize = true };
         var restoreTabs = new Button { Text = "Open saved folders as tabs / Επαναφορά σε καρτέλες", AutoSize = true };
         var moveLeft = new Button { Text = "Folder left / Φάκελος αριστερά", AutoSize = true };
@@ -564,7 +565,7 @@ public sealed class OpsisExplorerStudioForm : Form
         var group = new Button { Text = "Group by parent / Ομαδοποίηση ανά γονικό", AutoSize = true };
         var cancelTabs = new Button { Text = "Cancel / Ακύρωση", AutoSize = true, Enabled = false };
         System.Threading.CancellationTokenSource? lifecycle = null;
-        bar.Controls.AddRange([refresh,read,activate,create,closeTab,readFolder,capture,restoreTabs,moveLeft,moveRight,group,cancelTabs]);
+        bar.Controls.AddRange([refresh,read,activate,create,closeTab,readFolder,navigate,capture,restoreTabs,moveLeft,moveRight,group,cancelTabs]);
         panel.Controls.Add(windows); panel.Controls.Add(tabs); panel.Controls.Add(bar); panel.Controls.Add(status);
         ExplorerNativeTabs.Snapshot? observed = null;
         bool busy = false;
@@ -576,6 +577,7 @@ public sealed class OpsisExplorerStudioForm : Form
             create.Enabled = !busy && observed?.NewButtonId != null;
             closeTab.Enabled = !busy && observed != null && tabs.SelectedItem is ExplorerNativeTabs.Tab target && ExplorerNativeTabs.CanClose(observed,target.Id);
             readFolder.Enabled=!busy && observed!=null;
+            navigate.Enabled=!busy && observed!=null && observed.Tabs.Count(t=>t.Selected && t.Enabled)==1;
             capture.Enabled=!busy && observed!=null && observed.Tabs.Length<=16 && observed.Tabs.All(t=>t.Enabled);
             restoreTabs.Enabled=!busy && observed?.NewButtonId!=null;
             bool movable=!busy && observed!=null && observed.Tabs.Length is >=2 and <=16 && observed.Tabs.All(t=>t.Enabled);
@@ -643,6 +645,17 @@ public sealed class OpsisExplorerStudioForm : Form
             var before=observed!;
             string folder=await Task.Run(()=>ExplorerNativeTabs.ReadSelectedFolder(before));
             if(!dialog.IsDisposed)status.Text="Actual selected tab folder / Πραγματικός φάκελος: "+folder;
+        });
+        navigate.Click += async (_,_)=>await Run(async()=>
+        {
+            var before=observed!;
+            string source=await Task.Run(()=>ExplorerNativeTabs.ReadSelectedFolder(before));
+            if(dialog.IsDisposed)return;
+            using var picker=new FolderBrowserDialog { SelectedPath=source, ShowNewFolderButton=false };
+            if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
+            string destination=picker.SelectedPath;
+            if(!Confirm("Navigate the selected native tab? / Πλοήγηση επιλεγμένης καρτέλας;\n"+source+"\n→ "+destination))return;
+            await Lifecycle(token=>ExplorerNativeTabs.NavigateReviewedTab(before,source,destination,token));
         });
         capture.Click += async (_,_)=>await Run(async()=>
         {

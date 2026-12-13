@@ -162,6 +162,21 @@ internal static class ExplorerTabLifecycleChecks
         check(failed is { RolledBack:false } && s.Folders[2]==@"C:\User",
             "G16 rollback refuses full success when an untouched tab changed");
 
+        s = new Strip(@"C:\A", @"C:\B");
+        var navigated=ExplorerNativeTabs.NavigateReviewedTabCore(s.Snapshot(),@"C:\A",@"C:\Target",s.Driver(),none);
+        check(navigated.Changed.Length==1 && s.Folders[0]==@"C:\Target" && s.Folders[1]==@"C:\B" && s.Selected=="1",
+            "G16 reviewed navigation changes only the selected native tab");
+        check(Catch<InvalidOperationException>(()=>ExplorerNativeTabs.NavigateReviewedTabCore(s.Snapshot(),@"C:\A",@"C:\Other",s.Driver(),none))!=null &&
+            s.Navigations==1, "G16 reviewed navigation refuses stale location before write");
+        using(var cancelledRead=new CancellationTokenSource())
+        {
+            s=new Strip(@"C:\A",@"C:\B",@"C:\C");
+            var driver=s.Driver();
+            driver=driver with { ReadLocation=state=>{ if(s.Selected=="2")cancelledRead.Cancel();return s.Tabs.Single(t=>t.Id==s.Selected).Folder; } };
+            check(Catch<OperationCanceledException>(()=>ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(),[1,0,2],driver,cancelledRead.Token))!=null &&
+                s.Selected=="1" && s.Navigations==0, "G16 cancelled folder review restores original selection without navigation");
+        }
+
         check(ExplorerNativeTabs.AdjacentByParentOrder([@"C:\x\1", @"C:\y\1", @"C:\x\2", @"C:\y\2"]).SequenceEqual(new[] { 0, 2, 1, 3 }),
             "G16 group-by-parent is a stable adjacency order");
 

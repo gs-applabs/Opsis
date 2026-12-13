@@ -357,6 +357,31 @@ public static partial class ExplorerNativeTabs
     public static LifecycleResult ReorderFolders(Snapshot expected, IReadOnlyList<int> order, CancellationToken token=default) =>
         Exclusive(()=>ReorderFoldersCore(expected,order,Live,token));
 
+    // One reviewed navigation through the existing driver. No replay if the
+    // provider times out or the user changes selection during the operation.
+    internal static LifecycleResult NavigateReviewedTabCore(Snapshot expected, string source, string destination,
+        TabDriver driver, CancellationToken token)
+    {
+        RequireStrip(expected);
+        if(!ExplorerSessionStore.IsLocalFolderSyntax(source) || !ExplorerSessionStore.IsLocalFolderSyntax(destination))
+            throw new ArgumentException("Choose local folders.");
+        driver.RequireFolder(destination);
+        token.ThrowIfCancellationRequested();
+        var current=Verify(driver,expected);
+        if(!SameFolderLocation(source,driver.ReadLocation(current)))
+            throw new InvalidOperationException("Selected tab folder changed; review again.");
+        if(SameFolderLocation(source,destination))return new LifecycleResult(current,[]);
+        token.ThrowIfCancellationRequested();
+        driver.Navigate(current,source,destination);
+        current=Verify(driver,current);
+        if(!SameFolderLocation(destination,driver.ReadLocation(current)))
+            throw new InvalidOperationException("Native folder result uncertain; refresh without retry.");
+        return new LifecycleResult(Verify(driver,current),[new TabFolder(SelectedId(current),destination)]);
+    }
+
+    public static LifecycleResult NavigateReviewedTab(Snapshot expected,string source,string destination,CancellationToken token=default) =>
+        Exclusive(()=>NavigateReviewedTabCore(expected,source,destination,Live,token));
+
     public static LifecycleResult ReorderReviewedFolders(Snapshot expected, IReadOnlyList<int> order,
         IReadOnlyList<string> reviewedFolders, CancellationToken token=default)
     {

@@ -84,10 +84,12 @@ public static class StartStudioPreferences
             token.ThrowIfCancellationRequested();
             if (wait.ElapsedMilliseconds >= 1000)
                 throw new InvalidOperationException("A Start shortcut scan is already running. Try again after it completes.");
-            token.WaitHandle.WaitOne(25);
+            // The UI may dispose its cancellation source while this worker unwinds.
+            System.Threading.Thread.Sleep(25);
         }
         try
         {
+            token.ThrowIfCancellationRequested();
             var items = new List<Shortcut>();
             int visited = 0;
             foreach (var root in Roots())
