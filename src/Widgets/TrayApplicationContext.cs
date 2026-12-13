@@ -471,7 +471,7 @@ namespace MotionDesk.Widgets
                 _exitUi.Post(_ => CheckReleaseNotifications(), null);
             }
             DesktopToolbar.RefreshSettings();
-            if (!reviewRequired) ReplacementTaskbar.RefreshSettings();
+            if (!reviewRequired) { ReplacementTaskbar.RefreshSettings(); ShellEngine.Resume(); }
             if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper)) VirtualWorkspaces.Start();
             AutoTileService.RefreshSettings();
             // Discord already reconciled by RefreshOptionalServices above.
@@ -808,6 +808,7 @@ namespace MotionDesk.Widgets
                 catch (Exception e) { RotatingLogger.Write("Windows update isolation " + name + ": " + e.Message); }
             }
             Hold(ReplacementTaskbar.Stop, "taskbar");
+            Hold(ShellEngine.Suspend, "shell engine");
             Hold(WindowRulesEngine.Instance.Stop, "window rules");
             Hold(AutoTileService.Stop, "auto tile");
             Hold(AutomationService.SuspendIfCreated, "profile automations");
@@ -1676,6 +1677,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             Step("Discord presence", () => MotionDesk.Services.DiscordPresence.Instance.Stop());
             Step("desktop toolbar", DesktopToolbar.Stop);
             Step("replacement taskbar", ReplacementTaskbar.Stop);
+            Step("shell engine", ShellEngine.Suspend);
             Step("virtual workspaces", VirtualWorkspaces.Stop);
             Step("auto tile", AutoTileService.Stop);
             Step("desk strip", DeskStripHostEngine.CloseForExitIfCreated);

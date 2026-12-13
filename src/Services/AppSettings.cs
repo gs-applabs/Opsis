@@ -78,6 +78,9 @@ namespace MotionDesk.Services
         public bool UiSoundsEnabled { get; set; }
         public bool SidebarCollapsed { get; set; }
         public bool ReplaceWindowsTaskbar { get; set; }
+        public int TaskbarEngineLook { get; set; }   // ShellEngine.Look; 0 = leave the Windows taskbar as it is
+        public bool TaskbarEnginePlainPaint { get; set; }   // set after a crash with blur: the same colour without the blur
+        public bool TaskbarEngineLoading { get; set; }      // still set at the next start = the last load did not finish
         public bool DesktopToolbarEnabled { get; set; }
         public bool DesktopToolbarAllMonitors { get; set; }
         public bool AutoTileEnabled { get; set; }
