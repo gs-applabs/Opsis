@@ -350,9 +350,10 @@ namespace MotionDesk.Containers
                 else doc.Containers.Add(previous);
                 return true;
             });
+            // Keep the history entry until the new visible owner has reconciled.
+            ReplaceOrganizationWindows(c => c.Id == id);
             _layoutHistory.Consume(id);
             _layoutHistory.Save();
-            ReplaceOrganizationWindows(c => c.Id == id);
         }
         internal async Task InspectBrokenShortcutsAsync(string id, IWin32Window owner)
         {

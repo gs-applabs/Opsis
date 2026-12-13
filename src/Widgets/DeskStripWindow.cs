@@ -137,7 +137,7 @@ namespace MotionDesk.Widgets
             AllowDrop = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
-            _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveState(); };
+            _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); try { SaveState(); } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { RotatingLogger.Write("DeskStrip save: "+ex.Message); } };
             _layeredTimer.Tick += (_, _) => { if (_layeredDirty) RepaintLayered(); else _layeredTimer.Stop(); };
             _animTimer.Interval = PerformanceProfile.ForFeature(PerfFeature.DeskStrip).DeskStripAnimationMs;
             _animTimer.Tick += (_, _) => AnimateStep();
@@ -1003,7 +1003,8 @@ namespace MotionDesk.Widgets
                 RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DeskStrip) &&
                 !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
             if (!Permitted()) return;
-            var ordered = paths.Take(50).ToArray();
+            var ordered = paths.Take(51).ToArray();
+            if(ordered.Length>50)throw new InvalidOperationException("Launch group exceeds 50 applications.");
             using var cancellation = new System.Threading.CancellationTokenSource();
             _activeLaunchGroup = _ownedLaunchGroup = cancellation;
             int launched = 0, skipped = 0, failed = 0;
@@ -1017,7 +1018,7 @@ namespace MotionDesk.Widgets
                     if (!Permitted() || cancellation.IsCancellationRequested) break;
                     if (!File.Exists(path) || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                         MotionDesk.Services.SafeLaunch.Reject(path) != null) { skipped++; continue; }
-                    try { using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); launched++; }
+                    try { using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); if(process!=null)launched++;else skipped++; }
                     catch (Exception ex) { failed++; MotionDesk.Services.AttachLog.Write("launch group app failed: " + ex.GetType().Name); }
                     await Task.Delay(850, cancellation.Token);
                 }
@@ -1372,12 +1373,10 @@ namespace MotionDesk.Widgets
         private void SaveState()
         {
             if (_screenOverride != null) return;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-                AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(_s));
-            }
-            catch (IOException) { }
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
+            Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+            AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(_s));
         }
 
         private void LoadState()

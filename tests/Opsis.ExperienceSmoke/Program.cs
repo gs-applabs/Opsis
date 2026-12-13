@@ -1762,6 +1762,11 @@ try
     Check(zoneBatch.Count==3 && zoneBatch["A"].Resolution=="1920x1080" && zoneBatch["B"].Resolution=="2560x1440" && zoneExisting.Count==1 && !ReferenceEquals(zoneBatch["A"].Zones,zoneBatch["B"].Zones),"DeskZones multi-monitor layout plan preserves unrelated layout and independent geometry");
     bool duplicateMonitor=false;try{MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,zoneBatch["A"],new[]{("A",1920,1080),("a",1920,1080)});}catch(InvalidDataException){duplicateMonitor=true;}
     Check(duplicateMonitor,"DeskZones duplicate reviewed monitor identity rejected");
+    zoneBatch["other"].Zones[0].X=.25;
+    Check(zoneExisting["other"].Zones[0].X==0,"DeskZones independent clone protects prior committed geometry");
+    Check(AutoTileService.FitsWorkArea(new Rectangle(-1920,0,960,500),new Rectangle(-1920,0,1920,1080)) && !AutoTileService.FitsWorkArea(new Rectangle(-1930,0,960,500),new Rectangle(-1920,0,1920,1080)),"AutoTile rejects targets outside negative-origin monitors");
+    var fftEdges=AudioSpectrumService.BuildLogBandEdges(128,512);
+    Check(fftEdges[0]==2 && fftEdges[^1]==512 && fftEdges.Zip(fftEdges.Skip(1)).All(p=>p.First<p.Second),"Visualizer FFT bands are nonempty and bounded at maximum supported count");
     Check(MotionDesk.Widgets.DeskStripWindow.CombineLaunchGroups(new[]{new[]{"one","two"},new[]{"TWO","three"}}).SequenceEqual(new[]{"one","two","three"}),"DeskStrip combines launch groups preserving first occurrence and order");
     bool groupOverflow=false;try{MotionDesk.Widgets.DeskStripWindow.CombineLaunchGroups(new[]{Enumerable.Range(0,51).Select(i=>i.ToString())});}catch(InvalidOperationException){groupOverflow=true;}
     Check(groupOverflow,"DeskStrip combine refuses overflowing group rather than dropping apps");

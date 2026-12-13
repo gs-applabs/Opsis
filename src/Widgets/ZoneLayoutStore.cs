@@ -56,6 +56,7 @@ namespace MotionDesk.Widgets
         private static string ConfigPath => Path.Combine(Services.AppPaths.AppDataFolder, "zonelayouts.json");
 
         private static Dictionary<string, ZoneLayoutData>? _cache;
+        private static readonly object LayoutGate=new();
         private static string NamedPath => Path.Combine(Services.AppPaths.AppDataFolder, "zone-presets.json");
         private static readonly object NamedGate = new();
 
@@ -218,14 +219,20 @@ namespace MotionDesk.Widgets
             return _cache;
         }
 
-        private static void Save()
+        internal static ZoneLayoutData CopyLayout(ZoneLayoutData data)
         {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-                MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(_cache ?? new Dictionary<string, ZoneLayoutData>(), new JsonSerializerOptions { WriteIndented = true }));
-            }
-            catch (IOException) { }
+            if(!IsValidPortableLayout(data))throw new InvalidDataException("Invalid zone layout.");
+            return new ZoneLayoutData { Template=data.Template,Resolution=data.Resolution,
+                Zones=data.Zones.Select(z=>new ZoneRect { X=z.X,Y=z.Y,Width=z.Width,Height=z.Height }).ToList() };
+        }
+
+        private static void PublishLayouts(Dictionary<string,ZoneLayoutData> next)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
+            Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
+            MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath,JsonSerializer.Serialize(next,new JsonSerializerOptions{WriteIndented=true}));
+            _cache=next;
         }
 
         /// <summary>Find an exact shared vertical/horizontal boundary (does not resize diagonal or non-touching zones).</summary>
@@ -274,8 +281,10 @@ namespace MotionDesk.Widgets
 
         public static ZoneLayoutData GetLayout(string screenDeviceName)
         {
+            lock(LayoutGate)
+            {
             var map = Load();
-            if (map.TryGetValue(screenDeviceName, out var data)) return data;
+            if (map.TryGetValue(screenDeviceName, out var data) && IsValidPortableLayout(data)) return CopyLayout(data);
 
             // No layout under this device name: when a monitor is reconnected Windows can hand it a different \\.\DISPLAYn name.
             // Adopt an ORPHANED layout (its key is not a currently connected screen) that was made for the same resolution.
@@ -286,13 +295,15 @@ namespace MotionDesk.Widgets
                 {
                     string res = $"{screen.Bounds.Width}x{screen.Bounds.Height}";
                     var connected = new HashSet<string>(Screen.AllScreens.Select(sc => sc.DeviceName));
-                    var orphan = map.FirstOrDefault(kv => !connected.Contains(kv.Key) && kv.Value.Resolution == res);
-                    if (orphan.Value != null)
+                    var orphans=map.Where(kv=>!connected.Contains(kv.Key) && kv.Value?.Resolution==res && IsValidPortableLayout(kv.Value)).Take(2).ToArray();
+                    // Never guess between indistinguishable disconnected monitors.
+                    if(orphans.Length==1 && Screen.AllScreens.Count(s=>s.Bounds.Width==screen.Bounds.Width && s.Bounds.Height==screen.Bounds.Height)==1)
                     {
-                        map[screenDeviceName] = orphan.Value;
-                        map.Remove(orphan.Key);
-                        Save();
-                        return orphan.Value;
+                        var orphan=orphans[0];
+                        var next=new Dictionary<string,ZoneLayoutData>(map,StringComparer.OrdinalIgnoreCase);
+                        next[screenDeviceName]=CopyLayout(orphan.Value);next.Remove(orphan.Key);
+                        PublishLayouts(next);
+                        return CopyLayout(orphan.Value);
                     }
                 }
             }
@@ -300,15 +311,21 @@ namespace MotionDesk.Widgets
             // Προεπιλογή για μια οθόνη που δεν έχει ρυθμιστεί ακόμα: 3 στήλες, το πιο κοινό
             // πρώτο-run layout στο πραγματικό FancyZones.
             return BuildTemplate("Columns", 3, 2);
+            }
         }
 
         public static void SetLayout(string screenDeviceName, ZoneLayoutData data)
         {
-            var map = Load();
-            var scr = Screen.AllScreens.FirstOrDefault(sc => sc.DeviceName == screenDeviceName);
-            if (scr != null) data.Resolution = $"{scr.Bounds.Width}x{scr.Bounds.Height}";
-            map[screenDeviceName] = data;
-            Save();
+            if(string.IsNullOrWhiteSpace(screenDeviceName))throw new ArgumentException("Missing monitor identity.");
+            lock(LayoutGate)
+            {
+                var next=new Dictionary<string,ZoneLayoutData>(Load(),StringComparer.OrdinalIgnoreCase);
+                var copy=CopyLayout(data);
+                var scr=Screen.AllScreens.FirstOrDefault(sc=>sc.DeviceName==screenDeviceName);
+                if(scr!=null)copy.Resolution=$"{scr.Bounds.Width}x{scr.Bounds.Height}";
+                next[screenDeviceName]=copy;
+                PublishLayouts(next);
+            }
         }
 
         // Apply the same normalized layout to explicitly reviewed monitor identities.
@@ -324,7 +341,7 @@ namespace MotionDesk.Widgets
                 requested.Any(x=>string.IsNullOrWhiteSpace(x.Device)||x.Width<=0||x.Height<=0))
                 throw new InvalidDataException("Invalid monitor selection.");
             var next = new Dictionary<string, ZoneLayoutData>(StringComparer.OrdinalIgnoreCase);
-            foreach(var pair in existing) next.Add(pair.Key,pair.Value);
+            foreach(var pair in existing) next.Add(pair.Key,CopyLayout(pair.Value));
             foreach(var target in requested)
             {
                 if(!TryImportLayoutJson(portable,out var copy,out var error))throw new InvalidDataException(error);
@@ -340,15 +357,10 @@ namespace MotionDesk.Widgets
             var current=Screen.AllScreens.Select(x=>(Device:x.DeviceName,Width:x.Bounds.Width,Height:x.Bounds.Height)).ToArray();
             if(reviewed.Any(x=>!current.Contains(x)))
                 throw new InvalidOperationException("Monitor topology changed; review again.");
-            var next=PlanMonitorLayouts(Load(),layout,reviewed);
-            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
-            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
-            Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            MotionDesk.Services.AtomicFile.WriteAllText(ConfigPath,JsonSerializer.Serialize(next,new JsonSerializerOptions{WriteIndented=true}));
-            _cache=next;
+            lock(LayoutGate)PublishLayouts(PlanMonitorLayouts(Load(),layout,reviewed));
         }
 
-        public static bool AnyLayoutActive() => Load().Values.Any(d => d.Zones.Count > 0);
+        public static bool AnyLayoutActive() { lock(LayoutGate)return Load().Values.Any(d=>IsValidPortableLayout(d) && d.Zones.Count>0); }
 
         // Δημιουργεί ένα layout από ένα από τα 6 templates του πραγματικού FancyZones Editor.
         // n1/n2 σημαίνουν διαφορετικά πράγματα ανά template (στήλες/σειρές, ή cols×rows στο Grid).

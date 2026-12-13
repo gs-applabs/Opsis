@@ -56,6 +56,7 @@ namespace MotionDesk.Services
 
         public AudioSpectrumService(int bandCount = 20, string? privateInputDeviceId = null)
         {
+            if(bandCount is <1 or >128)throw new ArgumentOutOfRangeException(nameof(bandCount));
             BandCount = bandCount;
             _bands = new float[bandCount];
             BandGains = new float[bandCount];
@@ -70,8 +71,9 @@ namespace MotionDesk.Services
             _acquired = true;
         }
 
-        private static int[] BuildLogBandEdges(int bandCount, int totalBins)
+        internal static int[] BuildLogBandEdges(int bandCount, int totalBins)
         {
+            if(bandCount<1 || totalBins<bandCount+2)throw new ArgumentOutOfRangeException(nameof(bandCount));
             var edges = new int[bandCount + 1];
             double logMin = Math.Log(2);
             double logMax = Math.Log(totalBins);
@@ -80,8 +82,9 @@ namespace MotionDesk.Services
                 double t = (double)i / bandCount;
                 edges[i] = (int)Math.Round(Math.Exp(logMin + t * (logMax - logMin)));
             }
-            for (int i = 1; i <= bandCount; i++)
-                if (edges[i] <= edges[i - 1]) edges[i] = edges[i - 1] + 1;
+            // Reserve one FFT bin for every remaining band; no empty high-frequency bands.
+            for (int i=1;i<=bandCount;i++)
+                edges[i]=Math.Clamp(edges[i],edges[i-1]+1,totalBins-(bandCount-i));
             return edges;
         }
 
@@ -132,7 +135,8 @@ namespace MotionDesk.Services
 
                 // dB-scale mapping: -60dB..0dB -> 0..1, τυπική αναλογία για audio visualizers.
                 double db = 20 * Math.Log10(mag + 1e-6);
-                double level = (db + 60) / 60.0 * BandGains[b];
+                float gain=float.IsFinite(BandGains[b])?Math.Clamp(BandGains[b],0f,4f):1f;
+                double level = (db + 60) / 60.0 * gain;
                 _bands[b] = (float)Math.Clamp(level * _resumeFade, 0.0, 1.0);
             }
 

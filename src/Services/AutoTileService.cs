@@ -19,6 +19,11 @@ internal static class AutoTileService
     private static bool SameOwner(TilePreview tile) => tile.ProcessId != 0 && tile.ThreadId != 0 &&
         GetWindowThreadProcessId(tile.Window, out uint pid) == tile.ThreadId && pid == tile.ProcessId;
 
+    private static bool AtBounds(IntPtr hwnd,Rectangle bounds) => GetWindowRect(hwnd,out var actual) &&
+        Rectangle.FromLTRB(actual.Left,actual.Top,actual.Right,actual.Bottom)==bounds;
+
+    internal static bool FitsWorkArea(Rectangle target,Rectangle work) => target.Width>=120 && target.Height>=90 && work.Contains(target);
+
     private static bool IsTilingCandidate(IntPtr hwnd)
     {
         if (!IsWindow(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) return false;
@@ -84,6 +89,7 @@ internal static class AutoTileService
 
     internal static bool TrySpanWindow(IntPtr window, Screen monitor, ZoneLayoutData layout, int a, int b)
     {
+        PruneExpiredSpans();
         if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
             !IsTilingCandidate(window) || a < 0 || b < 0 || a >= layout.Zones.Count || b >= layout.Zones.Count ||
             !ZoneLayoutStore.TryJoinAdjacent(layout.Zones[a], layout.Zones[b], out var merged) ||
@@ -93,26 +99,29 @@ internal static class AutoTileService
         var original = Rectangle.FromLTRB(before.Left,before.Top,before.Right,before.Bottom);
         if (SpanUndo.TryGetValue(window, out var saved) && (!SameOwner(saved) || original != saved.After)) return false;
         var bounds = merged.ToAbsolute(DesktopToolbar.WorkAreaForTiling(monitor));
-        if (bounds.Width < 120 || bounds.Height < 90) return false;
+        if (!FitsWorkArea(bounds,DesktopToolbar.WorkAreaForTiling(monitor)) || (SpanUndo.Count>=48 && !SpanUndo.ContainsKey(window))) return false;
         // Keep the FIRST position for Undo, even if the user changes the joined zones.
         bool moved = SetWindowPos(window, IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,
             0x0010 | 0x0004 | 0x0200 | 0x4000);
-        if (moved)
-            SpanUndo[window] = new TilePreview(string.Empty, window, saved?.Before ?? original, bounds, monitor.DeviceName)
+        if (moved && GetWindowRect(window,out var observed) && GetWindowThreadProcessId(window,out var observedPid)==thread && observedPid==pid)
+            SpanUndo[window] = new TilePreview(string.Empty, window, saved?.Before ?? original, Rectangle.FromLTRB(observed.Left,observed.Top,observed.Right,observed.Bottom), monitor.DeviceName)
             { ProcessId = pid, ThreadId = thread };
         if (moved) Previous.Clear();
-        return moved;
+        return moved && AtBounds(window,bounds);
     }
 
     internal static bool RestoreSpan(IntPtr hwnd)
     {
         if (SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return false;
-        if (!SpanUndo.Remove(hwnd, out var tile)) return false;
+        if (!SpanUndo.TryGetValue(hwnd,out var tile)) return false;
+        if(!SameOwner(tile) || (!IsIconic(hwnd) && !AtBounds(hwnd,tile.After))) { SpanUndo.Remove(hwnd); return false; }
         var before = tile.Before;
-        bool restored = SameOwner(tile) && IsTilingCandidate(hwnd) && GetWindowRect(hwnd, out var current) &&
-            Rectangle.FromLTRB(current.Left,current.Top,current.Right,current.Bottom) == tile.After &&
-            Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(before)) &&
-            SetWindowPos(hwnd,IntPtr.Zero,before.X,before.Y,before.Width,before.Height,0x0010 | 0x0004 | 0x0200 | 0x4000);
+        if(!IsTilingCandidate(hwnd) || !Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(before)))return false;
+        if(!SetWindowPos(hwnd,IntPtr.Zero,before.X,before.Y,before.Width,before.Height,0x0010 | 0x0004 | 0x0200 | 0x4000))return false;
+        bool restored=SameOwner(tile) && AtBounds(hwnd,before);
+        if(restored)SpanUndo.Remove(hwnd);
+        else if(SameOwner(tile) && GetWindowRect(hwnd,out var actual))
+            SpanUndo[hwnd]=tile with { After=Rectangle.FromLTRB(actual.Left,actual.Top,actual.Right,actual.Bottom) };
         Previous.Clear();
         return restored;
     }
@@ -166,14 +175,18 @@ internal static class AutoTileService
                 Screen.FromHandle(tile.Window).DeviceName != screen.DeviceName ||
                 !GetWindowRect(tile.Window, out var current)) continue;
             var before = Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom);
-            if (before != tile.Before || tile.After.Width < 120 || tile.After.Height < 90) continue;
+            if (before != tile.Before || before==tile.After || tile.After.Width < 120 || tile.After.Height < 90) continue;
             var work = DesktopToolbar.WorkAreaForTiling(screen);
             if (!work.IntersectsWith(tile.After) ||
                 tile.After.Left < work.Left || tile.After.Top < work.Top ||
                 tile.After.Right > work.Right || tile.After.Bottom > work.Bottom) continue;
             if (SetWindowPos(tile.Window, IntPtr.Zero, tile.After.X, tile.After.Y,
-                    tile.After.Width, tile.After.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000))
-                restore.TryAdd(tile.Window, tile);
+                    tile.After.Width, tile.After.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000) &&
+                SameOwner(tile) && GetWindowRect(tile.Window,out var actual))
+            {
+                var reached=Rectangle.FromLTRB(actual.Left,actual.Top,actual.Right,actual.Bottom);
+                if(reached!=before)restore.TryAdd(tile.Window,tile with { After=reached });
+            }
         }
         if (restore.Count > 0) { _undoManual = restore; Previous.Clear(); }
         return restore.Count;
@@ -184,24 +197,27 @@ internal static class AutoTileService
     {
         if (_undoManual is not { Count: > 0 } undo || SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating ||
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return false;
-        _undoManual = null;
-        // Disable the automatic 1.3-second enforcement: otherwise the undo is immediately undone.
-        var settings = AppSettings.Load();
-        if (settings.AutoTileEnabled)
-        {
-            settings.AutoTileEnabled = false; settings.Save(); RefreshSettings();
-        }
         bool restored = false;
-        foreach (var (hwnd, tile) in undo)
+        foreach (var (hwnd, tile) in undo.ToArray())
         {
             if (WindowsUpdateGuard.RuntimeHold || RuntimeSessionPolicy.IsTerminating) break;
-            if (!SameOwner(tile) || !IsTilingCandidate(hwnd) || !GetWindowRect(hwnd, out var current)) continue;
-            if (Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) != tile.After) continue;
+            if (!SameOwner(tile)) { undo.Remove(hwnd); continue; }
+            if (!IsTilingCandidate(hwnd) || !GetWindowRect(hwnd,out var current))continue;
+            if (Rectangle.FromLTRB(current.Left,current.Top,current.Right,current.Bottom)!=tile.After) { undo.Remove(hwnd); continue; }
             var rectangle = tile.Before;
             if (!Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(rectangle))) continue;
-            if (rectangle.Width >= 1 && rectangle.Height >= 1)
-                restored |= SetWindowPos(hwnd, IntPtr.Zero, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height,
-                    0x0010 | 0x0004 | 0x0200 | 0x4000);
+            if (rectangle.Width>=1 && rectangle.Height>=1 && SetWindowPos(hwnd,IntPtr.Zero,rectangle.X,rectangle.Y,rectangle.Width,rectangle.Height,
+                0x0010 | 0x0004 | 0x0200 | 0x4000) && SameOwner(tile))
+            {
+                if(AtBounds(hwnd,rectangle)) { restored=true;undo.Remove(hwnd); }
+                else if(GetWindowRect(hwnd,out var actual))undo[hwnd]=tile with { After=Rectangle.FromLTRB(actual.Left,actual.Top,actual.Right,actual.Bottom) };
+            }
+        }
+        if(undo.Count==0)_undoManual=null;
+        // Only a real restore changes the explicit automatic-tiling preference.
+        if(restored && AppSettings.Peek().AutoTileEnabled)
+        {
+            AppSettings.Update(s=>s.AutoTileEnabled=false); RefreshSettings();
         }
         Previous.Clear();
         return restored;
@@ -261,19 +277,20 @@ internal static class AutoTileService
             var area = DesktopToolbar.WorkAreaForTiling(screen);
             var selected = windows.Where(window => Screen.FromHandle(window.Handle).DeviceName == screen.DeviceName)
                 .OrderBy(window => window.Handle.ToInt64()).Take(12).ToArray();
-            var signature = settings.AutoTileMode + "|" + settings.AutoTileGap + "|" + area + "|" + string.Join(",", selected.Select(window => $"{window.Handle}:{window.ProcessId}:{window.ThreadId}"));
+            var slots = AutoTileLayout.Arrange(area, selected.Length, settings.AutoTileMode, settings.AutoTileGap);
+            var targets=slots.Select((slot,i)=>ResolveRuleRect(selected[i],screen,slot,settings)).ToArray();
+            var signature = settings.AutoTileMode + "|" + settings.AutoTileGap + "|" + area + "|" + string.Join(";", selected.Select((window,i) => $"{window.Handle}:{window.ProcessId}:{window.ThreadId}:{targets[i]}"));
             if (!force && Previous.TryGetValue(screen.DeviceName, out var old) && old == signature) continue;
             bool applied = true;
-            var slots = AutoTileLayout.Arrange(area, selected.Length, settings.AutoTileMode, settings.AutoTileGap);
             for (int i = 0; i < slots.Length; i++)
             {
                 if (WindowsUpdateGuard.RuntimeHold || (!force && !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AutoTile))) return;
                 if (!WinApi.SameWindowOwner(selected[i]) || !IsTilingCandidate(selected[i].Handle)) { applied = false; continue; }
-                var slot = ResolveRuleRect(selected[i],screen,slots[i],settings);
-                if (slot.Width < 120 || slot.Height < 90) { applied = false; continue; }
+                var slot = targets[i];
+                if (!FitsWorkArea(slot,area)) { applied = false; continue; }
                 if (GetWindowRect(selected[i].Handle, out var current) &&
                     Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) == slot) continue;
-                if (!SetWindowPos(selected[i].Handle, IntPtr.Zero, slot.X, slot.Y, slot.Width, slot.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000)) applied = false;
+                if (!SetWindowPos(selected[i].Handle, IntPtr.Zero, slot.X, slot.Y, slot.Width, slot.Height, 0x0010 | 0x0004 | 0x0200 | 0x4000) || !AtBounds(selected[i].Handle,slot)) applied = false;
             }
             if (applied) Previous[screen.DeviceName] = signature;
             else Previous.Remove(screen.DeviceName);

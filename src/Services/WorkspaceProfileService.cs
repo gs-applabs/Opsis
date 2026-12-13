@@ -234,7 +234,7 @@ public static class WorkspaceProfileService
             currentApp.GridSnap = profile.AppSettings.GridSnap;
             currentApp.SnapThreshold = Math.Clamp(profile.AppSettings.SnapThreshold, 5, 50);
             currentApp.GridSize = Math.Clamp(profile.AppSettings.GridSize, 5, 100);
-            currentApp.Save();
+            AppSettings.Update(s=> { s.GridSnap=currentApp.GridSnap;s.SnapThreshold=currentApp.SnapThreshold;s.GridSize=currentApp.GridSize; });
 
             wallpaper.VideoPath = profile.Wallpaper.VideoPath ?? string.Empty;
             wallpaper.PerformanceMode = profile.Wallpaper.PerformanceMode ?? "Balanced";
@@ -248,34 +248,23 @@ public static class WorkspaceProfileService
             if (profile.Wallpaper.Enabled) WallpaperHostEngine.Instance.Enable();
             else WallpaperHostEngine.Instance.Disable();
             UiResourceAudit.Mark("profile-activated", name);
-            try { ProfileActivated?.Invoke(name); }
-            catch (Exception ex) { AttachLog.Write("Profile accessibility announcement failed: " + ex.GetType().Name); }
+            CoreEventDispatch.Publish(ProfileActivated,name,ex=>AttachLog.Write("Profile notification failed: "+ex.GetType().Name));
             return true;
         }
         catch (Exception ex)
         {
             AttachLog.Write("Profile switch rolled back: " + ex.GetType().Name);
-            try
+            void RestorePart(string part,Action restore)
             {
-                currentApp.GridSnap = oldGridSnap;
-                currentApp.SnapThreshold = oldThreshold;
-                currentApp.GridSize = oldGridSize;
-                currentApp.Save();
-                wallpaper.VideoPath = oldVideo;
-                wallpaper.PerformanceMode = oldPerformance;
-                wallpaper.Save();
-                WidgetSnapEngine.EnableGridSnap = oldGridSnap;
-                WidgetSnapEngine.SnapThreshold = oldThreshold;
-                WidgetSnapEngine.GridSize = oldGridSize;
-                WidgetHostEngine.Instance.RestoreSnapshots(previousWidgets);
-                WallpaperHostEngine.Instance.SetPerformanceMode(oldPerformance);
-                if (previousEnabled) WallpaperHostEngine.Instance.Enable();
-                else WallpaperHostEngine.Instance.Disable();
+                try { restore(); }
+                catch(Exception restoreEx){AttachLog.Write("Profile rollback needs recovery ("+part+"): "+restoreEx.GetType().Name);}
             }
-            catch (Exception restoreEx)
-            {
-                AttachLog.Write("Profile rollback needs safe-mode recovery: " + restoreEx.GetType().Name);
-            }
+            RestorePart("settings",()=>AppSettings.Update(s=>{s.GridSnap=oldGridSnap;s.SnapThreshold=oldThreshold;s.GridSize=oldGridSize;}));
+            RestorePart("snap",()=>{WidgetSnapEngine.EnableGridSnap=oldGridSnap;WidgetSnapEngine.SnapThreshold=oldThreshold;WidgetSnapEngine.GridSize=oldGridSize;});
+            RestorePart("wallpaper settings",()=>{wallpaper.VideoPath=oldVideo;wallpaper.PerformanceMode=oldPerformance;wallpaper.Save();});
+            RestorePart("widgets",()=>WidgetHostEngine.Instance.RestoreSnapshots(previousWidgets));
+            RestorePart("wallpaper mode",()=>WallpaperHostEngine.Instance.SetPerformanceMode(oldPerformance));
+            RestorePart("wallpaper enabled",()=>{if(previousEnabled)WallpaperHostEngine.Instance.Enable();else WallpaperHostEngine.Instance.Disable();});
             VerifiedRollbackService.NoteProfileFailed(name);
             return false;
         }
