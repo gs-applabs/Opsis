@@ -12,6 +12,50 @@
       "Asset": "gs-clear-day.opsis-theme",
       "Sha256": "bfd9c610cfba0be9633c76a21b7494307e83123f9c189fd9868a40caede2a675",
       "Bytes": 885
+    },
+    {
+      "Id": "gs-prismveil-dawn",
+      "Title": "GS PrismVeil Dawn",
+      "Category": "PrismVeil",
+      "Description": "Translucent blue glass on Opsis surfaces, dawn weather and Spectrum Gold Start.",
+      "Version": "1.0.0",
+      "MinimumOpsisVersion": "3.6.0.3800",
+      "Asset": "gs-prismveil-dawn.opsis-theme",
+      "Sha256": "12a659c00a0e9dcbb86e9fc63b83f1d611f06ad87421d33be52f55015aaaacca",
+      "Bytes": 971
+    },
+    {
+      "Id": "gs-aurora-night",
+      "Title": "GS Aurora Night",
+      "Category": "Night",
+      "Description": "Deep blue glass, calm night weather and Spectrum Violet Start.",
+      "Version": "1.0.0",
+      "MinimumOpsisVersion": "3.6.0.3800",
+      "Asset": "gs-aurora-night.opsis-theme",
+      "Sha256": "ca3bd6d8c9c949cb565b1f591d6e9b70cb7ed45330dbc1a4cd8d7ba9a5536735",
+      "Bytes": 954
+    },
+    {
+      "Id": "gs-focus-studio",
+      "Title": "GS Focus Studio",
+      "Category": "Productivity",
+      "Description": "Compact Explorer, left-aligned taskbar, solid material and a quiet daytime scene.",
+      "Version": "1.0.0",
+      "MinimumOpsisVersion": "3.6.0.3800",
+      "Asset": "gs-focus-studio.opsis-theme",
+      "Sha256": "d6aec88f1c91eb72fd01a6a0dca1eeec5dca506ddd91b8aa17e3892f3e1399ec",
+      "Bytes": 943
+    },
+    {
+      "Id": "gs-rain-glass",
+      "Title": "GS Rain Glass",
+      "Category": "Weather and appearance",
+      "Description": "Frosted surfaces, light rain at dusk and Spectrum Silver Start.",
+      "Version": "1.0.0",
+      "MinimumOpsisVersion": "3.6.0.3800",
+      "Asset": "gs-rain-glass.opsis-theme",
+      "Sha256": "3a9c16a58c84b46e493b20504a8ed947eb81fbcdd721996616e1fa77cbaff325",
+      "Bytes": 956
     }
   ]
 }

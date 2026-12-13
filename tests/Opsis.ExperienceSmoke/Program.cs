@@ -3278,6 +3278,10 @@ try
     try { WeatherSceneComposer.Validate(new WeatherSceneComposer.Scene { Name = "../escape" }); }
     catch (ArgumentException) { rejected = true; }
     Check(rejected, "unsafe scene path rejected");
+    var officialRoot=Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") ?? Environment.CurrentDirectory,"theme-marketplace");
+    if (Directory.Exists(officialRoot))
+        Check(OpsisEcosystemGallery.VerifyOfficialCatalogFiles(officialRoot)>=5,
+            "Official catalog verifies all five or more published packages using the production parser");
     var themeFile = Path.Combine(folder, "Exported.opsis-theme");
     OpsisThemeBundle.ExportCurrent("Portable Theme", themeFile);
     Check(File.Exists(themeFile), "theme exported");

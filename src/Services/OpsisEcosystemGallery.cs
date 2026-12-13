@@ -273,6 +273,20 @@ public static class OpsisEcosystemGallery
         { throw new InvalidDataException("No valid official theme cache.", primaryFailure); }
     }
 
+    // Offline build gate checks the exact published packages through the production parser.
+    internal static int VerifyOfficialCatalogFiles(string directory)
+    {
+        var themes = ParseOnlineCatalog(ReadManifestFile(Path.Combine(directory,"catalog.json"),128*1024));
+        foreach(var theme in themes)
+        {
+            var bytes=ReadManifestFile(Path.Combine(directory,theme.Asset),1024*1024);
+            if(bytes.Length!=theme.Bytes || !Convert.ToHexString(SHA256.HashData(bytes)).Equals(theme.Sha256,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Official theme file integrity failed: "+theme.Id);
+            _=OpsisThemeBundle.ReviewBytes(bytes);
+        }
+        return themes.Length;
+    }
+
     public static IReadOnlyList<Item> OfficialThemeItems() => OfficialThemeItemsFromCache(OnlineCache);
 
     internal static IReadOnlyList<Item> OfficialThemeItemsFromCache(string cache)
