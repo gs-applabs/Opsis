@@ -47,7 +47,7 @@ public static class OpsisModulePreview
         ["wallpaper.performance"] = ("Adaptive profiles control wallpaper workload.", "Προσαρμοστικά προφίλ περιορίζουν το φορτίο wallpaper."),
         ["wallpaper.gpu-manager"] = ("Review supported GPU rendering controls.", "Έλεγχος υποστηριζόμενων επιλογών GPU."),
         ["widgets.opsis"] = ("Display saved native Opsis widgets.", "Προβολή αποθηκευμένων εγγενών widgets."),
-        ["widgets.rainmeter-bridge"] = ("Advanced conversion planned; no external code execution.", "Προηγμένη μετατροπή υπό σχεδιασμό· χωρίς εκτέλεση εξωτερικού κώδικα."),
+        ["widgets.rainmeter-bridge"] = ("Advanced conversion partially implemented; no external code execution.", "Προηγμένη μετατροπή μερικώς υλοποιημένη· χωρίς εκτέλεση εξωτερικού κώδικα."),
         ["widgets.rainmeter-ini-import"] = ("Review supported data-only text/meters/images/shapes; unsupported syntax rejected.", "Έλεγχος μετατροπής κειμένου/meters/εικόνων/σχημάτων· μη υποστηριζόμενη σύνταξη απορρίπτεται."),
         ["widgets.designer"] = ("Visually edit native widget layout and style.", "Οπτική επεξεργασία εγγενούς διάταξης και στυλ widget."),
         ["widgets.layout-studio"] = ("Compose and preview native clock/date/text layouts.", "Σύνθεση και προεπισκόπηση ρολογιού/ημερομηνίας/κειμένου."),

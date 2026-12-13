@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MotionDesk.Widgets;
 
 namespace MotionDesk.Services;
@@ -17,9 +18,37 @@ public static class OpsisFeatureSwitcher
         "explorer.context-menu", "theme.dynamic-accent", "cursor.effects"
     };
 
-    public static bool CanSwitch(string id) =>
-        id is "windows.hot-corners" or "windows.window-rules" or "automation.studio" or
-            "explorer.context-menu" or "theme.dynamic-accent" or "cursor.effects";
+    public static bool CanSwitch(string id) => Switchable.Contains(id, StringComparer.Ordinal);
+
+    // Registry flags are a saved plan, not the current adapter preferences.
+    // Read-only overlay for diagnostics: specialist pages may change a setting
+    // without going through this switcher. Never rewrite preferences on scan.
+    internal static OpsisModCore.ModuleConfiguration EffectiveConfiguration(
+        OpsisModCore.ModuleConfiguration saved, Func<string, bool> readEnabled)
+    {
+        var effective = new OpsisModCore.ModuleConfiguration
+        {
+            Schema = saved.Schema,
+            Enabled = new Dictionary<string, bool>(saved.Enabled, StringComparer.OrdinalIgnoreCase),
+            Options = saved.Options
+        };
+        foreach (var id in Switchable) effective.Enabled[id] = readEnabled(id);
+        return effective;
+    }
+
+    public static IReadOnlyList<string> InspectCompatibility()
+    {
+        var effective = EffectiveConfiguration(OpsisModCore.Read(), IsEnabled);
+        var issues = new List<string>(OpsisModCore.Validate(effective,
+            WindowsPlatformCapabilities.CurrentBuild, SafeModeService.IsSafeMode));
+        if (!WindowsPlatformCapabilities.IsSupportedHost)
+            issues.Add("Unsupported host: Windows 11 24H2 or later, x64 required.");
+        if (WindowsUpdateGuard.RequiresReview)
+            issues.Add("Windows compatibility review required; native changes held.");
+        foreach (var finding in OpsisModCompatibility.Scan())
+            issues.Add(finding.Risk + ": " + finding.Product + " / " + finding.Area + " — " + finding.Advice);
+        return issues;
+    }
 
     public static bool IsEnabled(string id)
     {

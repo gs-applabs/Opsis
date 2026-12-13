@@ -3784,8 +3784,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var coreCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
                     ? "Opsis Core — Ενιαίο οικοσύστημα" : "Opsis Core — Unified ecosystem");
                 AddText(coreCard, LocalizationManager.CurrentLanguage == "el"
-                    ? "Όλες οι λειτουργίες και τα πρόσθετα εμφανίζονται στον ίδιο κατάλογο. Οι ρυθμίσεις αρθρώματος ελέγχονται για συμβατότητα· δεν εκτελούν αυτόματα κώδικα ή αλλαγές Windows. Οι μη υλοποιημένες δυνατότητες εμφανίζονται ως σχεδιαζόμενες."
-                    : "All capabilities and plugin contributions share a catalog. Module switches validate compatibility and do not run arbitrary code or change Windows settings. Unimplemented features are marked as planned.");
+                    ? "Όλες οι λειτουργίες και τα πρόσθετα εμφανίζονται στον ίδιο κατάλογο. Οι διακόπτες με εγγενή υποστήριξη ελέγχουν τη συμβατότητα και εφαρμόζουν τις αντίστοιχες ρυθμίσεις μετά από επιβεβαίωση. Δεν εκτελούν αυθαίρετο κώδικα τρίτων. Οι εκκρεμείς δυνατότητες εμφανίζονται ως μερικές ή σχεδιαζόμενες."
+                    : "All capabilities and plugin contributions share a catalog. Supported module switches validate compatibility and apply their settings after confirmation. They do not execute arbitrary third-party code. Incomplete features are marked as partial or planned.");
                 BuildModulePreviewGallery(coreCard);
 
                 var ecosystemCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"

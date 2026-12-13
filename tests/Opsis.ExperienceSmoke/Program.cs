@@ -1296,6 +1296,15 @@ try
     var u83Asset = new { name = "OpsisSetup.exe", browser_download_url = u83Url, digest = "sha256:" + familyDigest };
     string u83Metadata = JsonSerializer.Serialize(new { tag_name = u83Tag, draft = false, prerelease = false, assets = new[] { u83Asset } });
     var u83Current = new Version(2, 8, 0, 2510);
+    Check(UpdateCheckService.TryParseStableReleaseTag("v3.6.0.3750", out _) &&
+        UpdateCheckService.TryParseStableReleaseTag("v3.6.0", out _) &&
+        !UpdateCheckService.TryParseStableReleaseTag("v3.6.0.3750-rc1", out _) &&
+        !UpdateCheckService.TryParseStableReleaseTag("v03.6.0", out _) &&
+        !UpdateCheckService.TryParseStableReleaseTag("vv3.6.0", out _) &&
+        UpdateCheckService.CompareProductVersions(new Version(3,6,0), new Version(3,6,0,0)) == 0,
+        "stable release tags and zero revision equivalence");
+    Check(UpdateCheckService.Parse(u83Metadata.Replace(u83Tag, u83Tag + "-rc1"), u83Current) == null,
+        "stable updater rejects RC suffix even if metadata falsely declares stable");
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,
         "G14 U83 unique stable self-update metadata admitted");
     Check(UpdateCheckService.InterpretRelease(u83Metadata, u83Current) is { Succeeded: true, Update: not null } &&
@@ -3520,6 +3529,18 @@ try
 
 
     Check(OpsisFeatureSwitcher.CanSwitch("windows.hot-corners"), "core module has operational hot corner adapter");
+    var staleModulePlan = new OpsisModCore.ModuleConfiguration();
+    staleModulePlan.Enabled["windows.hot-corners"] = false;
+    staleModulePlan.Enabled["cursor.effects"] = true;
+    staleModulePlan.Enabled["wallpaper.weather"] = true;
+    var effectiveModulePlan = OpsisFeatureSwitcher.EffectiveConfiguration(staleModulePlan, id => id == "windows.hot-corners");
+    Check(effectiveModulePlan.Enabled["windows.hot-corners"] && !effectiveModulePlan.Enabled["cursor.effects"] &&
+        effectiveModulePlan.Enabled["wallpaper.weather"] && !staleModulePlan.Enabled["windows.hot-corners"] &&
+        staleModulePlan.Enabled["cursor.effects"],
+        "compatibility diagnostic uses live adapter preferences without mutating saved plan");
+    Check(OpsisFeatureSwitcher.Switchable.Distinct().Count() == OpsisFeatureSwitcher.Switchable.Count &&
+        OpsisFeatureSwitcher.Switchable.All(id => OpsisModCore.Catalog.Any(m => m.Id == id && m.HasNativeImplementation)),
+        "all adapter ids correspond to real canonical modules");
     Check(!OpsisFeatureSwitcher.CanSwitch("start.shell-replacement"), "planned Start replacement not switchable");
     Check(OpsisFeatureSwitcher.CanSwitch("cursor.effects"), "Cursor FX has a real optional module adapter");
     Check(!AppSettings.Load().CursorFxEnabled, "Cursor FX defaults to disabled for existing users");

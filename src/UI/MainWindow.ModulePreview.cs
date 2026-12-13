@@ -176,8 +176,8 @@ namespace MotionDesk.UI
             {
                 try
                 {
-                    var issues = OpsisModCore.Validate(OpsisModCore.Read(), Environment.OSVersion.Version.Build, SafeModeService.IsSafeMode);
-                    MessageBox.Show(this, issues.Count == 0 ? StudioText("No catalog conflicts detected.", "Δεν εντοπίστηκαν συγκρούσεις καταλόγου.") :
+                    var issues = OpsisFeatureSwitcher.InspectCompatibility();
+                    MessageBox.Show(this, issues.Count == 0 ? StudioText("No issues in the current compatibility checks. This is not full certification.", "Δεν εντοπίστηκαν προβλήματα στους τρέχοντες ελέγχους συμβατότητας. Δεν αποτελεί πλήρη πιστοποίηση.") :
                         string.Join(Environment.NewLine, issues), "Opsis Core", MessageBoxButtons.OK,
                         issues.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 }

@@ -85,6 +85,17 @@ registry = read("src/Services/OpsisModCore.cs")
 ids = re.findall(r'new ModuleDefinition\("([^"]+)"', registry)
 require(len(ids) == 48 and len(set(ids)) == 48, "Module catalog count/identity mismatch")
 require("int MinimumBuild = WindowsPlatformCapabilities.MinimumProductBuild" in registry, "Module admission must share product floor")
+preview_ids = re.findall(r'\["([^"]+)"\]\s*=', read("src/Services/OpsisModulePreview.cs"))
+require(len(preview_ids) == len(set(preview_ids)) and set(preview_ids) == set(ids),
+        "Module preview coverage differs from canonical module identities")
+switcher = read("src/Services/OpsisFeatureSwitcher.cs")
+switch_ids = re.findall(r'"([a-z][a-z.-]+)"', switcher.split("Switchable { get; }", 1)[1].split("};", 1)[0])
+require(len(switch_ids) == len(set(switch_ids)) and set(switch_ids) <= set(ids),
+        "Feature adapter ids diverge from canonical catalog")
+require("OpsisFeatureSwitcher.InspectCompatibility()" in read("src/UI/MainWindow.ModulePreview.cs"),
+        "Module compatibility UI bypasses effective adapter state")
+require("TryParseStableReleaseTag(tag" in read("src/Services/UpdateCheckService.cs"),
+        "Stable updater must not normalize prerelease tags into stable releases")
 require("VersionedSetupName" in read("src/Services/UpdateCheckService.cs") and
         "ResolveSetupAssetName" in read("src/Services/UpdateInstallerService.cs"), "Installer filename and updater admission diverge")
 apps = json.loads(read("suite/apps.json"))

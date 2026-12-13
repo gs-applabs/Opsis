@@ -22,7 +22,7 @@ namespace MotionDesk.Services
         // four-part version. Accept that exact release identity as well as the
         // historical canonical asset; never accept an arbitrary EXE name.
         private static string? VersionedSetupName(string tag) =>
-            TryParseVersion(tag, out var version) ? "OpsisSetup-" + version.ToString() + ".exe" : null;
+            TryParseStableReleaseTag(tag, out var version) ? "OpsisSetup-" + version.ToString() + ".exe" : null;
 
         internal static string? ResolveSetupAssetName(string? url, string tag)
         {
@@ -137,7 +137,7 @@ namespace MotionDesk.Services
             {
                 var release = Parse(json, new Version(0, 0));
                 return release == null ? new CheckResult(false, null)
-                    : new CheckResult(true, release.Version > current ? release : null);
+                    : new CheckResult(true, CompareProductVersions(release.Version, current) > 0 ? release : null);
             }
             catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or ArgumentException)
             {
@@ -158,7 +158,7 @@ namespace MotionDesk.Services
                 if (!root.TryGetProperty("tag_name", out var tagNode) || tagNode.ValueKind != JsonValueKind.String) return null;
                 var tag = tagNode.GetString() ?? "";
                 if (!Regex.IsMatch(tag, @"\A[A-Za-z0-9._+-]{1,128}\z") ||
-                    !TryParseVersion(tag, out var latest) || latest <= current) return null;
+                    !TryParseStableReleaseTag(tag, out var latest) || CompareProductVersions(latest, current) <= 0) return null;
 
                 string page = $"https://github.com/{Repository}/releases";
                 if (root.TryGetProperty("html_url", out var h))
@@ -246,6 +246,23 @@ namespace MotionDesk.Services
             if (string.IsNullOrWhiteSpace(digest) || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) return null;
             var hex = digest[7..].Trim().ToLowerInvariant();
             return Regex.IsMatch(hex, "^[0-9a-f]{64}$") ? hex : null;
+        }
+
+        // Stable updater accepts canonical three/four-part tags only; never strip
+        // an RC/beta suffix to turn a pre-release into a stable executable.
+        internal static bool TryParseStableReleaseTag(string tag, out Version version)
+        {
+            version = null!;
+            if (string.IsNullOrEmpty(tag)) return false;
+            string number = tag[0] is 'v' or 'V' ? tag[1..] : tag;
+            return Regex.IsMatch(number, @"\A[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?\z") &&
+                Version.TryParse(number, out version!) && version.ToString() == number;
+        }
+
+        internal static int CompareProductVersions(Version left, Version right)
+        {
+            static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
+            return Normalize(left).CompareTo(Normalize(right));
         }
 
         public static bool TryParseVersion(string text, out Version version)
