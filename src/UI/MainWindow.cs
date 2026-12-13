@@ -3507,6 +3507,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             }
                             ShellEngine.Apply((ShellEngine.Look)value);
                         }, ShellEngine.IsAvailable);
+                    AddShellOption(isEl ? "Μενού Έναρξη: στυλ (ανοίγει με το πλήκτρο Windows)" : "Start menu style (opens with the Windows key)",
+                        isEl ? new[] { "Windows", "Τύπου XP", "Τύπου Vista", "Τύπου 7", "Τύπου 8", "Τύπου 10" }
+                             : new[] { "Windows", "XP style", "Vista style", "7 style", "8 style", "10 style" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => Math.Max(0, Array.IndexOf(StartMenuKey.Styles, StartMenuKey.Style)),
+                        (value, _) => StartMenuKey.Apply(StartMenuKey.Styles[value]), true);
                     AddShellOption(isEl ? "Μενού Έναρξη: φόντο (μηχανή Opsis)" : "Start menu: background (Opsis engine)",
                         isEl ? new[] { "Windows", "Διάφανο", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
                              : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
