@@ -4564,6 +4564,25 @@ try
         "[A]\nMeter=String\nText=One\nX=12\nY=20\nW=200\nH=80\n[B]\nMeter=String\nText=Two\nX=230\nY=5\nW=200\nH=80","Free Canvas"));
     Check(freeRain.Width==430 && freeRain.Height==100 && freeRain.Rows![1].Bounds==new OpsisWidgetDesigner.ElementBounds(230,5,200,80),
         "Free Rainmeter canvas preserves explicit coordinates and extents");
+    var variablePositionRain = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nLeft=230\nTop=5\n[A]\nMeter=String\nText=One\nX=12\nY=20\nW=200\nH=80\n[B]\nMeter=String\nText=Two\nX=#Left#\nY=(#Top#+0)\nW=200\nH=80", "Variable Free Canvas"));
+    Check(variablePositionRain.Width == 430 && variablePositionRain.Height == 100 &&
+        variablePositionRain.Rows![1].Bounds == new OpsisWidgetDesigner.ElementBounds(230,5,200,80),
+        "Rainmeter bounded literal position variables retain native coordinates");
+    var positionedBarRain = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nLeft=210\nTop=8\n[CPU]\nMeasure=CPU\n[A]\nMeter=String\nText=CPU\nW=200\nH=80\n[B]\nMeter=Bar\nMeasureName=CPU\nX=#Left#\nY=#Top#\nW=200\nH=80", "Variable Bar Position"));
+    Check(positionedBarRain.Rows![1].Binding == "CPU" &&
+        positionedBarRain.Rows[1].Bounds == new OpsisWidgetDesigner.ElementBounds(210,8,200,80),
+        "Rainmeter Bar literal positions use the same validated free layout");
+    foreach (var invalidOffset in new[] { "12", "10r", "#Unknown#", "(2+3)" })
+    {
+        bool refusedOffset = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[A]\nMeter=String\nText=Single\nX=" + invalidOffset, "Unsupported Scalar Offset"); }
+        catch (InvalidDataException) { refusedOffset = true; }
+        Check(refusedOffset, "Rainmeter refuses standalone offsets instead of dropping geometry: " + invalidOffset);
+    }
+    var zeroOffsetRain = OpsisRainmeterSkinImporter.PreviewIni("[A]\nMeter=String\nText=Single\nX=0\nY=(0+0)", "Zero Offset");
+    Check(zeroOffsetRain.Text == "Single", "Rainmeter standalone zero offsets remain compatible");
     Check(OpsisWidgetDesigner.ScaleBounds(freeRain.Rows[1].Bounds!,430,100,new Rectangle(0,0,860,200))==new Rectangle(460,10,400,160),
         "Free widget placement scales exact edges in existing renderer");
     Check(OpsisWidgetDesigner.MoveBounds(freeRain.Rows[1].Bounds!,900,-50,430,100)==new OpsisWidgetDesigner.ElementBounds(230,0,200,80),

@@ -227,7 +227,9 @@ public static class OpsisRainmeterSkinImporter
                          Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
                     bool constantCalcField = options.TryGetValue("Measure", out var measureKind) &&
                         measureKind.Equals("Calc", StringComparison.OrdinalIgnoreCase) && key.Equals("Formula", StringComparison.OrdinalIgnoreCase);
-                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField && !constantCalcField)
+                    bool positionedField = kind != null && (SupportedMeter(kind) || imageMeter) &&
+                        (key.Equals("X", StringComparison.OrdinalIgnoreCase) || key.Equals("Y", StringComparison.OrdinalIgnoreCase));
+                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField && !constantCalcField && !positionedField)
                         throw new InvalidDataException("Variables are only supported in whitelisted visual meter fields.");
                     value = VariableToken.Replace(raw, match =>
                     {
@@ -593,6 +595,10 @@ public static class OpsisRainmeterSkinImporter
         bool bar = histogram || meterOptions["Meter"].Equals("Bar", StringComparison.OrdinalIgnoreCase);
         string Read(string key, string fallback = "") =>
             meterOptions.TryGetValue(key, out var value) ? value : fallback;
+        // Standalone scalar layouts have no element bounds. Never silently discard
+        // a requested offset; multi-meter free layouts remove and preserve X/Y before this call.
+        if (VisualNumber(Read("X"), 0, 0, 1200) != 0 || VisualNumber(Read("Y"), 0, 0, 700) != 0)
+            throw new InvalidDataException("Standalone scalar meter offsets require a native free-layout composition.");
         var binding = "Text";
         string? displayFormat = null;
         var display = Read("Text");
