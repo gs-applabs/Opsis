@@ -5,3 +5,5 @@ Base 2cbc7db35c988a748677dd6853b34425c2a479be. AutoTile now records actual obser
 PASS 04 final exact CI 3/3 success; intermediate failed and superseded. No verified completed Windhawk branch or PR found; no merge. No physical QA or full-module certification claimed. Existing branch only.
 
 Follow-up connects workspace profiles to existing explicit DeskZones storage using stable display identity, preserves legacy profiles, maps imported identities through the reviewed mapping, refuses missing/ambiguous targets, and compensates zone writes on activation failure. The UI previews zone targets and binds confirmation to a digest of the saved profile and display topology. Zone storage rejects overwriting invalid primary data until recovery. New deterministic checks cover explicit absence and display mapping.
+
+Final guard: empty/tiny AutoTile work areas do not index missing slots; legacy profiles bypass unrelated zone recovery errors, invalid/oversized zone catalog publication fails closed, oversized launch groups display a user-facing error.

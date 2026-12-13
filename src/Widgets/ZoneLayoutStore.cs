@@ -232,6 +232,7 @@ namespace MotionDesk.Widgets
         private static void PublishLayouts(Dictionary<string,ZoneLayoutData> next)
         {
             if(_invalidStorage)throw new InvalidDataException("Existing zone storage requires recovery before writing.");
+            if(next.Count>128 || next.Any(x=>!IsValidPortableLayout(x.Value)))throw new InvalidDataException("Invalid or oversized zone catalog.");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);

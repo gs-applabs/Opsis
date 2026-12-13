@@ -272,7 +272,7 @@ public static class WorkspaceProfileService
             var screens=MonitorTopologyService.Current();
             if(expectedDigest!=null && expectedDigest!=ReviewDigest(profile,MonitorTopologyService.Fingerprint(screens)))throw new InvalidOperationException("Profile or monitor topology changed since review.");
             targetZones=ResolveZones(profile.Zones,screens);
-            previousZones=ZoneLayoutStore.CaptureExplicit(targetZones.Keys);
+            previousZones=targetZones.Count==0?new(StringComparer.OrdinalIgnoreCase):ZoneLayoutStore.CaptureExplicit(targetZones.Keys);
             currentApp = AppSettings.Load();
             wallpaper = WallpaperSettings.Load();
             previousWidgets = WidgetHostEngine.Instance.GetSnapshots().ToArray();

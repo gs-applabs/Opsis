@@ -278,6 +278,7 @@ internal static class AutoTileService
             var selected = windows.Where(window => Screen.FromHandle(window.Handle).DeviceName == screen.DeviceName)
                 .OrderBy(window => window.Handle.ToInt64()).Take(12).ToArray();
             var slots = AutoTileLayout.Arrange(area, selected.Length, settings.AutoTileMode, settings.AutoTileGap);
+            if(slots.Length!=selected.Length) { Previous.Remove(screen.DeviceName);continue; }
             var targets=slots.Select((slot,i)=>ResolveRuleRect(selected[i],screen,slot,settings)).ToArray();
             var signature = settings.AutoTileMode + "|" + settings.AutoTileGap + "|" + area + "|" + string.Join(";", selected.Select((window,i) => $"{window.Handle}:{window.ProcessId}:{window.ThreadId}:{targets[i]}"));
             if (!force && Previous.TryGetValue(screen.DeviceName, out var old) && old == signature) continue;

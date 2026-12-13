@@ -1004,7 +1004,7 @@ namespace MotionDesk.Widgets
                 !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
             if (!Permitted()) return;
             var ordered = paths.Take(51).ToArray();
-            if(ordered.Length>50)throw new InvalidOperationException("Launch group exceeds 50 applications.");
+            if(ordered.Length>50) { MessageBox.Show(this,"Launch group exceeds 50 applications. / Η ομάδα υπερβαίνει τις 50 εφαρμογές.","Opsis"); return; }
             using var cancellation = new System.Threading.CancellationTokenSource();
             _activeLaunchGroup = _ownedLaunchGroup = cancellation;
             int launched = 0, skipped = 0, failed = 0;
