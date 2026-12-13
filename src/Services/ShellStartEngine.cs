@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace MotionDesk.Services;
 
@@ -87,6 +89,7 @@ public static class ShellStartEngine
                         Write(window, ++beat);   // the module reads the settings as soon as it starts
                         if (!ShellEngine.IsLoaded(process))
                         {
+                            AllowAppContainers(ShellEngine.DllPath);
                             var module = NativeLibrary.Load(ShellEngine.DllPath);
                             hook = SetWindowsHookEx(3 /* WH_GETMESSAGE */, NativeLibrary.GetExport(module, "OpsisShellHook"), module, thread);
                             if (hook == IntPtr.Zero) RotatingLogger.Write("Start engine: hook failed, error " + Marshal.GetLastWin32Error());
@@ -115,6 +118,24 @@ public static class ShellStartEngine
             if (window != IntPtr.Zero) SetProp(window, "OpsisShell.Mode", IntPtr.Zero);
             if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
         }
+    }
+
+    // The Start menu can load the module only if app containers may read it. Program Files already allows that;
+    // a per-user or portable folder does not.
+    private static void AllowAppContainers(string path)
+    {
+        try
+        {
+            var everyPackage = new SecurityIdentifier("S-1-15-2-1");
+            var file = new FileInfo(path);
+            var security = file.GetAccessControl();
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                if (rule.AccessControlType == AccessControlType.Allow && everyPackage.Equals(rule.IdentityReference) &&
+                    (rule.FileSystemRights & FileSystemRights.ReadAndExecute) == FileSystemRights.ReadAndExecute) return;
+            security.AddAccessRule(new FileSystemAccessRule(everyPackage, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            file.SetAccessControl(security);
+        }
+        catch (Exception ex) { RotatingLogger.Write("Start engine: the Start menu may not be able to read the module: " + ex.Message); }
     }
 
     private static void Write(IntPtr window, int beat)
