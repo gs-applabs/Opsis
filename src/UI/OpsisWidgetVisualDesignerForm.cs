@@ -14,6 +14,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
 {
     private readonly OpsisWidgetDesigner.Layout _layout;
     private readonly string _originalName;
+    private OpsisWidgetDesigner.Layout _reviewed;
     private readonly Panel _canvas = new();
     private readonly Label _element = new();
     private readonly NumericUpDown _x = new() { Minimum = 0, Maximum = 100, Width = 65 };
@@ -40,6 +41,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         OpsisWidgetDesigner.Validate(layout);
         _layout = OpsisWidgetDesigner.Copy(layout);
         _originalName = layout.Name;
+        _reviewed=OpsisWidgetDesigner.Copy(layout);
         Text = "Opsis Visual Widget Designer — " + layout.Name;
         BackColor = UiTheme.Background;
         ForeColor = UiTheme.TextPrimary;
@@ -223,13 +225,14 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         grid.Columns.Add("FontFace", "Font family"); grid.Columns.Add("StringStyle", "Style"); grid.Columns.Add("StringAlign", "Alignment");
         grid.Columns.Add("BarOrientation", "Bar orientation"); grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "BarFlip", HeaderText = "Flip bar" });
         grid.Columns.Add("HistogramStart", "Histogram start");
+        foreach(var name in new[]{"X","Y","W","H"})grid.Columns.Add(name,name+" px");
         void AddExisting(OpsisWidgetDesigner.Row row)
         {
-            int index = grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart);
+            int index = grid.Rows.Add(row.Binding, row.Text, row.AccentHex, row.FontSize, row.DisplayFormat, row.FontFace, row.StringStyle, row.StringAlign, row.BarOrientation, row.BarFlip, row.HistogramStart,row.Bounds?.X,row.Bounds?.Y,row.Bounds?.Width,row.Bounds?.Height);
             if (row.Shapes != null || row.WebpBase64 != null)
             {
                 grid.Rows[index].Tag = row;
-                grid.Rows[index].ReadOnly = true;
+                foreach(DataGridViewCell cell in grid.Rows[index].Cells)cell.ReadOnly=cell.ColumnIndex<11;
                 grid.Rows[index].Cells[1].Value = row.Shapes != null ? "[Shape meter]" : "[Image meter]";
             }
         }
@@ -258,11 +261,22 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             bool readOnly = grid.Rows[index].ReadOnly;
             grid.Rows.RemoveAt(index); grid.Rows.Insert(next, values);
             grid.Rows[next].Tag = tag; grid.Rows[next].ReadOnly = readOnly;
+            if(tag!=null)foreach(DataGridViewCell cell in grid.Rows[next].Cells)cell.ReadOnly=cell.ColumnIndex<11;
             grid.ClearSelection(); grid.Rows[next].Selected = true;
         }
         Button("+ Row", () => { if (grid.Rows.Count < 8) grid.Rows.Add("Text", "New row", "#00D2FF", 24); });
         Button("- Row", () => { if (grid.Rows.Count > 2 && grid.SelectedRows.Count == 1) grid.Rows.RemoveAt(grid.SelectedRows[0].Index); });
         Button("↑", () => Move(-1)); Button("↓", () => Move(1));
+        Button("Free canvas / Ελεύθερη διάταξη",()=>
+        {
+            int y=0, height=(int)_compositeHeight!.Value, width=(int)_compositeWidth!.Value;
+            for(int i=0;i<grid.Rows.Count;i++)
+            {
+                int bottom=(i+1)*height/grid.Rows.Count;
+                var row=grid.Rows[i];row.Cells[11].Value=0;row.Cells[12].Value=y;row.Cells[13].Value=width;row.Cells[14].Value=bottom-y;y=bottom;
+            }
+        });
+        Button("Stack / Στοίβαξη",()=>{foreach(DataGridViewRow row in grid.Rows)for(int i=11;i<=14;i++)row.Cells[i].Value=null;});
         Button("Save / Αποθήκευση", () => Save(false));
         Button("Save as / Αντίγραφο", () => Save(true));
         Button("Preview / Προβολή", () => { Collect(); using var f = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(_layout)); f.ShowDialog(this); });
@@ -272,6 +286,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             var saved = OpsisWidgetDesigner.Read(_originalName);
             if (saved.Rows == null) throw new InvalidOperationException("The saved layout changed type. Reopen the designer.");
+            _reviewed=OpsisWidgetDesigner.Copy(saved);
             grid.CancelEdit(); grid.Rows.Clear();
             foreach (var row in saved.Rows) AddExisting(row);
             _compositeWidth.Value = saved.Width; _compositeHeight.Value = saved.Height; _opacity.Value = saved.OpacityPercent;
@@ -337,11 +352,18 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             _composite.EndEdit();
             _layout.Rows = _composite.Rows.Cast<DataGridViewRow>().Select(r =>
             {
-                if (r.Tag is OpsisWidgetDesigner.Row visual) return visual;
+                OpsisWidgetDesigner.ElementBounds? bounds=null;
+                var values=Enumerable.Range(11,4).Select(i=>Convert.ToString(r.Cells[i].Value)).ToArray();
+                if(values.Any(v=>!string.IsNullOrWhiteSpace(v)))
+                {
+                    if(values.Any(v=>!int.TryParse(v,out _)))throw new InvalidDataException("Enter all four integer coordinates.");
+                    bounds=new(int.Parse(values[0]!),int.Parse(values[1]!),int.Parse(values[2]!),int.Parse(values[3]!));
+                }
+                if (r.Tag is OpsisWidgetDesigner.Row visual) return visual with { Bounds=bounds };
                 if (!int.TryParse(Convert.ToString(r.Cells[3].Value), out int size)) throw new InvalidDataException("Invalid row font size.");
                 return new OpsisWidgetDesigner.Row(Convert.ToString(r.Cells[0].Value) ?? "", Convert.ToString(r.Cells[1].Value) ?? "",
                     Convert.ToString(r.Cells[2].Value) ?? "", size,
-                    OptionalCell(4), OptionalCell(5), OptionalCell(6), OptionalCell(7), OptionalCell(8), r.Cells[9].Value is true, OptionalCell(10));
+                    OptionalCell(4), OptionalCell(5), OptionalCell(6), OptionalCell(7), OptionalCell(8), r.Cells[9].Value is true, OptionalCell(10), Bounds:bounds);
                 string? OptionalCell(int index) => string.IsNullOrWhiteSpace(Convert.ToString(r.Cells[index].Value)) ? null : Convert.ToString(r.Cells[index].Value)!.Trim();
             }).ToArray();
             _layout.Width = (int)_compositeWidth!.Value; _layout.Height = (int)_compositeHeight!.Value;
@@ -387,7 +409,7 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
                 copy.Name = field.Text.Trim();
                 OpsisWidgetDesigner.Save(copy);
             }
-            else OpsisWidgetDesigner.Update(_originalName, _layout);
+            else { OpsisWidgetDesigner.UpdateReviewed(_originalName,_layout,_reviewed);_reviewed=OpsisWidgetDesigner.Copy(_layout); }
             MessageBox.Show(this, "Saved.", "Opsis Widget Designer", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)

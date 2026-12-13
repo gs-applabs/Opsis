@@ -321,6 +321,9 @@ public static class OpsisRainmeterSkinImporter
         var meters = sections.Where(x => x.Value.ContainsKey("Meter")).ToArray();
         bool hasImage = meters.Any(x => x.Value["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase));
         bool hasShape = meters.Any(x => x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase));
+        if (meters.Length > 1 && meters.Any(m=>m.Value.ContainsKey("X") || m.Value.ContainsKey("Y")) &&
+            !(hasShape && meters.All(m=>m.Value["Meter"].Equals("Shape",StringComparison.OrdinalIgnoreCase))))
+            return PreviewMixed(sections,meters,importedName,sourceDirectory,positioned:true);
         if (meters.Length > 1 && (hasImage || hasShape) &&
             (hasImage || meters.Any(x => !x.Value["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase))))
             return PreviewMixed(sections, meters, importedName, sourceDirectory);
@@ -402,11 +405,13 @@ public static class OpsisRainmeterSkinImporter
     // arbitrary positioning. Explicit review is required; external resources
     // and unsupported active sections remain fail-closed.
     private static Preview PreviewMixed(Dictionary<string, Dictionary<string, string>> sections,
-        KeyValuePair<string, Dictionary<string, string>>[] meters, string name, string? directory)
+        KeyValuePair<string, Dictionary<string, string>>[] meters, string name, string? directory, bool positioned=false)
     {
         if (meters.Length is < 2 or > 8) throw new InvalidDataException("Mixed widget requires 2–8 meters.");
         var used = new HashSet<string>(sections.Keys.Where(HeaderSections.Contains), StringComparer.OrdinalIgnoreCase);
         var converted = new List<Preview>();
+        var boxes=new List<OpsisWidgetDesigner.ElementBounds>();
+        int cursorY=0;
         foreach (var meter in meters)
         {
             if (HeaderSections.Contains(meter.Key)) throw new InvalidDataException("Invalid meter header.");
@@ -414,6 +419,12 @@ public static class OpsisRainmeterSkinImporter
             var options = new Dictionary<string, string>(meter.Value, StringComparer.OrdinalIgnoreCase);
             var subset = sections.Where(x => HeaderSections.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
             var kind = options["Meter"];
+            int x=0,y=cursorY;
+            if(positioned)
+            {
+                x=options.Remove("X",out var rawX)?VisualNumber(rawX,0,0,1200):0;
+                y=options.Remove("Y",out var rawY)?VisualNumber(rawY,0,0,700):cursorY;
+            }
             if (kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) || kind.Equals("Image", StringComparison.OrdinalIgnoreCase))
             {
                 // Refuse absolute mixed positions that cannot be represented by stacked rows.
@@ -443,15 +454,23 @@ public static class OpsisRainmeterSkinImporter
                 }
                 converted.Add(PreviewSingle(ini.ToString(), name));
             }
+            if(positioned)
+            {
+                var part=converted[^1];
+                int width=options.TryGetValue("W",out var widthText)?VisualNumber(widthText,part.Width,1,1200):part.Width;
+                int height=options.TryGetValue("H",out var heightText)?VisualNumber(heightText,part.Height,1,700):part.Height;
+                if(!OpsisWidgetDesigner.ValidBounds(new(x,y,width,height),1200,700))throw new InvalidDataException("Meter exceeds free canvas bounds.");
+                boxes.Add(new(x,y,width,height)); cursorY=y+height;
+            }
         }
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");
-        int height = converted.Sum(x => x.Height);
+        int height = positioned?Math.Max(80,boxes.Max(b=>b.Y+b.Height)):converted.Sum(x => x.Height);
         if (height > 700) throw new InvalidDataException("Mixed rows exceed native canvas height.");
-        var rows = converted.Select(p => new OpsisWidgetDesigner.Row(p.Binding, p.Text, p.AccentHex, p.FontSize, p.DisplayFormat,
+        var rows = converted.Select((p,i) => new OpsisWidgetDesigner.Row(p.Binding, p.Text, p.AccentHex, p.FontSize, p.DisplayFormat,
             p.FontFace, p.StringStyle, p.StringAlign, p.BarOrientation, p.BarFlip, p.HistogramStart,
             p.Shapes, p.WebpBase64, p.Shapes != null || p.WebpBase64 != null ? p.Width : null,
-            p.Shapes != null || p.WebpBase64 != null ? p.Height : null)).ToArray();
-        var result = new Preview(name, "Text", "", "#00D2FF", 30, converted.Max(x => x.Width), height, Rows: rows);
+            p.Shapes != null || p.WebpBase64 != null ? p.Height : null, positioned?boxes[i]:null)).ToArray();
+        var result = new Preview(name, "Text", "", "#00D2FF", 30, positioned?Math.Max(190,boxes.Max(b=>b.X+b.Width)):converted.Max(x => x.Width), height, Rows: rows);
         _ = ToLayout(result);
         return result;
     }

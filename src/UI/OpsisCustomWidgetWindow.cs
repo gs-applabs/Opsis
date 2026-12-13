@@ -265,12 +265,14 @@ public sealed class OpsisCustomWidgetWindow : Form
         if (layout.Rows is { Length: > 0 } rows)
         {
             _content.Visible = false;
+            bool free = rows.All(r=>r.Bounds!=null);
+            var canvas = free ? new Panel { Dock=DockStyle.Fill,BackColor=UiTheme.Surface } : null;
             var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = rows.Length,
                 Padding = new Padding(8), BackColor = UiTheme.Surface };
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, HistogramStart = row.HistogramStart, Dock = DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
+                var label = new MeterLabel { Orientation = row.BarOrientation, Flip = row.BarFlip, HistogramStart = row.HistogramStart, Dock = free?DockStyle.None:DockStyle.Fill, TextAlign = WidgetAlignment(row.StringAlign), AutoEllipsis = true,
                     ForeColor = ColorTranslator.FromHtml(row.AccentHex), Font = WidgetFont(row.FontFace, row.FontSize, row.StringStyle),
                     BackColor = UiTheme.Surface,
                     Shapes = row.Shapes, ShapeWidth = row.VisualWidth ?? layout.Width,
@@ -279,10 +281,21 @@ public sealed class OpsisCustomWidgetWindow : Form
                     AccessibleName = row.Shapes != null ? "Shape meter" : row.WebpBase64 != null ? "Image meter" : row.Binding };
                 float totalWeight = rows.Sum(r => r.VisualHeight ?? 100);
                 table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f * (row.VisualHeight ?? 100) / totalWeight));
-                table.Controls.Add(label, 0, i);
+                if(free) { canvas!.Controls.Add(label); label.BringToFront(); }
+                else table.Controls.Add(label, 0, i);
                 _rows.Add((label, row));
             }
-            Controls.Add(table); table.BringToFront();
+            if(free)
+            {
+                table.Dispose();
+                void Arrange()
+                {
+                    foreach(var (label,row) in _rows)
+                        label.Bounds=OpsisWidgetDesigner.ScaleBounds(row.Bounds!,layout.Width,layout.Height,canvas!.ClientRectangle);
+                }
+                canvas!.Resize+=(_,_)=>Arrange(); Controls.Add(canvas);canvas.BringToFront();Arrange();
+            }
+            else { Controls.Add(table); table.BringToFront(); }
         }
         if (previewOnly)
         {

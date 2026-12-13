@@ -4533,6 +4533,14 @@ try
     var multi = OpsisRainmeterSkinImporter.PreviewIni("[MeterA]\nMeter=String\nText=Hello\n[MeterB]\nMeter=String\nText=World", "Two Meters");
     Check(multi.Rows is { Length: 2 } && multi.Rows[0].Text == "Hello" && multi.Rows[1].Text == "World",
         "Rainmeter multi-meter data preserved as stacked native rows");
+    var freeRain=OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[A]\nMeter=String\nText=One\nX=12\nY=20\nW=200\nH=80\n[B]\nMeter=String\nText=Two\nX=230\nY=5\nW=200\nH=80","Free Canvas"));
+    Check(freeRain.Width==430 && freeRain.Height==100 && freeRain.Rows![1].Bounds==new OpsisWidgetDesigner.ElementBounds(230,5,200,80),
+        "Free Rainmeter canvas preserves explicit coordinates and extents");
+    Check(OpsisWidgetDesigner.ScaleBounds(freeRain.Rows[1].Bounds!,430,100,new Rectangle(0,0,860,200))==new Rectangle(460,10,400,160),
+        "Free widget placement scales exact edges in existing renderer");
+    using(var freeImage=MotionDesk.UI.OpsisCustomWidgetWindow.RenderPreview(freeRain))
+        Check(freeImage.Width==430 && freeImage.Height==100,"Free canvas uses real native preview renderer");
     var multiFile = Path.Combine(folder, "Multi Meter.ini");
     File.WriteAllText(multiFile, "[Clock]\nMeasure=Time\n[MeterA]\nMeter=String\nMeasureName=Clock\n[MeterB]\nMeter=String\nText=Welcome");
     OpsisRainmeterSkinImporter.Import(multiFile);

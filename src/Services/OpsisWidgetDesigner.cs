@@ -16,7 +16,10 @@ public static class OpsisWidgetDesigner
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ShapeSpec[]? Shapes = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? WebpBase64 = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VisualWidth = null,
-        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VisualHeight = null);
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? VisualHeight = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ElementBounds? Bounds = null);
+
+    public sealed record ElementBounds(int X, int Y, int Width, int Height);
 
     public sealed record ShapeSpec(string Kind, int X, int Y, int Width, int Height, string Fill, string Stroke, int StrokeWidth);
 
@@ -92,7 +95,8 @@ public static class OpsisWidgetDesigner
     {
         _ = FileFor(name);
         if (enabled) _ = Read(name); // verify design before enabling
-        var settings = AppSettings.Load();
+        AppSettings.Update(settings =>
+        {
         var names = NormalizeStartupNames(settings.StartupCustomWidgets).ToList();
         bool changed;
         if (enabled)
@@ -105,7 +109,7 @@ public static class OpsisWidgetDesigner
         else changed = names.RemoveAll(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)) != 0;
         if (!changed) return;
         settings.StartupCustomWidgets = names;
-        settings.Save();
+        });
     }
 
     public static Layout Copy(Layout layout)
@@ -294,6 +298,16 @@ public static class OpsisWidgetDesigner
         return ValidShapes(visual) && ValidWebp(visual);
     }
 
+    internal static bool ValidBounds(ElementBounds b,int width,int height) => b.X>=0 && b.Y>=0 && b.Width>=1 && b.Height>=1 &&
+        (long)b.X+b.Width<=width && (long)b.Y+b.Height<=height;
+
+    internal static Rectangle ScaleBounds(ElementBounds b,int width,int height,Rectangle area)
+    {
+        int x=area.Left+(int)((long)b.X*area.Width/width), y=area.Top+(int)((long)b.Y*area.Height/height);
+        int right=area.Left+(int)((long)(b.X+b.Width)*area.Width/width), bottom=area.Top+(int)((long)(b.Y+b.Height)*area.Height/height);
+        return Rectangle.FromLTRB(x,y,right,bottom);
+    }
+
     public static void Validate(Layout? layout)
     {
         if (layout == null) throw new InvalidDataException("Null layout.");
@@ -316,6 +330,9 @@ public static class OpsisWidgetDesigner
             !int.TryParse(row.AccentHex.AsSpan(1), System.Globalization.NumberStyles.HexNumber,
                 System.Globalization.CultureInfo.InvariantCulture, out _))))
             throw new InvalidDataException("Unsupported composite widget row.");
+        if (layout.Rows is { } rows && rows.Any(r=>r.Bounds!=null) &&
+            rows.Any(r=>r.Bounds==null || !ValidBounds(r.Bounds,layout.Width,layout.Height)))
+            throw new InvalidDataException("Free layout requires every row to have bounded canvas coordinates.");
         if (System.Text.Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(layout, new JsonSerializerOptions { WriteIndented = true })) > 32768)
             throw new InvalidDataException("Widget exceeds portable 32 KiB quota.");
     }
@@ -349,7 +366,8 @@ public static class OpsisWidgetDesigner
             if (File.Exists(file)) throw new IOException("Widget layout name already exists.");
             if (Directory.EnumerateFiles(Folder, "*.json").Take(250).Count() >= 250)
                 throw new InvalidDataException("Widget layout quota reached.");
-            AtomicFile.WriteAllText(file, JsonSerializer.Serialize(layout, new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WritePortableBytes(file,System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(layout,new JsonSerializerOptions { WriteIndented=true })),false,
+                ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(file));
         }
     }
 
@@ -365,7 +383,11 @@ public static class OpsisWidgetDesigner
     }
 
     /// <summary>Save a visual edit only to the selected existing layout, after backup.</summary>
-    public static void Update(string existingName, Layout changed)
+    public static void Update(string existingName, Layout changed) => UpdateCore(existingName,changed,null);
+
+    public static void UpdateReviewed(string existingName,Layout changed,Layout expected) => UpdateCore(existingName,changed,JsonSerializer.Serialize(expected));
+
+    private static void UpdateCore(string existingName, Layout changed,string? expected)
     {
         Validate(changed);
         if (!string.Equals(existingName, changed.Name, StringComparison.Ordinal))
@@ -375,7 +397,10 @@ public static class OpsisWidgetDesigner
             var file = FileFor(existingName);
             if (!File.Exists(file)) throw new FileNotFoundException("Widget design not found.", file);
             if (!PackagePaths.IsExistingUnlinkedPath(AppPaths.AppDataFolder, file)) throw new InvalidDataException("Linked widget layout.");
-            if (JsonSerializer.Serialize(Read(existingName)) == JsonSerializer.Serialize(changed)) return;
+            var current=JsonSerializer.Serialize(Read(existingName));
+            if(expected!=null && current!=expected)throw new InvalidOperationException("Widget changed since opening designer; reload before saving.");
+            if (current == JsonSerializer.Serialize(changed)) return;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(file + ".bak");
             OpsisRecoveryHub.Snapshot("Before updating widget " + existingName);
             AtomicFile.WriteAllText(file, JsonSerializer.Serialize(changed, new JsonSerializerOptions { WriteIndented = true }));
         }
