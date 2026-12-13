@@ -286,6 +286,32 @@ public static class OpsisThemeBundle
         }
     }
 
+    // The existing appearance and weather services remain the sole owners.
+    internal static void ApplyCombined(Action appearance,Action weather,Action rollbackAppearance)
+    {
+        appearance();
+        try { weather(); }
+        catch(Exception failure)
+        {
+            try { rollbackAppearance(); }
+            catch(Exception recovery) { throw new AggregateException("Combined theme failed; appearance recovery not verified.",failure,recovery); }
+            throw;
+        }
+    }
+
+    public static void ApplyManagedTheme(ManagedVersion expected)
+    {
+        lock(ImportGate)
+        {
+            var settings=ReadManagedSettings(expected);
+            AppearancePresets.Validate(settings.Appearance);
+            _=WeatherSceneComposer.TargetOf(settings.Scene);
+            var before=AppearancePresets.Capture("Rollback");
+            ApplyCombined(()=>AppearancePresets.ApplyReviewed(settings.Appearance),
+                ()=>WeatherSceneComposer.ApplyReviewed(settings.Scene),()=>AppearancePresets.ApplyReviewed(before));
+        }
+    }
+
     public static void RemoveManaged(ManagedVersion expected)
     {
         lock (ImportGate)

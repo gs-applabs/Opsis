@@ -4103,8 +4103,25 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 }
                                 catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
                             };
+                            var applyBoth=new Button { Dock=DockStyle.Bottom,Height=40,Text=StudioText("Apply appearance and weather together","Εφαρμογή εμφάνισης και καιρού μαζί") };
+                            applyBoth.Click+=(_,_) =>
+                            {
+                                if(rows.SelectedIndex<0)return;
+                                try
+                                {
+                                    var selected=versions[rows.SelectedIndex];
+                                    var settings=OpsisThemeBundle.ReadManagedSettings(selected);
+                                    ShowReviewedTheme(settings.Appearance,settings.Scene,selected.Sha256,false,dialog);
+                                    if(MessageBox.Show(dialog,StudioText("Apply both settings from this exact version? Existing appearance and weather settings will be recovered if an operation fails.",
+                                        "Εφαρμογή και των δύο ρυθμίσεων αυτής της έκδοσης; Σε αστοχία θα επιχειρηθεί επαναφορά εμφάνισης και καιρού."),
+                                        "Opsis",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                                    OpsisThemeBundle.ApplyManagedTheme(selected);
+                                    MessageBox.Show(dialog,StudioText("Settings readback verified. Visual rendering requires observation.","Επαληθεύτηκαν οι ρυθμίσεις. Η οπτική απεικόνιση απαιτεί παρατήρηση."),"Opsis");
+                                }
+                                catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Opsis");}
+                            };
                             dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove);
-                            dialog.Controls.Add(previewVersion); dialog.Controls.Add(applyVersion); Reload(); dialog.ShowDialog(this);
+                            dialog.Controls.Add(previewVersion); dialog.Controls.Add(applyVersion); dialog.Controls.Add(applyBoth); Reload(); dialog.ShowDialog(this);
                             RefreshGalleryReceipts(); DrawContributions();
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }

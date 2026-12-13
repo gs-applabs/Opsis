@@ -9,6 +9,9 @@ $parameters = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePa
 foreach ($name in @('Mode','TargetVersion','CandidatePath','ExpectedSha256','SourceCommit')) {
     if ($name -notin $parameters) { throw "Missing QA parameter $name" }
 }
+$tokens=$null; $errors=$null
+$null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'Verify-3800Payload.ps1'),[ref]$tokens,[ref]$errors)
+if (@($errors).Count -ne 0) { $errors | Write-Host; throw 'Payload verification script has parser errors' }
 $m = Get-Content -LiteralPath (Join-Path $root 'gate-matrix.json') -Raw | ConvertFrom-Json
 $cases = @($m.cases)
 if ($cases.Count -ne 57 -or @($cases.id | Sort-Object -Unique).Count -ne 57 -or

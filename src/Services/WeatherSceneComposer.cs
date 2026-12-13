@@ -90,7 +90,8 @@ public static class WeatherSceneComposer
             MotionDesk.Containers.NativeMigration.RejectReparsePath(Root);
             if (Directory.EnumerateFiles(Root, "*.json").Take(250).Count() >= 250)
                 throw new InvalidDataException("Scene catalog limit reached (250).");
-            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(scene, new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WritePortableBytes(path,JsonSerializer.SerializeToUtf8Bytes(scene,new JsonSerializerOptions { WriteIndented=true }),false,
+                ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(path));
         }
     }
 
@@ -183,27 +184,59 @@ public static class WeatherSceneComposer
         }
     }
 
-    public static void Apply(string name)
+    // Only the scene-owned fields are restored. Mode and the explicit legacy
+    // landmark enable flag are preserved independently of the scene metadata.
+    internal sealed record SceneState(string Mode,string Weather,string Time,string Wind,string Landmark,
+        bool Landmarks,int PhotoFocus,bool Glass,int RainLandscape,int RainGlass,bool ShowInfo);
+
+    internal static SceneState StateOf(WallpaperSettings s) => new(s.Mode,s.WeatherSimulation,s.TimeSimulation,
+        s.WindSimulation,s.WeatherLandmarkId,s.WeatherLandmarks,s.WeatherPhotoFocusX,s.WeatherGlass,
+        s.RainLandscapeIntensity,s.RainGlassIntensity,s.WeatherShowInfo);
+
+    internal static SceneState TargetOf(Scene scene)
     {
-        var scene = Read(name);
-        if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
-            throw new InvalidOperationException("Weather scene activation requires compatibility review.");
-        var s = WallpaperSettings.Load();
-        // Capture original settings once before any user-directed change.
-        OpsisRecoveryHub.Snapshot("Before applying Weather scene " + scene.Name);
-        // Scene activation always selects the existing native Weather renderer.
-        s.Mode = "Weather";
-        s.WeatherSimulation = scene.Weather;
-        s.TimeSimulation = scene.Time;
-        s.WindSimulation = scene.Wind;
-        s.WeatherLandmarkId = scene.Landmark;
-        s.WeatherLandmarks = scene.Landmark != LandmarkCatalog.Off;
-        s.WeatherPhotoFocusX = scene.PhotoFocus;
-        s.WeatherGlass = scene.Glass;
-        s.RainLandscapeIntensity = scene.RainLandscape;
-        s.RainGlassIntensity = scene.RainGlass;
-        s.WeatherShowInfo = scene.ShowInfo;
-        s.Save();
+        Validate(scene);
+        return new("Weather",scene.Weather,scene.Time,scene.Wind,scene.Landmark,scene.Landmark!=LandmarkCatalog.Off,
+            scene.PhotoFocus,scene.Glass,scene.RainLandscape,scene.RainGlass,scene.ShowInfo);
+    }
+
+    internal static void CopyState(WallpaperSettings s,SceneState v)
+    {
+        s.Mode=v.Mode;s.WeatherSimulation=v.Weather;s.TimeSimulation=v.Time;s.WindSimulation=v.Wind;
+        s.WeatherLandmarkId=v.Landmark;s.WeatherLandmarks=v.Landmarks;s.WeatherPhotoFocusX=v.PhotoFocus;
+        s.WeatherGlass=v.Glass;s.RainLandscapeIntensity=v.RainLandscape;s.RainGlassIntensity=v.RainGlass;s.WeatherShowInfo=v.ShowInfo;
+    }
+
+    private static void WriteVerified(SceneState v)
+    {
+        var settings=WallpaperSettings.Load();
+        CopyState(settings,v);
+        settings.Save();
+        if(StateOf(WallpaperSettings.Load())!=v)throw new IOException("Weather scene settings readback differs.");
+        // Refresh is an asynchronous request to the existing renderer, not a
+        // physical visual acceptance claim.
         WallpaperHostEngine.Instance.RefreshAll();
+    }
+
+    public static void Apply(string name) => ApplyReviewed(Read(name));
+
+    internal static void ApplyReviewed(Scene scene)
+    {
+        var target=TargetOf(scene);
+        lock(Gate)
+        {
+            if(SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || RuntimeSessionPolicy.IsTerminating)
+                throw new InvalidOperationException("Weather scene activation requires compatibility review.");
+            var before=StateOf(WallpaperSettings.Load());
+            if(before==target)return;
+            OpsisRecoveryHub.Snapshot("Before applying Weather scene "+scene.Name);
+            try { WriteVerified(target); }
+            catch(Exception failure)
+            {
+                try { WriteVerified(before); }
+                catch(Exception recovery) { throw new AggregateException("Weather application failed; recovery not verified.",failure,recovery); }
+                throw;
+            }
+        }
     }
 }

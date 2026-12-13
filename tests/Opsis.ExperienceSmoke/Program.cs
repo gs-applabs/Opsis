@@ -3250,6 +3250,21 @@ try
     Check(WeatherSceneComposer.List().Contains("Athens Dawn"), "scene saved");
     Check(WeatherSceneComposer.Read("Athens Dawn").Time == "Dawn", "scene round trip");
     string u111SceneCollision = Path.Combine(AppPaths.AppDataFolder,"weather-scenes","Occupied Scene.json");
+    var sceneStateFixture = new MotionDesk.Widgets.WallpaperSettings { Mode="Image", WeatherLandmarks=false };
+    var sceneStateBefore=WeatherSceneComposer.StateOf(sceneStateFixture);
+    var sceneStateTarget=WeatherSceneComposer.TargetOf(scene);
+    WeatherSceneComposer.CopyState(sceneStateFixture,sceneStateTarget);
+    Check(WeatherSceneComposer.StateOf(sceneStateFixture)==sceneStateTarget,"Managed weather applies exact owned settings");
+    WeatherSceneComposer.CopyState(sceneStateFixture,sceneStateBefore);
+    Check(WeatherSceneComposer.StateOf(sceneStateFixture)==sceneStateBefore && sceneStateFixture.Mode=="Image" && !sceneStateFixture.WeatherLandmarks,"Weather recovery retains old mode and explicit landmark flag");
+    bool combinedRestored=false,combinedFailed=false;
+    try{OpsisThemeBundle.ApplyCombined(()=>{},()=>throw new IOException("fixture weather failure"),()=>combinedRestored=true);}
+    catch(IOException){combinedFailed=true;}
+    Check(combinedFailed && combinedRestored,"Managed theme failure triggers appearance compensation");
+    bool combinedAggregate=false;
+    try{OpsisThemeBundle.ApplyCombined(()=>{},()=>throw new IOException("fixture weather failure"),()=>throw new InvalidOperationException("fixture rollback failure"));}
+    catch(AggregateException ex){combinedAggregate=ex.InnerExceptions.Count==2;}
+    Check(combinedAggregate,"Managed theme exposes both operation and rollback failures");
     Directory.CreateDirectory(u111SceneCollision);
     bool u111SceneRefused = false;
     try { WeatherSceneComposer.Save(new WeatherSceneComposer.Scene { Name = "Occupied Scene" }); }

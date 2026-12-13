@@ -152,6 +152,7 @@ jobs:
           $version = '{0}.{1}.{2}.{3}' -f $vi.FileMajorPart,$vi.FileMinorPart,$vi.FileBuildPart,$vi.FilePrivatePart
           if ($version -ne '3.6.0.3800' -or (git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Physical QA payload identity mismatch' }
           [ordered]@{schema=1;sourceCommit=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;version=$version;exeSha256=(Get-FileHash $exe.FullName -Algorithm SHA256).Hash;files=$files;scope='Unsigned development QA only; not release approval or physical acceptance'} | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $out 'trusted-build-report.json') -Encoding UTF8
+          & (Join-Path $out "Verify-3800Payload.ps1") -PublishRoot $root -ReportPath (Join-Path $out "trusted-build-report.json")
           Write-Host "PASS physical QA payload identity, $($files.Count) file hashes"
       - name: Archive exact development QA payload
         if: success() && (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified') && matrix.os == 'windows-2025'

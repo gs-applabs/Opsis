@@ -344,7 +344,7 @@
       "applicableVersions": [
         "3.6.0.3800"
       ],
-      "description": "PrismVeil and portable appearance: all three owned surfaces, high contrast, five official packages, explicit prior-version appearance activation and recovery on synthetic profile."
+      "description": "PrismVeil and portable appearance: all three owned surfaces, high contrast, five official packages, explicit prior-version appearance activation and recovery on synthetic profile. Also verify combined appearance/weather activation, prior mode recovery and earlier-version rollback; no PASS from settings readback alone."
     },
     {
       "id": "G08-03",
