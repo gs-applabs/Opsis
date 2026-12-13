@@ -257,6 +257,27 @@ internal static class Program
     private static int Painted() =>
         Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine")?.GetValue("Painted") is int n ? n : -1;
 
+    // What the engine saw inside Explorer: tells why a build is not recognised.
+    private static void DumpTree()
+    {
+        var module = Process.GetProcessesByName("explorer").Any(e =>
+        {
+            try { return e.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("OpsisShell.dll", StringComparison.OrdinalIgnoreCase)); }
+            catch { return false; }
+        });
+        var file = Path.Combine(Path.GetTempPath(), "OpsisShell-tree.txt");
+        string[] lines = Array.Empty<string>();
+        if (File.Exists(file))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            lines = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            File.WriteAllLines(Path.Combine(_out, "engine-tree.txt"), lines);
+        }
+        Console.WriteLine($"TREE module={module} lines={lines.Length} painted={Painted()}");
+        foreach (var line in lines.Where(l => l.StartsWith("advise") || l.Contains("Taskbar") || l.Contains("Background")).Take(160))
+            Console.WriteLine("TREE " + line.TrimEnd());
+    }
+
     private static void KillExplorer()
     {
         foreach (var e in Process.GetProcessesByName("explorer")) { try { e.Kill(); e.WaitForExit(10000); } catch { } }
@@ -272,6 +293,12 @@ internal static class Program
         Pump(3000);
         var baseline = Shot("engine-baseline");
         int explorer = TrayProcess();
+        using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Opsis\ShellEngine")) key.SetValue("Trace", 1, RegistryValueKind.DWord);
+        try { ShellEngine.Apply(ShellEngine.Look.Accent); }
+        catch (Exception ex) { Log("engine:first-load", false, ex.Message, new { painted = Painted() }); }
+        Pump(3000);
+        DumpTree();
+        ShellEngine.Apply(ShellEngine.Look.Windows);
         foreach (var look in new[] { ShellEngine.Look.Clear, ShellEngine.Look.DarkBlur, ShellEngine.Look.LightBlur, ShellEngine.Look.Accent })
         {
             try
@@ -339,12 +366,11 @@ internal static class Program
         }
         catch (Exception ex) { Log("app:settings", false, ex.Message); }
         var baseline = Shot("app-baseline");
+        // Keep the process under test: without this an elevated Opsis starts itself again through Explorer.
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "opsis-relaunch.stamp"), "1");
         var p = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })!;
         try
         {
-            // Started elevated (Sandbox, CI), Opsis starts itself again with normal rights: follow that process.
-            if (p.WaitForExit(15000) && p.ExitCode == 0)
-                p = Process.GetProcessesByName("Opsis").FirstOrDefault() ?? p;
             var samples = new List<object>();
             for (int i = 0; i < 12 && !p.HasExited; i++)
             {
