@@ -29,6 +29,9 @@
 #if !FileExists(PublishDir + "\assets\intro\spectrum-logo.png")
   #error Required OPSIS intro asset missing: spectrum-logo.png
 #endif
+#if !FileExists(PublishDir + "\coreclr.dll")
+  #error Publish with --self-contained true: the installer no longer installs .NET
+#endif
 [Setup]
 AppId={{{#OpsisAppId}}
 AppName={#MyAppName}
@@ -212,10 +215,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Opsis\Start with the desktop"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DelOpsisStartTask"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu off {language}"; Tasks: not desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Flags: waituntilterminated skipifsilent runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: DotNetDesktop11Present
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu off {language}"; Tasks: not desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Flags: waituntilterminated skipifsilent runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 var

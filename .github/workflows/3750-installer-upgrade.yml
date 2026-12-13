@@ -37,7 +37,7 @@ jobs:
       - name: Compile exact 3800 candidate
         run: |
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong candidate source' }
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained true -o publish -m:1
           if ($LASTEXITCODE -ne 0) { throw 'Candidate publish failed' }
           & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
           if (!(Test-Path publish/OpsisExplorer.dll)) { throw 'Native Explorer extension missing' }

@@ -3,6 +3,6 @@ Opsis - Desktop Customization
 Customise the Windows desktop with wallpapers, DeskContainers,
 DeskStrip, widgets, and Desk Music Visualizer.
 
-Setup checks for .NET 11 Desktop Runtime and Microsoft Edge WebView2
-Runtime. Use the dependencies page to install any that are missing.
+.NET 11 is included. Setup checks for the Microsoft Edge WebView2
+Runtime; use the dependencies page to install it if it is missing.
 Updating keeps your Opsis - Desktop Customization settings.
