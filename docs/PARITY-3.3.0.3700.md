@@ -17,7 +17,7 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 | TB-07 | Windhawk mods | Volume by scroll wheel, middle click to close | — | NOT STARTED |
 | ST-01 | Windhawk Start styler | Native Start menu background and corners | Shell engine restyles the background; verified on CI and Windows 11 Sandbox. Corners not done | PARTIAL |
 | ST-02 | Windhawk Start styler | Hide Start sections (Recommended, All apps) | Windows preferences | PARTIAL |
-| ST-03 | Start11, StartAllBack | Classic Start replacement | Opsis launcher (does not replace Start) | PARTIAL |
+| ST-03 | Start11, StartAllBack | Classic Start replacement | Opsis menu in XP, Vista, 7, 8 and 10 style, opened by the Windows key and Start button (CI and Windows 11 Sandbox). No jump lists or program folders; Store apps cannot be pinned | PARTIAL |
 | NC-01 | Windhawk styler | Notification / quick settings background | — | NOT STARTED |
 | EX-01 | Windhawk styler | File Explorer material | — | NOT STARTED |
 | EX-02 | ExplorerPatcher | Classic context menu | `OpsisExplorer.dll`, context menu studio | PARTIAL |
