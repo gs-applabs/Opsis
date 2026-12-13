@@ -48,4 +48,5 @@ jobs:
           path: |
             ${{ runner.temp }}/audit/audit.jsonl
             ${{ runner.temp }}/audit/shots/**
+            publish/OpsisShell.dll
           retention-days: 7
