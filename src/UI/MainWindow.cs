@@ -4087,8 +4087,24 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 }
                                 catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
                             };
+                            var applyVersion = new Button { Dock = DockStyle.Bottom, Height = 40, Text = StudioText("Apply selected version appearance", "Εφαρμογή εμφάνισης επιλεγμένης έκδοσης") };
+                            applyVersion.Click += (_, _) =>
+                            {
+                                if (rows.SelectedIndex < 0) return;
+                                try
+                                {
+                                    var selected = versions[rows.SelectedIndex];
+                                    var settings = OpsisThemeBundle.ReadManagedSettings(selected);
+                                    if (MessageBox.Show(dialog, AppearancePresets.Preview(settings.Appearance) + Environment.NewLine +
+                                        StudioText("Apply this retained version? Weather is unchanged.", "Εφαρμογή αυτής της έκδοσης; Ο καιρός δεν αλλάζει."),
+                                        "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                                    OpsisThemeBundle.ApplyManagedAppearance(selected);
+                                    MessageBox.Show(dialog, StudioText("Appearance applied and verified.", "Η εμφάνιση εφαρμόστηκε και επαληθεύτηκε."), "Opsis");
+                                }
+                                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
+                            };
                             dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove);
-                            dialog.Controls.Add(previewVersion); Reload(); dialog.ShowDialog(this);
+                            dialog.Controls.Add(previewVersion); dialog.Controls.Add(applyVersion); Reload(); dialog.ShowDialog(this);
                             RefreshGalleryReceipts(); DrawContributions();
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }

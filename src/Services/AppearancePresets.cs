@@ -12,6 +12,9 @@ namespace MotionDesk.Services;
 /// </summary>
 public static class AppearancePresets
 {
+    public sealed record MaterialSet(DesktopMaterial Containers, DesktopMaterial DeskStrip, DesktopMaterial Widgets,
+        string WidgetTheme, int WidgetTintPercent, string WidgetTintColor);
+
     public sealed class Preset
     {
         public int Schema { get; set; } = 1;
@@ -40,6 +43,9 @@ public static class AppearancePresets
         public int DwellMs { get; set; } = 700;
         public int EdgePixels { get; set; } = 5;
         public bool PauseOnFullscreen { get; set; } = true;
+        // Null omitted to preserve the serialized digest of older managed receipts.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public MaterialSet? Materials { get; set; }
     }
 
     private static string Folder => Path.Combine(AppPaths.AppDataFolder, "appearance-presets");
@@ -90,28 +96,30 @@ public static class AppearancePresets
             TopLeft = s.HotCornerTopLeft, TopRight = s.HotCornerTopRight,
             BottomLeft = s.HotCornerBottomLeft, BottomRight = s.HotCornerBottomRight,
             DwellMs = s.HotCornerDwellMilliseconds, EdgePixels = s.HotCornerEdgePixels,
-            PauseOnFullscreen = s.HotCornersPauseOnFullscreen
+            PauseOnFullscreen = s.HotCornersPauseOnFullscreen,
+            Materials = CaptureMaterials(s)
         };
     }
+
+    private static MaterialSet CaptureMaterials(AppSettings s) => new(
+        (s.ContainerMaterial ?? new()).Normalized(), (s.DeskStripMaterial ?? new()).Normalized(),
+        (s.WidgetMaterial ?? new()).Normalized(), s.WidgetsThemeMode, s.WidgetsTintPercent, s.WidgetsTintColor);
 
     public static void SaveCurrent(string name)
     {
         var p = Capture(name);
-        Directory.CreateDirectory(Folder);
-        // No silent overwrites; the caller can delete a preset explicitly.
-        var path = FilePath(name);
-        if (File.Exists(path)) throw new IOException("A preset with this name already exists.");
-        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(p, Json));
+        SavePortable(p);
     }
 
     /// <summary>Import validated, data-only preset without applying system settings.</summary>
     public static void SavePortable(Preset preset)
     {
         Validate(preset);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(Folder);
         Directory.CreateDirectory(Folder);
         var path = FilePath(preset.Name);
-        if (File.Exists(path)) throw new IOException("Appearance preset already exists.");
-        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(preset, Json));
+        AtomicFile.WritePortableBytes(path, System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(preset, Json)), false,
+            () => MotionDesk.Containers.NativeMigration.RejectReparsePath(path));
     }
 
     /// <summary>Export validated, data-only JSON without changing the desktop.</summary>
@@ -165,14 +173,26 @@ public static class AppearancePresets
     public static Preset Read(string name)
     {
         var path = FilePath(name);
-        if (new FileInfo(path).Length > 32 * 1024) throw new InvalidDataException("Preset file too large.");
-        var p = JsonSerializer.Deserialize<Preset>(AtomicFile.ReadAllText(path))
-                ?? throw new InvalidDataException("Invalid appearance preset.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        const int max = 32 * 1024;
+        var bytes = new byte[max + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count is <= 0 or > max) throw new InvalidDataException("Preset file too large or empty.");
+        using var doc = JsonDocument.Parse(bytes.AsMemory(0,count));
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        var p = doc.RootElement.Deserialize<Preset>() ?? throw new InvalidDataException("Invalid appearance preset.");
         Validate(p);
+        if (p.Name != SafeName(name)) throw new InvalidDataException("Preset name mismatch.");
         return p;
     }
 
-    public static void Delete(string name) => File.Delete(FilePath(name));
+    public static void Delete(string name)
+    {
+        var path = FilePath(name);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        File.Delete(path);
+    }
 
     public static string Preview(string name) => Preview(Read(name));
 
@@ -209,6 +229,14 @@ public static class AppearancePresets
         }
         if (p.OpsisTaskbar != null) lines.Add("Opsis bar: " + p.OpsisTaskbar.Edge + " / " + p.OpsisTaskbar.Style + " / floating=" + p.OpsisTaskbar.Floating + " / segmented=" + p.OpsisTaskbar.Segmented + " / dynamic=" + p.OpsisTaskbar.DynamicSize);
         if (p.OpsisStartButtonStyle != null) lines.Add("Opsis Start button: " + p.OpsisStartButtonStyle);
+        if (p.Materials is { } materials)
+        {
+            var current = CaptureMaterials(s);
+            lines.Add("Containers material: " + current.Containers.Mode + " → " + materials.Containers.Mode + " / " + materials.Containers.Tint);
+            lines.Add("DeskStrip material: " + current.DeskStrip.Mode + " → " + materials.DeskStrip.Mode + " / " + materials.DeskStrip.Tint);
+            lines.Add("Widgets material: " + current.Widgets.Mode + " → " + materials.Widgets.Mode + " / " + materials.Widgets.Tint);
+            lines.Add("Widget host: " + current.WidgetTheme + " → " + materials.WidgetTheme + " / tint " + materials.WidgetTintPercent + "% " + materials.WidgetTintColor);
+        }
         lines.Add("Preview only — no system settings have changed.");
         return string.Join(Environment.NewLine, lines);
     }
@@ -223,13 +251,21 @@ public static class AppearancePresets
         Validate(target);
         if (Equivalent(before, target)) return; // No writes for an unchanged profile.
         OpsisRecoveryHub.Snapshot("Before appearance preset: " + target.Name);
-        try { ApplyCore(target); }
-        catch
+        try
         {
-            try { ApplyCore(before); }
+            ApplyCore(target);
+            if (!Equivalent(Capture("Readback"), target)) throw new InvalidOperationException("Appearance readback differs from requested preset.");
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                ApplyCore(before);
+                if (!Equivalent(Capture("Readback"), before)) throw new InvalidOperationException("Appearance rollback readback differs.");
+            }
             catch (Exception rollbackError)
             {
-                throw new InvalidOperationException("Appearance preset failed; automatic rollback also failed. Use Explorer and Taskbar Restore actions.", rollbackError);
+                throw new AggregateException("Appearance preset failed; rollback not verified. Use Recovery Hub and Explorer/Taskbar Restore.", failure, rollbackError);
             }
             throw;
         }
@@ -252,7 +288,8 @@ public static class AppearancePresets
         a.HotCornersEnabled == b.HotCornersEnabled && a.TopLeft == b.TopLeft &&
         a.TopRight == b.TopRight && a.BottomLeft == b.BottomLeft &&
         a.BottomRight == b.BottomRight && a.DwellMs == b.DwellMs &&
-        a.EdgePixels == b.EdgePixels && a.PauseOnFullscreen == b.PauseOnFullscreen;
+        a.EdgePixels == b.EdgePixels && a.PauseOnFullscreen == b.PauseOnFullscreen &&
+        (b.Materials == null || a.Materials == b.Materials);
 
     private static void ApplyCore(Preset p)
     {
@@ -287,7 +324,8 @@ public static class AppearancePresets
             s.HotCornerBottomLeft != p.BottomLeft || s.HotCornerBottomRight != p.BottomRight ||
             s.HotCornerDwellMilliseconds != p.DwellMs ||
             s.HotCornerEdgePixels != p.EdgePixels ||
-            s.HotCornersPauseOnFullscreen != p.PauseOnFullscreen;
+            s.HotCornersPauseOnFullscreen != p.PauseOnFullscreen ||
+            (p.Materials != null && CaptureMaterials(s) != p.Materials);
         if (!changed) return;
         AppSettings.Update(current =>
         {
@@ -297,11 +335,24 @@ public static class AppearancePresets
             current.HotCornerDwellMilliseconds = p.DwellMs;
             current.HotCornerEdgePixels = p.EdgePixels;
             current.HotCornersPauseOnFullscreen = p.PauseOnFullscreen;
+            if (p.Materials is { } m)
+            {
+                current.ContainerMaterial = m.Containers; current.DeskStripMaterial = m.DeskStrip; current.WidgetMaterial = m.Widgets;
+                current.WidgetsThemeMode = m.WidgetTheme; current.WidgetsTintPercent = m.WidgetTintPercent; current.WidgetsTintColor = m.WidgetTintColor;
+            }
         });
+        if (p.Materials != null) MotionDesk.UI.ThemeManager.RaiseRepainted();
     }
+
+    private static bool ValidMaterial(DesktopMaterial? material) => material != null && material == material.Normalized() &&
+        new[] { material.TitleFont, material.ItemFont }.All(x => x == null || (x.Length <= 128 && !x.Any(char.IsControl)));
 
     internal static void Validate(Preset p)
     {
+        if (p.Materials is { } m && (!ValidMaterial(m.Containers) || !ValidMaterial(m.DeskStrip) || !ValidMaterial(m.Widgets) ||
+            m.WidgetTheme is not ("App" or "Windows" or "Dark" or "Light" or "Transparent") || m.WidgetTintPercent is < 0 or > 100 ||
+            m.WidgetTintColor is not ("Black" or "Material" or "Red" or "Green" or "Teal" or "Blue" or "Bismark" or "White" or "Beige" or "Gray" or "Purple" or "Fuchsia" or "Yellow" or "Orange")))
+            throw new InvalidDataException("Invalid portable desktop materials.");
         if (p.Schema != 1 || string.IsNullOrWhiteSpace(p.Name)) throw new InvalidDataException("Unsupported preset version.");
         SafeName(p.Name);
         if (p.ExplorerStatusBar is < 0 or > 1 || p.ExplorerSyncNotifications is < 0 or > 1 ||

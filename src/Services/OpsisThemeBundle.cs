@@ -212,7 +212,7 @@ public static class OpsisThemeBundle
     // earlier version, and rolling back is selecting the earlier saved preset.
     internal static string InstallManaged(ReviewedTheme reviewed, string id, string version)
     {
-        if (!ValidId(id) || !Version.TryParse(version, out _) || version.Length > 24)
+        if (!ValidId(id) || !OpsisEcosystemGallery.CanonicalOfficialVersion(version))
             throw new InvalidDataException("Invalid official theme identity.");
         lock (ImportGate)
         {
@@ -273,6 +273,16 @@ public static class OpsisThemeBundle
             var receipt = ReadManaged().SingleOrDefault(x => x == expected)
                 ?? throw new InvalidOperationException("Theme receipt changed; refresh.");
             return VerifyManaged(receipt);
+        }
+    }
+
+    // Applying a retained earlier version is explicit and re-verifies the receipt.
+    public static void ApplyManagedAppearance(ManagedVersion expected)
+    {
+        lock (ImportGate)
+        {
+            var settings = ReadManagedSettings(expected);
+            AppearancePresets.ApplyReviewed(settings.Appearance);
         }
     }
 

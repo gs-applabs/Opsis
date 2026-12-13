@@ -3204,6 +3204,13 @@ try
     sameAppearance.Hidden = 1;
     Check(!AppearancePresets.Equivalent(unchangedAppearance, sameAppearance),
         "P2 appearance change detection notices Explorer changes");
+    var materialPreset = new AppearancePresets.Preset { Name="Material fixture", Materials = new(
+        DesktopMaterial.Preset("PrismVeil"), DesktopMaterial.Preset("PrismVeil"), DesktopMaterial.Preset("PrismVeil"), "Transparent", 0, "Material") };
+    AppearancePresets.Validate(materialPreset);
+    Check(!AppearancePresets.Equivalent(unchangedAppearance,materialPreset) && AppearancePresets.Equivalent(materialPreset,
+        JsonSerializer.Deserialize<AppearancePresets.Preset>(JsonSerializer.Serialize(materialPreset))!),
+        "Portable appearance includes PrismVeil and exact widget host settings");
+    Check(!JsonSerializer.Serialize(unchangedAppearance).Contains("\"Materials\""), "Old receipt serialization omits new optional material field");
 
     var portableSource = Path.Combine(folder, "P2 portable source.json");
     var portable = new AppearancePresets.Preset { Name = "P2 portable test" };

@@ -120,6 +120,20 @@ public sealed class AppearancePreviewForm : Form
                 else g.FillRectangle(accent, scaled);
                 g.DrawString("Opsis • " + visual.Edge, small, secondary, sample.Left, sample.Top - 18);
             }
+            if (_p.OpsisStartButtonStyle is { } style)
+                OpsisStartButtonArt.Draw(g,new Rectangle(startX,task.Top+14,35,35),style);
+            if (_p.Materials is { } materials && b.Width >= 650)
+            {
+                var swatches = new[] { ("Containers",materials.Containers),("DeskStrip",materials.DeskStrip),("Widgets",materials.Widgets) };
+                for(int i=0;i<swatches.Length;i++)
+                {
+                    var (label,material)=swatches[i];
+                    var rect=new Rectangle(b.Right-290,176+i*42,260,36);
+                    using var tint=new SolidBrush(Color.FromArgb(Math.Clamp(material.Opacity*255/100,32,255),material.Color));
+                    g.FillRoundedRectangle(tint,rect,Math.Clamp(material.Radius,2,16));
+                    g.DrawString(label+" · "+material.Mode,small,text,rect.Left+10,rect.Top+8);
+                }
+            }
             g.DrawString("Hot Corners: " + (_p.HotCornersEnabled ? "on" : "off"), small,
                 secondary, Math.Min(b.Width - 290, 460), 143);
         }
