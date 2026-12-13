@@ -19,7 +19,8 @@ if ($CrawlerSetup) {
     $arguments += "/DCrawlerEmbeddedSha256=$CrawlerSha256"
 }
 
-dotnet publish $dotnetProject --configuration Release --runtime win-x64 --self-contained false -o $destination
+# Self-contained: Opsis ships its own .NET 11, so a Windows .NET update can never remove files from under the running app.
+dotnet publish $dotnetProject --configuration Release --runtime win-x64 --self-contained true -o $destination
 if ($LASTEXITCODE -ne 0) { throw 'Opsis publish failed.' }
 # dotnet publish may leave stale outputs in a reused directory. Refuse to
 # package any old external Containers engine, rather than silently ship it.

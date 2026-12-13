@@ -11,3 +11,8 @@ test('only the Crawler under the protected install folder skips approval', () =>
   assert.match(host, /entrypoints\.Length == 1 && Path\.GetFileName\(entrypoints\[0\]\)\.Equals\(CurrentCrawlerDll/);
   assert.match(host, /&& !IsBundledCrawlerPackage\(folder, trustedRoot, worker != null\)\)/);
 });
+test('the release installer carries its own .NET, so a runtime update cannot break the running app', () => {
+  assert.match(read('installer/build.ps1'), /dotnet publish .*--self-contained true/);
+  assert.doesNotMatch(read('installer.iss'), /DotNetDesktop11Present/);
+  assert.doesNotMatch(read('installer/dependencies.iss'), /DotNet|dotnet/);
+});
