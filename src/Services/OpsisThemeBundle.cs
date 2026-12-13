@@ -157,6 +157,17 @@ public static class OpsisThemeBundle
         return ReviewBytes(bytes.AsSpan(0, count).ToArray());
     }
 
+    // Return fresh validated objects from the immutable, reviewed package.
+    public static (AppearancePresets.Preset Appearance, WeatherSceneComposer.Scene Scene) ReadReviewedSettings(ReviewedTheme reviewed)
+    {
+        ArgumentNullException.ThrowIfNull(reviewed);
+        using var stream = new MemoryStream(reviewed.CopyBytes(), writable: false);
+        var (header, appearance, scene) = ReadBundle(stream);
+        if (!string.Equals(header.Name, reviewed.Name, StringComparison.Ordinal))
+            throw new InvalidDataException("Reviewed theme identity changed.");
+        return (appearance, scene);
+    }
+
     private static readonly object ImportGate = new();
     public sealed record ManagedVersion(string Id, string Version, string Name, string Sha256, string AppearanceDigest, string SceneDigest);
     private static string ManagedPath => Path.Combine(AppPaths.AppDataFolder, "gallery-managed-themes.json");
@@ -255,6 +266,16 @@ public static class OpsisThemeBundle
         if (Digest(appearance) != receipt.AppearanceDigest || Digest(scene) != receipt.SceneDigest)
             throw new InvalidOperationException("Local theme has been edited. Preserve it; managed removal refused.");
         return (appearance, scene);
+    }
+
+    public static (AppearancePresets.Preset Appearance, WeatherSceneComposer.Scene Scene) ReadManagedSettings(ManagedVersion expected)
+    {
+        lock (ImportGate)
+        {
+            var receipt = ReadManaged().SingleOrDefault(x => x == expected)
+                ?? throw new InvalidOperationException("Theme receipt changed; refresh.");
+            return VerifyManaged(receipt);
+        }
     }
 
     public static void RemoveManaged(ManagedVersion expected)

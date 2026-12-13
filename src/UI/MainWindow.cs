@@ -4000,6 +4000,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     {
                         if (ecosystemList.SelectedItems.Count != 1 ||
                             ecosystemList.SelectedItems[0].Tag is not OpsisEcosystemGallery.Item item) return;
+                        var button = sender as Control;
+                        if (button is { Enabled: false }) return;
+                        if (button != null) button.Enabled = false;
+                        using var request = new System.Threading.CancellationTokenSource();
+                        EventHandler onDisposed = (_, _) => request.Cancel();
+                        ecosystemList.Disposed += onDisposed;
                         try
                         {
                             if (item.Origin == "Official online" &&
@@ -4007,14 +4013,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                     StudioText("Download for review?", "Λήψη για έλεγχο;"), "Opsis Gallery",
                                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                             var official = item.Origin == "Official online"
-                                ? await OpsisEcosystemGallery.ReviewOfficialThemeAsync(item, System.Threading.CancellationToken.None)
+                                ? await OpsisEcosystemGallery.ReviewOfficialThemeAsync(item, request.Token)
                                 : null;
                             var reviewed = official?.Theme ?? OpsisEcosystemGallery.ReviewThemeContribution(item);
-                            if (IsDisposed || ecosystemList.IsDisposed) return;
-                            if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n\n" +
-                                StudioText("Install this reviewed data-only theme without applying Windows changes? The digest verifies bytes, not publisher identity.",
-                                    "Εγκατάσταση του ελεγμένου θέματος χωρίς αλλαγές Windows; Το αποτύπωμα ελέγχει τα δεδομένα, όχι την ταυτότητα εκδότη."),
-                                "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                            if (IsDisposed || ecosystemList.IsDisposed || request.IsCancellationRequested) return;
+                            var settings = OpsisThemeBundle.ReadReviewedSettings(reviewed);
+                            if (!ShowReviewedTheme(settings.Appearance, settings.Scene, reviewed.Sha256, true) ||
+                                IsDisposed || ecosystemList.IsDisposed || request.IsCancellationRequested) return;
                             var name = official == null ? OpsisThemeBundle.ImportReviewed(reviewed) :
                                 OpsisThemeBundle.InstallManaged(reviewed, official.Item.Id, official.Item.Version);
                             RefreshGalleryReceipts(); DrawContributions();
@@ -4022,7 +4027,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 "Το θέμα προστέθηκε στα διαθέσιμα προφίλ: ") + name,
                                 "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                        catch (Exception ex) { if (!IsDisposed && !ecosystemList.IsDisposed) MessageBox.Show(this, ex.Message, "Opsis Gallery", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                        finally
+                        {
+                            ecosystemList.Disposed -= onDisposed;
+                            if (button is { IsDisposed: false }) button.Enabled = true;
+                        }
                     }),
                     (StudioText("Manage installed theme versions", "Διαχείριση εκδόσεων θεμάτων"), (_, _) =>
                     {
@@ -4052,7 +4063,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 try { OpsisThemeBundle.RemoveManaged(selected); Reload(); }
                                 catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
                             };
-                            dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove); Reload(); dialog.ShowDialog(this);
+                            var previewVersion = new Button { Dock = DockStyle.Bottom, Height = 40, Text = StudioText("Preview selected installed version", "Προεπισκόπηση εγκατεστημένης έκδοσης") };
+                            previewVersion.Click += (_, _) =>
+                            {
+                                if (rows.SelectedIndex < 0) return;
+                                try
+                                {
+                                    var selected = versions[rows.SelectedIndex];
+                                    var settings = OpsisThemeBundle.ReadManagedSettings(selected);
+                                    ShowReviewedTheme(settings.Appearance, settings.Scene, selected.Sha256, false, dialog);
+                                }
+                                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "Opsis"); }
+                            };
+                            dialog.Controls.Add(rows); dialog.Controls.Add(hint); dialog.Controls.Add(remove);
+                            dialog.Controls.Add(previewVersion); Reload(); dialog.ShowDialog(this);
                             RefreshGalleryReceipts(); DrawContributions();
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }
@@ -4870,9 +4894,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 else if (asset.Type.Equals("theme", StringComparison.OrdinalIgnoreCase))
                                 {
                                     var reviewed = OpsisEcosystemGallery.ReviewThemeContribution(asset);
-                                    if (MessageBox.Show(this, reviewed.Name + "\nSHA-256: " + reviewed.Sha256 + "\n" +
-                                        StudioText("Import this reviewed theme?", "Εισαγωγή του ελεγμένου θέματος;"),
-                                        "Opsis Gallery", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                                    var settings = OpsisThemeBundle.ReadReviewedSettings(reviewed);
+                                    if (ShowReviewedTheme(settings.Appearance, settings.Scene, reviewed.Sha256, true))
                                         OpsisThemeBundle.ImportReviewed(reviewed);
                                 }
                                 else if (asset.Type is "icon-pack" or "cursor-pack")

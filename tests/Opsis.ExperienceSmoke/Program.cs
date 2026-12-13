@@ -3132,6 +3132,15 @@ try
     var reviewedFromBytes = OpsisThemeBundle.ReviewBytes(sourceThemeBytes);
     sourceThemeBytes[0] ^= 0xFF;
     Check(reviewedFromBytes.Sha256 == reviewedTheme.Sha256, "Theme review snapshot is independent of caller buffer");
+    var previewSettings15 = OpsisThemeBundle.ReadReviewedSettings(reviewedTheme);
+    Check(previewSettings15.Appearance.Name == reviewedTheme.Name && previewSettings15.Scene.Name == reviewedTheme.Name &&
+        !AppearancePresets.List().Contains(reviewedTheme.Name) && !WeatherSceneComposer.List().Contains(reviewedTheme.Name),
+        "ROLLING15 theme preview reads exact reviewed appearance and scene without saving");
+    previewSettings15.Appearance.Name = "Edited preview only";
+    previewSettings15.Scene.Name = "Edited preview only";
+    var freshSettings15 = OpsisThemeBundle.ReadReviewedSettings(reviewedTheme);
+    Check(freshSettings15.Appearance.Name == reviewedTheme.Name && freshSettings15.Scene.Name == reviewedTheme.Name,
+        "ROLLING15 edits to preview objects cannot mutate reviewed bytes");
     var imported = OpsisThemeBundle.ImportReviewed(reviewedTheme);
     Check(imported == "Portable Theme", "theme imported with matching name");
     Check(AppearancePresets.List().Contains("Portable Theme"), "appearance contribution installed");
@@ -3156,6 +3165,9 @@ try
         OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion with { Id="new" },galleryReceiptFixture)=="New" &&
         OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion,null)=="Unknown",
         "Marketplace distinguishes recorded, update, other, new and unavailable local receipt status");
+    var previewManaged15 = OpsisThemeBundle.ReadManagedSettings(galleryReceiptFixture.Single(x=>x.Name==v2));
+    Check(previewManaged15.Appearance.Name == v2 && previewManaged15.Scene.Name == v2 &&
+        OpsisThemeBundle.ListManaged().Any(x=>x.Name==v1), "ROLLING15 installed version preview verifies the selected receipt");
     OpsisThemeBundle.RemoveManaged(OpsisThemeBundle.ListManaged().Single(x=>x.Name==v2));
     Check(AppearancePresets.List().Contains(v1) && WeatherSceneComposer.List().Contains(v1) &&
         !AppearancePresets.List().Contains(v2) && !WeatherSceneComposer.List().Contains(v2),"Managed removal preserves the earlier version");
