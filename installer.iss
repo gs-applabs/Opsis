@@ -62,9 +62,10 @@ AppMutex=Opsis.SingleInstance
 CloseApplications=yes
 CloseApplicationsFilterExcludes=OpsisExplorer.dll
 RestartApplications=no
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19041
+; 3.3.0.3700: Windows 11 on x64 only (owner decision). x64os excludes ARM64, also under x64 emulation.
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
+MinVersion=10.0.22000
 SetupIconFile=assets\Opsis.ico
 WizardImageFile=wizard-product-dark.png
 WizardSmallImageFile=installer\wizard\small-100.png,installer\wizard\small-125.png,installer\wizard\small-150.png,installer\wizard\small-200.png
