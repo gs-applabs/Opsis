@@ -474,7 +474,7 @@ public sealed partial class MainWindow
                         var info = OpsisRainmeterSkinImporter.PreviewFile(chooser.FileName);
                         var layout = OpsisRainmeterSkinImporter.ToLayout(info);
                         using var review = new Form { Text = StudioText("Review Rainmeter conversion", "Έλεγχος μετατροπής Rainmeter"),
-                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(640, 410) };
+                            StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(720, 600), MinimumSize = new Size(520, 450) };
                         var outputName = new TextBox { Dock = DockStyle.Top, Text = info.Name, MaxLength = 60,
                             AccessibleName = StudioText("Widget name", "Όνομα widget") };
                         var report = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
@@ -483,17 +483,24 @@ public sealed partial class MainWindow
                             Environment.NewLine + Environment.NewLine + $"{info.Width} × {info.Height}" + Environment.NewLine +
                             (info.Rows != null ? string.Join(Environment.NewLine, info.Rows.Select(r => r.Shapes != null ? r.Shapes.Length + " shapes" : r.WebpBase64 != null ? "Local image → WebP" : r.Binding + " · " + r.Text + " · " + r.AccentHex)) :
                                 info.Shapes != null ? info.Shapes.Length + " shapes" : info.WebpBase64 != null ? "Local image → WebP" : info.Binding + " · " + info.Text);
+                        using var previewImage = OpsisCustomWidgetWindow.RenderPreview(layout);
+                        var inlinePreview = new PictureBox { Dock = DockStyle.Bottom, Height = 175, SizeMode = PictureBoxSizeMode.Zoom,
+                            Image = previewImage, BackColor = UiTheme.Surface, AccessibleName = StudioText("Converted widget — sample data", "Μετατρεπόμενο widget — ενδεικτικά δεδομένα") };
+                        var sampleLabel = new Label { Dock = DockStyle.Bottom, Height = 24,
+                            Text = StudioText("Converted preview (sample data, not active)", "Προεπισκόπηση μετατροπής (ενδεικτικά δεδομένα, όχι ενεργό widget)") };
                         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, WrapContents = true };
                         var preview = new Button { Text = StudioText("Preview native widget", "Προεπισκόπηση widget"), AutoSize = true };
                         preview.Click += (_, _) =>
                         {
-                            try { using var widget = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(layout)); widget.ShowDialog(review); }
-                            catch (Exception ex) { MessageBox.Show(review, ex.Message, "Opsis"); }
+                            using var enlarged = new Form { Text = sampleLabel.Text, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(820, 520) };
+                            enlarged.Controls.Add(new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Image = previewImage });
+                            enlarged.ShowDialog(review);
                         };
                         var import = new Button { Text = StudioText("Import", "Εισαγωγή"), DialogResult = DialogResult.OK, AutoSize = true };
                         var cancel = new Button { Text = StudioText("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel, AutoSize = true };
                         buttons.Controls.AddRange([preview, import, cancel]);
-                        review.Controls.Add(report); review.Controls.Add(outputName); review.Controls.Add(buttons); review.CancelButton = cancel;
+                        review.Controls.Add(report); review.Controls.Add(outputName); review.Controls.Add(inlinePreview);
+                        review.Controls.Add(sampleLabel); review.Controls.Add(buttons); review.CancelButton = cancel;
                         if (review.ShowDialog(this) != DialogResult.OK) return;
                         var name = OpsisRainmeterSkinImporter.ImportPreview(info, outputName.Text.Trim());
                         RefreshWidgets();
@@ -510,34 +517,44 @@ public sealed partial class MainWindow
                 {
                     using var chooser=new OpenFileDialog { Filter="Rainmeter skin (*.ini)|*.ini",CheckFileExists=true,Multiselect=true };
                     if(chooser.ShowDialog(this)!=DialogResult.OK)return;
-                    using var review=new Form { Text=StudioText("Rainmeter batch review","Έλεγχος μαζικής μετατροπής"),StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,480),BackColor=UiTheme.PageBackground,ForeColor=UiTheme.TextPrimary };
+                    using var review=new Form { Text=StudioText("Rainmeter batch review","Έλεγχος μαζικής μετατροπής"),StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(820,640),MinimumSize=new Size(550,480),BackColor=UiTheme.PageBackground,ForeColor=UiTheme.TextPrimary };
                     using var cancellation=new System.Threading.CancellationTokenSource();
                     var token=cancellation.Token;var files=chooser.FileNames;
                     review.FormClosing+=(_,_)=>cancellation.Cancel();
                     var items=new CheckedListBox { Dock=DockStyle.Fill,CheckOnClick=true,HorizontalScrollbar=true };
-                    var details=new TextBox { Dock=DockStyle.Bottom,Height=100,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical };
+                    var details=new TextBox { Dock=DockStyle.Bottom,Height=85,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical };
+                    var inline=new PictureBox { Dock=DockStyle.Bottom,Height=165,SizeMode=PictureBoxSizeMode.Zoom,BackColor=UiTheme.Surface,
+                        AccessibleName=StudioText("Selected conversion preview","Προεπισκόπηση επιλεγμένης μετατροπής") };
+                    var sample=new Label { Dock=DockStyle.Bottom,Height=24,
+                        Text=StudioText("Selected skin — sample data, no active widget","Επιλεγμένο skin — ενδεικτικά δεδομένα, όχι ενεργό widget") };
+                    void ClearImage(){var old=inline.Image;inline.Image=null;old?.Dispose();}
+                    review.Disposed+=(_,_)=>{inline.Image?.Dispose();};
                     var buttons=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=48,AutoScroll=true };
                     var preview=new Button { Text=StudioText("Preview widget","Προεπισκόπηση widget"),AutoSize=true,Enabled=false };
                     var apply=new Button { Text=StudioText("Import checked","Εισαγωγή επιλογής"),AutoSize=true,Enabled=false };
                     var close=new Button { Text=StudioText("Close","Κλείσιμο"),AutoSize=true };
-                    buttons.Controls.AddRange([preview,apply,close]);review.Controls.Add(items);review.Controls.Add(details);review.Controls.Add(buttons);
+                    buttons.Controls.AddRange([preview,apply,close]);review.Controls.Add(items);review.Controls.Add(details);review.Controls.Add(inline);review.Controls.Add(sample);review.Controls.Add(buttons);
                     IReadOnlyList<OpsisRainmeterSkinImporter.BatchPreview> rows=Array.Empty<OpsisRainmeterSkinImporter.BatchPreview>();
                     var completed=new HashSet<int>();
                     details.Text=StudioText("Analyzing selected INI files…","Ανάλυση επιλεγμένων INI…");
                     close.Click+=(_,_)=>review.Close();
                     items.SelectedIndexChanged+=(_,_) =>
                     {
+                        ClearImage();preview.Enabled=false;
                         if(items.SelectedIndex<0||items.SelectedIndex>=rows.Count)return;
                         var row=rows[items.SelectedIndex];
                         details.Text=row.Error??$"{row.Conversion!.Name} · {row.Conversion.Width} × {row.Conversion.Height} · {row.Conversion.Binding}";
-                        preview.Enabled=row.Conversion!=null;
+                        if(row.Conversion==null)return;
+                        try {inline.Image=OpsisCustomWidgetWindow.RenderPreview(OpsisRainmeterSkinImporter.ToLayout(row.Conversion));preview.Enabled=true;}
+                        catch(Exception ex){details.Text+=Environment.NewLine+ex.Message;}
                     };
                     items.ItemCheck+=(_,e)=>{if(e.NewValue==CheckState.Checked&&(e.Index>=rows.Count||rows[e.Index].Conversion==null||completed.Contains(e.Index)))e.NewValue=CheckState.Unchecked;};
                     preview.Click+=(_,_) =>
                     {
-                        if(items.SelectedIndex<0||rows[items.SelectedIndex].Conversion is not {} conversion)return;
-                        try{using var widget=new OpsisCustomWidgetWindow(OpsisRainmeterSkinImporter.ToLayout(conversion));widget.ShowDialog(review);}
-                        catch(Exception ex){MessageBox.Show(review,ex.Message,"Opsis");}
+                        if(inline.Image==null)return;
+                        using var enlarged=new Form {Text=sample.Text,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(820,520)};
+                        enlarged.Controls.Add(new PictureBox {Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=inline.Image});
+                        enlarged.ShowDialog(review);
                     };
                     apply.Click+=(_,_) =>
                     {
@@ -567,6 +584,7 @@ public sealed partial class MainWindow
                             foreach(var row in rows)items.Items.Add((row.Conversion!=null?"✓ ":"× ")+row.FileName,row.Conversion!=null);
                             apply.Enabled=rows.Any(row=>row.Conversion!=null);
                             details.Text=StudioText("Select supported skins. Existing widget names are not overwritten. Imports are independent.","Επίλεξε συμβατά skins. Τα υπάρχοντα ονόματα δεν αντικαθίστανται. Οι εισαγωγές είναι ανεξάρτητες.");
+                            if(items.Items.Count>0)items.SelectedIndex=0;
                         }
                         catch(OperationCanceledException){}
                         catch(Exception ex){if(!review.IsDisposed&&!review.Disposing)details.Text=ex.Message;}

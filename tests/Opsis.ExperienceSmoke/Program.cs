@@ -2756,6 +2756,12 @@ try
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Square"),
         "P2 sharp and rounded square Start variants are available");
     StartStudioPreferences.SetStartButton("Opsis Glass");
+    using (var widgetImage = MotionDesk.UI.OpsisCustomWidgetWindow.RenderPreview(
+        new OpsisWidgetDesigner.Layout { Name = "Preview only", Binding = "Text", Text = "Rainmeter sample" }))
+    {
+        Check(widgetImage.Width == 330 && widgetImage.Height == 135, "Inert native widget preview preserves design dimensions");
+    }
+    Check(!OpsisWidgetDesigner.List().Contains("Preview only"), "Preview never saves a widget");
     var catalogRoot = Path.Combine(folder, "gallery-test");
     void CreateCatalogFixture(string relative, string id)
     {

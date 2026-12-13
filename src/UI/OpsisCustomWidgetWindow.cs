@@ -18,6 +18,7 @@ public sealed class OpsisCustomWidgetWindow : Form
     private static System.Windows.Forms.Timer? _refresh;
     private static int _refreshCursor;
     private readonly bool _dynamic;
+    private readonly bool _previewOnly;
     private bool _hiddenForSession;
     private string? _savedDesignName;
     private static bool _startupRestored;
@@ -218,9 +219,12 @@ public sealed class OpsisCustomWidgetWindow : Form
         }
     }
 
-    public OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout)
+    public OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout) : this(layout, false) { }
+
+    private OpsisCustomWidgetWindow(OpsisWidgetDesigner.Layout layout, bool previewOnly)
     {
-        if (!Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");
+        _previewOnly = previewOnly;
+        if (!previewOnly && !Permitted) throw new InvalidOperationException("Widgets are suspended or compatibility review is required.");
         layout = OpsisWidgetDesigner.Copy(layout);
         _layout = layout;
         _dynamic = layout.Rows is { Length: > 0 } rowsData ? rowsData.Any(r => r.Binding != "Text") : layout.Binding != "Text";
@@ -228,9 +232,10 @@ public sealed class OpsisCustomWidgetWindow : Form
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(layout.Width, layout.Height);
         MinimumSize = new Size(190, 80);
-        TopMost = layout.AlwaysOnTop;
-        Opacity = layout.OpacityPercent / 100.0;
-        FormBorderStyle = FormBorderStyle.SizableToolWindow;
+        TopMost = !previewOnly && layout.AlwaysOnTop;
+        Opacity = previewOnly ? 1 : layout.OpacityPercent / 100.0;
+        FormBorderStyle = previewOnly ? FormBorderStyle.None : FormBorderStyle.SizableToolWindow;
+        if (previewOnly) ClientSize = new Size(layout.Width, layout.Height);
         BackColor = UiTheme.Surface;
         var accent = ColorTranslator.FromHtml(layout.AccentHex);
         _content = new MeterLabel
@@ -279,6 +284,12 @@ public sealed class OpsisCustomWidgetWindow : Form
             }
             Controls.Add(table); table.BringToFront();
         }
+        if (previewOnly)
+        {
+            RefreshTheme();
+            UpdateText();
+            return; // No open-window registration, theme subscription or sampling timer.
+        }
         Shown += (_, _) =>
         {
             if (!_registered) { OpenWindows.Add(this); _registered = true; ThemeManager.Changed += RefreshTheme; }
@@ -300,7 +311,7 @@ public sealed class OpsisCustomWidgetWindow : Form
             if (label.Parent != null) label.Parent.BackColor = surface;
             label.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : TextContrast.Readable(ColorTranslator.FromHtml(row.AccentHex), surface);
         }
-        Opacity = SystemInformation.HighContrast ? 1 : _layout.OpacityPercent / 100.0;
+        Opacity = _previewOnly || SystemInformation.HighContrast ? 1 : _layout.OpacityPercent / 100.0;
     }
 
     protected override void Dispose(bool disposing)
@@ -315,8 +326,40 @@ public sealed class OpsisCustomWidgetWindow : Form
         base.Dispose(disposing);
     }
 
+    // Use the exact native controls and renderer, with deterministic sample data.
+    // The returned image belongs to the caller. No widget is launched or registered.
+    public static Bitmap RenderPreview(OpsisWidgetDesigner.Layout layout)
+    {
+        using var widget = new OpsisCustomWidgetWindow(layout, true);
+        widget.PerformLayout();
+        var bitmap = new Bitmap(widget.ClientSize.Width, widget.ClientSize.Height);
+        try { widget.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); return bitmap; }
+        catch { bitmap.Dispose(); throw; }
+    }
+
     private void UpdateText()
     {
+        if (_previewOnly)
+        {
+            void Sample(Label label, string binding, string text, string? format)
+            {
+                label.Text = binding switch
+                {
+                    "Clock" or "Date" => OpsisWidgetDesigner.FormatTemporal(binding, format, new DateTime(2026, 6, 15, 14, 30, 0)),
+                    "CPU" => "CPU 42.0%", "RAM" => "RAM 58.0%", "Battery" => "Battery 76%", _ => text
+                };
+                if (label is MeterLabel { Orientation: not null } meter)
+                {
+                    double percent = binding == "CPU" ? 42 : 58;
+                    if (meter.HistogramStart != null)
+                        for (int i = 0; i < 80; i++) meter.Sample(Math.Clamp(percent + Math.Sin(i * .31) * 18, 0, 100));
+                    else meter.Sample(percent);
+                }
+            }
+            if (_rows.Count > 0) foreach (var entry in _rows) Sample(entry.Label, entry.Row.Binding, entry.Row.Text, entry.Row.DisplayFormat);
+            else Sample(_content, _layout.Binding, _layout.Text, _layout.DisplayFormat);
+            return;
+        }
         try
         {
             var needsSystem = _rows.Count > 0 ? _rows.Any(x => x.Row.Binding is "CPU" or "RAM") : _layout.Binding is "CPU" or "RAM";

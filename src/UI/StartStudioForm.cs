@@ -244,30 +244,55 @@ public sealed class StartStudioForm : Form
     private void ShowStartDesignGallery()
     {
         using var dialog = new AppDialog { Text = "Start button designs / Σχέδια Έναρξης",
-            StartPosition = FormStartPosition.CenterParent, ClientSize = new System.Drawing.Size(590, 450),
-            MinimumSize = new System.Drawing.Size(420, 300) };
+            StartPosition = FormStartPosition.CenterParent, ClientSize = new System.Drawing.Size(660, 580),
+            MinimumSize = new System.Drawing.Size(460, 420), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
         var grid = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12), WrapContents = true };
-        var note = new Label { Dock = DockStyle.Bottom, Height = 48,
-            Text = "Opsis Replacement Taskbar only / Μόνο για τη γραμμή εργασιών Opsis",
-            TextAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 135, BackColor = UiTheme.Surface };
+        var label = new Label { Dock = DockStyle.Top, Height = 27, TextAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var canvas = new Panel { Dock = DockStyle.Fill, AccessibleName = "Start button preview / Προεπισκόπηση κουμπιού Έναρξης" };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft };
+        var confirm = new Button { AutoSize = true, Text = "Apply / Εφαρμογή", DialogResult = DialogResult.OK };
+        var cancel = new Button { AutoSize = true, Text = "Cancel / Ακύρωση", DialogResult = DialogResult.Cancel };
+        actions.Controls.AddRange([cancel, confirm]);
+        string selected = _startStyle.SelectedItem as string ?? "Opsis Glass";
+        void SelectDesign(string style)
+        {
+            selected = style;
+            label.Text = style + " — Opsis taskbar only / Μόνο γραμμή Opsis";
+            foreach (Button b in grid.Controls.OfType<Button>()) b.FlatAppearance.BorderSize = Equals(b.Tag, style) ? 3 : 1;
+            canvas.Invalidate();
+        }
+        canvas.Paint += (_, e) =>
+        {
+            int half = canvas.ClientSize.Width / 2;
+            if (half < 60 || canvas.ClientSize.Height < 20) return;
+            int side = Math.Min(56, canvas.ClientSize.Height - 8);
+            using var dark = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(25, 30, 43));
+            using var light = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(238, 241, 247));
+            e.Graphics.FillRectangle(dark, 0, 0, half, canvas.ClientSize.Height);
+            e.Graphics.FillRectangle(light, half, 0, canvas.ClientSize.Width - half, canvas.ClientSize.Height);
+            OpsisStartButtonArt.Draw(e.Graphics, new System.Drawing.Rectangle((half-side)/2,4,side,side), selected, _startIcon);
+            OpsisStartButtonArt.Draw(e.Graphics, new System.Drawing.Rectangle(half+(half-side)/2,4,side,side), selected, _startIcon);
+        };
         foreach (var style in OpsisStartButtonArt.Styles)
         {
             var tile = new Button { Size = new System.Drawing.Size(126, 104), FlatStyle = FlatStyle.Flat,
-                Margin = new Padding(5), AccessibleName = style, Text = "" };
+                Margin = new Padding(5), AccessibleName = style, Text = "", Tag = style,
+                BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
             tile.Paint += (_, e) =>
             {
-                var bounds = new System.Drawing.Rectangle(33, 5, 60, 60);
-                OpsisStartButtonArt.Draw(e.Graphics, bounds, style, _startIcon);
+                OpsisStartButtonArt.Draw(e.Graphics, new System.Drawing.Rectangle(33, 5, 60, 60), style, _startIcon);
                 TextRenderer.DrawText(e.Graphics, style, tile.Font,
                     new System.Drawing.Rectangle(2, 69, tile.ClientSize.Width - 4, 30), tile.ForeColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
-            if (string.Equals(_startStyle.SelectedItem as string, style, StringComparison.Ordinal)) tile.FlatAppearance.BorderSize = 3;
-            tile.Click += (_, _) => { _startStyle.SelectedItem = style; dialog.DialogResult = DialogResult.OK; };
+            tile.Click += (_, _) => SelectDesign(style);
             grid.Controls.Add(tile);
         }
-        dialog.Controls.Add(grid); dialog.Controls.Add(note);
-        dialog.ShowDialog(this);
+        bottom.Controls.Add(canvas); bottom.Controls.Add(label); bottom.Controls.Add(actions);
+        dialog.Controls.Add(grid); dialog.Controls.Add(bottom); dialog.CancelButton = cancel;
+        SelectDesign(selected);
+        if (dialog.ShowDialog(this) == DialogResult.OK) _startStyle.SelectedItem = selected;
     }
 
     private void ChangeStartButton()
