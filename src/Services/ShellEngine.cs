@@ -153,6 +153,8 @@ public static class ShellEngine
             key.SetValue("Mode", mode, RegistryValueKind.DWord);
             key.SetValue("Color", unchecked((int)argb), RegistryValueKind.DWord);
             key.SetValue("Owner", Environment.ProcessId, RegistryValueKind.DWord);
+            // Clock and icons must stay readable on the chosen background, whatever the Windows theme is.
+            key.SetValue("Text", look switch { Look.Windows => 0, Look.LightBlur => 2, _ => 1 }, RegistryValueKind.DWord);
         }
         if (EventWaitHandle.TryOpenExisting(ChangedEvent, out var changed))
             using (changed) changed.Set();
@@ -196,35 +198,47 @@ public static class ShellEngine
         finally { UnhookWindowsHookEx(hook); }
     }
 
-    // Explorer dying right after the load is treated as our fault: the engine goes off and stays off.
+    // Explorer dying right after the load is treated as our fault: simpler paint first, then off.
+    // Three exits in ten minutes are not a coincidence either, however late each one came.
     private static void Watch(int explorer)
     {
         _watch?.Dispose();
         var loaded = Stopwatch.StartNew();
+        int waited = 0, attempts = 0;
         _watch = new System.Threading.Timer(_ =>
         {
             lock (Gate)
             {
-                if (TaskbarProcess() == explorer)
+                int current = TaskbarProcess();
+                if (explorer != 0)
                 {
-                    if (loaded.Elapsed >= CrashWindow && AppSettings.Peek().TaskbarEngineLoading)
-                    { var survived = AppSettings.Load(); survived.TaskbarEngineLoading = false; survived.Save(); }
+                    if (current == explorer)
+                    {
+                        if (loaded.Elapsed >= CrashWindow && AppSettings.Peek().TaskbarEngineLoading)
+                        { var survived = AppSettings.Load(); survived.TaskbarEngineLoading = false; survived.Save(); }
+                        return;
+                    }
+                    bool early = loaded.Elapsed < CrashWindow;
+                    explorer = _injectedInto = 0;
+                    var now = DateTime.UtcNow;
+                    Exits.Add(now);
+                    Exits.RemoveAll(t => now - t > TimeSpan.FromMinutes(10));
+                    if (AppSettings.Peek().TaskbarEngineLoading) { var s = AppSettings.Load(); s.TaskbarEngineLoading = false; s.Save(); }
+                    if ((early || Exits.Count >= 3) && !Downgrade("Explorer stopped while the engine was loaded"))
+                    {
+                        Exits.Clear();
+                        Publish(Look.Windows);
+                        _watch?.Dispose(); _watch = null;
+                    }
                     return;
                 }
-                bool early = loaded.Elapsed < CrashWindow;
-                _injectedInto = 0;
-                _watch?.Dispose(); _watch = null;
-                // Three Explorer exits in ten minutes are not a coincidence, however late each one came.
-                var now = DateTime.UtcNow;
-                Exits.Add(now);
-                Exits.RemoveAll(t => now - t > TimeSpan.FromMinutes(10));
-                if ((early || Exits.Count >= 3) && !Downgrade("Explorer stopped while the engine was loaded"))
+                if (current == 0 || ++waited < 2) return;   // give the new taskbar time to build itself
+                try { Apply(Current); }                     // loads into the new Explorer and replaces this timer
+                catch (Exception ex)
                 {
-                    Exits.Clear();
-                    Publish(Look.Windows);
+                    RotatingLogger.Write("Shell engine: not put back after the Explorer restart: " + ex.Message);
+                    if (++attempts >= 3) { _watch?.Dispose(); _watch = null; }
                 }
-                else if (TaskbarProcess() != 0) Resume();   // load again into the new Explorer
-                else Watch(0);                              // wait for the new taskbar
             }
         }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }

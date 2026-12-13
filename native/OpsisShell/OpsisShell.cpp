@@ -31,7 +31,7 @@ static constexpr wchar_t SettingsKey[] = L"Software\\Opsis\\ShellEngine";
 static constexpr wchar_t ChangedEvent[] = L"Local\\Opsis.ShellEngine.Changed";
 
 enum class Mode : DWORD { Windows = 0, Clear = 1, Colour = 2, Acrylic = 3 };
-struct Config { Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; };
+struct Config { Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; DWORD text = 0; };   // text: 0 Windows, 1 light text, 2 dark text
 
 static DWORD ReadValue(const wchar_t* name)
 {
@@ -47,6 +47,7 @@ static Config ReadConfig()
     c.mode = mode <= 3 ? static_cast<Mode>(mode) : Mode::Windows;
     c.argb = ReadValue(L"Color");
     c.owner = ReadValue(L"Owner");
+    c.text = ReadValue(L"Text");
     return c;
 }
 
@@ -62,6 +63,10 @@ struct Target
 static std::recursive_mutex g_lock;            // setting Fill calls back into us on the same thread
 static thread_local bool t_painting = false;
 static std::map<InstanceHandle, Target> g_targets;
+
+// Taskbar and tray roots: their theme decides the colour of the clock, icons and labels.
+struct ThemeTarget { winrt::weak_ref<wux::FrameworkElement> element; wux::ElementTheme original{ wux::ElementTheme::Default }; bool changed = false; };
+static std::map<InstanceHandle, ThemeTarget> g_themes;
 static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
 static Config g_config;
 static FILE* g_trace = nullptr;   // HKCU ...\ShellEngine Trace=1: the element tree goes to %LOCALAPPDATA%\Opsis
@@ -128,6 +133,23 @@ static void Paint(wux::Shapes::Rectangle const& rectangle, Target& target, Confi
     catch (...) {}
 }
 
+// Runs on the element's own UI thread.
+static void Theme(wux::FrameworkElement const& element, ThemeTarget& target, Config const& config) noexcept
+{
+    try
+    {
+        DWORD text = config.mode == Mode::Windows ? 0 : config.text;
+        if (text == 0)
+        {
+            if (target.changed) { element.RequestedTheme(target.original); target.changed = false; }
+            return;
+        }
+        if (!target.changed) { target.original = element.RequestedTheme(); target.changed = true; }
+        element.RequestedTheme(text == 1 ? wux::ElementTheme::Dark : wux::ElementTheme::Light);
+    }
+    catch (...) {}
+}
+
 // From any thread: queue the repaint of every tracked element on its UI thread.
 static void Repaint() noexcept
 {
@@ -141,6 +163,26 @@ static void Repaint() noexcept
                 if (auto element = it->second.element.get()) { alive.emplace_back(it->first, element); ++it; }
                 else it = g_targets.erase(it);
             }
+        }
+        std::vector<std::pair<InstanceHandle, wux::FrameworkElement>> roots;
+        {
+            std::lock_guard guard(g_lock);
+            for (auto it = g_themes.begin(); it != g_themes.end();)
+            {
+                if (auto element = it->second.element.get()) { roots.emplace_back(it->first, element); ++it; }
+                else it = g_themes.erase(it);
+            }
+        }
+        for (auto& [handle, element] : roots)
+        {
+            auto key = handle;
+            auto root = element;
+            root.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [key, root]() noexcept
+            {
+                std::lock_guard guard(g_lock);
+                auto found = g_themes.find(key);
+                if (found != g_themes.end()) Theme(root, found->second, g_config);
+            });
         }
         for (auto& [handle, element] : alive)
         {
@@ -217,6 +259,18 @@ public:
             std::wstring name = element.Name ? element.Name : L"";
             g_tree[element.Handle] = { type, relation.Parent };
             if (g_trace) { fwprintf(g_trace, L"%lu\t%llu\t%llu\t%ls\t%ls\n", GetCurrentThreadId(), element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
+            if (type == L"Taskbar.TaskbarFrame" || type == L"SystemTray.SystemTrayFrame")
+            {
+                winrt::Windows::Foundation::IInspectable frame;
+                if (FAILED(m_diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(frame))))) return S_OK;
+                if (auto root = frame.try_as<wux::FrameworkElement>())
+                {
+                    ThemeTarget& target = g_themes[element.Handle];
+                    target.element = winrt::make_weak(root);
+                    Theme(root, target, g_config);
+                }
+                return S_OK;
+            }
             bool fill = name == L"BackgroundFill", stroke = name == L"BackgroundStroke";
             if ((!fill && !stroke) || type != L"Windows.UI.Xaml.Shapes.Rectangle" || !InsideTaskbarBackground(relation.Parent)) return S_OK;
 
