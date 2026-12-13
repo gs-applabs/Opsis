@@ -364,8 +364,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK OpsisShellHook(int code, WPARA
     static LONG started = 0;
     if (InterlockedCompareExchange(&started, 1, 0) == 0)
     {
-        HANDLE thread = CreateThread(nullptr, 0, Connect, nullptr, 0, nullptr);
-        if (thread) CloseHandle(thread);
+        Connect(nullptr);   // on the taskbar's own UI thread: from any other thread only part of the tree is seen
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
