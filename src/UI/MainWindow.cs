@@ -1562,7 +1562,7 @@ namespace MotionDesk.UI
             FitStandaloneActionCaption(endUnlock);
             AddIconButtonGrid(panel,
                 ("Save", LocalizationManager.T("Widgets.SaveLayout"), (_, _) => { WorkspaceProfileService.Save("Last Session"); _statusLabel.Text = LocalizationManager.T("Widgets.LayoutSavedStatus"); }),
-                ("Restore", LocalizationManager.T("Widgets.RestoreLayout"), (_, _) => { if (ConfirmProfileChanges("Last Session") && WorkspaceProfileService.Load("Last Session")) _statusLabel.Text = LocalizationManager.T("Widgets.WorkspaceRestoredStatus"); }),
+                ("Restore", LocalizationManager.T("Widgets.RestoreLayout"), (_, _) => { if (ConfirmProfileChanges("Last Session")) { if (WorkspaceProfileService.Load("Last Session")) _statusLabel.Text = LocalizationManager.T("Widgets.WorkspaceRestoredStatus"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
                 ("Close", LocalizationManager.T("Widgets.CloseAllWidgets"), (_, _) => { WidgetHostEngine.Instance.CloseAll(); }));
 
             AddSection(panel, LocalizationManager.T("Widgets.SectionActiveWidgets"));
@@ -5037,7 +5037,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                     WorkspaceProfileService.SaveReviewed(requested, exists); Refresh(requested);
                 })),
-                ("Restore", LocalizationManager.T("Profiles.LoadSelected"), (_, _) => { if (list.SelectedItem is string p && ConfirmProfileChanges(p) && WorkspaceProfileService.Load(p)) { NavigateTo("Dashboard"); } }),
+                ("Restore", LocalizationManager.T("Profiles.LoadSelected"), (_, _) => { if (list.SelectedItem is string p && ConfirmProfileChanges(p)) { if (WorkspaceProfileService.Load(p)) NavigateTo("Dashboard"); else ReportStatus(StudioText("Workspace restore failed.", "Αποτυχία επαναφοράς χώρου εργασίας."), StatusKind.Error); } }),
                 ("Preview", StudioText("Preview for 30 seconds", "Προεπισκόπηση 30 δευτερολέπτων"), (_, _) =>
                 {
                     if (list.SelectedItem is string p) PreviewProfileWithRollback(p);

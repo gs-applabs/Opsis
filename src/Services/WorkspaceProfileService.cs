@@ -71,10 +71,22 @@ public static class WorkspaceProfileService
         if (MayRestoreSession(false, saved.RestoreLastSession, (File.Exists(Path.Combine(Root, "Last Session.json")) ||
             File.Exists(Path.Combine(Root, "Last Session.json.bak")))))
         {
-            try { Load("Last Session"); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            _preserveLastSession = PreserveAfterStartupAttempt(() => Load("Last Session"));
         }
         else if (saved.ShowSystemMonitor && !WidgetHostEngine.Instance.HasRequestedWidget("sysmon"))
             WidgetHostEngine.Instance.RequestWidget("sysmon", 100, 100, 300, 200);
+    }
+
+    // A failed startup restore must not replace the only recovery copy on exit.
+    internal static bool PreserveAfterStartupAttempt(Func<bool> restore)
+    {
+        try
+        {
+            if (restore()) return false;
+            RotatingLogger.Write("Last Session restore failed; preserving existing profile on exit.");
+        }
+        catch (Exception ex) { RotatingLogger.WriteException("Last Session restore failed; preserving existing profile", ex); }
+        return true;
     }
 
     internal static void SaveLastSessionOnce()
@@ -425,7 +437,18 @@ public static class WorkspaceProfileService
     public static void Delete(string name)
     {
         var path = Path.Combine(Root, Sanitize(name) + ".json");
-        try { if (File.Exists(path)) File.Delete(path); } catch { }
+        // Legacy/internal cleanup must not leave a backup-only profile that can reappear.
+        try
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(path + ".bak");
+            File.Delete(path + ".bak");
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            RotatingLogger.WriteException("Workspace profile cleanup failed", ex);
+        }
     }
 
     private static string Sanitize(string value)

@@ -67,7 +67,20 @@ internal static class AutoTileService
     // #44: one-shot temporary span; automatic tile enforcement is suspended while
     // a span is active, then the user can restore the original rectangle explicitly.
     private static readonly Dictionary<IntPtr, TilePreview> SpanUndo = new();
-    private static bool RestoreAutoTileAfterSpans;
+    // Spans suspend automatic moves in memory, never the persisted user preference.
+    internal static bool ShouldApplyAutomatic(bool admitted, int activeSpans) => admitted && activeSpans == 0;
+
+    private static void PruneExpiredSpans()
+    {
+        foreach (var (handle, tile) in SpanUndo.ToArray())
+        {
+            if (!SameOwner(tile) || !IsWindow(handle))
+                SpanUndo.Remove(handle);
+            else if (!IsIconic(handle) && GetWindowRect(handle, out var current) &&
+                Rectangle.FromLTRB(current.Left, current.Top, current.Right, current.Bottom) != tile.After)
+                SpanUndo.Remove(handle);
+        }
+    }
 
     internal static bool TrySpanWindow(IntPtr window, Screen monitor, ZoneLayoutData layout, int a, int b)
     {
@@ -82,16 +95,12 @@ internal static class AutoTileService
         var bounds = merged.ToAbsolute(DesktopToolbar.WorkAreaForTiling(monitor));
         if (bounds.Width < 120 || bounds.Height < 90) return false;
         // Keep the FIRST position for Undo, even if the user changes the joined zones.
-        bool firstSpan = SpanUndo.Count == 0;
-        var s = AppSettings.Load();
-        if (firstSpan) RestoreAutoTileAfterSpans = s.AutoTileEnabled;
-        if (s.AutoTileEnabled) { s.AutoTileEnabled = false; s.Save(); RefreshSettings(); }
         bool moved = SetWindowPos(window, IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,
             0x0010 | 0x0004 | 0x0200 | 0x4000);
         if (moved)
             SpanUndo[window] = new TilePreview(string.Empty, window, saved?.Before ?? original, bounds, monitor.DeviceName)
             { ProcessId = pid, ThreadId = thread };
-        else if (firstSpan) ResumeAutomaticTilingAfterSpans();
+        if (moved) Previous.Clear();
         return moved;
     }
 
@@ -104,18 +113,8 @@ internal static class AutoTileService
             Rectangle.FromLTRB(current.Left,current.Top,current.Right,current.Bottom) == tile.After &&
             Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(before)) &&
             SetWindowPos(hwnd,IntPtr.Zero,before.X,before.Y,before.Width,before.Height,0x0010 | 0x0004 | 0x0200 | 0x4000);
-        if (SpanUndo.Count == 0) ResumeAutomaticTilingAfterSpans();
+        Previous.Clear();
         return restored;
-    }
-
-    private static void ResumeAutomaticTilingAfterSpans()
-    {
-        if (!RestoreAutoTileAfterSpans) return;
-        RestoreAutoTileAfterSpans = false;
-        var settings = AppSettings.Load();
-        settings.AutoTileEnabled = true;
-        settings.Save();
-        RefreshSettings();
     }
 
     internal static IReadOnlyList<TilePreview> Preview()
@@ -244,6 +243,8 @@ internal static class AutoTileService
             ApplyApprovedPreview(Preview());
             return;
         }
+        PruneExpiredSpans();
+        if (!ShouldApplyAutomatic(AutomaticAllowed, SpanUndo.Count)) return;
         var settings = AppSettings.Peek();
         var exclusions = new HashSet<string>(settings.ZoneExcludedApps, StringComparer.OrdinalIgnoreCase);
         var monitors = Screen.AllScreens;

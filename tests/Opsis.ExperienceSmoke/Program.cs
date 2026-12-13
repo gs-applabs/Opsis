@@ -1523,6 +1523,15 @@ try
         !WorkspaceProfileService.MayRestoreSession(false, true, false) &&
         WorkspaceProfileService.MayRestoreSession(false, true, true),
         "R67 startup session restoration respects user preference, existence and safe mode");
+    Check(!WorkspaceProfileService.PreserveAfterStartupAttempt(() => true) &&
+        WorkspaceProfileService.PreserveAfterStartupAttempt(() => false) &&
+        WorkspaceProfileService.PreserveAfterStartupAttempt(() => throw new IOException("fixture restore failure")) &&
+        !WorkspaceProfileService.MaySaveLastSession(false, false, true),
+        "Failed startup restore preserves Last Session, including exceptions");
+    Check(AutoTileService.ShouldApplyAutomatic(true, 0) &&
+        !AutoTileService.ShouldApplyAutomatic(true, 1) &&
+        !AutoTileService.ShouldApplyAutomatic(false, 0),
+        "AutoTile temporary spans suspend automatic moves without changing admission preference");
     var profileFixture = Path.Combine(folder, "profile-validation.json");
     File.WriteAllText(profileFixture, "{}");
     File.WriteAllText(profileFixture + ".bak", JsonSerializer.Serialize(new WorkspaceProfile { Name = "Previous" }));
