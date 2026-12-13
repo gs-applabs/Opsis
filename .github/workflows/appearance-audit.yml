@@ -1,0 +1,46 @@
+name: Appearance options audit (real Windows shell)
+on:
+  push:
+    branches: [test/appearance-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: Audit / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Publish Opsis and the audit tool
+        run: |
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained true -o publish --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish tests/Opsis.AppearanceAudit/Opsis.AppearanceAudit.csproj -c Release -r win-x64 --self-contained true -o audit-tool --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run every appearance option against the real shell
+        timeout-minutes: 25
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'audit'
+          $p = Start-Process (Resolve-Path audit-tool/Opsis.AppearanceAudit.exe) -ArgumentList "`"$out`"", "`"$(Resolve-Path publish/Opsis.exe)`"" -PassThru -Wait -NoNewWindow
+          Get-Content (Join-Path $out 'audit.jsonl') | ForEach-Object { $r = $_ | ConvertFrom-Json; '{0} {1} {2}' -f ($(if ($r.ok) {'OK  '} else {'FAIL'})), $r.step, ($r.error -split "`n")[0] }
+          exit $p.ExitCode
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appearance-audit-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/audit/audit.jsonl
+            ${{ runner.temp }}/audit/shots/**
+          retention-days: 7

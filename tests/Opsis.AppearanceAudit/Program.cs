@@ -1,0 +1,450 @@
+// Turns every built-in appearance option on, one by one and together, and records what really changed on screen.
+// Usage: Opsis.AppearanceAudit <outDir> [Opsis.exe]   (Windows Sandbox or GitHub runner only)
+using System.Diagnostics;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Win32;
+using MotionDesk.Services;
+using MotionDesk.UI;
+using MotionDesk.Widgets;
+
+internal static class Program
+{
+    private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string Search = @"Software\Microsoft\Windows\CurrentVersion\Search";
+    private const string SearchHover = @"Software\Microsoft\Windows\CurrentVersion\Feeds\DSB";
+    private const string StartKey = @"Software\Microsoft\Windows\CurrentVersion\Start";
+    private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+    private static readonly (string Path, string Name)[] Watched =
+    {
+        (Advanced, "TaskbarAl"), (Advanced, "TaskbarDa"), (Advanced, "ShowTaskViewButton"), (Search, "SearchboxTaskbarMode"),
+        (Advanced, "TaskbarGlomLevel"), (Advanced, "MMTaskbarGlomLevel"), (Advanced, "TaskbarBadges"), (Advanced, "MMTaskbarEnabled"),
+        (Advanced, "MMTaskbarMode"), (Advanced, "TaskbarFlashing"), (Advanced, "ShowSecondsInSystemClock"), (Advanced, "TaskbarSd"),
+        (Advanced, "TaskbarSn"), (SearchHover, "OpenOnHover"),
+        (Advanced, "Start_Layout"), (StartKey, "ShowAllPinsList"), (Advanced, "Start_IrisRecommendations"), (StartKey, "ShowRecentList"),
+        (Advanced, "Start_TrackDocs"),
+        (Advanced, "HideFileExt"), (Advanced, "Hidden"), (Advanced, "UseCompactMode"), (Advanced, "LaunchTo"), (Advanced, "ShowStatusBar"),
+        (Advanced, "ShowSyncProviderNotifications"), (Advanced, "ShowPreviewHandlers"),
+        (Personalize, "EnableTransparency")
+    };
+
+    private static string _out = "";
+    private static int _shot;
+    private static StreamWriter _log = null!;
+    private static Dictionary<string, object?> _original = new();
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Length < 1) return 2;
+        if (Environment.UserName != "WDAGUtilityAccount" && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+        {
+            Console.Error.WriteLine("Refused: this audit changes Windows settings. Run it only in Windows Sandbox or on a CI runner.");
+            return 2;
+        }
+        _out = Path.GetFullPath(args[0]);
+        Directory.CreateDirectory(Path.Combine(_out, "shots"));
+        Environment.SetEnvironmentVariable("OPSIS_APPDATA", Path.Combine(_out, "appdata"));
+        _log = new StreamWriter(Path.Combine(_out, "audit.jsonl"), append: false) { AutoFlush = true };
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        Application.ThreadException += (_, e) => Log("unhandled-ui-exception", false, e.Exception.ToString());
+        try
+        {
+            Environment_();
+            _original = Snapshot();
+            OpenSources();
+            Taskbar();
+            AutoHide();
+            StartMenu();
+            Explorer();
+            Everything();
+            ReplacementBar();
+            Effects();
+            if (args.Length > 1) FullApp(args[1]);
+            var left = Differences(_original, Snapshot());
+            Log("final-registry-equals-original", left.Count == 0, string.Join("; ", left));
+            Health("final");
+            Log("done", true, "");
+            return 0;
+        }
+        catch (Exception ex) { Log("harness-crashed", false, ex.ToString()); return 1; }
+        finally { _log.Dispose(); }
+    }
+
+    private static void Environment_()
+    {
+        var screen = Screen.PrimaryScreen!.Bounds;
+        bool held = WindowsUpdateGuard.EvaluateStartup();
+        Log("environment", true, "", new
+        {
+            os = Environment.OSVersion.Version.ToString(), user = Environment.UserName, screen = screen.ToString(),
+            trayWindow = FindWindow("Shell_TrayWnd", null) != IntPtr.Zero, explorer = Process.GetProcessesByName("explorer").Length,
+            updateGuardHeld = held, review = WindowsUpdateGuard.RequiresReview,
+            findings = OpsisModCompatibility.Scan().Select(x => x.Product).ToArray()
+        });
+        if (Process.GetProcessesByName("explorer").Length == 0) { Process.Start("explorer.exe"); Pump(8000); }
+        Shot("environment");
+    }
+
+    // A few windows so the taskbar has something to group, label and preview.
+    private static readonly List<Form> Sources = new();
+    private static void OpenSources()
+    {
+        for (int i = 1; i <= 3; i++)
+        {
+            var f = new Form { Text = "Opsis audit window " + i, Size = new Size(360, 220), StartPosition = FormStartPosition.Manual, Location = new Point(40 * i, 40 * i) };
+            f.Show(); Sources.Add(f);
+        }
+        Pump(2000);
+    }
+
+    private static void Taskbar()
+    {
+        foreach (var (path, name) in Watched.Take(14))
+        {
+            int current;
+            try { current = TaskbarViewProfiles.ReadOption(name); }
+            catch (Exception ex) { Log("taskbar:" + name, false, "read: " + ex.Message); continue; }
+            foreach (int value in Enumerable.Range(0, 4).Where(v => v != current && TaskbarViewProfiles.IsValid(name, v)))
+                Step($"taskbar:{name}={value}", () => TaskbarViewProfiles.ApplyOption(name, value), () => TaskbarViewProfiles.Restore(),
+                    () => TaskbarViewProfiles.ReadOption(name) == value);
+        }
+        Step("taskbar:preset-minimal", TaskbarViewProfiles.ApplyMinimal, TaskbarViewProfiles.Restore, null);
+        Step("taskbar:preset-standard", TaskbarViewProfiles.ApplyStandard, TaskbarViewProfiles.Restore, null);
+    }
+
+    private static void AutoHide() =>
+        Step("taskbar:auto-hide", () => TaskbarViewProfiles.ApplyAutoHide(1), TaskbarViewProfiles.RestoreAutoHide, () => TaskbarViewProfiles.ReadAutoHide() == 1);
+
+    private static void StartMenu()
+    {
+        var options = new (string Id, int Value)[]
+        {
+            ("Start_Layout", 1), ("Start_Layout", 2), ("ShowAllPinsList", 1), ("Start_IrisRecommendations", 0), ("ShowRecentList", 0), ("Start_TrackDocs", 0)
+        };
+        foreach (var (id, value) in options)
+            Step($"start:{id}={value}", () => NativeStartPreferences.Apply(new() { [id] = value }), NativeStartPreferences.Restore,
+                () => NativeStartPreferences.Read()[id] == value, before: OpenStart, after: CloseStart);
+    }
+
+    private static void Explorer()
+    {
+        string folder = Path.Combine(_out, "explorer-sample");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "visible-document.txt"), "x");
+        File.WriteAllText(Path.Combine(folder, "another-picture.png"), "x");
+        var hidden = Path.Combine(folder, "hidden-file.log");
+        if (!File.Exists(hidden)) { File.WriteAllText(hidden, "x"); File.SetAttributes(hidden, FileAttributes.Hidden); }
+        void Open() { Process.Start("explorer.exe", "\"" + folder + "\""); Pump(3500); }
+        void Close() { CloseExplorerWindows(); Pump(1500); }
+        var options = new (string Id, int Value)[]
+        {
+            ("HideFileExt", 0), ("Hidden", 1), ("UseCompactMode", 1), ("LaunchTo", 1), ("ShowStatusBar", 0),
+            ("ShowSyncProviderNotifications", 0), ("ShowPreviewHandlers", 0)
+        };
+        foreach (var (id, value) in options)
+            Step($"explorer:{id}={value}", () => ExplorerViewProfiles.ApplyOption(id, value), ExplorerViewProfiles.Restore,
+                () => ExplorerViewProfiles.ReadOption(id) == value, before: Open, after: Close);
+        Step("explorer:preset-productivity", ExplorerViewProfiles.ApplyProductivity, ExplorerViewProfiles.Restore, null, before: Open, after: Close);
+    }
+
+    private static void Everything()
+    {
+        Step("all-native-together", () =>
+        {
+            var errors = new List<string>();
+            void Try(Action a) { try { a(); } catch (Exception ex) { errors.Add(ex.Message); } }
+            Try(() => TaskbarViewProfiles.ApplyMinimal());
+            foreach (var (name, v) in new[] { ("TaskbarGlomLevel", 2), ("TaskbarBadges", 0), ("ShowSecondsInSystemClock", 1), ("TaskbarSd", 0) })
+                Try(() => TaskbarViewProfiles.ApplyOption(name, v));
+            Try(() => NativeStartPreferences.Apply(new() { ["Start_Layout"] = 1, ["Start_IrisRecommendations"] = 0, ["ShowRecentList"] = 0 }));
+            Try(() => ExplorerViewProfiles.ApplyProductivity());
+            Try(() => TaskbarViewProfiles.ApplyAutoHide(1));
+            Try(() => WindowsSystemSettings.SetTransparencyEffectsEnabled(!WindowsSystemSettings.GetTransparencyEffectsEnabled()));
+            if (errors.Count > 0) throw new InvalidOperationException(string.Join(" | ", errors));
+        }, () =>
+        {
+            var errors = new List<string>();
+            void Try(Action a) { try { a(); } catch (Exception ex) { errors.Add(ex.Message); } }
+            Try(() => TaskbarViewProfiles.RestoreAutoHide());
+            Try(() => TaskbarViewProfiles.Restore());
+            Try(() => NativeStartPreferences.Restore());
+            Try(() => ExplorerViewProfiles.Restore());
+            Try(() => WindowsSystemSettings.SetTransparencyEffectsEnabled((_original[Personalize + "\\EnableTransparency"] as int?) != 0));
+            if (errors.Count > 0) throw new InvalidOperationException("restore: " + string.Join(" | ", errors));
+        }, null);
+    }
+
+    private static void ReplacementBar()
+    {
+        RuntimeSessionPolicy.SetAllowed(RuntimeSessionPolicy.StartupMask(false));
+        void Set(bool on)
+        {
+            var s = AppSettings.Load(); s.ReplaceWindowsTaskbar = on; s.Save();
+            ReplacementTaskbar.RefreshSettings();
+        }
+        ReplacementTaskbar[] Bars() => Application.OpenForms.OfType<ReplacementTaskbar>().Where(f => f.Visible).ToArray();
+
+        var baseline = Shot("replacement-baseline");
+        try
+        {
+            Set(true); Pump(4000);
+            var bars = Bars();
+            var on = Shot("replacement-on");
+            Log("replacement:on", bars.Length > 0, bars.Length > 0 ? "" : "no replacement taskbar appeared",
+                new { bounds = bars.Select(b => b.Bounds.ToString()).ToArray(), changed = Diff(baseline, on) });
+            foreach (var preset in OpsisTaskbarDesigner.BuiltInPresets)
+                try
+                {
+                    var before = Shot("replacement-before-" + preset);
+                    OpsisTaskbarDesigner.Save(OpsisTaskbarDesigner.CreatePreset(preset)); Pump(3000);
+                    var after = Shot("replacement-preset-" + preset);
+                    Log("replacement:preset=" + preset, Bars().Length > 0, "", new { bounds = Bars().Select(b => b.Bounds.ToString()).ToArray(), changed = Diff(before, after) });
+                }
+                catch (Exception ex) { Log("replacement:preset=" + preset, false, ex.ToString()); }
+            OpsisTaskbarDesigner.Save(OpsisTaskbarDesigner.Default);
+            foreach (var style in OpsisStartButtonArt.Styles)
+                try
+                {
+                    StartStudioPreferences.SetStartButton(style); ReplacementTaskbar.RefreshStartButtonArt(); Pump(1500);
+                    Shot("replacement-startbutton-" + style);
+                    Log("replacement:start-button=" + style, true, "");
+                }
+                catch (Exception ex) { Log("replacement:start-button=" + style, false, ex.Message); }
+
+            var me = Process.GetCurrentProcess();
+            int gdi = GetGuiResources(me.Handle, 0), user = GetGuiResources(me.Handle, 1);
+            for (int i = 0; i < 30; i++)
+            {
+                OpsisTaskbarDesigner.Save(OpsisTaskbarDesigner.CreatePreset(OpsisTaskbarDesigner.BuiltInPresets[i % OpsisTaskbarDesigner.BuiltInPresets.Count]));
+                Set(true); Pump(150); Set(false); Pump(100);
+            }
+            GC.Collect(); GC.WaitForPendingFinalizers(); Pump(1500);
+            int gdi2 = GetGuiResources(me.Handle, 0), user2 = GetGuiResources(me.Handle, 1);
+            Log("replacement:30-toggles-leak", gdi2 - gdi < 150 && user2 - user < 100, "", new { gdi, gdiAfter = gdi2, user, userAfter = user2 });
+        }
+        finally
+        {
+            try { OpsisTaskbarDesigner.Save(OpsisTaskbarDesigner.Default); Set(false); } catch (Exception ex) { Log("replacement:off", false, ex.ToString()); }
+            Pump(3000);
+            var off = Shot("replacement-off");
+            Log("replacement:off-restores-windows", Bars().Length == 0, "", new { leftVsBaseline = Diff(baseline, off) });
+            Health("replacement");
+        }
+    }
+
+    private static void Effects()
+    {
+        var baseline = Shot("effects-baseline");
+        bool transparency = WindowsSystemSettings.GetTransparencyEffectsEnabled();
+        Step("effects:transparency", () => WindowsSystemSettings.SetTransparencyEffectsEnabled(!transparency),
+            () => WindowsSystemSettings.SetTransparencyEffectsEnabled(transparency), () => WindowsSystemSettings.GetTransparencyEffectsEnabled() != transparency);
+        foreach (var id in OpsisFeatureSwitcher.Switchable)
+            Step("feature:" + id, () => OpsisFeatureSwitcher.Set(id, true), () => OpsisFeatureSwitcher.Set(id, false), () => OpsisFeatureSwitcher.IsEnabled(id));
+        Log("effects:after-all", true, "", new { leftVsBaseline = Diff(baseline, Shot("effects-after")) });
+    }
+
+    // The real application with the replacement taskbar and switches on: stays up, logs no crash, and killing it leaves Windows usable.
+    private static void FullApp(string exe)
+    {
+        var data = Path.Combine(_out, "appdata-app");
+        Directory.CreateDirectory(data);
+        var saved = Environment.GetEnvironmentVariable("OPSIS_APPDATA");
+        Environment.SetEnvironmentVariable("OPSIS_APPDATA", data);
+        try
+        {
+            var s = AppSettings.Load();
+            s.ReplaceWindowsTaskbar = true; s.HotCornersEnabled = true; s.CursorFxEnabled = true; s.WindowRulesEnabled = true;
+            s.Save();
+        }
+        catch (Exception ex) { Log("app:settings", false, ex.Message); }
+        var baseline = Shot("app-baseline");
+        var p = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })!;
+        try
+        {
+            var samples = new List<object>();
+            for (int i = 0; i < 12 && !p.HasExited; i++)
+            {
+                Pump(15000);
+                if (p.HasExited) break;
+                p.Refresh();
+                samples.Add(new { t = (i + 1) * 15, ws = p.WorkingSet64 / 1048576, handles = p.HandleCount, threads = p.Threads.Count, responding = p.Responding });
+            }
+            Shot("app-running");
+            Log("app:runs-3-minutes", !p.HasExited, p.HasExited ? "exited with " + p.ExitCode : "", new { samples });
+            var crash = Path.Combine(data, "crash.log");
+            Log("app:no-crash-log", !File.Exists(crash), File.Exists(crash) ? Head(crash, 3000) : "");
+        }
+        finally
+        {
+            if (!p.HasExited) { p.Kill(entireProcessTree: true); p.WaitForExit(10000); }
+            Pump(5000);
+            Log("app:killed-windows-usable", FindWindow("Shell_TrayWnd", null) != IntPtr.Zero && IsWindowVisible(FindWindow("Shell_TrayWnd", null)), "",
+                new { leftVsBaseline = Diff(baseline, Shot("app-killed")) });
+            Environment.SetEnvironmentVariable("OPSIS_APPDATA", saved);
+            Health("app");
+        }
+    }
+
+    // ---- one option: apply, look, verify, restore, look again ----
+    private static void Step(string name, Action apply, Action restore, Func<bool>? applied, Action? before = null, Action? after = null)
+    {
+        string? error = null;
+        bool readBack = true;
+        Diffs changed = default, left = default, afterRestart = default;
+        var registryBefore = Snapshot();
+        List<string> registryChanged = new(), registryLeft = new();
+        try
+        {
+            before?.Invoke();
+            var a = Shot(name + "-0before");
+            after?.Invoke();
+            try
+            {
+                apply(); Pump(2500);
+                registryChanged = Differences(registryBefore, Snapshot());
+                if (applied != null) readBack = applied();
+                before?.Invoke();
+                var b = Shot(name + "-1applied");
+                changed = Diff(a, b);
+                after?.Invoke();
+                // Nothing visible: is it only picked up when Explorer restarts?
+                if (changed.Screen < 0.05 && changed.Taskbar < 0.2 && registryChanged.Count > 0)
+                {
+                    RestartExplorer();
+                    before?.Invoke();
+                    afterRestart = Diff(a, Shot(name + "-2restarted"));
+                    after?.Invoke();
+                }
+            }
+            catch (Exception ex) { error = "apply: " + ex.GetType().Name + ": " + ex.Message; after?.Invoke(); }
+            try
+            {
+                restore(); Pump(2000);
+                if (afterRestart.Screen > 0 || afterRestart.Taskbar > 0) RestartExplorer();
+                before?.Invoke();
+                left = Diff(a, Shot(name + "-3restored"));
+                after?.Invoke();
+            }
+            catch (Exception ex) when (error != null && (ex is FileNotFoundException or DirectoryNotFoundException)) { } // nothing was changed, no backup to restore
+            catch (Exception ex) { error = (error == null ? "" : error + " || ") + "restore: " + ex.GetType().Name + ": " + ex.Message; }
+            registryLeft = Differences(registryBefore, Snapshot());
+        }
+        catch (Exception ex) { error = (error ?? "") + " harness: " + ex.Message; }
+        Log(name, error == null && readBack && registryLeft.Count == 0, error ?? (readBack ? "" : "read-back did not match"),
+            new { registryChanged, registryLeft, changed, afterRestart, left });
+        Health(name);
+    }
+
+    private static int _explorerPid;
+    private static void Health(string step)
+    {
+        var tray = FindWindow("Shell_TrayWnd", null);
+        if (tray == IntPtr.Zero) { Pump(6000); tray = FindWindow("Shell_TrayWnd", null); }
+        bool responds = tray != IntPtr.Zero && SendMessageTimeout(tray, 0, IntPtr.Zero, IntPtr.Zero, 2, 5000, out _) != IntPtr.Zero;
+        GetWindowThreadProcessId(tray, out int pid);
+        if (_explorerPid != 0 && pid != 0 && pid != _explorerPid && !_expectedRestart) Log("instability:explorer-restarted", false, "after " + step);
+        _explorerPid = pid; _expectedRestart = false;
+        if (!responds) Log("instability:taskbar-not-responding", false, "after " + step);
+    }
+
+    private static bool _expectedRestart;
+    private static void RestartExplorer()
+    {
+        _expectedRestart = true;
+        var tray = FindWindow("Shell_TrayWnd", null);
+        GetWindowThreadProcessId(tray, out int pid);
+        if (pid != 0) try { var p = Process.GetProcessById(pid); p.Kill(); p.WaitForExit(10000); } catch (Exception ex) { Log("explorer-restart", false, ex.Message); }
+        Pump(4000);
+        if (FindWindow("Shell_TrayWnd", null) == IntPtr.Zero) { Process.Start("explorer.exe"); }
+        for (int i = 0; i < 40 && FindWindow("Shell_TrayWnd", null) == IntPtr.Zero; i++) Pump(500);
+        Pump(5000);
+    }
+
+    private static void OpenStart() { Key(0x5B); Pump(2500); }
+    private static void CloseStart() { Key(0x1B); Pump(1200); }
+    private static void Key(byte vk) { keybd_event(vk, 0, 0, IntPtr.Zero); keybd_event(vk, 0, 2, IntPtr.Zero); }
+
+    private static void CloseExplorerWindows()
+    {
+        EnumWindows((h, _) =>
+        {
+            var name = new System.Text.StringBuilder(64);
+            GetClassName(h, name, 64);
+            if (name.ToString() == "CabinetWClass") PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }, IntPtr.Zero);
+    }
+
+    // ---- screen and registry ----
+    private readonly record struct Diffs(double Screen, double Taskbar);
+    private sealed record Image(Color[] Screen, Color[] Taskbar);
+
+    private static Image Shot(string name)
+    {
+        var bounds = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        using var bmp = new Bitmap(bounds.Width, bounds.Height);
+        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+        var safe = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        bmp.Save(Path.Combine(_out, "shots", $"{++_shot:000}-{safe}.png"), ImageFormat.Png);
+        var screen = new List<Color>(); var bar = new List<Color>();
+        for (int y = 0; y < bmp.Height; y += 4)
+            for (int x = 0; x < bmp.Width; x += 4)
+            {
+                if (y >= bmp.Height - 56) { if (x < bmp.Width - 240) bar.Add(bmp.GetPixel(x, y)); } // the clock is left out: it changes by itself
+                else screen.Add(bmp.GetPixel(x, y));
+            }
+        return new Image(screen.ToArray(), bar.ToArray());
+    }
+
+    private static Diffs Diff(Image a, Image b)
+    {
+        static double Percent(Color[] x, Color[] y)
+        {
+            if (x.Length != y.Length || x.Length == 0) return 100;
+            int n = 0;
+            for (int i = 0; i < x.Length; i++)
+                if (Math.Abs(x[i].R - y[i].R) + Math.Abs(x[i].G - y[i].G) + Math.Abs(x[i].B - y[i].B) > 30) n++;
+            return Math.Round(100.0 * n / x.Length, 2);
+        }
+        return new Diffs(Percent(a.Screen, b.Screen), Percent(a.Taskbar, b.Taskbar));
+    }
+
+    private static Dictionary<string, object?> Snapshot() => Watched.ToDictionary(w => w.Path + "\\" + w.Name, w =>
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(w.Path);
+        return key?.GetValue(w.Name);
+    });
+
+    private static List<string> Differences(Dictionary<string, object?> a, Dictionary<string, object?> b) =>
+        a.Where(x => !Equals(x.Value, b[x.Key])).Select(x => $"{x.Key.Split('\\')[^1]}: {x.Value ?? "(absent)"} -> {b[x.Key] ?? "(absent)"}").ToList();
+
+    private static void Log(string step, bool ok, string error, object? data = null)
+    {
+        _log.WriteLine(JsonSerializer.Serialize(new { time = DateTime.Now.ToString("HH:mm:ss"), step, ok, error, data }));
+        Console.WriteLine((ok ? "OK   " : "FAIL ") + step + (error.Length > 0 ? "  " + error.Split('\n')[0] : ""));
+    }
+
+    private static string Head(string file, int max) { var s = File.ReadAllText(file); return s.Length > max ? s[..max] : s; }
+
+    private static void Pump(int ms)
+    {
+        var until = Environment.TickCount64 + ms;
+        while (Environment.TickCount64 < until) { Application.DoEvents(); Thread.Sleep(20); }
+    }
+
+    private delegate bool Visitor(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? title);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(Visitor v, IntPtr p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr process, int flags);
+}
