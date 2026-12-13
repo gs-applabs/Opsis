@@ -362,7 +362,7 @@ internal static class Program
             File.WriteAllLines(Path.Combine(_out, "start-tree.txt"), lines);
         }
         Console.WriteLine($"TREE start lines={lines.Length}");
-        foreach (var line in lines.Where(l => l.StartsWith("advise") || l.Contains("Acrylic") || l.Contains("Frame") || l.Contains("StartMenu.") || l.Contains("StartDocked.")).Take(120))
+        foreach (var line in lines.Where(l => l.StartsWith("advise") || l.StartsWith("theme") || l.Contains("Acrylic") || l.Contains("Frame") || l.Contains("StartMenu.") || l.Contains("StartDocked.")).Take(120))
             Console.WriteLine("TREE start " + line.TrimEnd());
         var log = Path.Combine(AppPaths.AppDataFolder, "logs", "opsis.log");
         if (File.Exists(log))
