@@ -317,8 +317,6 @@ internal static class Program
     private static void EngineStart()
     {
         if (!ShellEngine.IsAvailable) return;
-        // An app container may only load modules that "all application packages" can read (Program Files allows it).
-        Process.Start("icacls.exe", "\"" + AppContext.BaseDirectory.TrimEnd('\\') + "\" /grant *S-1-15-2-1:(OI)(CI)(RX) /T /Q")!.WaitForExit();
         try
         {
             OpenStart(); Pump(3000);
