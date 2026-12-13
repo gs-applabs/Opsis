@@ -59,7 +59,7 @@ public static class NativeShellThemeBridge
     private static async Task EnsureWritable(string id)
     {
         if (!KnownId(id)) throw new ArgumentOutOfRangeException(nameof(id));
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+        if (!WindowsPlatformCapabilities.IsSupportedHost || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Windows 11 compatibility review is required.");
         if ((id == "windows-11-taskbar-styler" || id.StartsWith("taskbar-", StringComparison.Ordinal)) && AppSettings.Peek().ReplaceWindowsTaskbar)
             throw new InvalidOperationException("Turn off the Opsis replacement taskbar before using native Taskbar Styler.");

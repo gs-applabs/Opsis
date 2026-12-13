@@ -301,7 +301,7 @@ namespace MotionDesk.UI
                 var explorerGlass = new FlatToggle { Name = "ExplorerGlass", RowWidth = 700,
                     Text = StudioText("File Explorer — Acrylic backdrop", "Εξερεύνηση αρχείων — γυάλινο φόντο Acrylic"),
                     Checked = fx.ExplorerGlass, BackColor = UiTheme.Surface, Margin = new Padding(0, 2, 0, 2),
-                    Enabled = svc.EngineActive && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) && !SystemInformation.HighContrast };
+                    Enabled = svc.EngineActive && WindowsPlatformCapabilities.IsSupportedHost && !SystemInformation.HighContrast };
                 explorerGlass.CheckedChanged += (_, _) => Fx(e => e.ExplorerGlass = explorerGlass.Checked);
                 shell.Controls.Add(explorerGlass);
                 Tg(shell, "Win.FileExt", cur.ShowFileExtensions == true, v => Do(() => svc.Engine.Apply(new Look { ShowFileExtensions = v })));

@@ -196,12 +196,19 @@ public static class WindowsUpdateGuard
         if (HasPending(state) || !IsUsableFingerprint(state.LastApprovedFingerprint) ||
             !IsUsableFingerprint(fingerprint) || !ValidStamp(stamp) ||
             !string.Equals(state.LastApprovedShellStamp, stamp, StringComparison.OrdinalIgnoreCase)) return false;
-        int Build(string value) => int.Parse(value.Split(';')[0][6..], System.Globalization.CultureInfo.InvariantCulture);
-        return WindowsPlatformCapabilities.SameSupportedFamily(Build(state.LastApprovedFingerprint), Build(fingerprint));
+        var before = state.LastApprovedFingerprint.Split(';');
+        var after = fingerprint.Split(';');
+        return WindowsPlatformCapabilities.SameSupportedFamily(
+                int.Parse(before[0][6..], System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(after[0][6..], System.Globalization.CultureInfo.InvariantCulture)) &&
+            int.Parse(after[1][4..], System.Globalization.CultureInfo.InvariantCulture) >=
+                int.Parse(before[1][4..], System.Globalization.CultureInfo.InvariantCulture) &&
+            before.Skip(2).SequenceEqual(after.Skip(2), StringComparer.Ordinal);
     }
 
-    private static bool IsUsableFingerprint(string fingerprint)
+    private static bool IsUsableFingerprint(string? fingerprint)
     {
+        if (string.IsNullOrEmpty(fingerprint)) return false;
         var fields = fingerprint.Split(';');
         return fields.Length >= 2 && fields[0].StartsWith("Build=", StringComparison.Ordinal) &&
             int.TryParse(fields[0][6..], out var build) && build > 0 &&

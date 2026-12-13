@@ -28,7 +28,7 @@ namespace MotionDesk.Services
         {
             if (mode == GpuGlassMode.Solid) return (GlassLevel.Solid, "you chose Solid");
             // never glass, whatever the user chose
-            if (i.WindowsBuild < 22000) return (GlassLevel.Solid, "needs Windows 11");
+            if (!WindowsPlatformCapabilities.SupportsProductBuild(i.WindowsBuild)) return (GlassLevel.Solid, "needs Windows 11 24H2 or later");
             if (i.SafeMode) return (GlassLevel.Solid, "Safe Mode");
             if (i.HighContrast) return (GlassLevel.Solid, "High Contrast is on");
             if (!i.TransparencyOn) return (GlassLevel.Solid, "Windows transparency effects are off");

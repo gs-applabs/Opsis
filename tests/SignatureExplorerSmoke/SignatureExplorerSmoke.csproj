@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Appearance/WindowEffects.cs" Link="WindowEffects.cs" />
+    <Compile Include="../../src/Services/WindowsPlatformCapabilities.cs" Link="WindowsPlatformCapabilities.cs" />
   </ItemGroup>
 </Project>

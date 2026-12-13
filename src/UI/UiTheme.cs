@@ -175,7 +175,7 @@ namespace MotionDesk.UI
         internal static bool TryApplySystemBackdrop(IntPtr handle, int material)
         {
             if (handle == IntPtr.Zero || material is < 1 or > 4 ||
-                !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621)) return false;
+                !MotionDesk.Services.WindowsPlatformCapabilities.IsSupportedHost) return false;
             try { return DwmSetWindowAttribute(handle, DWMWA_SYSTEMBACKDROP_TYPE, ref material, sizeof(int)) >= 0; }
             catch (DllNotFoundException) { return false; }
             catch (EntryPointNotFoundException) { return false; }

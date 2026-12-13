@@ -3295,14 +3295,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var taskbarCard = AddCardSection(panel,
                     LocalizationManager.CurrentLanguage == "el" ? "Windows 11 — Start και Taskbar" : "Windows 11 — Start and Taskbar");
                 AddText(taskbarCard, LocalizationManager.CurrentLanguage == "el"
-                    ? "Προαιρετικά προφίλ Taskbar χωρίς αντικατάσταση του Explorer. Το πρώτο πάτημα αποθηκεύει τις πραγματικές προηγούμενες ρυθμίσεις. Ορισμένες αλλαγές εμφανίζονται μετά από νέα σύνδεση στα Windows. Οι επιλογές προφίλ υποστηρίζονται μόνο στα Windows 11."
-                    : "Optional Taskbar presets without replacing Explorer. The first application backs up your actual existing settings. Some changes may need a new Windows sign-in. Presets support Windows 11 only.");
+                    ? "Προαιρετικά προφίλ Taskbar χωρίς αντικατάσταση του Explorer. Το πρώτο πάτημα αποθηκεύει τις πραγματικές προηγούμενες ρυθμίσεις. Ορισμένες αλλαγές εμφανίζονται μετά από νέα σύνδεση στα Windows. Οι επιλογές προφίλ υποστηρίζονται στα Windows 11 24H2 και νεότερα (x64)."
+                    : "Optional Taskbar presets without replacing Explorer. The first application backs up your actual existing settings. Some changes may need a new Windows sign-in. Presets support Windows 11 24H2 or later (x64).");
                 AddButtonGrid(taskbarCard,
                     (LocalizationManager.CurrentLanguage == "el" ? "Λιτό Taskbar" : "Minimal Taskbar", (_, _) =>
                     {
                         if (!TaskbarViewProfiles.IsWindows11)
                         {
-                            MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            MessageBox.Show(this, "Windows 11 24H2 or later (x64) required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
                             return;
                         }
                         if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
@@ -3316,7 +3316,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     {
                         if (!TaskbarViewProfiles.IsWindows11)
                         {
-                            MessageBox.Show(this, "Windows 11 required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            MessageBox.Show(this, "Windows 11 24H2 or later (x64) required.", "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
                             return;
                         }
                         if (MessageBox.Show(this, LocalizationManager.CurrentLanguage == "el"
@@ -3533,7 +3533,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     AddShellOption(StudioText("Taskbar: Clock seconds", "Taskbar: Δευτερόλεπτα ρολογιού"),
                         new[] { StudioText("Hide", "Απόκρυψη"), StudioText("Show", "Εμφάνιση") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("ShowSecondsInSystemClock"),
-                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("ShowSecondsInSystemClock", value, expected), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("ShowSecondsInSystemClock", value, expected), WindowsPlatformCapabilities.IsSupportedHost);
                     AddShellOption(StudioText("Taskbar: Show desktop corner", "Taskbar: Γωνία εμφάνισης επιφάνειας εργασίας"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarSd"),
@@ -3545,7 +3545,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     AddShellOption(StudioText("Taskbar: Search on hover (if supported)", "Taskbar: Αναζήτηση με αιώρηση (αν υποστηρίζεται)"),
                         new[] { StudioText("Off", "Ανενεργή"), StudioText("On", "Ενεργή") },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("OpenOnHover"),
-                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("OpenOnHover", value, expected), OperatingSystem.IsWindowsVersionAtLeast(10,0,22621));
+                        (value, expected) => TaskbarViewProfiles.ApplyObservedOption("OpenOnHover", value, expected), WindowsPlatformCapabilities.IsSupportedHost);
                     AddShellOption(StudioText("Native taskbar: Auto-hide", "Εγγενής Taskbar: Αυτόματη απόκρυψη"),
                         new[] { StudioText("Always visible", "Πάντα ορατή"), StudioText("Auto-hide", "Αυτόματη απόκρυψη") },
                         new[] { 0, 1 }, TaskbarViewProfiles.ReadAutoHide, (value, expected) => TaskbarViewProfiles.ApplyAutoHide(value, expected),

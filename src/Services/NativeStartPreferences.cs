@@ -26,13 +26,13 @@ public static class NativeStartPreferences
     private static readonly object Gate = new();
     private static string BackupPath => Path.Combine(AppPaths.AppDataFolder, "native-start-original.json");
     public static bool HasBackup => File.Exists(BackupPath);
-    public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+    public static bool IsSupported => WindowsPlatformCapabilities.IsSupportedHost;
     public static bool IsValid(string id, int value) =>
         Options.Any(x => x.Id == id && value >= 0 && value <= x.Max);
 
     private static void CheckWritable()
     {
-        if (!IsSupported) throw new PlatformNotSupportedException("Windows 11 is required.");
+        if (!IsSupported) throw new PlatformNotSupportedException("Windows 11 24H2 or later (x64) is required.");
         OpsisModCompatibility.RequireDirectNativeWrite("Start");
     }
 

@@ -49,7 +49,8 @@ namespace MotionDesk.Services
             "Opsis", "Backups", "taskbar-before-opsis.json");
 
         public static bool HasBackup => File.Exists(BackupPath);
-        public static bool IsWindows11 => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+        // Historical public member name; admission follows the current product floor.
+        public static bool IsWindows11 => WindowsPlatformCapabilities.IsSupportedHost;
 
         private static readonly object PreferenceGate = new();
 
@@ -108,7 +109,7 @@ namespace MotionDesk.Services
             var requested = options.ToArray();
             if (requested.Length > Keys.Length || requested.Any(x => !IsValid(x.Key, x.Value)))
                 throw new ArgumentException("Unsupported Taskbar preference.", nameof(options));
-            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
+            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 24H2 or later (x64) is required.");
             lock (PreferenceGate)
             {
                 CheckWritable();
@@ -151,7 +152,7 @@ namespace MotionDesk.Services
         /// <summary>Change one supported Taskbar option and retain the original P0 backup.</summary>
         public static void ApplyOption(string name, int value)
         {
-            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
+            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 24H2 or later (x64) is required.");
             var index = Array.FindIndex(Keys, entry => entry.Name == name);
             if (index < 0) throw new ArgumentOutOfRangeException(nameof(name));
             bool valid = IsValid(name, value);
@@ -166,7 +167,7 @@ namespace MotionDesk.Services
 
         private static void CheckWritable()
         {
-            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 is required.");
+            if (!IsWindows11) throw new PlatformNotSupportedException("Windows 11 24H2 or later (x64) is required.");
             OpsisModCompatibility.RequireDirectNativeWrite("Taskbar");
         }
 

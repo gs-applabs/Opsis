@@ -3037,6 +3037,15 @@ try
         !WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26200;UBR=2", new string('A',64)) &&
         !WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=2", new string('B',64)),
         "same-family updates proceed only with unchanged monitored shell metadata");
+    Check(!WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=0", new string('A',64)) &&
+        !WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=2;Display=other", new string('A',64)) &&
+        !WindowsUpdateGuard.CanAdvanceWithinFamily(new WindowsUpdateGuard.State { LastApprovedFingerprint = null! }, "Build=26100;UBR=2", new string('A',64)),
+        "auto-advance rejects rollback, changed family metadata and missing baseline");
+    var oldGlassHost = new GlassInputs(16384, 8, new[] { "GeForce" }, false, 22631, false, true, false,
+        false, false, false, false, false, HardwareTier.High);
+    Check(GlassPolicy.Decide(GpuGlassMode.Always, oldGlassHost).Level == GlassLevel.Solid &&
+        GlassPolicy.Decide(GpuGlassMode.Always, oldGlassHost with { WindowsBuild = 26100 }).Level == GlassLevel.Full,
+        "glass obeys the same 24H2 product floor");
     familyGuard.PendingFingerprint = "Build=26100;UBR=3";
     Check(!WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=4", new string('A',64)),
         "same-family update cannot clear a pending compatibility hold");

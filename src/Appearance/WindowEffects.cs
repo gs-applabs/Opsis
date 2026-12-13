@@ -234,7 +234,7 @@ public sealed class RealDwmWindows : IDwmWindows
     public IntPtr Foreground => GetForegroundWindow();
     private readonly Func<bool> _highContrast;
     public RealDwmWindows(Func<bool>? highContrast = null) => _highContrast = highContrast ?? (() => false);
-    public bool SupportsExplorerGlass => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) && !_highContrast();
+    public bool SupportsExplorerGlass => MotionDesk.Services.WindowsPlatformCapabilities.IsSupportedHost && !_highContrast();
     public bool IsExplorerWindow(IntPtr h)
     {
         if (!IsEligible(h)) return false;
