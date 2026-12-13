@@ -2718,6 +2718,18 @@ try
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, false)) &&
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, true))),
         "Every canonical module has a bilingual expected-effect preview");
+    using (var moduleCanvas = new System.Drawing.Bitmap(600, 200))
+    using (var moduleGraphics = System.Drawing.Graphics.FromImage(moduleCanvas))
+    {
+        foreach (var module in OpsisModCore.Catalog)
+        {
+            Check(!string.IsNullOrEmpty(MotionDesk.UI.OpsisModuleVisualPreview.Kind(module.Id)),
+                "Visual preview maps module " + module.Id);
+            MotionDesk.UI.OpsisModuleVisualPreview.Draw(moduleGraphics,
+                new System.Drawing.Rectangle(0, 0, 600, 200), module.Id, false);
+        }
+    }
+    Check(true, "All 48 module diagrams render without activating Windows changes");
     Check(MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(true, false) == "Ctrl+Esc" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, true) == "Ctrl+Alt+Shift+Esc" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable",

@@ -25,7 +25,7 @@ namespace MotionDesk.UI
                 Text = StudioText("Selected module — preview", "Επιλεγμένο mod — προεπισκόπηση"), ForeColor = UiTheme.TextPrimary };
             var preview = new TextBox { Name = "opsis-module-preview", Width = 720, Height = 155, Multiline = true,
                 ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
-            var visual = new Panel { Width = 720, Height = 100, BackColor = UiTheme.Surface,
+            var visual = new Panel { Width = 720, Height = 220, BackColor = UiTheme.Surface,
                 AccessibleName = StudioText("Illustrative preview, not live Windows state", "Ενδεικτική προεπισκόπηση, όχι ζωντανή κατάσταση Windows") };
             var actions = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
             var toggle = new Button { AutoSize = true, Enabled = false };
@@ -34,9 +34,34 @@ namespace MotionDesk.UI
             actions.Controls.AddRange([toggle, settings, check]);
             OpsisModCore.ModuleDefinition? selected = null;
             bool el = LocalizationManager.CurrentLanguage == "el";
+            Bitmap? widgetPreview = null;
+            string startStyle = "Spectrum Original";
+            OpsisTaskbarDesigner.Profile? taskbarProfile = null;
+            visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; };
             void SelectModule(OpsisModCore.ModuleDefinition? module)
             {
                 selected = module;
+                widgetPreview?.Dispose(); widgetPreview = null; taskbarProfile = null;
+                if (module != null)
+                {
+                    try
+                    {
+                        if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
+                        if (module.Group == "Taskbar") taskbarProfile = OpsisTaskbarDesigner.Read();
+                        if (module.Group == "Widgets")
+                        {
+                            var sample = new OpsisWidgetDesigner.Layout { Name = "Preview sample", Binding = "Clock", Width = 450, Height = 180 };
+                            if (module.Id != "widgets.layout-studio") sample.Rows = [
+                                new OpsisWidgetDesigner.Row("Clock", "", "#00D2FF", 24),
+                                new OpsisWidgetDesigner.Row("CPU", "", "#00D2FF", 18, BarOrientation: "Horizontal")];
+                            widgetPreview = OpsisCustomWidgetWindow.RenderPreview(sample);
+                        }
+                    }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+                }
+                heading.Text = widgetPreview != null
+                    ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
+                    : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
                 settings.Enabled = module != null && module.Group is not ("Plugins" or "Control Center");
                 if (module == null)
@@ -100,25 +125,10 @@ namespace MotionDesk.UI
                 var g = e.Graphics;
                 var rect = Rectangle.Inflate(visual.ClientRectangle, -8, -8);
                 if (rect.Width < 60 || rect.Height < 40) return;
-                if (selected.Group is "Start" or "Taskbar")
-                {
-                    using var fill = new SolidBrush(UiTheme.PageBackground);
-                    g.FillRectangle(fill, rect);
-                    var style = "Spectrum Original";
-                    try { style = StartStudioPreferences.Read().StartButtonStyle; } catch { }
-                    OpsisStartButtonArt.Draw(g, new Rectangle(rect.X + 4, rect.Y + 4, 56, Math.Min(56, rect.Height - 8)), style, AppWindowIcon.Value);
-                    TextRenderer.DrawText(g, StudioText("Opsis Start artwork — illustrative", "Γραφικό Έναρξης Opsis — ενδεικτικό"),
-                        UiTheme.FontBody, new Rectangle(rect.X + 68, rect.Y, Math.Max(1, rect.Width - 68), rect.Height), UiTheme.TextPrimary,
-                        TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter);
-                }
+                if (widgetPreview != null)
+                    OpsisCustomWidgetWindow.PaintWidgetImage(g, rect, widgetPreview);
                 else
-                {
-                    // This is a clearly marked effect card, not a fabricated live screenshot.
-                    using var pen = new Pen(UiTheme.AccentCyan, 2);
-                    g.DrawRectangle(pen, rect);
-                    TextRenderer.DrawText(g, OpsisModulePreview.Describe(selected.Id, el), UiTheme.FontBody,
-                        Rectangle.Inflate(rect, -8, -8), UiTheme.TextPrimary, TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter);
-                }
+                    OpsisModuleVisualPreview.Draw(g, rect, selected.Id, el, startStyle, taskbarProfile);
             };
             toggle.Click += (_, _) =>
             {
@@ -135,6 +145,25 @@ namespace MotionDesk.UI
             settings.Click += (_, _) =>
             {
                 if (selected == null) return;
+                // Directly open the existing specialist owner where available.
+                try
+                {
+                    switch (selected.Id)
+                    {
+                        case "start.launcher": case "start.shell-replacement":
+                            using (var form = new StartStudioForm()) form.ShowDialog(this); return;
+                        case "start.native-preferences":
+                            using (var form = new NativeStartSettingsForm()) form.ShowDialog(this); return;
+                        case "taskbar.designer": case "taskbar.animation":
+                            using (var form = new OpsisTaskbarDesignerForm()) form.ShowDialog(this); return;
+                        case "explorer.native": case "explorer.advanced":
+                            using (var form = new OpsisExplorerStudioForm()) form.ShowDialog(this); return;
+                        case "desktop.snap-layouts": NavigateTo("DeskZones"); return;
+                        case "widgets.opsis": NavigateTo("Widgets"); return;
+                        case "wallpaper.performance": case "wallpaper.gpu-manager": NavigateTo("Performance"); return;
+                    }
+                }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); return; }
                 string section = selected.Group switch
                 {
                     "Safety" => "recovery", "Start" or "Taskbar" => "start-taskbar", "Explorer" => "explorer",
