@@ -104,8 +104,8 @@ internal static class ShellAuthorityManager
         if (RuntimeSessionPolicy.IsTerminating)
             throw new InvalidOperationException("Shell authority is shutting down.");
         if (_transition) throw new InvalidOperationException("Shell transition already active.");
-        if (requested && !WindowsUpdateGuard.CanStartNativeMutation())
-            throw new InvalidOperationException("Shell compatibility review required.");
+        if (requested && (!WindowsUpdateGuard.CanStartNativeMutation() || !CompatibilityAllowsOverlay()))
+            throw new InvalidOperationException("Shell compatibility review required or another taskbar owner is present.");
         try { _ = ReadJournal(); } // refuse malformed journal; don't overwrite recovery evidence
         catch
         {

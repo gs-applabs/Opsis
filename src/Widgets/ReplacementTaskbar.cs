@@ -24,6 +24,7 @@ internal sealed class ReplacementTaskbar : Form
     private readonly FlowLayoutPanel _apps = new() { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
     private readonly Panel _root = new() { Dock = DockStyle.Fill };
     private readonly Button _start = new();
+    private readonly string _displayId;
     private string _startArtStyle = "Opsis Glass";
     private readonly System.Drawing.Icon? _opsisIcon = LoadOpsisIcon();
 
@@ -137,9 +138,9 @@ internal sealed class ReplacementTaskbar : Form
             _shortcut = new HotkeyManager();
             void InvokeStart() => OpenStartForScreen(Screen.FromPoint(Cursor.Position));
             // Report the shortcut actually registered, never a theoretical binding.
-            bool primary = _shortcut.RegisterCtrl(Keys.Escape, InvokeStart);
-            bool alternate = !primary && _shortcut.RegisterCtrlAltShift(Keys.Escape, InvokeStart);
-            bool tertiary = !primary && !alternate && _shortcut.RegisterCtrlAltShift(Keys.Space, InvokeStart);
+            bool primary = _shortcut.RegisterStartShortcut(Keys.Escape, false, InvokeStart);
+            bool alternate = !primary && _shortcut.RegisterStartShortcut(Keys.Escape, true, InvokeStart);
+            bool tertiary = !primary && !alternate && _shortcut.RegisterStartShortcut(Keys.Space, true, InvokeStart);
             StartShortcutStatus = ChooseStartShortcut(primary, alternate, tertiary);
         }
         RefreshBars();
@@ -183,7 +184,7 @@ internal sealed class ReplacementTaskbar : Form
         {
             if (!bar.Visible || !bar.Bounds.IntersectsWith(reservation)) continue;
             bar.Hide();
-            DesktopLauncher.CloseStart();
+            DesktopLauncher.CloseStartForDisplay(bar._displayId);
             TaskbarWindowPreview.CloseCurrent();
             OpsisVolumeFlyout.CloseCurrent();
         }
@@ -228,8 +229,7 @@ internal sealed class ReplacementTaskbar : Form
         var screens = Screen.AllScreens.ToDictionary(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase);
         foreach (var stale in Bars.Keys.Where(id => !screens.ContainsKey(id)).ToArray())
         {
-            Bars[stale].Dispose();
-            Bars.Remove(stale);
+            ReleaseBar(stale);
         }
         // Retain the immutable snapshot reference; do not copy it on every tick.
         _windows = TaskWindowSnapshot.ReadOrRequest();
@@ -273,10 +273,11 @@ internal sealed class ReplacementTaskbar : Form
             if (bounds.Width < 24 || bounds.Height < 24) { ReleaseBar(id); continue; }
             if (AppActivity.IsFullscreenOn(screen))
             { ReleaseBar(id); TaskbarWindowPreview.CloseCurrent(); OpsisVolumeFlyout.CloseCurrent(); continue; }
-            if (!Bars.TryGetValue(id, out var bar)) Bars[id] = bar = new ReplacementTaskbar();
+            if (!Bars.TryGetValue(id, out var bar)) Bars[id] = bar = new ReplacementTaskbar(id);
             if (bar.Bounds != bounds) bar.Bounds = bounds;
             if (!bar.Visible) bar.Show();
             bar.ApplyState(pins, localWindows, active, effective);
+            DesktopLauncher.ReconcileStartAnchor(id, bounds, screen.WorkingArea);
             bar.UpdateHover();
             // Keep the overlay above Explorer without raising it over an open Start panel or another app.
             var visited = new HashSet<IntPtr>();
@@ -294,16 +295,25 @@ internal sealed class ReplacementTaskbar : Form
     {
         if (Bars.Remove(id, out var bar))
         {
-            DesktopLauncher.CloseStart();
+            DesktopLauncher.CloseStartForDisplay(id);
             bar.Dispose();
         }
     }
 
+    internal static bool StartOwnerIsCurrent(bool admitted, bool compatible, bool visible, bool fullscreen,
+        (IntPtr Handle, uint Pid) owner, (IntPtr Handle, uint Pid) actual) =>
+        admitted && compatible && visible && !fullscreen && owner.Handle != IntPtr.Zero && owner.Pid != 0 && owner == actual;
+
     private bool OpenOwnedStart()
     {
-        if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay() || !Visible)
+        var screen = Screen.AllScreens.FirstOrDefault(x => DesktopLauncher.SameStartDisplay(_displayId, x.DeviceName));
+        var actual = ReadNativeShellIdentity();
+        if (screen == null || !StartOwnerIsCurrent(Admission && WindowsUpdateGuard.CanStartNativeMutation(),
+            ShellAuthorityManager.CompatibilityAllowsOverlay(), Visible && !IsDisposed && !Disposing &&
+            Bars.TryGetValue(_displayId, out var owner) && ReferenceEquals(owner, this),
+            AppActivity.IsFullscreenOn(screen), _shellIdentity, actual))
         { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); return false; }
-        try { DesktopLauncher.OpenStart(Bounds); return true; }
+        try { DesktopLauncher.OpenStart(Bounds, screen); return true; }
         catch (Exception ex)
         {
             RotatingLogger.Write("Opsis Start failed: " + ex.GetType().Name);
@@ -313,8 +323,9 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
-    private ReplacementTaskbar()
+    private ReplacementTaskbar(string displayId)
     {
+        _displayId = displayId;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -333,6 +344,7 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add(MainWindow.StudioText("Open Windows notification area", "Περιοχή ειδοποιήσεων Windows"), null, (_, _) =>
         {
             _windowsTrayUntil = Environment.TickCount64 + 10000;
+            DesktopLauncher.CloseStart();
             foreach (var bar in Bars.Values) bar.Hide();
             VirtualWorkspaces.OpenSystemTray();
         });
@@ -347,7 +359,11 @@ internal sealed class ReplacementTaskbar : Form
         { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); });
         menu.Items.Add(MainWindow.StudioText("Restore Windows taskbar", "Επαναφορά γραμμής εργασιών Windows"), null, (_, _) =>
         {
-            BeginInvoke(() => ShellAuthorityManager.SetReplacementPreference(false));
+            BeginInvoke(() =>
+            {
+                try { ShellAuthorityManager.SetReplacementPreference(false); }
+                catch (Exception ex) { RotatingLogger.WriteException("Windows taskbar restore failed", ex); MessageBox.Show(ex.Message, "Opsis"); }
+            });
         });
         ContextMenuStrip = menu;
         foreach (var surface in new Control[] { _root, _apps })
@@ -366,7 +382,7 @@ internal sealed class ReplacementTaskbar : Form
         };
         VisibleChanged += (_, _) =>
         {
-            if (!Visible) ClearHover();
+            if (!Visible) { ClearHover(); DesktopLauncher.CloseStartForDisplay(_displayId); }
             SyncPulse();
         };
         _root.Controls.AddRange([_apps, _clock, _taskView, _start]);

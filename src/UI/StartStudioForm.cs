@@ -101,16 +101,17 @@ public sealed class StartStudioForm : Form
                 Environment.NewLine + Environment.NewLine +
                 "Opsis Start is opened only through an admitted, visible Opsis taskbar. Otherwise Windows Start opens. Native Win-key takeover is not supported." +
                 Environment.NewLine + "Η Έναρξη Opsis ανοίγει μόνο μέσω επιτρεπόμενης ορατής γραμμής Opsis. Διαφορετικά ανοίγει η Έναρξη Windows." };
+            Screen? target = null;
             var launch = new Button { Dock = DockStyle.Bottom, Height = 40, Text = "Open Start on this screen / Άνοιγμα Έναρξης στην οθόνη" };
             launch.Click += (_, _) =>
             {
-                var target = Screen.FromControl(dialog);
-                dialog.Close();
-                MotionDesk.Widgets.ReplacementTaskbar.OpenStartForScreen(target);
+                target = Screen.FromControl(dialog);
+                dialog.DialogResult = DialogResult.OK;
             };
             var close = new Button { Dock = DockStyle.Bottom, Height = 34, Text = "Close / Κλείσιμο", DialogResult = DialogResult.Cancel };
             dialog.Controls.Add(status); dialog.Controls.Add(launch); dialog.Controls.Add(close); dialog.CancelButton = close;
-            dialog.ShowDialog(this);
+            if (dialog.ShowDialog(this) == DialogResult.OK && target != null)
+                MotionDesk.Widgets.ReplacementTaskbar.OpenStartForScreen(target);
         };
         _toolbar.Controls.Add(invocation);
         var power = new Button { Text = "Power menu / Τροφοδοσία", AutoSize = true, Height = 30 };

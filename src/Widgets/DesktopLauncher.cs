@@ -6,7 +6,7 @@ namespace MotionDesk.Widgets;
 
 internal sealed class DesktopLauncher : Form
 {
-    private sealed record Entry(string Name, string Target, IntPtr Window = default, string Group = "", int PinRank = int.MaxValue, bool ShowGroup = false)
+    private sealed record Entry(string Name, string Target, IntPtr Window = default, string Group = "", int PinRank = int.MaxValue, bool ShowGroup = false, uint WindowPid = 0, uint WindowThread = 0)
     {
         public override string ToString() => (PinRank != int.MaxValue ? "★ " : "") + Name +
             (ShowGroup && Group.Length > 0 ? "  ·  " + Group : "");
@@ -19,6 +19,7 @@ internal sealed class DesktopLauncher : Form
         HideSelection = false, MultiSelect = false, ShowGroups = false, ShowItemToolTips = true };
     private Entry? SelectedEntry => _results.SelectedItems.Count == 1 ? _results.SelectedItems[0].Tag as Entry : null;
     private readonly CancellationTokenSource _closing = new();
+    private bool _closingDisposed;
     private Entry[] _index = [];
     private readonly CheckBox _pinnedOnly = new() { AutoSize = true };
     private readonly ComboBox _startFolder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
@@ -29,6 +30,9 @@ internal sealed class DesktopLauncher : Form
     private readonly Button _pinUp = new() { AutoSize = true, Enabled = false };
     private readonly Button _pinDown = new() { AutoSize = true, Enabled = false };
     private bool _startMenu;
+    private string? _startDisplay;
+    private Rectangle _startAnchor;
+    private bool _ownedDialog;
     private bool _pinUpdate;
     private readonly bool _signature = AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
 
@@ -50,6 +54,31 @@ internal sealed class DesktopLauncher : Form
         if (_visible is { IsDisposed: false, _startMenu: true } menu) menu.Close();
     }
 
+    internal static bool SameStartDisplay(string? current, string requested) =>
+        current != null && string.Equals(current, requested, StringComparison.OrdinalIgnoreCase);
+
+    internal static void CloseStartForDisplay(string display)
+    {
+        if (_visible is { IsDisposed: false, _startMenu: true } menu && SameStartDisplay(menu._startDisplay, display))
+            menu.Close();
+    }
+
+    internal static void ReconcileStartAnchor(string display, Rectangle anchor, Rectangle work)
+    {
+        if (_visible is not { IsDisposed: false, _startMenu: true } menu || !SameStartDisplay(menu._startDisplay, display)) return;
+        menu._startAnchor = anchor;
+        menu.PositionStart(work);
+    }
+
+    private void PositionStart(Rectangle work)
+    {
+        if (work.Width <= 0 || work.Height <= 0) { Close(); return; }
+        var minimum = new Size(Math.Min(430 * DeviceDpi / 96, work.Width), Math.Min(320 * DeviceDpi / 96, work.Height));
+        if (MinimumSize != minimum) MinimumSize = minimum;
+        var bounds = StartBounds(_startAnchor, work, Size);
+        if (Bounds != bounds) Bounds = bounds;
+    }
+
     internal static Rectangle StartBounds(Rectangle bar, Rectangle work, Size preferred)
     {
         int width = Math.Clamp(preferred.Width, 1, Math.Max(1, work.Width));
@@ -61,37 +90,45 @@ internal sealed class DesktopLauncher : Form
             Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - height)), width, height);
     }
 
-    internal static void OpenStart(Rectangle bar)
+    internal static void OpenStart(Rectangle bar, Screen screen)
     {
         if (_visible is { IsDisposed: false } current)
         {
-            bool wasStartMenu = current._startMenu;
+            bool toggle = current._startMenu && SameStartDisplay(current._startDisplay, screen.DeviceName);
             current.Close();
-            if (wasStartMenu) return;
+            if (toggle) return;
         }
-        var window = _visible = new DesktopLauncher(startMenu: true);
-        window.FormClosed += (_, _) => { if (ReferenceEquals(_visible, window)) _visible = null; };
-        var screen = Screen.FromRectangle(bar);
-        var work = screen.WorkingArea;
-        window.StartPosition = FormStartPosition.Manual;
-        window.MinimumSize = new Size(Math.Min(window.MinimumSize.Width, work.Width), Math.Min(window.MinimumSize.Height, work.Height));
-        window.Bounds = StartBounds(bar, work, window.Size);
-        window.DpiChanged += (_, _) =>
+        var window = _visible = new DesktopLauncher(startMenu: true)
         {
-            if (window.IsDisposed) return;
-            window.BeginInvoke(new Action(() =>
-            {
-                if (window.IsDisposed) return;
-                var area = Screen.FromRectangle(bar).WorkingArea;
-                window.MinimumSize = new Size(Math.Min(window.MinimumSize.Width, area.Width), Math.Min(window.MinimumSize.Height, area.Height));
-                window.Bounds = StartBounds(bar, area, window.Size);
-                window.ResizeResultColumns();
-            }));
+            _startDisplay = screen.DeviceName, _startAnchor = bar, StartPosition = FormStartPosition.Manual
         };
-        window.Show();
-        window.Bounds = StartBounds(bar, screen.WorkingArea, window.Size);
-        window.ResizeResultColumns();
-        window.Activate();
+        window.FormClosed += (_, _) => { if (ReferenceEquals(_visible, window)) _visible = null; };
+        try
+        {
+            window.PositionStart(screen.WorkingArea);
+            window.DpiChanged += (_, _) =>
+            {
+                if (window.IsDisposed || !window.IsHandleCreated) return;
+                window.BeginInvoke(new Action(() =>
+                {
+                    if (window.IsDisposed || window.Disposing) return;
+                    var target = Screen.AllScreens.FirstOrDefault(x => SameStartDisplay(window._startDisplay, x.DeviceName));
+                    if (target == null) { window.Close(); return; }
+                    window.PositionStart(target.WorkingArea);
+                    window.ResizeResultColumns();
+                }));
+            };
+            window.Show();
+            window.PositionStart(screen.WorkingArea);
+            window.ResizeResultColumns();
+            window.Activate();
+        }
+        catch
+        {
+            if (ReferenceEquals(_visible, window)) _visible = null;
+            window.Dispose();
+            throw;
+        }
     }
 
     private DesktopLauncher(bool startMenu = false)
@@ -137,14 +174,19 @@ internal sealed class DesktopLauncher : Form
         {
             Text = MainWindow.StudioText("Opsis Start", "Έναρξη Opsis");
             _query.AccessibleName = Text;
-            Deactivate += (_, _) => { if (Visible && !IsDisposed) Close(); };
+            Deactivate += (_, _) => { if (Visible && !IsDisposed && !_ownedDialog) Close(); };
             layout.RowCount = 3;
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var shortcuts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
             void Add(string label, Action action)
             {
                 var button = new Button { Text = label, AutoSize = true };
-                button.Click += (_, _) => { Close(); action(); };
+                button.Click += (_, _) =>
+                {
+                    Close();
+                    try { action(); }
+                    catch (Exception ex) { RotatingLogger.WriteException("Start shortcut action failed", ex); MessageBox.Show(ex.Message, "Opsis"); }
+                };
                 StyleShortcut(button);
                 shortcuts.Controls.Add(button);
             }
@@ -222,7 +264,12 @@ internal sealed class DesktopLauncher : Form
             AutoSize = true
         };
         StyleShortcut(conflicts);
-        conflicts.Click += (_, _) => HotkeyDiagnosticDialog.Open(this);
+        conflicts.Click += (_, _) =>
+        {
+            _ownedDialog = true;
+            try { HotkeyDiagnosticDialog.Open(this); }
+            finally { _ownedDialog = false; }
+        };
         launcherTools.Controls.Add(conflicts);
         layout.Controls.Add(launcherTools, 0, nextRow);
         _query.TextChanged += (_, _) => { _startResultLimit = 75; Filter(); };
@@ -271,7 +318,13 @@ internal sealed class DesktopLauncher : Form
             catch (OperationCanceledException) { }
             catch (Exception ex) { if (!IsDisposed && !Disposing) _query.PlaceholderText = ex.Message; }
         };
-        FormClosed += (_, _) => { _closing.Cancel(); _closing.Dispose(); };
+        // Dispose also covers a failed Show, which need not raise FormClosed.
+        Disposed += (_, _) =>
+        {
+            if (_closingDisposed) return;
+            _closingDisposed = true;
+            _closing.Cancel(); _closing.Dispose();
+        };
     }
 
     private void ResizeResultColumns()
@@ -333,7 +386,11 @@ internal sealed class DesktopLauncher : Form
 
     private static Entry[] ReadEntries(CancellationToken token, bool startMenu)
     {
-        var entries = WinApi.EnumerateAppWindows().Select(window => new Entry(window.Title, window.ExePath, window.Handle)).ToList();
+        var entries = WinApi.EnumerateAppWindows().Select(window =>
+        {
+            var identity = TaskbarWindowPreview.Identity(window.Handle);
+            return new Entry(window.Title, window.ExePath, window.Handle, WindowPid: identity.Pid, WindowThread: identity.Thread);
+        }).Where(x => x.WindowPid != 0 && x.WindowThread != 0).ToList();
         StartStudioPreferences.Data preferences;
         try { preferences = StartStudioPreferences.Read(); }
         catch (Exception ex) { RotatingLogger.Write("Start preferences: " + ex.Message); preferences = new(); }
@@ -510,7 +567,12 @@ internal sealed class DesktopLauncher : Form
         if (SelectedEntry is not Entry selected) return;
         try
         {
-            if (selected.Window != IntPtr.Zero) WinApi.BringToFront(selected.Window);
+            if (selected.Window != IntPtr.Zero)
+            {
+                if (!TaskbarWindowPreview.MatchesWindow(selected.Window, selected.WindowPid, selected.WindowThread))
+                    throw new InvalidOperationException("Window is no longer available or its identity changed.");
+                WinApi.BringToFront(selected.Window);
+            }
             else if (selected.Group.Length > 0 && !StartStudioPreferences.CanLaunchShortcut(selected.Target))
                 throw new InvalidOperationException("Start shortcut is no longer available or is linked.");
             else if (SafeLaunch.Reject(selected.Target) is { } reason)

@@ -50,6 +50,10 @@ namespace MotionDesk.Widgets
         // Μόνο Ctrl (π.χ. Ctrl+` για το SpotSearch των DeskContainers).
         public bool RegisterCtrl(Keys key, Action onPressed) => Register(MOD_CONTROL, (uint)key, onPressed);
 
+        // Start is a toggle, never repeat while a physical key is held down.
+        internal bool RegisterStartShortcut(Keys key, bool alternate, Action onPressed) =>
+            Register(MOD_CONTROL | (alternate ? MOD_ALT | MOD_SHIFT : 0u) | 0x4000u, (uint)key, onPressed);
+
         internal bool RegisterAltTab(bool reverse, Action onPressed) =>
             Register(MOD_ALT | (reverse ? MOD_SHIFT : 0u) | 0x4000u, (uint)Keys.Tab, onPressed);
 
