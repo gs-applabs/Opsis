@@ -3383,6 +3383,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 else
                 {
+                    AddShellOption(isEl ? "Taskbar: εμφάνιση (μηχανή Opsis)" : "Taskbar: look (Opsis engine)",
+                        isEl ? new[] { "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης" }
+                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour" },
+                        new[] { 0, 1, 2, 3, 4 }, () => (int)ShellEngine.Current,
+                        (value, _) => ShellEngine.Apply((ShellEngine.Look)value), ShellEngine.IsAvailable);
                     AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
                         isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),

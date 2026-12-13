@@ -181,12 +181,16 @@ Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:Sta
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+; Stays loaded in Explorer until Explorer restarts: replaced at restart when it is in use.
+#if FileExists(PublishDir + "\OpsisShell.dll")
+Source: "{#PublishDir}\OpsisShell.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete; BeforeInstall: NoteInstallTarget
+#endif
 #if FileExists(PublishDir + "\OpsisExplorer.dll")
 Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 #else
   #pragma message "OpsisExplorer.dll is not in PublishDir: this setup ships the classic Explorer menu and leaves any installed OpsisExplorer.dll unchanged. Run installer\build.ps1 (or installer\explorer\Build-Explorer.ps1) before ISCC for a release."
 #endif
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,\OpsisShell.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
 #ifdef CrawlerSetup
 #ifndef CrawlerEmbeddedSha256
   #define CrawlerEmbeddedSha256 "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"
