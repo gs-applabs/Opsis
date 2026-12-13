@@ -379,9 +379,11 @@ internal static class Program
                 StartMenuKey.Apply(style); Pump(2500);
                 Key(0x5B); Pump(6000);
                 bool open = ClassicStartMenu.IsOpen;
+                bool held = (GetAsyncKeyState(0x5B) & 0x8000) != 0;
+                if (held) Log("classic:windows-key-released", false, style + ": the Windows key stayed held");
                 Shot("classic-" + style);
                 Key(0x1B); Pump(1200);
-                Log("classic:" + style, open && !ClassicStartMenu.IsOpen, open ? "" : "the Windows key did not open it", new { open });
+                Log("classic:" + style, open && !held && !ClassicStartMenu.IsOpen, open ? "" : "the Windows key did not open it", new { open });
             }
             StartMenuKey.Apply("7"); Pump(3000);
             var button = StartMenuKey.StartButton;
@@ -408,6 +410,7 @@ internal static class Program
         mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero);
     }
 
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
 
