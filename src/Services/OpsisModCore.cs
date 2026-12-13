@@ -88,6 +88,7 @@ public static class OpsisModCore
     {
         lock (Sync)
         {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             if (!File.Exists(ConfigPath)) return new ModuleConfiguration();
             using var input = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (input.Length > 256 * 1024) throw new InvalidDataException("Module configuration too large.");
@@ -196,6 +197,8 @@ public static class OpsisModCore
             var introduced = enabled ? problems : problems.Where(p => !before.Contains(p)).ToArray();
             if (introduced.Count() > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, introduced));
             if (unchanged) return;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
         }
@@ -215,6 +218,8 @@ public static class OpsisModCore
                 state.Options[id] = options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (options.TryGetValue(option, out var previous) && previous == value) return;
             options[option] = value;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
             AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
         }

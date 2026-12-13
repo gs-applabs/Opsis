@@ -79,16 +79,15 @@ public static class OpsisFeatureSwitcher
         OpsisModCore.SetModule(id, enabled, WindowsPlatformCapabilities.CurrentBuild, false);
         try
         {
-            var s = AppSettings.Load();
             switch (id)
             {
                 case "windows.hot-corners":
-                    s.HotCornersEnabled = enabled; s.Save(); break;
+                    AppSettings.Update(s=>s.HotCornersEnabled=enabled); break;
                 case "windows.window-rules":
                     WindowRulesEngine.Instance.SetEnabled(enabled);
                     break;
                 case "automation.studio":
-                    s.OpsisAutomationsEnabled = enabled; s.Save(); break;
+                    AppSettings.Update(s=>s.OpsisAutomationsEnabled=enabled); break;
                 case "explorer.context-menu":
                     if (enabled) OpsisContextMenuStudio.Enable();
                     else OpsisContextMenuStudio.Disable();
@@ -98,18 +97,18 @@ public static class OpsisFeatureSwitcher
                     else WallpaperAccentEngine.Disable();
                     break;
                 case "cursor.effects":
-                    s.CursorFxEnabled = enabled;
-                    s.Save();
+                    AppSettings.Update(s=>s.CursorFxEnabled=enabled);
                     if (enabled) MotionDesk.UI.OpsisCursorFx.Start();
                     else MotionDesk.UI.OpsisCursorFx.Stop();
                     break;
             }
         }
-        catch
+        catch (Exception failure)
         {
             // Return the module registry to its original state if the adapter
             // could not be activated (e.g. unknown Start Menu ownership).
-            OpsisModCore.SetModule(id, previous, WindowsPlatformCapabilities.CurrentBuild, false);
+            try { OpsisModCore.SetModule(id, IsEnabled(id), WindowsPlatformCapabilities.CurrentBuild, false); }
+            catch(Exception recovery) { throw new AggregateException("Adapter failed and registry reconciliation failed; inspect Recovery Hub.",failure,recovery); }
             throw;
         }
     }

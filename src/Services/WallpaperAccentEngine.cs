@@ -116,19 +116,18 @@ public static class WallpaperAccentEngine
     {
         var accent = PreviewCurrent();
         OpsisRecoveryHub.Snapshot("Before changing Opsis wallpaper accent");
-        var settings = AppSettings.Load();
-        settings.WallpaperAccentHex = accent;
-        settings.WallpaperAccentEnabled = true;
-        settings.FollowWindowsAccent = false;
-        settings.Save();
+        AppSettings.Update(settings =>
+        {
+            settings.WallpaperAccentHex = accent;
+            settings.WallpaperAccentEnabled = true;
+            settings.FollowWindowsAccent = false;
+        });
         MotionDesk.UI.ThemeManager.RefreshOpsisAccent();
     }
 
     public static void Disable()
     {
-        var settings = AppSettings.Load();
-        settings.WallpaperAccentEnabled = false;
-        settings.Save();
+        AppSettings.Update(settings=>settings.WallpaperAccentEnabled=false);
         MotionDesk.UI.ThemeManager.RefreshOpsisAccent();
     }
 }

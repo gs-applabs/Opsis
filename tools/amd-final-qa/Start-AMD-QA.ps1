@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Menu','Inventory','SelfTest','Sample','Record')][string]$Mode='Menu',
-    [ValidateSet('3.0.0.3600','3.6.0.3750')][string]$TargetVersion='3.6.0.3750',
+    [ValidateSet('3.0.0.3600','3.6.0.3750','3.6.0.3800')][string]$TargetVersion='3.6.0.3800',
     [string]$CandidatePath,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSha256,
     [ValidatePattern('^[a-fA-F0-9]{40}$')][string]$SourceCommit

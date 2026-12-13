@@ -3590,6 +3590,7 @@ try
         OpsisFeatureSwitcher.Switchable.All(id => OpsisModCore.Catalog.Any(m => m.Id == id && m.HasNativeImplementation)),
         "all adapter ids correspond to real canonical modules");
     Check(!OpsisFeatureSwitcher.CanSwitch("start.shell-replacement"), "planned Start replacement not switchable");
+    Check(OpsisModCore.Catalog.Count(m=>!m.HasNativeImplementation)==4, "Four partial or planned registry modules remain explicitly uncertified");
     Check(OpsisFeatureSwitcher.CanSwitch("cursor.effects"), "Cursor FX has a real optional module adapter");
     Check(!AppSettings.Load().CursorFxEnabled, "Cursor FX defaults to disabled for existing users");
     var cursorPreferences = AppSettings.Load();

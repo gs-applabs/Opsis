@@ -147,7 +147,7 @@ public static class OpsisIntegrationAudit
             RotatingLogger.Write("Integration audit shell scan: " + ex.Message);
             external = Array.Empty<OpsisModCompatibility.Finding>();
         }
-        return new Report("2.8.0.2510", "3.0.0.3200", DateTime.UtcNow,
+        return new Report("2.8.0.2510", AppVersion.Short, DateTime.UtcNow,
             Baseline28, OpsisModCore.Catalog.Count, plugins,
             CandidatePluginFolders(), PluginHost.Instance.PendingApprovals.Count,
             OpsisPluginPackageAudit.Scan(), assets.Count,

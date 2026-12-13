@@ -51,7 +51,11 @@ namespace MotionDesk.UI
                         if (module.Group == "Widgets")
                         {
                             var sample = new OpsisWidgetDesigner.Layout { Name = "Preview sample", Binding = "Clock", Width = 450, Height = 180 };
-                            if (module.Id != "widgets.layout-studio") sample.Rows = [
+                            if (module.Id is "widgets.rainmeter-bridge" or "widgets.rainmeter-ini-import" or "widgets.designer" or "widgets.layout-studio")
+                                sample.Rows = [
+                                    new OpsisWidgetDesigner.Row("Clock", "", "#00D2FF", 24, Bounds:new(12,12,205,74)),
+                                    new OpsisWidgetDesigner.Row("CPU", "", "#00D2FF", 18, BarOrientation:"Horizontal", Bounds:new(232,85,200,76))];
+                            else sample.Rows = [
                                 new OpsisWidgetDesigner.Row("Clock", "", "#00D2FF", 24),
                                 new OpsisWidgetDesigner.Row("CPU", "", "#00D2FF", 18, BarOrientation: "Horizontal")];
                             widgetPreview = OpsisCustomWidgetWindow.RenderPreview(sample);

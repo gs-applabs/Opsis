@@ -69,9 +69,11 @@ public sealed class WindowRulesEngine : IDisposable
             throw new InvalidOperationException("Windows compatibility review is required.");
         if (enabled && AutoTileService.AutomaticAllowed)
             throw new InvalidOperationException("Suspend AutoTile first: it already owns automatic window placement.");
-        var settings = AppSettings.Load();
-        settings.WindowRulesEnabled = enabled;
-        settings.Save();
+        AppSettings.Update(settings =>
+        {
+            if(enabled && settings.AutoTileEnabled)throw new InvalidOperationException("Disable automatic AutoTile first.");
+            settings.WindowRulesEnabled=enabled;
+        });
         if (enabled) ReconcileSession();
         else { Stop(); Restore(); }
     }

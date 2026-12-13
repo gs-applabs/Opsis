@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "3.0.0.3600",
   "preparedAgainst": "4d2d52472c49ca11a20524b4244e5daaf4c23f48",
-  "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance. 3750 extension retains the original gate IDs and adds only version-specific physical observations.",
+  "scope": "All canonical groups; physical, VM-only and held cases separated. Case coverage is not acceptance. 3750 extension retains the original gate IDs and adds only version-specific physical observations. 3800 extends the existing recorder; no acceptance implied.",
   "cases": [
     {
       "id": "G01-01",
@@ -285,7 +285,8 @@
       "group": "G09",
       "mode": "PHYSICAL",
       "applicableVersions": [
-        "3.6.0.3750"
+        "3.6.0.3750",
+        "3.6.0.3800"
       ],
       "description": "Real FLOAT and DeskStrip coexist left/right, normal fullscreen hide/restore and normal application exit; verify no overlap and native tray restored. Do not kill Explorer on the primary PC."
     },
@@ -294,7 +295,8 @@
       "group": "G12",
       "mode": "PHYSICAL",
       "applicableVersions": [
-        "3.6.0.3750"
+        "3.6.0.3750",
+        "3.6.0.3800"
       ],
       "description": "With separately verified Media Suite already installed, play a synthetic local audio file, confirm the OPSIS media widget and overlay identify the correct source, Pause and Play, then close player and verify fallback or unavailable state. No changes to system endpoints or APO."
     },
@@ -303,14 +305,89 @@
       "group": "G18",
       "mode": "PHYSICAL",
       "applicableVersions": [
-        "3.6.0.3750"
+        "3.6.0.3750",
+        "3.6.0.3800"
       ],
       "description": "With separately verified compatible plugins already installed, observe Crawler, Chronikologio, Media Suite and OPSIS simultaneously; record exact app versions and whether each remains responsive. No installation, account secrets, live private feeds or changes to endpoints."
+    },
+    {
+      "id": "G09-04",
+      "group": "G09",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Start companion: exact monitor owner, popup bounds, switch display, keyboard activation, native fallback and orderly exit. Do not mark full Win-key takeover accepted."
+    },
+    {
+      "id": "G16-03",
+      "group": "G16",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Explorer Studio: synthetic local tabs, selected tab navigation, reviewed reorder, failed restore refusal, supported command toolbar and session capture; observe actual folder state."
+    },
+    {
+      "id": "G10-03",
+      "group": "G10",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Free widget canvas: mixed data-only meters, absolute X/Y/W/H, drag, resize, export/import, reopen, unsupported script refusal and preview without live registration."
+    },
+    {
+      "id": "G13-02",
+      "group": "G13",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "PrismVeil and portable appearance: all three owned surfaces, high contrast, five official packages, explicit prior-version appearance activation and recovery on synthetic profile."
+    },
+    {
+      "id": "G08-03",
+      "group": "G08",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Workspace zones: two distinct monitors, capture profile, change zones, apply reviewed profile, restore, ambiguous or missing monitor refusal; do not move unrelated data."
+    },
+    {
+      "id": "G09-05",
+      "group": "G09",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "AutoTile: benign windows, negative monitor origin, reviewed placement, undo, failed or stale owner refusal; DeskStrip coexists without overlapping edge."
+    },
+    {
+      "id": "G12-05",
+      "group": "G12",
+      "mode": "PHYSICAL",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Audio visualizer: synthetic audio, silent frame, device change with permission, bounded spectrum, disconnect and resume. No system audio effects or unapproved microphone capture."
+    },
+    {
+      "id": "G22-04",
+      "group": "G22",
+      "mode": "HOLD",
+      "applicableVersions": [
+        "3.6.0.3800"
+      ],
+      "description": "Full Windhawk integration remains blocked until Claude provides exact reviewed commit, supported build matrix, ownership/conflicts, reversible integration and independent evidence. Do not infer completion."
     }
   ],
   "supportedVersions": [
     "3.0.0.3600",
-    "3.6.0.3750"
+    "3.6.0.3750",
+    "3.6.0.3800"
   ],
-  "matrix3750Base": "265093c6d4b08f59e0103ab17666e1481adc03a8"
+  "matrix3750Base": "265093c6d4b08f59e0103ab17666e1481adc03a8",
+  "matrix3800Base": "b9c3f9d36423584e67973953722b6b9499a387e6"
 }

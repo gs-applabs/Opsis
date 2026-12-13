@@ -1,0 +1,440 @@
+{
+  "schema": 1,
+  "version": "3.6.0.3800",
+  "base": "b9c3f9d36423584e67973953722b6b9499a387e6",
+  "scope": "Source owner and QA routing only; no functional acceptance.",
+  "modules": [
+    {
+      "id": "safety.compat-guard",
+      "group": "Safety",
+      "label": "Windows Compatibility Guard",
+      "native": true,
+      "owner": "src/Services/WindowsUpdateGuard.cs",
+      "gate": "G16-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "safety.recovery-hub",
+      "group": "Safety",
+      "label": "Opsis Recovery Hub",
+      "native": true,
+      "owner": "src/Services/OpsisRecoveryHub.cs",
+      "gate": "G14-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "system.diagnostics",
+      "group": "Safety",
+      "label": "Desktop Diagnostics",
+      "native": true,
+      "owner": "src/Services/DesktopDiagnostics.cs",
+      "gate": "G22-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "start.launcher",
+      "group": "Start",
+      "label": "Start Studio with tiles/folders/pins",
+      "native": true,
+      "owner": "src/Widgets/DesktopLauncher.cs",
+      "gate": "G09-04",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "start.native-preferences",
+      "group": "Start",
+      "label": "Native Windows Start preferences (current user)",
+      "native": true,
+      "owner": "src/Services/NativeStartPreferences.cs",
+      "gate": "G16-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "start.shell-replacement",
+      "group": "Start",
+      "label": "Custom Windows Start replacement (planned)",
+      "native": false,
+      "owner": "src/Services/ShellAuthorityManager.cs",
+      "gate": "G22-04",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "taskbar.native",
+      "group": "Taskbar",
+      "label": "Windows Taskbar options",
+      "native": true,
+      "owner": "src/Services/TaskbarViewProfiles.cs",
+      "gate": "G16-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "taskbar.opsis-replacement",
+      "group": "Taskbar",
+      "label": "Opsis Replacement Taskbar",
+      "native": true,
+      "owner": "src/Widgets/ReplacementTaskbar.cs",
+      "gate": "G09-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "taskbar.designer",
+      "group": "Taskbar",
+      "label": "Opsis Taskbar Visual Designer",
+      "native": true,
+      "owner": "src/Services/OpsisTaskbarDesigner.cs",
+      "gate": "G09-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "taskbar.animation",
+      "group": "Taskbar",
+      "label": "Low-frequency active app pulse",
+      "native": true,
+      "owner": "src/Widgets/ReplacementTaskbar.cs",
+      "gate": "G09-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "explorer.native",
+      "group": "Explorer",
+      "label": "Explorer view preferences",
+      "native": true,
+      "owner": "src/Services/ExplorerViewProfiles.cs",
+      "gate": "G16-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "explorer.advanced",
+      "group": "Explorer",
+      "label": "Explorer Studio 2.0 extensions (partial)",
+      "native": false,
+      "owner": "src/Services/ExplorerTabLifecycle.cs",
+      "gate": "G16-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "explorer.context-menu",
+      "group": "Explorer",
+      "label": "HKCU-owned Opsis Context Menu Studio",
+      "native": true,
+      "owner": "src/Services/OpsisContextMenuStudio.cs",
+      "gate": "G16-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "windows.hot-corners",
+      "group": "Desktop",
+      "label": "Hot Corners",
+      "native": true,
+      "owner": "src/Services/HotCornersService.cs",
+      "gate": "G12-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "windows.window-rules",
+      "group": "Desktop",
+      "label": "Window Rules",
+      "native": true,
+      "owner": "src/Services/WindowRulesEngine.cs",
+      "gate": "G09-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.snap-layouts",
+      "group": "Desktop",
+      "label": "Desktop Snap Layouts and AutoTile",
+      "native": true,
+      "owner": "src/Services/AutoTileService.cs",
+      "gate": "G09-05",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.window-switcher",
+      "group": "Desktop",
+      "label": "DeskFlip window switcher and visual layouts",
+      "native": true,
+      "owner": "src/Widgets/DeskFlipEngine.cs",
+      "gate": "G06-04",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.spaces",
+      "group": "Desktop",
+      "label": "Virtual Workspaces",
+      "native": true,
+      "owner": "src/Services/VirtualWorkspaces.cs",
+      "gate": "G08-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.multi-monitor",
+      "group": "Desktop",
+      "label": "Per-monitor profiles and wallpaper",
+      "native": true,
+      "owner": "src/Services/WorkspaceProfileService.cs",
+      "gate": "G08-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.command-palette",
+      "group": "Desktop",
+      "label": "Opsis Command Palette",
+      "native": true,
+      "owner": "src/UI/MainWindow.cs",
+      "gate": "G02-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "desktop.lock-screen",
+      "group": "Desktop",
+      "label": "Lock Screen settings",
+      "native": true,
+      "owner": "src/Widgets/LockScreenEngine.cs",
+      "gate": "G15-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "cursor.trails",
+      "group": "Mouse",
+      "label": "Native pointer trails",
+      "native": true,
+      "owner": "src/Widgets/DeskCursorsEngine.cs",
+      "gate": "G01-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "cursor.effects",
+      "group": "Mouse",
+      "label": "Cursor Halo/Ripple FX overlay",
+      "native": true,
+      "owner": "src/UI/OpsisCursorFx.cs",
+      "gate": "G01-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "screensaver.native",
+      "group": "Desktop",
+      "label": "Windows Screen Saver controls",
+      "native": true,
+      "owner": "src/UI/OpsisScreensaverSettingsForm.cs",
+      "gate": "G15-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "screensaver.creator",
+      "group": "Desktop",
+      "label": "Built-in Windows .scr host and opt-in selection",
+      "native": true,
+      "owner": "src/Services/OpsisScreensaverHost.cs",
+      "gate": "G15-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "screensaver.preview",
+      "group": "Desktop",
+      "label": "Native clock/image screensaver scene preview",
+      "native": true,
+      "owner": "src/UI/OpsisScreensaverPreviewForm.cs",
+      "gate": "G15-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "theme.appearance-presets",
+      "group": "Themes",
+      "label": "Appearance Presets",
+      "native": true,
+      "owner": "src/Services/AppearancePresets.cs",
+      "gate": "G13-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "theme.icon-atlas",
+      "group": "Themes",
+      "label": "IconAtlas role packs, exact-value recovery and folder colours",
+      "native": true,
+      "owner": "src/Widgets/IconAtlasEngine.cs",
+      "gate": "G01-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "theme.dynamic-accent",
+      "group": "Themes",
+      "label": "Opt-in wallpaper-derived Opsis accents",
+      "native": true,
+      "owner": "src/Services/WallpaperAccentEngine.cs",
+      "gate": "G13-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "theme.gallery-marketplace",
+      "group": "Themes",
+      "label": "Theme Marketplace (partial)",
+      "native": false,
+      "owner": "src/Services/OpsisEcosystemGallery.cs",
+      "gate": "G13-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "theme.pack-export",
+      "group": "Themes",
+      "label": "Safe .opsis-theme pack import/export",
+      "native": true,
+      "owner": "src/Services/OpsisThemeBundle.cs",
+      "gate": "G13-02",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.weather",
+      "group": "Wallpaper",
+      "label": "Live Weather Wallpaper",
+      "native": true,
+      "owner": "src/Widgets/WallpaperWindow.cs",
+      "gate": "G19-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.scene-composer",
+      "group": "Wallpaper",
+      "label": "Weather Scene Composer",
+      "native": true,
+      "owner": "src/Services/WeatherSceneComposer.cs",
+      "gate": "G19-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.scene-rules",
+      "group": "Wallpaper",
+      "label": "Weather Scene scheduled rules",
+      "native": true,
+      "owner": "src/Services/AutomationService.cs",
+      "gate": "G12-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.scene-3d",
+      "group": "Wallpaper",
+      "label": "Spatial 2.5D/WebGL2 weather overlays with 2D fallback",
+      "native": true,
+      "owner": "src/Widgets/WallpaperWindow.cs",
+      "gate": "G19-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.performance",
+      "group": "Wallpaper",
+      "label": "Adaptive wallpaper performance profiles",
+      "native": true,
+      "owner": "src/Services/PerformanceProfile.cs",
+      "gate": "G05-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "wallpaper.gpu-manager",
+      "group": "Wallpaper",
+      "label": "GPU rendering controls",
+      "native": true,
+      "owner": "src/Services/GpuMonitorService.cs",
+      "gate": "G05-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.opsis",
+      "group": "Widgets",
+      "label": "Opsis native widget engine",
+      "native": true,
+      "owner": "src/Widgets/WidgetEngine.cs",
+      "gate": "G10-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.rainmeter-bridge",
+      "group": "Widgets",
+      "label": "Independent advanced Rainmeter-format conversion (partial)",
+      "native": false,
+      "owner": "src/Services/OpsisRainmeterSkinImporter.cs",
+      "gate": "G10-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.rainmeter-ini-import",
+      "group": "Widgets",
+      "label": "Built-in Rainmeter-format String/Time/CPU/RAM conversion",
+      "native": true,
+      "owner": "src/Services/OpsisRainmeterSkinImporter.cs",
+      "gate": "G10-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.designer",
+      "group": "Widgets",
+      "label": "Native drag-and-drop Widget Visual Designer",
+      "native": true,
+      "owner": "src/UI/OpsisWidgetVisualDesignerForm.cs",
+      "gate": "G10-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.layout-studio",
+      "group": "Widgets",
+      "label": "Native Clock/Date/Text Widget Layout Studio",
+      "native": true,
+      "owner": "src/Services/OpsisWidgetDesigner.cs",
+      "gate": "G10-03",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "widgets.data-sources",
+      "group": "Widgets",
+      "label": "Widget Data Sources and Plugin feeds",
+      "native": true,
+      "owner": "src/Services/PluginHost.cs",
+      "gate": "G11-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "automation.studio",
+      "group": "Automation",
+      "label": "Opsis Automation Studio",
+      "native": true,
+      "owner": "src/Services/OpsisAutomationStudio.cs",
+      "gate": "G12-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "automation.profile-scheduler",
+      "group": "Automation",
+      "label": "Scheduled appearance and scene profiles",
+      "native": true,
+      "owner": "src/Services/AutomationService.cs",
+      "gate": "G12-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "plugin.sdk",
+      "group": "Plugins",
+      "label": "Opsis Plugin SDK and ABI",
+      "native": true,
+      "owner": "src/Services/PluginCapabilityManifest.cs",
+      "gate": "G11-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "plugin.gallery",
+      "group": "Plugins",
+      "label": "Unified contribution Gallery",
+      "native": true,
+      "owner": "src/Services/OpsisEcosystemGallery.cs",
+      "gate": "G17-01",
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "control.opsis-center",
+      "group": "Control Center",
+      "label": "Unified Opsis Control Center",
+      "native": true,
+      "owner": "src/UI/MainWindow.ModulePreview.cs",
+      "gate": "G02-01",
+      "status": "NOT_TESTED"
+    }
+  ]
+}
