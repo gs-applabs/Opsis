@@ -117,6 +117,17 @@ internal static class Program
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
             ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
+        // Exercise the real popup owned by the visible overlay, not a second launcher.
+        var startBar = originalBars.First(x => x.Visible);
+        var startScreen = Screen.FromControl(startBar);
+        check(ReplacementTaskbar.OpenStartForScreen(startScreen), "actual Start invocation admitted on current shell");
+        var startPopup = DesktopLauncher.StartWindowForTest;
+        check(startPopup != null && startPopup.Visible && startScreen.WorkingArea.Contains(startPopup.Bounds), "real Start popup fits owner working area");
+        DesktopLauncher.CloseStartForDisplay("nonexistent-fixture-display");
+        check(ReferenceEquals(startPopup, DesktopLauncher.StartWindowForTest), "unrelated display cannot close real Start popup");
+        DesktopLauncher.CloseStartForDisplay(startScreen.DeviceName);
+        check(DesktopLauncher.StartWindowForTest == null, "owning display closes real Start popup");
+        check(ReplacementTaskbar.OpenStartForScreen(startScreen), "Start reopens on same shell generation");
         bool killed = false;
         try
         {
@@ -149,6 +160,7 @@ internal static class Program
                 "new shell verified");
             check(originalBars.All(x => x.IsDisposed) &&
                 ReplacementTaskbar.OverlayWindowsForTest().Any(x => x.Visible), "old overlays disposed and new overlay visible");
+            check(DesktopLauncher.StartWindowForTest == null, "old Start popup released on real Explorer generation change");
             check(dock.IsEnabled && ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible)
                 .All(bar => DeskStripHostEngine.TaskbarReservations().All(reservation => !bar.Bounds.IntersectsWith(reservation))),
                 "DeskStrip and FLOAT coexist after actual Explorer restart");

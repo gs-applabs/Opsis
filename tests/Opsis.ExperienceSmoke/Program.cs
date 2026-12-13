@@ -2833,19 +2833,19 @@ try
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false, true) == "Ctrl+Alt+Shift+Space",
         "Start invocation diagnostics reflect the registered shortcut or explicit failure");
-    Check(DesktopLauncher.SameStartDisplay("DISPLAY1", "display1") && !DesktopLauncher.SameStartDisplay("DISPLAY1", "DISPLAY2") &&
-        !DesktopLauncher.SameStartDisplay(null, "DISPLAY1"), "Start toggle is local to the owning display");
+    Check(MotionDesk.Widgets.DesktopLauncher.SameStartDisplay("DISPLAY1", "display1") && !MotionDesk.Widgets.DesktopLauncher.SameStartDisplay("DISPLAY1", "DISPLAY2") &&
+        !MotionDesk.Widgets.DesktopLauncher.SameStartDisplay(null, "DISPLAY1"), "Start toggle is local to the owning display");
     var startShell = (new IntPtr(123), 101u);
-    Check(ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,startShell,startShell) &&
-        !ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,startShell,(new IntPtr(123),102u)) &&
-        !ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,default,default) &&
-        !ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,true,startShell,startShell) &&
-        !ReplacementTaskbar.StartOwnerIsCurrent(true,true,false,false,startShell,startShell) &&
-        !ReplacementTaskbar.StartOwnerIsCurrent(false,true,true,false,startShell,startShell),
+    Check(MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,startShell,startShell) &&
+        !MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,startShell,(new IntPtr(123),102u)) &&
+        !MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,false,default,default) &&
+        !MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(true,true,true,true,startShell,startShell) &&
+        !MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(true,true,false,false,startShell,startShell) &&
+        !MotionDesk.Widgets.ReplacementTaskbar.StartOwnerIsCurrent(false,true,true,false,startShell,startShell),
         "Start invocation rejects stale shell, missing owner, fullscreen and held admission");
     var startWork = new Rectangle(-1920, 0, 1280, 720);
-    Check(startWork.Contains(DesktopLauncher.StartBounds(new Rectangle(-1920,680,1280,40),startWork,new Size(1800,1200))) &&
-        startWork.Contains(DesktopLauncher.StartBounds(new Rectangle(-680,0,40,720),startWork,new Size(575,390))),
+    Check(startWork.Contains(MotionDesk.Widgets.DesktopLauncher.StartBounds(new Rectangle(-1920,680,1280,40),startWork,new Size(1800,1200))) &&
+        startWork.Contains(MotionDesk.Widgets.DesktopLauncher.StartBounds(new Rectangle(-680,0,40,720),startWork,new Size(575,390))),
         "Start geometry stays inside negative-coordinate work area and oversized display layout");
     Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Count(s => s.StartsWith("Spectrum ", StringComparison.Ordinal)) == 7,
         "Seven canonical Spectrum color styles are available");

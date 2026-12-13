@@ -57,6 +57,7 @@ internal sealed class DesktopLauncher : Form
     internal static bool SameStartDisplay(string? current, string requested) =>
         current != null && string.Equals(current, requested, StringComparison.OrdinalIgnoreCase);
 
+    internal static Form? StartWindowForTest => _visible is { IsDisposed: false, _startMenu: true } menu ? menu : null;
     internal static void CloseStartForDisplay(string display)
     {
         if (_visible is { IsDisposed: false, _startMenu: true } menu && SameStartDisplay(menu._startDisplay, display))

@@ -43,7 +43,14 @@ test('#44/#45 joined zones need adjacent edges and a user-controlled boundary', 
   const tile=read('src/Services/AutoTileService.cs');
   assert.match(tile,/TrySpanWindow/);
   assert.match(tile,/RestoreSpan/);
-  assert.match(tile,/ResumeAutomaticTilingAfterSpans/);
+  // Span suppression is transient; do not re-enable a preference the user disabled.
+  assert.match(tile,/ShouldApplyAutomatic\(AutomaticAllowed, SpanUndo\.Count\)/);
+  assert.match(tile,/PruneExpiredSpans\(\);\s*if \(!ShouldApplyAutomatic/);
+  const span = tile.slice(tile.indexOf('internal static bool TrySpanWindow'), tile.indexOf('internal static bool RestoreSpan'));
+  assert.ok(span.length > 0);
+  assert.match(span,/SpanUndo\[window\]/);
+  assert.doesNotMatch(span,/AutoTileEnabled\s*=|\.Save\(|AppSettings\.Update\(/);
+  assert.match(read('tests/Opsis.ExperienceSmoke/Program.cs'), /!AutoTileService\.ShouldApplyAutomatic\(true, 1\)/);
   assert.match(read('src/Widgets/ZoneLayoutEditorForm.cs'), /TryResizeSharedBorder/);
 });
 test('#78 microphone input is explicit and output loopback remains default', () => {
