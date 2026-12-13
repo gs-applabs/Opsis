@@ -270,6 +270,21 @@ internal static class Program
             catch { return false; }
         });
         Console.WriteLine($"TREE taskbar-thread={GetWindowThreadProcessId(FindWindow("Shell_TrayWnd", null), out var owner)} owner={owner} explorers={string.Join(",", Process.GetProcessesByName("explorer").Select(x => x.Id))}");
+        var trayWindow = FindWindow("Shell_TrayWnd", null);
+        EnumChildWindows(trayWindow, (child, _) =>
+        {
+            var name = new System.Text.StringBuilder(200); GetClassName(child, name, 200);
+            uint childThread = GetWindowThreadProcessId(child, out int childProcess);
+            Console.WriteLine($"TREE child {name} thread={childThread} process={childProcess}");
+            return true;
+        }, IntPtr.Zero);
+        try
+        {
+            foreach (ProcessModule m in Process.GetProcessById(owner).Modules)
+                if (m.ModuleName.Contains("Xaml", StringComparison.OrdinalIgnoreCase) || m.ModuleName.Contains("Taskbar", StringComparison.OrdinalIgnoreCase) || m.ModuleName.StartsWith("Opsis", StringComparison.OrdinalIgnoreCase))
+                    Console.WriteLine($"TREE module {m.ModuleName} {m.FileVersionInfo.FileVersion}");
+        }
+        catch (Exception ex) { Console.WriteLine("TREE modules unavailable: " + ex.Message); }
         // A new window changes the taskbar: do its elements show up then?
         var extra = new Form { Text = "Opsis audit window after attach", Size = new Size(300, 200) };
         extra.Show(); Pump(4000); extra.Close(); Pump(2000);
@@ -551,6 +566,8 @@ internal static class Program
     }
 
     private delegate bool Visitor(IntPtr h, IntPtr p);
+    private delegate bool ChildProc(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, ChildProc callback, IntPtr data);
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? title);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
