@@ -14,6 +14,7 @@ internal static class StartMenuKey
     internal static readonly string[] Styles = { "Off", "XP", "Vista", "7", "8", "10" };
 
     private static readonly object Gate = new();
+    private static readonly IntPtr Own = 0x4F50;   // marks the keys Opsis itself sends
     private static readonly HookProc Keyboard = OnKey, Mouse = OnMouse;   // kept alive for the native hooks
     private static Thread? _thread;
     private static uint _threadId;
@@ -84,6 +85,8 @@ internal static class StartMenuKey
         }
     }
 
+    internal static Rectangle StartButton => Rectangle.FromLTRB(_button.Left, _button.Top, _button.Right, _button.Bottom);
+
     // The button has no window of its own on Windows 11: UI Automation gives its rectangle.
     private static void Locate()
     {
@@ -119,7 +122,7 @@ internal static class StartMenuKey
         if (code == 0)
         {
             var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data);
-            if ((key.Flags & 0x10 /* injected */) == 0)
+            if (key.Extra != Own)   // on-screen keyboards and remote desktop inject keys too: those count
             {
                 bool down = message == 0x100 || message == 0x104, win = key.Code is 0x5B or 0x5C;
                 if (down && win) { if (!_winDown) { _winDown = true; _alone = !OtherKeyHeld(); } }
@@ -167,7 +170,7 @@ internal static class StartMenuKey
     private static bool OverTaskbar(POINT point) => GetAncestor(WindowFromPoint(point), 2) == FindWindow("Shell_TrayWnd", null);
 
     private static INPUT Key(ushort code, bool up, bool extended = false) =>
-        new() { Type = 1, Code = code, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) };
+        new() { Type = 1, Code = code, Extra = Own, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) };
 
     private static void Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>());
 
