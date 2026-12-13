@@ -55,6 +55,6 @@ Remove-Item -LiteralPath @($obj, (Join-Path $out "OpsisExplorer.lib"), (Join-Pat
 $shellSource = Join-Path $PSScriptRoot '..\..\native\OpsisShell\OpsisShell.cpp'
 $shellDll = Join-Path $out 'OpsisShell.dll'
 $shellObj = Join-Path $out 'OpsisShell.obj'
-& $compiler.Source /nologo /utf-8 /std:c++20 /O2 /W3 /EHsc /LD /MT "/Fo$shellObj" "/Fe$shellDll" $shellSource /link "/IMPLIB:$out\OpsisShell.lib" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:DllCanUnloadNow,PRIVATE windowsapp.lib advapi32.lib ole32.lib user32.lib
+& $compiler.Source /nologo /utf-8 /std:c++20 /O2 /W3 /EHsc /LD /MT "/Fo$shellObj" "/Fe$shellDll" $shellSource /link "/IMPLIB:$out\OpsisShell.lib" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:OpsisShellHook /EXPORT:DllCanUnloadNow,PRIVATE windowsapp.lib advapi32.lib ole32.lib user32.lib
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $shellDll)) { throw 'Opsis shell engine compilation failed.' }
 Remove-Item -LiteralPath @($shellObj, (Join-Path $out "OpsisShell.lib"), (Join-Path $out "OpsisShell.exp")) -ErrorAction SilentlyContinue

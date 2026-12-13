@@ -163,23 +163,37 @@ public static class ShellEngine
         int explorer = TaskbarProcess();
         if (explorer == 0) throw new InvalidOperationException("Native taskbar is not available (Explorer is not running).");
         if (explorer == _injectedInto) return;
-        if (!IsLoaded(explorer))
-        {
-            int result = 0, attached = 0;
-            var answers = new List<string>();
-            // Each XAML UI thread of Explorer has its own numbered connection and the numbers can have gaps.
-            for (int i = 1; i <= 32; i++)
-            {
-                result = InitializeXamlDiagnosticsEx("VisualDiagConnection" + i, (uint)explorer, null, DllPath, Tap, null);
-                if (result >= 0) attached++;
-                if (result != unchecked((int)0x80070490)) answers.Add($"{i}={result:X}");   // 80070490: no such connection
-            }
-            using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.SetValue("Connections", string.Join(" ", answers));
-            if (attached == 0) throw new InvalidOperationException($"The shell engine could not be loaded (0x{result:X8}).");
-            RotatingLogger.Write($"Shell engine: loaded into Explorer {explorer}; connections {string.Join(" ", answers)}.");
-        }
+        if (!IsLoaded(explorer)) Inject(explorer);
         _injectedInto = explorer;
         Watch(explorer);
+    }
+
+    // A message hook on the taskbar thread brings the module into Explorer; it connects from the inside.
+    private static void Inject(int explorer)
+    {
+        var tray = FindWindow("Shell_TrayWnd", null);
+        uint thread = GetWindowThreadProcessId(tray, out int owner);
+        if (thread == 0 || owner != explorer) throw new InvalidOperationException("Native taskbar is not available (Explorer is not running).");
+        var module = NativeLibrary.Load(DllPath);
+        var hook = SetWindowsHookEx(3 /* WH_GETMESSAGE */, NativeLibrary.GetExport(module, "OpsisShellHook"), module, thread);
+        if (hook == IntPtr.Zero) throw new InvalidOperationException($"The shell engine could not be loaded (error {Marshal.GetLastWin32Error()}).");
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(Key)) key.DeleteValue("Connections", false);
+            var wait = Stopwatch.StartNew();
+            string? answer;
+            do
+            {
+                PostThreadMessage(thread, 0 /* WM_NULL */, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(100);
+                using var key = Registry.CurrentUser.OpenSubKey(Key);
+                answer = key?.GetValue("Connections") as string;
+            } while (answer == null && wait.Elapsed < TimeSpan.FromSeconds(10));
+            if (answer == null || !answer.EndsWith("=00000000", StringComparison.Ordinal))
+                throw new InvalidOperationException("The shell engine could not be loaded (" + (answer ?? "no answer from Explorer") + ").");
+            RotatingLogger.Write($"Shell engine: loaded into Explorer {explorer}; connection {answer}.");
+        }
+        finally { UnhookWindowsHookEx(hook); }
     }
 
     // Explorer dying right after the load is treated as our fault: the engine goes off and stays off.
@@ -231,8 +245,9 @@ public static class ShellEngine
         return process;
     }
 
-    [DllImport("Windows.UI.Xaml.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int InitializeXamlDiagnosticsEx(string endPointName, uint pid, string? diagnosticsDll, string tapDll, Guid tapClsid, string? data);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int hook, IntPtr procedure, IntPtr module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint thread, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? windowName);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
 }
