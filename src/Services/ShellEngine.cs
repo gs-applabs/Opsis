@@ -148,6 +148,7 @@ public static class ShellEngine
     /// <summary>At start-up: re-apply the saved look (also after Explorer was restarted).</summary>
     public static void Resume()
     {
+        StartMenuKey.Resume();
         ShellStartEngine.Resume();
         var look = Current;
         if (look == Look.Windows || !IsAvailable || SafeModeService.IsSafeMode || AppSettings.Peek().ReplaceWindowsTaskbar) return;
@@ -176,6 +177,7 @@ public static class ShellEngine
     public static void Suspend()
     {
         ShellStartEngine.Suspend();
+        StartMenuKey.Stop();
         lock (Gate)
         {
             _watch?.Dispose(); _watch = null;
