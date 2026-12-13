@@ -428,8 +428,8 @@ public static class OpsisRainmeterSkinImporter
             if (kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) || kind.Equals("Image", StringComparison.OrdinalIgnoreCase))
             {
                 // Refuse absolute mixed positions that cannot be represented by stacked rows.
-                if (options.Remove("X", out var x) && VisualNumber(x, 0, 0, 1200) != 0 ||
-                    options.Remove("Y", out var y) && VisualNumber(y, 0, 0, 700) != 0)
+                if (options.Remove("X", out var stackedX) && VisualNumber(stackedX, 0, 0, 1200) != 0 ||
+                    options.Remove("Y", out var stackedY) && VisualNumber(stackedY, 0, 0, 700) != 0)
                     throw new InvalidDataException("Mixed visual meters support stacked rows only, not absolute offsets.");
                 var part = new KeyValuePair<string, Dictionary<string, string>>(meter.Key, options);
                 subset.Add(meter.Key, options);
@@ -458,9 +458,9 @@ public static class OpsisRainmeterSkinImporter
             {
                 var part=converted[^1];
                 int width=options.TryGetValue("W",out var widthText)?VisualNumber(widthText,part.Width,1,1200):part.Width;
-                int height=options.TryGetValue("H",out var heightText)?VisualNumber(heightText,part.Height,1,700):part.Height;
-                if(!OpsisWidgetDesigner.ValidBounds(new(x,y,width,height),1200,700))throw new InvalidDataException("Meter exceeds free canvas bounds.");
-                boxes.Add(new(x,y,width,height)); cursorY=y+height;
+                int meterHeight=options.TryGetValue("H",out var heightText)?VisualNumber(heightText,part.Height,1,700):part.Height;
+                if(!OpsisWidgetDesigner.ValidBounds(new(x,y,width,meterHeight),1200,700))throw new InvalidDataException("Meter exceeds free canvas bounds.");
+                boxes.Add(new(x,y,width,meterHeight)); cursorY=y+meterHeight;
             }
         }
         if (sections.Keys.Any(x => !used.Contains(x))) throw new InvalidDataException("Unrecognized active skin section.");

@@ -4539,6 +4539,10 @@ try
         "Free Rainmeter canvas preserves explicit coordinates and extents");
     Check(OpsisWidgetDesigner.ScaleBounds(freeRain.Rows[1].Bounds!,430,100,new Rectangle(0,0,860,200))==new Rectangle(460,10,400,160),
         "Free widget placement scales exact edges in existing renderer");
+    Check(OpsisWidgetDesigner.MoveBounds(freeRain.Rows[1].Bounds!,900,-50,430,100)==new OpsisWidgetDesigner.ElementBounds(230,0,200,80),
+        "Free canvas drag clamps to canvas edges");
+    Check(OpsisWidgetDesigner.ParsePortable(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(freeRain)).Rows!.SequenceEqual(freeRain.Rows),
+        "Free layout portable JSON preserves element positions");
     using(var freeImage=MotionDesk.UI.OpsisCustomWidgetWindow.RenderPreview(freeRain))
         Check(freeImage.Width==430 && freeImage.Height==100,"Free canvas uses real native preview renderer");
     var multiFile = Path.Combine(folder, "Multi Meter.ini");

@@ -141,6 +141,8 @@ public static class OpsisWidgetDesigner
             foreach (var row in rows.EnumerateArray())
             {
                 PluginCapabilityManifest.RequireUniqueFields(row);
+                if(row.TryGetProperty("Bounds",out var bounds) && bounds.ValueKind!=JsonValueKind.Null)
+                    PluginCapabilityManifest.RequireUniqueFields(bounds);
                 if (row.TryGetProperty("Shapes", out var rowShapes) && rowShapes.ValueKind == JsonValueKind.Array)
                     foreach (var shape in rowShapes.EnumerateArray()) PluginCapabilityManifest.RequireUniqueFields(shape);
             }
@@ -300,6 +302,9 @@ public static class OpsisWidgetDesigner
 
     internal static bool ValidBounds(ElementBounds b,int width,int height) => b.X>=0 && b.Y>=0 && b.Width>=1 && b.Height>=1 &&
         (long)b.X+b.Width<=width && (long)b.Y+b.Height<=height;
+
+    internal static ElementBounds MoveBounds(ElementBounds b,int x,int y,int width,int height) =>
+        b with { X=Math.Clamp(x,0,width-b.Width), Y=Math.Clamp(y,0,height-b.Height) };
 
     internal static Rectangle ScaleBounds(ElementBounds b,int width,int height,Rectangle area)
     {

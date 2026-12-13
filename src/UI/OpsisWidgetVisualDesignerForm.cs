@@ -162,6 +162,10 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
             {
                 var saved = OpsisWidgetDesigner.Read(_originalName);
                 if (saved.Rows != null) throw new InvalidOperationException("The saved layout changed type. Reopen the designer.");
+                _reviewed=OpsisWidgetDesigner.Copy(saved);
+                _layout.FontFace=saved.FontFace;_layout.StringStyle=saved.StringStyle;_layout.StringAlign=saved.StringAlign;
+                _layout.BarOrientation=saved.BarOrientation;_layout.BarFlip=saved.BarFlip;_layout.HistogramStart=saved.HistogramStart;
+                _layout.Shapes=saved.Shapes;_layout.WebpBase64=saved.WebpBase64;
                 _binding.SelectedItem = saved.Binding; RefreshFormats(saved.DisplayFormat);
                 _x.Value = saved.ContentXPercent; _y.Value = saved.ContentYPercent; _fontSize.Value = saved.FontSize;
                 _opacity.Value = saved.OpacityPercent; _border.Checked = saved.ShowWidgetBorder;
@@ -279,7 +283,32 @@ public sealed class OpsisWidgetVisualDesignerForm : Form
         Button("Stack / Στοίβαξη",()=>{foreach(DataGridViewRow row in grid.Rows)for(int i=11;i<=14;i++)row.Cells[i].Value=null;});
         Button("Save / Αποθήκευση", () => Save(false));
         Button("Save as / Αντίγραφο", () => Save(true));
-        Button("Preview / Προβολή", () => { Collect(); using var f = new OpsisCustomWidgetWindow(OpsisWidgetDesigner.Copy(_layout)); f.ShowDialog(this); });
+        Button("Drag elements / Μετακίνηση στοιχείων",()=>
+        {
+            Collect();
+            if(_layout.Rows!.Any(r=>r.Bounds==null))throw new InvalidOperationException("Enable Free canvas first / Ενεργοποιήστε πρώτα την ελεύθερη διάταξη.");
+            var edited=OpsisWidgetDesigner.Copy(_layout);
+            using var dialog=new Form { Text="Free canvas / Ελεύθερη διάταξη",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,520),MinimumSize=new Size(480,330) };
+            using var picture=new PictureBox { Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.StretchImage,AccessibleName="Drag widget elements" };
+            var buttons=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft };
+            buttons.Controls.Add(new Button { Text="Apply positions / Εφαρμογή",AutoSize=true,DialogResult=DialogResult.OK });
+            buttons.Controls.Add(new Button { Text="Cancel / Ακύρωση",AutoSize=true,DialogResult=DialogResult.Cancel });
+            dialog.Controls.Add(picture);dialog.Controls.Add(buttons);
+            void DrawPreview(){var previous=picture.Image;picture.Image=OpsisCustomWidgetWindow.RenderPreview(edited);previous?.Dispose();picture.Invalidate();}
+            int selected=-1; Point down=Point.Empty; OpsisWidgetDesigner.ElementBounds? origin=null;
+            Rectangle Box(int i)=>OpsisWidgetDesigner.ScaleBounds(edited.Rows![i].Bounds!,edited.Width,edited.Height,picture.ClientRectangle);
+            picture.Paint+=(_,e)=>{using var pen=new Pen(Color.DeepSkyBlue,2);for(int i=0;i<edited.Rows!.Length;i++){var rect=Box(i);e.Graphics.DrawRectangle(pen,rect);e.Graphics.DrawString((i+1).ToString(),SystemFonts.DefaultFont,Brushes.White,rect.Location);}};
+            picture.MouseDown+=(_,e)=>{if(e.Button!=MouseButtons.Left)return;selected=Enumerable.Range(0,edited.Rows!.Length).Reverse().FirstOrDefault(i=>Box(i).Contains(e.Location),-1);if(selected<0)return;down=e.Location;origin=edited.Rows[selected].Bounds;picture.Capture=true;};
+            picture.MouseMove+=(_,e)=>{if(selected<0 || origin==null || !picture.Capture || picture.Width==0 || picture.Height==0)return;var moved=OpsisWidgetDesigner.MoveBounds(origin,origin.X+(e.X-down.X)*edited.Width/picture.Width,origin.Y+(e.Y-down.Y)*edited.Height/picture.Height,edited.Width,edited.Height);edited.Rows![selected]=edited.Rows[selected] with { Bounds=moved };picture.Invalidate();};
+            picture.MouseUp+=(_,_)=>{if(selected<0)return;selected=-1;origin=null;picture.Capture=false;DrawPreview();};
+            try
+            {
+                DrawPreview();if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                for(int i=0;i<edited.Rows!.Length;i++){var b=edited.Rows[i].Bounds!;grid.Rows[i].Cells[11].Value=b.X;grid.Rows[i].Cells[12].Value=b.Y;grid.Rows[i].Cells[13].Value=b.Width;grid.Rows[i].Cells[14].Value=b.Height;}
+            }
+            finally {picture.Image?.Dispose();picture.Image=null;}
+        });
+        Button("Preview / Προβολή", () => { Collect(); using var image=OpsisCustomWidgetWindow.RenderPreview(_layout);using var preview=new Form{Text="Widget preview / Προεπισκόπηση",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(Math.Max(300,_layout.Width),Math.Max(160,_layout.Height))};preview.Controls.Add(new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=image});preview.ShowDialog(this); });
         Button("Revert / Επαναφορά", () =>
         {
             if (MessageBox.Show(this, "Discard unsaved edits?", Text, MessageBoxButtons.YesNo,
