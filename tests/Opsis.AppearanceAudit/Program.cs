@@ -56,15 +56,19 @@ internal static class Program
             Environment_();
             _original = Snapshot();
             OpenSources();
-            Taskbar();
-            AutoHide();
-            StartMenu();
-            Explorer();
-            Everything();
-            ReplacementBar();
-            Effects();
-            Engine();
-            if (args.Length > 1) FullApp(args[1]);
+            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") Engine();
+            else
+            {
+                Taskbar();
+                AutoHide();
+                StartMenu();
+                Explorer();
+                Everything();
+                ReplacementBar();
+                Effects();
+                Engine();
+                if (args.Length > 1) FullApp(args[1]);
+            }
             var left = Differences(_original, Snapshot());
             Log("final-registry-equals-original", left.Count == 0, string.Join("; ", left));
             Health("final");
