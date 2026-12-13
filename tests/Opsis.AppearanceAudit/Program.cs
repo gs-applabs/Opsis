@@ -358,6 +358,21 @@ internal static class Program
             Log("engine:owner-death-restores", whileOwned.Taskbar > 1 && orphaned.Taskbar < 2, "", new { whileOwned, orphaned });
             ShellEngine.Apply(ShellEngine.Look.Windows);
 
+            // Own colour, and another look while a window is maximized.
+            ShellEngine.SetCustomColour(0xC02020); ShellEngine.Apply(ShellEngine.Look.Custom); Pump(1500);
+            var custom = Shot("engine-custom");
+            var customDiff = Diff(baseline, custom);
+            Log("engine:own-colour", customDiff.Taskbar > 1, "", new { customDiff });
+            ShellEngine.MaximizedLook = ShellEngine.Look.DarkBlur;
+            var big = new Form { Text = "Opsis audit maximized", WindowState = FormWindowState.Maximized };
+            big.Show(); big.Activate(); SetForegroundWindow(big.Handle); Pump(2500);
+            var whileMaximized = Diff(custom, Shot("engine-maximized"));
+            big.Close(); Pump(2500);
+            var afterMaximized = Diff(custom, Shot("engine-unmaximized"));
+            Log("engine:maximized-look", whileMaximized.Taskbar > 1 && afterMaximized.Taskbar < 2, "", new { whileMaximized, afterMaximized });
+            ShellEngine.MaximizedLook = null;
+            ShellEngine.Apply(ShellEngine.Look.Windows); Pump(1500);
+
             // Explorer restarts normally (after the crash window): the look comes back by itself.
             ShellEngine.Apply(ShellEngine.Look.Accent); Pump(25000);
             KillExplorer(); Pump(20000);
@@ -572,6 +587,7 @@ internal static class Program
 
     private delegate bool Visitor(IntPtr h, IntPtr p);
     private delegate bool ChildProc(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, ChildProc callback, IntPtr data);
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? title);
