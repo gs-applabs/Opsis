@@ -22,6 +22,7 @@
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
 namespace wux = winrt::Windows::UI::Xaml;
@@ -66,18 +67,17 @@ static Config ReadConfig()
     return c;
 }
 
+// The chosen look is laid over the property by a held animation: the original value (including its theme
+// resource) is never touched, so removing the look is exact.
 struct Target
 {
     winrt::weak_ref<wux::FrameworkElement> element;
-    wux::DependencyProperty property{ nullptr };   // Fill of a shape, Background of a border
-    winrt::Windows::Foundation::IInspectable original{ nullptr };   // local value before the first change
-    bool changed = false;
+    const wchar_t* property = nullptr;   // "Fill" of a shape, "Background" of a border
+    wux::Media::Animation::Storyboard overlay{ nullptr };
     bool stroke = false;
-    bool watched = false;   // Windows repaints the taskbar (theme, state changes): we paint again
 };
 
-static std::recursive_mutex g_lock;            // setting Fill calls back into us on the same thread
-static thread_local bool t_painting = false;
+static std::recursive_mutex g_lock;
 static std::map<InstanceHandle, Target> g_targets;
 
 // Taskbar and tray roots: their theme decides the colour of the clock, icons and labels.
@@ -119,32 +119,36 @@ static void Report() noexcept
 // Runs on the element's own UI thread.
 static void Paint(wux::FrameworkElement const& element, Target& target, Config const& config) noexcept
 {
-    struct Painting { Painting() { t_painting = true; } ~Painting() { t_painting = false; } } painting;
     try
     {
-        auto property = target.property;
-        if (config.mode == Mode::Windows)
-        {
-            if (!target.changed) return;
-            if (target.original == wux::DependencyProperty::UnsetValue()) element.ClearValue(property);
-            else element.SetValue(property, target.original);
-            target.changed = false;
-            return;
-        }
-        if (!target.changed) { target.original = element.ReadLocalValue(property); target.changed = true; }
+        if (target.overlay) { target.overlay.Stop(); target.overlay = nullptr; }
+        if (config.mode == Mode::Windows) return;
         auto colour = ToColor(config.argb);
         if (target.stroke || config.mode == Mode::Clear) colour.A = 0;   // the separator line disappears in every custom look
+        wux::Media::Brush brush{ nullptr };
         if (config.mode == Mode::Acrylic && !target.stroke)
         {
-            wux::Media::AcrylicBrush brush;
-            brush.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
+            wux::Media::AcrylicBrush acrylic;
+            acrylic.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
             auto tint = colour; tint.A = 255;
-            brush.TintColor(tint);
-            brush.TintOpacity(colour.A / 255.0);
-            brush.FallbackColor(tint);
-            element.SetValue(property, brush);
+            acrylic.TintColor(tint);
+            acrylic.TintOpacity(colour.A / 255.0);
+            acrylic.FallbackColor(tint);
+            brush = acrylic;
         }
-        else element.SetValue(property, wux::Media::SolidColorBrush(colour));
+        else brush = wux::Media::SolidColorBrush(colour);
+
+        wux::Media::Animation::DiscreteObjectKeyFrame frame;
+        frame.KeyTime(wux::Media::Animation::KeyTime{ winrt::Windows::Foundation::TimeSpan{ 0 } });
+        frame.Value(brush);
+        wux::Media::Animation::ObjectAnimationUsingKeyFrames animation;
+        animation.KeyFrames().Append(frame);
+        wux::Media::Animation::Storyboard::SetTarget(animation, element);
+        wux::Media::Animation::Storyboard::SetTargetProperty(animation, target.property);
+        wux::Media::Animation::Storyboard overlay;
+        overlay.Children().Append(animation);
+        overlay.Begin();
+        target.overlay = overlay;
     }
     catch (...) {}
 }
@@ -215,31 +219,6 @@ static void Repaint() noexcept
     catch (...) {}
 }
 
-// Windows changed the Fill itself: remember its new value and put the chosen look back.
-static void Watch(InstanceHandle key, wux::FrameworkElement const& rectangle, Target& target) noexcept
-{
-    if (target.watched) return;
-    try
-    {
-        rectangle.RegisterPropertyChangedCallback(target.property, [key](wux::DependencyObject const& sender, wux::DependencyProperty const&) noexcept
-        {
-            if (t_painting) return;
-            try
-            {
-                auto changed = sender.try_as<wux::FrameworkElement>();
-                std::lock_guard guard(g_lock);
-                auto found = g_targets.find(key);
-                if (!changed || found == g_targets.end() || g_config.mode == Mode::Windows) return;
-                found->second.changed = false;
-                Paint(changed, found->second, g_config);
-            }
-            catch (...) {}
-        });
-        target.watched = true;
-    }
-    catch (...) {}
-}
-
 static bool InsideTaskbarBackground(InstanceHandle handle)
 {
     for (int depth = 0; depth < 6; depth++)
@@ -299,10 +278,9 @@ public:
             if (!surface) return S_OK;
             Target& target = g_targets[element.Handle];
             target.element = winrt::make_weak(surface);
-            target.property = start ? wux::Controls::Border::BackgroundProperty() : wux::Shapes::Shape::FillProperty();
+            target.property = start ? L"Background" : L"Fill";
             target.stroke = stroke;
             Paint(surface, target, g_config);   // this callback runs on the element's UI thread
-            Watch(element.Handle, surface, target);
             Report();
         }
         catch (...) {}
