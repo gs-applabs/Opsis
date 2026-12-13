@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        os: [windows-2025]   # 3.3.0.3700 is Windows 11 x64 only
     defaults:
       run:
         shell: pwsh

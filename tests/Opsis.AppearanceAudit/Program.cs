@@ -277,7 +277,7 @@ internal static class Program
             lines = new StreamReader(stream).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
             File.WriteAllLines(Path.Combine(_out, "engine-tree.txt"), lines);
         }
-        Console.WriteLine($"TREE module={module} lines={lines.Length} painted={Painted()}");
+        Console.WriteLine($"TREE module={module} lines={lines.Length} painted={Painted()} connections={Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine")?.GetValue("Connections")}");
         foreach (var line in lines.Take(400))
             Console.WriteLine("TREE " + line.TrimEnd());
     }
