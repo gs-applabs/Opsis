@@ -470,11 +470,18 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             AccessibleName=L("Επιλεγμένο εφέ","Selected effect") };
         var colors=new FlowLayoutPanel { Dock=DockStyle.Top,Height=34,Padding=new Padding(8,0,0,0) };
         var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=45,WrapContents=true };
-        var trial=Button(L("Δοκιμή 15 δευτ. στο wallpaper","Preview 15 sec on wallpaper"));
-        var stop=Button(L("Διακοπή","Stop"));
-        var apply=Button(L("Εφαρμογή εφέ","Apply effect"));apply.DialogResult=DialogResult.OK;
-        var cancel=Button(L("Ακύρωση","Cancel"));cancel.DialogResult=DialogResult.Cancel;
-        actions.Controls.AddRange([trial,stop,apply,cancel]);
+        Button GalleryButton(string text)
+        {
+            var button = MotionDesk.UI.MainWindow.StudioButton(text, () => { }, 160, false);
+            button.AccessibleName = text;
+            button.Margin = new Padding(3);
+            return button;
+        }
+        var trial=GalleryButton(L("Δοκιμή 15 δευτ. στο wallpaper","Preview 15 sec on wallpaper"));
+        var stop=GalleryButton(L("Διακοπή","Stop"));
+        var apply=GalleryButton(L("Εφαρμογή εφέ","Apply effect"));apply.DialogResult=DialogResult.OK;
+        var cancel=GalleryButton(L("Ακύρωση","Cancel"));cancel.DialogResult=DialogResult.Cancel;
+        actions.Controls.AddRange(new Control[]{trial,stop,apply,cancel});
         VisualPreset chosen=controller.Settings.Preset;
         bool started=false;
         void Select(VisualPreset value)
