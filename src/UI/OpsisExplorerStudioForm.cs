@@ -318,7 +318,13 @@ public sealed class OpsisExplorerStudioForm : Form
                 if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
                     AppendPreview(paths);
             });
-            save.Click += (_, _) => TryAction(() => ExplorerSessionStore.Save(SelectedFolders()));
+            save.Click += (_, _) => TryAction(() =>
+            {
+                var selected=SelectedFolders();
+                var expected=ExplorerSessionStore.Read();
+                if(MessageBox.Show(dialog,"Replace the default folder session? / Αντικατάσταση συνεδρίας;\n"+string.Join("\n",expected),"Opsis",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                ExplorerSessionStore.SaveReviewed(selected,expected);
+            });
             load.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.Read()));
             var reopenExisting = new CheckBox { Text = "Request reopening already open folders / Επανάνοιγμα ήδη ανοικτών φακέλων", AutoSize = true, Checked = false };
             restoreSession.Click += async (_, _) =>
@@ -667,8 +673,9 @@ public sealed class OpsisExplorerStudioForm : Form
             string requested=name.Text.Trim();
             if(requested.Length==0)
             {
-                if(!Confirm("Replace the default folder session? / Αντικατάσταση προεπιλεγμένης συνεδρίας;"))return;
-                ExplorerSessionStore.Save(paths);
+                var expected=ExplorerSessionStore.Read();
+                if(!Confirm("Replace the default folder session? / Αντικατάσταση προεπιλεγμένης συνεδρίας;\n"+string.Join("\n",expected)))return;
+                ExplorerSessionStore.SaveReviewed(paths,expected);
             }
             else
             {
@@ -701,11 +708,16 @@ public sealed class OpsisExplorerStudioForm : Form
         async Task Reorder(Func<string[],int[]> choose,string question)
         {
             var before=observed!;
-            if(!Confirm(question))return;
+            if(!Confirm("Temporarily select tabs to review their folders? / Προσωρινή επιλογή καρτελών για έλεγχο φακέλων;"))return;
             var paths=await Task.Run(()=>ExplorerNativeTabs.CaptureOrderedFolders(before));
             var current=await Task.Run(()=>ExplorerNativeTabs.Read(before.Owner));
+            if(dialog.IsDisposed)return;
+            if(!ExplorerNativeTabs.SameState(before,current))
+                throw new InvalidOperationException("Explorer tabs changed during folder review.");
             var order=choose(paths);
-            await Lifecycle(token=>ExplorerNativeTabs.ReorderFolders(current,order,token));
+            var proposed=order.Select(i=>paths[i]).ToArray();
+            if(!Confirm(question+"\n\n"+string.Join("\n",paths.Select((p,i)=>(i+1)+". "+p+" → "+proposed[i]))))return;
+            await Lifecycle(token=>ExplorerNativeTabs.ReorderReviewedFolders(current,order,paths,token));
         }
         Task Move(int direction)
         {

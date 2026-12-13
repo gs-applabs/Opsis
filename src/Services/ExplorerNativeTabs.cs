@@ -367,10 +367,16 @@ public static partial class ExplorerNativeTabs
         if(expand) pattern.Expand(); else pattern.Collapse();
         // One dispatch, with readback. A transient popup may disappear on focus
         // change; never repeat an uncertain operation or select a menu item.
-        var after=ObserveCommands(expected.Owner,clock).Snapshot;
-        if(!CommandResult(expected,after,id,expand))
-            throw new InvalidOperationException("Native menu outcome uncertain; refresh (no automatic retry).");
-        return after;
+        // Repeat observation only while the same provider state is settling.
+        while(true)
+        {
+            CheckDeadline(clock);
+            var after=ObserveCommands(expected.Owner,clock).Snapshot;
+            if(CommandResult(expected,after,id,expand))return after;
+            if(!SameCommands(expected,after))
+                throw new InvalidOperationException("Native menu outcome uncertain; refresh (no automatic retry).");
+            Thread.Sleep(150);
+        }
     });
 
     public static Snapshot Read(Window owner) => Run(clock=>Observe(owner,clock).Snapshot);

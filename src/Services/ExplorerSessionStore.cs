@@ -1154,7 +1154,12 @@ public static class ExplorerSessionStore
         }
     }
 
-    public static void Save(IEnumerable<string> paths)
+    public static void Save(IEnumerable<string> paths) => SaveCore(paths,null);
+
+    public static void SaveReviewed(IEnumerable<string> paths,IReadOnlyList<string> expected) =>
+        SaveCore(paths,expected.ToArray());
+
+    private static void SaveCore(IEnumerable<string> paths,string[]? expected)
     {
         var selected = paths.Where(IsLocalFolderSyntax).Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaximumFolders + 1).ToArray();
@@ -1163,7 +1168,10 @@ public static class ExplorerSessionStore
         lock (SessionGate)
         {
             MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath);
-            if (Read().SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
+            var current=Read();
+            if(expected!=null && !current.SequenceEqual(expected,StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Default Explorer session changed; review again.");
+            if (current.SequenceEqual(selected, StringComparer.OrdinalIgnoreCase)) return;
             OpsisRecoveryHub.Snapshot("Before saving Explorer folder session");
             MotionDesk.Containers.NativeMigration.RejectReparsePath(FilePath + ".bak");
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(selected));

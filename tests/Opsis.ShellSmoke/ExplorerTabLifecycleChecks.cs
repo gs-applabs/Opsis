@@ -98,10 +98,9 @@ internal static class ExplorerTabLifecycleChecks
             "G16 tab restore race with an external selection is not overwritten");
 
         s = new Strip(@"C:\Start", @"C:\Second") { InsertAfterSelected = true };
-        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
-            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A"], s.Driver(), none));
-        check(failed is { RolledBack: true } && s.Folders.SequenceEqual(new[] { @"C:\Start", @"C:\Second" }) && s.Navigations == 0,
-            "G16 tab restore refuses a build that cannot append in order");
+        done = ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A"], s.Driver(), none);
+        check(s.Folders.SequenceEqual(new[] { @"C:\Start", @"C:\Second", @"C:\A" }) && s.Selected=="1" && done.Changed.Length==1,
+            "G16 insert-after-selected provider appends through last-tab selection");
 
         s = new Strip(@"C:\Start");
         var observed = s.Snapshot();
@@ -146,6 +145,22 @@ internal static class ExplorerTabLifecycleChecks
         check(virtualTab != null && s.Navigations == 0 && s.Selected == "1" &&
             Catch<ArgumentException>(() => ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [0, 0], s.Driver(), none)) != null,
             "G16 folder reorder refuses virtual tabs and non-permutations before navigation");
+
+        s = new Strip(@"C:\A", @"C:\B");
+        check(Catch<InvalidOperationException>(() => ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [1,0], s.Driver(), none, [@"C:\Old", @"C:\B"])) != null &&
+            s.Navigations==0 && s.Selected=="1", "G16 stale reviewed paths refused before navigation");
+        s = new Strip(@"C:\Start");
+        s.AfterNavigation = _ => s.Tabs[^1]=(s.Tabs[^1].Id,@"C:\User");
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.RestoreTabsCore(s.Snapshot(), [@"C:\A"], s.Driver(), none));
+        check(failed is { RolledBack:false } && s.Closes==0 && s.Folders[^1]==@"C:\User",
+            "G16 rollback refuses to close a created tab navigated to unrelated user folder");
+        s = new Strip(@"C:\A", @"C:\B", @"C:\C") { FailNavigation = n=>n==2 };
+        s.AfterNavigation = n=>{if(n==1)s.Tabs[2]=("3",@"C:\User");};
+        failed = Catch<ExplorerNativeTabs.TabLifecycleException>(() =>
+            ExplorerNativeTabs.ReorderFoldersCore(s.Snapshot(), [1,0,2], s.Driver(), none));
+        check(failed is { RolledBack:false } && s.Folders[2]==@"C:\User",
+            "G16 rollback refuses full success when an untouched tab changed");
 
         check(ExplorerNativeTabs.AdjacentByParentOrder([@"C:\x\1", @"C:\y\1", @"C:\x\2", @"C:\y\2"]).SequenceEqual(new[] { 0, 2, 1, 3 }),
             "G16 group-by-parent is a stable adjacency order");

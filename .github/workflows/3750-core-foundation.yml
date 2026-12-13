@@ -55,6 +55,10 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run deterministic Explorer tab lifecycle regressions
+        run: |
+          dotnet run --project tests/Opsis.ShellSmoke/Opsis.ShellSmoke.csproj -c Release -- --deterministic-tabs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build standalone atomic-write crash harness
         run: |
           dotnet build tests/AtomicWriteCrashHarness/AtomicWriteCrashHarness.csproj -c Release

@@ -77,8 +77,15 @@ public static class StartStudioPreferences
     // No persistent index, watchers or background refresh when neither is open.
     internal static Shortcut[] ScanShortcuts(System.Threading.CancellationToken token)
     {
-        if (System.Threading.Interlocked.CompareExchange(ref _scanBusy, 1, 0) != 0)
-            throw new InvalidOperationException("A Start shortcut scan is already running. Try again after it completes.");
+        // A popup reopened immediately after cancellation may briefly share the old scan's lifetime.
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        while (System.Threading.Interlocked.CompareExchange(ref _scanBusy, 1, 0) != 0)
+        {
+            token.ThrowIfCancellationRequested();
+            if (wait.ElapsedMilliseconds >= 1000)
+                throw new InvalidOperationException("A Start shortcut scan is already running. Try again after it completes.");
+            token.WaitHandle.WaitOne(25);
+        }
         try
         {
             var items = new List<Shortcut>();

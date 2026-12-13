@@ -11,6 +11,12 @@ void Check(bool ok, string message)
     Console.WriteLine("PASS " + message);
     assertions++;
 }
+if (args.Contains("--deterministic-tabs",StringComparer.Ordinal))
+{
+    try { ExplorerTabLifecycleChecks.RunDeterministic(Check); Console.WriteLine("PASS deterministic tabs: "+assertions); }
+    finally { Directory.Delete(root,true); }
+    return;
+}
 int originalExtensions = ExplorerViewProfiles.ReadOption("HideFileExt");
 int originalHidden = ExplorerViewProfiles.ReadOption("Hidden");
 int originalCompact = ExplorerViewProfiles.ReadOption("UseCompactMode");

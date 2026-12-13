@@ -63,6 +63,12 @@ public static partial class ExplorerNativeTabs
     private static bool SameFolderLocation(string expected, string? actual) =>
         actual!=null && ExplorerSessionStore.MatchesCapturedFolder(expected,actual);
 
+    private static bool SameOptionalFolder(string? expected,string? actual) =>
+        expected==null ? actual==null : SameFolderLocation(expected,actual);
+
+    internal static bool SameFolderOrder(IReadOnlyList<string> expected,IReadOnlyList<string> actual) =>
+        expected.Count==actual.Count && Enumerable.Range(0,expected.Count).All(i=>SameFolderLocation(expected[i],actual[i]));
+
     private static void RequireStrip(Snapshot s)
     {
         if(s.Tabs.Length is <1 or >64 || s.Tabs.Count(t=>t.Selected)!=1 || s.Tabs.Any(t=>!t.Enabled) ||
@@ -105,12 +111,14 @@ public static partial class ExplorerNativeTabs
         var current=Verify(driver,expected);
         string original=SelectedId(expected);
         var created=new List<TabFolder>();
+        var rollbackLocations=new Dictionary<string,(string? Initial,string? Destination)>(StringComparer.Ordinal);
         try
         {
             foreach(var folder in wanted)
             {
                 token.ThrowIfCancellationRequested();
-                current=Verify(driver,current);
+                // Select the last tab to support append and insert-after-selected providers.
+                current=Select(driver,current,current.Tabs[^1].Id);
                 var after=driver.Create(current);
                 if(!NewTabObserved(current,after))
                     throw new InvalidOperationException("New tab was not verified.");
@@ -121,6 +129,7 @@ public static partial class ExplorerNativeTabs
                 if(!appended)throw new NotSupportedException("This Explorer inserts new tabs elsewhere; exact order cannot be restored.");
                 current=Verify(driver,current);
                 string? initial=driver.ReadLocation(current);
+                rollbackLocations[id]=(initial,folder);
                 driver.Navigate(current,initial,folder);
                 current=Verify(driver,current);
                 if(!SameFolderLocation(folder,driver.ReadLocation(current)))
@@ -149,14 +158,19 @@ public static partial class ExplorerNativeTabs
                 current=Verify(driver,current);
                 for(int i=created.Count-1;i>=0;i--)
                 {
-                    current=Verify(driver,current);
+                    if(!rollbackLocations.TryGetValue(created[i].TabId,out var locations))
+                        throw new InvalidOperationException("Created tab location was not observed; close refused.");
+                    current=Select(driver,current,created[i].TabId);
+                    var actual=driver.ReadLocation(current);
+                    if(!SameOptionalFolder(locations.Initial,actual) && !SameOptionalFolder(locations.Destination,actual))
+                        throw new InvalidOperationException("Created tab has an unrelated folder; close refused.");
                     var after=driver.Close(current,created[i].TabId);
                     if(!CloseObserved(current,after,created[i].TabId))
                         throw new InvalidOperationException("Rollback close not verified.");
                     current=after;
                 }
                 current=Select(driver,current,original);
-                restored=current.Tabs.Select(t=>t.Id).SequenceEqual(expected.Tabs.Select(t=>t.Id));
+                restored=SameState(expected,Verify(driver,current));
             }
             catch(Exception ex) when(ex is not OutOfMemoryException)
             { RotatingLogger.Write("Explorer tab restore rollback refused: "+ex.GetType().Name); }
@@ -170,7 +184,7 @@ public static partial class ExplorerNativeTabs
     /// position must show. Tabs keep their identity and history; locations move.
     /// </summary>
     internal static LifecycleResult ReorderFoldersCore(Snapshot expected, IReadOnlyList<int> order,
-        TabDriver driver, CancellationToken token)
+        TabDriver driver, CancellationToken token, IReadOnlyList<string>? reviewedFolders=null)
     {
         ArgumentNullException.ThrowIfNull(order);
         RequireStrip(expected);
@@ -181,6 +195,8 @@ public static partial class ExplorerNativeTabs
         var current=Verify(driver,expected);
         string original=SelectedId(expected);
         var before=ReadFoldersCore(ref current,driver,token,original);
+        if(reviewedFolders!=null && !SameFolderOrder(reviewedFolders,before))
+            throw new InvalidOperationException("Reviewed folder order changed; review again before applying.");
         var after=order.Select(i=>before[i]).ToArray();
         foreach(var folder in after)driver.RequireFolder(folder);
         var moved=Enumerable.Range(0,before.Length).Where(i=>order[i]!=i).ToArray();
@@ -233,8 +249,8 @@ public static partial class ExplorerNativeTabs
                     if(!SameFolderLocation(before[i],driver.ReadLocation(current)))
                         throw new InvalidOperationException("Rollback folder not verified.");
                 }
-                current=Select(driver,current,original);
-                restored=true;
+                var restoredFolders=ReadFoldersCore(ref current,driver,CancellationToken.None,original);
+                restored=SameFolderOrder(before,restoredFolders) && SameState(expected,Verify(driver,current));
             }
             catch(Exception ex) when(ex is not OutOfMemoryException)
             { RotatingLogger.Write("Explorer tab reorder rollback refused: "+ex.GetType().Name); }
@@ -247,20 +263,25 @@ public static partial class ExplorerNativeTabs
     private static string[] ReadFoldersCore(ref Snapshot current, TabDriver driver, CancellationToken token, string original)
     {
         var folders=new List<string>();
-        foreach(var tab in current.Tabs.ToArray())
+        try
         {
-            token.ThrowIfCancellationRequested();
-            current=Select(driver,current,tab.Id);
-            string? folder=driver.ReadLocation(current);
-            if(folder==null || folders.Any(p=>ExplorerSessionStore.MatchesCapturedFolder(p,folder)))
+            foreach(var tab in current.Tabs.ToArray())
             {
-                Select(driver,current,original);
-                throw new NotSupportedException("Virtual or duplicate folder tabs cannot be reordered.");
+                token.ThrowIfCancellationRequested();
+                current=Select(driver,current,tab.Id);
+                string? folder=driver.ReadLocation(current);
+                if(folder==null || !ExplorerSessionStore.IsLocalFolderSyntax(folder) ||
+                    folders.Any(p=>ExplorerSessionStore.MatchesCapturedFolder(p,folder)))
+                    throw new NotSupportedException("Virtual or duplicate folder tabs cannot be reordered.");
+                folders.Add(folder);
             }
-            folders.Add(folder);
+            return folders.ToArray();
         }
-        current=Select(driver,current,original);
-        return folders.ToArray();
+        finally
+        {
+            // Restore selection only while this operation still owns the strip.
+            current=Select(driver,current,original);
+        }
     }
 
     /// <summary>Stable permutation placing folders of the same parent next to each other.</summary>
@@ -335,6 +356,14 @@ public static partial class ExplorerNativeTabs
 
     public static LifecycleResult ReorderFolders(Snapshot expected, IReadOnlyList<int> order, CancellationToken token=default) =>
         Exclusive(()=>ReorderFoldersCore(expected,order,Live,token));
+
+    public static LifecycleResult ReorderReviewedFolders(Snapshot expected, IReadOnlyList<int> order,
+        IReadOnlyList<string> reviewedFolders, CancellationToken token=default)
+    {
+        var reviewed=RequireFolders(reviewedFolders);
+        var permutation=order.ToArray();
+        return Exclusive(()=>ReorderFoldersCore(expected,permutation,Live,token,reviewed));
+    }
 
     private static int _lifecycleBusy;
     private static T Exclusive<T>(Func<T> work)
