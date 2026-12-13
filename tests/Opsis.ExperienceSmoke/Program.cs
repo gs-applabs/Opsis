@@ -2893,6 +2893,13 @@ try
         "Windhawk per-mod detection deduplicates, excludes disabled and holds competing taskbar styling");
     Check(!OpsisIntegrationAudit.TaskbarOverlayAllowed(true, windhawkMods, false), "configured competing taskbar mod prevents simultaneous Opsis overlay");
     Check(!OpsisModCompatibility.EvaluateWindhawkMods(new (string Id, bool? Disabled)[] { ("windows-11-taskbar-styler", true) }).Any(), "disabled competing Windhawk mod does not block Opsis");
+    var visibleWindhawk = OpsisModCompatibility.DescribeWindhawkInventory(new (string Id, bool? Disabled)[]
+        { ("windows-11-taskbar-styler", true), ("taskbar-margin", false), ("unknown-mod", null),
+          ("TASKBAR-MARGIN", true) });
+    Check(visibleWindhawk.Count == 3 && visibleWindhawk.Single(x => x.Id == "windows-11-taskbar-styler").State == "Disabled" &&
+        visibleWindhawk.Single(x => x.Id == "taskbar-margin").State == "Configured enabled" &&
+        visibleWindhawk.Single(x => x.Id == "unknown-mod").State == "Unknown",
+        "Complete passive Windhawk inventory distinguishes disabled/configured/unknown and deduplicates aliases");
     Check(NativeStartPreferences.IsValid("Start_Layout", 2) && !NativeStartPreferences.IsValid("Start_Layout", 3) &&
         NativeStartPreferences.IsValid("ShowAllPinsList", 1) && !NativeStartPreferences.IsValid("unregistered", 1),
         "native Start preference allowlist validates values without modifying runner registry");

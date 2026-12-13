@@ -228,7 +228,29 @@ public static class OpsisModCompatibility
         return candidates;
     }
 
-    private static IReadOnlyList<Finding> ScanWindhawkMods()
+    // Keep passive inventory separate from the existing guard findings. Disabled
+    // configurations must be visible to the user but must never trigger a hold.
+    public sealed record WindhawkInventoryEntry(string Id, string Area, string State, string Advice);
+    public sealed record CompatibilityInventory(IReadOnlyList<Finding> Tools, IReadOnlyList<WindhawkInventoryEntry> Windhawk);
+
+    public static IReadOnlyList<WindhawkInventoryEntry> DescribeWindhawkInventory(IEnumerable<(string Id, bool? Disabled)> mods)
+    {
+        return mods.Where(m => !string.IsNullOrWhiteSpace(m.Id) && m.Id.Length <= 128)
+            .GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                bool configured = g.Any(m => m.Disabled == false);
+                bool unknown = g.Any(m => m.Disabled == null);
+                string state = configured ? "Configured enabled" : unknown ? "Unknown" : "Disabled";
+                string area = WindhawkAreas.TryGetValue(g.Key, out var known) ? known : "Unknown mod";
+                string advice = state == "Disabled" ? "Disabled in discovered configuration; no conflict hold from this entry."
+                    : area == "Unknown mod" ? "Review manually. No compatibility or runtime injection claim."
+                    : "Check overlap in " + area + "; runtime injection not verified.";
+                return new WindhawkInventoryEntry(g.Key, area, state, advice);
+            }).OrderBy(x => x.Area).ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static IReadOnlyList<(string Id, bool? Disabled)> ReadWindhawkCandidates()
     {
         var candidates = new List<(string Id, bool? Disabled)>();
         string? sid = null;
@@ -257,7 +279,7 @@ public static class OpsisModCompatibility
             { RotatingLogger.Write("Optional Windhawk registry inventory inaccessible: " + e.Message); }
         }
         candidates.AddRange(ScanPortableWindhawk());
-        return EvaluateWindhawkMods(candidates);
+        return candidates;
     }
 
     private static readonly object CacheGate = new();
@@ -286,7 +308,13 @@ public static class OpsisModCompatibility
         return result;
     }
 
-    public static IReadOnlyList<Finding> Scan()
+    public static IReadOnlyList<Finding> Scan() =>
+        Evaluate(ReadInstalledToolNames()).Concat(EvaluateWindhawkMods(ReadWindhawkCandidates())).ToArray();
+
+    public static CompatibilityInventory ScanInventory() =>
+        new(Evaluate(ReadInstalledToolNames()), DescribeWindhawkInventory(ReadWindhawkCandidates()));
+
+    private static IReadOnlyList<string> ReadInstalledToolNames()
     {
         var names = new List<string>();
         foreach (var path in new[]
@@ -324,6 +352,6 @@ public static class OpsisModCompatibility
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
             { RotatingLogger.Write("Optional shell process scan: " + e.Message); }
         }
-        return Evaluate(names).Concat(ScanWindhawkMods()).ToArray();
+        return names;
     }
 }

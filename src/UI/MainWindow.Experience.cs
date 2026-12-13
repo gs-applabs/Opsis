@@ -604,15 +604,7 @@ public sealed partial class MainWindow
                 {
                     try
                     {
-                        var results = OpsisModCompatibility.Scan();
-                        var message = results.Count == 0
-                            ? StudioText("No known competing shell tools detected in installed applications or processes.",
-                                "Δεν εντοπίστηκαν γνωστά εργαλεία Shell στις εγκατεστημένες εφαρμογές ή διεργασίες.")
-                            : string.Join(Environment.NewLine + Environment.NewLine,
-                                results.Select(f => f.Product + " [" + f.Risk + "] — " + f.Area +
-                                    Environment.NewLine + f.Advice));
-                        MessageBox.Show(this, message, "Opsis Shell Compatibility",
-                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ShowShellCompatibilityInventory();
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Compatibility",
                         MessageBoxButtons.OK, MessageBoxIcon.Error); }
