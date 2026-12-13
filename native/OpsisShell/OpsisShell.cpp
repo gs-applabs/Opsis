@@ -215,7 +215,7 @@ public:
             std::wstring type = element.Type ? element.Type : L"";
             std::wstring name = element.Name ? element.Name : L"";
             g_tree[element.Handle] = { type, relation.Parent };
-            if (g_trace) { fwprintf(g_trace, L"%llu\t%llu\t%ls\t%ls\n", element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
+            if (g_trace) { fwprintf(g_trace, L"%lu\t%llu\t%llu\t%ls\t%ls\n", GetCurrentThreadId(), element.Handle, relation.Parent, type.c_str(), name.c_str()); fflush(g_trace); }
             bool fill = name == L"BackgroundFill", stroke = name == L"BackgroundStroke";
             if ((!fill && !stroke) || type != L"Windows.UI.Xaml.Shapes.Rectangle" || !InsideTaskbarBackground(relation.Parent)) return S_OK;
 
@@ -327,6 +327,48 @@ public:
     }
     HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
 };
+
+// Runs inside Explorer: the diagnostics connection is made from the process that owns the taskbar.
+static DWORD WINAPI Connect(LPVOID) noexcept
+{
+    try
+    {
+        HMODULE self = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&Connect), &self)) return 1;
+        wchar_t path[MAX_PATH]{};
+        DWORD length = GetModuleFileNameW(self, path, MAX_PATH);
+        if (!length || length >= MAX_PATH) return 1;
+        HMODULE xaml = LoadLibraryExW(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!xaml) return 1;
+        auto initialize = reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(GetProcAddress(xaml, "InitializeXamlDiagnosticsEx"));
+        if (!initialize) return 1;
+        HRESULT result = E_FAIL;
+        int number = 1;
+        for (; number <= 32; number++)
+        {
+            std::wstring name = L"VisualDiagConnection" + std::to_wstring(number);
+            result = initialize(name.c_str(), GetCurrentProcessId(), L"", path, CLSID_OpsisShellTap, nullptr);
+            if (result != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) break;   // that number belongs to someone else
+        }
+        wchar_t answer[64]{};
+        int written = swprintf_s(answer, L"%d=%08X", number, static_cast<unsigned>(result));
+        if (written > 0) RegSetKeyValueW(HKEY_CURRENT_USER, SettingsKey, L"Connections", REG_SZ, answer, static_cast<DWORD>((written + 1) * sizeof(wchar_t)));
+        return SUCCEEDED(result) ? 0 : 1;
+    }
+    catch (...) { return 1; }
+}
+
+// Opsis places this hook on the taskbar thread only to get the module into Explorer, then removes it.
+extern "C" __declspec(dllexport) LRESULT CALLBACK OpsisShellHook(int code, WPARAM wParam, LPARAM lParam) noexcept
+{
+    static LONG started = 0;
+    if (InterlockedCompareExchange(&started, 1, 0) == 0)
+    {
+        HANDLE thread = CreateThread(nullptr, 0, Connect, nullptr, 0, nullptr);
+        if (thread) CloseHandle(thread);
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
 
 _Use_decl_annotations_ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
 {
