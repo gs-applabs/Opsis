@@ -14,6 +14,7 @@ internal static class StartMenuKey
     internal static readonly string[] Styles = { "Off", "XP", "Vista", "7", "8", "10" };
 
     private static readonly object Gate = new();
+    private const uint Tapped = 0x8000;   // WM_APP
     private static readonly IntPtr Own = 0x4F50;   // marks the keys Opsis itself sends
     private static readonly HookProc Keyboard = OnKey, Mouse = OnMouse;   // kept alive for the native hooks
     private static Thread? _thread;
@@ -75,7 +76,9 @@ internal static class StartMenuKey
                 if (keyboard == IntPtr.Zero || mouse == IntPtr.Zero) RotatingLogger.Write("Start menu key: hooks not installed.");
                 PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
                 ready.Set();
-                while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+                // Keys are sent from here, not from inside a hook: there they would be queued behind the swallowed key.
+                while (GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
+                    if (message.Message == Tapped) Toggle((ushort)message.W);
                 if (keyboard != IntPtr.Zero) UnhookWindowsHookEx(keyboard);
                 if (mouse != IntPtr.Zero) UnhookWindowsHookEx(mouse);
             }) { IsBackground = true, Name = "Opsis Start key" };
@@ -103,10 +106,17 @@ internal static class StartMenuKey
         finally { Volatile.Write(ref _locating, 0); }
     }
 
-    private static void Toggle()
+    // winKey: the Windows key whose release was held back, or 0 for a click on the Start button.
+    private static void Toggle(ushort winKey)
     {
-        // Our own input event: it lets the menu take the foreground.
-        Send(Key(0xE8, false), Key(0xE8, true));
+        // An unused key before the Windows key goes up, so that Windows does not open its own menu. The key events
+        // also let the menu take the foreground.
+        if (winKey == 0) Send(Key(0xE8, false), Key(0xE8, true));
+        else if (!Send(Key(0xE8, false), Key(0xE8, true), Key(winKey, true, extended: true)))
+        {
+            RotatingLogger.Write("Start menu key: SendInput failed, error " + Marshal.GetLastWin32Error());
+            keybd_event((byte)winKey, 0, 3 /* extended, up */, Own);   // the Windows key must never stay held
+        }
         var r = _button;
         _ui?.BeginInvoke(() =>
         {
@@ -130,13 +140,7 @@ internal static class StartMenuKey
                 else if (win && _winDown)
                 {
                     _winDown = false;
-                    if (_alone)
-                    {
-                        // An unused key between Win down and Win up: Windows then does not open its own menu.
-                        Send(Key(0xE8, false), Key(0xE8, true), Key((ushort)key.Code, true, extended: true));
-                        Toggle();
-                        return 1;
-                    }
+                    if (_alone && PostThreadMessage(_threadId, Tapped, (IntPtr)key.Code, IntPtr.Zero)) return 1;
                 }
             }
         }
@@ -158,7 +162,7 @@ internal static class StartMenuKey
                 if (point.X >= r.Left && point.X < r.Right && point.Y >= r.Top && point.Y < r.Bottom && OverTaskbar(point))
                 {
                     _swallowUp = true;
-                    Toggle();
+                    PostThreadMessage(_threadId, Tapped, IntPtr.Zero, IntPtr.Zero);
                     return 1;
                 }
             }
@@ -170,25 +174,30 @@ internal static class StartMenuKey
     private static bool OverTaskbar(POINT point) => GetAncestor(WindowFromPoint(point), 2) == FindWindow("Shell_TrayWnd", null);
 
     private static INPUT Key(ushort code, bool up, bool extended = false) =>
-        new() { Type = 1, Code = code, Extra = Own, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) };
+        new() { Type = 1, Data = new() { Keyboard = new() { Code = code, Extra = Own, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) } } };
 
-    private static void Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>());
+    private static bool Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>()) == input.Length;
 
     private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct KBDLLHOOKSTRUCT { public uint Code, Scan, Flags, Time; public IntPtr Extra; }
     [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr Window; public uint Message; public IntPtr W, L; public uint Time; public POINT Point; }
-    // INPUT for a keyboard event, padded to the size of the union (its mouse member is the largest).
-    [StructLayout(LayoutKind.Sequential)] private struct INPUT
+    // The union must start where Windows expects it, and be as large as its largest member (the mouse one).
+    [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint Type; public INPUTDATA Data; }
+    [StructLayout(LayoutKind.Explicit)] private struct INPUTDATA
     {
-        public uint Type; public ushort Code, Scan; public uint Flags, Time; public IntPtr Extra; public long Padding;
+        [FieldOffset(0)] public KEYBDINPUT Keyboard;
+        [FieldOffset(0)] public MOUSEINPUT Mouse;
     }
+    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort Code, Scan; public uint Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }
 
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc callback, IntPtr module, uint thread);
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
-    [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] input, int size);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] input, int size);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT point);
