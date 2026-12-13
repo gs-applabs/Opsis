@@ -105,8 +105,8 @@ internal sealed class ReplacementTaskbar : Form
         ShellAuthorityManager.JournalAllowsOverlay();
 
     internal static string StartShortcutStatus { get; private set; } = "Inactive";
-    internal static string ChooseStartShortcut(bool primary, bool alternate) =>
-        primary ? "Ctrl+Esc" : alternate ? "Ctrl+Alt+Shift+Esc" : "Unavailable";
+    internal static string ChooseStartShortcut(bool primary, bool alternate, bool tertiary = false) =>
+        primary ? "Ctrl+Esc" : alternate ? "Ctrl+Alt+Shift+Esc" : tertiary ? "Ctrl+Alt+Shift+Space" : "Unavailable";
 
     // The existing overlay is the only Opsis Start owner. Explicit invocation
     // follows the same admission policy and always retains native Start fallback.
@@ -139,7 +139,8 @@ internal sealed class ReplacementTaskbar : Form
             // Report the shortcut actually registered, never a theoretical binding.
             bool primary = _shortcut.RegisterCtrl(Keys.Escape, InvokeStart);
             bool alternate = !primary && _shortcut.RegisterCtrlAltShift(Keys.Escape, InvokeStart);
-            StartShortcutStatus = ChooseStartShortcut(primary, alternate);
+            bool tertiary = !primary && !alternate && _shortcut.RegisterCtrlAltShift(Keys.Space, InvokeStart);
+            StartShortcutStatus = ChooseStartShortcut(primary, alternate, tertiary);
         }
         RefreshBars();
     }

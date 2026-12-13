@@ -203,6 +203,10 @@ public static class OpsisEcosystemGallery
     private static readonly System.Net.Http.HttpClient OnlineClient = new(new System.Net.Http.HttpClientHandler
         { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25) };
 
+    internal static bool CanonicalOfficialVersion(string? value) =>
+        value is { Length: > 0 and <= 24 } && Version.TryParse(value, out var version) &&
+        string.Equals(version.ToString(), value, StringComparison.Ordinal);
+
     private static OnlineTheme[] ParseOnlineCatalog(byte[] bytes)
     {
         if (bytes.Length is <= 0 or > 128 * 1024) throw new InvalidDataException("Online catalog exceeds quota.");
@@ -219,7 +223,7 @@ public static class OpsisEcosystemGallery
         {
             if (t == null || !SafeToken(t.Id) || !ids.Add(t.Id) || t.Title is not { Length: > 0 and <= 100 } ||
                 t.Category is not { Length: > 0 and <= 80 } || t.Description is not { Length: <= 500 } ||
-                !System.Version.TryParse(t.Version, out _) || !System.Version.TryParse(t.MinimumOpsisVersion, out _) ||
+                !CanonicalOfficialVersion(t.Version) || !CanonicalOfficialVersion(t.MinimumOpsisVersion) ||
                 t.Asset != t.Id + ".opsis-theme" || t.Sha256 is not { Length: 64 } ||
                 !t.Sha256.All(Uri.IsHexDigit) || t.Bytes is <= 0 or > 1024 * 1024)
                 throw new InvalidDataException("Invalid online theme entry.");

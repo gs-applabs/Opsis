@@ -161,6 +161,15 @@ public static class WindowsUpdateGuard
             if (!HasPending(state) && state.LastApprovedFingerprint == fingerprint &&
                 string.Equals(state.LastApprovedShellStamp, stamp, StringComparison.OrdinalIgnoreCase))
                 return false;
+            // A UBR-only change does not force manual review when the existing
+            // monitored shell metadata is unchanged. Never clear a pending hold.
+            if (CanAdvanceWithinFamily(state, fingerprint, stamp))
+            {
+                state.LastApprovedFingerprint = fingerprint;
+                Save(state);
+                ScheduleShellInventory();
+                return false;
+            }
             if (state.PendingFingerprint == fingerprint &&
                 string.Equals(state.PendingShellStamp, stamp, StringComparison.OrdinalIgnoreCase))
             {
@@ -180,6 +189,15 @@ public static class WindowsUpdateGuard
             ScheduleShellInventory();
             return true;
         }
+    }
+
+    internal static bool CanAdvanceWithinFamily(State state, string fingerprint, string stamp)
+    {
+        if (HasPending(state) || !IsUsableFingerprint(state.LastApprovedFingerprint) ||
+            !IsUsableFingerprint(fingerprint) || !ValidStamp(stamp) ||
+            !string.Equals(state.LastApprovedShellStamp, stamp, StringComparison.OrdinalIgnoreCase)) return false;
+        int Build(string value) => int.Parse(value.Split(';')[0][6..], System.Globalization.CultureInfo.InvariantCulture);
+        return WindowsPlatformCapabilities.SameSupportedFamily(Build(state.LastApprovedFingerprint), Build(fingerprint));
     }
 
     private static bool IsUsableFingerprint(string fingerprint)

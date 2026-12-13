@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: [windows-2025] # 26100-family hosted server; physical Windows 11 QA remains separate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:

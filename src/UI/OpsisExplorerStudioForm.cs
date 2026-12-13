@@ -320,9 +320,13 @@ public sealed class OpsisExplorerStudioForm : Form
             });
             save.Click += (_, _) => TryAction(() => ExplorerSessionStore.Save(SelectedFolders()));
             load.Click += (_, _) => TryAction(() => Display(ExplorerSessionStore.Read()));
+            var reopenExisting = new CheckBox { Text = "Request reopening already open folders / Επανάνοιγμα ήδη ανοικτών φακέλων", AutoSize = true, Checked = false };
             restoreSession.Click += async (_, _) =>
             {
-                if (MessageBox.Show(dialog, "Open selected local folders? Explorer decides window/tab placement.", "Opsis", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                bool reopen = reopenExisting.Checked;
+                string question = reopen ? "Request opening all selected folders, including already open folders? Windows decides reuse and tab placement."
+                    : "Open selected local folders, skipping those already open? Explorer decides window/tab placement.";
+                if (MessageBox.Show(dialog, question, "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 var selected = SelectedFolders();
                 await RunSessionAction(async () =>
                 {
@@ -331,7 +335,7 @@ public sealed class OpsisExplorerStudioForm : Form
                     cancelRestore.Enabled = true;
                     try
                     {
-                        var result = await Task.Run(() => ExplorerSessionStore.RestoreDetailed(selected, restoreCancellation.Token));
+                        var result = await Task.Run(() => ExplorerSessionStore.RestoreDetailed(selected, restoreCancellation.Token, reopen));
                         if (!dialog.IsDisposed && !dialog.Disposing && !sessionToken.IsCancellationRequested)
                             MessageBox.Show(dialog, $"Verified open / Επιβεβαιωμένα: {result.Verified}\nAlready open / Ήδη ανοικτά: {result.AlreadyOpen}\nUnverified requests / Μη επιβεβαιωμένα: {result.Unverified}\nSkipped / Παραλείφθηκαν: {result.Skipped}\nFailed / Απέτυχαν: {result.Failed}\nRemaining / Απομένουν: {result.Remaining}" +
                                 (result.Interrupted ? "\nInterrupted / Διακόπηκε." : ""), "Opsis");
@@ -343,7 +347,7 @@ public sealed class OpsisExplorerStudioForm : Form
                     }
                 });
             };
-            footerSession.Controls.AddRange([capture, appendCapture, save, load, restoreSession, cancelRestore, addFolder, removeFolder, upFolder, downFolder, selectAll, selectNone]);
+            footerSession.Controls.AddRange([capture, appendCapture, save, load, restoreSession, cancelRestore, reopenExisting, addFolder, removeFolder, upFolder, downFolder, selectAll, selectNone]);
             dialog.Controls.Add(folders); dialog.Controls.Add(footerSession); dialog.Controls.Add(namedBar);
             TryAction(() => Display(ExplorerSessionStore.Read()));
             TryAction(() => RefreshNamed());

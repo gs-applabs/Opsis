@@ -38,6 +38,12 @@ Check(DependencyAdmission.IsRegisteredVersion("133.0.1.0"), "WebView2 valid regi
 foreach (string? invalid in new string?[]{null, "", "0.0.0.0", "junk", "1.2", "1.2.3", "-1.0.0.0"})
     Check(!DependencyAdmission.IsRegisteredVersion(invalid), "WebView2 invalid registration refused: " + invalid);
 Check(WindowsPlatformCapabilities.SupportsBuild(26100, 22000), "Windows build admission");
+Check(!WindowsPlatformCapabilities.SupportsProductBuild(22631) && !WindowsPlatformCapabilities.SupportsProductBuild(26099) &&
+    WindowsPlatformCapabilities.SupportsProductBuild(26100) && WindowsPlatformCapabilities.SupportsProductBuild(26200) &&
+    WindowsPlatformCapabilities.SupportsProductBuild(26300), "3750 minimum product build");
+Check(!WindowsPlatformCapabilities.CanRequestNativeMutation(22631, 19041, false, false) &&
+    WindowsPlatformCapabilities.SameSupportedFamily(26100, 26100) &&
+    !WindowsPlatformCapabilities.SameSupportedFamily(26100, 26200), "legacy admission and main build separation");
 Check(!WindowsPlatformCapabilities.SupportsBuild(19041, 22000), "unsupported build refused");
 Check(!WindowsPlatformCapabilities.SupportsBuild(0, 19041), "unknown build refused");
 Check(!WindowsPlatformCapabilities.CanRequestNativeMutation(26100, 19041, true, false), "safe mode blocks mutation");

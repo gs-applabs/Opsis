@@ -348,6 +348,14 @@ namespace MotionDesk
             // Single-instance: Ξ΄ΟΞΏ Ο„Ξ±Ο…Ο„ΟΟ‡ΟΞΏΞ½ΞµΟ‚ ΞµΞΊΟ„ΞµΞ»Ξ­ΟƒΞµΞΉΟ‚ ΞΈΞ± Ο€Ξ¬Ξ»ΞµΟ…Ξ±Ξ½ Ξ³ΞΉΞ± Ο„Ξ± Ξ―Ξ΄ΞΉΞ± global hotkeys,
             // ΞΈΞ± Ξ­Ο†Ο„ΞΉΞ±Ο‡Ξ½Ξ±Ξ½ Ξ΄ΞΉΟ€Ξ»Ξ¬ wallpaper windows/tray icons ΞΊΞ±ΞΉ ΞΈΞ± Ξ­Ξ³ΟΞ±Ο†Ξ±Ξ½ Ο„Ξ± Ξ―Ξ΄ΞΉΞ± config Ξ±ΟΟ‡ΞµΞ―Ξ±.
             // An isolated data folder (OPSIS_APPDATA, used by automated tests) gets its own mutex, so a test run never collides with the user's real instance.
+            // Normal product startup. Explicit recovery and diagnostic commands
+            // above remain accessible to undo earlier changes on unsupported hosts.
+            if (!Services.WindowsPlatformCapabilities.IsSupportedHost)
+            {
+                MessageBox.Show("OPSIS 3750 requires Windows 11 24H2 (build 26100) or later, x64.\nΑπαιτούνται Windows 11 24H2 ή νεότερα, x64.", "OPSIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Environment.ExitCode = 1;
+                return;
+            }
             string isolatedData = Environment.GetEnvironmentVariable("OPSIS_APPDATA") ?? "";
             // String.GetHashCode is randomized per process; use a stable digest of the normalized data path.
             string mutexName = isolatedData.Length == 0 ? @"Local\Opsis.SingleInstance" :

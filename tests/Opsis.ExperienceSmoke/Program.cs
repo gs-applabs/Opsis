@@ -2791,7 +2791,8 @@ try
         MotionDesk.UI.ExplorerPreferencePreview.Draw(explorerPreviewGraphics,new System.Drawing.Rectangle(0,0,300,165),explorerAfterReview,"After");
     Check(MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(true, false) == "Ctrl+Esc" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, true) == "Ctrl+Alt+Shift+Esc" &&
-        MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable",
+        MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable" &&
+        MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false, true) == "Ctrl+Alt+Shift+Space",
         "Start invocation diagnostics reflect the registered shortcut or explicit failure");
     Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Count(s => s.StartsWith("Spectrum ", StringComparison.Ordinal)) == 7,
         "Seven canonical Spectrum color styles are available");
@@ -3028,24 +3029,34 @@ try
         var historicalBackup = System.Text.Json.JsonSerializer.Deserialize<TaskbarViewProfiles.SavedValue>("{\"Name\":\"TaskbarAl\",\"Exists\":true,\"Value\":0}");
         Check(historicalBackup?.RestoreOnReset==true, "Legacy Taskbar backups retain historical reset semantics");
     }
-    Check(OpsisModCore.Catalog.Count >= 10, "unified module catalog available");
+    Check(OpsisModCore.Catalog.Count == 48 &&
+        OpsisModCore.Catalog.All(m => m.MinimumBuild >= WindowsPlatformCapabilities.MinimumProductBuild),
+        "all 48 modules share the 24H2 minimum");
+    var familyGuard = new WindowsUpdateGuard.State { LastApprovedFingerprint = "Build=26100;UBR=1", LastApprovedShellStamp = new string('A',64) };
+    Check(WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=2", new string('A',64)) &&
+        !WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26200;UBR=2", new string('A',64)) &&
+        !WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=2", new string('B',64)),
+        "same-family updates proceed only with unchanged monitored shell metadata");
+    familyGuard.PendingFingerprint = "Build=26100;UBR=3";
+    Check(!WindowsUpdateGuard.CanAdvanceWithinFamily(familyGuard, "Build=26100;UBR=4", new string('A',64)),
+        "same-family update cannot clear a pending compatibility hold");
     Check(OpsisModCore.Read().Enabled.Count == 0, "module flags disabled by default");
-    OpsisModCore.SetModule("windows.hot-corners", true, 22631, false);
+    OpsisModCore.SetModule("windows.hot-corners", true, 26100, false);
     Check(OpsisModCore.Read().Enabled["windows.hot-corners"], "module enabled with compatible build");
-    OpsisModCore.SetModule("windows.hot-corners", false, 22631, false);
+    OpsisModCore.SetModule("windows.hot-corners", false, 26100, false);
     Check(!OpsisModCore.Read().Enabled["windows.hot-corners"], "module independently disabled");
     bool rejected = false;
-    try { OpsisModCore.SetModule("start.shell-replacement", true, 22631, false); }
+    try { OpsisModCore.SetModule("start.shell-replacement", true, 26100, false); }
     catch (InvalidOperationException) { rejected = true; }
     Check(rejected, "planned modules cannot be activated as implemented");
     var weatherPlan = new OpsisModCore.ModuleConfiguration();
     weatherPlan.Enabled["wallpaper.scene-composer"] = true;
-    Check(OpsisModCore.Validate(weatherPlan, 22631, false).Any(e => e.Contains("requires wallpaper.weather")),
+    Check(OpsisModCore.Validate(weatherPlan, 26100, false).Any(e => e.Contains("requires wallpaper.weather")),
         "implemented weather composer requires its existing weather engine");
     weatherPlan.Enabled["wallpaper.weather"] = true;
-    Check(OpsisModCore.Validate(weatherPlan, 22631, false).Count == 0,
+    Check(OpsisModCore.Validate(weatherPlan, 26100, false).Count == 0,
         "implemented weather composer is valid once its prerequisite is enabled");
-    Check(OpsisModCore.PlanActivation(weatherPlan, 22631, false)
+    Check(OpsisModCore.PlanActivation(weatherPlan, 26100, false)
             .SequenceEqual(new[]{"wallpaper.weather", "wallpaper.scene-composer"}),
         "3750 core plan orders existing prerequisite before dependent");
     var casePlan = new OpsisModCore.ModuleConfiguration
@@ -3055,21 +3066,21 @@ try
             ["WALLPAPER.WEATHER"] = true, ["wallpaper.scene-composer"] = true
         }
     };
-    Check(OpsisModCore.PlanActivation(casePlan, 22631, false)
+    Check(OpsisModCore.PlanActivation(casePlan, 26100, false)
             .SequenceEqual(new[]{"wallpaper.weather", "wallpaper.scene-composer"}),
         "3750 core plan normalizes configuration identity");
     bool unsafePlanRefused = false;
-    try { _ = OpsisModCore.PlanActivation(weatherPlan, 22631, true); }
+    try { _ = OpsisModCore.PlanActivation(weatherPlan, 26100, true); }
     catch (InvalidOperationException) { unsafePlanRefused = true; }
     Check(unsafePlanRefused, "3750 core plan never admits optional modules in Safe Mode");
-    Check(OpsisModCore.Validate(weatherPlan, 22631, true).Count > 0,
+    Check(OpsisModCore.Validate(weatherPlan, 26100, true).Count > 0,
         "safe mode blocks optional module activation");
     OpsisModCore.SetOption("widgets.opsis", "category", "Weather");
     Check(OpsisModCore.Read().Options["widgets.opsis"]["category"] == "Weather", "typed module options persisted");
     OpsisModCore.SetOption("WIDGETS.OPSIS", "CATEGORY", "Weather");
     Check(OpsisModCore.Read().Options.Keys.Count(k => k.Equals("widgets.opsis", StringComparison.OrdinalIgnoreCase)) == 1 &&
         OpsisModCore.Read().Options["widgets.opsis"].Count == 1, "case-insensitive module and option identity preserved after JSON round trip");
-    OpsisModCore.SetModule("WINDOWS.HOT-CORNERS", false, 22631, false);
+    OpsisModCore.SetModule("WINDOWS.HOT-CORNERS", false, 26100, false);
     Check(OpsisModCore.Read().Enabled.Count == 1, "case aliases do not duplicate module flags");
     var modulePath=Path.Combine(AppPaths.AppDataFolder,"module-core.json");
     var moduleOriginal=File.ReadAllBytes(modulePath);
@@ -3086,9 +3097,9 @@ try
             Check(moduleDuplicateDenied && File.ReadAllText(modulePath)==bad,"3750 ambiguous module JSON rejected without rewrite");
         }
         File.WriteAllBytes(modulePath,moduleOriginal);
-        OpsisModCore.SetModule("windows.hot-corners",true,22631,false);
-        OpsisModCore.SetModule("desktop.lock-screen",true,22631,false);
-        OpsisModCore.SetModule("windows.hot-corners",false,22631,true);
+        OpsisModCore.SetModule("windows.hot-corners",true,26100,false);
+        OpsisModCore.SetModule("desktop.lock-screen",true,26100,false);
+        OpsisModCore.SetModule("windows.hot-corners",false,26100,true);
         Check(!OpsisModCore.Read().Enabled["windows.hot-corners"]&&OpsisModCore.Read().Enabled["desktop.lock-screen"],
             "3750 safe-mode permits independent feature reduction while other flags remain held");
     }
@@ -3254,6 +3265,11 @@ try
     var v2 = OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","2.0");
     Check(v1 != v2 && OpsisThemeBundle.ListManaged().Count(x=>x.Id=="fixture.official")==2 &&
         OpsisThemeBundle.InstallManaged(reviewedTheme,"fixture.official","1.0")==v1,"Official themes preserve versions and repeat install is idempotent");
+    Check(OpsisEcosystemGallery.CanonicalOfficialVersion("1.0.0") &&
+        !OpsisEcosystemGallery.CanonicalOfficialVersion("01.0.0") &&
+        !OpsisEcosystemGallery.CanonicalOfficialVersion("1.0.0 ") &&
+        !OpsisEcosystemGallery.CanonicalOfficialVersion("1"),
+        "marketplace publisher versions have one canonical spelling");
     var galleryVersion = new OpsisEcosystemGallery.Item("gs-applabs","fixture.official","theme","Appearance","Fixture","GS","","fixture.opsis-theme","Official online","2.0");
     var galleryReceiptFixture = OpsisThemeBundle.ListManaged();
     Check(OpsisEcosystemGallery.OfficialVersionStatus(galleryVersion,galleryReceiptFixture)=="Recorded" &&
@@ -4086,6 +4102,12 @@ try
         "[Title]\nMeter=String\nText=Mixed\nW=330\nH=100\n[Art]\nMeter=Shape\nShape=Rectangle 5,5,80,40\nW=190\nH=80", "Mixed safe widget")));
     Check(mixedRows.Rows?.Length == 2 && mixedRows.Rows[0].Text == "Mixed" &&
         mixedRows.Rows[1].Shapes?.Length == 1 && mixedRows.Rows[1].VisualHeight == 80, "Mixed Rainmeter string and shape rows survive native serialization");
+    var visibleStyle = OpsisRainmeterSkinImporter.PreviewIni("[Style]\nHidden=0\n[Meter]\nMeter=String\nMeterStyle=Style\nText=Visible", "Visible style");
+    Check(visibleStyle.Text == "Visible", "Rainmeter static visibility style is supported");
+    bool hiddenStyleRejected = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Style]\nHidden=1\n[Meter]\nMeter=String\nMeterStyle=Style\nText=Hidden", "Hidden style"); }
+    catch (InvalidDataException) { hiddenStyleRejected = true; }
+    Check(hiddenStyleRejected, "Rainmeter refuses invisible meter conversion rather than changing semantics");
     var styleRain = OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nInk=64,160,224\n[Base]\nFontColor=#Ink#\nFontSize=24\n[Large]\nFontSize=30\n[Meter]\nMeter=String\nMeterStyle=Base|Large\nText=Styled\nFontSize=28", "Meter styles");
     Check(styleRain.Text == "Styled" && styleRain.AccentHex == "#40A0E0" && styleRain.FontSize == 28,
         "MeterStyle supports literal inheritance and local overrides without executing style data");

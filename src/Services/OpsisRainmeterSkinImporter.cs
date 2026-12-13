@@ -259,7 +259,7 @@ public static class OpsisRainmeterSkinImporter
         {
             "FontColor","FontSize","FontFace","StringAlign","StringStyle","AntiAlias","Text",
             "X","Y","W","H","SolidColor","BarColor","BarOrientation","Flip",
-            "PrimaryColor","GraphStart","GraphOrientation","AutoScale","PreserveAspectRatio"
+            "PrimaryColor","GraphStart","GraphOrientation","AutoScale","PreserveAspectRatio","Hidden"
         };
         foreach (var (name, meter) in sections.Where(x => x.Value.ContainsKey("Meter")).ToArray())
         {

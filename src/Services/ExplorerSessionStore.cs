@@ -1251,7 +1251,7 @@ public static class ExplorerSessionStore
         { Verified=verified, AlreadyOpen=existing, Unverified=unverified };
     }
 
-    public static RestoreResult RestoreDetailed(IEnumerable<string> paths, CancellationToken token)
+    public static RestoreResult RestoreDetailed(IEnumerable<string> paths, CancellationToken token, bool reopenExisting = false)
     {
         if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Compatibility review required.");
@@ -1276,7 +1276,7 @@ public static class ExplorerSessionStore
                 },
                 () => token.IsCancellationRequested || SafeModeService.IsSafeMode ||
                     WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold,
-                alreadyOpen: folder=>ReadFolderPresence(folder),
+                alreadyOpen: reopenExisting ? null : folder=>ReadFolderPresence(folder),
                 confirm: folder=>ConfirmFolderPresence(folder,token));
         }
         finally { System.Threading.Volatile.Write(ref _restoreBusy, 0); }
