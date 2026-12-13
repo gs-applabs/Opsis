@@ -94,10 +94,39 @@ namespace MotionDesk.Services
                 throw new InvalidOperationException("Windows compatibility review required.");
         }
 
-        private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes)
+        // Windows (User Choice Protection Driver) refuses writes of the Widgets button value by other programs.
+        // It is applied on its own, so that a refusal never takes the other preferences down with it.
+        private const string Protected = "TaskbarDa";
+        private static string? _protectedNotice;
+
+        /// <summary>Message for the user when the last apply or restore had to leave a Windows-protected preference as it was; null otherwise.</summary>
+        internal static string? TakeProtectedNotice() => Interlocked.Exchange(ref _protectedNotice, null);
+
+        private static void ApplyVerified(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes, bool onlyRequest)
         {
-            try { ShellPreferenceTransaction.Apply(before, changes, ReadRaw, WriteRaw, CheckWritable); }
+            _protectedNotice = null;
+            try
+            {
+                ApplySkippingProtected(before, changes, Protected,
+                    part => ShellPreferenceTransaction.Apply(before, part, ReadRaw, WriteRaw, CheckWritable),
+                    () =>
+                    {
+                        _protectedNotice = LocalizationManager.T("Taskbar.WidgetsProtected");
+                        RotatingLogger.Write("Taskbar: Windows refused to change " + Protected + " (protected setting).");
+                        if (onlyRequest) throw new InvalidOperationException(_protectedNotice);
+                    });
+            }
             finally { NotifyShell(); }
+        }
+
+        internal static void ApplySkippingProtected(IReadOnlyDictionary<string, int?> before, IReadOnlyDictionary<string, int?> changes,
+            string protectedName, Action<IReadOnlyDictionary<string, int?>> apply, Action refused)
+        {
+            var rest = changes.Where(x => x.Key != protectedName).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+            if (rest.Count > 0) apply(rest);
+            if (!changes.TryGetValue(protectedName, out var value) || before[protectedName] == value) return;
+            try { apply(new Dictionary<string, int?>(StringComparer.Ordinal) { [protectedName] = value }); }
+            catch (UnauthorizedAccessException) { refused(); }
         }
 
         public static void ApplyOptions(IReadOnlyDictionary<string, int> options) => ApplyOptions(options, null);
@@ -120,7 +149,7 @@ namespace MotionDesk.Services
                     .ToDictionary(x => x.Key, x => (int?)x.Value, StringComparer.Ordinal);
                 if (changes.Count == 0) return;
                 BackupIfMissing(changes.Keys, before);
-                ApplyVerified(before, changes);
+                ApplyVerified(before, changes, requested.Length == 1);
             }
         }
 
@@ -195,7 +224,7 @@ namespace MotionDesk.Services
                 if (!HasBackup) throw new FileNotFoundException("Taskbar backup missing.", BackupPath);
                 var changes = ReadBackup().Where(x => x.RestoreOnReset).ToDictionary(x => x.Name, x => x.Exists ? (int?)x.Value : null, StringComparer.Ordinal);
                 var before = changes.Keys.ToDictionary(name => name, ReadRaw, StringComparer.Ordinal);
-                ApplyVerified(before, changes);
+                ApplyVerified(before, changes, false);
             }
         }
 

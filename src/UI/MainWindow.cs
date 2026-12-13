@@ -25,6 +25,13 @@ namespace MotionDesk.UI
         private Panel _brandPanel = null!;
         private FlowLayoutPanel _nav = null!;
         private int? _navBaseHeight;
+        private void ReportTaskbarProfile()
+        {
+            _statusLabel.Text = "Opsis — Taskbar profile applied.";
+            if (TaskbarViewProfiles.TakeProtectedNotice() is string notice)
+                MessageBox.Show(this, notice, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private PulsingLogoPanel _brandDot = null!;
 
         private DateTime? _seasonalPreviewDate;
@@ -3198,7 +3205,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             ? "Εφαρμογή: αριστερή στοίχιση, χωρίς Widgets / Task View / Search; να συνεχίσω;"
                             : "Apply left alignment and hide Widgets, Task View and Search?",
                             "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try { TaskbarViewProfiles.ApplyMinimal(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        try { TaskbarViewProfiles.ApplyMinimal(); ReportTaskbarProfile(); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Τυπικό Taskbar" : "Standard Taskbar", (_, _) =>
@@ -3212,7 +3219,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             ? "Εφαρμογή: κεντρική στοίχιση, Widgets / Task View / Search ενεργά; να συνεχίσω;"
                             : "Apply centered alignment with Widgets, Task View and Search enabled?",
                             "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try { TaskbarViewProfiles.ApplyStandard(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        try { TaskbarViewProfiles.ApplyStandard(); ReportTaskbarProfile(); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά Taskbar" : "Restore Taskbar", (_, _) =>
