@@ -518,8 +518,9 @@ internal sealed class ClassicStartMenu : Form
                 try
                 {
                     var info = new SHFILEINFO();
-                    if (SHGetFileInfo(id, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), 0x108 /* PIDL, ICON */) != IntPtr.Zero)
-                        result = (IntPtr.Zero, info.Icon);
+                    // Through the system image list: the icon without the shortcut arrow.
+                    var list = SHGetFileInfo(id, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), 0x4008 /* PIDL, SYSICONINDEX */);
+                    if (list != IntPtr.Zero) result = (IntPtr.Zero, ImageList_GetIcon(list, info.IconIndex, 1 /* transparent */));
                 }
                 finally { Marshal.FreeCoTaskMem(id); }
             }
@@ -548,6 +549,7 @@ internal sealed class ClassicStartMenu : Form
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHParseDisplayName(string name, IntPtr context, out IntPtr id, uint attributes, out uint found);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHGetFileInfoW")] private static extern IntPtr SHGetFileInfo(IntPtr id, uint attributes, ref SHFILEINFO info, uint size, uint flags);
+    [DllImport("comctl32.dll")] private static extern IntPtr ImageList_GetIcon(IntPtr list, int index, uint flags);
     [DllImport("user32.dll")] private static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int width, int height, uint step, IntPtr brush, uint flags);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
 }
