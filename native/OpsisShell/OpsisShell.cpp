@@ -246,21 +246,23 @@ static DWORD WINAPI Worker(LPVOID parameter) noexcept
     {
         winrt::com_ptr<IXamlDiagnostics> diagnostics;
         diagnostics.attach(static_cast<IXamlDiagnostics*>(parameter));
+        static LONG follower = 0;
+        bool first = InterlockedCompareExchange(&follower, 1, 0) == 0;
         // Created before the settings are read, so that no change can fall between the two.
-        HANDLE changed = CreateEventW(nullptr, FALSE, FALSE, ChangedEvent);
-        if (!changed) return 1;
+        HANDLE changed = first ? CreateEventW(nullptr, FALSE, FALSE, ChangedEvent) : nullptr;
+        if (first && !changed) return 1;
         {
             std::lock_guard guard(g_lock);
             g_config = ReadConfig();
+            if (!g_trace) OpenTrace();
         }
         auto service = diagnostics.as<IVisualTreeService3>();
         auto watcher = winrt::make<Watcher>(diagnostics);
-        OpenTrace();
         // Must not run on the thread that called SetSite, or Explorer's UI thread deadlocks.
         HRESULT advised = service->AdviseVisualTreeChange(watcher.as<IVisualTreeServiceCallback>().get());
         if (g_trace) { fwprintf(g_trace, L"advise 0x%08X\n", advised); fflush(g_trace); }
-        if (FAILED(advised)) return 1;
         Report();
+        if (!first) return SUCCEEDED(advised) ? 0 : 1;
         for (;;)
         {
             DWORD ownerId;
@@ -292,8 +294,7 @@ public:
     {
         try
         {
-            static LONG started = 0;
-            if (site && InterlockedCompareExchange(&started, 1, 0) == 0)
+            if (site)   // once per XAML UI thread of Explorer
             {
                 m_site.copy_from(site);
                 auto diagnostics = m_site.as<IXamlDiagnostics>();
