@@ -50,6 +50,32 @@ internal static class AtomicFile
         }
     }
 
+    // Portable exports are not settings: do not create or refresh a .bak.
+    // Stage beside the destination, flush, recheck admission, then publish once.
+    internal static void WritePortableBytes(string path, byte[] bytes, bool overwrite, Action verifyTarget)
+    {
+        path = Path.GetFullPath(path);
+        lock (Sync(path))
+        {
+            verifyTarget();
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".export";
+            try
+            {
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes);
+                    stream.Flush(flushToDisk: true);
+                }
+                verifyTarget();
+                File.Move(temp, path, overwrite);
+            }
+            finally
+            {
+                try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
     private static void WriteLocked(string path, string contents)
     {
         // Idempotent saves should not create new SSD writes or refresh the backup.

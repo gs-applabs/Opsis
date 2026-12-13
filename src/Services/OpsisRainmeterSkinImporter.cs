@@ -279,7 +279,16 @@ public static class OpsisRainmeterSkinImporter
                 bool parentMeter = style.TryGetValue("Meter", out var parentKind);
                 if (parentMeter && !SupportedMeter(parentKind!))
                     throw new InvalidDataException("Unsupported parent meter: " + styleName);
-                if (style.Keys.Any(k => !allowed.Contains(k) && !(parentMeter && k.Equals("Meter", StringComparison.OrdinalIgnoreCase))))
+                // Standalone declarative Shape/Image style sections are now supported.
+                // Parent meters remain restricted; the ordinary geometry, image-path,
+                // quota and active-content validators still inspect the expanded meter.
+                bool ExtraStaticProperty(string key) => !parentMeter &&
+                    ((meter["Meter"].Equals("Shape", StringComparison.OrdinalIgnoreCase) &&
+                        Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) ||
+                     (meter["Meter"].Equals("Image", StringComparison.OrdinalIgnoreCase) &&
+                        key.Equals("ImageName", StringComparison.OrdinalIgnoreCase)));
+                if (style.Keys.Any(k => !allowed.Contains(k) && !ExtraStaticProperty(k) &&
+                    !(parentMeter && k.Equals("Meter", StringComparison.OrdinalIgnoreCase))))
                     throw new InvalidDataException("Unsupported or active MeterStyle: " + styleName);
                 if (!parentMeter) used.Add(styleName);
                 foreach (var (key, value) in style)

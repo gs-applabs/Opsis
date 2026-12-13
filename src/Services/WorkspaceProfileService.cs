@@ -129,6 +129,20 @@ public static class WorkspaceProfileService
                     !root.TryGetProperty("AppSettings", out _) ||
                     !root.TryGetProperty("Wallpaper", out _) ||
                     !root.TryGetProperty("Widgets", out _)) continue;
+                // The portable and local forms share duplicate-field admission.
+                PluginCapabilityManifest.RequireUniqueFields(root);
+                foreach (var key in new[] { "AppSettings", "Wallpaper" })
+                    PluginCapabilityManifest.RequireUniqueFields(root.GetProperty(key));
+                var widgetRows = root.GetProperty("Widgets");
+                if (widgetRows.ValueKind != JsonValueKind.Array) continue;
+                foreach (var widget in widgetRows.EnumerateArray())
+                    PluginCapabilityManifest.RequireUniqueFields(widget);
+                if (root.TryGetProperty("Monitors", out var monitorRows))
+                {
+                    if (monitorRows.ValueKind != JsonValueKind.Array || monitorRows.GetArrayLength() > 16) continue;
+                    foreach (var monitor in monitorRows.EnumerateArray())
+                        PluginCapabilityManifest.RequireUniqueFields(monitor);
+                }
                 var profile = JsonSerializer.Deserialize<WorkspaceProfile>(data);
                 if (profile?.AppSettings == null || profile.Wallpaper == null ||
                     profile.Widgets == null || profile.Widgets.Count > 120 ||
@@ -138,7 +152,7 @@ public static class WorkspaceProfileService
                 _ = WidgetHostEngine.CopyLayout(profile.Widgets);
                 return profile;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException)
             { /* try the previous saved copy without rewriting either file */ }
         }
         return null;
@@ -260,7 +274,12 @@ public static class WorkspaceProfileService
     {
         var source = Path.Combine(Root, Sanitize(name) + ".json");
         var profile = ReadValidated(source) ?? throw new InvalidDataException("No valid current or previous profile.");
-        File.WriteAllText(destination, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
+        if (!Path.IsPathFullyQualified(destination) || destination.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Choose a local profile destination.");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(profile, new JsonSerializerOptions { WriteIndented = true });
+        _ = ParsePortable(bytes);
+        AtomicFile.WritePortableBytes(destination, bytes, overwrite: true,
+            () => MotionDesk.Containers.NativeMigration.RejectReparsePath(destination));
     }
 
     internal static WorkspaceProfile ParsePortable(byte[] data)
@@ -335,7 +354,11 @@ public static class WorkspaceProfileService
         var name=$"{basename}-import-{suffix}";
         profile.Name = name;
         Directory.CreateDirectory(Root);
-        AtomicFile.WriteAllText(Path.Combine(Root,name+".json"),JsonSerializer.Serialize(profile));
+        var destination = Path.Combine(Root, name + ".json");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(profile);
+        _ = ParsePortable(bytes);
+        AtomicFile.WritePortableBytes(destination, bytes, overwrite: false,
+            () => MotionDesk.Containers.NativeMigration.RejectReparsePath(destination));
         return name;
     }
 
@@ -371,9 +394,12 @@ public static class WorkspaceProfileService
         // Never overwrite another profile, even if a concurrent operation creates it.
         var json = JsonSerializer.SerializeToUtf8Bytes(profile, new JsonSerializerOptions { WriteIndented = true });
         if (json.Length > 16 * 1024 * 1024) throw new InvalidDataException("Profile exceeds quota.");
-        using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        try { output.Write(json); output.Flush(true); }
-        catch { output.Dispose(); File.Delete(target); throw; }
+        AtomicFile.WritePortableBytes(target, json, overwrite: false,
+            () =>
+            {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(target);
+                if (File.Exists(target + ".bak")) throw new IOException("Recovery copy already exists.");
+            });
     }
 
     public static void SaveReviewed(string name, bool replace)

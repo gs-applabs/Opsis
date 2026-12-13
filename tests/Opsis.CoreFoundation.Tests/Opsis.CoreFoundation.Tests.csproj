@@ -15,5 +15,6 @@
     <Compile Include="../../src/Services/DependencyManifest.g.cs" Link="DependencyManifest.g.cs" />
     <Compile Include="../../src/Services/CoreEventDispatch.cs" Link="CoreEventDispatch.cs" />
     <Compile Include="../../src/Services/ResourceEvidence.cs" Link="ResourceEvidence.cs" />
+    <Compile Include="../../src/Services/AtomicFile.cs" Link="AtomicFile.cs" />
   </ItemGroup>
 </Project>

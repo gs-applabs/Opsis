@@ -53,19 +53,17 @@ public static class OpsisThemeBundle
         }, Json);
         if (File.Exists(destination)) throw new IOException("Target bundle exists; refusing to overwrite.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(destination))!);
-        var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-            {
-                Add(zip, "manifest.json", header);
-                Add(zip, "appearance.json", a);
-                Add(zip, "weather-scene.json", b);
-            }
-            File.Move(temp, destination, false);
+            Add(zip, "manifest.json", header);
+            Add(zip, "appearance.json", a);
+            Add(zip, "weather-scene.json", b);
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        var bytes = buffer.ToArray();
+        _ = ValidateBundle(bytes);
+        AtomicFile.WritePortableBytes(destination, bytes, overwrite: false,
+            () => MotionDesk.Containers.NativeMigration.RejectReparsePath(destination));
     }
 
     private static string Read(ZipArchiveEntry entry)

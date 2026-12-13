@@ -217,9 +217,8 @@ public static class ExplorerSessionStore
             json=JsonSerializer.Serialize(new SessionLibrary(1,rows));
             _=ParseLibrary(json);
         }
-        using var stream=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-        using var writer=new StreamWriter(stream,new System.Text.UTF8Encoding(false),leaveOpen:true);
-        writer.Write(json);writer.Flush();stream.Flush(true);
+        AtomicFile.WritePortableBytes(destination, System.Text.Encoding.UTF8.GetBytes(json), overwrite: false,
+            () => RequirePortableSessionPath(destination));
     }
 
     // Non-destructive import. Validate the entire reviewed library before any write;
@@ -245,9 +244,10 @@ public static class ExplorerSessionStore
     {
         RequirePortableSessionPath(destination);
         var session = new PortableSession(1, name, ReadNamed(name));
-        using var stream = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        JsonSerializer.Serialize(stream, session, new JsonSerializerOptions { WriteIndented = true });
-        stream.Flush(true);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(session, new JsonSerializerOptions { WriteIndented = true });
+        _ = ParsePortableNamed(System.Text.Encoding.UTF8.GetString(bytes));
+        AtomicFile.WritePortableBytes(destination, bytes, overwrite: false,
+            () => RequirePortableSessionPath(destination));
     }
 
     // Preview only: preserve current order and append distinct folders from

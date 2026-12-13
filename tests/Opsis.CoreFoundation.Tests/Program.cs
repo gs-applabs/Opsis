@@ -281,6 +281,30 @@ using (var scope = new CoreStartupScope(CancellationToken.None, (_, _) => {},
     Check(scope.RecoveryFailed && recoveryHolds == 1 && trace.SequenceEqual(new[]{"first"}),
         "failed compensation latches recovery exactly once and continues cleanup");
 }
+var exportRoot = Path.Combine(Path.GetTempPath(), "opsis-portable-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(exportRoot);
+try
+{
+    var destination = Path.Combine(exportRoot, "portable.json");
+    byte[] original = [1, 2, 3], replacement = [4, 5, 6];
+    AtomicFile.WritePortableBytes(destination, original, false, () => {});
+    Check(File.ReadAllBytes(destination).SequenceEqual(original), "portable export publishes complete bytes");
+    bool refused = false;
+    try { AtomicFile.WritePortableBytes(destination, replacement, false, () => {}); }
+    catch (IOException) { refused = true; }
+    Check(refused && File.ReadAllBytes(destination).SequenceEqual(original), "portable export cannot overwrite without consent");
+    int admissions = 0;
+    refused = false;
+    try { AtomicFile.WritePortableBytes(destination, replacement, true, () =>
+        { if (++admissions == 2) throw new IOException("target changed"); }); }
+    catch (IOException) { refused = true; }
+    Check(refused && admissions == 2 && File.ReadAllBytes(destination).SequenceEqual(original),
+        "portable export rechecks target and preserves prior file on refusal");
+    AtomicFile.WritePortableBytes(destination, replacement, true, () => {});
+    Check(File.ReadAllBytes(destination).SequenceEqual(replacement) &&
+        Directory.GetFiles(exportRoot).Length == 1, "approved export replaces atomically without backups or staging residue");
+}
+finally { Directory.Delete(exportRoot, true); }
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

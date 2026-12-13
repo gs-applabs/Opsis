@@ -1471,6 +1471,9 @@ try
     File.WriteAllText(profileFixture + ".bak", JsonSerializer.Serialize(new WorkspaceProfile { Name = "Previous" }));
     Check(WorkspaceProfileService.ReadValidated(profileFixture)?.Name == "Previous" &&
         File.ReadAllText(profileFixture) == "{}", "R126 semantic backup fallback does not overwrite profile");
+    File.WriteAllText(profileFixture, """{"Name":"Ambiguous","AppSettings":{},"appsettings":{},"Wallpaper":{},"Widgets":[]}""");
+    Check(WorkspaceProfileService.ReadValidated(profileFixture)?.Name == "Previous" &&
+        File.ReadAllText(profileFixture).Contains("Ambiguous"), "duplicate local profile fields rejected without modifying primary");
     var beforeLayout = new[] { new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "clock", X = 10, Width = 200, Height = 100 } };
     var afterLayout = new[] { new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "clock", X = 30, Width = 200, Height = 100 },
         new MotionDesk.Widgets.WidgetSnapshot { WidgetId = "network", Width = 200, Height = 100 } };
@@ -4216,6 +4219,14 @@ try
     }
     var shapeRain = OpsisRainmeterSkinImporter.PreviewIni("[Meter]\nMeter=Shape\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128 | StrokeWidth 0\nShape2=Ellipse 100,40,20,10 | Stroke Color 10,20,30", "Static Shapes");
     var shapeLayout = OpsisWidgetDesigner.Copy(OpsisRainmeterSkinImporter.ToLayout(shapeRain));
+    var staticShapeStyle = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
+        "[SharedShape]\nW=200\nH=100\nShape=Rectangle 5,5,80,40 | Fill Color 10,20,30,128\n[Meter]\nMeter=Shape\nMeterStyle=SharedShape", "Styled Shape"));
+    Check(staticShapeStyle.Shapes?.Length == 1 && staticShapeStyle.Shapes[0].Width == 80 &&
+        staticShapeStyle.Width == 200 && staticShapeStyle.Height == 100, "Rainmeter static Shape style converted through native validation");
+    bool activeShapeStyleRefused = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Style]\nShape=Rectangle 0,0,20,20\nLeftMouseUpAction=[!Quit]\n[Meter]\nMeter=Shape\nMeterStyle=Style", "Unsafe Style"); }
+    catch (InvalidDataException) { activeShapeStyleRefused = true; }
+    Check(activeShapeStyleRefused, "Rainmeter static styles cannot admit actions");
     var offsetShape = OpsisRainmeterSkinImporter.ToLayout(OpsisRainmeterSkinImporter.PreviewIni(
         "[A]\nMeter=Shape\nShape=Rectangle 5,5,20,20\n[B]\nMeter=Shape\nX=100\nY=50\nShape=Rectangle 2,3,20,20", "Ordered Shapes"));
     Check(offsetShape.Shapes is { Length: 2 } && offsetShape.Shapes[0].X == 5 &&
