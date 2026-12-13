@@ -18,7 +18,7 @@ internal static class StartMenuKey
     private static readonly HookProc Keyboard = OnKey, Mouse = OnMouse;   // kept alive for the native hooks
     private static Thread? _thread;
     private static uint _threadId;
-    private static SynchronizationContext? _ui;
+    private static Control? _ui;                    // a handle on the UI thread, where the menu must be built
     private static System.Threading.Timer? _locate;
     private static int _locating;
     private static RECT _button;                    // the taskbar's Start button, in screen pixels
@@ -62,7 +62,7 @@ internal static class StartMenuKey
     {
         lock (Gate)
         {
-            _ui = SynchronizationContext.Current ?? _ui;
+            if (_ui is null) { _ui = new Control(); _ = _ui.Handle; }   // called from the UI thread
             if (_thread is { IsAlive: true }) return;
             _winDown = _swallowUp = false;
             var ready = new ManualResetEventSlim();
@@ -108,13 +108,13 @@ internal static class StartMenuKey
         // Our own input event: it lets the menu take the foreground.
         Send(Key(0xE8, false), Key(0xE8, true));
         var r = _button;
-        _ui?.Post(_ =>
+        _ui?.BeginInvoke(() =>
         {
             var anchor = r.Right > r.Left ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)
                 : new Rectangle(Screen.PrimaryScreen!.Bounds.Left, Screen.PrimaryScreen.Bounds.Bottom - 48, 48, 48);
             var style = Style;
             if (style != "Opsis") ClassicStartMenu.Toggle(style, anchor);
-        }, null);
+        });
     }
 
     private static IntPtr OnKey(int code, IntPtr message, IntPtr data)
