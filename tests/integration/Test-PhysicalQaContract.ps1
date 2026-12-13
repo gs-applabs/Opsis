@@ -25,11 +25,7 @@ foreach ($id in @('G09-03','G12-04','G18-03')) {
         @($row[0].applicableVersions).Count -ne 2 -or '3.6.0.3750' -notin $row[0].applicableVersions -or '3.6.0.3800' -notin $row[0].applicableVersions) { throw "Invalid 3750 case $id" }
 }
 if ($m.matrix3750Base -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid matrix provenance' }
-if ($m.matrix3800Base -notmatch '^[a-fA-F0-9]{40} { throw 'Invalid 3800 matrix provenance' }
-$only3800=@($cases | Where-Object { $_.PSObject.Properties['applicableVersions'] -and @($_.applicableVersions).Count -eq 1 -and $_.applicableVersions[0] -eq '3.6.0.3800' })
-if ($only3800.Count -ne 8 -or @($only3800 | Where-Object { $_.mode -eq 'PHYSICAL' }).Count -ne 7) { throw 'Invalid 3800 extension' }
-Write-Host 'PASS Windows PowerShell parser, parameter contract, 57 unique cases and 23 groups; no physical test executed'
-) { throw 'Invalid 3800 matrix provenance' }
+if ($m.matrix3800Base -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid 3800 matrix provenance' }
 $only3800=@($cases | Where-Object { $_.PSObject.Properties['applicableVersions'] -and @($_.applicableVersions).Count -eq 1 -and $_.applicableVersions[0] -eq '3.6.0.3800' })
 if ($only3800.Count -ne 8 -or @($only3800 | Where-Object { $_.mode -eq 'PHYSICAL' }).Count -ne 7) { throw 'Invalid 3800 extension' }
 Write-Host 'PASS Windows PowerShell parser, parameter contract, 57 unique cases and 23 groups; no physical test executed'
