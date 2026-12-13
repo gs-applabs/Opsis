@@ -19,7 +19,18 @@ public sealed class OpsisExplorerStudioForm : Form
     private readonly CheckBox _handlers = new() { Text = "Preview handlers / Χειριστές προεπισκόπησης", AutoSize = true };
     private readonly ComboBox _home = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
     private Dictionary<string,int>? _observed;
-    private readonly Label _preview = new() { AutoSize = false, Height = 122, Dock = DockStyle.Bottom };
+    private Action? _previewStateChanged;
+    private readonly Panel _preview = new() { Height = 178, Dock = DockStyle.Bottom };
+    private Dictionary<string,int> RequestedOptions() => new(StringComparer.Ordinal)
+    {
+        ["HideFileExt"] = _extensions.Checked ? 0 : 1,
+        ["Hidden"] = _hidden.Checked ? 1 : 2,
+        ["UseCompactMode"] = _compact.Checked ? 1 : 0,
+        ["LaunchTo"] = _home.SelectedIndex == 0 ? 1 : 2,
+        ["ShowStatusBar"] = _statusBar.Checked ? 1 : 0,
+        ["ShowSyncProviderNotifications"] = _sync.Checked ? 1 : 0,
+        ["ShowPreviewHandlers"] = _handlers.Checked ? 1 : 0
+    };
 
     public OpsisExplorerStudioForm()
     {
@@ -345,7 +356,20 @@ public sealed class OpsisExplorerStudioForm : Form
 
         _preview.BackColor = UiTheme.Surface;
         _preview.ForeColor = UiTheme.TextPrimary;
-        _preview.Padding = new Padding(15, 9, 8, 5);
+        _preview.Padding = new Padding(8);
+        _preview.AccessibleName = "Explorer before and after — illustrative / Πριν και μετά — ενδεικτικά";
+        _preview.Paint += (_, e) =>
+        {
+            if (_observed == null) return;
+            var bounds = _preview.ClientRectangle;
+            int width = (bounds.Width - 24) / 2;
+            if (width < 120) return;
+            ExplorerPreferencePreview.Draw(e.Graphics, new Rectangle(8, 4, width, bounds.Height - 8), _observed,
+                "Current / Τρέχουσα");
+            ExplorerPreferencePreview.Draw(e.Graphics, new Rectangle(16 + width, 4, width, bounds.Height - 8),
+                RequestedOptions(), "Edited / Νέα");
+        };
+        _preview.Resize += (_,_) => _preview.Invalidate();
         Controls.Add(_preview);
 
         var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 53, Padding = new Padding(12, 8, 8, 8) };
@@ -359,14 +383,18 @@ public sealed class OpsisExplorerStudioForm : Form
         title.BringToFront();
         footer.BringToFront();
 
-        void UpdatePreview() => _preview.Text =
-            $"Explorer preview\n{(_extensions.Checked ? "report.pdf" : "report")}       " +
-            $"{(_hidden.Checked ? "[hidden] settings.ini" : "")}\n" +
-            $"Spacing: {(_compact.Checked ? "Compact" : "Standard")}   ·   Startup: {_home.SelectedItem}";
-        _extensions.CheckedChanged += (_, _) => UpdatePreview();
-        _hidden.CheckedChanged += (_, _) => UpdatePreview();
-        _compact.CheckedChanged += (_, _) => UpdatePreview();
-        _home.SelectedIndexChanged += (_, _) => UpdatePreview();
+        void UpdatePreview()
+        {
+            _preview.Invalidate();
+            int count = _observed == null ? 0 : ExplorerViewProfiles.ReviewChanges(_observed,RequestedOptions()).Count;
+            apply.Enabled = count > 0;
+            apply.Text = "Apply / Εφαρμογή (" + count + ")";
+        }
+        foreach(var control in new[]{_extensions,_hidden,_compact,_statusBar,_sync,_handlers})
+            control.CheckedChanged += (_,_) => UpdatePreview();
+        _home.SelectedIndexChanged += (_,_) => UpdatePreview();
+        // Re-evaluate after LoadValues publishes the complete observed snapshot.
+        _previewStateChanged = UpdatePreview;
         refresh.Click += (_, _) => LoadValues();
         apply.Click += (_, _) =>
         {
@@ -376,26 +404,35 @@ public sealed class OpsisExplorerStudioForm : Form
                     "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (MessageBox.Show(this,
-                "Apply edited Explorer preferences only? Original values of edited preferences are backed up first.",
-                "Opsis Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
                 if (_observed == null) throw new InvalidOperationException("Refresh Explorer settings first.");
-                var requested = new Dictionary<string, int>
+                var observed = new Dictionary<string,int>(_observed,StringComparer.Ordinal);
+                var reviewed = ExplorerViewProfiles.ReviewChanges(observed, RequestedOptions());
+                if (reviewed.Count == 0) return;
+                using var review = new Form { Text = "Explorer changes / Αλλαγές Explorer",
+                    StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(640, 380),
+                    MinimumSize = new Size(480, 300), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
+                var rows = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true,
+                    BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
+                rows.Columns.Add("Setting / Ρύθμιση", 220); rows.Columns.Add("Before / Πριν", 170); rows.Columns.Add("After / Μετά", 170);
+                foreach(var change in reviewed)
                 {
-                    ["HideFileExt"] = _extensions.Checked ? 0 : 1,
-                    ["Hidden"] = _hidden.Checked ? 1 : 2,
-                    ["UseCompactMode"] = _compact.Checked ? 1 : 0,
-                    ["LaunchTo"] = _home.SelectedIndex == 0 ? 1 : 2,
-                    ["ShowStatusBar"] = _statusBar.Checked ? 1 : 0,
-                    ["ShowSyncProviderNotifications"] = _sync.Checked ? 1 : 0,
-                    ["ShowPreviewHandlers"] = _handlers.Checked ? 1 : 0
-                };
-                var changes = requested.Where(p => p.Value != _observed[p.Key]).ToDictionary(p => p.Key,p => p.Value,StringComparer.Ordinal);
-                if (changes.Count == 0) return;
+                    var item = new ListViewItem(ExplorerPreferencePreview.Label(change.Name)) { Tag = change, Checked = true };
+                    item.SubItems.Add(ExplorerPreferencePreview.Value(change.Name,change.Before));
+                    item.SubItems.Add(ExplorerPreferencePreview.Value(change.Name,change.After)); rows.Items.Add(item);
+                }
+                var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft };
+                var accept = new Button { AutoSize = true, Text = "Apply checked / Εφαρμογή επιλογών", DialogResult = DialogResult.OK };
+                var cancel = new Button { AutoSize = true, Text = "Cancel / Ακύρωση", DialogResult = DialogResult.Cancel };
+                actions.Controls.AddRange([cancel,accept]);
+                review.Controls.Add(rows);review.Controls.Add(actions);review.CancelButton=cancel;
+                if(review.ShowDialog(this)!=DialogResult.OK)return;
+                var changes = rows.CheckedItems.Cast<ListViewItem>().Select(item=>(ExplorerViewProfiles.PreferenceDelta)item.Tag!)
+                    .ToDictionary(x=>x.Name,x=>x.After,StringComparer.Ordinal);
+                if(changes.Count==0)return;
                 OpsisRecoveryHub.Snapshot("Before Explorer Studio preference changes");
-                ExplorerViewProfiles.ApplyOptions(changes,_observed);
+                ExplorerViewProfiles.ApplyOptions(changes,observed);
                 LoadValues();
                 MessageBox.Show(this, "Explorer settings applied. Some changes may appear in the next Explorer window.",
                     "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -938,5 +975,6 @@ public sealed class OpsisExplorerStudioForm : Form
         {
             MessageBox.Show(this, ex.Message, "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+        finally { _previewStateChanged?.Invoke(); }
     }
 }

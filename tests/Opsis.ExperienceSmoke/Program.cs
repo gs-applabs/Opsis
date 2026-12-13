@@ -2730,6 +2730,20 @@ try
         }
     }
     Check(true, "All 48 module diagrams render without activating Windows changes");
+    var explorerBeforeReview = new Dictionary<string,int> { ["HideFileExt"]=1,["Hidden"]=2,
+        ["UseCompactMode"]=0,["LaunchTo"]=2,["ShowStatusBar"]=1,["ShowSyncProviderNotifications"]=1,["ShowPreviewHandlers"]=1 };
+    var explorerAfterReview = new Dictionary<string,int>(explorerBeforeReview) { ["HideFileExt"]=0,["ShowPreviewHandlers"]=0 };
+    var explorerDiff = ExplorerViewProfiles.ReviewChanges(explorerBeforeReview, explorerAfterReview);
+    Check(explorerDiff.Count==2 && explorerDiff[0].Name=="HideFileExt" && explorerDiff[1].Name=="ShowPreviewHandlers" &&
+        ExplorerViewProfiles.ReviewChanges(explorerBeforeReview,explorerBeforeReview).Count==0,
+        "Explorer seven-field review returns only exact edited preferences");
+    bool incompleteExplorerReview=false;
+    try{ExplorerViewProfiles.ReviewChanges(explorerBeforeReview,new Dictionary<string,int>());}
+    catch(InvalidDataException){incompleteExplorerReview=true;}
+    Check(incompleteExplorerReview,"Explorer review rejects incomplete snapshots");
+    using(var explorerPreviewBitmap=new System.Drawing.Bitmap(300,165))
+    using(var explorerPreviewGraphics=System.Drawing.Graphics.FromImage(explorerPreviewBitmap))
+        MotionDesk.UI.ExplorerPreferencePreview.Draw(explorerPreviewGraphics,new System.Drawing.Rectangle(0,0,300,165),explorerAfterReview,"After");
     Check(MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(true, false) == "Ctrl+Esc" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, true) == "Ctrl+Alt+Shift+Esc" &&
         MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable",

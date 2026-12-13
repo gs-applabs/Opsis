@@ -203,6 +203,24 @@ namespace MotionDesk.Services
             return values;
         }
 
+        // Review only. The existing ApplyOptions transaction remains the only writer.
+        public sealed record PreferenceDelta(string Name, int Before, int After);
+        public static IReadOnlyList<PreferenceDelta> ReviewChanges(IReadOnlyDictionary<string,int> observed,
+            IReadOnlyDictionary<string,int> requested)
+        {
+            if (observed.Count != Entries.Length || requested.Count != Entries.Length)
+                throw new InvalidDataException("A complete Explorer preference snapshot is required.");
+            var rows = new List<PreferenceDelta>();
+            foreach (var (_, name) in Entries)
+            {
+                if (!observed.TryGetValue(name, out int before) || !requested.TryGetValue(name, out int after) ||
+                    !IsValid(name, before) || !IsValid(name, after))
+                    throw new InvalidDataException("Invalid Explorer preference: " + name);
+                if (before != after) rows.Add(new PreferenceDelta(name,before,after));
+            }
+            return rows;
+        }
+
         public static void Restore()
         {
             lock (Gate)
