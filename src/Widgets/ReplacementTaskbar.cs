@@ -104,6 +104,23 @@ internal sealed class ReplacementTaskbar : Form
         RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar), WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold) &&
         ShellAuthorityManager.JournalAllowsOverlay();
 
+    internal static string StartShortcutStatus { get; private set; } = "Inactive";
+    internal static string ChooseStartShortcut(bool primary, bool alternate) =>
+        primary ? "Ctrl+Esc" : alternate ? "Ctrl+Alt+Shift+Esc" : "Unavailable";
+
+    // The existing overlay is the only Opsis Start owner. Explicit invocation
+    // follows the same admission policy and always retains native Start fallback.
+    internal static bool OpenStartForScreen(Screen screen)
+    {
+        if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay())
+        {
+            Stop(); VirtualWorkspaces.OpenNativeStart(); return false;
+        }
+        if (Bars.TryGetValue(screen.DeviceName, out var bar) && bar.Visible)
+            return bar.OpenOwnedStart();
+        DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); return false;
+    }
+
     internal static void RefreshSettings()
     {
         if (!Admission) { Stop(); return; }
@@ -118,24 +135,18 @@ internal sealed class ReplacementTaskbar : Form
             ThemeManager.Changed += RefreshBars;
             VirtualWorkspaces.Changed += MoveToActiveWorkspace;
             _shortcut = new HotkeyManager();
-            void InvokeStart()
-            {
-                var screen = Screen.FromPoint(Cursor.Position);
-                if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay())
-                { Stop(); VirtualWorkspaces.OpenNativeStart(); return; }
-                if (Bars.TryGetValue(screen.DeviceName, out var bar) && bar.Visible) bar.OpenOwnedStart();
-                else VirtualWorkspaces.OpenNativeStart();
-            }
-            // Ctrl+Esc may be reserved by Windows. Register an alternate only
-            // when the primary registration fails, using the existing hotkey owner.
-            if (!_shortcut.RegisterCtrl(Keys.Escape, InvokeStart))
-                _shortcut.RegisterCtrlAltShift(Keys.Escape, InvokeStart);
+            void InvokeStart() => OpenStartForScreen(Screen.FromPoint(Cursor.Position));
+            // Report the shortcut actually registered, never a theoretical binding.
+            bool primary = _shortcut.RegisterCtrl(Keys.Escape, InvokeStart);
+            bool alternate = !primary && _shortcut.RegisterCtrlAltShift(Keys.Escape, InvokeStart);
+            StartShortcutStatus = ChooseStartShortcut(primary, alternate);
         }
         RefreshBars();
     }
 
     internal static void Stop()
     {
+        StartShortcutStatus = "Inactive";
         DesktopLauncher.CloseStart();
         TaskbarWindowPreview.CloseCurrent();
         OpsisVolumeFlyout.CloseCurrent();
@@ -287,16 +298,17 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
-    private void OpenOwnedStart()
+    private bool OpenOwnedStart()
     {
         if (!Admission || !ShellAuthorityManager.CompatibilityAllowsOverlay() || !Visible)
-        { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); return; }
-        try { DesktopLauncher.OpenStart(Bounds); }
+        { DesktopLauncher.CloseStart(); VirtualWorkspaces.OpenNativeStart(); return false; }
+        try { DesktopLauncher.OpenStart(Bounds); return true; }
         catch (Exception ex)
         {
             RotatingLogger.Write("Opsis Start failed: " + ex.GetType().Name);
             DesktopLauncher.CloseStart();
             VirtualWorkspaces.OpenNativeStart();
+            return false;
         }
     }
 

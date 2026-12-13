@@ -91,6 +91,28 @@ public sealed class StartStudioForm : Form
         var nativeStart = new Button { Text = "Windows Start / Έναρξη Windows", AutoSize = true, Height = 30 };
         nativeStart.Click += (_, _) => { using var dialog = new NativeStartSettingsForm(); dialog.ShowDialog(this); };
         _toolbar.Controls.Add(nativeStart);
+        var invocation = new Button { Text = "Start invocation / Κλήση Έναρξης", AutoSize = true, Height = 30 };
+        invocation.Click += (_, _) =>
+        {
+            using var dialog = new AppDialog { Text = "Opsis Start invocation", StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new System.Drawing.Size(490, 250), MinimumSize = new System.Drawing.Size(420, 230) };
+            var status = new Label { Dock = DockStyle.Fill, Padding = new Padding(12), Text =
+                "Registered shortcut / Καταχωρισμένη συντόμευση: " + MotionDesk.Widgets.ReplacementTaskbar.StartShortcutStatus +
+                Environment.NewLine + Environment.NewLine +
+                "Opsis Start is opened only through an admitted, visible Opsis taskbar. Otherwise Windows Start opens. Native Win-key takeover is not supported." +
+                Environment.NewLine + "Η Έναρξη Opsis ανοίγει μόνο μέσω επιτρεπόμενης ορατής γραμμής Opsis. Διαφορετικά ανοίγει η Έναρξη Windows." };
+            var launch = new Button { Dock = DockStyle.Bottom, Height = 40, Text = "Open Start on this screen / Άνοιγμα Έναρξης στην οθόνη" };
+            launch.Click += (_, _) =>
+            {
+                var target = Screen.FromControl(dialog);
+                dialog.Close();
+                MotionDesk.Widgets.ReplacementTaskbar.OpenStartForScreen(target);
+            };
+            var close = new Button { Dock = DockStyle.Bottom, Height = 34, Text = "Close / Κλείσιμο", DialogResult = DialogResult.Cancel };
+            dialog.Controls.Add(status); dialog.Controls.Add(launch); dialog.Controls.Add(close); dialog.CancelButton = close;
+            dialog.ShowDialog(this);
+        };
+        _toolbar.Controls.Add(invocation);
         var power = new Button { Text = "Power menu / Τροφοδοσία", AutoSize = true, Height = 30 };
         power.Click += (_, _) =>
         {

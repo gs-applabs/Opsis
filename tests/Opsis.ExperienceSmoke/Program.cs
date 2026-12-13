@@ -2718,6 +2718,10 @@ try
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, false)) &&
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, true))),
         "Every canonical module has a bilingual expected-effect preview");
+    Check(MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(true, false) == "Ctrl+Esc" &&
+        MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, true) == "Ctrl+Alt+Shift+Esc" &&
+        MotionDesk.Widgets.ReplacementTaskbar.ChooseStartShortcut(false, false) == "Unavailable",
+        "Start invocation diagnostics reflect the registered shortcut or explicit failure");
     Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Count(s => s.StartsWith("Spectrum ", StringComparison.Ordinal)) == 7,
         "Seven canonical Spectrum color styles are available");
     StartStudioPreferences.SetStartButton("Spectrum Violet");
@@ -4000,6 +4004,15 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Base]\nLeftMouseUpAction=[!Quit]\n[Meter]\nMeter=String\nMeterStyle=Base\nText=Unsafe", "Active style"); }
     catch (InvalidDataException) { activeStyleRefused = true; }
     Check(activeStyleRefused, "Active MeterStyle is refused");
+    var parentStyle = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Parent]\nMeter=String\nText=Parent\nFontSize=22\nFontColor=64,160,224\n[Override]\nFontSize=30\n[Child]\nMeter=String\nMeterStyle=Parent|Override\nText=Child", "Parent styles");
+    Check(parentStyle.Rows?.Length == 2 && parentStyle.Rows[0].Text == "Parent" &&
+        parentStyle.Rows[1].Text == "Child" && parentStyle.Rows[1].FontSize == 30 && parentStyle.Rows[1].AccentHex == "#40A0E0",
+        "Parent meter styles inherit without deleting the parent; later style wins");
+    bool nestedParentStyleRefused = false;
+    try { OpsisRainmeterSkinImporter.PreviewIni("[Base]\nFontSize=22\n[Parent]\nMeter=String\nMeterStyle=Base\nText=Parent\n[Child]\nMeter=String\nMeterStyle=Parent\nText=Child", "Nested styles"); }
+    catch (InvalidDataException) { nestedParentStyleRefused = true; }
+    Check(nestedParentStyleRefused, "Nested MeterStyle remains unsupported regardless of section order");
     foreach (string malformedColor in new[] { "64,,224", "64,160,224,128", "64,160,224," })
     {
         bool badColor = false;

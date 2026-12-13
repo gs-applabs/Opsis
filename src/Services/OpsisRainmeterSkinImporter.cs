@@ -245,22 +245,26 @@ public static class OpsisRainmeterSkinImporter
         return expanded.ToString();
     }
 
-    // Declarative single-level MeterStyle inheritance. Styles are never measures,
-    // executable options or nested references. Existing per-meter validation still
-    // checks every resulting field and refuses unsupported rendering.
+    // Declarative single-level MeterStyle inheritance from a style-only section
+    // or a supported parent meter. Meter/MeterStyle themselves are never inherited.
+    // Parents remain visible meters; all options still pass the native validation.
     private static string ExpandMeterStyles(string text)
     {
         var sections = Parse(text);
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var original = sections.ToDictionary(x => x.Key,
+            x => new Dictionary<string, string>(x.Value, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        bool expandedAny = false;
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "FontColor","FontSize","FontFace","StringAlign","StringStyle","AntiAlias",
+            "FontColor","FontSize","FontFace","StringAlign","StringStyle","AntiAlias","Text",
             "X","Y","W","H","SolidColor","BarColor","BarOrientation","Flip",
             "PrimaryColor","GraphStart","GraphOrientation","AutoScale","PreserveAspectRatio"
         };
         foreach (var (name, meter) in sections.Where(x => x.Value.ContainsKey("Meter")).ToArray())
         {
             if (!meter.Remove("MeterStyle", out var expression)) continue;
+            expandedAny = true;
             var names = expression.Split('|', StringSplitOptions.TrimEntries);
             if (names.Length is < 1 or > 4 || names.Any(string.IsNullOrWhiteSpace) ||
                 names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length)
@@ -268,16 +272,23 @@ public static class OpsisRainmeterSkinImporter
             var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var styleName in names)
             {
-                if (HeaderSections.Contains(styleName) || !sections.TryGetValue(styleName, out var style) ||
-                    style.Count == 0 || style.Keys.Any(k => !allowed.Contains(k)))
+                if (name.Equals(styleName, StringComparison.OrdinalIgnoreCase) || HeaderSections.Contains(styleName) ||
+                    !original.TryGetValue(styleName, out var style) || style.Count == 0 ||
+                    style.ContainsKey("Measure") || style.ContainsKey("MeterStyle"))
+                    throw new InvalidDataException("Unsupported or nested MeterStyle: " + styleName);
+                bool parentMeter = style.TryGetValue("Meter", out var parentKind);
+                if (parentMeter && !SupportedMeter(parentKind!))
+                    throw new InvalidDataException("Unsupported parent meter: " + styleName);
+                if (style.Keys.Any(k => !allowed.Contains(k) && !(parentMeter && k.Equals("Meter", StringComparison.OrdinalIgnoreCase))))
                     throw new InvalidDataException("Unsupported or active MeterStyle: " + styleName);
-                used.Add(styleName);
-                foreach (var (key, value) in style) merged[key] = value;
+                if (!parentMeter) used.Add(styleName);
+                foreach (var (key, value) in style)
+                    if (!key.Equals("Meter", StringComparison.OrdinalIgnoreCase)) merged[key] = value;
             }
             foreach (var (key, value) in meter) merged[key] = value;
             sections[name] = merged;
         }
-        if (used.Count == 0) return text;
+        if (!expandedAny) return text;
         var result = new StringBuilder();
         foreach (var (name, options) in sections.Where(x => !used.Contains(x.Key)))
         {
