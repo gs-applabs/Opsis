@@ -2710,6 +2710,15 @@ try
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(false, false, false) == 250 &&
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(true, true, true) == 500,
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
+    var audioGallerySaved = new OpsisMusicOverlay.MusicOverlaySettings(Preset: OpsisMusicOverlay.VisualPreset.Radial,
+        Enabled: false, HideTrackMetadata: false, InputDeviceId: "explicit-device");
+    foreach(var item in OpsisMusicOverlay.VisualPresets.All)
+    {
+        var sample=OpsisMusicOverlay.DesktopMusicController.PresetPreviewSettings(audioGallerySaved,item.Preset);
+        Check(sample.Preset==item.Preset && sample.HideTrackMetadata && !sample.Enabled &&
+            sample.InputDeviceId==audioGallerySaved.InputDeviceId && audioGallerySaved.Preset==OpsisMusicOverlay.VisualPreset.Radial &&
+            !audioGallerySaved.HideTrackMetadata,"Audio gallery sample is detached and private: "+item.Title);
+    }
     Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 18 &&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Glass") &&
         !MotionDesk.UI.OpsisStartButtonArt.IsValid("not-a-design"),

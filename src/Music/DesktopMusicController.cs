@@ -24,6 +24,7 @@ internal sealed class DesktopMusicController : IDisposable
     private int playbackGeneration;
     private volatile bool locked;
     private long nextRead, previewUntil, nextDisplayLookup;
+    private VisualPreset? previewPreset;
     private Screen? display;
     private string? displaySetting;
     private string? monitorId;
@@ -122,6 +123,12 @@ internal sealed class DesktopMusicController : IDisposable
         if (disposed) return;
         var now = Environment.TickCount64;
         bool preview = now < previewUntil;
+        if (!preview && previewPreset.HasValue)
+        {
+            previewPreset = null;
+            previewUntil = 0;
+            surface.Clear();
+        }
         if (!CanRun(SessionPermitted, settings.Enabled, preview))
         {
             timer.Stop();
@@ -169,10 +176,18 @@ internal sealed class DesktopMusicController : IDisposable
             SetTickInterval(SelectTickInterval(false, true, ready));
             if (ready)
             {
-                var bands = spectrum?.GetBands() ?? Silence;
-                spectrum?.CopyVisualizerFrame(frequency, waveform);
-                _ = surface.RenderAsync(display, settings, snapshot, bands, preview && !audible && snapshot == null,
-                    spectrum == null ? null : frequency, spectrum == null ? null : waveform);
+                if (preview && previewPreset is VisualPreset sample)
+                {
+                    // Same production renderer, explicitly synthetic input and no media metadata.
+                    _ = surface.RenderAsync(display, PresetPreviewSettings(settings, sample), null, Silence, true, null, null);
+                }
+                else
+                {
+                    var bands = spectrum?.GetBands() ?? Silence;
+                    spectrum?.CopyVisualizerFrame(frequency, waveform);
+                    _ = surface.RenderAsync(display, settings, snapshot, bands, preview && !audible && snapshot == null,
+                        spectrum == null ? null : frequency, spectrum == null ? null : waveform);
+                }
             }
         }
         else
@@ -229,7 +244,9 @@ internal sealed class DesktopMusicController : IDisposable
     public void Refresh() => nextRead = 0;
     public void SetPreset(VisualPreset preset)
     {
-        if (!Enum.IsDefined(preset) || settings.Preset == preset) return;
+        if (!Enum.IsDefined(preset)) return;
+        StopPresetPreview();
+        if (settings.Preset == preset) return;
         settings = settings with { Preset = preset }; SaveSettings();
     }
     public void SetTypeface(string? name)
@@ -237,16 +254,43 @@ internal sealed class DesktopMusicController : IDisposable
         if (settings.Typeface == name) return;
         settings = settings with { Typeface = name }; SaveSettings();
     }
+    internal static MusicOverlaySettings PresetPreviewSettings(MusicOverlaySettings current, VisualPreset preset)
+    {
+        if (!Enum.IsDefined(preset)) throw new ArgumentOutOfRangeException(nameof(preset));
+        return current with { Preset = preset, HideTrackMetadata = true };
+    }
+
+    internal bool PreviewPreset(VisualPreset preset)
+    {
+        if (disposed || !SessionPermitted || paused || locked || !Enum.IsDefined(preset)) return false;
+        surface.Clear();
+        previewPreset = preset;
+        previewUntil = Environment.TickCount64 + 15000;
+        SetTickInterval(ActiveInterval);
+        timer.Start();
+        return true;
+    }
+
+    internal void StopPresetPreview()
+    {
+        if (!previewPreset.HasValue) return;
+        StopPreview();
+    }
+
     public void Preview()
     {
         if (disposed || !SessionPermitted || paused || locked) return;
+        if (previewPreset.HasValue) { previewPreset = null; surface.Clear(); }
         previewUntil = Environment.TickCount64 + 15000;
         SetTickInterval(ActiveInterval);
         timer.Start();
     }
     public void StopPreview()
     {
+        bool wasSample = previewPreset.HasValue;
+        previewPreset = null;
         previewUntil = 0;
+        if (wasSample) surface.Clear();
         if (settings.Enabled) return;
         timer.Stop();
         try { StopPlayback(); }
@@ -376,6 +420,7 @@ internal sealed class DesktopMusicController : IDisposable
     private void StopPlayback()
     {
         playbackGeneration++;
+        previewPreset = null;
         previewUntil = 0;
         nextRead = 0;
         snapshot = null;

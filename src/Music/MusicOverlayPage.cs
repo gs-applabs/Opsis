@@ -83,6 +83,9 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         presets = Picker();
         presets.SetValues(VisualPresets.All.Select(preset => (object)preset.Title));
         Add(presets);
+        var galleryButton = Button(L("Συλλογή εφέ — προεπισκόπηση πριν την εφαρμογή", "Effect gallery — preview before applying"));
+        galleryButton.Click += (_, _) => ShowPresetGallery();
+        Add(galleryButton);
         Add(new Label { Text = L("Χρώματα οπτικοποίησης", "Visualization colors"), AutoSize = true });
         var palette = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
         for (var i = 0; i < swatches.Length; i++)
@@ -452,6 +455,62 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         if (saved != null && !items.Any(item => item.Id == saved))
             items.Add(new InputDeviceItem(saved, unavailableLabel, false));
         return items.ToArray();
+    }
+
+    private void ShowPresetGallery()
+    {
+        var controller = getController();
+        if (controller == null) return;
+        using var dialog = new Form { Text=L("Συλλογή Audio Visualizer","Audio Visualizer gallery"),
+            StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(740,550), MinimumSize=new Size(490,400),
+            BackColor=BackColor, ForeColor=ForeColor };
+        var grid=new FlowLayoutPanel { Dock=DockStyle.Fill, AutoScroll=true, WrapContents=true, Padding=new Padding(8) };
+        var bottom=new Panel { Dock=DockStyle.Bottom,Height=142,BackColor=paletteSurface };
+        var summary=new Label { Dock=DockStyle.Top,Height=58,Padding=new Padding(8),
+            AccessibleName=L("Επιλεγμένο εφέ","Selected effect") };
+        var colors=new FlowLayoutPanel { Dock=DockStyle.Top,Height=34,Padding=new Padding(8,0,0,0) };
+        var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=45,WrapContents=true };
+        var trial=Button(L("Δοκιμή 15 δευτ. στο wallpaper","Preview 15 sec on wallpaper"));
+        var stop=Button(L("Διακοπή","Stop"));
+        var apply=Button(L("Εφαρμογή εφέ","Apply effect"));apply.DialogResult=DialogResult.OK;
+        var cancel=Button(L("Ακύρωση","Cancel"));cancel.DialogResult=DialogResult.Cancel;
+        actions.Controls.AddRange([trial,stop,apply,cancel]);
+        VisualPreset chosen=controller.Settings.Preset;
+        bool started=false;
+        void Select(VisualPreset value)
+        {
+            if(started){controller.StopPresetPreview();started=false;}
+            chosen=value;
+            var model=DesktopMusicController.PresetPreviewSettings(controller.Settings,chosen);
+            var entry=VisualPresets.All.Single(x=>x.Preset==chosen);
+            summary.Text=entry.Title+" · "+entry.Mode+Environment.NewLine+
+                L("Προεπισκόπηση με συνθετικά δεδομένα, χωρίς αποθήκευση ή στοιχεία τραγουδιού.",
+                  "Preview uses synthetic data without saving or song metadata.");
+            foreach(Control old in colors.Controls.Cast<Control>().ToArray())old.Dispose();
+            foreach(var color in model.Palette)
+                colors.Controls.Add(new Panel { Size=new Size(48,22),BackColor=ColorTranslator.FromHtml(color),
+                    AccessibleName=color,Margin=new Padding(3) });
+            foreach(Button tile in grid.Controls.OfType<Button>())tile.FlatAppearance.BorderSize=Equals(tile.Tag,chosen)?3:1;
+            trial.Enabled=controller.SessionPermitted;stop.Enabled=false;
+        }
+        foreach(var entry in VisualPresets.All)
+        {
+            var tile=new Button { Width=154,Height=58,Margin=new Padding(5),FlatStyle=FlatStyle.Flat,
+                Text=entry.Title,Tag=entry.Preset,AccessibleName=entry.Title,BackColor=paletteSurface,ForeColor=ForeColor };
+            tile.Click+=(_,_)=>Select(entry.Preset);grid.Controls.Add(tile);
+        }
+        trial.Click+=(_,_)=>{
+            started=controller.PreviewPreset(chosen);stop.Enabled=started;
+            if(!started)MessageBox.Show(dialog,L("Η συνεδρία δεν επιτρέπει προεπισκόπηση.","Session does not permit preview."));
+        };
+        stop.Click+=(_,_)=>{controller.StopPresetPreview();started=false;stop.Enabled=false;};
+        bottom.Controls.Add(colors);bottom.Controls.Add(summary);bottom.Controls.Add(actions);
+        dialog.Controls.Add(grid);dialog.Controls.Add(bottom);dialog.CancelButton=cancel;
+        Select(chosen);
+        DialogResult result;
+        try { result=dialog.ShowDialog(FindForm()); }
+        finally { if(started)controller.StopPresetPreview(); }
+        if(result==DialogResult.OK){controller.SetPreset(chosen);UpdateFromSettings();}
     }
 
     private void UpdateFromSettings()
