@@ -43,7 +43,7 @@ jobs:
         timeout-minutes: 45
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'audit'
-          $env:AUDIT_ONLY = 'dark'
+          $env:AUDIT_ONLY = 'eras'
           $p = Start-Process (Resolve-Path audit-tool/Opsis.AppearanceAudit.exe) -ArgumentList "`"$out`"", "`"$(Resolve-Path publish/Opsis.exe)`"" -PassThru -Wait -NoNewWindow
           Get-Content (Join-Path $out 'audit.jsonl') | ForEach-Object { $r = $_ | ConvertFrom-Json; '{0} {1} {2}' -f ($(if ($r.ok) {'OK  '} else {'FAIL'})), $r.step, ($r.error -split "`n")[0] }
           exit $p.ExitCode

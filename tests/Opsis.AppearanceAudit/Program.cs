@@ -58,7 +58,6 @@ internal static class Program
             OpenSources();
             if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); ClassicMenu(); Eras(); }
             else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "eras") Eras();
-            else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "dark") DarkSwitch();
             else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "card") Card(args.Length > 1 ? args[1] : @"C:\work\opsis\Opsis.exe");
             else
             {
@@ -495,34 +494,6 @@ internal static class Program
     }
 
     // One tile per older Windows: everything changes together, and "back to my settings" restores it all.
-    // Which of the two breaks the taskbar on a light to dark change: Explorer alone, or Explorer with the engine in it.
-    private static void DarkSwitch()
-    {
-        var engine = new MotionDesk.Appearance.AppearanceEngine(new MotionDesk.Appearance.CurrentUserRegistry());
-        var saved = engine.Snapshot();
-        void Theme(bool dark) => engine.Apply(new MotionDesk.Appearance.Look
-        {
-            Name = "dark", Dark = dark, AccentRgb = 0x0078D7, AccentOnSurfaces = true, Transparency = true,
-            TaskbarCentered = false, ShowSearch = true, ShowTaskView = true, TaskbarCombine = 0, Animations = true
-        });
-        string Painted() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine"); return "Painted=" + k?.GetValue("Painted"); }
-        void Note(string name) { Pump(20000); Shot(name); Log("dark:" + name, true, "", new { engine = Painted(), explorer = TrayProcess() }); }
-        try
-        {
-            Pump(30000);
-            Theme(false); Note("light-plain");
-            Theme(true); Note("dark-plain");
-            Theme(false); Note("light-again-plain");
-            ShellEngine.ExpectExit(); RestartExplorer(); Pump(10000);
-            try { ShellEngine.Apply(ShellEngine.Look.Custom); } catch (Exception ex) { Log("dark:engine", false, ex.Message); }
-            Note("light-engine");
-            Theme(true); Note("dark-engine");
-            Theme(false); Note("light-again-engine");
-        }
-        catch (Exception ex) { Log("dark", false, ex.ToString()); }
-        finally { try { ShellEngine.Apply(ShellEngine.Look.Windows); engine.Restore(saved); } catch (Exception ex) { Log("dark:cleanup", false, ex.Message); } }
-    }
-
     private static void Eras()
     {
         var engine = new MotionDesk.Appearance.AppearanceEngine(new MotionDesk.Appearance.CurrentUserRegistry());
