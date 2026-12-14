@@ -79,17 +79,43 @@ namespace MotionDesk.Widgets
                 var m = document.RootElement.Deserialize<WallpaperManifest>(Options);
                 if (m == null) return null;
                 m.Properties = (m.Properties ?? new()).Where(p => p != null && !string.IsNullOrWhiteSpace(p.Key) && p.Key.Length <= 64)
-                    .Where(p => p.Type != "slider" || (double.IsFinite(p.Min) && double.IsFinite(p.Max) && p.Max >= p.Min && double.IsFinite(p.Step) && p.Step > 0))
+                    .Where(p => p.Type != "slider" || ValidSlider(p))
                     .DistinctBy(p => p.Key, StringComparer.Ordinal).Take(40).ToList();
+                foreach (var p in m.Properties)
+                {
+                    p.Options = (p.Options ?? new()).Where(v => v != null && v.Length <= 1024)
+                        .Distinct(StringComparer.Ordinal).Take(100).ToList();
+                }
                 return m;
             }
             catch (Exception) { return null; }
         }
 
+        // The native slider stores integral ticks. Limit the scaled range before any cast.
+        private static bool ValidSlider(WallpaperProperty p) =>
+            double.IsFinite(p.Min) && double.IsFinite(p.Max) && p.Max > p.Min &&
+            double.IsFinite(p.Step) && p.Step > 0 &&
+            Math.Abs(p.Min / p.Step) <= 1000000 && Math.Abs(p.Max / p.Step) <= 1000000 &&
+            Math.Ceiling(p.Min / p.Step) < Math.Floor(p.Max / p.Step);
+
         private static string StoreKey(string source, string key) => source + "|" + key;
 
-        public static string GetValue(WallpaperSettings s, string source, WallpaperProperty p) =>
-            s.PageProperties.TryGetValue(StoreKey(source, p.Key), out var v) ? v : p.DefaultText;
+        public static void ResetValues(WallpaperSettings s, string source, WallpaperManifest manifest)
+        {
+            foreach (var p in manifest.Properties)
+                s.PageProperties.Remove(StoreKey(source, p.Key));
+        }
+
+        public static string GetValue(WallpaperSettings s, string source, WallpaperProperty p)
+        {
+            var value = s.PageProperties.TryGetValue(StoreKey(source, p.Key), out var v) ? v : p.DefaultText;
+            if (p.Type == "combo" && p.Options.Count > 0 && !p.Options.Contains(value))
+                return p.Options.Contains(p.DefaultText) ? p.DefaultText : p.Options[0];
+            if (p.Type == "slider" && (!double.TryParse(value, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var n) || !double.IsFinite(n)))
+                return p.Min.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return value;
+        }
 
         public static void SetValue(WallpaperSettings s, string source, string key, string value) => s.PageProperties[StoreKey(source, key)] = value;
 

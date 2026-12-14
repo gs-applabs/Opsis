@@ -215,10 +215,24 @@ namespace MotionDesk.UI
             AddSection(panel, string.Format(L("Settings of “{0}”", "Ρυθμίσεις του «{0}»"), title));
             if (!string.IsNullOrWhiteSpace(manifest.Description)) AddText(panel, manifest.Description);
             bool el = LocalizationManager.CurrentLanguage == "el";
+            var reset = MediaButton(L("Reset wallpaper properties", "Επαναφορά ρυθμίσεων wallpaper"));
+            reset.Click += (_, _) =>
+            {
+                if (MessageBox.Show(this, L("Restore the defaults for this wallpaper only?", "Επαναφορά προεπιλογών μόνο για αυτό το wallpaper;"),
+                    "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                var s = WallpaperSettings.Load();
+                if (!string.Equals(MediaSource.LocalPagePath(s.PageSource), index, StringComparison.OrdinalIgnoreCase)) return;
+                WallpaperManifest.ResetValues(s, index, manifest);
+                s.Save();
+                WallpaperHostEngine.Instance.PushProperties();
+                ShowWallpaper();
+            };
+            panel.Controls.Add(reset);
 
             void Save(WallpaperProperty p, string value)
             {
                 var s = WallpaperSettings.Load();
+                if (!string.Equals(MediaSource.LocalPagePath(s.PageSource), index, StringComparison.OrdinalIgnoreCase)) return;
                 WallpaperManifest.SetValue(s, index, p.Key, value);
                 s.Save();
                 WallpaperHostEngine.Instance.PushProperties();
@@ -238,15 +252,17 @@ namespace MotionDesk.UI
                     case "slider":
                     {
                         double step = prop.Step > 0 ? prop.Step : 1;
-                        int min = (int)Math.Round(prop.Min / step), max = (int)Math.Round(prop.Max / step);
+                        int min = (int)Math.Ceiling(prop.Min / step), max = (int)Math.Floor(prop.Max / step);
                         double.TryParse(current, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cur);
+                        cur = double.IsFinite(cur) ? Math.Clamp(cur, prop.Min, prop.Max) : prop.Min;
                         var slider = new FlatSlider { Width = 240, Height = 26, Minimum = min, Maximum = Math.Max(min + 1, max), Margin = new Padding(0, 2, 8, 0) };
                         slider.Value = Math.Clamp((int)Math.Round(cur / step), slider.Minimum, slider.Maximum);
                         var value = new Label { AutoSize = true, Font = UiTheme.FontBody, ForeColor = UiTheme.TextPrimary, Margin = new Padding(0, 6, 0, 0) };
-                        string Fmt() => (slider.Value * step).ToString(step < 1 ? "0.##" : "0", System.Globalization.CultureInfo.InvariantCulture);
+                        string Fmt() => (slider.Value * step).ToString("G10", System.Globalization.CultureInfo.InvariantCulture);
                         value.Text = Fmt();
                         var debounce = new System.Windows.Forms.Timer { Interval = 200 };
-                        debounce.Tick += (_, _) => { debounce.Stop(); Save(prop, (slider.Value * step).ToString(System.Globalization.CultureInfo.InvariantCulture)); };
+                        debounce.Tick += (_, _) => { debounce.Stop(); if (!slider.IsDisposed) Save(prop, (slider.Value * step).ToString(System.Globalization.CultureInfo.InvariantCulture)); };
+                        slider.Disposed += (_, _) => debounce.Dispose();
                         slider.ValueChanged += (_, _) => { value.Text = Fmt(); debounce.Stop(); debounce.Start(); };
                         row.Controls.Add(slider); row.Controls.Add(value);
                         break;
