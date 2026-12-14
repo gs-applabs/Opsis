@@ -745,6 +745,9 @@ namespace MotionDesk.UI
         /// <summary>The keys of the pages in the side menu (plugin pages included), for the click audit.</summary>
         public IReadOnlyList<string> PageKeys => _navButtons.Keys.ToList();
 
+        /// <summary>The page being shown, without the navigation and title bar (used by the click audit).</summary>
+        internal Control ContentArea => _content;
+
         internal double? MeasurePagePaint(string key, Action<int> pump)
         {
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
