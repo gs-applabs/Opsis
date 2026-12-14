@@ -518,7 +518,8 @@ internal static class Program
             Pump(60000);   // a fresh Sandbox or VM still runs its own start-up programs; one of them steals the focus
             foreach (var era in EraExperience.Eras)
             {
-                var failed = EraExperience.Apply(era, engine, wallpaper, windows); Pump(9000);
+                var failed = EraExperience.Apply(era, engine, wallpaper, windows); Pump(2000);
+                ShellEngine.ExpectExit(); RestartExplorer(); Pump(15000); frames.Apply(fx);   // the same restart a tile makes
                 var desktop = Shot("era-" + era);
                 var changed = Diff(baseline, desktop);
                 Key(0x5B);
@@ -533,7 +534,8 @@ internal static class Program
                     string.Join("; ", failed), new { changed, menu, left });
                 Window("era-" + era + "-window");
             }
-            var problems = EraExperience.Restore(engine, wallpaper, windows); Pump(9000);
+            var problems = EraExperience.Restore(engine, wallpaper, windows); Pump(2000);
+            ShellEngine.ExpectExit(); RestartExplorer(); Pump(15000);
             var after = Diff(baseline, Shot("era-restored"));
             Log("era:theme-after", true, "", new { theme = Theme() });
             var values = Differences(registry, Snapshot());
@@ -590,8 +592,7 @@ internal static class Program
                 Shot("card-" + era + "-ask");
                 if (!Press("confirm", "Ναι", "Yes")) return;
                 Pump(12000);
-                if (!Press("no restart", "Όχι", "No")) return;
-                Pump(4000);
+                Pump(20000);
                 Shot("card-" + era);
                 string current;
                 try { current = File.ReadAllText(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Opsis", "era-backup.json")); }
@@ -601,8 +602,7 @@ internal static class Program
             if (!Press("back", "Όπως πριν", "Back to my settings")) return;
             if (!Press("confirm restore", "Ναι", "&Ναι", "Yes", "&Yes")) return;
             Pump(15000);
-            Press("no restart", "Όχι", "&Όχι", "No", "&No");
-            Pump(5000);
+            Pump(20000);
             Shot("card-restored");
             Log("card:restore", Saved() == "none" && string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase), "", new { saved = Saved(), engine = Caption() });
         }
