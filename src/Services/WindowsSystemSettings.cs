@@ -36,6 +36,7 @@ namespace MotionDesk.Services
                     GetWindowThreadProcessId(shell, out uint verifiedPid) == 0 || verifiedPid != pid)
                     throw new InvalidOperationException(LocalizationManager.T("Win.ExplorerUnavailable"));
 
+                ShellEngine.ExpectExit();
                 explorer.Kill();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 await explorer.WaitForExitAsync(timeout.Token);

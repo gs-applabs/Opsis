@@ -12,7 +12,7 @@ namespace MotionDesk.Services;
 internal static class StartButtonArt
 {
     private const int Scale = 3;   // sharp up to 300% display scaling
-    private const int Version = 1; // part of the file name, so that a new drawing is written
+    private const int Version = 2; // part of the file name, so that a new drawing is written
 
     /// <returns>The picture file and the button width in layout units; ("", 0) for the Windows button.</returns>
     internal static (string Path, int Width) File(int button)
@@ -76,11 +76,11 @@ internal static class StartButtonArt
     private static void Green(Graphics g)
     {
         using var shape = new GraphicsPath();
-        shape.AddLine(0, 2, 90, 2);
-        shape.AddBezier(90, 2, 108, 12, 108, 36, 90, 46);
-        shape.AddLine(90, 46, 0, 46);
+        shape.AddLine(0, 0, 90, 0);
+        shape.AddBezier(90, 0, 108, 11, 108, 37, 90, 48);      // the whole height of the taskbar, as on XP
+        shape.AddLine(90, 48, 0, 48);
         shape.CloseFigure();
-        using (var fill = new LinearGradientBrush(new RectangleF(0, 2, 108, 44), Color.White, Color.White, LinearGradientMode.Vertical))
+        using (var fill = new LinearGradientBrush(new RectangleF(0, 0, 108, 48), Color.White, Color.White, LinearGradientMode.Vertical))
         {
             fill.InterpolationColors = new ColorBlend
             {
