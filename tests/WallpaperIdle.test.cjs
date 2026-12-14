@@ -85,3 +85,11 @@ test('DeskStrip layered repaint retires invalid surface; wallpaper audio reuses 
     assert.match(host, /readonly double\[\] _roundedAudioBands = new double\[24\]/);
     assert.match(host, /JsonSerializer.Serialize\(_roundedAudioBands\)/);
 });
+
+// Source-contract regression, not a native Windows runtime test.
+test('wallpaper reactivation rebuilds disposed desktop-host windows', () => {
+    const host = fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'), 'utf8');
+    const activation = host.slice(host.indexOf('private void ActivateRequestedScene()'));
+    assert.match(activation, /bool freshlyBuilt = _windows\.Count == 0 \|\| _windows\.Any\(w => w\.IsDisposed\);\s*if \(freshlyBuilt\)\s*\{/);
+    assert.match(activation, /RebuildWindows\(\);/);
+});
