@@ -14,7 +14,7 @@ namespace MotionDesk.Services
     /// supported check boxes and combo boxes (change, verify, restore), plus explicit checks for risky commands and dynamic panels.
     /// Report: ui-audit.md + ui-audit.json + one PNG per page. Exit 0 means the executed checks passed.
     /// </summary>
-    public static class UiAudit
+    public static partial class UiAudit
     {
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern IntPtr FindWindow(string? cls, string? title);
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
@@ -453,6 +453,8 @@ namespace MotionDesk.Services
                 report.Append($"| {key} | {total} | {clicked} | {slowest} | {load} |" + nl);
                 pages.Add(new { page = key, controls = total, clicked, slowestMs = slowest, loadMs = load, inventory });
             }
+
+            if (ButtonAuditAllowed && !win.IsDisposed) ClickEverything(win, folder, problems);
 
             string? resources = null;
             try { if (!win.IsDisposed) resources = UiResourceAudit.Run(win, selectedPages, folder, Pump); }
