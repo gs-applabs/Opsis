@@ -329,6 +329,11 @@ public static class ShellEngine
 
     // Explorer dying right after the load is treated as our fault: simpler paint first, then off.
     // Three exits in ten minutes are not a coincidence either, however late each one came.
+    private static DateTime _expectedExit;
+
+    /// <summary>Opsis is about to restart Explorer itself: that exit says nothing about the engine.</summary>
+    internal static void ExpectExit() { lock (Gate) _expectedExit = DateTime.UtcNow; }
+
     private static void Watch(int explorer)
     {
         _watch?.Dispose();
@@ -350,6 +355,12 @@ public static class ShellEngine
                     bool early = loaded.Elapsed < CrashWindow;
                     explorer = _injectedInto = 0;
                     var now = DateTime.UtcNow;
+                    if (now - _expectedExit < TimeSpan.FromSeconds(30))
+                    {
+                        _expectedExit = default;
+                        if (AppSettings.Peek().TaskbarEngineLoading) { var asked = AppSettings.Load(); asked.TaskbarEngineLoading = false; asked.Save(); }
+                        return;
+                    }
                     Exits.Add(now);
                     Exits.RemoveAll(t => now - t > TimeSpan.FromMinutes(10));
                     if (AppSettings.Peek().TaskbarEngineLoading) { var s = AppSettings.Load(); s.TaskbarEngineLoading = false; s.Save(); }
