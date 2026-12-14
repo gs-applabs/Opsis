@@ -58,6 +58,7 @@ internal static class Program
             OpenSources();
             if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); ClassicMenu(); Eras(); }
             else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "eras") Eras();
+            else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "card") Card(args.Length > 1 ? args[1] : @"C:\work\opsis\Opsis.exe");
             else
             {
                 Taskbar();
@@ -546,6 +547,108 @@ internal static class Program
     }
 
     // Opsis' own Start menu: every style opens from the Windows key and the Start button, and Off gives Windows back.
+    // The era tiles as the user presses them: inside a running Opsis, with its own window effects service.
+    private static void Card(string exe)
+    {
+        Process? app = null;
+        try
+        {
+            Pump(60000);
+            Environment.SetEnvironmentVariable("OPSIS_APPDATA", null);   // the machine is thrown away; the experience is refused in an isolated run
+            var wallpaper = new MotionDesk.Appearance.RealWallpaper();
+            var picture = wallpaper.Current().Path;
+            app = Process.Start(new ProcessStartInfo(exe, "--page Personalization") { UseShellExecute = true })!;
+            Pump(25000);
+            Shot("card-page");
+            // Every button is a window of its own, so it is found by its text; one scrolled out of view is pressed by message.
+            bool Press(string what, params string[] names)
+            {
+                for (int attempt = 0; attempt < 40; attempt++)
+                {
+                    var button = OpsisButton(names);
+                    if (button != IntPtr.Zero)
+                    {
+                        CardRect(button, out var r);
+                        var area = Screen.PrimaryScreen!.WorkingArea;
+                        var middle = new Point((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+                        if (area.Contains(middle) && CardAt(middle) == button) Click(Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom));
+                        else CardPost(button, 0x00F5 /* BM_CLICK */, IntPtr.Zero, IntPtr.Zero);
+                        Pump(1500);
+                        return true;
+                    }
+                    Pump(500);
+                }
+                Log("card:missing", false, what + " (" + string.Join(" / ", names) + ")");
+                return false;
+            }
+            string Saved() => File.Exists(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Opsis", "era-backup.json")) ? "saved" : "none";
+            string Caption() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Opsis\ShellEngine"); return "Painted=" + k?.GetValue("Painted") + " ButtonWidth=" + k?.GetValue("ButtonWidth"); }
+            foreach (var era in EraExperience.Eras)
+            {
+                if (!Press(era + " tile", "Windows " + era)) return;
+                Pump(1000);
+                Shot("card-" + era + "-ask");
+                if (!Press("confirm", "Ναι", "Yes")) return;
+                Pump(12000);
+                if (!Press("no restart", "Όχι", "No")) return;
+                Pump(4000);
+                Shot("card-" + era);
+                string current;
+                try { current = File.ReadAllText(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Opsis", "era-backup.json")); }
+                catch (IOException) { current = ""; }
+                Log("card:apply-" + era, current.Contains("\"" + era + "\"") && !string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase), "", new { engine = Caption(), wallpaper = Path.GetFileName(wallpaper.Current().Path) });
+            }
+            if (!Press("back", "Όπως πριν", "Back to my settings")) return;
+            if (!Press("confirm restore", "Ναι", "&Ναι", "Yes", "&Yes")) return;
+            Pump(15000);
+            Press("no restart", "Όχι", "&Όχι", "No", "&No");
+            Pump(5000);
+            Shot("card-restored");
+            Log("card:restore", Saved() == "none" && string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase), "", new { saved = Saved(), engine = Caption() });
+        }
+        catch (Exception ex) { Log("card", false, ex.ToString()); }
+        finally
+        {
+            var log = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Opsis", "logs", "opsis.log");
+            if (File.Exists(log)) File.Copy(log, @"C:\work\card-opsis.log", true);
+            try { app?.Kill(); } catch (InvalidOperationException) { }
+        }
+    }
+
+    private static IntPtr OpsisButton(string[] names)
+    {
+        var ids = Process.GetProcessesByName("Opsis").Select(p => p.Id).ToHashSet();
+        var result = IntPtr.Zero;
+        CardEnum((top, _) =>
+        {
+            CardProcess(top, out int id);
+            if (!ids.Contains(id) || !CardVisible(top)) return true;
+            CardChildren(top, (child, state) =>
+            {
+                var text = new System.Text.StringBuilder(200);
+                CardText(child, text, text.Capacity);
+                var value = text.ToString().Replace("&", "").Replace("\u2713 ", "");
+                if (!CardVisible(child) || !names.Contains(value)) return true;
+                result = child;
+                return false;
+            }, IntPtr.Zero);
+            return result == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return result;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct CardBounds { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "EnumChildWindows")] private static extern bool CardChildren(IntPtr parent, CardWindow callback, IntPtr state);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowTextW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int CardText(IntPtr handle, System.Text.StringBuilder text, int count);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowRect")] private static extern bool CardRect(IntPtr handle, out CardBounds bounds);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "WindowFromPoint")] private static extern IntPtr CardAt(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")] private static extern bool CardPost(IntPtr handle, uint message, IntPtr w, IntPtr l);
+
+    private delegate bool CardWindow(IntPtr handle, IntPtr state);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "EnumWindows")] private static extern bool CardEnum(CardWindow callback, IntPtr state);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] private static extern int CardProcess(IntPtr handle, out int process);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "IsWindowVisible")] private static extern bool CardVisible(IntPtr handle);
+
     private static void ClassicMenu()
     {
         try
