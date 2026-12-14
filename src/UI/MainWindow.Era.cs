@@ -11,8 +11,8 @@ public sealed partial class MainWindow
         var card = AddCardSection(panel, StudioText("Older Windows experience", "Εμπειρία παλιότερων Windows"));
         var now = EraExperience.Current;
         AddText(card, (now is null
-                ? StudioText("One click sets Start menu, taskbar, colours, Explorer, right-click menu and background together.",
-                    "Με ένα κλικ ρυθμίζονται μαζί μενού Έναρξη, γραμμή εργασιών, χρώματα, Εξερεύνηση, δεξί κλικ και φόντο.")
+                ? StudioText("One click sets Start menu, taskbar, colours, window title bars, Explorer, right-click menu and background together.",
+                    "Με ένα κλικ ρυθμίζονται μαζί μενού Έναρξη, γραμμή εργασιών, χρώματα, γραμμές τίτλου, Εξερεύνηση, δεξί κλικ και φόντο.")
                 : StudioText("In force: Windows ", "Σε ισχύ: Windows ") + now + ".") + " " +
             StudioText("Your own settings are saved and can be put back. Backgrounds are Opsis' own drawings.",
                 "Οι δικές σου ρυθμίσεις αποθηκεύονται και επανέρχονται. Τα φόντα είναι σχέδια του Opsis."));
@@ -25,17 +25,23 @@ public sealed partial class MainWindow
     private void ApplyEra(string era)
     {
         if (MessageBox.Show(this, StudioText(
-                "Set up the Windows " + era + " experience?\n\nStart menu, taskbar look, icons and clock, alignment, theme and accent colour, Explorer options, the full right-click menu and the background change. Your current settings are saved first.",
-                "Να στηθεί η εμπειρία των Windows " + era + ";\n\nΑλλάζουν: μενού Έναρξη, όψη, εικονίδια και ρολόι της γραμμής εργασιών, στοίχιση, θέμα και χρώμα έμφασης, ρυθμίσεις Εξερεύνησης, πλήρες μενού δεξιού κλικ και φόντο. Οι σημερινές σου ρυθμίσεις αποθηκεύονται πρώτα."),
+                "Set up the Windows " + era + " experience?\n\nStart menu, taskbar look, icons and clock, alignment, theme and accent colour, window title bars and toolbar, Explorer options, the full right-click menu and the background change. Your current settings are saved first.",
+                "Να στηθεί η εμπειρία των Windows " + era + ";\n\nΑλλάζουν: μενού Έναρξη, όψη, εικονίδια και ρολόι της γραμμής εργασιών, στοίχιση, θέμα και χρώμα έμφασης, γραμμές τίτλου και εργαλειοθήκη των παραθύρων, ρυθμίσεις Εξερεύνησης, πλήρες μενού δεξιού κλικ και φόντο. Οι σημερινές σου ρυθμίσεις αποθηκεύονται πρώτα."),
             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        RunEra(() => EraExperience.Apply(era, AppearanceService.Instance.Engine, new RealWallpaper()));
+        RunEra(() => EraExperience.Apply(era, AppearanceService.Instance.Engine, new RealWallpaper(), EraWindows()));
     }
 
     private void RestoreEra()
     {
         if (MessageBox.Show(this, StudioText("Put back the settings saved before the older Windows experience?", "Να επανέλθουν οι ρυθμίσεις που είχες πριν;"),
             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        RunEra(() => EraExperience.Restore(AppearanceService.Instance.Engine, new RealWallpaper()));
+        RunEra(() => EraExperience.Restore(AppearanceService.Instance.Engine, new RealWallpaper(), EraWindows()));
+    }
+
+    private static EraExperience.Windows EraWindows()
+    {
+        var service = AppearanceService.Instance;
+        return new(() => service.Settings.Effects, effects => { service.Settings.Effects = effects; service.SaveSettings(); service.ApplyEffects(); });
     }
 
     private void RunEra(Func<List<string>> change)
@@ -46,7 +52,7 @@ public sealed partial class MainWindow
         {
             var failed = change();
             var text = failed.Count == 0
-                ? StudioText("Done. The right-click menu changes after Explorer restarts.", "Έγινε. Το μενού δεξιού κλικ αλλάζει μετά από επανεκκίνηση της Εξερεύνησης.")
+                ? StudioText("Done. The right-click menu and the window toolbar change after Explorer restarts.", "Έγινε. Το μενού δεξιού κλικ και η εργαλειοθήκη των παραθύρων αλλάζουν μετά από επανεκκίνηση της Εξερεύνησης.")
                 : StudioText("Done, except:\n", "Έγινε, εκτός από:\n") + string.Join("\n", failed);
             if (MessageBox.Show(this, text + "\n\n" + StudioText("Restart Explorer now?", "Να γίνει τώρα επανεκκίνηση της Εξερεύνησης;"),
                     "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)

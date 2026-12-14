@@ -21,15 +21,16 @@ internal static class EraExperience
     private static readonly string[] ExplorerNames = { "LaunchTo", "ShowStatusBar", "UseCompactMode" };
 
     private sealed record Recipe(int Accent, bool Dark, bool Transparency, bool Search, bool TaskView, int Combine,
-        ShellEngine.Look Taskbar, int Colour, int IconSize, int Compact);
+        ShellEngine.Look Taskbar, int Colour, int IconSize, int Compact,
+        int? Caption, int? CaptionText, CornerStyle Corners, bool RibbonOpen);
 
     private static Recipe For(string era) => era switch
     {
-        "XP" => new(0x0A5BD3, false, false, false, false, 2, ShellEngine.Look.Custom, 0x245EDC, 16, 1),
-        "Vista" => new(0x1C7A8C, false, true, false, false, 2, ShellEngine.Look.DarkBlur, 0, 20, 1),
-        "7" => new(0x3A78C2, false, true, false, false, 0, ShellEngine.Look.Custom, 0x3F6FA8, 32, 1),
-        "8" => new(0x00829A, false, false, false, false, 0, ShellEngine.Look.Custom, 0x00647A, 32, 0),
-        "10" => new(0x0078D7, true, true, true, true, 0, ShellEngine.Look.Custom, 0x101010, 0, 0),
+        "XP" => new(0x0A5BD3, false, false, false, false, 2, ShellEngine.Look.Custom, 0x245EDC, 16, 1, 0x0A5BD3, 0xFFFFFF, CornerStyle.Round, false),
+        "Vista" => new(0x1C7A8C, false, true, false, false, 2, ShellEngine.Look.DarkBlur, 0, 20, 1, 0x1F4652, 0xFFFFFF, CornerStyle.Round, false),
+        "7" => new(0x3A78C2, false, true, false, false, 0, ShellEngine.Look.Custom, 0x3F6FA8, 32, 1, 0xB9D1EA, 0x000000, CornerStyle.Round, false),
+        "8" => new(0x00829A, false, false, false, false, 0, ShellEngine.Look.Custom, 0x00647A, 32, 0, 0x00829A, 0xFFFFFF, CornerStyle.Square, true),
+        "10" => new(0x0078D7, true, true, true, true, 0, ShellEngine.Look.Custom, 0x101010, 0, 0, null, null, CornerStyle.Square, true),
         _ => throw new ArgumentOutOfRangeException(nameof(era))
     };
 
@@ -53,7 +54,24 @@ internal static class EraExperience
         public string? Wallpaper { get; set; }
         public WallpaperStyle Style { get; set; }
         public bool LiveWallpaper { get; set; }
+        public int? Caption { get; set; }
+        public int? CaptionText { get; set; }
+        public CornerStyle Corners { get; set; }
+        public List<bool> Ribbon { get; set; } = new();
+        public int? RibbonMinimized { get; set; }
     }
+
+    // While these (empty) per-user entries exist, Explorer windows use the Windows 10 toolbar and address bar.
+    private static readonly string[] RibbonKeys =
+    {
+        @"Software\Classes\CLSID\{2aa9162e-c906-4dd9-ad0b-3d24a8eef5a0}",
+        @"Software\Classes\CLSID\{6480100b-5a83-4d1e-9f69-8ae5a88e9a33}"
+    };
+    private const string RibbonState = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Ribbon";
+    private const string RibbonMinimized = "MinimizedStateTabletModeOff";
+
+    /// <summary>Title-bar colour and corners of open windows: read and write the user's window effects.</summary>
+    internal sealed record Windows(Func<EffectsSettings> Read, Action<EffectsSettings> Write);
 
     private static string BackupFile => Path.Combine(AppPaths.AppDataFolder, "era-backup.json");
 
@@ -76,7 +94,7 @@ internal static class EraExperience
     }
 
     /// <returns>What could not be changed; empty when everything was.</returns>
-    internal static List<string> Apply(string era, AppearanceEngine engine, IWallpaperApi wallpaper)
+    internal static List<string> Apply(string era, AppearanceEngine engine, IWallpaperApi wallpaper, Windows windows)
     {
         var recipe = For(era);
         var failed = new List<string>();
@@ -85,6 +103,7 @@ internal static class EraExperience
         {
             var now = AppSettings.Load();
             var picture = wallpaper.Current();
+            var effects = windows.Read();
             saved = new Saved
             {
                 Appearance = engine.Snapshot(),
@@ -95,7 +114,9 @@ internal static class EraExperience
                 Shape = now.TaskbarEngineShape, Hide = now.TaskbarEngineHide, IconSize = now.TaskbarEngineIconSize,
                 Clock = now.TaskbarEngineClock, StartLook = now.StartEngineLook, StartCorner = now.StartEngineCorner, StartHide = now.StartEngineHide,
                 Wallpaper = picture.Path, Style = picture.Style,
-                LiveWallpaper = WallpaperHostEngine.Instance.IsEnabled
+                LiveWallpaper = WallpaperHostEngine.Instance.IsEnabled,
+                Caption = effects.CaptionRgb, CaptionText = effects.CaptionTextRgb, Corners = effects.Corners,
+                Ribbon = RibbonKeys.Select(Exists).ToList(), RibbonMinimized = ReadRibbonState()
             };
         }
         saved.Era = era;
@@ -119,7 +140,18 @@ internal static class EraExperience
             WriteExplorer("ShowStatusBar", 1);
             WriteExplorer("UseCompactMode", recipe.Compact);
         });
-        Try("right-click menu", () => SetClassicMenu(true));
+        Try("right-click menu", () => SetKey(ClassicMenuKey, true));
+        Try("Explorer toolbar", () =>
+        {
+            foreach (var key in RibbonKeys) SetKey(key, true);
+            WriteRibbonState(recipe.RibbonOpen ? 0 : 1);
+        });
+        Try("window frames", () =>
+        {
+            var effects = windows.Read();
+            effects.CaptionRgb = recipe.Caption; effects.CaptionTextRgb = recipe.CaptionText; effects.Corners = recipe.Corners;
+            windows.Write(effects);
+        });
         Try("Start menu", () => StartMenuKey.Apply(era));
         Try("Start menu background", () => { Store(s => { s.StartEngineCorner = 0; s.StartEngineHide = 0; }); ShellStartEngine.Apply(ShellEngine.Look.Windows); });
         Try("taskbar look", () =>
@@ -146,7 +178,7 @@ internal static class EraExperience
     }
 
     /// <returns>What could not be put back; the saved values are kept until everything is.</returns>
-    internal static List<string> Restore(AppearanceEngine engine, IWallpaperApi wallpaper)
+    internal static List<string> Restore(AppearanceEngine engine, IWallpaperApi wallpaper, Windows windows)
     {
         var failed = new List<string>();
         if (Read() is not { } saved) return failed;
@@ -157,7 +189,18 @@ internal static class EraExperience
         }
         Try("theme and taskbar buttons", () => engine.Restore(saved.Appearance));
         Try("Explorer", () => { foreach (var pair in saved.Explorer) WriteExplorer(pair.Key, pair.Value); });
-        Try("right-click menu", () => SetClassicMenu(saved.ClassicMenu));
+        Try("right-click menu", () => SetKey(ClassicMenuKey, saved.ClassicMenu));
+        Try("Explorer toolbar", () =>
+        {
+            for (int i = 0; i < saved.Ribbon.Count && i < RibbonKeys.Length; i++) SetKey(RibbonKeys[i], saved.Ribbon[i]);
+            if (saved.Ribbon.Count > 0) WriteRibbonState(saved.RibbonMinimized);
+        });
+        Try("window frames", () =>
+        {
+            var effects = windows.Read();
+            effects.CaptionRgb = saved.Caption; effects.CaptionTextRgb = saved.CaptionText; effects.Corners = saved.Corners;
+            windows.Write(effects);
+        });
         Try("Start menu", () => StartMenuKey.Apply(saved.StartStyle));
         Try("Start menu background", () =>
         {
@@ -178,6 +221,8 @@ internal static class EraExperience
             if (!string.IsNullOrEmpty(saved.Wallpaper) && File.Exists(saved.Wallpaper)) wallpaper.Set(saved.Wallpaper, saved.Style);
             if (saved.LiveWallpaper) WallpaperHostEngine.Instance.Enable();
         });
+        // The taskbar was seen to keep the previous theme when told only before its own look was removed: tell it again.
+        Try("redraw", Broadcaster.SettingsChanged);
         if (failed.Count == 0) File.Delete(BackupFile);
         return failed;
     }
@@ -195,14 +240,28 @@ internal static class EraExperience
         return key is not null;
     }
 
-    private static void SetClassicMenu(bool on)
+    private static void SetKey(string path, bool on)
     {
         if (on)
         {
-            using var key = Registry.CurrentUser.CreateSubKey(ClassicMenuKey + @"\InprocServer32");
+            if (Exists(path)) return;   // an entry the user (or another tool) made is left as it is
+            using var key = Registry.CurrentUser.CreateSubKey(path + @"\InprocServer32");
             key.SetValue("", "");
         }
-        else Registry.CurrentUser.DeleteSubKeyTree(ClassicMenuKey, false);
+        else Registry.CurrentUser.DeleteSubKeyTree(path, false);
+    }
+
+    private static int? ReadRibbonState()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RibbonState);
+        return key?.GetValue(RibbonMinimized) as int?;
+    }
+
+    private static void WriteRibbonState(int? value)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RibbonState);
+        if (value is { } number) key.SetValue(RibbonMinimized, number, RegistryValueKind.DWord);
+        else key.DeleteValue(RibbonMinimized, false);
     }
 
     private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
