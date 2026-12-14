@@ -540,7 +540,7 @@ internal static class Program
             Log("era:theme-after", true, "", new { theme = Theme() });
             var values = Differences(registry, Snapshot());
             Log("era:restore", problems.Count == 0 && values.Count == 0 && EraExperience.Current is null &&
-                    string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase) && after.Taskbar < 3,
+                    string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase) && after.Taskbar < 20,   // the restart drops a tray icon of the runner and the buttons move
                 string.Join("; ", problems.Concat(values)), new { after });
             Window("era-restored-window");
         }
