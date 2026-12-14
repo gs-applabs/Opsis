@@ -25,15 +25,16 @@ public sealed partial class MainWindow
     private void ApplyEra(string era)
     {
         if (MessageBox.Show(this, StudioText(
-                "Set up the Windows " + era + " experience?\n\nStart menu, taskbar look, icons and clock, alignment, theme and accent colour, window title bars and toolbar, Explorer options, the full right-click menu and the background change. Your current settings are saved first.",
-                "Να στηθεί η εμπειρία των Windows " + era + ";\n\nΑλλάζουν: μενού Έναρξη, όψη, εικονίδια και ρολόι της γραμμής εργασιών, στοίχιση, θέμα και χρώμα έμφασης, γραμμές τίτλου και εργαλειοθήκη των παραθύρων, ρυθμίσεις Εξερεύνησης, πλήρες μενού δεξιού κλικ και φόντο. Οι σημερινές σου ρυθμίσεις αποθηκεύονται πρώτα."),
+                "Set up the Windows " + era + " experience?\n\nStart menu, taskbar look, icons and clock, alignment, theme and accent colour, window title bars and toolbar, Explorer options, the full right-click menu and the background change. Your current settings are saved first.\n\nExplorer restarts once, so open File Explorer windows close.",
+                "Να στηθεί η εμπειρία των Windows " + era + ";\n\nΑλλάζουν: μενού Έναρξη, όψη, εικονίδια και ρολόι της γραμμής εργασιών, στοίχιση, θέμα και χρώμα έμφασης, γραμμές τίτλου και εργαλειοθήκη των παραθύρων, ρυθμίσεις Εξερεύνησης, πλήρες μενού δεξιού κλικ και φόντο. Οι σημερινές σου ρυθμίσεις αποθηκεύονται πρώτα.\n\nΗ Εξερεύνηση κάνει μία επανεκκίνηση, οπότε τα ανοιχτά παράθυρα αρχείων κλείνουν."),
             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         RunEra(() => EraExperience.Apply(era, AppearanceService.Instance.Engine, new RealWallpaper(), EraWindows()));
     }
 
     private void RestoreEra()
     {
-        if (MessageBox.Show(this, StudioText("Put back the settings saved before the older Windows experience?", "Να επανέλθουν οι ρυθμίσεις που είχες πριν;"),
+        if (MessageBox.Show(this, StudioText("Put back the settings saved before the older Windows experience?\n\nExplorer restarts once, so open File Explorer windows close.",
+                "Να επανέλθουν οι ρυθμίσεις που είχες πριν;\n\nΗ Εξερεύνηση κάνει μία επανεκκίνηση, οπότε τα ανοιχτά παράθυρα αρχείων κλείνουν."),
             "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         RunEra(() => EraExperience.Restore(AppearanceService.Instance.Engine, new RealWallpaper(), EraWindows()));
     }
@@ -51,12 +52,10 @@ public sealed partial class MainWindow
         try
         {
             var failed = change();
-            var text = failed.Count == 0
-                ? StudioText("Done. The right-click menu and the window toolbar change after Explorer restarts.", "Έγινε. Το μενού δεξιού κλικ και η εργαλειοθήκη των παραθύρων αλλάζουν μετά από επανεκκίνηση της Εξερεύνησης.")
-                : StudioText("Done, except:\n", "Έγινε, εκτός από:\n") + string.Join("\n", failed);
-            if (MessageBox.Show(this, text + "\n\n" + StudioText("Restart Explorer now?", "Να γίνει τώρα επανεκκίνηση της Εξερεύνησης;"),
-                    "Opsis", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
-                _ = WindowsSystemSettings.RestartExplorerAsync();
+            if (failed.Count > 0)
+                MessageBox.Show(this, StudioText("Done, except:\n", "Έγινε, εκτός από:\n") + string.Join("\n", failed), "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            // Without a restart Explorer keeps old colours, or an empty taskbar, on some builds; the menu and toolbar need it anyway.
+            _ = WindowsSystemSettings.RestartExplorerAsync();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         _lastPageKey = null;
