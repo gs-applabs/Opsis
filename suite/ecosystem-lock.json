@@ -149,30 +149,45 @@
     "host": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
     "run": 47540057480,
     "crawler": {
-      "source": "714c688430cf9b9e41bf461f4a281b272cca1446",
+      "source": "45a076ddbd4c4268f7a5a8a0b399669a3be9cb9a",
       "productVersion": "0.31.0",
-      "pluginTests": 112,
-      "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
-      "priorGuardCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
-      "priorPluginGate": 47555378256,
-      "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
+      "status": "current development candidate, exact host CI pending"
     },
     "chronikologio": {
-      "source": "c102382a66faf79b918bfbe2624c132374256783",
+      "source": "0584db85ec8bac5d5269202dcabb6417adc8524e",
       "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
-      "pluginProductVersion": "1.2.1",
-      "standaloneWpfVersion": "2.0.0-alpha.3",
-      "pluginTests": 95,
-      "coreTests": 373,
-      "wpfSmoke": "PASS",
-      "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
-      "standaloneUpdaterCandidate": {
-        "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
-        "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
-      }
+      "pluginProductVersion": "2.0.0",
+      "standaloneWpfVersion": "2.0.0",
+      "status": "current development candidate, exact host CI pending"
     },
     "note": "3800 development branch: exact unified public 0.7.0 WinForms DLL pinned; existing CI stages same binary for hosted plugin tests, original provider pins unchanged. No production approval.",
-    "status": "new exact unified candidate adoption pending current CI"
+    "status": "current exact host and both actual public UI-pinned development consumers pending",
+    "priorPinnedEvidence": {
+      "crawler": {
+        "source": "714c688430cf9b9e41bf461f4a281b272cca1446",
+        "productVersion": "0.31.0",
+        "pluginTests": 112,
+        "certifiedSource": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b",
+        "priorGuardCommit": "3a621ce404d201176db7a006ac95e3c4e80c6e7c",
+        "priorPluginGate": 47555378256,
+        "installerGuardFix": "Updated release.ps1 to exact 0.6.1 payload after failure 47555378276; new CI pending."
+      },
+      "chronikologio": {
+        "source": "c102382a66faf79b918bfbe2624c132374256783",
+        "officialName": "ΧΡΟΝΙΚΟΛΟΓΙΟ",
+        "pluginProductVersion": "1.2.1",
+        "standaloneWpfVersion": "2.0.0-alpha.3",
+        "pluginTests": 95,
+        "coreTests": 373,
+        "wpfSmoke": "PASS",
+        "certifiedSource": "e4b25db1369765a238bf2fd24a4556c52559ecb4",
+        "standaloneUpdaterCandidate": {
+          "source": "49d0ad1a4f01cc1d161ccf58a7b1e91917e568a0",
+          "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
+        }
+      },
+      "scope": "Historical exact tests retained, not transferred to new source"
+    }
   },
   "legacyProviders": [
     {

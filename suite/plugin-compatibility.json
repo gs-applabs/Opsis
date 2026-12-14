@@ -32,6 +32,10 @@
       "validation": "Pinned release 0.31.0 (Opsis.UI 0.6.1 exact bytes); 3600 actual host load and shipped installer validation pending",
       "sourceCommit": "f35d5c02ff66e625a9071830b960f24f0384ea89",
       "development": {
+        "sourceCommit": "45a076ddbd4c4268f7a5a8a0b399669a3be9cb9a",
+        "validation": "Current exact shared UI development candidate; host CI pending, published release pins unchanged."
+      },
+      "priorDevelopmentEvidence": {
         "sourceCommit": "920affa2ec68b73f008da816a7991dc28c37dd0d",
         "validation": "U147 actual host load and 112/112 plugin tests PASS; published installer separate; new tracked binary and guard commit pending exact CI; release script exact 0.6.1 fix pending installer CI",
         "certifiedSourceCommit": "76ba628c7f5894af282adaf9fca43e65ba3bfc9b"
@@ -48,6 +52,10 @@
       "installation": "<Opsis>\\plugins\\Chronikologio\\; %AppData%\\Opsis\\plugins\\Chronikologio\\",
       "validation": "Published plugin ZIP pinned; actual 3600 validation pending",
       "development": {
+        "sourceCommit": "0584db85ec8bac5d5269202dcabb6417adc8524e",
+        "validation": "Current exact shared UI development candidate; host CI pending, published release pins unchanged."
+      },
+      "priorDevelopmentEvidence": {
         "sourceCommit": "c102382a66faf79b918bfbe2624c132374256783",
         "standaloneVersion": "2.0.0-alpha.3",
         "validation": "U147 evidence on the earlier pin; pin moved to the name-day card height fix, run 47597498560 PASS on host 445c9550; installer and rights gates separate",

@@ -10,12 +10,12 @@ on:
       crawler_ref:
         description: 'News Crawler branch/ref for the staged plugin DLL'
         required: false
-        default: '714c688430cf9b9e41bf461f4a281b272cca1446'
+        default: '45a076ddbd4c4268f7a5a8a0b399669a3be9cb9a'
         type: string
       chronikologio_ref:
         description: 'Chronikologio branch/ref for the staged plugin DLL'
         required: false
-        default: 'c102382a66faf79b918bfbe2624c132374256783'
+        default: '0584db85ec8bac5d5269202dcabb6417adc8524e'
         type: string
   pull_request:
     paths:
@@ -47,13 +47,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/OpsisNewsCrawler
-          ref: ${{ inputs.crawler_ref || '714c688430cf9b9e41bf461f4a281b272cca1446' }}
+          ref: ${{ inputs.crawler_ref || '45a076ddbd4c4268f7a5a8a0b399669a3be9cb9a' }}
           path: _compat/crawler
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: gs-applabs/san-shmera
-          ref: ${{ inputs.chronikologio_ref || 'c102382a66faf79b918bfbe2624c132374256783' }}
+          ref: ${{ inputs.chronikologio_ref || '0584db85ec8bac5d5269202dcabb6417adc8524e' }}
           path: _compat/chronikologio
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
