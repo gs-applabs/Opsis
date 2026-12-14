@@ -107,7 +107,7 @@ test('compatibility workflow pins reproducible provider commits and exact host s
   const mediaPins = [...workflow.matchAll(/repository: gs-applabs\/OpsisMediaSuite\s+ref: ([^\r\n]+)/g)].map(m => m[1].trim());
   assert.equal(mediaPins.length, 2, 'both the live test and standalone suite test must pin the same provider');
   assert.equal(mediaPins[0], mediaPins[1]);
-  const expectedSelector = "(github.ref_name == 'develop/3.6.0.3750' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-'))";
+  const expectedSelector = "(github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'develop/3.6.0.3800' || github.base_ref == 'develop/3.6.0.3800' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-'))";
   const prefix = '$' + '{{ ' + expectedSelector + " && '";
   const suffix = "' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}";
   assert.ok(mediaPins[0].startsWith(prefix) && mediaPins[0].endsWith(suffix), 'legacy pin and branch selector must stay exact');
@@ -146,7 +146,7 @@ test('OPSIS 3+ requires certified UI 0.6.1 and current development pins', () => 
   assert.equal(compat.sharedUi.fileVersion, lock.shared.uiFileVersion);
   assert.equal(lock.host, '3.6.0.3800');
   assert.equal(lock.shared.uiFileVersion, '0.7.0.0');
-  assert.equal(lock.shared.uiEvidence.retainedCommit, 'eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d');
+  assert.equal(lock.shared.uiEvidence.retainedCommit, '55271412f29883642949f5391263da029aaf33c5');
   assert.equal(lock.shared.previousUiEvidence.sha256, '73348d684f16f508402cd488f56e71f5779a9e33e325a2518b7924d647231095');
   assert.equal(bytes.length, lock.shared.uiEvidence.bytes);
   assert.equal(digest, lock.shared.uiEvidence.sha256);

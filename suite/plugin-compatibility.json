@@ -9,11 +9,11 @@
     "fileVersion": "0.7.0.0",
     "minimumFileVersionForHost3Plus": "0.6.1.0",
     "binaryRepository": "gs-applabs/Opsis.UI-public",
-    "binarySource": "d075624cb47569686459fda89041e76fe21461db",
-    "sha256": "26458eaf6e189ec067bfdfaadce492ec4ee14fd0c15027e0db0fd39bffb575ae",
-    "compatibilityRun": 48498804439,
-    "deliveryCommit": "eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d",
-    "adoption": "3750 development only, current CI pending"
+    "binarySource": "86e34e326175d818b8e9de756c2bc2a84fe741b6",
+    "sha256": "84fa9cb89627af87c28f467403c48f24ec43db8c8d0aca319652470b4f914737",
+    "compatibilityRun": 49213215998,
+    "deliveryCommit": "55271412f29883642949f5391263da029aaf33c5",
+    "adoption": "3800 development only, exact current CI pending"
   },
   "sharedContract": {
     "name": "OpsisNewsCrawler.Plugin.Abstractions",

@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "host": "3.6.0.3800",
-  "checked": "2026-12-10",
+  "checked": "2026-12-14",
   "shared": {
     "contractAssembly": "1.0.0.0",
     "uiAssembly": "0.1.0.0",
     "uiFileVersion": "0.7.0.0",
     "minimumUiFileVersionForHost3Plus": "0.6.1.0",
     "uiEvidence": {
-      "source": "d075624cb47569686459fda89041e76fe21461db",
-      "libraryRun": 48498804439,
-      "artifact": 16379571172,
-      "retainedCommit": "eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d",
-      "gitBlob": "0e6df660cb4aa8369982c26fa86cc60453104ecc",
-      "sha256": "26458eaf6e189ec067bfdfaadce492ec4ee14fd0c15027e0db0fd39bffb575ae",
+      "source": "86e34e326175d818b8e9de756c2bc2a84fe741b6",
+      "libraryRun": 49213215998,
+      "artifact": 16717512165,
+      "retainedCommit": "55271412f29883642949f5391263da029aaf33c5",
+      "gitBlob": "0a6bd61c1fa6e2de861643114b25643219552b00",
+      "sha256": "84fa9cb89627af87c28f467403c48f24ec43db8c8d0aca319652470b4f914737",
       "bytes": 240640,
       "certifiedHost": "8f36a955e869d2f5c685fe6c02c8664eeb984eaf",
-      "compatibilityRun": 48498804439,
-      "compatibilityArtifact": 16380190884,
-      "scope": "development candidate verified in actual 3750; newer host and installer acceptance pending"
+      "compatibilityRun": 49213215998,
+      "compatibilityArtifact": 16717362858,
+      "scope": "Exact unified public provider development candidate; pinned producer host evidence only; current 3800 consumer CI and physical acceptance pending"
     },
     "previousUiEvidence": {
       "source": "841bd9ac6ba26fd40cd3568a45066c66815f6a91",
@@ -31,6 +31,19 @@
       "certifiedHost": "d8e8536c1b14c836396d9dec8f0ba853076fcdab",
       "compatibilityRun": 47540057480,
       "compatibilityArtifact": 15940404291
+    },
+    "previousCandidateUiEvidence": {
+      "source": "d075624cb47569686459fda89041e76fe21461db",
+      "libraryRun": 48498804439,
+      "artifact": 16379571172,
+      "retainedCommit": "eeef4920ebf569e3d5433bda35e8f9c0d7d0b75d",
+      "gitBlob": "0e6df660cb4aa8369982c26fa86cc60453104ecc",
+      "sha256": "26458eaf6e189ec067bfdfaadce492ec4ee14fd0c15027e0db0fd39bffb575ae",
+      "bytes": 240640,
+      "certifiedHost": "8f36a955e869d2f5c685fe6c02c8664eeb984eaf",
+      "compatibilityRun": 48498804439,
+      "compatibilityArtifact": 16380190884,
+      "scope": "development candidate verified in actual 3750; newer host and installer acceptance pending"
     }
   },
   "providers": [
@@ -119,7 +132,7 @@
     "requireCertifiedCompatibleUi": true,
     "independentApps": "No artificial UI DLL dependency for apps not using the shared library; enforce minimum on adoption.",
     "applicability": {
-      "opsis": "3750 exact public WinForms candidate 0.7.0; stable ABI; no change to 3.0 or WPF 0.6.1",
+      "opsis": "3800 exact unified public WinForms candidate; stable ABI; no change to 3.0",
       "newscrawler": "WinForms >=0.6.1 on current development line",
       "chronikologio": "WinForms >=0.6.1 and WPF >=0.6.1; preserve local Heritage extensions",
       "mediasuite": "Independent Electron; bridge references contract ABI 1.0.0.0, not shared UI",
@@ -158,8 +171,8 @@
         "scope": "Standalone WinForms update candidate PR #38; separate certification. Not a hosted plugin/WPF source pin."
       }
     },
-    "note": "3750 only: exact 0.7.0 DLL pinned in host; CI stages same binary for hosted plugin tests, original provider pins unchanged. No production approval.",
-    "status": "candidate adoption pending exact current CI"
+    "note": "3800 development branch: exact unified public 0.7.0 WinForms DLL pinned; existing CI stages same binary for hosted plugin tests, original provider pins unchanged. No production approval.",
+    "status": "new exact unified candidate adoption pending current CI"
   },
   "legacyProviders": [
     {
