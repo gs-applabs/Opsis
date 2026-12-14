@@ -116,7 +116,9 @@ public static class ShellEngine
                 Forget();
                 Publish(Effective(look));
                 Load();
-                if (!Painted(TimeSpan.FromSeconds(5)))
+                // Just after a theme change or an Explorer restart the taskbar may still be rebuilding: ask once more.
+                if (!Painted(TimeSpan.FromSeconds(5))) Publish(Effective(look));
+                if (!Painted(TimeSpan.FromSeconds(8)))
                     throw new InvalidOperationException("The taskbar of this Windows version was not recognised; nothing was changed.");
             }
             catch

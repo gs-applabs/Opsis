@@ -110,6 +110,7 @@ struct Target
     winrt::weak_ref<wux::FrameworkElement> element;
     Kind kind = Kind::TaskbarFill;
     DWORD bit = 0;          // Hidden: which choice hides this element
+    bool detached = false;  // taken out of the tree
     std::wstring text;      // Time, Date: what is shown now
     wux::Media::Animation::Storyboard overlay{ nullptr };
 };
@@ -123,6 +124,7 @@ static thread_local bool t_theming = false;
 static std::map<InstanceHandle, ThemeTarget> g_themes;
 static std::map<InstanceHandle, std::pair<std::wstring, InstanceHandle>> g_tree;   // handle -> (type, parent)
 static Config g_config;
+static bool g_hadTaskbar = false;
 static FILE* g_trace = nullptr;   // HKCU ...\ShellEngine Trace=1: the element tree goes to %LOCALAPPDATA%\Opsis
 
 static void OpenTrace() noexcept
@@ -447,6 +449,8 @@ public:
             if (mutation == Remove)
             {
                 g_tree.erase(element.Handle);
+                auto gone = g_targets.find(element.Handle);
+                if (gone != g_targets.end()) gone->second.detached = true;
                 return S_OK;   // the rectangle's weak reference expires by itself
             }
             std::wstring type = element.Type ? element.Type : L"";
@@ -497,7 +501,9 @@ public:
             if (!surface) return S_OK;
             Target& target = g_targets[element.Handle];
             target.element = winrt::make_weak(surface);
+            target.detached = false;
             target.kind = wanted.kind;
+            if (wanted.kind == Kind::TaskbarFill) g_hadTaskbar = true;
             target.bit = wanted.bit;
             Paint(surface, target, g_config);   // this callback runs on the element's UI thread
             Report();
@@ -512,6 +518,27 @@ public:
 private:
     winrt::com_ptr<IXamlDiagnostics> m_diagnostics;
 };
+
+static DWORD WINAPI Connect(LPVOID) noexcept;
+
+// Explorer sometimes rebuilds the whole taskbar, and the connection made before does not see the new one.
+// The sign is that the background found earlier has left the tree and no other took its place.
+static void ReconnectIfLost() noexcept
+{
+    static ULONGLONG since = 0, last = 0;
+    static int tries = 0;
+    {
+        std::lock_guard guard(g_lock);
+        if (!g_hadTaskbar) return;
+        for (auto const& entry : g_targets)
+            if (entry.second.kind == Kind::TaskbarFill && !entry.second.detached && entry.second.element.get()) { since = 0; tries = 0; return; }
+    }
+    ULONGLONG now = GetTickCount64();
+    if (since == 0) { since = now; return; }
+    if (now - since < 1500 || now - last < 5000 || tries >= 6) return;
+    last = now; tries++;
+    if (HANDLE thread = CreateThread(nullptr, 0, Connect, nullptr, 0, nullptr)) CloseHandle(thread);
+}
 
 // Follows the settings and the life of the owning Opsis process.
 static DWORD WINAPI Worker(LPVOID parameter) noexcept
@@ -570,11 +597,11 @@ static DWORD WINAPI Worker(LPVOID parameter) noexcept
                 Repaint();
             }
             HANDLE handles[2] = { changed, owner };
-            // With an own clock format the text is written again as the time passes.
-            DWORD result = WaitForMultipleObjects(owner ? 2 : 1, handles, FALSE, owner && clock != 0 ? 500 : INFINITE);
+            // With an own clock format the text is written again as the time passes; a lost taskbar is looked for too.
+            DWORD result = WaitForMultipleObjects(owner ? 2 : 1, handles, FALSE, !owner ? INFINITE : clock != 0 ? 500 : 1500);
             if (owner) CloseHandle(owner);
             if (result == WAIT_FAILED) return 1;
-            if (result == WAIT_TIMEOUT) { Repaint(true); continue; }
+            if (result == WAIT_TIMEOUT) { if (clock != 0) Repaint(true); ReconnectIfLost(); continue; }
             Config next = ReadConfig();
             if (result == WAIT_OBJECT_0 + 1) next = Config{};   // Opsis is gone: back to Windows
             { std::lock_guard guard(g_lock); g_config = next; }
