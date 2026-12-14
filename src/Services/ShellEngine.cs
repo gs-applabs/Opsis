@@ -14,7 +14,7 @@ public static class ShellEngine
     public enum Look { Windows = 0, Clear = 1, DarkBlur = 2, LightBlur = 3, Accent = 4, Custom = 5 }
 
     /// <summary>Taskbar changes beside the background look; 0 always means "as Windows has it".</summary>
-    public enum Part { Shape, Hide, IconSize, Clock }
+    public enum Part { Shape, Hide, IconSize, Clock, Button }
 
     private const string Key = @"Software\Opsis\ShellEngine";
     private const string ChangedEvent = @"Local\Opsis.ShellEngine.Changed";
@@ -44,6 +44,7 @@ public static class ShellEngine
             Part.Shape => settings.TaskbarEngineShape,
             Part.Hide => settings.TaskbarEngineHide,
             Part.IconSize => settings.TaskbarEngineIconSize,
+            Part.Button => settings.TaskbarEngineButton,
             _ => settings.TaskbarEngineClock
         };
         return Allowed(part, value) ? value : 0;
@@ -54,6 +55,7 @@ public static class ShellEngine
         Part.Shape => value is >= 0 and <= 2,
         Part.Hide => value is >= 0 and <= 7,
         Part.IconSize => value is 0 or 16 or 20 or 32,
+        Part.Button => value is >= 0 and <= 5,
         _ => value is >= 0 and <= 3
     };
 
@@ -74,6 +76,7 @@ public static class ShellEngine
             case Part.Shape: settings.TaskbarEngineShape = value; break;
             case Part.Hide: settings.TaskbarEngineHide = value; break;
             case Part.IconSize: settings.TaskbarEngineIconSize = value; break;
+            case Part.Button: settings.TaskbarEngineButton = value; break;
             default: settings.TaskbarEngineClock = value; break;
         }
         settings.Save();
@@ -276,6 +279,9 @@ public static class ShellEngine
             key.SetValue("Owner", Environment.ProcessId, RegistryValueKind.DWord);
             foreach (var (name, part) in new[] { ("Shape", Part.Shape), ("Hide", Part.Hide), ("Icon", Part.IconSize), ("Clock", Part.Clock) })
                 key.SetValue(name, off ? 0 : Value(part), RegistryValueKind.DWord);
+            var (image, width) = StartButtonArt.File(off ? 0 : Value(Part.Button));
+            key.SetValue("ButtonImage", image, RegistryValueKind.String);
+            key.SetValue("ButtonWidth", width, RegistryValueKind.DWord);
             // Clock and icons must stay readable on the chosen background, whatever the Windows theme is.
             key.SetValue("Text", look switch { Look.Windows => 0, Look.LightBlur => 2, Look.Custom when IsLight(argb) => 2, _ => 1 }, RegistryValueKind.DWord);
         }

@@ -22,15 +22,15 @@ internal static class EraExperience
 
     private sealed record Recipe(int Accent, bool Dark, bool Transparency, bool Search, bool TaskView, int Combine,
         ShellEngine.Look Taskbar, int Colour, int IconSize, int Compact,
-        int? Caption, int? CaptionText, CornerStyle Corners, bool RibbonOpen);
+        int? Caption, int? CaptionText, CornerStyle Corners, bool RibbonOpen, int Button);
 
     private static Recipe For(string era) => era switch
     {
-        "XP" => new(0x0A5BD3, false, false, false, false, 2, ShellEngine.Look.Custom, 0x245EDC, 16, 1, 0x0A5BD3, 0xFFFFFF, CornerStyle.Round, false),
-        "Vista" => new(0x1C7A8C, false, true, false, false, 2, ShellEngine.Look.DarkBlur, 0, 20, 1, 0x1F4652, 0xFFFFFF, CornerStyle.Round, false),
-        "7" => new(0x3A78C2, false, true, false, false, 0, ShellEngine.Look.Custom, 0x3F6FA8, 32, 1, 0xB9D1EA, 0x000000, CornerStyle.Round, false),
-        "8" => new(0x00829A, false, false, false, false, 0, ShellEngine.Look.Custom, 0x00647A, 32, 0, 0x00829A, 0xFFFFFF, CornerStyle.Square, true),
-        "10" => new(0x0078D7, true, true, true, true, 0, ShellEngine.Look.Custom, 0x101010, 0, 0, null, null, CornerStyle.Square, true),
+        "XP" => new(0x0A5BD3, false, false, false, false, 2, ShellEngine.Look.Custom, 0x245EDC, 16, 1, 0x0A5BD3, 0xFFFFFF, CornerStyle.Round, false, 1),
+        "Vista" => new(0x1C7A8C, false, true, false, false, 2, ShellEngine.Look.DarkBlur, 0, 20, 1, 0x1F4652, 0xFFFFFF, CornerStyle.Round, false, 2),
+        "7" => new(0x3A78C2, false, true, false, false, 0, ShellEngine.Look.Custom, 0x3F6FA8, 32, 1, 0xB9D1EA, 0x000000, CornerStyle.Round, false, 3),
+        "8" => new(0x00829A, false, false, false, false, 0, ShellEngine.Look.Custom, 0x00647A, 32, 0, 0x00829A, 0xFFFFFF, CornerStyle.Square, true, 4),
+        "10" => new(0x0078D7, true, true, true, true, 0, ShellEngine.Look.Custom, 0x101010, 0, 0, null, null, CornerStyle.Square, true, 5),
         _ => throw new ArgumentOutOfRangeException(nameof(era))
     };
 
@@ -48,6 +48,7 @@ internal static class EraExperience
         public int Hide { get; set; }
         public int IconSize { get; set; }
         public int Clock { get; set; }
+        public int Button { get; set; }
         public int StartLook { get; set; }
         public int StartCorner { get; set; }
         public int StartHide { get; set; }
@@ -112,7 +113,7 @@ internal static class EraExperience
                 StartStyle = StartStudioPreferences.Read().MenuStyle,
                 Look = now.TaskbarEngineLook, Maximized = now.TaskbarEngineMaximizedLook, Colour = now.TaskbarEngineColor,
                 Shape = now.TaskbarEngineShape, Hide = now.TaskbarEngineHide, IconSize = now.TaskbarEngineIconSize,
-                Clock = now.TaskbarEngineClock, StartLook = now.StartEngineLook, StartCorner = now.StartEngineCorner, StartHide = now.StartEngineHide,
+                Clock = now.TaskbarEngineClock, Button = now.TaskbarEngineButton, StartLook = now.StartEngineLook, StartCorner = now.StartEngineCorner, StartHide = now.StartEngineHide,
                 Wallpaper = picture.Path, Style = picture.Style,
                 LiveWallpaper = WallpaperHostEngine.Instance.IsEnabled,
                 Caption = effects.CaptionRgb, CaptionText = effects.CaptionTextRgb, Corners = effects.Corners,
@@ -159,7 +160,7 @@ internal static class EraExperience
             Store(s =>
             {
                 s.TaskbarEngineMaximizedLook = -1; s.TaskbarEngineShape = 0; s.TaskbarEngineHide = 0;
-                s.TaskbarEngineIconSize = recipe.IconSize; s.TaskbarEngineClock = 2;
+                s.TaskbarEngineIconSize = recipe.IconSize; s.TaskbarEngineClock = 2; s.TaskbarEngineButton = recipe.Button;
                 if (recipe.Colour != 0) s.TaskbarEngineColor = recipe.Colour;
             });
             ShellEngine.Apply(recipe.Taskbar);
@@ -212,7 +213,7 @@ internal static class EraExperience
             Store(s =>
             {
                 s.TaskbarEngineMaximizedLook = saved.Maximized; s.TaskbarEngineColor = saved.Colour; s.TaskbarEngineShape = saved.Shape;
-                s.TaskbarEngineHide = saved.Hide; s.TaskbarEngineIconSize = saved.IconSize; s.TaskbarEngineClock = saved.Clock;
+                s.TaskbarEngineHide = saved.Hide; s.TaskbarEngineIconSize = saved.IconSize; s.TaskbarEngineClock = saved.Clock; s.TaskbarEngineButton = saved.Button;
             });
             ShellEngine.Apply((ShellEngine.Look)saved.Look);
         });

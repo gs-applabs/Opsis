@@ -83,6 +83,7 @@ namespace MotionDesk.Services
         public int TaskbarEngineHide { get; set; }        // 1 clock, 2 sound/network/battery, 4 notification icons
         public int TaskbarEngineIconSize { get; set; }    // app icon pixels; 0 = Windows
         public int TaskbarEngineClock { get; set; }       // ShellEngine clock format; 0 = Windows
+        public int TaskbarEngineButton { get; set; }       // ShellEngine clock format; 0 = Windows
         public int StartEngineCorner { get; set; }        // 1 square, 2 large
         public int StartEngineHide { get; set; }          // 1 recommended, 2 all apps, 4 pinned
         public bool TaskbarWheelVolume { get; set; }
