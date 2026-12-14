@@ -484,15 +484,26 @@ internal static class Program
     {
         var engine = new MotionDesk.Appearance.AppearanceEngine(new MotionDesk.Appearance.CurrentUserRegistry());
         var wallpaper = new MotionDesk.Appearance.RealWallpaper();
+        var frames = new MotionDesk.Appearance.WindowEffectsEngine(new MotionDesk.Appearance.RealDwmWindows(() => false), new MotionDesk.Appearance.RealTaskbar(), () => false);
+        var fx = new MotionDesk.Appearance.EffectsSettings();
+        var windows = new EraExperience.Windows(() => fx, next => { fx = next; frames.Apply(next); });
+        void Window(string name)
+        {
+            CloseExplorerWindows(); RestartExplorer(); Pump(8000);
+            Process.Start("explorer.exe", @"C:\Windows"); Pump(6000);
+            frames.Apply(fx); Pump(2000); Shot(name); CloseExplorerWindows(); Pump(1000);
+        }
         try
         {
             Pump(3000);
             var registry = Snapshot();
             var picture = wallpaper.Current().Path;
             var baseline = Shot("era-baseline");
+            string Theme() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"); return $"apps={k?.GetValue("AppsUseLightTheme") ?? "absent"} system={k?.GetValue("SystemUsesLightTheme") ?? "absent"}"; }
+            Log("era:theme-before", true, "", new { theme = Theme() });
             foreach (var era in EraExperience.Eras)
             {
-                var failed = EraExperience.Apply(era, engine, wallpaper); Pump(9000);
+                var failed = EraExperience.Apply(era, engine, wallpaper, windows); Pump(9000);
                 var desktop = Shot("era-" + era);
                 var changed = Diff(baseline, desktop);
                 Key(0x5B); Pump(6000);
@@ -502,16 +513,19 @@ internal static class Program
                 bool left = Registry.CurrentUser.OpenSubKey(Advanced)?.GetValue("TaskbarAl") is int al && al == 0;
                 Log("era:" + era, failed.Count == 0 && changed.Taskbar > 5 && changed.Screen > 20 && menu && left && EraExperience.Current == era,
                     string.Join("; ", failed), new { changed, menu, left });
+                Window("era-" + era + "-window");
             }
-            var problems = EraExperience.Restore(engine, wallpaper); Pump(9000);
+            var problems = EraExperience.Restore(engine, wallpaper, windows); Pump(9000);
             var after = Diff(baseline, Shot("era-restored"));
+            Log("era:theme-after", true, "", new { theme = Theme() });
             var values = Differences(registry, Snapshot());
             Log("era:restore", problems.Count == 0 && values.Count == 0 && EraExperience.Current is null &&
                     string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase) && after.Taskbar < 3,
                 string.Join("; ", problems.Concat(values)), new { after });
+            Window("era-restored-window");
         }
         catch (Exception ex) { Log("era", false, ex.ToString()); }
-        finally { try { EraExperience.Restore(engine, wallpaper); StartMenuKey.Apply("Off"); } catch (Exception ex) { Log("era:cleanup", false, ex.Message); } }
+        finally { try { EraExperience.Restore(engine, wallpaper, windows); StartMenuKey.Apply("Off"); } catch (Exception ex) { Log("era:cleanup", false, ex.Message); } }
     }
 
     // Opsis' own Start menu: every style opens from the Windows key and the Start button, and Off gives Windows back.
