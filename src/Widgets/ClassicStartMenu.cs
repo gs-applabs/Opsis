@@ -82,7 +82,6 @@ internal sealed class ClassicStartMenu : Form
             int y = top ? area.Top : area.Bottom - size.Height;
             Bounds = new Rectangle(new Point(x, y), size);
         }
-        if (style is "Vista" or "7") Opacity = SystemInformation.HighContrast ? 1 : 0.97;
 
         _list.Font = Font;
         _list.BackColor = ListBack;
