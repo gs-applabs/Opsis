@@ -479,6 +479,19 @@ internal static class Program
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int max);
+
+    private static string Front()
+    {
+        var window = GetForegroundWindow();
+        var title = new System.Text.StringBuilder(200);
+        GetWindowText(window, title, 200);
+        GetWindowThreadProcessId(window, out int id);
+        string name; try { name = Process.GetProcessById(id).ProcessName; } catch (ArgumentException) { name = "?"; }
+        return name + ": " + title;
+    }
+
     // One tile per older Windows: everything changes together, and "back to my settings" restores it all.
     private static void Eras()
     {
@@ -489,7 +502,7 @@ internal static class Program
         var windows = new EraExperience.Windows(() => fx, next => { fx = next; frames.Apply(next); });
         void Window(string name)
         {
-            CloseExplorerWindows(); RestartExplorer(); Pump(8000);
+            CloseExplorerWindows(); ShellEngine.ExpectExit(); RestartExplorer(); Pump(8000);
             Process.Start("explorer.exe", @"C:\Windows"); Pump(6000);
             frames.Apply(fx); Pump(2000); Shot(name); CloseExplorerWindows(); Pump(1000);
         }
@@ -506,8 +519,11 @@ internal static class Program
                 var failed = EraExperience.Apply(era, engine, wallpaper, windows); Pump(9000);
                 var desktop = Shot("era-" + era);
                 var changed = Diff(baseline, desktop);
-                Key(0x5B); Pump(6000);
+                Key(0x5B);
+                var seen = new List<string>();
+                for (int i = 0; i < 12; i++) { Pump(500); var front = Front(); if (seen.Count == 0 || seen[^1] != front) seen.Add(front); }
                 bool menu = ClassicStartMenu.IsOpen;
+                if (!menu) Log("era:foreground-" + era, true, "", new { seen });
                 Shot("era-" + era + "-start");
                 Key(0x1B); Pump(1500);
                 bool left = Registry.CurrentUser.OpenSubKey(Advanced)?.GetValue("TaskbarAl") is int al && al == 0;

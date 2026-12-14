@@ -272,7 +272,19 @@ static void Paint(wux::FrameworkElement const& element, Target& target, Config c
                 brush.ImageSource(wux::Media::Imaging::BitmapImage(winrt::Windows::Foundation::Uri(config.button)));
                 brush.Stretch(wux::Media::Stretch::Uniform);
                 Lay(overlay, element, L"Background", brush);
-                if (config.width != 0) Lay(overlay, element, L"Width", winrt::box_value(static_cast<double>(config.width)));
+                if (config.width != 0)
+                {
+                    // The panel alone does not get wider: the button around it decides.
+                    double width = static_cast<double>(config.width);
+                    wux::DependencyObject node = element;
+                    for (int depth = 0; node && depth < 4; depth++, node = wux::Media::VisualTreeHelper::GetParent(node))
+                        if (auto part = node.try_as<wux::FrameworkElement>())
+                        {
+                            Lay(overlay, part, L"MinWidth", winrt::box_value(width));
+                            Lay(overlay, part, L"Width", winrt::box_value(width));
+                            if (winrt::get_class_name(part) == L"Taskbar.ExperienceToggleButton") break;
+                        }
+                }
             }
             break;
         case Kind::StartLogo:
