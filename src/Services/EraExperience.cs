@@ -224,8 +224,6 @@ internal static class EraExperience
         });
         // The taskbar was seen to keep the previous theme when told only before its own look was removed: tell it again.
         Try("redraw", Broadcaster.SettingsChanged);
-        // On a slow machine Explorer is still taking the engine's look off at that moment: say it once more afterwards.
-        _ = Task.Delay(3000).ContinueWith(_ => Try("redraw", Broadcaster.SettingsChanged), TaskScheduler.Default);
         if (failed.Count == 0) File.Delete(BackupFile);
         return failed;
     }
