@@ -81,6 +81,14 @@ namespace MotionDesk.Services
         public int TaskbarEngineLook { get; set; }   // ShellEngine.Look; 0 = leave the Windows taskbar as it is
         public int TaskbarEngineMaximizedLook { get; set; } = -1;   // look while a window is maximized; -1 = the same
         public int StartEngineLook { get; set; }   // ShellEngine.Look of the Start menu; 0 = leave it as it is
+        public int TaskbarEngineShape { get; set; }       // 1 rounded, 2 floating
+        public int TaskbarEngineHide { get; set; }        // 1 clock, 2 sound/network/battery, 4 notification icons
+        public int TaskbarEngineIconSize { get; set; }    // app icon pixels; 0 = Windows
+        public int TaskbarEngineClock { get; set; }       // ShellEngine clock format; 0 = Windows
+        public int StartEngineCorner { get; set; }        // 1 square, 2 large
+        public int StartEngineHide { get; set; }          // 1 recommended, 2 all apps, 4 pinned
+        public bool TaskbarWheelVolume { get; set; }
+        public bool TaskbarMiddleClickClose { get; set; }
         public int TaskbarEngineColor { get; set; } = 0x202830;     // RGB of the "own colour" look
         public bool TaskbarEnginePlainPaint { get; set; }   // set after a crash with blur: the same colour without the blur
         public bool TaskbarEngineLoading { get; set; }      // still set at the next start = the last load did not finish

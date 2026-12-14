@@ -18,10 +18,32 @@ public static class ShellStartEngine
     public static ShellEngine.Look Current =>
         Enum.IsDefined((ShellEngine.Look)AppSettings.Peek().StartEngineLook) ? (ShellEngine.Look)AppSettings.Peek().StartEngineLook : ShellEngine.Look.Windows;
 
+    /// <summary>0 Windows, 1 square, 2 large.</summary>
+    public static int Corner => AppSettings.Peek().StartEngineCorner is var c and >= 0 and <= 2 ? c : 0;
+
+    /// <summary>Hidden sections: 1 recommended, 2 all apps, 4 pinned.</summary>
+    public static int Hidden => AppSettings.Peek().StartEngineHide is var h and >= 0 and <= 7 ? h : 0;
+
+    private static bool Active => Current != ShellEngine.Look.Windows || Corner != 0 || Hidden != 0;
+
+    public static void SetCorner(int value)
+    {
+        if (value is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(value));
+        var settings = AppSettings.Load(); settings.StartEngineCorner = value; settings.Save();
+        Apply(Current);
+    }
+
+    public static void SetHidden(int value)
+    {
+        if (value is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(value));
+        var settings = AppSettings.Load(); settings.StartEngineHide = value; settings.Save();
+        Apply(Current);
+    }
+
     public static void Apply(ShellEngine.Look look)
     {
         if (!Enum.IsDefined(look)) throw new ArgumentOutOfRangeException(nameof(look));
-        if (look != ShellEngine.Look.Windows)
+        if (look != ShellEngine.Look.Windows || Corner != 0 || Hidden != 0)
         {
             if (!ShellEngine.IsAvailable) throw new PlatformNotSupportedException("The Opsis shell engine needs Windows 11 x64 and OpsisShell.dll.");
             WindowsUpdateGuard.RequireNativeWrite();
@@ -29,7 +51,7 @@ public static class ShellStartEngine
         var settings = AppSettings.Load(); settings.StartEngineLook = (int)look; settings.Save();
         lock (Gate)
         {
-            if (look == ShellEngine.Look.Windows || _thread is { IsAlive: true }) return;   // the running thread picks the change up
+            if (!Active || _thread is { IsAlive: true }) return;   // the running thread picks the change up
             _stop = false;
             _thread = new Thread(Follow) { IsBackground = true, Name = "Opsis Start engine" };
             _thread.Start();
@@ -38,9 +60,8 @@ public static class ShellStartEngine
 
     public static void Resume()
     {
-        var look = Current;
-        if (look == ShellEngine.Look.Windows || !ShellEngine.IsAvailable || SafeModeService.IsSafeMode) return;
-        try { Apply(look); }
+        if (!Active || !ShellEngine.IsAvailable || SafeModeService.IsSafeMode) return;
+        try { Apply(Current); }
         catch (Exception ex) { RotatingLogger.Write("Start engine: not resumed: " + ex.Message); }
     }
 
@@ -69,7 +90,7 @@ public static class ShellStartEngine
         var since = Stopwatch.StartNew();
         try
         {
-            while (!_stop && Current != ShellEngine.Look.Windows)
+            while (!_stop && Active)
             {
                 var window = StartWindow(out uint thread);
                 if (window != IntPtr.Zero)
@@ -81,7 +102,7 @@ public static class ShellStartEngine
                         if (loadedInto != 0 && since.Elapsed < TimeSpan.FromSeconds(20) && ++exits >= 2)
                         {
                             RotatingLogger.Write("Start engine: the Start menu keeps stopping after the load; switched off.");
-                            var settings = AppSettings.Load(); settings.StartEngineLook = 0; settings.Save();
+                            var settings = AppSettings.Load(); settings.StartEngineLook = settings.StartEngineCorner = settings.StartEngineHide = 0; settings.Save();
                             break;
                         }
                         loadedInto = process; since.Restart();
@@ -115,7 +136,8 @@ public static class ShellStartEngine
         finally
         {
             var window = StartWindow(out _);
-            if (window != IntPtr.Zero) SetProp(window, "OpsisShell.Mode", IntPtr.Zero);
+            if (window != IntPtr.Zero)
+                foreach (var name in new[] { "Mode", "Text", "Corner", "Hide" }) SetProp(window, "OpsisShell." + name, IntPtr.Zero);
             if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
         }
     }
@@ -146,6 +168,8 @@ public static class ShellStartEngine
         SetProp(window, "OpsisShell.Mode", mode);
         SetProp(window, "OpsisShell.Color", unchecked((IntPtr)(long)argb));
         SetProp(window, "OpsisShell.Text", text);
+        SetProp(window, "OpsisShell.Corner", Corner);
+        SetProp(window, "OpsisShell.Hide", Hidden);
         SetProp(window, "OpsisShell.Beat", beat);
     }
 

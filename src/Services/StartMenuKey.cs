@@ -173,10 +173,10 @@ internal static class StartMenuKey
 
     private static bool OverTaskbar(POINT point) => GetAncestor(WindowFromPoint(point), 2) == FindWindow("Shell_TrayWnd", null);
 
-    private static INPUT Key(ushort code, bool up, bool extended = false) =>
+    internal static INPUT Key(ushort code, bool up, bool extended = false) =>
         new() { Type = 1, Data = new() { Keyboard = new() { Code = code, Extra = Own, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) } } };
 
-    private static bool Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>()) == input.Length;
+    internal static bool Send(params INPUT[] input) => SendInput((uint)input.Length, input, Marshal.SizeOf<INPUT>()) == input.Length;
 
     private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
@@ -184,14 +184,14 @@ internal static class StartMenuKey
     [StructLayout(LayoutKind.Sequential)] private struct KBDLLHOOKSTRUCT { public uint Code, Scan, Flags, Time; public IntPtr Extra; }
     [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr Window; public uint Message; public IntPtr W, L; public uint Time; public POINT Point; }
     // The union must start where Windows expects it, and be as large as its largest member (the mouse one).
-    [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint Type; public INPUTDATA Data; }
-    [StructLayout(LayoutKind.Explicit)] private struct INPUTDATA
+    [StructLayout(LayoutKind.Sequential)] internal struct INPUT { public uint Type; public INPUTDATA Data; }
+    [StructLayout(LayoutKind.Explicit)] internal struct INPUTDATA
     {
         [FieldOffset(0)] public KEYBDINPUT Keyboard;
         [FieldOffset(0)] public MOUSEINPUT Mouse;
     }
-    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort Code, Scan; public uint Flags, Time; public IntPtr Extra; }
-    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] internal struct KEYBDINPUT { public ushort Code, Scan; public uint Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] internal struct MOUSEINPUT { public int X, Y; public uint Data, Flags, Time; public IntPtr Extra; }
 
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc callback, IntPtr module, uint thread);
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
