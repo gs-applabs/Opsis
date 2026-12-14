@@ -26,6 +26,8 @@
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
+#include <winrt/Windows.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
 namespace wux = winrt::Windows::UI::Xaml;
@@ -44,10 +46,12 @@ struct Config
     DWORD icon = 0;     // taskbar app icon size in pixels
     DWORD clock = 0;    // taskbar clock format, an index into ClockFormats
     DWORD corner = 0;   // Start menu corners: 1 square, 2 large
+    std::wstring button;    // taskbar: picture for the Start button (a file written by Opsis), empty = Windows
+    DWORD width = 0;        // taskbar: width of the Start button with that picture, 0 = unchanged
     bool SameLook(Config const& o) const
     {
         return mode == o.mode && argb == o.argb && text == o.text && shape == o.shape && hide == o.hide &&
-            icon == o.icon && clock == o.clock && corner == o.corner;
+            icon == o.icon && clock == o.clock && corner == o.corner && button == o.button && width == o.width;
     }
 };
 
@@ -85,6 +89,14 @@ static Config ReadConfig()
     c.icon = ReadValue(L"Icon");
     c.clock = ReadValue(L"Clock");
     c.corner = ReadValue(L"Corner");
+    if (!g_start)
+    {
+        wchar_t path[MAX_PATH]{}; DWORD size = sizeof(path);
+        if (RegGetValueW(HKEY_CURRENT_USER, SettingsKey, L"ButtonImage", RRF_RT_REG_SZ, nullptr, path, &size) == ERROR_SUCCESS &&
+            path[0] != 0 && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) c.button = path;
+        c.width = ReadValue(L"ButtonWidth");
+        if (c.width > 160 || c.button.empty()) c.width = 0;
+    }
     if (c.icon > 40) c.icon = 0;
     if (c.clock > 3) c.clock = 0;
     return c;
@@ -92,7 +104,7 @@ static Config ReadConfig()
 
 // The chosen look is laid over the property by a held animation: the original value (including its theme
 // resource) is never touched, so removing the look is exact.
-enum class Kind { TaskbarFill, TaskbarStroke, StartSurface, Hidden, Icon, Time, Date };
+enum class Kind { TaskbarFill, TaskbarStroke, StartSurface, Hidden, Icon, Time, Date, StartPanel, StartLogo };
 struct Target
 {
     winrt::weak_ref<wux::FrameworkElement> element;
@@ -195,6 +207,17 @@ static wux::Media::Brush Surface(Config const& config, winrt::Windows::UI::Color
     return wux::Media::SolidColorBrush(colour);
 }
 
+// The search, task view and widgets buttons are built like the Start button: only the identifier tells them apart.
+static bool IsStartButton(wux::DependencyObject element)
+{
+    for (int depth = 0; element && depth < 4; depth++)
+    {
+        if (wux::Automation::AutomationProperties::GetAutomationId(element) == L"StartButton") return true;
+        element = wux::Media::VisualTreeHelper::GetParent(element);
+    }
+    return false;
+}
+
 // Runs on the element's own UI thread.
 static void Paint(wux::FrameworkElement const& element, Target& target, Config const& config) noexcept
 {
@@ -241,6 +264,19 @@ static void Paint(wux::FrameworkElement const& element, Target& target, Config c
         case Kind::Date:
             target.text = ClockText(target.kind, config.clock);
             if (!target.text.empty()) Lay(overlay, element, L"Text", winrt::box_value(winrt::hstring(target.text)));
+            break;
+        case Kind::StartPanel:
+            if (!config.button.empty() && IsStartButton(element))
+            {
+                wux::Media::ImageBrush brush;
+                brush.ImageSource(wux::Media::Imaging::BitmapImage(winrt::Windows::Foundation::Uri(config.button)));
+                brush.Stretch(wux::Media::Stretch::Uniform);
+                Lay(overlay, element, L"Background", brush);
+                if (config.width != 0) Lay(overlay, element, L"Width", winrt::box_value(static_cast<double>(config.width)));
+            }
+            break;
+        case Kind::StartLogo:
+            if (!config.button.empty() && IsStartButton(element)) Lay(overlay, element, L"Opacity", winrt::box_value(0.0));
             break;
         }
         if (overlay.Children().Size() == 0) return;
@@ -371,6 +407,9 @@ static bool Classify(std::wstring const& type, std::wstring const& name, Instanc
         target.kind = name == L"BackgroundFill" ? Kind::TaskbarFill : Kind::TaskbarStroke;
         return true;
     }
+    if (type == L"Taskbar.TaskListButtonPanel" && name == L"ExperienceToggleButtonRootPanel") { target.kind = Kind::StartPanel; return true; }
+    if (name == L"Icon" && type == L"Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer" && InsideType(parent, L"Taskbar.ExperienceToggleButton"))
+    { target.kind = Kind::StartLogo; return true; }
     // Tray: 1 clock and notifications, 2 sound/network/battery, 4 notification area icons.
     if (type == L"SystemTray.OmniButton" && name == L"NotificationCenterButton") return hidden(1);
     if (type == L"SystemTray.OmniButton" && name == L"ControlCenterButton") return hidden(2);
