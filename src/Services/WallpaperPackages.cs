@@ -211,15 +211,71 @@ public static class WallpaperPackages
     /// <summary>Export is transactional: never destroy the old archive before a complete new one exists.</summary>
     public static void Export(string indexHtml, string zipPath)
     {
-        string dir = Path.GetDirectoryName(indexHtml) ?? throw new ArgumentException("No folder", nameof(indexHtml));
+        string entryPoint = Path.GetFullPath(indexHtml);
+        string dir = Path.GetDirectoryName(entryPoint) ?? throw new ArgumentException("No folder", nameof(indexHtml));
         string output = Path.GetFullPath(zipPath);
-        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) + Path.DirectorySeparatorChar;
+        string root = Path.TrimEndingDirectorySeparator(dir) + Path.DirectorySeparatorChar;
+        if (!Path.GetFileName(entryPoint).Equals("index.html", StringComparison.OrdinalIgnoreCase) || !File.Exists(entryPoint))
+            throw new InvalidDataException("Choose a wallpaper with an existing index.html.");
         if (output.StartsWith(root, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Choose an output folder outside the wallpaper folder.");
+        if (root.StartsWith(@"\\", StringComparison.Ordinal) || output.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Choose local wallpaper source and destination.");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(entryPoint);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(output);
         string temporary = Path.Combine(Path.GetDirectoryName(output)!, Guid.NewGuid() + ".tmp");
         try
         {
-            ZipFile.CreateFromDirectory(dir, temporary, CompressionLevel.Optimal, includeBaseDirectory: false);
+            // Walk one directory at a time; never enumerate through a linked folder.
+            // Apply the same limits as Import so the user can re-import the exported package.
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    var pending = new Stack<string>();
+                    pending.Push(dir);
+                    long total = 0;
+                    int entries = 0;
+                    byte[] buffer = new byte[81920];
+                    while (pending.TryPop(out var folder))
+                    {
+                        MotionDesk.Containers.NativeMigration.RejectReparsePath(folder);
+                        foreach (var child in Directory.EnumerateFileSystemEntries(folder))
+                        {
+                            MotionDesk.Containers.NativeMigration.RejectReparsePath(child);
+                            string relative = Path.GetRelativePath(dir, child).Replace(Path.DirectorySeparatorChar, '/');
+                            if (relative.Split('/').Any(UnsafeSegment) || ++entries > MaxEntries)
+                                throw new InvalidDataException("Wallpaper export exceeds its entry limit or contains an unsafe path.");
+                            if (Directory.Exists(child))
+                            {
+                                zip.CreateEntry(relative + "/");
+                                pending.Push(child);
+                                continue;
+                            }
+                            using var input = new FileStream(child, FileMode.Open, FileAccess.Read, FileShare.Read);
+                            MotionDesk.Containers.NativeMigration.RejectReparsePath(child);
+                            if (input.Length > MaxUncompressedBytes - total)
+                                throw new InvalidDataException("Wallpaper export exceeds the size limit.");
+                            using var target = zip.CreateEntry(relative, CompressionLevel.Optimal).Open();
+                            int count;
+                            while ((count = input.Read(buffer, 0, buffer.Length)) != 0)
+                            {
+                                if (count > MaxUncompressedBytes - total)
+                                    throw new InvalidDataException("Wallpaper export exceeds the size limit.");
+                                target.Write(buffer, 0, count);
+                                total += count;
+                            }
+                        }
+                    }
+                }
+                if (stream.Length > MaxArchiveBytes)
+                    throw new InvalidDataException("Wallpaper export exceeds the archive limit.");
+                stream.Flush(true);
+                stream.Position = 0;
+                using var review = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+                Validate(review);
+            }
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(output);
             File.Move(temporary, output, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
