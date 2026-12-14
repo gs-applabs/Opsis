@@ -204,6 +204,12 @@ Root: HKCU; Subkey: "Software\Classes\DesktopBackground\shellex\ContextMenuHandl
 Root: HKCU; Subkey: "Software\Classes\CLSID\{{7F45B246-0BA9-4C86-AB71-09F969610F62}"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\Opsis"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Opsis"; ValueData: """{app}\{#MyAppExeName}"" --background"; Tasks: autostart; Flags: uninsdeletevalue
+; Remove the startup value even when enabled later from Settings.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Opsis"; Flags: dontcreatekey uninsdeletevalue
+
+[UninstallRun]
+; Remove the opt-in task registered by StartupTask.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Opsis\Start with the desktop"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DelOpsisStartTask"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
