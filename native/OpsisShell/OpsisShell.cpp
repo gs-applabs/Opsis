@@ -166,7 +166,7 @@ static std::wstring ClockText(Kind kind, DWORD format)
     return text;
 }
 
-static void Add(wux::Media::Animation::Storyboard const& overlay, wux::FrameworkElement const& element, const wchar_t* property,
+static void Lay(wux::Media::Animation::Storyboard const& overlay, wux::FrameworkElement const& element, const wchar_t* property,
     winrt::Windows::Foundation::IInspectable const& value)
 {
     wux::Media::Animation::DiscreteObjectKeyFrame frame;
@@ -207,40 +207,40 @@ static void Paint(wux::FrameworkElement const& element, Target& target, Config c
         switch (target.kind)
         {
         case Kind::TaskbarFill:
-            if (config.mode != Mode::Windows) Add(overlay, element, L"Fill", Surface(config, colour));
+            if (config.mode != Mode::Windows) Lay(overlay, element, L"Fill", Surface(config, colour));
             if (config.shape != 0)
             {
-                Add(overlay, element, L"RadiusX", winrt::box_value(12.0));
-                Add(overlay, element, L"RadiusY", winrt::box_value(12.0));
+                Lay(overlay, element, L"RadiusX", winrt::box_value(12.0));
+                Lay(overlay, element, L"RadiusY", winrt::box_value(12.0));
             }
-            if (config.shape == 2) Add(overlay, element, L"Margin", winrt::box_value(wux::Thickness{ 8, 4, 8, 4 }));
+            if (config.shape == 2) Lay(overlay, element, L"Margin", winrt::box_value(wux::Thickness{ 8, 4, 8, 4 }));
             break;
         case Kind::TaskbarStroke:   // the separator line disappears in every custom look
             if (config.mode != Mode::Windows || config.shape != 0)
-                Add(overlay, element, L"Fill", wux::Media::SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
+                Lay(overlay, element, L"Fill", wux::Media::SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
             break;
         case Kind::StartSurface:
-            if (config.mode != Mode::Windows) Add(overlay, element, L"Background", Surface(config, colour));
+            if (config.mode != Mode::Windows) Lay(overlay, element, L"Background", Surface(config, colour));
             if (config.corner != 0)
             {
                 double radius = config.corner == 1 ? 0.0 : 24.0;
-                Add(overlay, element, L"CornerRadius", winrt::box_value(wux::CornerRadius{ radius, radius, radius, radius }));
+                Lay(overlay, element, L"CornerRadius", winrt::box_value(wux::CornerRadius{ radius, radius, radius, radius }));
             }
             break;
         case Kind::Hidden:
-            if (config.hide & target.bit) Add(overlay, element, L"Visibility", winrt::box_value(wux::Visibility::Collapsed));
+            if (config.hide & target.bit) Lay(overlay, element, L"Visibility", winrt::box_value(wux::Visibility::Collapsed));
             break;
         case Kind::Icon:
             if (config.icon != 0)
             {
-                Add(overlay, element, L"Width", winrt::box_value(static_cast<double>(config.icon)));
-                Add(overlay, element, L"Height", winrt::box_value(static_cast<double>(config.icon)));
+                Lay(overlay, element, L"Width", winrt::box_value(static_cast<double>(config.icon)));
+                Lay(overlay, element, L"Height", winrt::box_value(static_cast<double>(config.icon)));
             }
             break;
         case Kind::Time:
         case Kind::Date:
             target.text = ClockText(target.kind, config.clock);
-            if (!target.text.empty()) Add(overlay, element, L"Text", winrt::box_value(winrt::hstring(target.text)));
+            if (!target.text.empty()) Lay(overlay, element, L"Text", winrt::box_value(winrt::hstring(target.text)));
             break;
         }
         if (overlay.Children().Size() == 0) return;
