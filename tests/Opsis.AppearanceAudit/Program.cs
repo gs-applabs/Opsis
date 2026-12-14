@@ -514,6 +514,7 @@ internal static class Program
             var baseline = Shot("era-baseline");
             string Theme() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"); return $"apps={k?.GetValue("AppsUseLightTheme") ?? "absent"} system={k?.GetValue("SystemUsesLightTheme") ?? "absent"}"; }
             Log("era:theme-before", true, "", new { theme = Theme() });
+            Pump(60000);   // a fresh Sandbox or VM still runs its own start-up programs; one of them steals the focus
             foreach (var era in EraExperience.Eras)
             {
                 var failed = EraExperience.Apply(era, engine, wallpaper, windows); Pump(9000);
