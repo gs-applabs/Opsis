@@ -11,10 +11,10 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 | TB-01 | TranslucentTB, Windhawk styler | Native taskbar: clear, blur, acrylic, colour | Shell engine; CI (Server 2025) and Windows 11 Sandbox audits pass | DONE |
 | TB-02 | TranslucentTB | A different look for desktop, maximized window, Start open | Separate look while a window is maximized; Start and search open not covered | PARTIAL |
 | TB-03 | TranslucentTB | Own colour and opacity | Own colour (fixed opacity) | PARTIAL |
-| TB-04 | Windhawk styler | Corner radius, floating/segmented shape, hide elements | Replacement taskbar only | NOT STARTED |
-| TB-05 | Windhawk mods | Icon size and taskbar height | — | NOT STARTED |
-| TB-06 | Windhawk mods | Clock and date format | — | NOT STARTED |
-| TB-07 | Windhawk mods | Volume by scroll wheel, middle click to close | — | NOT STARTED |
+| TB-04 | Windhawk styler | Corner radius, floating/segmented shape, hide elements | Shell engine: rounded or floating shape; tray and clock can be hidden | PARTIAL |
+| TB-05 | Windhawk mods | Icon size and taskbar height | Shell engine: small or large taskbar icons. Taskbar height not covered | PARTIAL |
+| TB-06 | Windhawk mods | Clock and date format | Shell engine: clock with seconds or 12-hour format | PARTIAL |
+| TB-07 | Windhawk mods | Volume by scroll wheel, middle click to close | Volume by scroll wheel over the taskbar, middle click to close | PARTIAL |
 | ST-01 | Windhawk Start styler | Native Start menu background and corners | Shell engine restyles the background; verified on CI and Windows 11 Sandbox. Corners not done | PARTIAL |
 | ST-02 | Windhawk Start styler | Hide Start sections (Recommended, All apps) | Windows preferences | PARTIAL |
 | ST-03 | Start11, StartAllBack | Classic Start replacement | Opsis menu in XP, Vista, 7, 8 and 10 style, opened by the Windows key and Start button (CI and Windows 11 Sandbox). No jump lists or program folders; Store apps cannot be pinned | PARTIAL |
@@ -30,6 +30,15 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 | WN-01 | Fences | Desktop containers | Native containers | DONE |
 | WN-02 | FancyZones | Snap zones and layouts | Zone snap, AutoTile | NOT VERIFIED |
 | WN-03 | DisplayFusion | Per-monitor profiles | Per-monitor wallpaper | PARTIAL |
+
+## Older Windows experience (XP, Vista, 7, 8, 10)
+
+Personalization has one tile per version and "Back to my settings". Each tile sets taskbar look, Start button
+picture (own artwork, full taskbar height on XP), Start menu layout, theme and accent, title bars, Explorer
+options, classic right-click menu and background. Checked in Windows 11 Sandbox (2026-12-14): the five tiles and the
+restore pressed inside a running Opsis; taskbar, screen and menus change and come back. Windows logos and
+Microsoft artwork are not used, so the look is close but not identical. Not checked: several monitors, other
+display scales, real hardware.
 
 ## Stability rules for every engine feature
 
