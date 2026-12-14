@@ -2920,6 +2920,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ("ecosystem", StudioText("Core & Gallery", "Πυρήνας & Gallery")),
                 ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"))
             };
+            AddEraCard(panel);
             var tabCard = AddCardSection(panel, StudioText("Personalization categories", "Κατηγορίες εξατομίκευσης"));
             var categoryIcons = new[] { "Theme", "DeskStrip", "Container", "Wallpaper", "Settings", "Weather", "Automation", "Widgets", "Restore" };
             var tiles = ActionGrid();
