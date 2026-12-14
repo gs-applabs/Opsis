@@ -36,7 +36,8 @@ Status: DONE / PARTIAL / NOT STARTED / NOT VERIFIED.
 Personalization has one tile per version and "Back to my settings". Each tile sets taskbar look, Start button
 picture (own artwork, full taskbar height on XP), Start menu layout, theme and accent, title bars, Explorer
 options, classic right-click menu and background. Checked in Windows 11 Sandbox (2026-12-14): the five tiles and the
-restore pressed inside a running Opsis; taskbar, screen and menus change and come back. Windows logos and
+restore pressed inside a running Opsis; taskbar, screen and menus change and come back. Explorer restarts once
+after a tile (said in the confirmation). CI (Server 2025) passes the five eras and the restore. Windows logos and
 Microsoft artwork are not used, so the look is close but not identical. Not checked: several monitors, other
 display scales, real hardware.
 
