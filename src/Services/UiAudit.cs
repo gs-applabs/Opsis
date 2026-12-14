@@ -453,14 +453,13 @@ namespace MotionDesk.Services
                 pages.Add(new { page = key, controls = total, clicked, slowestMs = slowest, loadMs = load, inventory });
             }
 
-            if (ButtonAuditAllowed && !win.IsDisposed) ClickEverything(win, folder, problems);
-
             string? resources = null;
             try { if (!win.IsDisposed) resources = UiResourceAudit.Run(win, selectedPages, folder, Pump); }
             catch (Exception ex) { problems.Add("resource sampling failed: " + ex.Message); }
             if (resources != null) report.Append(nl + $"Resource samples: {resources}" + nl);
             stopGuard.Cancel();
             dialogGuard.Join();
+            if (ButtonAuditAllowed && !win.IsDisposed) ClickEverything(win, folder, problems);
             problems.AddRange(dialogProblems);
             report.Append(nl + $"**Reversible controls exercised: {totalClicked}**" + nl + nl);
             report.Append($"Language {LocalizationManager.CurrentLanguage}, theme {AppSettings.Peek().ThemeMode}, window {win.Width}×{win.Height}, DPI {win.DeviceDpi}." + nl + nl);
