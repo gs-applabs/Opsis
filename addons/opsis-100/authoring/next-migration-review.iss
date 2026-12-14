@@ -1,4 +1,4 @@
-; U93 source candidate; preserve all 1.4.5 entries and add approved recovered media only.
+; U93 source candidate; preserve non-weather 1.4.5 entries and add approved recovered media only.
 ; Verified legacy identity; compact variant requires WebP-capable OPSIS.
 #define CompactMigration
 #define CompatibleMigration
@@ -8,9 +8,6 @@
 ; Supply /DPayloadRoot=<validated stage>/payload, /DOutputFolder=<absolute directory>.
 #ifndef PayloadRoot
   #error Define PayloadRoot with validated stage-recovered-pack.py payload
-#endif
-#ifndef PreviewPayload
-  #error Define PreviewPayload with hash-verified R27 review scenes
 #endif
 #ifndef OutputFolder
   #define OutputFolder "."
@@ -35,8 +32,7 @@ UninstallDisplayName=OPSIS Wallpapers - Unified REVIEW Candidate
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
-Source: "{#PayloadRoot}\*"; DestDir: "{app}\wallpapers\packs\opsis-100"; Flags: recursesubdirs createallsubdirs
-Source: "{#PreviewPayload}\*"; DestDir: "{app}\widgets\wallpaper\scenes\europe-preview"; Flags: recursesubdirs createallsubdirs
+Source: "{#PayloadRoot}\*"; DestDir: "{app}\wallpapers\packs\opsis-100"; Excludes: "eu-*,eu-*\*,scenes\europe\*,posters\europe\*,europe\*,europe-preview\*"; Flags: recursesubdirs createallsubdirs
 [Code]
 #include "legacy-addon-migration.iss"
 

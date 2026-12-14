@@ -90,6 +90,8 @@ public static class WallpaperGalleryCatalog
                             !string.Equals(manifest.Collection, "OPSIS 100 3D Wallpapers", StringComparison.OrdinalIgnoreCase) ||
                             !ValidId.IsMatch(manifest.WallpaperId ?? "")) continue;
                         string id = (manifest.WallpaperId ?? "").ToLowerInvariant();
+                        if (id.StartsWith("eu-", StringComparison.Ordinal) ||
+                            string.Equals(manifest.Category, "European Capitals", StringComparison.OrdinalIgnoreCase)) continue;
                         // Built-in Ancient Athens is never installed a second time as an addon.
                         string normalized = id.Replace("-", "").Replace("_", "");
                         if (normalized is "ancientathens" or "athens" or "ancientathenscore") continue;

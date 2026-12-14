@@ -267,7 +267,7 @@ namespace MotionDesk.Services
                 return [new GeocodeMatch
                 {
                     Lat = local.Lat, Lon = local.Lon, Name = attica ? (greek ? "Αθήνα, Αττική" : "Athens, Attica") : (greek ? local.Name : local.NameEn),
-                    Country = greek ? "Ελλάδα" : "Greece", Source = "Opsis"
+                    Country = local.Country ?? (greek ? "Ελλάδα" : "Greece"), Source = "Opsis"
                 }];
             }
             try

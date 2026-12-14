@@ -1,3 +1,11 @@
+# OPSIS 100 Wallpapers and Weather
+
+The host owns all 50 capital locations. Athens uses the existing parthenon scene. The other 49 are built into Weather through src/Widgets/wallpaper/scenes/europe.json. The reference file europe-capitals.json remains here for photo acquisition tools only. Existing photo overrides stay in place during migration.
+
+Exclude European city pages, photos and previews before generating the pack manifest and checksums. Ancient Rome remains an independent add-on theme. Run node addons/opsis-100/authoring/validate.cjs --release against the staged pack and node --test tests/Weather*.cjs against the host.
+
+## Historical authoring plan (superseded)
+
 # OPSIS 100 Wallpapers — Europe & Ancient Rome expansion (authoring)
 
 **Distribution boundary (mandatory):**

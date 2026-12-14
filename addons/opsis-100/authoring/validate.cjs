@@ -50,17 +50,21 @@ if (required) {
     const hash=crypto.createHash('sha256').update(data).digest('hex');
     assert.equal(hashes[relative],hash,'Hash mismatch: '+relative);
   };
-  for(const scene of europa.scenes){readWebP(scene.file);readWebP(scene.poster);}
+  assert.equal(europa.installation,'built-in-weather');
+  for(const name of fs.readdirSync(pack))
+    assert.ok(!/^(eu-|europe(?:-preview)?$)/i.test(name),'Weather content in add-on: '+name);
+  for(const scene of europa.scenes)
+    for(const file of [scene.file,scene.poster]) assert.ok(!fs.existsSync(path.join(pack,file)));
   for(const variant of [...rome.textureRequirements.static,
       ...rome.textureRequirements.ultraHighResolution,
       ...rome.textureRequirements.masks,rome.textureRequirements.poster]){
     readWebP('ancient-rome-320/'+variant);
   }
-  for(const scene of [...europa.scenes.map(c=>c.id),rome.id]){
+  for(const scene of [rome.id]){
     const entry=path.join(pack,scene,'index.html');
     assert.ok(fs.existsSync(entry),'Missing installable wallpaper: '+scene);
   }
 }
 console.log(required ?
-  'PASS: 51 expansion entries have real WebP assets with matching SHA-256' :
-  'PASS: 50 Europe specs + Ancient Rome; assets/installer NOT validated (authoring only)');
+  'PASS: Ancient Rome has real WebP assets with matching SHA-256' :
+  'PASS: 50 core weather references + Ancient Rome; assets/installer NOT validated (authoring only)');

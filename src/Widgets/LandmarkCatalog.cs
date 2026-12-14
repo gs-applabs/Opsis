@@ -5,7 +5,7 @@ namespace MotionDesk.Widgets;
 public static class LandmarkCatalog
 {
     public sealed record CityScene(string Id, string Name, string NameEn, double Lat, double Lon,
-        string Terrain, string Motif, string? File, string? Lights, bool ManualOnly = false, string? SkyMask = null);
+        string Terrain, string Motif, string? File, string? Lights, bool ManualOnly = false, string? SkyMask = null, string? Country = null);
 
     public sealed record Entry(string Id, string Name, string NameEl);
 
@@ -19,10 +19,19 @@ public static class LandmarkCatalog
             ?? throw new InvalidOperationException($"Weather scene catalog {resource} is empty.");
     }
 
-    private static readonly Lazy<CityScene[]> CityCatalog = new(() => ReadScenes("opsis-capitals.json"));
-    private static readonly Lazy<CityScene[]> SceneCatalog = new(() => [.. Cities, .. ReadScenes("opsis-islands.json")]);
-    public static IReadOnlyList<CityScene> Cities => CityCatalog.Value;
-    public static IReadOnlyList<CityScene> Scenes => [.. SceneCatalog.Value, .. EuropeanPhotoCatalog.Discover().Select(e => e.Scene)];
+    internal static readonly CityScene[] Europe = ReadScenes("opsis-europe.json");
+    private static readonly CityScene[] GreekCities = ReadScenes("opsis-capitals.json");
+    private static readonly CityScene[] Islands = ReadScenes("opsis-islands.json");
+    public static IReadOnlyList<CityScene> Cities { get; } = [.. GreekCities, .. Europe];
+    public static IReadOnlyList<CityScene> Scenes
+    {
+        get
+        {
+            var photos = EuropeanPhotoCatalog.Discover().ToDictionary(x => x.Scene.Id);
+            return [.. GreekCities, .. Islands, .. Europe.Select(city =>
+                photos.TryGetValue(city.Id, out var photo) ? photo.Scene : city)];
+        }
+    }
 
     public static readonly Entry[] Landmarks =
     [

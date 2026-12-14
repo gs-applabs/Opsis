@@ -1,0 +1,492 @@
+[
+  {
+    "id": "eu-amsterdam",
+    "name": "Άμστερνταμ",
+    "nameEn": "Amsterdam",
+    "lat": 52.367,
+    "lon": 4.9,
+    "country": "Netherlands",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-andorra-la-vella",
+    "name": "Ανδόρα λα Βέγια",
+    "nameEn": "Andorra la Vella",
+    "lat": 42.507,
+    "lon": 1.522,
+    "country": "Andorra",
+    "terrain": "hill",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-ankara",
+    "name": "Άγκυρα",
+    "nameEn": "Ankara",
+    "lat": 39.936,
+    "lon": 32.838,
+    "country": "Türkiye",
+    "terrain": "hill",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-belgrade",
+    "name": "Βελιγράδι",
+    "nameEn": "Belgrade",
+    "lat": 44.817,
+    "lon": 20.457,
+    "country": "Serbia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-berlin",
+    "name": "Βερολίνο",
+    "nameEn": "Berlin",
+    "lat": 52.517,
+    "lon": 13.383,
+    "country": "Germany",
+    "terrain": "river",
+    "motif": "temple"
+  },
+  {
+    "id": "eu-bern",
+    "name": "Βέρνη",
+    "nameEn": "Bern",
+    "lat": 46.948,
+    "lon": 7.447,
+    "country": "Switzerland",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-bratislava",
+    "name": "Μπρατισλάβα",
+    "nameEn": "Bratislava",
+    "lat": 48.152,
+    "lon": 17.11,
+    "country": "Slovakia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-brussels",
+    "name": "Βρυξέλλες",
+    "nameEn": "Brussels",
+    "lat": 50.847,
+    "lon": 4.352,
+    "country": "Belgium",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-bucharest",
+    "name": "Βουκουρέστι",
+    "nameEn": "Bucharest",
+    "lat": 44.413,
+    "lon": 26.097,
+    "country": "Romania",
+    "terrain": "river",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-budapest",
+    "name": "Βουδαπέστη",
+    "nameEn": "Budapest",
+    "lat": 47.498,
+    "lon": 19.041,
+    "country": "Hungary",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-chisinau",
+    "name": "Κισινάου",
+    "nameEn": "Chișinău",
+    "lat": 47.023,
+    "lon": 28.835,
+    "country": "Moldova",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-copenhagen",
+    "name": "Κοπεγχάγη",
+    "nameEn": "Copenhagen",
+    "lat": 55.676,
+    "lon": 12.569,
+    "country": "Denmark",
+    "terrain": "coast",
+    "motif": "harbor"
+  },
+  {
+    "id": "eu-dublin",
+    "name": "Δουβλίνο",
+    "nameEn": "Dublin",
+    "lat": 53.35,
+    "lon": -6.26,
+    "country": "Ireland",
+    "terrain": "coast",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-helsinki",
+    "name": "Ελσίνκι",
+    "nameEn": "Helsinki",
+    "lat": 60.171,
+    "lon": 24.938,
+    "country": "Finland",
+    "terrain": "coast",
+    "motif": "harbor"
+  },
+  {
+    "id": "eu-kyiv",
+    "name": "Κίεβο",
+    "nameEn": "Kyiv",
+    "lat": 50.45,
+    "lon": 30.524,
+    "country": "Ukraine",
+    "terrain": "river",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-lisbon",
+    "name": "Λισαβόνα",
+    "nameEn": "Lisbon",
+    "lat": 38.708,
+    "lon": -9.139,
+    "country": "Portugal",
+    "terrain": "coast",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-ljubljana",
+    "name": "Λιουμπλιάνα",
+    "nameEn": "Ljubljana",
+    "lat": 46.051,
+    "lon": 14.506,
+    "country": "Slovenia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-london",
+    "name": "Λονδίνο",
+    "nameEn": "London",
+    "lat": 51.507,
+    "lon": -0.128,
+    "country": "United Kingdom",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-luxembourg",
+    "name": "Λουξεμβούργο",
+    "nameEn": "Luxembourg",
+    "lat": 49.611,
+    "lon": 6.13,
+    "country": "Luxembourg",
+    "terrain": "hill",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-madrid",
+    "name": "Μαδρίτη",
+    "nameEn": "Madrid",
+    "lat": 40.417,
+    "lon": -3.703,
+    "country": "Spain",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-minsk",
+    "name": "Μινσκ",
+    "nameEn": "Minsk",
+    "lat": 53.902,
+    "lon": 27.562,
+    "country": "Belarus",
+    "terrain": "river",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-monaco",
+    "name": "Μονακό",
+    "nameEn": "Monaco",
+    "lat": 43.731,
+    "lon": 7.42,
+    "country": "Monaco",
+    "terrain": "coast",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-moscow",
+    "name": "Μόσχα",
+    "nameEn": "Moscow",
+    "lat": 55.751,
+    "lon": 37.618,
+    "country": "Russia",
+    "terrain": "river",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-nicosia",
+    "name": "Λευκωσία",
+    "nameEn": "Nicosia",
+    "lat": 35.172,
+    "lon": 33.365,
+    "country": "Cyprus",
+    "terrain": "plain",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-oslo",
+    "name": "Όσλο",
+    "nameEn": "Oslo",
+    "lat": 59.913,
+    "lon": 10.739,
+    "country": "Norway",
+    "terrain": "coast",
+    "motif": "harbor"
+  },
+  {
+    "id": "eu-paris",
+    "name": "Παρίσι",
+    "nameEn": "Paris",
+    "lat": 48.857,
+    "lon": 2.352,
+    "country": "France",
+    "terrain": "river",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-podgorica",
+    "name": "Ποντγκόριτσα",
+    "nameEn": "Podgorica",
+    "lat": 42.441,
+    "lon": 19.263,
+    "country": "Montenegro",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-prague",
+    "name": "Πράγα",
+    "nameEn": "Prague",
+    "lat": 50.087,
+    "lon": 14.422,
+    "country": "Czechia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-reykjavik",
+    "name": "Ρέικιαβικ",
+    "nameEn": "Reykjavík",
+    "lat": 64.147,
+    "lon": -21.935,
+    "country": "Iceland",
+    "terrain": "coast",
+    "motif": "harbor"
+  },
+  {
+    "id": "eu-riga",
+    "name": "Ρίγα",
+    "nameEn": "Riga",
+    "lat": 56.947,
+    "lon": 24.107,
+    "country": "Latvia",
+    "terrain": "coast",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-rome",
+    "name": "Ρώμη",
+    "nameEn": "Rome",
+    "lat": 41.893,
+    "lon": 12.483,
+    "country": "Italy",
+    "terrain": "river",
+    "motif": "temple"
+  },
+  {
+    "id": "eu-san-marino",
+    "name": "Άγιος Μαρίνος",
+    "nameEn": "San Marino",
+    "lat": 43.932,
+    "lon": 12.448,
+    "country": "San Marino",
+    "terrain": "hill",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-sarajevo",
+    "name": "Σαράγεβο",
+    "nameEn": "Sarajevo",
+    "lat": 43.856,
+    "lon": 18.413,
+    "country": "Bosnia and Herzegovina",
+    "terrain": "hill",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-skopje",
+    "name": "Σκόπια",
+    "nameEn": "Skopje",
+    "lat": 41.996,
+    "lon": 21.432,
+    "country": "North Macedonia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-sofia",
+    "name": "Σόφια",
+    "nameEn": "Sofia",
+    "lat": 42.698,
+    "lon": 23.322,
+    "country": "Bulgaria",
+    "terrain": "hill",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-stockholm",
+    "name": "Στοκχόλμη",
+    "nameEn": "Stockholm",
+    "lat": 59.329,
+    "lon": 18.069,
+    "country": "Sweden",
+    "terrain": "coast",
+    "motif": "harbor"
+  },
+  {
+    "id": "eu-tallinn",
+    "name": "Ταλίν",
+    "nameEn": "Tallinn",
+    "lat": 59.437,
+    "lon": 24.745,
+    "country": "Estonia",
+    "terrain": "coast",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-tirana",
+    "name": "Τίρανα",
+    "nameEn": "Tirana",
+    "lat": 41.328,
+    "lon": 19.818,
+    "country": "Albania",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-vaduz",
+    "name": "Βαντούζ",
+    "nameEn": "Vaduz",
+    "lat": 47.14,
+    "lon": 9.522,
+    "country": "Liechtenstein",
+    "terrain": "hill",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-valletta",
+    "name": "Βαλέτα",
+    "nameEn": "Valletta",
+    "lat": 35.897,
+    "lon": 14.513,
+    "country": "Malta",
+    "terrain": "coast",
+    "motif": "fort"
+  },
+  {
+    "id": "eu-warsaw",
+    "name": "Βαρσοβία",
+    "nameEn": "Warsaw",
+    "lat": 52.23,
+    "lon": 21.011,
+    "country": "Poland",
+    "terrain": "river",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-vatican-city",
+    "name": "Βατικανό",
+    "nameEn": "Vatican City",
+    "lat": 41.904,
+    "lon": 12.453,
+    "country": "Vatican City",
+    "terrain": "hill",
+    "motif": "temple"
+  },
+  {
+    "id": "eu-vienna",
+    "name": "Βιέννη",
+    "nameEn": "Vienna",
+    "lat": 48.208,
+    "lon": 16.372,
+    "country": "Austria",
+    "terrain": "river",
+    "motif": "temple"
+  },
+  {
+    "id": "eu-vilnius",
+    "name": "Βίλνιους",
+    "nameEn": "Vilnius",
+    "lat": 54.688,
+    "lon": 25.28,
+    "country": "Lithuania",
+    "terrain": "river",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-zagreb",
+    "name": "Ζάγκρεμπ",
+    "nameEn": "Zagreb",
+    "lat": 45.813,
+    "lon": 15.977,
+    "country": "Croatia",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-pristina",
+    "name": "Πρίστινα",
+    "nameEn": "Pristina",
+    "lat": 42.663,
+    "lon": 21.163,
+    "country": "Kosovo",
+    "terrain": "plain",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-tbilisi",
+    "name": "Τιφλίδα",
+    "nameEn": "Tbilisi",
+    "lat": 41.716,
+    "lon": 44.784,
+    "country": "Georgia",
+    "terrain": "river",
+    "motif": "bridge"
+  },
+  {
+    "id": "eu-yerevan",
+    "name": "Ερεβάν",
+    "nameEn": "Yerevan",
+    "lat": 40.18,
+    "lon": 44.514,
+    "country": "Armenia",
+    "terrain": "hill",
+    "motif": "tower"
+  },
+  {
+    "id": "eu-baku",
+    "name": "Μπακού",
+    "nameEn": "Baku",
+    "lat": 40.377,
+    "lon": 49.892,
+    "country": "Azerbaijan",
+    "terrain": "coast",
+    "motif": "harbor"
+  }
+]

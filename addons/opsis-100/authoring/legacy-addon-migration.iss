@@ -146,12 +146,9 @@ begin
   else if DirExists(B+'wallpapers\packs\opsis-migration-installer') then
     Result := 'This migration-capable add-on is already installed. Uninstall it normally before reinstalling.'
 #endif
-  else if DirExists(B+'widgets\wallpaper\scenes\europe') then
-    Result := 'Approved Europe pack exists. REVIEW will not replace approved scenes.'
   else if (DirExists(B+'wallpapers\packs\opsis-100') or
     DirExists(B+'wallpapers\packs\opsis-recovery-candidate-installer') or
-    DirExists(B+'wallpapers\packs\opsis-unified-review-installer') or
-    DirExists(B+'widgets\wallpaper\scenes\europe-preview')) and not HasKnownOwner(Target) then
+    DirExists(B+'wallpapers\packs\opsis-unified-review-installer')) and not HasKnownOwner(Target) then
     Result := 'Existing add-on data has no recognized owner. No files have been changed.';
 end;
 
@@ -262,7 +259,7 @@ begin
 #endif
 #endif
 #endif
-    and MoveOwned('widgets\wallpaper\scenes\europe-preview','europe-preview')) then begin
+    ) then begin
       RestoreMigration;
       Result := 'Could not move old add-on files. Close OPSIS and retry. Backup: '+BackupRoot;
       Exit;

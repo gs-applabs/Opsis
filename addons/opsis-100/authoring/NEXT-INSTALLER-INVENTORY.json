@@ -123,10 +123,6 @@
       "name": "OPSIS-Spectrum-R6-Seasonal-Source.zip"
     },
     {
-      "name": "OPSIS-Europe-Assets-Batch-42.zip",
-      "status": "historical production report only; reconcile against installed 49 city previews, do not overwrite without geography/license review"
-    },
-    {
       "name": "OPSIS-1.4.5-baseline-payload.zip",
       "sha256": "dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6",
       "artifact": 15345292444,
@@ -169,7 +165,7 @@
   "releaseGates": [
     "Recover exact complete original media and generator sources; verify bytes and SHA256 against approvals; no substitute render represented as approved.",
     "Preserve all original baseline entries and licenses. Deduplicate by actual wallpaper IDs and media digests; only approved explicit Christmas replacement.",
-    "Reconcile native Europe vs gallery duplicate IDs, preserve native Greek/Athens assets, do not advertise sum of raw IDs as distinct wallpaper count.",
+    "Exclude European capitals and preview payloads before hashing. Weather owns these scenes. Preserve Greek assets and Ancient Rome.",
     "Use original tested compatible migration installer path and identity; no second installer or host runtime; separate backups and checksum preservation. Do not execute legacy broken uninstaller.",
     "WebM VP9, WebP raster, native masks/legacy interoperability exceptions documented. FHD 1920x1080 minimum for new video, preserve approved originals; no artificial upscaling presented as native 4K.",
     "Actual install/upgrade/uninstall/rollback and real host catalog + playback on exact 3600 candidate, AMD and Intel short acceptance; no 24-hour physical session.",

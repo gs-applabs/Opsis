@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "collection": "OPSIS 100 Wallpapers - Europe Expansion",
-  "installation": "optional-add-on-only",
+  "collection": "OPSIS Weather Wallpapers",
+  "installation": "built-in-weather",
   "coreBuiltInThemesExcluded": [
     "Ancient Athens"
   ],
   "count": 50,
-  "notes": "Authoring catalog only. Do not publish or show as installed until individual high fidelity WebP assets, sky masks, and manifest SHA-256 hashes pass validation. Primary 46 + four extended-scope entries. Modern Athens is a separate city panorama, not the built-in Ancient Athens theme.",
+  "notes": "Photo acquisition references only. Athens uses parthenon. No add-on entries.",
   "sources": [
     "https://geogra.org/en/geography-games/europe/capitals-of-europe",
     "https://www.eurogeography.eu/wp-content/uploads/2025/04/Poster-COE-EU-2025.pdf"
