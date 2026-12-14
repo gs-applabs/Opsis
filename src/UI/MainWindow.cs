@@ -3408,6 +3408,42 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                              : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
                         new[] { 0, 1, 2, 3, 4, 5 }, () => (int)ShellStartEngine.Current,
                         (value, _) => ShellStartEngine.Apply((ShellEngine.Look)value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: shape (Opsis engine)", "Taskbar: σχήμα (μηχανή Opsis)"),
+                        new[] { "Windows", StudioText("Rounded", "Στρογγυλεμένη"), StudioText("Floating", "Αιωρούμενη") },
+                        new[] { 0, 1, 2 }, () => ShellEngine.Value(ShellEngine.Part.Shape),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Shape, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: hide", "Taskbar: απόκρυψη"),
+                        new[] { StudioText("Nothing", "Τίποτα"), StudioText("Clock and notifications", "Ρολόι και ειδοποιήσεις"),
+                                StudioText("Sound, network, battery", "Ήχος, δίκτυο, μπαταρία"), StudioText("Notification icons", "Εικονίδια ειδοποιήσεων"),
+                                StudioText("All three", "Και τα τρία") },
+                        new[] { 0, 1, 2, 4, 7 }, () => ShellEngine.Value(ShellEngine.Part.Hide),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Hide, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: app icon size", "Taskbar: μέγεθος εικονιδίων"),
+                        new[] { "Windows", StudioText("Small", "Μικρά"), StudioText("Smaller", "Λίγο μικρότερα"), StudioText("Large", "Μεγάλα") },
+                        new[] { 0, 16, 20, 32 }, () => ShellEngine.Value(ShellEngine.Part.IconSize),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.IconSize, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: clock and date", "Taskbar: ρολόι και ημερομηνία"),
+                        new[] { "Windows", StudioText("With seconds, short day", "Με δευτερόλεπτα, σύντομη ημέρα"),
+                                StudioText("24-hour, dd/MM/yyyy", "24ωρο, ηη/ΜΜ/εεεε"), StudioText("12-hour, full day", "12ωρο, πλήρης ημέρα") },
+                        new[] { 0, 1, 2, 3 }, () => ShellEngine.Value(ShellEngine.Part.Clock),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Clock, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: wheel changes the volume", "Taskbar: η ροδέλα αλλάζει την ένταση"),
+                        new[] { StudioText("Off", "Ανενεργό"), StudioText("On", "Ενεργό") },
+                        new[] { 0, 1 }, () => TaskbarMouse.WheelVolume ? 1 : 0,
+                        (value, _) => TaskbarMouse.Apply(value == 1, TaskbarMouse.MiddleClickClose));
+                    AddShellOption(StudioText("Taskbar: middle click closes the app", "Taskbar: μεσαίο κλικ κλείνει την εφαρμογή"),
+                        new[] { StudioText("Off", "Ανενεργό"), StudioText("On", "Ενεργό") },
+                        new[] { 0, 1 }, () => TaskbarMouse.MiddleClickClose ? 1 : 0,
+                        (value, _) => TaskbarMouse.Apply(TaskbarMouse.WheelVolume, value == 1));
+                    AddShellOption(StudioText("Start menu: corners (Opsis engine)", "Μενού Έναρξη: γωνίες (μηχανή Opsis)"),
+                        new[] { "Windows", StudioText("Square", "Τετράγωνες"), StudioText("More rounded", "Πιο στρογγυλές") },
+                        new[] { 0, 1, 2 }, () => ShellStartEngine.Corner,
+                        (value, _) => ShellStartEngine.SetCorner(value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Start menu: hide sections", "Μενού Έναρξη: απόκρυψη ενοτήτων"),
+                        new[] { StudioText("Nothing", "Τίποτα"), StudioText("Recommended", "Προτεινόμενα"), StudioText("All apps", "Όλες οι εφαρμογές"),
+                                StudioText("Recommended and All apps", "Προτεινόμενα και Όλες"), StudioText("Pinned", "Καρφιτσωμένα") },
+                        new[] { 0, 1, 2, 3, 4 }, () => ShellStartEngine.Hidden,
+                        (value, _) => ShellStartEngine.SetHidden(value), ShellEngine.IsAvailable);
                     AddShellOption(isEl ? "Taskbar: με μεγιστοποιημένο παράθυρο" : "Taskbar: while a window is maximized",
                         isEl ? new[] { "Ίδια", "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
                              : new[] { "Same", "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },

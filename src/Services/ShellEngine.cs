@@ -13,6 +13,9 @@ public static class ShellEngine
 {
     public enum Look { Windows = 0, Clear = 1, DarkBlur = 2, LightBlur = 3, Accent = 4, Custom = 5 }
 
+    /// <summary>Taskbar changes beside the background look; 0 always means "as Windows has it".</summary>
+    public enum Part { Shape, Hide, IconSize, Clock }
+
     private const string Key = @"Software\Opsis\ShellEngine";
     private const string ChangedEvent = @"Local\Opsis.ShellEngine.Changed";
     private static readonly Guid Tap = new("6B1E6F0E-9C1A-4B8E-A7B4-2F5C0D3E91A7");   // same as in OpsisShell.cpp
@@ -33,10 +36,57 @@ public static class ShellEngine
 
     public static Look Current => Enum.IsDefined((Look)AppSettings.Peek().TaskbarEngineLook) ? (Look)AppSettings.Peek().TaskbarEngineLook : Look.Windows;
 
+    public static int Value(Part part)
+    {
+        var settings = AppSettings.Peek();
+        int value = part switch
+        {
+            Part.Shape => settings.TaskbarEngineShape,
+            Part.Hide => settings.TaskbarEngineHide,
+            Part.IconSize => settings.TaskbarEngineIconSize,
+            _ => settings.TaskbarEngineClock
+        };
+        return Allowed(part, value) ? value : 0;
+    }
+
+    private static bool Allowed(Part part, int value) => part switch
+    {
+        Part.Shape => value is >= 0 and <= 2,
+        Part.Hide => value is >= 0 and <= 7,
+        Part.IconSize => value is 0 or 16 or 20 or 32,
+        _ => value is >= 0 and <= 3
+    };
+
+    public static void Set(Part part, int value)
+    {
+        if (!Allowed(part, value)) throw new ArgumentOutOfRangeException(nameof(value));
+        int previous = Value(part);
+        Store(part, value);
+        try { Apply(Current); }
+        catch { Store(part, previous); throw; }
+    }
+
+    private static void Store(Part part, int value)
+    {
+        var settings = AppSettings.Load();
+        switch (part)
+        {
+            case Part.Shape: settings.TaskbarEngineShape = value; break;
+            case Part.Hide: settings.TaskbarEngineHide = value; break;
+            case Part.IconSize: settings.TaskbarEngineIconSize = value; break;
+            default: settings.TaskbarEngineClock = value; break;
+        }
+        settings.Save();
+    }
+
+    // The engine has work to do: a look of its own, or at least one other change.
+    private static bool Active(Look look) => look != Look.Windows || Enum.GetValues<Part>().Any(p => Value(p) != 0);
+
     public static void Apply(Look look)
     {
         if (!Enum.IsDefined(look)) throw new ArgumentOutOfRangeException(nameof(look));
-        if (look != Look.Windows)
+        bool active = Active(look);
+        if (active)
         {
             if (!IsAvailable) throw new PlatformNotSupportedException("The Opsis shell engine needs Windows 11 x64 and OpsisShell.dll.");
             WindowsUpdateGuard.RequireNativeWrite();
@@ -48,11 +98,11 @@ public static class ShellEngine
         lock (Gate)
         {
             var settings = AppSettings.Load();
-            if (look == Look.Windows)
+            if (!active)
             {
                 _watch?.Dispose(); _watch = null;   // nothing to protect or put back
                 _states?.Dispose(); _states = null;
-                Publish(look);
+                Publish(Look.Windows, off: true);
                 settings.TaskbarEngineLook = 0; settings.TaskbarEngineLoading = false; settings.TaskbarEnginePlainPaint = false;
                 settings.Save();
                 return;
@@ -68,7 +118,7 @@ public static class ShellEngine
             }
             catch
             {
-                Publish(Look.Windows);
+                Publish(Look.Windows, off: true);
                 settings = AppSettings.Load(); settings.TaskbarEngineLoading = false; settings.Save();
                 throw;
             }
@@ -86,7 +136,7 @@ public static class ShellEngine
             lock (Gate)
             {
                 var settings = AppSettings.Load(); settings.TaskbarEngineMaximizedLook = value is { } look ? (int)look : -1; settings.Save();
-                if (_injectedInto != 0 && Current != Look.Windows) { Publish(Effective(Current)); FollowWindows(); }
+                if (_injectedInto != 0 && Active(Current)) { Publish(Effective(Current)); FollowWindows(); }
             }
         }
     }
@@ -97,7 +147,7 @@ public static class ShellEngine
         lock (Gate)
         {
             var settings = AppSettings.Load(); settings.TaskbarEngineColor = rgb & 0xFFFFFF; settings.Save();
-            if (_injectedInto != 0 && Current != Look.Windows) Publish(Effective(Current));
+            if (_injectedInto != 0 && Active(Current)) Publish(Effective(Current));
         }
     }
 
@@ -118,7 +168,7 @@ public static class ShellEngine
             if (!Monitor.TryEnter(Gate)) return;
             try
             {
-                if (_states == null || _injectedInto == 0 || Current == Look.Windows) return;
+                if (_states == null || _injectedInto == 0 || !Active(Current)) return;
                 var wanted = Effective(Current);
                 if (wanted != _shown) Publish(wanted);
             }
@@ -149,9 +199,10 @@ public static class ShellEngine
     public static void Resume()
     {
         StartMenuKey.Resume();
+        TaskbarMouse.Resume();
         ShellStartEngine.Resume();
         var look = Current;
-        if (look == Look.Windows || !IsAvailable || SafeModeService.IsSafeMode || AppSettings.Peek().ReplaceWindowsTaskbar) return;
+        if (!Active(look) || !IsAvailable || SafeModeService.IsSafeMode || AppSettings.Peek().ReplaceWindowsTaskbar) return;
         if (AppSettings.Peek().TaskbarEngineLoading && !Downgrade("the last load did not finish")) return;
         Task.Run(() =>
         {
@@ -167,7 +218,11 @@ public static class ShellEngine
         bool again = !settings.TaskbarEnginePlainPaint;
         settings.TaskbarEnginePlainPaint = again;
         settings.TaskbarEngineLoading = false;
-        if (!again) settings.TaskbarEngineLook = 0;
+        if (!again)
+        {
+            settings.TaskbarEngineLook = 0;
+            settings.TaskbarEngineShape = settings.TaskbarEngineHide = settings.TaskbarEngineIconSize = settings.TaskbarEngineClock = 0;
+        }
         settings.Save();
         RotatingLogger.Write("Shell engine: " + reason + (again ? "; retrying without blur." : "; switched off."));
         return again;
@@ -178,11 +233,12 @@ public static class ShellEngine
     {
         ShellStartEngine.Suspend();
         StartMenuKey.Stop();
+        TaskbarMouse.Stop();
         lock (Gate)
         {
             _watch?.Dispose(); _watch = null;
             _states?.Dispose(); _states = null;
-            if (_injectedInto != 0) Publish(Look.Windows);
+            if (_injectedInto != 0) Publish(Look.Windows, off: true);
             if (AppSettings.Peek().TaskbarEngineLoading) { var settings = AppSettings.Load(); settings.TaskbarEngineLoading = false; settings.Save(); }
         }
     }
@@ -207,7 +263,8 @@ public static class ShellEngine
 
     internal static bool IsLight(uint argb) => (((argb >> 16) & 0xFF) * 299 + ((argb >> 8) & 0xFF) * 587 + (argb & 0xFF) * 114) / 1000 > 140;
 
-    private static void Publish(Look look)
+    // off: every part of the Windows taskbar as it was, whatever is saved.
+    private static void Publish(Look look, bool off = false)
     {
         var (mode, argb) = Paint(look);
         _shown = look;
@@ -217,6 +274,8 @@ public static class ShellEngine
             key.SetValue("Mode", mode, RegistryValueKind.DWord);
             key.SetValue("Color", unchecked((int)argb), RegistryValueKind.DWord);
             key.SetValue("Owner", Environment.ProcessId, RegistryValueKind.DWord);
+            foreach (var (name, part) in new[] { ("Shape", Part.Shape), ("Hide", Part.Hide), ("Icon", Part.IconSize), ("Clock", Part.Clock) })
+                key.SetValue(name, off ? 0 : Value(part), RegistryValueKind.DWord);
             // Clock and icons must stay readable on the chosen background, whatever the Windows theme is.
             key.SetValue("Text", look switch { Look.Windows => 0, Look.LightBlur => 2, Look.Custom when IsLight(argb) => 2, _ => 1 }, RegistryValueKind.DWord);
         }
@@ -291,7 +350,7 @@ public static class ShellEngine
                     if ((early || Exits.Count >= 3) && !Downgrade("Explorer stopped while the engine was loaded"))
                     {
                         Exits.Clear();
-                        Publish(Look.Windows);
+                        Publish(Look.Windows, off: true);
                         _watch?.Dispose(); _watch = null;
                     }
                     return;
