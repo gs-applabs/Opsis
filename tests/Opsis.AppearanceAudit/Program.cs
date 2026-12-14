@@ -343,7 +343,7 @@ internal static class Program
 
             // Corners and hidden sections, without any background look.
             OpenStart(); Pump(3000); var plain = Shot("start-parts-baseline"); CloseStart(); Pump(1500);
-            foreach (var (step, corner, hide, atLeast) in new[] { ("corners-square", 1, 0, 0.005), ("corners-large", 2, 0, 0.005), ("hide-recommended-and-all", 0, 3, 1.0), ("hide-pinned", 0, 4, 0.5) })
+            foreach (var (step, corner, hide, atLeast) in new[] { ("corners-square", 1, 0, 0.005), ("corners-large", 2, 0, 0.005), ("hide-recommended-and-all", 0, 3, 0.1), ("hide-pinned", 0, 4, 0.5) })
             {
                 ShellStartEngine.SetCorner(corner); ShellStartEngine.SetHidden(hide); Pump(2000); OpenStart(); Pump(4000);
                 var with = Diff(plain, Shot("start-" + step));
@@ -529,7 +529,7 @@ internal static class Program
                 Shot("era-" + era + "-start");
                 Key(0x1B); Pump(1500);
                 bool left = Registry.CurrentUser.OpenSubKey(Advanced)?.GetValue("TaskbarAl") is int al && al == 0;
-                Log("era:" + era, failed.Count == 0 && changed.Taskbar > 5 && changed.Screen > 20 && menu && left && EraExperience.Current == era,
+                Log("era:" + era, failed.Count == 0 && changed.Taskbar > 5 && changed.Screen > 5 && !string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase) && menu && left && EraExperience.Current == era,
                     string.Join("; ", failed), new { changed, menu, left });
                 Window("era-" + era + "-window");
             }

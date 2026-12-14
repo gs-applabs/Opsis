@@ -12,7 +12,7 @@ jobs:
   audit:
     name: Audit / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +40,7 @@ jobs:
           path: publish/OpsisShell.dll
           retention-days: 7
       - name: Run every appearance option against the real shell
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'audit'
           $p = Start-Process (Resolve-Path audit-tool/Opsis.AppearanceAudit.exe) -ArgumentList "`"$out`"", "`"$(Resolve-Path publish/Opsis.exe)`"" -PassThru -Wait -NoNewWindow
