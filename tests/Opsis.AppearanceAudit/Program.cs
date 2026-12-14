@@ -338,6 +338,18 @@ internal static class Program
             Log("engine:start-menu:restore", left.Screen < 2, "", new { left });
             CloseStart(); Pump(1500);
 
+            // Corners and hidden sections, without any background look.
+            OpenStart(); Pump(3000); var plain = Shot("start-parts-baseline"); CloseStart(); Pump(1500);
+            foreach (var (step, corner, hide, atLeast) in new[] { ("corners-square", 1, 0, 0.005), ("corners-large", 2, 0, 0.005), ("hide-recommended-and-all", 0, 3, 1.0), ("hide-pinned", 0, 4, 0.5) })
+            {
+                ShellStartEngine.SetCorner(corner); ShellStartEngine.SetHidden(hide); Pump(2000); OpenStart(); Pump(4000);
+                var with = Diff(plain, Shot("start-" + step));
+                CloseStart(); ShellStartEngine.SetCorner(0); ShellStartEngine.SetHidden(0); Pump(2000); OpenStart(); Pump(4000);
+                var without = Diff(plain, Shot("start-" + step + "-restored"));
+                CloseStart(); Pump(1500);
+                Log("engine:start-menu:" + step, with.Screen > atLeast && without.Screen < 2, "", new { with, without });
+            }
+
             // A dark look: the screenshot shows whether the text stays readable.
             ShellStartEngine.Apply(ShellEngine.Look.DarkBlur); Pump(2000); OpenStart(); Pump(3000);
             Shot("start-engine-DarkBlur"); CloseStart(); ShellStartEngine.Apply(ShellEngine.Look.Windows); Pump(1500);
@@ -368,6 +380,102 @@ internal static class Program
         if (File.Exists(log))
             foreach (var line in File.ReadAllLines(log).Where(l => l.Contains("Start engine")).TakeLast(10)) Console.WriteLine("TREE start log " + line);
     }
+
+    // Shape, hidden elements, icon size and clock of the real taskbar, each on the plain Windows look.
+    private static void Parts(int explorer)
+    {
+        Pump(2000);
+        var plain = Shot("parts-baseline");
+        foreach (var (step, part, value, region, atLeast) in new[]
+        {
+            ("rounded", ShellEngine.Part.Shape, 1, "bar", 0.05), ("floating", ShellEngine.Part.Shape, 2, "bar", 2.0),
+            ("hide-tray", ShellEngine.Part.Hide, 7, "tray", 2.0), ("hide-clock", ShellEngine.Part.Hide, 1, "tray", 1.0),
+            ("icons-small", ShellEngine.Part.IconSize, 16, "bar", 0.1), ("icons-large", ShellEngine.Part.IconSize, 32, "bar", 0.1),
+            ("clock-seconds", ShellEngine.Part.Clock, 1, "tray", 0.3), ("clock-12h", ShellEngine.Part.Clock, 3, "tray", 0.3),
+        })
+        {
+            try
+            {
+                ShellEngine.Set(part, value); Pump(3000);
+                var with = Diff(plain, Shot("part-" + step));
+                ShellEngine.Set(part, 0); Pump(2500);
+                var without = Diff(plain, Shot("part-" + step + "-restored"));
+                double changed = region == "tray" ? with.Tray : with.Taskbar, left = region == "tray" ? without.Tray : without.Taskbar;
+                Log("engine:" + step, changed > atLeast && left < 2 && TrayProcess() == explorer, changed > atLeast ? "" : "nothing visible changed", new { with, without });
+            }
+            catch (Exception ex) { Log("engine:" + step, false, ex.Message); }
+        }
+        // Shape together with a look.
+        ShellEngine.Set(ShellEngine.Part.Shape, 2); ShellEngine.Apply(ShellEngine.Look.Accent); Pump(2500);
+        var both = Diff(plain, Shot("part-floating-accent"));
+        ShellEngine.Apply(ShellEngine.Look.Windows); ShellEngine.Set(ShellEngine.Part.Shape, 0); Pump(2500);
+        Log("engine:floating-with-colour", both.Taskbar > 2 && Diff(plain, Shot("part-floating-accent-restored")).Taskbar < 2, "", new { both });
+    }
+
+    // Wheel over the taskbar = volume keys; middle click on an app button = that window closes.
+    private static void TaskbarHabits()
+    {
+        var pressed = new List<int>();
+        LowProc spy = (code, message, data) =>
+        {
+            if (code == 0 && message == 0x100) pressed.Add(Marshal.ReadInt32(data));
+            return CallNextHookEx(IntPtr.Zero, code, message, data);
+        };
+        var hook = SetWindowsHookEx(13, spy, GetModuleHandle(null), 0);
+        try
+        {
+            var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+            TaskbarMouse.Apply(true, true); Pump(2500);
+            SetCursorPos(screen.Width / 8, screen.Height - 20); Pump(300);
+            mouse_event(0x0800, 0, 0, 120, IntPtr.Zero); Pump(700);
+            mouse_event(0x0800, 0, 0, unchecked((uint)-120), IntPtr.Zero); Pump(700);
+            bool overBar = pressed.Contains(0xAF) && pressed.Contains(0xAE);
+            pressed.Clear();
+            SetCursorPos(screen.Width / 2, screen.Height / 3); Pump(300);
+            mouse_event(0x0800, 0, 0, 120, IntPtr.Zero); Pump(700);
+            Log("taskbar:wheel-volume", overBar && !pressed.Contains(0xAF), "", new { overBar, desktop = pressed.Count });
+
+            foreach (var inFront in new[] { true, false })
+            {
+                var app = Process.Start(new ProcessStartInfo(Path.Combine(System.Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
+                Form? other = null;
+                try
+                {
+                    Pump(5000);
+                    if (!inFront) { other = new Form { Text = "Opsis audit other" }; other.Show(); other.Activate(); SetForegroundWindow(other.Handle); Pump(1500); }
+                    app.Refresh();
+                    var button = AppButton(app.MainWindowTitle);
+                    if (button.IsEmpty) { Log("taskbar:middle-click-closes:" + (inFront ? "active" : "behind"), false, "no taskbar button found", new { app.MainWindowTitle }); continue; }
+                    SetCursorPos(button.Left + button.Width / 2, button.Top + button.Height / 2); Pump(1500);
+                    mouse_event(0x20, 0, 0, 0, IntPtr.Zero); mouse_event(0x40, 0, 0, 0, IntPtr.Zero);
+                    Pump(3000);
+                    Log("taskbar:middle-click-closes:" + (inFront ? "active" : "behind"), app.HasExited && (other is null || other.Visible), app.HasExited ? "" : "the window stayed open", null);
+                }
+                finally { if (!app.HasExited) app.Kill(); other?.Close(); Pump(1000); }
+            }
+        }
+        catch (Exception ex) { Log("taskbar:habits", false, ex.ToString()); }
+        finally { TaskbarMouse.Apply(false, false); UnhookWindowsHookEx(hook); GC.KeepAlive(spy); }
+    }
+
+    private static Rectangle AppButton(string title)
+    {
+        var tray = System.Windows.Automation.AutomationElement.FromHandle(FindWindow("Shell_TrayWnd", null));
+        foreach (System.Windows.Automation.AutomationElement button in tray.FindAll(System.Windows.Automation.TreeScope.Descendants,
+            new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty, System.Windows.Automation.ControlType.Button)))
+        {
+            if (!button.Current.AutomationId.StartsWith("Appid:") || title.Length == 0 || !button.Current.Name.Contains(title)) continue;
+            var r = button.Current.BoundingRectangle;
+            return new Rectangle((int)r.Left, (int)r.Top, (int)r.Width, (int)r.Height);
+        }
+        return Rectangle.Empty;
+    }
+
+    private delegate IntPtr LowProc(int code, IntPtr message, IntPtr data);
+    [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int id, LowProc callback, IntPtr module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
 
     // Opsis' own Start menu: every style opens from the Windows key and the Start button, and Off gives Windows back.
     private static void ClassicMenu()
@@ -485,6 +593,9 @@ internal static class Program
             Log("engine:maximized-look", whileMaximized.Taskbar > 1 && afterMaximized.Taskbar < 2, "", new { whileMaximized, afterMaximized });
             ShellEngine.MaximizedLook = null;
             ShellEngine.Apply(ShellEngine.Look.Windows); Pump(1500);
+
+            Parts(explorer);
+            TaskbarHabits();
 
             // Explorer restarts normally (after the crash window): the look comes back by itself.
             ShellEngine.Apply(ShellEngine.Look.Accent); Pump(25000);
@@ -642,8 +753,8 @@ internal static class Program
     }
 
     // ---- screen and registry ----
-    private readonly record struct Diffs(double Screen, double Taskbar);
-    private sealed record Image(Color[] Screen, Color[] Taskbar);
+    private readonly record struct Diffs(double Screen, double Taskbar, double Tray);
+    private sealed record Image(Color[] Screen, Color[] Taskbar, Color[] Tray);
 
     private static Image Shot(string name)
     {
@@ -652,14 +763,15 @@ internal static class Program
         using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
         var safe = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         bmp.Save(Path.Combine(_out, "shots", $"{++_shot:000}-{safe}.png"), ImageFormat.Png);
-        var screen = new List<Color>(); var bar = new List<Color>();
+        var screen = new List<Color>(); var bar = new List<Color>(); var tray = new List<Color>();
         for (int y = 0; y < bmp.Height; y += 4)
             for (int x = 0; x < bmp.Width; x += 4)
             {
+                if (y >= bmp.Height - 48 && x >= bmp.Width - 360) tray.Add(bmp.GetPixel(x, y));
                 if (y >= bmp.Height - 56) { if (x < bmp.Width - 240) bar.Add(bmp.GetPixel(x, y)); } // the clock is left out: it changes by itself
                 else screen.Add(bmp.GetPixel(x, y));
             }
-        return new Image(screen.ToArray(), bar.ToArray());
+        return new Image(screen.ToArray(), bar.ToArray(), tray.ToArray());
     }
 
     private static Diffs Diff(Image a, Image b)
@@ -672,7 +784,7 @@ internal static class Program
                 if (Math.Abs(x[i].R - y[i].R) + Math.Abs(x[i].G - y[i].G) + Math.Abs(x[i].B - y[i].B) > 30) n++;
             return Math.Round(100.0 * n / x.Length, 2);
         }
-        return new Diffs(Percent(a.Screen, b.Screen), Percent(a.Taskbar, b.Taskbar));
+        return new Diffs(Percent(a.Screen, b.Screen), Percent(a.Taskbar, b.Taskbar), Percent(a.Tray, b.Tray));
     }
 
     private static Dictionary<string, object?> Snapshot() => Watched.ToDictionary(w => w.Path + "\\" + w.Name, w =>
