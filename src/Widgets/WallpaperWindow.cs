@@ -1720,7 +1720,8 @@ namespace MotionDesk.Widgets
             _overlayOnly = false;
             AttachSceneWatchers();
             foreach (var w in _windows) w.AllowReveal = true;
-            bool freshlyBuilt = _windows.Count == 0;
+            // A wallpaper window destroyed from outside (its desktop host went away) cannot be shown again: build anew.
+            bool freshlyBuilt = _windows.Count == 0 || _windows.Any(w => w.IsDisposed);
             if (freshlyBuilt)
             {
                 // Το RebuildWindows() ήδη ξεκινάει BeginAttach() για κάθε νέο παράθυρο — αυτά θα

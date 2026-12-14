@@ -359,8 +359,9 @@ static bool Classify(std::wstring const& type, std::wstring const& name, Instanc
     {
         if (type == Border && (name == L"AcrylicBorder" || name == L"AcrylicOverlay")) { target.kind = Kind::StartSurface; return true; }
         // Sections: 1 recommended, 2 all apps, 4 pinned.
-        if (type == Grid && name == L"TopLevelSuggestionsRoot") return hidden(1);
-        if ((type == Grid && name == L"AllListHeading") || name == L"AllAppsGrid") return hidden(2);
+        if (type == Grid && (name == L"TopLevelSuggestionsRoot" || name == L"TopLevelSuggestionsListHeader" ||
+            name == L"TopLevelSuggestionsContainer" || name == L"NoTopLevelSuggestionsText")) return hidden(1);
+        if ((type == Grid && name == L"AllListHeading") || name == L"AllAppsGrid" || name == L"ShowAllAppsButton") return hidden(2);
         if ((type == Grid && name == L"PinnedListHeaderGrid") || type == L"StartMenu.PinnedList") return hidden(4);
         return false;
     }

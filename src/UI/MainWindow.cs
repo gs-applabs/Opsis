@@ -3358,6 +3358,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             if (actual != chosen) throw new InvalidOperationException(StudioText("Windows did not retain the requested preference.", "Τα Windows δεν διατήρησαν τη ζητούμενη ρύθμιση."));
                             _statusLabel.Text = "Opsis — " + label + StudioText(" preference verified; verify visible Windows behavior.", " επιβεβαιώθηκε η τιμή. Ελέγξτε την εμφάνιση στα Windows.");
                         }
+                        catch (OperationCanceledException) { }   // the user closed a dialog: nothing to report
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P1", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     };
                     line.Controls.Add(button);
@@ -3396,7 +3397,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             {
                                 int rgb = AppSettings.Peek().TaskbarEngineColor;
                                 using var picker = new ColorDialog { FullOpen = true, Color = Color.FromArgb(255, Color.FromArgb(rgb)) };
-                                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                                if (picker.ShowDialog(this) != DialogResult.OK) throw new OperationCanceledException();
                                 ShellEngine.SetCustomColour(picker.Color.ToArgb() & 0xFFFFFF);
                             }
                             ShellEngine.Apply((ShellEngine.Look)value);

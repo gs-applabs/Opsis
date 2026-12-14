@@ -36,7 +36,9 @@ namespace MotionDesk.Services
             var said = new List<string>(); // texts of the message boxes of the current step
             var faults = new List<string>();
             var mine = new HashSet<IntPtr>();
-            System.Threading.ThreadExceptionEventHandler onFault = (_, e) => faults.Add(e.Exception.GetType().Name + ": " + e.Exception.Message);
+            static string Describe(Exception e) => e.GetType().Name + ": " + e.Message + " @ " +
+                string.Join(" <- ", (e.StackTrace ?? "").Split('\n').Take(8).Select(l => l.Trim()));
+            System.Threading.ThreadExceptionEventHandler onFault = (_, e) => faults.Add(Describe(e.Exception));
             Application.ThreadException += onFault;
 
             using var stop = new System.Threading.CancellationTokenSource();
@@ -95,7 +97,7 @@ namespace MotionDesk.Services
                 faults.Clear();
                 var time = System.Diagnostics.Stopwatch.StartNew();
                 try { action(); Pump(450); }
-                catch (Exception ex) { faults.Add(ex.GetType().Name + ": " + ex.Message); }
+                catch (Exception ex) { faults.Add(Describe(ex)); }
                 long ms = time.ElapsedMilliseconds;
                 string[] boxes; lock (said) boxes = said.ToArray();
                 bool error = win.Controls.Find("opsis-page-build-error", true).Length != 0;
@@ -190,8 +192,10 @@ namespace MotionDesk.Services
                 }
             }
 
+            var only = (Environment.GetEnvironmentVariable("OPSIS_AUDIT_PAGES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             void Page(string name, Action open)
             {
+                if (only.Length != 0 && !only.Any(o => name.StartsWith(o, StringComparison.OrdinalIgnoreCase))) return;
                 Step(name + " / open", open);
                 try
                 {
