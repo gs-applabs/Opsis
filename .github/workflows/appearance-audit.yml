@@ -33,6 +33,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build the native shell engine
         run: ./installer/explorer/Build-Explorer.ps1 -OutputDirectory publish; Copy-Item publish/OpsisShell.dll audit-tool/
+      - name: Hand over the engine early
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-engine
+          path: publish/OpsisShell.dll
+          retention-days: 7
       - name: Run every appearance option against the real shell
         timeout-minutes: 25
         run: |
