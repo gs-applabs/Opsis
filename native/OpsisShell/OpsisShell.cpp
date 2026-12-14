@@ -2,7 +2,7 @@
 // (xamlom.h). Written for Opsis; contains no third-party mod code.
 //
 // Safety rules of this module:
-//  * it only changes the Fill of the taskbar background rectangles, and keeps their original value;
+//  * it only lays held animations over properties of a few named elements, so the original values stay untouched;
 //  * it does nothing without a living Opsis process: when the owner exits, the original look is restored;
 //  * no exception may leave a callback: a failure here must never take Explorer down.
 #include <windows.h>
@@ -36,7 +36,20 @@ static constexpr wchar_t SettingsKey[] = L"Software\\Opsis\\ShellEngine";
 static constexpr wchar_t ChangedEvent[] = L"Local\\Opsis.ShellEngine.Changed";
 
 enum class Mode : DWORD { Windows = 0, Clear = 1, Colour = 2, Acrylic = 3 };
-struct Config { Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; DWORD text = 0; };   // text: 0 Windows, 1 light text, 2 dark text
+struct Config
+{
+    Mode mode = Mode::Windows; DWORD argb = 0; DWORD owner = 0; DWORD text = 0;   // text: 0 Windows, 1 light text, 2 dark text
+    DWORD shape = 0;    // taskbar: 1 rounded, 2 floating
+    DWORD hide = 0;     // bit mask of hidden elements (taskbar: clock, control centre, tray icons; Start: sections)
+    DWORD icon = 0;     // taskbar app icon size in pixels
+    DWORD clock = 0;    // taskbar clock format, an index into ClockFormats
+    DWORD corner = 0;   // Start menu corners: 1 square, 2 large
+    bool SameLook(Config const& o) const
+    {
+        return mode == o.mode && argb == o.argb && text == o.text && shape == o.shape && hide == o.hide &&
+            icon == o.icon && clock == o.clock && corner == o.corner;
+    }
+};
 
 // The Start menu runs in an app container: it cannot read our registry key or see our events, so Opsis puts the
 // settings (and a heartbeat) on the Start window itself, and reads the answers from it.
@@ -67,17 +80,26 @@ static Config ReadConfig()
     c.argb = ReadValue(L"Color");
     c.owner = ReadValue(L"Owner");
     c.text = ReadValue(L"Text");
+    c.shape = ReadValue(L"Shape");
+    c.hide = ReadValue(L"Hide");
+    c.icon = ReadValue(L"Icon");
+    c.clock = ReadValue(L"Clock");
+    c.corner = ReadValue(L"Corner");
+    if (c.icon > 40) c.icon = 0;
+    if (c.clock > 3) c.clock = 0;
     return c;
 }
 
 // The chosen look is laid over the property by a held animation: the original value (including its theme
 // resource) is never touched, so removing the look is exact.
+enum class Kind { TaskbarFill, TaskbarStroke, StartSurface, Hidden, Icon, Time, Date };
 struct Target
 {
     winrt::weak_ref<wux::FrameworkElement> element;
-    const wchar_t* property = nullptr;   // "Fill" of a shape, "Background" of a border
+    Kind kind = Kind::TaskbarFill;
+    DWORD bit = 0;          // Hidden: which choice hides this element
+    std::wstring text;      // Time, Date: what is shown now
     wux::Media::Animation::Storyboard overlay{ nullptr };
-    bool stroke = false;
 };
 
 static std::recursive_mutex g_lock;
@@ -126,9 +148,51 @@ static void Report() noexcept
     DWORD count = 0;
     {
         std::lock_guard guard(g_lock);
-        for (auto const& entry : g_targets) if (!entry.second.stroke && entry.second.element.get()) count++;
+        for (auto const& entry : g_targets)
+            if ((entry.second.kind == Kind::TaskbarFill || entry.second.kind == Kind::StartSurface) && entry.second.element.get()) count++;
     }
     Answer(L"Painted", count);
+}
+
+// Own formats only: nothing typed by anyone reaches the formatting functions.
+static std::wstring ClockText(Kind kind, DWORD format)
+{
+    static constexpr const wchar_t* times[] = { L"", L"HH:mm:ss", L"HH:mm", L"h:mm tt" };
+    static constexpr const wchar_t* dates[] = { L"", L"ddd d MMM", L"dd/MM/yyyy", L"dddd d MMMM" };
+    if (format == 0 || format > 3) return L"";
+    wchar_t text[128]{};
+    if (kind == Kind::Time) GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, 0, nullptr, times[format], text, 128);
+    else GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, nullptr, dates[format], text, 128, nullptr);
+    return text;
+}
+
+static void Add(wux::Media::Animation::Storyboard const& overlay, wux::FrameworkElement const& element, const wchar_t* property,
+    winrt::Windows::Foundation::IInspectable const& value)
+{
+    wux::Media::Animation::DiscreteObjectKeyFrame frame;
+    frame.KeyTime(wux::Media::Animation::KeyTime{ winrt::Windows::Foundation::TimeSpan{ 0 } });
+    frame.Value(value);
+    wux::Media::Animation::ObjectAnimationUsingKeyFrames animation;
+    animation.EnableDependentAnimation(true);   // margins, sizes and visibility move the layout
+    animation.KeyFrames().Append(frame);
+    wux::Media::Animation::Storyboard::SetTarget(animation, element);
+    wux::Media::Animation::Storyboard::SetTargetProperty(animation, property);
+    overlay.Children().Append(animation);
+}
+
+static wux::Media::Brush Surface(Config const& config, winrt::Windows::UI::Color colour)
+{
+    if (config.mode == Mode::Acrylic)
+    {
+        wux::Media::AcrylicBrush acrylic;
+        acrylic.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
+        auto tint = colour; tint.A = 255;
+        acrylic.TintColor(tint);
+        acrylic.TintOpacity(colour.A / 255.0);
+        acrylic.FallbackColor(tint);
+        return acrylic;
+    }
+    return wux::Media::SolidColorBrush(colour);
 }
 
 // Runs on the element's own UI thread.
@@ -137,31 +201,49 @@ static void Paint(wux::FrameworkElement const& element, Target& target, Config c
     try
     {
         if (target.overlay) { target.overlay.Stop(); target.overlay = nullptr; }
-        if (config.mode == Mode::Windows) return;
-        auto colour = ToColor(config.argb);
-        if (target.stroke || config.mode == Mode::Clear) colour.A = 0;   // the separator line disappears in every custom look
-        wux::Media::Brush brush{ nullptr };
-        if (config.mode == Mode::Acrylic && !target.stroke)
-        {
-            wux::Media::AcrylicBrush acrylic;
-            acrylic.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
-            auto tint = colour; tint.A = 255;
-            acrylic.TintColor(tint);
-            acrylic.TintOpacity(colour.A / 255.0);
-            acrylic.FallbackColor(tint);
-            brush = acrylic;
-        }
-        else brush = wux::Media::SolidColorBrush(colour);
-
-        wux::Media::Animation::DiscreteObjectKeyFrame frame;
-        frame.KeyTime(wux::Media::Animation::KeyTime{ winrt::Windows::Foundation::TimeSpan{ 0 } });
-        frame.Value(brush);
-        wux::Media::Animation::ObjectAnimationUsingKeyFrames animation;
-        animation.KeyFrames().Append(frame);
-        wux::Media::Animation::Storyboard::SetTarget(animation, element);
-        wux::Media::Animation::Storyboard::SetTargetProperty(animation, target.property);
         wux::Media::Animation::Storyboard overlay;
-        overlay.Children().Append(animation);
+        auto colour = ToColor(config.argb);
+        if (config.mode == Mode::Clear) colour.A = 0;
+        switch (target.kind)
+        {
+        case Kind::TaskbarFill:
+            if (config.mode != Mode::Windows) Add(overlay, element, L"Fill", Surface(config, colour));
+            if (config.shape != 0)
+            {
+                Add(overlay, element, L"RadiusX", winrt::box_value(12.0));
+                Add(overlay, element, L"RadiusY", winrt::box_value(12.0));
+            }
+            if (config.shape == 2) Add(overlay, element, L"Margin", winrt::box_value(wux::Thickness{ 8, 4, 8, 4 }));
+            break;
+        case Kind::TaskbarStroke:   // the separator line disappears in every custom look
+            if (config.mode != Mode::Windows || config.shape != 0)
+                Add(overlay, element, L"Fill", wux::Media::SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
+            break;
+        case Kind::StartSurface:
+            if (config.mode != Mode::Windows) Add(overlay, element, L"Background", Surface(config, colour));
+            if (config.corner != 0)
+            {
+                double radius = config.corner == 1 ? 0.0 : 24.0;
+                Add(overlay, element, L"CornerRadius", winrt::box_value(wux::CornerRadius{ radius, radius, radius, radius }));
+            }
+            break;
+        case Kind::Hidden:
+            if (config.hide & target.bit) Add(overlay, element, L"Visibility", winrt::box_value(wux::Visibility::Collapsed));
+            break;
+        case Kind::Icon:
+            if (config.icon != 0)
+            {
+                Add(overlay, element, L"Width", winrt::box_value(static_cast<double>(config.icon)));
+                Add(overlay, element, L"Height", winrt::box_value(static_cast<double>(config.icon)));
+            }
+            break;
+        case Kind::Time:
+        case Kind::Date:
+            target.text = ClockText(target.kind, config.clock);
+            if (!target.text.empty()) Add(overlay, element, L"Text", winrt::box_value(winrt::hstring(target.text)));
+            break;
+        }
+        if (overlay.Children().Size() == 0) return;
         overlay.Begin();
         target.overlay = overlay;
     }
@@ -187,7 +269,7 @@ static void Theme(wux::FrameworkElement const& element, ThemeTarget& target, Con
 }
 
 // From any thread: queue the repaint of every tracked element on its UI thread.
-static void Repaint() noexcept
+static void Repaint(bool clockOnly = false) noexcept
 {
     try
     {
@@ -196,11 +278,16 @@ static void Repaint() noexcept
             std::lock_guard guard(g_lock);
             for (auto it = g_targets.begin(); it != g_targets.end();)
             {
-                if (auto element = it->second.element.get()) { alive.emplace_back(it->first, element); ++it; }
-                else it = g_targets.erase(it);
+                auto element = it->second.element.get();
+                if (!element) { it = g_targets.erase(it); continue; }
+                Kind kind = it->second.kind;
+                bool clock = kind == Kind::Time || kind == Kind::Date;
+                if (!clockOnly || (clock && ClockText(kind, g_config.clock) != it->second.text)) alive.emplace_back(it->first, element);
+                ++it;
             }
         }
         std::vector<std::pair<InstanceHandle, wux::FrameworkElement>> roots;
+        if (!clockOnly)
         {
             std::lock_guard guard(g_lock);
             for (auto it = g_themes.begin(); it != g_themes.end();)
@@ -247,6 +334,50 @@ static bool InsideTaskbarBackground(InstanceHandle handle)
             (type.size() > 18 && type.compare(type.size() - 18, 18, L".TaskbarBackground") == 0)) return true;
         handle = found->second.second;
     }
+    return false;
+}
+
+static bool InsideType(InstanceHandle handle, const wchar_t* wanted)
+{
+    for (int depth = 0; depth < 8; depth++)
+    {
+        auto found = g_tree.find(handle);
+        if (found == g_tree.end()) return false;
+        if (found->second.first == wanted) return true;
+        handle = found->second.second;
+    }
+    return false;
+}
+
+// Which elements Opsis knows how to change. False: leave the element alone.
+static bool Classify(std::wstring const& type, std::wstring const& name, InstanceHandle parent, Target& target)
+{
+    static constexpr wchar_t Border[] = L"Windows.UI.Xaml.Controls.Border";
+    static constexpr wchar_t Grid[] = L"Windows.UI.Xaml.Controls.Grid";
+    auto hidden = [&target](DWORD bit) { target.kind = Kind::Hidden; target.bit = bit; return true; };
+    if (g_start)
+    {
+        if (type == Border && (name == L"AcrylicBorder" || name == L"AcrylicOverlay")) { target.kind = Kind::StartSurface; return true; }
+        // Sections: 1 recommended, 2 all apps, 4 pinned.
+        if (type == Grid && name == L"TopLevelSuggestionsRoot") return hidden(1);
+        if ((type == Grid && name == L"AllListHeading") || name == L"AllAppsGrid") return hidden(2);
+        if ((type == Grid && name == L"PinnedListHeaderGrid") || type == L"StartMenu.PinnedList") return hidden(4);
+        return false;
+    }
+    if (type == L"Windows.UI.Xaml.Shapes.Rectangle" && (name == L"BackgroundFill" || name == L"BackgroundStroke"))
+    {
+        if (!InsideTaskbarBackground(parent)) return false;
+        target.kind = name == L"BackgroundFill" ? Kind::TaskbarFill : Kind::TaskbarStroke;
+        return true;
+    }
+    // Tray: 1 clock and notifications, 2 sound/network/battery, 4 notification area icons.
+    if (type == L"SystemTray.OmniButton" && name == L"NotificationCenterButton") return hidden(1);
+    if (type == L"SystemTray.OmniButton" && name == L"ControlCenterButton") return hidden(2);
+    if (type == L"SystemTray.NotificationAreaIcons" || (type == L"SystemTray.Stack" && name == L"NotifyIconStack")) return hidden(4);
+    if (name == L"Icon" && type == L"Windows.UI.Xaml.Controls.Image" && InsideType(parent, L"Taskbar.TaskListButton"))
+    { target.kind = Kind::Icon; return true; }
+    if (type == L"Windows.UI.Xaml.Controls.TextBlock" && name == L"TimeInnerTextBlock") { target.kind = Kind::Time; return true; }
+    if (type == L"Windows.UI.Xaml.Controls.TextBlock" && name == L"DateInnerTextBlock") { target.kind = Kind::Date; return true; }
     return false;
 }
 
@@ -305,10 +436,8 @@ public:
                 }
                 return S_OK;
             }
-            bool fill = !g_start && name == L"BackgroundFill", stroke = !g_start && name == L"BackgroundStroke";
-            bool taskbar = (fill || stroke) && type == L"Windows.UI.Xaml.Shapes.Rectangle" && InsideTaskbarBackground(relation.Parent);
-            bool start = g_start && type == L"Windows.UI.Xaml.Controls.Border" && (name == L"AcrylicBorder" || name == L"AcrylicOverlay");
-            if (!taskbar && !start) return S_OK;
+            Target wanted;
+            if (!Classify(type, name, relation.Parent, wanted)) return S_OK;
 
             winrt::Windows::Foundation::IInspectable object;
             if (FAILED(m_diagnostics->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(object))))) return S_OK;
@@ -316,8 +445,8 @@ public:
             if (!surface) return S_OK;
             Target& target = g_targets[element.Handle];
             target.element = winrt::make_weak(surface);
-            target.property = start ? L"Background" : L"Fill";
-            target.stroke = stroke;
+            target.kind = wanted.kind;
+            target.bit = wanted.bit;
             Paint(surface, target, g_config);   // this callback runs on the element's UI thread
             Report();
         }
@@ -368,29 +497,32 @@ static DWORD WINAPI Worker(LPVOID parameter) noexcept
                 if (now != beat) { beat = now; seen = GetTickCount64(); }
                 Config next = ReadConfig();
                 if (GetTickCount64() - seen > 3000) next = Config{};   // Opsis is gone: back to Windows
-                if (next.mode != shown.mode || next.argb != shown.argb || next.text != shown.text)
+                if (!next.SameLook(shown))
                 {
                     shown = next;
                     { std::lock_guard guard(g_lock); g_config = next; }
                     Repaint();
                 }
+                else if (next.clock != 0) Repaint(true);
                 Report();
             }
         }
         for (;;)
         {
-            DWORD ownerId;
-            { std::lock_guard guard(g_lock); ownerId = g_config.owner; }
+            DWORD ownerId, clock;
+            { std::lock_guard guard(g_lock); ownerId = g_config.owner; clock = g_config.clock; }
             HANDLE owner = ownerId ? OpenProcess(SYNCHRONIZE, FALSE, ownerId) : nullptr;
             if (!owner)
             {
-                { std::lock_guard guard(g_lock); g_config.mode = Mode::Windows; }
+                { std::lock_guard guard(g_lock); g_config = Config{}; }
                 Repaint();
             }
             HANDLE handles[2] = { changed, owner };
-            DWORD result = WaitForMultipleObjects(owner ? 2 : 1, handles, FALSE, INFINITE);
+            // With an own clock format the text is written again as the time passes.
+            DWORD result = WaitForMultipleObjects(owner ? 2 : 1, handles, FALSE, owner && clock != 0 ? 500 : INFINITE);
             if (owner) CloseHandle(owner);
             if (result == WAIT_FAILED) return 1;
+            if (result == WAIT_TIMEOUT) { Repaint(true); continue; }
             Config next = ReadConfig();
             if (result == WAIT_OBJECT_0 + 1) next = Config{};   // Opsis is gone: back to Windows
             { std::lock_guard guard(g_lock); g_config = next; }
