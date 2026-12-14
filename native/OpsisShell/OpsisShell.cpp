@@ -163,7 +163,6 @@ static void Report() noexcept
         for (auto const& entry : g_targets)
             if ((entry.second.kind == Kind::TaskbarFill || entry.second.kind == Kind::StartSurface) && entry.second.element.get()) count++;
     }
-    if (g_trace) { std::lock_guard guard(g_lock); size_t fills = 0, alive = 0; for (auto const& e : g_targets) if (e.second.kind == Kind::TaskbarFill) { fills++; if (e.second.element.get()) alive++; } fwprintf(g_trace, L"report %lu fills=%zu alive=%zu targets=%zu count=%lu tid=%lu\n", GetTickCount(), fills, alive, g_targets.size(), count, GetCurrentThreadId()); fflush(g_trace); }
     Answer(L"Painted", count);
 }
 
@@ -447,7 +446,6 @@ public:
             std::lock_guard guard(g_lock);
             if (mutation == Remove)
             {
-                if (g_trace && g_targets.count(element.Handle)) { fwprintf(g_trace, L"removed %llu\n", element.Handle); fflush(g_trace); }
                 g_tree.erase(element.Handle);
                 return S_OK;   // the rectangle's weak reference expires by itself
             }
