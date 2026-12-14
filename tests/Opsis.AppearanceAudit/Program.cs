@@ -56,7 +56,8 @@ internal static class Program
             Environment_();
             _original = Snapshot();
             OpenSources();
-            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); ClassicMenu(); }
+            if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "engine") { Engine(); EngineStart(); ClassicMenu(); Eras(); }
+            else if (Environment.GetEnvironmentVariable("AUDIT_ONLY") == "eras") Eras();
             else
             {
                 Taskbar();
@@ -69,6 +70,7 @@ internal static class Program
                 Engine();
                 EngineStart();
                 ClassicMenu();
+                Eras();
                 if (args.Length > 1) FullApp(args[1]);
             }
             var left = Differences(_original, Snapshot());
@@ -476,6 +478,41 @@ internal static class Program
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+
+    // One tile per older Windows: everything changes together, and "back to my settings" restores it all.
+    private static void Eras()
+    {
+        var engine = new MotionDesk.Appearance.AppearanceEngine(new MotionDesk.Appearance.CurrentUserRegistry());
+        var wallpaper = new MotionDesk.Appearance.RealWallpaper();
+        try
+        {
+            Pump(3000);
+            var registry = Snapshot();
+            var picture = wallpaper.Current().Path;
+            var baseline = Shot("era-baseline");
+            foreach (var era in EraExperience.Eras)
+            {
+                var failed = EraExperience.Apply(era, engine, wallpaper); Pump(9000);
+                var desktop = Shot("era-" + era);
+                var changed = Diff(baseline, desktop);
+                Key(0x5B); Pump(6000);
+                bool menu = ClassicStartMenu.IsOpen;
+                Shot("era-" + era + "-start");
+                Key(0x1B); Pump(1500);
+                bool left = Registry.CurrentUser.OpenSubKey(Advanced)?.GetValue("TaskbarAl") is int al && al == 0;
+                Log("era:" + era, failed.Count == 0 && changed.Taskbar > 5 && changed.Screen > 20 && menu && left && EraExperience.Current == era,
+                    string.Join("; ", failed), new { changed, menu, left });
+            }
+            var problems = EraExperience.Restore(engine, wallpaper); Pump(9000);
+            var after = Diff(baseline, Shot("era-restored"));
+            var values = Differences(registry, Snapshot());
+            Log("era:restore", problems.Count == 0 && values.Count == 0 && EraExperience.Current is null &&
+                    string.Equals(wallpaper.Current().Path, picture, StringComparison.OrdinalIgnoreCase) && after.Taskbar < 3,
+                string.Join("; ", problems.Concat(values)), new { after });
+        }
+        catch (Exception ex) { Log("era", false, ex.ToString()); }
+        finally { try { EraExperience.Restore(engine, wallpaper); StartMenuKey.Apply("Off"); } catch (Exception ex) { Log("era:cleanup", false, ex.Message); } }
+    }
 
     // Opsis' own Start menu: every style opens from the Windows key and the Start button, and Off gives Windows back.
     private static void ClassicMenu()
