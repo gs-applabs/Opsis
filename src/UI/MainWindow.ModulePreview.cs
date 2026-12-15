@@ -94,7 +94,19 @@ namespace MotionDesk.UI
                     "ID: " + module.Id + " · Windows build ≥ " + module.MinimumBuild + Environment.NewLine +
                     StudioText("Dependencies: ", "Εξαρτήσεις: ") + string.Join(", ", module.Requires) + Environment.NewLine +
                     StudioText("Conflicts: ", "Συγκρούσεις: ") + string.Join(", ", module.Conflicts);
-                foreach (Button tile in gallery.Controls.OfType<Button>()) tile.FlatAppearance.BorderSize = Equals(tile.Tag, module) ? 3 : 1;
+                foreach (Button tile in gallery.Controls.OfType<Button>())
+                {
+                    if (tile.Tag is not OpsisModCore.ModuleDefinition item) continue;
+                    bool active = Equals(item, module);
+                    string implementationLabel = item.HasNativeImplementation
+                        ? StudioText("Built-in", "Εγγενές") : StudioText("Planned / partial", "Σχεδιαζόμενο / μερικό");
+                    tile.FlatAppearance.BorderSize = active ? 3 : 1;
+                    tile.FlatAppearance.BorderColor = active
+                        ? (SystemInformation.HighContrast ? SystemColors.Highlight : UiTheme.TextPrimary)
+                        : UiTheme.Surface;
+                    tile.Text = (active ? "✓ " : "") + item.Group + Environment.NewLine + item.Label + Environment.NewLine + implementationLabel;
+                    tile.AccessibleName = item.Label + " · " + implementationLabel + (active ? " · " + StudioText("Selected", "Επιλεγμένο") : "");
+                }
                 visual.Invalidate();
             }
             void Rebuild()
@@ -123,6 +135,7 @@ namespace MotionDesk.UI
                 }
                 finally { gallery.ResumeLayout(); }
             }
+            visual.SizeChanged += (_, _) => visual.Invalidate();
             visual.Paint += (_, e) =>
             {
                 if (selected == null) return;
@@ -132,7 +145,15 @@ namespace MotionDesk.UI
                 if (widgetPreview != null)
                     OpsisCustomWidgetWindow.PaintWidgetImage(g, rect, widgetPreview);
                 else
-                    OpsisModuleVisualPreview.Draw(g, rect, selected.Id, el, startStyle, taskbarProfile);
+                {
+                    // The diagram uses a 600 × 200 logical coordinate system.
+                    // Preserve its proportions rather than stretching icons and text.
+                    var width = Math.Min(rect.Width, rect.Height * 3);
+                    var height = width / 3;
+                    var fit = new Rectangle(rect.X + (rect.Width - width) / 2,
+                        rect.Y + (rect.Height - height) / 2, width, height);
+                    OpsisModuleVisualPreview.Draw(g, fit, selected.Id, el, startStyle, taskbarProfile);
+                }
             };
             toggle.Click += (_, _) =>
             {
