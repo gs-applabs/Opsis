@@ -183,8 +183,8 @@ public static class OpsisRainmeterSkinImporter
         return ($"{rgba[0]:X2}{rgba[1]:X2}{rgba[2]:X2}", $"{(rgba.Length == 4 ? rgba[3] : 255):X2}");
     }
 
-    // Only literal user-defined variables in whitelisted visual meter fields.
-    // No nesting, system variables, includes, measures or actions; visual arithmetic checked separately.
+    // Only literal variables in whitelisted visual and supported scalar measure fields.
+    // No nesting, system variables, includes, measure type substitution or actions; arithmetic checked separately.
     private static readonly HashSet<string> LiteralFields = new(StringComparer.OrdinalIgnoreCase)
     { "Text", "FontColor", "FontSize", "FontFace", "StringStyle", "StringAlign", "W", "H" };
     private static readonly Regex VariableToken = new(@"#[A-Za-z][A-Za-z0-9_]{0,39}#", RegexOptions.CultureInvariant);
@@ -227,10 +227,17 @@ public static class OpsisRainmeterSkinImporter
                          Regex.IsMatch(key, @"\AShape[2-8]?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
                     bool constantCalcField = options.TryGetValue("Measure", out var measureKind) &&
                         measureKind.Equals("Calc", StringComparison.OrdinalIgnoreCase) && key.Equals("Formula", StringComparison.OrdinalIgnoreCase);
+                    // Allow literal parameters only for measure types already supported
+                    // by PreviewScalar; its existing exact format and total-only
+                    // CPU/RAM validation still applies after expansion.
+                    bool scalarParameter = measureKind != null &&
+                        ((measureKind.Equals("Time", StringComparison.OrdinalIgnoreCase) && key.Equals("Format", StringComparison.OrdinalIgnoreCase)) ||
+                         (measureKind.Equals("CPU", StringComparison.OrdinalIgnoreCase) && key.Equals("Processor", StringComparison.OrdinalIgnoreCase)) ||
+                         (measureKind.Equals("PhysicalMemory", StringComparison.OrdinalIgnoreCase) && key.Equals("Total", StringComparison.OrdinalIgnoreCase)));
                     bool positionedField = kind != null && (SupportedMeter(kind) || imageMeter) &&
                         (key.Equals("X", StringComparison.OrdinalIgnoreCase) || key.Equals("Y", StringComparison.OrdinalIgnoreCase));
-                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField && !constantCalcField && !positionedField)
-                        throw new InvalidDataException("Variables are only supported in whitelisted visual meter fields.");
+                    if (!(stringMeter && LiteralFields.Contains(key)) && !imageField && !barField && !histogramField && !shapeField && !constantCalcField && !scalarParameter && !positionedField)
+                        throw new InvalidDataException("Variables are only supported in whitelisted visual and scalar parameter fields.");
                     value = VariableToken.Replace(raw, match =>
                     {
                         if (!variables.TryGetValue(match.Value[1..^1], out var literal))
