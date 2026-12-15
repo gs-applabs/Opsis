@@ -85,6 +85,8 @@ public static class ShellEngine
     // The engine has work to do: a look of its own, or at least one other change.
     private static bool Active(Look look) => look != Look.Windows || Enum.GetValues<Part>().Any(p => Value(p) != 0);
 
+    internal static bool TaskbarConfigured => Active(Current) || AppSettings.Peek().TaskbarEngineLoading;
+
     public static void Apply(Look look)
     {
         if (!Enum.IsDefined(look)) throw new ArgumentOutOfRangeException(nameof(look));
@@ -92,8 +94,7 @@ public static class ShellEngine
         if (active)
         {
             if (!IsAvailable) throw new PlatformNotSupportedException("The Opsis shell engine needs Windows 11 x64 and OpsisShell.dll.");
-            WindowsUpdateGuard.RequireNativeWrite();
-            if (AppSettings.Peek().ReplaceWindowsTaskbar) throw new InvalidOperationException("Turn off Opsis taskbar replacement first.");
+            ShellAuthorityManager.RequireNativeSurfaceAdmission();
             var rivals = OpsisModCompatibility.ScanCached().Where(OpsisModCompatibility.BlocksNativeTaskbarMaterial).Select(x => x.Product).ToArray();
             if (rivals.Length > 0)
                 throw new InvalidOperationException("Another program already restyles the taskbar: " + string.Join(", ", rivals) + ". Close it (or disable its taskbar mod) and try again.");
