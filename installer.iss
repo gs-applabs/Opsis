@@ -29,6 +29,9 @@
 #if !FileExists(PublishDir + "\assets\intro\spectrum-logo.png")
   #error Required OPSIS intro asset missing: spectrum-logo.png
 #endif
+#if !FileExists(PublishDir + "\coreclr.dll")
+  #error Publish with --self-contained true: the installer no longer installs .NET
+#endif
 [Setup]
 AppId={{{#OpsisAppId}}
 AppName={#MyAppName}
@@ -183,12 +186,16 @@ Name: "autostart"; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:Sta
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.exe"; DestDir: "{app}"; DestName: "Opsis.scr"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 Source: "{#PublishDir}\Opsis.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
+; Stays loaded in Explorer until Explorer restarts: replaced at restart when it is in use.
+#if FileExists(PublishDir + "\OpsisShell.dll")
+Source: "{#PublishDir}\OpsisShell.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete; BeforeInstall: NoteInstallTarget
+#endif
 #if FileExists(PublishDir + "\OpsisExplorer.dll")
 Source: "{#PublishDir}\OpsisExplorer.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace; BeforeInstall: NoteInstallTarget
 #else
   #pragma message "OpsisExplorer.dll is not in PublishDir: this setup ships the classic Explorer menu and leaves any installed OpsisExplorer.dll unchanged. Run installer\build.ps1 (or installer\explorer\Build-Explorer.ps1) before ISCC for a release."
 #endif
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "\Opsis.exe,\Opsis.dll,\OpsisExplorer.dll,\OpsisShell.dll,OpsisContainers.exe,OpsisContainers.dll,OpsisContainers.deps.json,OpsisContainers.runtimeconfig.json"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: NoteInstallTarget
 #ifdef CrawlerSetup
 Source: "{#CrawlerSetup}"; DestDir: "{tmp}"; DestName: "OpsisNewsCrawler-Setup.exe"; Tasks: installcrawler; Hash: "4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3"; Flags: deleteafterinstall
 #else
@@ -212,10 +219,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Opsis\Start with the desktop"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DelOpsisStartTask"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu off {language}"; Tasks: not desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Flags: waituntilterminated skipifsilent runasoriginaluser; Check: DotNetDesktop11Present
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: DotNetDesktop11Present
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu on {language}"; Tasks: desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-desktop-menu off {language}"; Tasks: not desktopmenu; Flags: runhidden waituntilterminated runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Flags: waituntilterminated skipifsilent runasoriginaluser
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 var

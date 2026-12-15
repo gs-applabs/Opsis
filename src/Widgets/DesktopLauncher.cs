@@ -93,6 +93,8 @@ internal sealed class DesktopLauncher : Form
 
     internal static void OpenStart(Rectangle bar, Screen screen)
     {
+        var menuStyle = StartMenuKey.Style;
+        if (menuStyle != "Opsis") { ClassicStartMenu.Toggle(menuStyle, bar); return; }
         if (_visible is { IsDisposed: false } current)
         {
             bool toggle = current._startMenu && SameStartDisplay(current._startDisplay, screen.DeviceName);
@@ -367,7 +369,7 @@ internal sealed class DesktopLauncher : Form
         button.FlatAppearance.MouseOverBackColor = UiTheme.SurfaceHover;
     }
 
-    private static void RunPowerAction(string action)
+    internal static void RunPowerAction(string action)
     {
         if (!StartStudioPreferences.AvailablePowerActions.Contains(action)) return;
         if (action != "Lock" && MessageBox.Show("Save your work first. Continue with " + action + "?", "Opsis",

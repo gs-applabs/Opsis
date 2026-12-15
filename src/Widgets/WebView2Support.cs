@@ -65,8 +65,6 @@ namespace MotionDesk.Widgets
             core.ProcessFailed += (_, e) =>
             {
                 MotionDesk.Services.AttachLog.Write($"WebView2 ProcessFailed: {e.ProcessFailedKind} reason={e.Reason} exit={e.ExitCode}");
-                // A frozen (heavy pause) or just-thawed renderer reports itself as unresponsive: that is not a crash.
-                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive && ProcessFreezer.IsFrozenOrRecent) return;
                 // Retry budget: a renderer that keeps dying (bad driver, corrupt page) must not make Opsis reload in a loop.
                 var now = DateTime.UtcNow;
                 lock (_failures) { _failures.Enqueue(now); while (_failures.Count > 0 && (now - _failures.Peek()).TotalSeconds > 120) _failures.Dequeue(); if (_failures.Count > 4) { MotionDesk.Services.AttachLog.Write("WebView2 failure budget exceeded - not reloading"); return; } }

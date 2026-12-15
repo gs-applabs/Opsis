@@ -25,6 +25,13 @@ namespace MotionDesk.UI
         private Panel _brandPanel = null!;
         private FlowLayoutPanel _nav = null!;
         private int? _navBaseHeight;
+        private void ReportTaskbarProfile()
+        {
+            _statusLabel.Text = "Opsis — Taskbar profile applied.";
+            if (TaskbarViewProfiles.TakeProtectedNotice() is string notice)
+                MessageBox.Show(this, notice, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private PulsingLogoPanel _brandDot = null!;
 
         private DateTime? _seasonalPreviewDate;
@@ -824,6 +831,9 @@ namespace MotionDesk.UI
         /// κύριο παράθυρο κατευθείαν σε συγκεκριμένη σελίδα αντί για το Dashboard.</summary>
         /// <summary>The keys of the pages in the side menu (plugin pages included), for the click audit.</summary>
         public IReadOnlyList<string> PageKeys => _navButtons.Keys.ToList();
+
+        /// <summary>The page being shown, without the navigation and title bar (used by the click audit).</summary>
+        internal Control ContentArea => _content;
 
         internal double? MeasurePagePaint(string key, Action<int> pump)
         {
@@ -2134,8 +2144,6 @@ namespace MotionDesk.UI
                 v => { var a = AppSettings.Load(); a.PauseOnRemoteSession = v; a.Save(); }));
             performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.PauseOnBatterySaver"), AppSettings.Load().PauseOnBatterySaver,
                 v => { var a = AppSettings.Load(); a.PauseOnBatterySaver = v; a.Save(); }));
-            performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.HeavyPause"), AppSettings.Load().WallpaperHeavyPause,
-                v => { var a = AppSettings.Load(); a.WallpaperHeavyPause = v; a.Save(); }));
             BuildLoadPauseRows(performance);
             performance.Controls.Add(SettingsView.BuildHardwareProfileRow());
             BuildPerformanceRows(performance);
@@ -2912,6 +2920,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 ("ecosystem", StudioText("Core & Gallery", "Πυρήνας & Gallery")),
                 ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"))
             };
+            AddEraCard(panel);
             var tabCard = AddCardSection(panel, StudioText("Personalization categories", "Κατηγορίες εξατομίκευσης"));
             var categoryIcons = new[] { "Theme", "DeskStrip", "Container", "Wallpaper", "Settings", "Weather", "Automation", "Widgets", "Restore" };
             var tiles = ActionGrid();
@@ -3309,7 +3318,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             ? "Εφαρμογή: αριστερή στοίχιση, χωρίς Widgets / Task View / Search; να συνεχίσω;"
                             : "Apply left alignment and hide Widgets, Task View and Search?",
                             "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try { TaskbarViewProfiles.ApplyMinimal(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        try { TaskbarViewProfiles.ApplyMinimal(); ReportTaskbarProfile(); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Τυπικό Taskbar" : "Standard Taskbar", (_, _) =>
@@ -3323,7 +3332,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             ? "Εφαρμογή: κεντρική στοίχιση, Widgets / Task View / Search ενεργά; να συνεχίσω;"
                             : "Apply centered alignment with Widgets, Task View and Search enabled?",
                             "Opsis — Taskbar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                        try { TaskbarViewProfiles.ApplyStandard(); _statusLabel.Text = "Opsis — Taskbar profile applied."; }
+                        try { TaskbarViewProfiles.ApplyStandard(); ReportTaskbarProfile(); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — Taskbar", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }),
                     (LocalizationManager.CurrentLanguage == "el" ? "Επαναφορά Taskbar" : "Restore Taskbar", (_, _) =>
@@ -3459,6 +3468,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             if (actual != chosen) throw new InvalidOperationException(StudioText("Windows did not retain the requested preference.", "Τα Windows δεν διατήρησαν τη ζητούμενη ρύθμιση."));
                             _statusLabel.Text = "Opsis — " + label + StudioText(" preference verified; verify visible Windows behavior.", " επιβεβαιώθηκε η τιμή. Ελέγξτε την εμφάνιση στα Windows.");
                         }
+                        catch (OperationCanceledException) { }   // the user closed a dialog: nothing to report
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis — P1", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     };
                     line.Controls.Add(button);
@@ -3487,6 +3497,72 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 }
                 else
                 {
+                    AddShellOption(isEl ? "Taskbar: εμφάνιση (μηχανή Opsis)" : "Taskbar: look (Opsis engine)",
+                        isEl ? new[] { "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα…" }
+                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour…" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => (int)ShellEngine.Current,
+                        (value, _) =>
+                        {
+                            if (value == (int)ShellEngine.Look.Custom)
+                            {
+                                int rgb = AppSettings.Peek().TaskbarEngineColor;
+                                using var picker = new ColorDialog { FullOpen = true, Color = Color.FromArgb(255, Color.FromArgb(rgb)) };
+                                if (picker.ShowDialog(this) != DialogResult.OK) throw new OperationCanceledException();
+                                ShellEngine.SetCustomColour(picker.Color.ToArgb() & 0xFFFFFF);
+                            }
+                            ShellEngine.Apply((ShellEngine.Look)value);
+                        }, ShellEngine.IsAvailable);
+                    AddShellOption(isEl ? "Μενού Έναρξη: στυλ (ανοίγει με το πλήκτρο Windows)" : "Start menu style (opens with the Windows key)",
+                        isEl ? new[] { "Windows", "Τύπου XP", "Τύπου Vista", "Τύπου 7", "Τύπου 8", "Τύπου 10" }
+                             : new[] { "Windows", "XP style", "Vista style", "7 style", "8 style", "10 style" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => Math.Max(0, Array.IndexOf(StartMenuKey.Styles, StartMenuKey.Style)),
+                        (value, _) => StartMenuKey.Apply(StartMenuKey.Styles[value]), true);
+                    AddShellOption(isEl ? "Μενού Έναρξη: φόντο (μηχανή Opsis)" : "Start menu: background (Opsis engine)",
+                        isEl ? new[] { "Windows", "Διάφανο", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
+                             : new[] { "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
+                        new[] { 0, 1, 2, 3, 4, 5 }, () => (int)ShellStartEngine.Current,
+                        (value, _) => ShellStartEngine.Apply((ShellEngine.Look)value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: shape (Opsis engine)", "Taskbar: σχήμα (μηχανή Opsis)"),
+                        new[] { "Windows", StudioText("Rounded", "Στρογγυλεμένη"), StudioText("Floating", "Αιωρούμενη") },
+                        new[] { 0, 1, 2 }, () => ShellEngine.Value(ShellEngine.Part.Shape),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Shape, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: hide", "Taskbar: απόκρυψη"),
+                        new[] { StudioText("Nothing", "Τίποτα"), StudioText("Clock and notifications", "Ρολόι και ειδοποιήσεις"),
+                                StudioText("Sound, network, battery", "Ήχος, δίκτυο, μπαταρία"), StudioText("Notification icons", "Εικονίδια ειδοποιήσεων"),
+                                StudioText("All three", "Και τα τρία") },
+                        new[] { 0, 1, 2, 4, 7 }, () => ShellEngine.Value(ShellEngine.Part.Hide),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Hide, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: app icon size", "Taskbar: μέγεθος εικονιδίων"),
+                        new[] { "Windows", StudioText("Small", "Μικρά"), StudioText("Smaller", "Λίγο μικρότερα"), StudioText("Large", "Μεγάλα") },
+                        new[] { 0, 16, 20, 32 }, () => ShellEngine.Value(ShellEngine.Part.IconSize),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.IconSize, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: clock and date", "Taskbar: ρολόι και ημερομηνία"),
+                        new[] { "Windows", StudioText("With seconds, short day", "Με δευτερόλεπτα, σύντομη ημέρα"),
+                                StudioText("24-hour, dd/MM/yyyy", "24ωρο, ηη/ΜΜ/εεεε"), StudioText("12-hour, full day", "12ωρο, πλήρης ημέρα") },
+                        new[] { 0, 1, 2, 3 }, () => ShellEngine.Value(ShellEngine.Part.Clock),
+                        (value, _) => ShellEngine.Set(ShellEngine.Part.Clock, value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Taskbar: wheel changes the volume", "Taskbar: η ροδέλα αλλάζει την ένταση"),
+                        new[] { StudioText("Off", "Ανενεργό"), StudioText("On", "Ενεργό") },
+                        new[] { 0, 1 }, () => TaskbarMouse.WheelVolume ? 1 : 0,
+                        (value, _) => TaskbarMouse.Apply(value == 1, TaskbarMouse.MiddleClickClose));
+                    AddShellOption(StudioText("Taskbar: middle click closes the app", "Taskbar: μεσαίο κλικ κλείνει την εφαρμογή"),
+                        new[] { StudioText("Off", "Ανενεργό"), StudioText("On", "Ενεργό") },
+                        new[] { 0, 1 }, () => TaskbarMouse.MiddleClickClose ? 1 : 0,
+                        (value, _) => TaskbarMouse.Apply(TaskbarMouse.WheelVolume, value == 1));
+                    AddShellOption(StudioText("Start menu: corners (Opsis engine)", "Μενού Έναρξη: γωνίες (μηχανή Opsis)"),
+                        new[] { "Windows", StudioText("Square", "Τετράγωνες"), StudioText("More rounded", "Πιο στρογγυλές") },
+                        new[] { 0, 1, 2 }, () => ShellStartEngine.Corner,
+                        (value, _) => ShellStartEngine.SetCorner(value), ShellEngine.IsAvailable);
+                    AddShellOption(StudioText("Start menu: hide sections", "Μενού Έναρξη: απόκρυψη ενοτήτων"),
+                        new[] { StudioText("Nothing", "Τίποτα"), StudioText("Recommended", "Προτεινόμενα"), StudioText("All apps", "Όλες οι εφαρμογές"),
+                                StudioText("Recommended and All apps", "Προτεινόμενα και Όλες"), StudioText("Pinned", "Καρφιτσωμένα") },
+                        new[] { 0, 1, 2, 3, 4 }, () => ShellStartEngine.Hidden,
+                        (value, _) => ShellStartEngine.SetHidden(value), ShellEngine.IsAvailable);
+                    AddShellOption(isEl ? "Taskbar: με μεγιστοποιημένο παράθυρο" : "Taskbar: while a window is maximized",
+                        isEl ? new[] { "Ίδια", "Windows", "Διάφανη", "Σκούρο θόλωμα", "Ανοιχτό θόλωμα", "Χρώμα έμφασης", "Δικό μου χρώμα" }
+                             : new[] { "Same", "Windows", "Transparent", "Dark blur", "Light blur", "Accent colour", "My colour" },
+                        new[] { -1, 0, 1, 2, 3, 4, 5 }, () => (int?)ShellEngine.MaximizedLook ?? -1,
+                        (value, _) => ShellEngine.MaximizedLook = value < 0 ? null : (ShellEngine.Look)value, ShellEngine.IsAvailable);
                     AddShellOption(isEl ? "Taskbar: στοίχιση" : "Taskbar: alignment",
                         isEl ? new[] { "Αριστερά", "Κέντρο" } : new[] { "Left", "Center" },
                         new[] { 0, 1 }, () => TaskbarViewProfiles.ReadOption("TaskbarAl"),

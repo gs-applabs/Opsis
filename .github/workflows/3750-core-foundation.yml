@@ -69,7 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build actual 3800 host with pinned shared UI
         run: |
-          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained true -o publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = (Get-Item publish/Opsis.exe).VersionInfo.FileVersion
           if ($version -ne '3.6.0.3800') { throw "Wrong host version: $version" }

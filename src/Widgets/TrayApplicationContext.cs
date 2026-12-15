@@ -42,6 +42,7 @@ namespace MotionDesk.Widgets
         private ExplorerRestartWatcher? _taskbarWatcher;
         private readonly HotCornersService _hotCorners;
         private readonly System.Windows.Forms.Timer _experienceTimer = new() { Interval = 60_000 };
+        private long _lastEnduranceSample = -300_000;
         private long _lastExperienceSafetyCheck = Environment.TickCount64;
         private const int ExperienceSafetyIntervalMs = 15 * 60_000;
         internal static int ExperienceCadenceMs(bool automations, bool taskbar, bool reviewPending) =>
@@ -111,11 +112,11 @@ namespace MotionDesk.Widgets
                     var saved = AppSettings.Load();
                     saved.ContainersOnlyStartup = false;
                     saved.Save();
-                    PerformExit();
+                    QueueExit();
                 });
-                menu.Items.Add(LocalizationManager.T("Common.Exit"), null, (_, _) => PerformExit());
+                menu.Items.Add(LocalizationManager.T("Common.Exit"), null, (_, _) => QueueExit());
                 OpsisTrayMenu.Attach(menu);
-                startup.Start("exit subscription", () => ExitRequested += PerformExit, () => ExitRequested -= PerformExit);
+                startup.Start("exit subscription", () => ExitRequested += QueueExit, () => ExitRequested -= QueueExit);
                 _trayIcon = new NotifyIcon
                 {
                     Icon = MotionDesk.UI.AppWindowIcon.Value,
@@ -368,12 +369,12 @@ namespace MotionDesk.Widgets
             };
             contextMenu.Items.Add(startupItem);
             contextMenu.Items.Add(new ToolStripSeparator());
-            contextMenu.Items.Add(LocalizationManager.T("Common.Exit"), null, (s, e) => PerformExit());
+            contextMenu.Items.Add(LocalizationManager.T("Common.Exit"), null, (s, e) => QueueExit());
             // Επιτρέπει σε ΟΠΟΙΟΔΗΠΟΤΕ άλλο κομμάτι της εφαρμογής (π.χ. το κουμπί "Λήψη & εγκατάσταση"
             // στη σελίδα About) να ζητήσει τον ΙΔΙΟ, πλήρη καθαρισμό εξόδου αντί για ένα γυμνό
             // Application.Exit() που θα παρέκαμπτε το save session/plugin stop/hotkey dispose — ίδιο
             // μοτίβο με το host.RequestExit()/ExitRequested του ήδη δουλεμένου OpsisNewsCrawler.
-            startup.Start("exit subscription", () => ExitRequested += PerformExit, () => ExitRequested -= PerformExit);
+            startup.Start("exit subscription", () => ExitRequested += QueueExit, () => ExitRequested -= QueueExit);
 
             // Αρχικοποίηση NotifyIcon — στατικό εικονίδιο (η "ζωντανή" λάμψη μετακόμισε στο
             // λογότυπο του sidebar μέσα στο κύριο παράθυρο, όχι πλέον στο tray).
@@ -484,6 +485,11 @@ namespace MotionDesk.Widgets
                     {
                         var settings = AppSettings.Peek();
                         long now = Environment.TickCount64;
+                        if (now - _lastEnduranceSample >= 300_000)
+                        {
+                            _lastEnduranceSample = now;
+                            SampleEndurance();
+                        }
                         if (now - _lastExperienceSafetyCheck >= ExperienceSafetyIntervalMs)
                         {
                             _lastExperienceSafetyCheck = now;
@@ -513,6 +519,7 @@ namespace MotionDesk.Widgets
                 _exitUi.Post(_ => CheckReleaseNotifications(), null);
             }
             startup.Start("desktop toolbar", DesktopToolbar.RefreshSettings, DesktopToolbar.Stop);
+            if (!reviewRequired) startup.Start("shell engine", ShellEngine.Resume, ShellEngine.Suspend);
 
             if (!safeMode && RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.VirtualWorkspaceWallpaper))
                 startup.Start("virtual workspaces", VirtualWorkspaces.Start, VirtualWorkspaces.Stop);
@@ -852,6 +859,7 @@ namespace MotionDesk.Widgets
                 else failed = true;
             }
             Hold(ReplacementTaskbar.Stop, "taskbar");
+            Hold(ShellEngine.Suspend, "shell engine");
             Hold(DeskStripHostEngine.CloseForExitIfCreated, "desk strip");
             Hold(WindowRulesEngine.Instance.Stop, "window rules");
             Hold(AutoTileService.Stop, "auto tile");
@@ -910,6 +918,16 @@ namespace MotionDesk.Widgets
 
         // Reuse the existing tray cadence. A single cancellable network request
         // is admitted when due; failures have a monotonic 15-minute retry floor.
+        private static void SampleEndurance()
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                RotatingLogger.Write($"Endurance: pid={process.Id} privateBytes={process.PrivateMemorySize64} workingSet={process.WorkingSet64} handles={process.HandleCount} threads={process.Threads.Count} managedBytes={GC.GetTotalMemory(false)}");
+            }
+            catch (Exception ex) { RotatingLogger.Write("Endurance sample unavailable: " + ex.GetType().Name); }
+        }
+
         private async void CheckReleaseNotifications()
         {
             if (_containersOnly || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
@@ -1633,6 +1651,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
         internal bool ShutdownSucceeded { get; private set; }
         internal void ShutdownFromHost() => PerformExit();
+        private void QueueExit() => _exitUi.Post(_ => PerformExit(), null);
 
         private void PerformExit()
         {
@@ -1642,7 +1661,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 return;
             }
             if (System.Threading.Interlocked.Exchange(ref _exitStarted, 1) != 0) return;
-            ExitRequested -= PerformExit;
+            ExitRequested -= QueueExit;
             OpenPage = null;
             // Revoke future session work before releasing its owners.
             RuntimeSessionPolicy.BeginShutdown();
@@ -1724,6 +1743,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 new("Discord presence", ["activity monitor", "wallpaper host"], () => MotionDesk.Services.DiscordPresence.Instance.StopForHost()),
                 new("desktop toolbar", ["activity monitor"], DesktopToolbar.Stop),
                 new("replacement taskbar", ["desk strip", "activity monitor"], ReplacementTaskbar.Stop),
+                new("shell engine", [], ShellEngine.Suspend),
                 new("virtual workspaces", ["wallpaper host"], VirtualWorkspaces.Stop),
                 new("auto tile", ["activity monitor"], AutoTileService.Stop),
                 new("desk strip", ["activity monitor"], DeskStripHostEngine.CloseForExitIfCreated),
@@ -1742,7 +1762,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var menu = _trayIcon.ContextMenuStrip;
             var icon = _ownedTrayIcon;
             _ownedTrayIcon = null;
-            CompleteCleanupSteps(() => _trayIcon.Visible = false, () => menu?.Dispose(), _trayIcon.Dispose, () => icon?.Dispose());
+            CompleteCleanupSteps(() => _trayIcon.Visible = false,
+                () => { if (menu != null && !menu.IsDisposed) menu.Close(); _trayIcon.ContextMenuStrip = null; },
+                _trayIcon.Dispose, () => menu?.Dispose(), () => icon?.Dispose());
         }
 
         private void ApplyTrayIconStyle()

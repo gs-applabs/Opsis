@@ -50,3 +50,11 @@ $obj = Join-Path $out 'OpsisExplorer.obj'
 & $compiler.Source /nologo /utf-8 /std:c++17 /O2 /W4 /LD /MT "/Fo$obj" "/Fe$dll" $source /link "/IMPLIB:$out\OpsisExplorer.lib" shlwapi.lib shell32.lib ole32.lib user32.lib advapi32.lib uuid.lib
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $dll)) { throw 'Opsis Explorer extension compilation failed.' }
 Remove-Item -LiteralPath @($obj, (Join-Path $out "OpsisExplorer.lib"), (Join-Path $out "OpsisExplorer.exp")) -ErrorAction SilentlyContinue
+
+# Opsis shell engine (taskbar look), built with the same toolchain. C++/WinRT headers come from the Windows SDK.
+$shellSource = Join-Path $PSScriptRoot '..\..\native\OpsisShell\OpsisShell.cpp'
+$shellDll = Join-Path $out 'OpsisShell.dll'
+$shellObj = Join-Path $out 'OpsisShell.obj'
+& $compiler.Source /nologo /utf-8 /std:c++20 /O2 /W3 /EHsc /LD /MT "/Fo$shellObj" "/Fe$shellDll" $shellSource /link "/IMPLIB:$out\OpsisShell.lib" /EXPORT:DllGetClassObject,PRIVATE /EXPORT:OpsisShellHook /EXPORT:DllCanUnloadNow,PRIVATE windowsapp.lib advapi32.lib ole32.lib user32.lib
+if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $shellDll)) { throw 'Opsis shell engine compilation failed.' }
+Remove-Item -LiteralPath @($shellObj, (Join-Path $out "OpsisShell.lib"), (Join-Path $out "OpsisShell.exp")) -ErrorAction SilentlyContinue

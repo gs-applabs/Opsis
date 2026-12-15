@@ -16,6 +16,7 @@ namespace MotionDesk.Services
         public bool PauseOnRemoteSession { get; set; } = true;
         public bool PauseOnBatterySaver { get; set; } = true;
         // After a pause lasts 15 s the WebView2 process tree is suspended (0% CPU/GPU); resumed instantly when the pause ends.
+        // Unused since 3.0.1.3646 (see WallpaperWindow); kept so existing settings files keep their shape.
         public bool WallpaperHeavyPause { get; set; } = true;
         public bool PauseOnScreensaver { get; set; } = true;
         // Wallpaper audio (only when the user switched it on) is muted while another application plays sound.
@@ -75,6 +76,21 @@ namespace MotionDesk.Services
         public bool UiSoundsEnabled { get; set; }
         public bool SidebarCollapsed { get; set; }
         public bool ReplaceWindowsTaskbar { get; set; }
+        public int TaskbarEngineLook { get; set; }   // ShellEngine.Look; 0 = leave the Windows taskbar as it is
+        public int TaskbarEngineMaximizedLook { get; set; } = -1;   // look while a window is maximized; -1 = the same
+        public int StartEngineLook { get; set; }   // ShellEngine.Look of the Start menu; 0 = leave it as it is
+        public int TaskbarEngineShape { get; set; }       // 1 rounded, 2 floating
+        public int TaskbarEngineHide { get; set; }        // 1 clock, 2 sound/network/battery, 4 notification icons
+        public int TaskbarEngineIconSize { get; set; }    // app icon pixels; 0 = Windows
+        public int TaskbarEngineClock { get; set; }       // ShellEngine clock format; 0 = Windows
+        public int TaskbarEngineButton { get; set; }       // ShellEngine clock format; 0 = Windows
+        public int StartEngineCorner { get; set; }        // 1 square, 2 large
+        public int StartEngineHide { get; set; }          // 1 recommended, 2 all apps, 4 pinned
+        public bool TaskbarWheelVolume { get; set; }
+        public bool TaskbarMiddleClickClose { get; set; }
+        public int TaskbarEngineColor { get; set; } = 0x202830;     // RGB of the "own colour" look
+        public bool TaskbarEnginePlainPaint { get; set; }   // set after a crash with blur: the same colour without the blur
+        public bool TaskbarEngineLoading { get; set; }      // still set at the next start = the last load did not finish
         public bool DesktopToolbarEnabled { get; set; }
         public bool DesktopToolbarAllMonitors { get; set; }
         public bool AutoTileEnabled { get; set; }

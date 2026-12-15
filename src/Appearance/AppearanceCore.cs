@@ -221,7 +221,9 @@ public sealed class AppearanceEngine
         if (look.AccentRgb is int rgb) SetAccent(rgb);
         if (look.TaskbarCentered is bool c) _reg.Set(Advanced, "TaskbarAl", c ? 1 : 0, RegistryValueKind.DWord);
         if (look.ShowTaskView is bool tv) SetFlag(Advanced, "ShowTaskViewButton", tv);
-        if (look.ShowWidgets is bool w) SetFlag(Advanced, "TaskbarDa", w);
+        if (look.ShowWidgets is bool w)
+            try { SetFlag(Advanced, "TaskbarDa", w); }
+            catch (UnauthorizedAccessException) { MotionDesk.Services.RotatingLogger.Write("Appearance: Windows refused to change the Widgets button (protected setting)."); }
         if (look.ShowSearch is bool s) _reg.Set(Search, "SearchboxTaskbarMode", s ? 2 : 0, RegistryValueKind.DWord);
         if (look.ShowFileExtensions is bool fe) SetFlag(Advanced, "HideFileExt", !fe);
         if (look.ShowHiddenFiles is bool hf) _reg.Set(Advanced, "Hidden", hf ? 1 : 2, RegistryValueKind.DWord);

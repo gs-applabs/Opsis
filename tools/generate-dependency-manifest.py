@@ -31,8 +31,7 @@ pairs = [("DesktopRuntimeArchitecture", d["architecture"]), ("WebView2Id", w["id
 cs = "// Generated from suite/dependencies.json. Do not edit by hand.\nnamespace MotionDesk.Services;\ninternal static class DependencyManifest\n{\n"
 cs += f'    internal const int DesktopRuntimeMajor = {d["major"]};\n'
 cs += "".join(f'    internal const string {key} = "{value}";\n' for key,value in pairs) + "}\n"
-block = "\n".join(["  // BEGIN GENERATED DEPENDENCIES", f"  DotNetUrl = '{d['download']}';",
-                   f"  DesktopRuntimeMajor = '{d['major']}';", f"  WebView2Url = '{w['download']}';",
+block = "\n".join(["  // BEGIN GENERATED DEPENDENCIES", f"  WebView2Url = '{w['download']}';",
                    f"  WebView2Guid = '{w['registryGuid']}';", "  // END GENERATED DEPENDENCIES"])
 parser = argparse.ArgumentParser()
 parser.add_argument("--check", action="store_true")
