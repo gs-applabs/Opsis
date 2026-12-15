@@ -462,19 +462,21 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         var controller = getController();
         if (controller == null) return;
         using var dialog = new Form { Text=L("Συλλογή Audio Visualizer","Audio Visualizer gallery"),
-            StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(740,550), MinimumSize=new Size(490,400),
+            StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(760,590), MinimumSize=new Size(490,450),
             BackColor=BackColor, ForeColor=ForeColor };
         var grid=new FlowLayoutPanel { Dock=DockStyle.Fill, AutoScroll=true, WrapContents=true, Padding=new Padding(8) };
-        var bottom=new Panel { Dock=DockStyle.Bottom,Height=142,BackColor=paletteSurface };
-        var summary=new Label { Dock=DockStyle.Top,Height=58,Padding=new Padding(8),
+        var bottom=new Panel { Dock=DockStyle.Bottom,Height=188,BackColor=paletteSurface };
+        var summary=new Label { Dock=DockStyle.Top,Height=62,Padding=new Padding(8),
             AccessibleName=L("Επιλεγμένο εφέ","Selected effect") };
         var colors=new FlowLayoutPanel { Dock=DockStyle.Top,Height=34,Padding=new Padding(8,0,0,0) };
-        var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=45,WrapContents=true };
+        var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=88,WrapContents=true,Padding=new Padding(5,2,5,2) };
         Button GalleryButton(string text)
         {
             var button = MotionDesk.UI.MainWindow.StudioButton(text, () => { }, 160, false);
             button.AccessibleName = text;
             button.Margin = new Padding(3);
+            button.MinimumSize = new Size(0, 36);
+            button.TabStop = true;
             return button;
         }
         var trial=GalleryButton(L("Δοκιμή 15 δευτ. στο wallpaper","Preview 15 sec on wallpaper"));
@@ -497,12 +499,17 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             foreach(var color in model.Palette)
                 colors.Controls.Add(new Panel { Size=new Size(48,22),BackColor=ColorTranslator.FromHtml(color),
                     AccessibleName=color,Margin=new Padding(3) });
-            foreach(Button tile in grid.Controls.OfType<Button>())tile.FlatAppearance.BorderSize=Equals(tile.Tag,chosen)?3:1;
+            foreach(Button tile in grid.Controls.OfType<Button>())
+            {
+                bool selected = Equals(tile.Tag, chosen);
+                tile.FlatAppearance.BorderSize = selected ? 3 : 1;
+                tile.FlatAppearance.BorderColor = selected ? ForeColor : MotionDesk.UI.UiTheme.Surface;
+            }
             trial.Enabled=controller.SessionPermitted;stop.Enabled=false;
         }
         foreach(var entry in VisualPresets.All)
         {
-            var tile=new Button { Width=154,Height=58,Margin=new Padding(5),FlatStyle=FlatStyle.Flat,
+            var tile=new Button { Width=166,Height=64,Margin=new Padding(5),FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,
                 Text=entry.Title,Tag=entry.Preset,AccessibleName=entry.Title,BackColor=paletteSurface,ForeColor=ForeColor };
             tile.Click+=(_,_)=>Select(entry.Preset);grid.Controls.Add(tile);
         }
