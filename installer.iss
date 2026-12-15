@@ -91,20 +91,6 @@ Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"; InfoBeforeFile: "
 Name: "hindi"; MessagesFile: "installer\Hindi.isl"; InfoBeforeFile: "installer\Info-en.txt"
 
 [CustomMessages]
-greek.PlayOpsisIntro=Αναπαραγωγή εισαγωγικού βίντεο OPSIS
-english.PlayOpsisIntro=Play the OPSIS introduction
-german.PlayOpsisIntro=OPSIS-Einführung abspielen
-french.PlayOpsisIntro=Lire la vidéo de présentation OPSIS
-spanish.PlayOpsisIntro=Reproducir la introducción de OPSIS
-korean.PlayOpsisIntro=OPSIS 소개 영상 재생
-chinese.PlayOpsisIntro=播放 OPSIS 介绍视频
-italian.PlayOpsisIntro=Riproduci il video introduttivo OPSIS
-russian.PlayOpsisIntro=Воспроизвести вступительное видео OPSIS
-japanese.PlayOpsisIntro=OPSIS 紹介動画を再生
-portuguese.PlayOpsisIntro=Reproduzir o vídeo de introdução do OPSIS
-turkish.PlayOpsisIntro=OPSIS tanıtım videosunu oynat
-arabic.PlayOpsisIntro=تشغيل الفيديو التعريفي لـ OPSIS
-hindi.PlayOpsisIntro=OPSIS परिचय वीडियो चलाएँ
 greek.UpdateDetected=Εντοπίστηκε ήδη εγκατεστημένη έκδοση %1 του {#MyAppName}.%n%nΘα ενημερωθεί στην έκδοση {#MyAppVersion}.
 english.UpdateDetected=An existing installation of {#MyAppName} version %1 was detected.%n%nIt will be updated to version {#MyAppVersion}.
 german.UpdateDetected=Eine vorhandene Installation von {#MyAppName} in Version %1 wurde erkannt.%n%nSie wird auf Version {#MyAppVersion} aktualisiert.
