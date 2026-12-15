@@ -4261,6 +4261,26 @@ try
     try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nM=Time\n[Measure]\nMeasure=#M#\n[Meter]\nMeter=String\nMeasureName=Measure", "Active"); }
     catch (InvalidDataException) { rejected = true; }
     Check(rejected, "R114 rejects variables in active fields");
+    var literalClock = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nClockFormat=%I:%M %p\n[M]\nMeasure=Time\nFormat=#ClockFormat#\n[T]\nMeter=String\nMeasureName=M", "Literal Time format");
+    Check(literalClock.Binding == "Clock" && literalClock.DisplayFormat == "hh:mm tt",
+        "Rainmeter literal Time parameter maps to existing native format");
+    var literalCpu = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nIndex=0\n[M]\nMeasure=CPU\nProcessor=#Index#\n[T]\nMeter=String\nMeasureName=M", "Literal CPU index");
+    var literalRam = OpsisRainmeterSkinImporter.PreviewIni(
+        "[Variables]\nUseTotal=0\n[M]\nMeasure=PhysicalMemory\nTotal=#UseTotal#\n[T]\nMeter=String\nMeasureName=M", "Literal RAM mode");
+    Check(literalCpu.Binding == "CPU" && literalRam.Binding == "RAM",
+        "Rainmeter literal CPU/RAM parameters preserve supported semantics");
+    foreach (var fixture in new[] {
+        ("Time", "Format", "%Z"), ("CPU", "Processor", "1"), ("PhysicalMemory", "Total", "1"),
+        ("CPU", "DynamicVariables", "1") })
+    {
+        bool refused = false;
+        try { OpsisRainmeterSkinImporter.PreviewIni("[Variables]\nValue=" + fixture.Item3 +
+            "\n[M]\nMeasure=" + fixture.Item1 + "\n" + fixture.Item2 + "=#Value#\n[T]\nMeter=String\nMeasureName=M", "Unsupported literal"); }
+        catch (InvalidDataException) { refused = true; }
+        Check(refused, "Rainmeter unsupported scalar parameter remains refused: " + fixture.Item2);
+    }
     var arithmeticRain = OpsisRainmeterSkinImporter.PreviewIni(
         "[Variables]\nBase=150\n[Meter]\nMeter=String\nText=Dimensions\nFontSize=(12+4*3)\nW=(#Base#*2+30)\nH=((200+40)/2)", "Literal Arithmetic");
     Check(arithmeticRain.Width == 330 && arithmeticRain.Height == 120 && arithmeticRain.FontSize == 24,
