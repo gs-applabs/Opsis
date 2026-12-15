@@ -73,11 +73,21 @@ internal static class ShellAuthorityManager
     internal static bool NativeSurfacePermitted(bool replacementRequested, bool journalClear, bool mutationAllowed) =>
         !replacementRequested && journalClear && mutationAllowed;
 
-    internal static void RequireNativeSurfaceAdmission()
+    internal static void RequireNativeSurfaceAdmission(string area)
     {
-        if (!NativeSurfacePermitted(AppSettings.Peek().ReplaceWindowsTaskbar,
-            JournalAllowsOverlay(), WindowsUpdateGuard.CanStartNativeMutation()))
-            throw new InvalidOperationException("Native shell change blocked: restore the Windows taskbar and resolve any pending compatibility review.");
+        if (area is not ("Start" or "Taskbar"))
+            throw new ArgumentOutOfRangeException(nameof(area));
+        void RequireOwner()
+        {
+            if (_transition || !NativeSurfacePermitted(AppSettings.Peek().ReplaceWindowsTaskbar,
+                JournalAllowsOverlay(), WindowsUpdateGuard.CanStartNativeMutation()))
+                throw new InvalidOperationException("Native shell change blocked: restore the Windows taskbar and resolve any pending compatibility review.");
+        }
+        RequireOwner();
+        // Reuse the area-specific direct-write guard, not a cached visual-only
+        // advisory. Includes unknown and same-area enabled Windhawk mods.
+        OpsisModCompatibility.RequireDirectNativeWrite(area);
+        RequireOwner();
     }
 
     internal static bool CompanionSurfacePermitted(bool nativeTaskbar, bool nativeGestures, bool nativeStart) =>
