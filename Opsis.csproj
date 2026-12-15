@@ -17,9 +17,9 @@
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
     <DebugType>none</DebugType>
   </PropertyGroup>
-  <!-- OPSIS 3+ requires UI 0.6.1 or a newer individually certified compatible version. -->
+  <!-- OPSIS 3+ requires UI 0.7.0 or a newer individually certified compatible version. -->
   <PropertyGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(OpsisAppVersion)', '3.0.0.0'))">
-    <OpsisMinimumUiFileVersion>0.6.1.0</OpsisMinimumUiFileVersion>
+    <OpsisMinimumUiFileVersion>0.7.0.0</OpsisMinimumUiFileVersion>
     <OpsisCertifiedUiSha256>84FA9CB89627AF87C28F467403C48F24EC43DB8C8D0ACA319652470B4F914737</OpsisCertifiedUiSha256>
   </PropertyGroup>
   <Target Name="ValidateCertifiedSharedUi" BeforeTargets="PrepareForBuild"
