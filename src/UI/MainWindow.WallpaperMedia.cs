@@ -21,7 +21,7 @@ namespace MotionDesk.UI
             var b = new HoverButton
             {
                 Text = text, AutoSize = true, Padding = new Padding(16, 6, 16, 6), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = UiTheme.AccentBlue,
-                BaseColor = UiTheme.AccentBlue, HoverBackColor = ControlPaint.Light(UiTheme.AccentBlue, 0.15f), TabStop = false, Cursor = Cursors.Hand, Margin = new Padding(0, 2, 8, 0)
+                BaseColor = UiTheme.AccentBlue, HoverBackColor = ControlPaint.Light(UiTheme.AccentBlue, 0.15f), TabStop = true, AccessibleName = text, MinimumSize = new Size(0, 36), Cursor = Cursors.Hand, Margin = new Padding(0, 2, 8, 0)
             };
             b.FlatAppearance.BorderSize = 0;
             return b;
@@ -33,10 +33,10 @@ namespace MotionDesk.UI
             AddSection(panel, LocalizationManager.T(page ? "Wallpaper.SectionPage" : "Wallpaper.SectionImage"));
             AddText(panel, LocalizationManager.T(page ? "Wallpaper.PageIntro" : "Wallpaper.ImageIntro"));
 
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 10) };
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(760, 0), Margin = new Padding(0, 0, 0, 10) };
             var box = new TextBox
             {
-                Width = 380, Text = page ? settings.PageSource : settings.ImagePath,
+                Width = 380, AccessibleName = page ? L("Wallpaper page source", "Πηγή σελίδας wallpaper") : L("Wallpaper image path", "Διαδρομή εικόνας wallpaper"), Text = page ? settings.PageSource : settings.ImagePath,
                 BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 10, 0)
             };
             var browse = MediaButton(LocalizationManager.T("Wallpaper.Browse"));
@@ -77,8 +77,8 @@ namespace MotionDesk.UI
                 {
                     AddText(panel, L("Panoramic photo: select two adjacent monitors; others remain independent.",
                         "Πανοραμική φωτογραφία: επίλεξε δύο γειτονικές οθόνες. Οι υπόλοιπες παραμένουν ανεξάρτητες."));
-                    var first = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
-                    var second = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+                    var first = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = L("First monitor", "Πρώτη οθόνη") };
+                    var second = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = L("Second monitor", "Δεύτερη οθόνη") };
                     var monitorIds = new[] { "(None)" }.Concat(Screen.AllScreens.Select(x => x.DeviceName)).ToArray();
                     first.Items.AddRange(monitorIds); second.Items.AddRange(monitorIds);
                     first.SelectedItem = monitorIds.Contains(settings.PanoramaFirstMonitor) ? settings.PanoramaFirstMonitor : "(None)";
