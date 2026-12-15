@@ -28,6 +28,7 @@ internal static class TaskbarMouse
 
     internal static void Apply(bool wheelVolume, bool middleClickClose)
     {
+        if (wheelVolume || middleClickClose) ShellAuthorityManager.RequireNativeSurfaceAdmission();
         var settings = AppSettings.Load();
         settings.TaskbarWheelVolume = wheelVolume; settings.TaskbarMiddleClickClose = middleClickClose;
         settings.Save();
@@ -38,7 +39,7 @@ internal static class TaskbarMouse
     internal static void Resume()
     {
         if ((!WheelVolume && !MiddleClickClose) || SafeModeService.IsSafeMode) return;
-        try { Stop(); Start(WheelVolume, MiddleClickClose); }
+        try { ShellAuthorityManager.RequireNativeSurfaceAdmission(); Stop(); Start(WheelVolume, MiddleClickClose); }
         catch (Exception ex) { RotatingLogger.Write("Taskbar mouse: not resumed: " + ex.Message); }
     }
 
