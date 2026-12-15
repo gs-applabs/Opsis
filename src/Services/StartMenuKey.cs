@@ -37,7 +37,7 @@ internal static class StartMenuKey
 
     internal static void Apply(string style)
     {
-        if (style != "Off") ShellAuthorityManager.RequireNativeSurfaceAdmission();
+        if (style != "Off") ShellAuthorityManager.RequireNativeSurfaceAdmission("Start");
         StartStudioPreferences.SetMenuStyle(style);
         ClassicStartMenu.CloseOpen();
         if (style == "Off") Stop(); else Start();
@@ -46,7 +46,7 @@ internal static class StartMenuKey
     internal static void Resume()
     {
         if (Style == "Opsis" || SafeModeService.IsSafeMode) return;
-        try { ShellAuthorityManager.RequireNativeSurfaceAdmission(); Start(); }
+        try { ShellAuthorityManager.RequireNativeSurfaceAdmission("Start"); Start(); }
         catch (Exception ex) { RotatingLogger.Write("Start menu key: not resumed: " + ex.Message); }
     }
 
