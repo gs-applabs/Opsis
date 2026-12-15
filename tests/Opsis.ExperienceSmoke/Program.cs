@@ -2724,6 +2724,16 @@ try
     Check(generationFailed3750 && generation3750.Pid == 101 &&
         ShellAuthorityManager.ObserveGeneration(ref generation3750, default, () => releases3750++),
         "3750 failed shell generation release stays retryable");
+    Check(ShellAuthorityManager.NativeSurfacePermitted(false, true, true) &&
+        !ShellAuthorityManager.NativeSurfacePermitted(true, true, true) &&
+        !ShellAuthorityManager.NativeSurfacePermitted(false, false, true) &&
+        !ShellAuthorityManager.NativeSurfacePermitted(false, true, false),
+        "3800 native surface admission refuses companion owner, pending journal or compatibility hold");
+    Check(ShellAuthorityManager.CompanionSurfacePermitted(false, false, false) &&
+        !ShellAuthorityManager.CompanionSurfacePermitted(true, false, false) &&
+        !ShellAuthorityManager.CompanionSurfacePermitted(false, true, false) &&
+        !ShellAuthorityManager.CompanionSurfacePermitted(false, false, true),
+        "3800 companion surface admission refuses configured native taskbar, gestures or Start style");
     Check(MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(false, true, false, false) &&
         !MotionDesk.Widgets.ReplacementTaskbar.AllowsReplacement(true, false, false, false) &&
