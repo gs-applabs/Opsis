@@ -86,7 +86,17 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                         var box = (ComboBox)s!; var tk = new OpsisUiTokens();
                         bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
                         using (var bg = new SolidBrush(sel ? tk.SurfaceHover : tk.Surface)) e.Graphics.FillRectangle(bg, e.Bounds);
-                        if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, new Rectangle(e.Bounds.X + 2, e.Bounds.Y, e.Bounds.Width - 2, e.Bounds.Height), tk.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                        if (e.Index >= 0 && e.Index < box.Items.Count)
+                        {
+                            int inset = Math.Max(2, 8 * box.DeviceDpi / 96);
+                            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+                            flags |= box.RightToLeft == RightToLeft.Yes ? TextFormatFlags.RightToLeft | TextFormatFlags.Right : TextFormatFlags.Left;
+                            TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font,
+                                new Rectangle(e.Bounds.X + inset, e.Bounds.Y, Math.Max(0, e.Bounds.Width - inset * 2), e.Bounds.Height),
+                                box.Enabled ? tk.Text : SystemColors.GrayText, flags);
+                        }
+                        if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
+                            e.DrawFocusRectangle();
                     };
                 }
                 break;
