@@ -466,7 +466,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
             BackColor=BackColor, ForeColor=ForeColor };
         var grid=new FlowLayoutPanel { Dock=DockStyle.Fill, AutoScroll=true, WrapContents=true, Padding=new Padding(8) };
         var bottom=new Panel { Dock=DockStyle.Bottom,Height=188,BackColor=paletteSurface };
-        var summary=new Label { Dock=DockStyle.Top,Height=62,Padding=new Padding(8),
+        var summary=new Label { Dock=DockStyle.Top,Height=62,Padding=new Padding(8),AutoEllipsis=true,
             AccessibleName=L("Επιλεγμένο εφέ","Selected effect") };
         var colors=new FlowLayoutPanel { Dock=DockStyle.Top,Height=34,Padding=new Padding(8,0,0,0) };
         var actions=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=88,WrapContents=true,Padding=new Padding(5,2,5,2) };
@@ -504,12 +504,15 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
                 bool selected = Equals(tile.Tag, chosen);
                 tile.FlatAppearance.BorderSize = selected ? 3 : 1;
                 tile.FlatAppearance.BorderColor = selected ? ForeColor : MotionDesk.UI.UiTheme.Surface;
+                var entry = VisualPresets.All.Single(x => Equals(x.Preset, tile.Tag));
+                tile.Text = selected ? "✓ " + entry.Title + Environment.NewLine + entry.Mode : entry.Title + Environment.NewLine + entry.Mode;
+                tile.AccessibleName = entry.Title + " · " + entry.Mode + (selected ? " · " + L("Επιλεγμένο","Selected") : "");
             }
             trial.Enabled=controller.SessionPermitted;stop.Enabled=false;
         }
         foreach(var entry in VisualPresets.All)
         {
-            var tile=new Button { Width=166,Height=64,Margin=new Padding(5),FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,
+            var tile=new Button { Width=166,Height=72,Margin=new Padding(5),FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,
                 Text=entry.Title,Tag=entry.Preset,AccessibleName=entry.Title,BackColor=paletteSurface,ForeColor=ForeColor };
             tile.Click+=(_,_)=>Select(entry.Preset);grid.Controls.Add(tile);
         }
@@ -519,7 +522,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         };
         stop.Click+=(_,_)=>{controller.StopPresetPreview();started=false;stop.Enabled=false;};
         bottom.Controls.Add(colors);bottom.Controls.Add(summary);bottom.Controls.Add(actions);
-        dialog.Controls.Add(grid);dialog.Controls.Add(bottom);dialog.CancelButton=cancel;
+        dialog.Controls.Add(grid);dialog.Controls.Add(bottom);dialog.CancelButton=cancel;dialog.AcceptButton=apply;
         Select(chosen);
         DialogResult result;
         try { result=dialog.ShowDialog(FindForm()); }
