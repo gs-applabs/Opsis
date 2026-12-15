@@ -94,10 +94,7 @@ public static class ShellEngine
         if (active)
         {
             if (!IsAvailable) throw new PlatformNotSupportedException("The Opsis shell engine needs Windows 11 x64 and OpsisShell.dll.");
-            ShellAuthorityManager.RequireNativeSurfaceAdmission();
-            var rivals = OpsisModCompatibility.ScanCached().Where(OpsisModCompatibility.BlocksNativeTaskbarMaterial).Select(x => x.Product).ToArray();
-            if (rivals.Length > 0)
-                throw new InvalidOperationException("Another program already restyles the taskbar: " + string.Join(", ", rivals) + ". Close it (or disable its taskbar mod) and try again.");
+            ShellAuthorityManager.RequireNativeSurfaceAdmission("Taskbar");
         }
         lock (Gate)
         {
