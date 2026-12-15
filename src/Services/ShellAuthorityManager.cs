@@ -68,10 +68,28 @@ internal static class ShellAuthorityManager
         return _journalClear;
     }
 
+    // Native styling and the companion taskbar are alternate owners. Do not
+    // change saved preferences automatically: return to Windows first, then opt in.
+    internal static bool NativeSurfacePermitted(bool replacementRequested, bool journalClear, bool mutationAllowed) =>
+        !replacementRequested && journalClear && mutationAllowed;
+
+    internal static void RequireNativeSurfaceAdmission()
+    {
+        if (!NativeSurfacePermitted(AppSettings.Peek().ReplaceWindowsTaskbar,
+            JournalAllowsOverlay(), WindowsUpdateGuard.CanStartNativeMutation()))
+            throw new InvalidOperationException("Native shell change blocked: restore the Windows taskbar and resolve any pending compatibility review.");
+    }
+
+    internal static bool CompanionSurfacePermitted(bool nativeTaskbar, bool nativeGestures, bool nativeStart) =>
+        !nativeTaskbar && !nativeGestures && !nativeStart;
+
     internal static bool CompatibilityAllowsOverlay()
     {
         try
         {
+            if (!CompanionSurfacePermitted(ShellEngine.TaskbarConfigured,
+                TaskbarMouse.WheelVolume || TaskbarMouse.MiddleClickClose, ShellStartEngine.StartConfigured))
+                return false;
             return OpsisIntegrationAudit.TaskbarOverlayAllowed(true, OpsisModCompatibility.ScanCached(), false);
         }
         catch (Exception ex) { RotatingLogger.Write("Shell authority compatibility: " + ex.Message); return false; }
@@ -104,7 +122,9 @@ internal static class ShellAuthorityManager
         if (RuntimeSessionPolicy.IsTerminating)
             throw new InvalidOperationException("Shell authority is shutting down.");
         if (_transition) throw new InvalidOperationException("Shell transition already active.");
-        if (requested && (!WindowsUpdateGuard.CanStartNativeMutation() || !CompatibilityAllowsOverlay()))
+        // Read persisted classic Start only on an explicit transition, not every timer tick.
+        if (requested && (!WindowsUpdateGuard.CanStartNativeMutation() || !CompatibilityAllowsOverlay() ||
+            StartStudioPreferences.Read().MenuStyle != "Off"))
             throw new InvalidOperationException("Shell compatibility review required or another taskbar owner is present.");
         try { _ = ReadJournal(); } // refuse malformed journal; don't overwrite recovery evidence
         catch
