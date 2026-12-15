@@ -31,7 +31,7 @@ public static class ShellEngine
 
     /// <summary>Windows 11, x64 Explorer and the native module present.</summary>
     public static bool IsAvailable =>
-        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) &&
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, WindowsPlatformCapabilities.MinimumProductBuild) &&
         RuntimeInformation.OSArchitecture == Architecture.X64 && File.Exists(DllPath);
 
     public static Look Current => Enum.IsDefined((Look)AppSettings.Peek().TaskbarEngineLook) ? (Look)AppSettings.Peek().TaskbarEngineLook : Look.Windows;
