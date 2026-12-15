@@ -504,9 +504,9 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
                 bool selected = Equals(tile.Tag, chosen);
                 tile.FlatAppearance.BorderSize = selected ? 3 : 1;
                 tile.FlatAppearance.BorderColor = selected ? ForeColor : MotionDesk.UI.UiTheme.Surface;
-                var entry = VisualPresets.All.Single(x => Equals(x.Preset, tile.Tag));
-                tile.Text = selected ? "✓ " + entry.Title + Environment.NewLine + entry.Mode : entry.Title + Environment.NewLine + entry.Mode;
-                tile.AccessibleName = entry.Title + " · " + entry.Mode + (selected ? " · " + L("Επιλεγμένο","Selected") : "");
+                var tileEntry = VisualPresets.All.Single(x => Equals(x.Preset, tile.Tag));
+                tile.Text = selected ? "✓ " + tileEntry.Title + Environment.NewLine + tileEntry.Mode : tileEntry.Title + Environment.NewLine + tileEntry.Mode;
+                tile.AccessibleName = tileEntry.Title + " · " + tileEntry.Mode + (selected ? " · " + L("Επιλεγμένο","Selected") : "");
             }
             trial.Enabled=controller.SessionPermitted;stop.Enabled=false;
         }
