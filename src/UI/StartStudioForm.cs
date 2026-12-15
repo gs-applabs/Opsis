@@ -271,7 +271,7 @@ public sealed class StartStudioForm : Form
             MinimumSize = new System.Drawing.Size(460, 420), BackColor = UiTheme.PageBackground, ForeColor = UiTheme.TextPrimary };
         var grid = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12), WrapContents = true };
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 135, BackColor = UiTheme.Surface };
-        var label = new Label { Dock = DockStyle.Top, Height = 27, TextAlign = System.Drawing.ContentAlignment.MiddleCenter };
+        var label = new Label { Dock = DockStyle.Top, Height = 27, AutoEllipsis = true, TextAlign = System.Drawing.ContentAlignment.MiddleCenter };
         var canvas = new Panel { Dock = DockStyle.Fill, AccessibleName = "Start button preview / Προεπισκόπηση κουμπιού Έναρξης" };
         var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.RightToLeft };
         var confirm = new Button { AutoSize = true, Text = "Apply / Εφαρμογή", DialogResult = DialogResult.OK };
@@ -282,14 +282,24 @@ public sealed class StartStudioForm : Form
         {
             selected = style;
             label.Text = style + " — Opsis taskbar only / Μόνο γραμμή Opsis";
-            foreach (Button b in grid.Controls.OfType<Button>()) b.FlatAppearance.BorderSize = Equals(b.Tag, style) ? 3 : 1;
+            foreach (Button b in grid.Controls.OfType<Button>())
+            {
+                bool active = Equals(b.Tag, style);
+                b.FlatAppearance.BorderSize = active ? 3 : 1;
+                b.FlatAppearance.BorderColor = active
+                    ? (SystemInformation.HighContrast ? SystemColors.Highlight : UiTheme.TextPrimary)
+                    : UiTheme.Surface;
+                b.AccessibleName = (string)b.Tag! + (active ? " · Selected / Επιλεγμένο" : "");
+                b.Invalidate();
+            }
             canvas.Invalidate();
         }
+        canvas.SizeChanged += (_, _) => canvas.Invalidate();
         canvas.Paint += (_, e) =>
         {
             int half = canvas.ClientSize.Width / 2;
             if (half < 60 || canvas.ClientSize.Height < 20) return;
-            int side = Math.Min(56, canvas.ClientSize.Height - 8);
+            int side = Math.Max(1, Math.Min(Math.Min(half - 12, canvas.ClientSize.Height - 8), (int)Math.Round(56 * canvas.DeviceDpi / 96.0)));
             using var dark = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(25, 30, 43));
             using var light = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(238, 241, 247));
             e.Graphics.FillRectangle(dark, 0, 0, half, canvas.ClientSize.Height);
@@ -304,16 +314,18 @@ public sealed class StartStudioForm : Form
                 BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
             tile.Paint += (_, e) =>
             {
-                OpsisStartButtonArt.Draw(e.Graphics, new System.Drawing.Rectangle(33, 5, 60, 60), style, _startIcon);
-                TextRenderer.DrawText(e.Graphics, style, tile.Font,
-                    new System.Drawing.Rectangle(2, 69, tile.ClientSize.Width - 4, 30), tile.ForeColor,
+                int captionHeight = Math.Max(30, (int)Math.Round(30 * tile.DeviceDpi / 96.0));
+                int side = Math.Max(1, Math.Min(tile.ClientSize.Width - 12, tile.ClientSize.Height - captionHeight - 8));
+                OpsisStartButtonArt.Draw(e.Graphics, new System.Drawing.Rectangle((tile.ClientSize.Width-side)/2, 4, side, side), style, _startIcon);
+                TextRenderer.DrawText(e.Graphics, Equals(tile.Tag, selected) ? "✓ " + style : style, tile.Font,
+                    new System.Drawing.Rectangle(2, tile.ClientSize.Height-captionHeight, Math.Max(1,tile.ClientSize.Width-4), captionHeight), tile.ForeColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
             tile.Click += (_, _) => SelectDesign(style);
             grid.Controls.Add(tile);
         }
         bottom.Controls.Add(canvas); bottom.Controls.Add(label); bottom.Controls.Add(actions);
-        dialog.Controls.Add(grid); dialog.Controls.Add(bottom); dialog.CancelButton = cancel;
+        dialog.Controls.Add(grid); dialog.Controls.Add(bottom); dialog.CancelButton = cancel; dialog.AcceptButton = confirm;
         SelectDesign(selected);
         if (dialog.ShowDialog(this) == DialogResult.OK) _startStyle.SelectedItem = selected;
     }
