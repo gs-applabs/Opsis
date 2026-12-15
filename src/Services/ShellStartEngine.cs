@@ -30,7 +30,7 @@ public static class ShellStartEngine
     public static void SetCorner(int value)
     {
         if (value is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(value));
-        if (value != 0) ShellAuthorityManager.RequireNativeSurfaceAdmission();
+        if (value != 0) ShellAuthorityManager.RequireNativeSurfaceAdmission("Start");
         var settings = AppSettings.Load(); settings.StartEngineCorner = value; settings.Save();
         Apply(Current);
     }
@@ -38,7 +38,7 @@ public static class ShellStartEngine
     public static void SetHidden(int value)
     {
         if (value is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(value));
-        if (value != 0) ShellAuthorityManager.RequireNativeSurfaceAdmission();
+        if (value != 0) ShellAuthorityManager.RequireNativeSurfaceAdmission("Start");
         var settings = AppSettings.Load(); settings.StartEngineHide = value; settings.Save();
         Apply(Current);
     }
@@ -49,7 +49,7 @@ public static class ShellStartEngine
         if (look != ShellEngine.Look.Windows || Corner != 0 || Hidden != 0)
         {
             if (!ShellEngine.IsAvailable) throw new PlatformNotSupportedException("The Opsis shell engine needs Windows 11 x64 and OpsisShell.dll.");
-            ShellAuthorityManager.RequireNativeSurfaceAdmission();
+            ShellAuthorityManager.RequireNativeSurfaceAdmission("Start");
         }
         var settings = AppSettings.Load(); settings.StartEngineLook = (int)look; settings.Save();
         lock (Gate)
