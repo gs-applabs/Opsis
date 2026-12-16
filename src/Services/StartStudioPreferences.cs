@@ -18,10 +18,14 @@ public static class StartStudioPreferences
         public bool GroupByFolder { get; set; } = true;
         public string MenuStyle { get; set; } = "Off"; // Native invocation only
         public string CompanionMenuStyle { get; set; } = "Opsis"; // Independent OPSIS-owned presentation
+        public string WindowChromeStyle { get; set; } = "Follow"; // Follow companion or choose an independent frame
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
     public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10" });
+    public static IReadOnlyList<string> WindowChromeStyles { get; } = Array.AsReadOnly(new[] { "Follow", "Opsis", "Opsis Aero", "XP", "Vista", "7", "8", "10", "11" });
+    public static bool ValidWindowChromeStyle(string? style) => style != null && WindowChromeStyles.Contains(style);
+    internal static string ResolveWindowChrome(Data data) => data.WindowChromeStyle == "Follow" ? data.CompanionMenuStyle : data.WindowChromeStyle;
     public static bool ValidCompanionMenuStyle(string? style) => style != null && CompanionMenuStyles.Contains(style);
     internal static string EffectiveCompanionMenu(string style, bool highContrast) =>
         !highContrast && ValidCompanionMenuStyle(style) ? style : "Opsis";
@@ -162,7 +166,7 @@ public static class StartStudioPreferences
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
-                !ValidCompanionMenuStyle(data.CompanionMenuStyle) || !ValidPowerActions(data.PowerActions) || !MotionDesk.UI.OpsisStartButtonArt.IsValid(data.StartButtonStyle))
+                !ValidCompanionMenuStyle(data.CompanionMenuStyle) || !ValidWindowChromeStyle(data.WindowChromeStyle) || !ValidPowerActions(data.PowerActions) || !MotionDesk.UI.OpsisStartButtonArt.IsValid(data.StartButtonStyle))
                 throw new InvalidDataException("Invalid pinned shortcut metadata.");
             data.PinnedShortcuts = data.PinnedShortcuts.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             return data;
@@ -286,6 +290,19 @@ public static class StartStudioPreferences
             var data = Read();
             if (data.CompanionMenuStyle == style) return;
             data.CompanionMenuStyle = style;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    public static void SetWindowChromeStyle(string style)
+    {
+        if (!ValidWindowChromeStyle(style)) throw new ArgumentOutOfRangeException(nameof(style));
+        lock (Gate)
+        {
+            var data = Read();
+            if (data.WindowChromeStyle == style) return;
+            data.WindowChromeStyle = style;
             Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
             AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
