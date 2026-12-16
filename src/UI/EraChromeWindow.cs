@@ -1,0 +1,303 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace MotionDesk.UI;
+
+/// <summary>Reusable, opt-in client caption for OPSIS-owned resizable windows.
+/// Never subclasses Explorer or another process. Native system commands,
+/// resizing and taskbar identity remain with Windows. High contrast uses the
+/// ordinary system frame; the historical drawings are not Microsoft resources.</summary>
+internal class EraChromeWindow : Form
+{
+    private enum CaptionAction { Minimize, Maximize, Close }
+    private sealed record Palette(Color Top, Color Bottom, Color Edge, Color Ink, bool Gloss, bool Round, int Height, int ButtonWidth);
+    private string _chromeEra = "Opsis";
+    private CaptionSurface? _caption;
+    private FlowLayoutPanel? _buttons;
+    private CaptionButton? _minimize, _maximize, _close;
+    private bool _customFrame;
+    private bool _changingFrame;
+
+    private static Palette ColorsFor(string era, bool active)
+    {
+        Palette p = era switch
+        {
+            "XP" => new(Color.FromArgb(65,145,250),Color.FromArgb(10,65,191),Color.FromArgb(12,65,174),Color.White,true,true,30,26),
+            "Vista" => new(Color.FromArgb(108,150,175),Color.FromArgb(29,53,70),Color.FromArgb(71,108,129),Color.White,true,true,32,31),
+            "7" => new(Color.FromArgb(220,241,253),Color.FromArgb(123,173,218),Color.FromArgb(88,136,182),Color.FromArgb(17,34,53),true,true,31,31),
+            "8" => new(Color.FromArgb(0,130,154),Color.FromArgb(0,130,154),Color.FromArgb(0,102,126),Color.White,false,false,32,40),
+            "10" => new(Color.FromArgb(247,247,247),Color.FromArgb(247,247,247),Color.FromArgb(160,160,160),Color.FromArgb(25,25,25),false,false,32,46),
+            _ => new(UiTheme.SurfaceHover,UiTheme.NavBackground,UiTheme.AccentCyan,UiTheme.TextPrimary,true,true,36,42)
+        };
+        if (active) return p;
+        Color muted = Color.FromArgb((p.Top.R+155)/2,(p.Top.G+155)/2,(p.Top.B+155)/2);
+        return p with {Top=muted,Bottom=Color.FromArgb((p.Bottom.R+155)/2,(p.Bottom.G+155)/2,(p.Bottom.B+155)/2),Edge=Color.Gray,
+            Ink=muted.GetBrightness()>.53f?Color.FromArgb(30,30,30):Color.White};
+    }
+
+    protected void SetEraChrome(string era)
+    {
+        _chromeEra = era is "XP" or "Vista" or "7" or "8" or "10" or "Opsis" or "Opsis Aero" ? era : "Opsis";
+        if (_caption == null)
+        {
+            _caption = new CaptionSurface(this) { Dock=DockStyle.Top, TabStop=false, AccessibleName="Window title" };
+            _buttons = new FlowLayoutPanel { Dock=DockStyle.Right, AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink,
+                WrapContents=false, FlowDirection=FlowDirection.LeftToRight, Margin=Padding.Empty, Padding=Padding.Empty };
+            _minimize = new CaptionButton(this,CaptionAction.Minimize,"Minimize / Ελαχιστοποίηση");
+            _maximize = new CaptionButton(this,CaptionAction.Maximize,"Maximize / Μεγιστοποίηση");
+            _close = new CaptionButton(this,CaptionAction.Close,"Close / Κλείσιμο");
+            _buttons.Controls.AddRange(new Control[]{_minimize,_maximize,_close});
+            _caption.Controls.Add(_buttons);
+            Controls.Add(_caption);
+            _caption.MouseDown += (_,e) =>
+            {
+                if (e.Button == MouseButtons.Left && e.Clicks == 1 && IsHandleCreated)
+                { ReleaseCapture(); SendMessage(Handle,0x00A1,new IntPtr(2),IntPtr.Zero); }
+                else if (e.Button == MouseButtons.Right) ShowSystemMenu(_caption.PointToScreen(e.Location));
+            };
+            _caption.MouseDoubleClick += (_,e) => { if (e.Button==MouseButtons.Left && MaximizeBox) ExecuteCaption(CaptionAction.Maximize); };
+            Activated += (_,_) => InvalidateCaption();
+            Deactivate += (_,_) => InvalidateCaption();
+            TextChanged += (_,_) => InvalidateCaption();
+            Resize += (_,_) => InvalidateCaption();
+            DpiChanged += (_,_) => LayoutCaption();
+        }
+        ApplyFrameMode();
+        LayoutCaption();
+    }
+
+    private void ApplyFrameMode()
+    {
+        if (_caption==null || _changingFrame || IsDisposed) return;
+        _changingFrame=true;
+        try
+        {
+            bool custom=!SystemInformation.HighContrast;
+            _customFrame=custom;
+            Tag=custom?"opsis-skip":null;
+            var border=custom?FormBorderStyle.None:FormBorderStyle.Sizable;
+            if(FormBorderStyle!=border) FormBorderStyle=border;
+            _caption.Visible=custom;
+            _caption.BringToFront();
+            ApplyMaterial();
+        }
+        finally { _changingFrame=false; }
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp=base.CreateParams;
+            if(_customFrame)
+            {
+                // Keep native thick resize frame/system commands and taskbar snap.
+                cp.Style|=0x00040000|0x00080000;
+                if(MinimizeBox) cp.Style|=0x00020000;
+                if(MaximizeBox) cp.Style|=0x00010000;
+            }
+            return cp;
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyMaterial();
+    }
+
+    protected override void OnSystemColorsChanged(EventArgs e)
+    {
+        base.OnSystemColorsChanged(e);
+        ApplyFrameMode(); LayoutCaption();
+    }
+
+    private int D(int value)=>Math.Max(1,(int)Math.Round(value*DeviceDpi/96.0));
+    private bool ActiveCaption=>ContainsFocus||ActiveForm==this;
+    private Palette CurrentPalette=>ColorsFor(_chromeEra,ActiveCaption);
+    private void LayoutCaption()
+    {
+        if(_caption==null||_buttons==null||_minimize==null||_maximize==null||_close==null) return;
+        var p=CurrentPalette;
+        _caption.Height=D(p.Height);
+        foreach(var b in new[]{_minimize,_maximize,_close})
+        {
+            b.Size=new Size(D(p.ButtonWidth+(b==_close && _chromeEra is "Vista" or "7"?14:0)),D(p.Height-(_chromeEra=="XP"?6:2)));
+            b.Margin=new Padding(_chromeEra=="XP"?D(1):0,_chromeEra=="XP"?D(3):0,0,0);
+        }
+        _minimize.Visible=MinimizeBox;
+        _maximize.Visible=MaximizeBox;
+        _buttons.BackColor=p.Bottom;
+        InvalidateCaption();
+    }
+
+    private void InvalidateCaption()
+    {
+        if(_caption==null || _caption.IsDisposed) return;
+        if(_maximize!=null)
+        {
+            _maximize.AccessibleName=WindowState==FormWindowState.Maximized?"Restore / Επαναφορά":"Maximize / Μεγιστοποίηση";
+            _maximize.Invalidate();
+        }
+        _buttons?.Invalidate(true);
+        _caption.Invalidate();
+    }
+
+    private void ApplyMaterial()
+    {
+        if(!IsHandleCreated || IsDisposed) return;
+        bool glass=_customFrame && (_chromeEra is "Vista" or "7" or "Opsis Aero" or "Opsis");
+        // Request the actual supported DWM backdrop; the authored caption has
+        // a deterministic painted fallback even if the request is unsupported
+        // or the WinForms client remains opaque. No whole-window opacity.
+        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:1);
+        int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
+        var c=CurrentPalette.Edge;
+        int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
+        try
+        {
+            DwmSetWindowAttribute(Handle,33,ref corner,4);
+            DwmSetWindowAttribute(Handle,34,ref border,4);
+        }
+        catch(DllNotFoundException){} catch(EntryPointNotFoundException){}
+    }
+
+    private void ExecuteCaption(CaptionAction action)
+    {
+        if(IsDisposed||!IsHandleCreated) return;
+        int cmd=action switch
+        {
+            CaptionAction.Minimize when MinimizeBox=>0xF020,
+            CaptionAction.Maximize when MaximizeBox=>WindowState==FormWindowState.Maximized?0xF120:0xF030,
+            CaptionAction.Close when ControlBox=>0xF060,
+            _=>0
+        };
+        if(cmd!=0)SendMessage(Handle,0x0112,new IntPtr(cmd),IntPtr.Zero);
+    }
+
+    private void ShowSystemMenu(Point screen)
+    {
+        if(!IsHandleCreated||!ControlBox)return;
+        IntPtr menu=GetSystemMenu(Handle,false);
+        if(menu==IntPtr.Zero)return;
+        uint cmd=TrackPopupMenuEx(menu,0x0100|0x0002,screen.X,screen.Y,Handle,IntPtr.Zero);
+        if(cmd!=0)SendMessage(Handle,0x0112,new IntPtr((long)cmd),IntPtr.Zero);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if(_customFrame && keyData==(Keys.Alt|Keys.Space) && _caption!=null)
+        { ShowSystemMenu(_caption.PointToScreen(new Point(0,_caption.Height)));return true; }
+        return base.ProcessCmdKey(ref msg,keyData);
+    }
+
+    private sealed class CaptionSurface : Panel
+    {
+        private readonly EraChromeWindow _owner;
+        internal CaptionSurface(EraChromeWindow owner)
+        {
+            _owner=owner;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+        }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var r=ClientRectangle;if(r.Width<1||r.Height<1)return;
+            var p=_owner.CurrentPalette;
+            using var fill=new LinearGradientBrush(r,p.Top,p.Bottom,90f);
+            e.Graphics.FillRectangle(fill,r);
+            if(p.Gloss)
+            {
+                var gloss=new Rectangle(0,0,r.Width,Math.Max(1,r.Height/2));
+                using var shine=new LinearGradientBrush(gloss,Color.FromArgb(115,Color.White),Color.FromArgb(10,Color.White),90f);
+                e.Graphics.FillRectangle(shine,gloss);
+            }
+            using var edge=new Pen(p.Edge);
+            e.Graphics.DrawLine(edge,0,r.Height-1,r.Width,r.Height-1);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var p=_owner.CurrentPalette;int size=Math.Max(8,Height-8);
+            var mark=new Rectangle(5,(Height-size)/2,size,size);
+            if(_owner._chromeEra is "Opsis" or "Opsis Aero")
+                OpsisStartButtonArt.Draw(e.Graphics,mark,OpsisStartButtonArt.DefaultStyle);
+            else if(_owner.Icon!=null)e.Graphics.DrawIcon(_owner.Icon,mark);
+            int right=_owner._buttons?.Left??Width;
+            var text=new Rectangle(mark.Right+6,0,Math.Max(1,right-mark.Right-10),Height);
+            using var font=new Font(_owner._chromeEra=="XP"?"Tahoma":"Segoe UI",9.25f,
+                _owner._chromeEra=="XP"?FontStyle.Bold:FontStyle.Regular);
+            TextRenderer.DrawText(e.Graphics,_owner.Text,font,text,p.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+        }
+    }
+
+    private sealed class CaptionButton : Button
+    {
+        private readonly EraChromeWindow _owner;
+        private readonly CaptionAction _action;
+        private bool _hover,_pressed;
+        internal CaptionButton(EraChromeWindow owner,CaptionAction action,string name)
+        {
+            _owner=owner;_action=action;AccessibleName=name;Text="";
+            FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;UseVisualStyleBackColor=false;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            Click+=(_,_)=>_owner.ExecuteCaption(_action);
+        }
+        protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);_hover=true;Invalidate();}
+        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);_hover=false;Invalidate();}
+        protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);_pressed=e.Button==MouseButtons.Left;Invalidate();}
+        protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);_pressed=false;Invalidate();}
+        protected override void OnMouseCaptureChanged(EventArgs e){base.OnMouseCaptureChanged(e);if(!Capture){_pressed=false;Invalidate();}}
+        protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+        protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;var r=ClientRectangle;if(r.Width<4||r.Height<4)return;
+            var p=_owner.CurrentPalette;bool close=_action==CaptionAction.Close;
+            bool xp=_owner._chromeEra=="XP",aero=_owner._chromeEra is "Vista" or "7";
+            g.Clear(p.Bottom);
+            Color top=p.Top,bottom=p.Bottom,ink=p.Ink;
+            if(xp)
+            {
+                top=close?Color.FromArgb(248,159,115):Color.FromArgb(128,183,255);
+                bottom=close?Color.FromArgb(196,47,19):Color.FromArgb(27,85,198);ink=Color.White;
+            }
+            else if(aero)
+            {
+                top=close?Color.FromArgb(241,178,162):Color.FromArgb(224,241,253);
+                bottom=close?Color.FromArgb(159,44,35):Color.FromArgb(104,150,192);ink=close?Color.White:Color.FromArgb(20,39,56);
+            }
+            if(_hover||_pressed)
+            {
+                if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
+                else {top=ControlPaint.Light(top,_pressed?.12f:.28f);bottom=ControlPaint.Light(bottom,_pressed?.06f:.18f);}
+            }
+            using(var fill=new LinearGradientBrush(r,top,bottom,90f))g.FillRectangle(fill,r);
+            if(xp||aero)
+            {
+                using var line=new Pen(xp?Color.White:p.Edge);
+                g.DrawRectangle(line,0,0,r.Width-1,r.Height-1);
+            }
+            int cx=r.Width/2,cy=r.Height/2,s=Math.Max(4,Math.Min(r.Width,r.Height)/5);
+            using var pen=new Pen(ink,xp?2f:1.35f);
+            if(close){g.DrawLine(pen,cx-s,cy-s,cx+s,cy+s);g.DrawLine(pen,cx+s,cy-s,cx-s,cy+s);}
+            else if(_action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
+            else if(_owner.WindowState==FormWindowState.Maximized)
+            {
+                g.DrawRectangle(pen,cx-s+2,cy-s-2,s*2,s*2);
+                using var cover=new SolidBrush(bottom);g.FillRectangle(cover,cx-s-2,cy-s+2,s*2,s*2);
+                g.DrawRectangle(pen,cx-s-2,cy-s+2,s*2,s*2);
+            }
+            else g.DrawRectangle(pen,cx-s,cy-s,s*2,s*2);
+            if(Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
+        }
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
+    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam);
+    [DllImport("user32.dll")] private static extern IntPtr GetSystemMenu(IntPtr hwnd,bool revert);
+    [DllImport("user32.dll")] private static extern uint TrackPopupMenuEx(IntPtr menu,uint flags,int x,int y,IntPtr hwnd,IntPtr reserved);
+}
