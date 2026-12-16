@@ -27,7 +27,7 @@ public static class StartStudioPreferences
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
-    public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10" });
+    public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10", "11" });
     public static IReadOnlyList<string> WindowChromeStyles { get; } = Array.AsReadOnly(new[] { "Follow", "Opsis", "XP", "Vista", "7", "8", "10", "11" });
     public static bool ValidWindowChromeStyle(string? style) => style != null && WindowChromeStyles.Contains(style);
     internal static string ResolveWindowChrome(Data data) => data.WindowChromeStyle == "Follow" ? data.CompanionMenuStyle : data.WindowChromeStyle;

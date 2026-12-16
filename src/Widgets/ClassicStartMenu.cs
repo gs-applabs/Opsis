@@ -33,6 +33,9 @@ internal sealed class ClassicStartMenu : Form
     private readonly Dictionary<int, Bitmap> _faces = [];
     private Row[] _rows = [];
     private bool _closing, _allPrograms;
+    private Button? _elevenToggle;
+    private Label? _elevenHeading;
+    private bool ElevenDark => _style == "11" && UiTheme.PageBackground.GetBrightness() < .5f;
 
     private int S(int value) => value * DeviceDpi / 96;
     private static string T(string en, string el) => MainWindow.StudioText(en, el);
@@ -56,8 +59,8 @@ internal sealed class ClassicStartMenu : Form
         if (work.Width <= 0 || work.Height <= 0) return false;
         // Conservative space admission for fixed-layout historic menus.
         int scale = Math.Max(96, (int)Math.Ceiling(96.0 * Math.Min(anchor.Width, anchor.Height) / 38));
-        int width = style == "10" ? 670 : style == "XP" ? 384 : 410;
-        int height = style == "10" ? 560 : style == "XP" ? 500 : 530;
+        int width = style == "11" ? 620 : style == "10" ? 670 : style == "XP" ? 384 : 410;
+        int height = style == "11" ? 580 : style == "10" ? 560 : style == "XP" ? 500 : 530;
         return work.Width >= width * (long)scale / 96 && work.Height >= height * (long)scale / 96;
     }
 
@@ -93,12 +96,12 @@ internal sealed class ClassicStartMenu : Form
     internal static bool IsOpen => _open is { IsDisposed: false };
     internal static void CloseOpen() => _open?.Close();
 
-    private Color ListBack => _style switch { "8" => Color.FromArgb(37, 0, 95), "10" => Color.FromArgb(31, 31, 31), _ => Color.White };
-    private Color ListInk => _style is "8" or "10" ? Color.White : Color.FromArgb(24, 24, 24);
+    private Color ListBack => _style switch { "11" => ElevenDark ? Color.FromArgb(38, 40, 44) : Color.FromArgb(247, 248, 250), "8" => Color.FromArgb(37, 0, 95), "10" => Color.FromArgb(31, 31, 31), _ => Color.White };
+    private Color ListInk => _style is "8" or "10" || ElevenDark ? Color.White : Color.FromArgb(24, 24, 24);
     private Color Highlight => _style switch
     {
         "XP" => Color.FromArgb(49, 106, 197), "Vista" => Color.FromArgb(188, 220, 244), "7" => Color.FromArgb(205, 232, 252),
-        "8" => Color.FromArgb(90, 60, 170), _ => Color.FromArgb(62, 62, 62)
+        "8" => Color.FromArgb(90, 60, 170), "11" => ElevenDark ? Color.FromArgb(68, 72, 79) : Color.FromArgb(224, 232, 244), _ => Color.FromArgb(62, 62, 62)
     };
 
     private ClassicStartMenu(string style, Rectangle anchor)
@@ -118,7 +121,7 @@ internal sealed class ClassicStartMenu : Form
         if (style == "8") Bounds = area;
         else
         {
-            var size = style switch { "10" => new Size(S(670), S(560)), "XP" => new Size(S(384), S(500)), _ => new Size(S(410), S(530)) };
+            var size = style switch { "11" => new Size(S(620), S(580)), "10" => new Size(S(670), S(560)), "XP" => new Size(S(384), S(500)), _ => new Size(S(410), S(530)) };
             size = new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
             Bounds = DesktopLauncher.StartBounds(anchor, area, size);
         }
@@ -150,6 +153,7 @@ internal sealed class ClassicStartMenu : Form
         {
             case "XP": LayoutXp(); break;
             case "10": LayoutTen(); break;
+            case "11": LayoutEleven(); break;
             case "8": LayoutEight(); break;
             default: LayoutSeven(); break;
         }
@@ -386,6 +390,67 @@ internal sealed class ClassicStartMenu : Form
         Controls.Add(_tiles);
     }
 
+    // Windows 11-inspired companion: explicit pins, all apps, live search
+    // and existing admitted user/power actions. No invented recent documents.
+    private void LayoutEleven()
+    {
+        int w=ClientSize.Width,h=ClientSize.Height,margin=S(24);
+        _search.Bounds=new Rectangle(margin,S(20),w-2*margin,S(34));
+        _search.BackColor=ListBack;
+        _search.ForeColor=ListInk;
+        _elevenHeading=new Label { Text=T("Pinned","Καρφιτσωμένα"), Location=new Point(margin,S(72)),
+            AutoSize=true, BackColor=Color.Transparent, ForeColor=ListInk, Font=new Font(Font,FontStyle.Bold) };
+        Controls.Add(_elevenHeading);
+        _elevenToggle=Item(T("All apps ›","Όλες οι εφαρμογές ›"),null,ListInk,new Rectangle(w-margin-S(132),S(62),S(132),S(36)));
+        _elevenToggle.TextAlign=ContentAlignment.MiddleCenter;
+        _elevenToggle.Click+=(_,_)=>{_allPrograms=!_allPrograms;_search.Clear();Filter();if(_allPrograms)_list.Focus();else _search.Focus();};
+        var area=new Rectangle(margin,S(110),w-2*margin,h-S(184));
+        _tiles.Bounds=area; _list.Bounds=area; _list.Visible=false;
+        Controls.Add(_tiles);
+        var user=Item(Environment.UserName,()=>Open(Folder(Environment.SpecialFolder.UserProfile)),ListInk,
+            new Rectangle(margin,h-S(60),S(200),S(44)));
+        user.Image=Avatar(S(30)); user.TextImageRelation=TextImageRelation.ImageBeforeText;
+        Item(T("Settings","Ρυθμίσεις"),()=>Open("ms-settings:"),ListInk,
+            new Rectangle(w-margin-S(206),h-S(60),S(124),S(44)));
+        var power=Item(T("Power","Τροφοδοσία"),null,ListInk,new Rectangle(w-margin-S(82),h-S(60),S(82),S(44)));
+        power.Click+=(_,_)=>PowerMenu(power);
+    }
+
+    private void FillElevenPins(Dictionary<string,int> pins)
+    {
+        if (_cache is null) return;
+        var chosen=_cache.Where(a=>pins.ContainsKey(a.Target)).OrderBy(a=>pins[a.Target]).Take(250).ToArray();
+        string signature=string.Join("|",chosen.Select(a=>a.Target))+";"+_cache.Length;
+        if (_tiles.Tag is string previous && previous==signature) return;
+        _tiles.Tag=signature;
+        foreach(Control old in _tiles.Controls.Cast<Control>().ToArray())
+        { (old as Button)?.Image?.Dispose(); old.Dispose(); }
+        if(chosen.Length==0)
+        {
+            _tiles.Controls.Add(new Label { AutoSize=false, Width=Math.Max(S(100),_tiles.Width-S(20)),
+                Height=S(70), TextAlign=ContentAlignment.MiddleCenter, ForeColor=ListInk,
+                Text=T("Pin shortcuts from All apps to make them appear here.","Καρφιτσώστε συντομεύσεις από τις εφαρμογές για να εμφανιστούν εδώ.") });
+            return;
+        }
+        int gap=S(6), across=6, cell=Math.Max(S(40),(_tiles.ClientSize.Width-S(20)-(across-1)*gap)/across);
+        int height=S(86);
+        for(int i=0;i<chosen.Length;i++)
+        {
+            var app=chosen[i];
+            var tile=new Button { Bounds=new Rectangle((i%across)*(cell+gap),(i/across)*(height+gap),cell,height),
+                FlatStyle=FlatStyle.Flat, BackColor=ListBack, ForeColor=ListInk, AutoEllipsis=true,
+                Text=app.Name, AccessibleName=app.Name, TextAlign=ContentAlignment.MiddleCenter,
+                ImageAlign=ContentAlignment.MiddleCenter, TextImageRelation=TextImageRelation.ImageAboveText, UseMnemonic=false };
+            tile.FlatAppearance.BorderSize=0; tile.FlatAppearance.MouseOverBackColor=Highlight;
+            var handle=app.Icon32!=IntPtr.Zero?app.Icon32:app.Icon16;
+            if(handle!=IntPtr.Zero)
+                using(var icon=System.Drawing.Icon.FromHandle(handle)) tile.Image=icon.ToBitmap();
+            tile.Click+=(_,_)=>Launch(app);
+            tile.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)PinMenu(app,tile,e.Location);};
+            _tiles.Controls.Add(tile);
+        }
+    }
+
     // 8: the full screen of tiles.
     private void LayoutEight()
     {
@@ -491,6 +556,11 @@ internal sealed class ClassicStartMenu : Form
                 Frame(face, Color.FromArgb(150, 20, 40, 70));
                 Frame(new Rectangle(0, 0, width - 1, height - 1), Color.FromArgb(150, 200, 225, 255));
                 break;
+            case "11":
+                Solid(ClientRectangle, ListBack);
+                Solid(new Rectangle(0,height-S(70),width,S(70)), ElevenDark ? Color.FromArgb(30,32,36) : Color.FromArgb(234,238,244));
+                Frame(new Rectangle(0,0,width-1,height-1),ElevenDark?Color.FromArgb(74,76,80):Color.FromArgb(208,215,225));
+                break;
             case "10":
                 Solid(ClientRectangle, Color.FromArgb(31, 31, 31));
                 Solid(new Rectangle(0, 0, S(48), height), Color.FromArgb(43, 43, 43));
@@ -567,7 +637,7 @@ internal sealed class ClassicStartMenu : Form
             .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
 
         var rows = new List<Row>();
-        if (words.Length > 0 || _allPrograms || _style == "8") rows.AddRange(apps.Select(a => new Row(a)));
+        if (words.Length > 0 || _allPrograms || _style is "8" or "11") rows.AddRange(apps.Select(a => new Row(a)));
         else if (_style == "10")
         {
             foreach (var group in apps.GroupBy(a => a.Name.Length > 0 && char.IsLetter(a.Name[0]) ? char.ToUpper(a.Name[0]).ToString() : "#"))
@@ -585,6 +655,14 @@ internal sealed class ClassicStartMenu : Form
         _list.EndUpdate();
         if (_style == "8" && words.Length > 0 && !_list.Visible) { _list.Visible = true; _tiles.Visible = false; }
         if (_style is "10" or "8") FillTiles(pins);
+        if (_style == "11")
+        {
+            bool showList=_allPrograms||words.Length>0;
+            _list.Visible=showList; _tiles.Visible=!showList;
+            if(_elevenHeading!=null)_elevenHeading.Text=words.Length>0?T("Search results","Αποτελέσματα αναζήτησης"):showList?T("All apps","Όλες οι εφαρμογές"):T("Pinned","Καρφιτσωμένα");
+            if(_elevenToggle!=null)_elevenToggle.Text=_allPrograms?T("‹ Back","‹ Πίσω"):T("All apps ›","Όλες οι εφαρμογές ›");
+            if(!showList)FillElevenPins(pins);
+        }
         Invalidate();
     }
 
@@ -713,9 +791,9 @@ internal sealed class ClassicStartMenu : Form
         switch (e.KeyCode)
         {
             case Keys.Escape: Close(); break;
-            case Keys.Down: Select(_list.SelectedIndex + 1, 1); break;
-            case Keys.Up: Select(_list.SelectedIndex - 1, -1); break;
-            case Keys.Enter when (_search.Focused || _list.Focused) && _list.SelectedIndex >= 0 && _rows[_list.SelectedIndex].App is { } app: Launch(app); break;
+            case Keys.Down when _style != "11" || _list.Visible: Select(_list.SelectedIndex + 1, 1); break;
+            case Keys.Up when _style != "11" || _list.Visible: Select(_list.SelectedIndex - 1, -1); break;
+            case Keys.Enter when (_style != "11" || _list.Visible) && (_search.Focused || _list.Focused) && _list.SelectedIndex >= 0 && _rows[_list.SelectedIndex].App is { } app: Launch(app); break;
             default: return;
         }
         e.SuppressKeyPress = true;

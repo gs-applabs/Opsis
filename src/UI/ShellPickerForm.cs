@@ -55,5 +55,5 @@ internal sealed class ShellPickerForm : Form
     }
     private static string DescribeRecipe(ShellPicker.Recipe r) =>
         "Start: "+r.Menu+" · Button: "+r.Button+" · Windows/Explorer: "+r.Chrome+" · Taskbar: "+r.BarStyle+" / "+r.Alignment+
-        (r.Name=="Windows 11" ? " · OPSIS tile launcher (not native Start)" : "");
+        (r.Name=="Windows 11" ? " · Windows 11-inspired companion (not native Start)" : "");
 }
