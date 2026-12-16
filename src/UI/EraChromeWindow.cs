@@ -40,6 +40,14 @@ public class EraChromeWindow : Form
         // Browser instances can retain their explicit per-window selection.
         foreach (var window in Application.OpenForms.OfType<EraChromeWindow>().ToArray())
             if (window._followsSavedChrome && !window.IsDisposed) window.SetEraChrome(era);
+        SecondaryWindowStyler.RefreshWindowFrames();
+    }
+
+    internal static bool TryNativePalette(string era, out Color caption, out Color text, out Color border, out int corners)
+    {
+        var p = ColorsFor(era,true);
+        caption=p.Bottom; text=p.Ink; border=p.Edge; corners=p.Round?2:1;
+        return era is "XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis Aero";
     }
 
     private static Palette ColorsFor(string era, bool active)
@@ -305,19 +313,39 @@ public class EraChromeWindow : Form
             }
             else if(aero)
             {
-                top=close?Color.FromArgb(241,178,162):Color.FromArgb(224,241,253);
-                bottom=close?Color.FromArgb(159,44,35):Color.FromArgb(104,150,192);ink=close?Color.White:Color.FromArgb(20,39,56);
+                bool vista=_owner._chromeEra=="Vista";
+                top=close?Color.FromArgb(241,178,162):vista?Color.FromArgb(173,207,230):Color.FromArgb(224,241,253);
+                bottom=close?Color.FromArgb(159,44,35):vista?Color.FromArgb(57,94,124):Color.FromArgb(104,150,192);
+                ink=close||vista?Color.White:Color.FromArgb(20,39,56);
             }
             if(_hover||_pressed)
             {
                 if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
                 else {top=ControlPaint.Light(top,_pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,_pressed ? .06f : .18f);}
             }
-            using(var fill=new LinearGradientBrush(r,top,bottom,90f))g.FillRectangle(fill,r);
-            if(xp||aero)
+            if(!_owner.ActiveCaption && !_hover && !_pressed)
             {
-                using var line=new Pen(xp?Color.White:p.Edge);
-                g.DrawRectangle(line,0,0,r.Width-1,r.Height-1);
+                top=Color.FromArgb((top.R+170)/2,(top.G+170)/2,(top.B+170)/2);
+                bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
+            }
+            if(xp)
+            {
+                var face=Rectangle.Inflate(r,-1,-1);
+                using var shape=UiTheme.RoundedPath(face,Math.Max(2,_owner.D(3)));
+                using var fill=new LinearGradientBrush(face,top,bottom,90f);
+                g.SmoothingMode=SmoothingMode.AntiAlias;g.FillPath(fill,shape);
+                using var line=new Pen(Color.FromArgb(225,Color.White));g.DrawPath(line,shape);
+            }
+            else
+            {
+                using(var fill=new LinearGradientBrush(r,top,bottom,90f))g.FillRectangle(fill,r);
+                if(aero)
+                {
+                    using var line=new Pen(p.Edge);g.DrawRectangle(line,0,0,r.Width-1,r.Height-1);
+                    var shineRect=new Rectangle(1,1,Math.Max(1,r.Width-2),Math.Max(1,r.Height/2-1));
+                    using var shine=new LinearGradientBrush(shineRect,Color.FromArgb(95,Color.White),Color.FromArgb(0,Color.White),90f);
+                    g.FillRectangle(shine,shineRect);
+                }
             }
             int cx=r.Width/2,cy=r.Height/2,s=Math.Max(4,Math.Min(r.Width,r.Height)/5);
             using var pen=new Pen(ink,xp?2f:1.35f);
