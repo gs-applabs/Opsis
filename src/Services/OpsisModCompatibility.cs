@@ -149,6 +149,11 @@ public static class OpsisModCompatibility
         return effective.HasValue ? effective.Value != 0 : null;
     }
 
+    // Both upstream generations identify an installed mod by its non-empty
+    // configured library filename, not by a leftover registry key or INI.
+    // This is configuration evidence only; never load or resolve the library.
+    internal static bool HasWindhawkLibrary(object? value) => value is string name && name.Length > 0;
+
     private static Dictionary<string, string> ReadIniSection(string path, string section)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -164,8 +169,7 @@ public static class OpsisModCompatibility
             int equals = line.IndexOf('=');
             if (equals <= 0) continue;
             var key = line[..equals].Trim();
-            if (key is "Disabled" or "Nuked" or "Portable" or "AppDataPath" or "EnginePath" ||
-                new[] { "Disabled", "Nuked", "Portable", "AppDataPath", "EnginePath" }.Contains(key, StringComparer.OrdinalIgnoreCase))
+            if (new[] { "Disabled", "Nuked", "Portable", "AppDataPath", "EnginePath", "LibraryFileName" }.Contains(key, StringComparer.OrdinalIgnoreCase))
                 result[key] = line[(equals + 1)..].Trim().Trim('"');
         }
         return result;
@@ -216,7 +220,7 @@ public static class OpsisModCompatibility
                 foreach (var file in Directory.EnumerateFiles(mods, "*.ini", SearchOption.TopDirectoryOnly).Take(1000))
                 {
                     var values = ReadIniSection(file, "Mod");
-                    if (values.Count == 0) continue;
+                    if (!values.TryGetValue("LibraryFileName", out var library) || !HasWindhawkLibrary(library)) continue;
                     var id = Path.GetFileNameWithoutExtension(file);
                     bool nuked = values.TryGetValue("Nuked", out var reason) && !string.IsNullOrWhiteSpace(reason);
                     candidates.Add((id, ResolveWindhawkDisabled(Number(values, "Disabled"), null, null, nuked)));
@@ -266,7 +270,7 @@ public static class OpsisModCompatibility
                 foreach (var id in root.GetSubKeyNames().Take(1000))
                 {
                     using var mod = root.OpenSubKey(id, false);
-                    if (mod == null) continue;
+                    if (mod == null || !HasWindhawkLibrary(mod.GetValue("LibraryFileName"))) continue;
                     int? global = mod.GetValue("Disabled") is int flag ? flag : null;
                     bool nuked = mod.GetValue("Nuked") is string reason && !string.IsNullOrWhiteSpace(reason);
                     using var user = sid == null ? null : mod.OpenSubKey(@"Users\" + sid, false);
