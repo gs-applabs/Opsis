@@ -56,6 +56,25 @@ public sealed class OpsisExplorerStudioForm : Form
         // OPSIS-native staged editing: the observed Windows snapshot is the
         // baseline, not an assumed factory default. Undo never writes to Windows.
         var editRows = new List<(string Key, Control Marker, string Caption, Button Undo, Action<int> Set)>();
+        FlowLayoutPanel groupBody = options;
+        void BeginGroup(string caption)
+        {
+            var section = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Margin = new Padding(0, 6, 0, 6) };
+            var toggle = new Button { AutoSize = true, Text = "▾ " + caption, AccessibleName = caption,
+                BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
+            var body = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Padding = new Padding(8, 2, 0, 2) };
+            toggle.Click += (_, _) =>
+            {
+                body.Visible = !body.Visible;
+                toggle.Text = (body.Visible ? "▾ " : "▸ ") + caption;
+                toggle.AccessibleDescription = body.Visible ? "Expanded / Ανοιχτό" : "Collapsed / Κλειστό";
+            };
+            section.Controls.Add(toggle); section.Controls.Add(body);
+            options.Controls.Add(section);
+            groupBody = body;
+        }
         void AddEditRow(string key, Control editor, Control marker, Action<int> set)
         {
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
@@ -70,16 +89,18 @@ public sealed class OpsisExplorerStudioForm : Form
             }
             else row.Controls.Add(editor);
             row.Controls.Add(undo);
-            options.Controls.Add(row);
+            groupBody.Controls.Add(row);
             editRows.Add((key, marker, caption, undo, set));
         }
         var pendingSummary = new Label { AutoSize = true, MaximumSize = new Size(490, 0),
             Text = "Pending edits / Εκκρεμείς αλλαγές: 0 · ↶ Undo / Αναίρεση" };
         options.Controls.Add(pendingSummary);
+        BeginGroup("File view / Προβολή αρχείων");
         AddEditRow("HideFileExt", _extensions, _extensions, v => _extensions.Checked = v == 0);
         AddEditRow("Hidden", _hidden, _hidden, v => _hidden.Checked = v == 1);
         AddEditRow("UseCompactMode", _compact, _compact, v => _compact.Checked = v == 1);
         AddEditRow("ShowStatusBar", _statusBar, _statusBar, v => _statusBar.Checked = v == 1);
+        BeginGroup("Explorer behavior / Συμπεριφορά Explorer");
         AddEditRow("ShowSyncProviderNotifications", _sync, _sync, v => _sync.Checked = v == 1);
         AddEditRow("ShowPreviewHandlers", _handlers, _handlers, v => _handlers.Checked = v == 1);
         var homeLabel = new Label { Text = "Open Explorer at / Εκκίνηση Explorer", AutoSize = true };
