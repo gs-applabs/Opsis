@@ -332,6 +332,12 @@ internal sealed class ReplacementTaskbar : Form
         StartPosition = FormStartPosition.Manual;
         _start.Text = "";
         _start.Paint += (_, e) => OpsisStartButtonArt.PaintButton(_start, e, _startArtStyle, _opsisIcon);
+        _start.MouseEnter += (_, _) => _start.Invalidate();
+        _start.MouseLeave += (_, _) => _start.Invalidate();
+        _start.MouseDown += (_, _) => _start.Invalidate();
+        _start.MouseUp += (_, _) => _start.Invalidate();
+        _start.GotFocus += (_, _) => _start.Invalidate();
+        _start.LostFocus += (_, _) => _start.Invalidate();
         _start.AccessibleName = MainWindow.StudioText("Start", "Έναρξη");
         _start.Click += (_, _) => OpenOwnedStart();
         _taskView.Text = "▣";
