@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -22,12 +23,23 @@ public class EraChromeWindow : Form
     private bool _changingFrame;
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
+    private bool _followsSavedChrome;
+    internal static string SavedChromeStyle()
+    {
+        try { return Services.StartStudioPreferences.ResolveWindowChrome(Services.StartStudioPreferences.Read()); }
+        catch (Exception ex) { Services.RotatingLogger.Write("Window profile: " + ex.Message); return "Opsis"; }
+    }
     protected void UseSavedEraChrome()
     {
-        string era = "Opsis";
-        try { era = Services.StartStudioPreferences.Read().CompanionMenuStyle; }
-        catch (Exception ex) { Services.RotatingLogger.Write("Window profile: " + ex.Message); }
-        SetEraChrome(era);
+        _followsSavedChrome = true;
+        SetEraChrome(SavedChromeStyle());
+    }
+    internal static void RefreshSavedChrome()
+    {
+        string era = SavedChromeStyle();
+        // Browser instances can retain their explicit per-window selection.
+        foreach (var window in Application.OpenForms.OfType<EraChromeWindow>().ToArray())
+            if (window._followsSavedChrome && !window.IsDisposed) window.SetEraChrome(era);
     }
 
     private static Palette ColorsFor(string era, bool active)
@@ -133,6 +145,7 @@ public class EraChromeWindow : Form
         }
         _minimize.Visible=MinimizeBox;
         _maximize.Visible=MaximizeBox;
+        _close.Visible=ControlBox;
         _buttons.BackColor=p.Bottom;
         InvalidateCaption();
     }
