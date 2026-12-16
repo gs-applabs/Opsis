@@ -2898,8 +2898,9 @@ try
     var manyShortcuts=Enumerable.Range(0,401).Select(i=>new StartStudioPreferences.Shortcut("Application "+i,i+".lnk","Tools"));
     Check(StartStudioPreferences.FilterShortcuts(manyShortcuts,Array.Empty<string>(),null,false,"").Length==401,
         "Start Studio filtering does not silently truncate indexed results");
-    Check(StartStudioPreferences.Read().StartButtonStyle == "Opsis Glass",
-        "existing users default to the Opsis Glass emblem");
+    Check(new StartStudioPreferences.Data().StartButtonStyle == "Spectrum Original" &&
+        StartStudioPreferences.Read().StartButtonStyle == "Opsis Glass",
+        "new settings default to Spectrum; existing explicit emblem preserved");
     StartStudioPreferences.SetStartButton("Aurora");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Aurora",
         "selected Opsis Start button survives configuration round-trip");
@@ -2914,7 +2915,14 @@ try
             MotionDesk.UI.OpsisStartButtonArt.Draw(g,
                 new System.Drawing.Rectangle(0, 0, 64, 64), design);
     }
-    Check(true, "all eighteen Start button designs render on the Windows GDI+ runner");
+    Check(true, "all registered Start button designs render on the Windows GDI+ runner");
+    using (var wideStart = new System.Drawing.Bitmap(94,38))
+    using (var wideGraphics = System.Drawing.Graphics.FromImage(wideStart))
+    {
+        MotionDesk.UI.OpsisStartButtonArt.Draw(wideGraphics,new System.Drawing.Rectangle(0,0,94,38),"Era XP");
+        Check(wideStart.GetPixel(10,19).A > 0 && wideStart.GetPixel(82,19).A > 0,
+            "XP-inspired Start art spans its wide taskbar button");
+    }
     StartStudioPreferences.SetStartButton("Win11 Glass");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Win11 Glass",
         "P2 rounded-square Windows 11 Start button persists");
