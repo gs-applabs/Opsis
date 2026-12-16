@@ -103,6 +103,7 @@ public sealed class StartStudioForm : EraChromeWindow
             try
             {
                 StartStudioPreferences.SetCompanionMenuStyle(style);
+                EraChromeWindow.RefreshSavedChrome();
                 MotionDesk.Widgets.DesktopLauncher.CloseStart();
                 _info.Text = "OPSIS menu saved / Αποθηκεύτηκε: " + style;
             }
@@ -110,6 +111,25 @@ public sealed class StartStudioForm : EraChromeWindow
         };
         _toolbar.Controls.Add(new Label { Text = "OPSIS menu", AutoSize = true, Margin = new Padding(8, 11, 3, 0) });
         _toolbar.Controls.Add(companionStyle); _toolbar.Controls.Add(saveCompanion);
+        var chromeStyle = new ComboBox { Width = 136, DropDownStyle = ComboBoxStyle.DropDownList,
+            AccessibleName = "Window frame style / Εμφάνιση παραθύρων" };
+        chromeStyle.Items.AddRange(StartStudioPreferences.WindowChromeStyles.Cast<object>().ToArray());
+        try { chromeStyle.SelectedItem = StartStudioPreferences.Read().WindowChromeStyle; }
+        catch (Exception ex) { RotatingLogger.Write("Window frame choice: " + ex.Message); }
+        var saveChrome = new Button { AutoSize = true, Text = "Apply windows / Εφαρμογή παραθύρων" };
+        saveChrome.Click += (_,_) =>
+        {
+            if (chromeStyle.SelectedItem is not string style) return;
+            try
+            {
+                StartStudioPreferences.SetWindowChromeStyle(style);
+                EraChromeWindow.RefreshSavedChrome();
+                _info.Text = "Window appearance saved / Αποθηκεύτηκε: " + style;
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
+        };
+        _toolbar.Controls.Add(new Label { Text = "Window chrome", AutoSize = true, Margin = new Padding(8,11,3,0) });
+        _toolbar.Controls.Add(chromeStyle); _toolbar.Controls.Add(saveChrome);
         var invocation = new Button { Text = "Start invocation / Κλήση Έναρξης", AutoSize = true, Height = 30 };
         invocation.Click += (_, _) =>
         {
