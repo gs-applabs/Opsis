@@ -123,7 +123,9 @@ public sealed class OpsisTaskbarDesignerForm : Form
         var apply = new Button { Text = "Apply / Εφαρμογή", Width = 145, Height = 34 };
         var restore = new Button { Text = "Default / Προεπιλογή", Width = 155, Height = 34 };
         var system = new Button { Text = "Windows taskbar settings", Width = 195, Height = 34 };
-        actions.Controls.Add(apply); actions.Controls.Add(restore); actions.Controls.Add(system);
+        var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
+        shellPicker.Click += (_,_) => { try { if(ShellPickerForm.Open(this)) Close(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker"); } };
+        actions.Controls.Add(apply); actions.Controls.Add(restore); actions.Controls.Add(system); actions.Controls.Add(shellPicker);
         Controls.Add(actions);
         _preview.BackColor = UiTheme.NavBackground;
         Controls.Add(_preview);

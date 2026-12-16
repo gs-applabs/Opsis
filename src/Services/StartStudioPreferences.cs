@@ -282,6 +282,24 @@ public static class StartStudioPreferences
         }
     }
 
+    // One atomic preference update: unrelated pinned shortcuts and power actions remain intact.
+    internal static void SetShellAppearance(string menu, string chrome, string button, string display, bool group)
+    {
+        if (!ValidCompanionMenuStyle(menu) || !ValidWindowChromeStyle(chrome) ||
+            !MotionDesk.UI.OpsisStartButtonArt.IsValid(button) || display is not ("List" or "Tiles" or "Compact"))
+            throw new InvalidDataException("Invalid shell appearance.");
+        lock (Gate)
+        {
+            var data = Read();
+            if (data.CompanionMenuStyle == menu && data.WindowChromeStyle == chrome &&
+                data.StartButtonStyle == button && data.DisplayStyle == display && data.GroupByFolder == group) return;
+            data.CompanionMenuStyle = menu; data.WindowChromeStyle = chrome;
+            data.StartButtonStyle = button; data.DisplayStyle = display; data.GroupByFolder = group;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
     public static void SetCompanionMenuStyle(string style)
     {
         if (!ValidCompanionMenuStyle(style)) throw new ArgumentOutOfRangeException(nameof(style));

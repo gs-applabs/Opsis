@@ -91,6 +91,9 @@ public sealed class StartStudioForm : EraChromeWindow
         var nativeStart = new Button { Text = "Windows Start / Έναρξη Windows", AutoSize = true, Height = 30 };
         nativeStart.Click += (_, _) => { using var dialog = new NativeStartSettingsForm(); dialog.ShowDialog(this); };
         _toolbar.Controls.Add(nativeStart);
+        var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
+        shellPicker.Click += (_,_) => { try { if(ShellPickerForm.Open(this)) Close(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker"); } };
+        _toolbar.Controls.Add(shellPicker);
         var companionStyle = new ComboBox { Width = 125, DropDownStyle = ComboBoxStyle.DropDownList,
             AccessibleName = "OPSIS Start experience / Εμφάνιση Έναρξης OPSIS" };
         companionStyle.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());

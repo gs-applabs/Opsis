@@ -152,6 +152,9 @@ public sealed class OpsisExplorerStudioForm : EraChromeWindow
         var ownExplorer = new Button { AutoSize = true, Text = "OPSIS Explorer / Εξερεύνηση OPSIS" };
         ownExplorer.Click += (_,_) => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(this); };
         options.Controls.Add(ownExplorer);
+        var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
+        shellPicker.Click += (_,_) => { try { if(ShellPickerForm.Open(this)) Close(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker"); } };
+        options.Controls.Add(shellPicker);
         var nativeEditor = new Button { Text = "Windows Folder Options / Επιλογές φακέλων", AutoSize = true };
         nativeEditor.Click += (_, _) =>
         {

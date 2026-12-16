@@ -4662,6 +4662,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             _currentPageKey = "DeskStrip";
             var panel = CreatePagePanel();
             // ---------- DeskStrip ----------
+            AddShellPickerCard(panel);
             var deskStripCard = AddCardSection(panel, LocalizationManager.T("Personalization.SectionDeskStrip"));
             AddText(deskStripCard, LocalizationManager.T("Personalization.DeskStripIntro"));
 
@@ -4898,6 +4899,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             _currentPageKey = "Theme";
             var panel = CreatePagePanel();
+            AddShellPickerCard(panel);
             var card = AddCardSection(panel, OpsisStrings.T("ui.theme.title"));
             var selected = AppSettings.Peek().ThemeMode;
             AddText(card, StudioText("Current theme: ", "Τρέχον θέμα: ") +

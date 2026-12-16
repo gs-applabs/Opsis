@@ -8,7 +8,8 @@ public sealed partial class MainWindow
     // Personalization: one tile per older Windows. Each sets every related option at once; "as before" puts them back.
     private void AddEraCard(Control panel)
     {
-        var card = AddCardSection(panel, StudioText("Older Windows experience", "Εμπειρία παλιότερων Windows"));
+        AddShellPickerCard(panel);
+        var card = AddCardSection(panel, StudioText("Native Windows appearance (advanced)", "Εγγενής εμφάνιση Windows (προχωρημένες ρυθμίσεις)"));
         var now = EraExperience.Current;
         AddText(card, (now is null
                 ? StudioText("One click sets Start menu, taskbar, colours, window title bars, Explorer, right-click menu and background together.",
@@ -20,6 +21,23 @@ public sealed partial class MainWindow
             (EventHandler)((_, _) => ApplyEra(era)))).ToList();
         if (now is not null) buttons.Add((StudioText("Back to my settings", "Όπως πριν"), (_, _) => RestoreEra()));
         AddButtonGrid(card, buttons.ToArray());
+    }
+
+    private void AddShellPickerCard(Control panel)
+    {
+        var picker = AddCardSection(panel, StudioText("Shell Picker", "Επιλογή Shell"));
+        AddText(picker, StudioText("Apply a coordinated OPSIS shell from one place. All supported visual dependencies are saved together, regardless of tab.",
+            "Εφάρμοσε ενιαίο Shell OPSIS. Όλες οι υποστηριζόμενες ρυθμίσεις εμφάνισης αποθηκεύονται μαζί ανεξάρτητα από την καρτέλα."));
+        AddButtonGrid(picker,(StudioText("Choose shell", "Επιλογή Shell"), (_,_) =>
+        {
+            try
+            {
+                if (!ShellPickerForm.Open(this)) return;
+                _lastPageKey=null;
+                BeginInvoke(new Action(() => { if (!IsDisposed && _pageBuilders.TryGetValue(_currentPageKey,out var build)) build(); }));
+            }
+            catch (Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker",MessageBoxButtons.OK,MessageBoxIcon.Error); }
+        }));
     }
 
     private void ApplyEra(string era)

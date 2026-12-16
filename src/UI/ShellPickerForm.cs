@@ -1,0 +1,59 @@
+using MotionDesk.Services;
+
+namespace MotionDesk.UI;
+
+internal sealed class ShellPickerForm : Form
+{
+    internal static bool Open(Form owner)
+    {
+        using var form=new ShellPickerForm();
+        return form.ShowDialog(owner)==DialogResult.OK;
+    }
+
+    internal ShellPickerForm()
+    {
+        Text="Shell Picker / Επιλογή Shell";
+        StartPosition=FormStartPosition.CenterParent;
+        Size=new Size(650,510); MinimumSize=new Size(500,400);
+        AutoScaleMode=AutoScaleMode.Dpi; Font=UiTheme.FontBody;
+        var layout=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=5, Padding=new Padding(16) };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var current=new Label { AutoSize=true, Text="Saved / Αποθηκευμένο: "+ShellPicker.Current() };
+        var detail=new Label { AutoSize=true, MaximumSize=new Size(560,0), Text="One choice coordinates the OPSIS Start menu, Start button, window and Explorer appearance, taskbar and all saved monitor visual profiles. Pins and placement are preserved. Native Windows stays available. / Μία επιλογή συντονίζει τις εμφανίσεις Start, κουμπιού Έναρξης, παραθύρων, Explorer και γραμμής εργασιών. Διατηρούνται καρφιτσώματα και θέση." };
+        var list=new ListBox { Dock=DockStyle.Fill, AccessibleName="Shell profile / Προφίλ Shell" };
+        list.Items.AddRange(ShellPicker.Names);
+        list.SelectedItem=ShellPicker.Current();
+        var preview=new Label { AutoSize=true, MaximumSize=new Size(560,0) };
+        var apply=new Button { AutoSize=true, Text="Apply shell / Εφαρμογή Shell", Enabled=false };
+        var cancel=new Button { AutoSize=true, Text="Cancel / Άκυρο", DialogResult=DialogResult.Cancel };
+        var actions=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
+        actions.Controls.Add(apply); actions.Controls.Add(cancel);
+        void Describe()
+        {
+            apply.Enabled=list.SelectedItem is string;
+            preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
+                name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep native settings. / Επιστροφή στην εγγενή γραμμή Windows." :
+                DescribeRecipe(ShellPicker.For(name));
+        }
+        list.SelectedIndexChanged+=(_,_)=>Describe();
+        apply.Click+=(_,_) =>
+        {
+            if(list.SelectedItem is not string name) return;
+            if(MessageBox.Show(this,"Apply "+name+" to the shared shell settings? / Εφαρμογή του προφίλ σε όλες τις κοινές ρυθμίσεις Shell;",Text,
+                MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            apply.Enabled=false;
+            try { ShellPicker.Apply(name); DialogResult=DialogResult.OK; Close(); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Error); Describe(); }
+        };
+        layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(list,0,2);
+        layout.Controls.Add(preview,0,3); layout.Controls.Add(actions,0,4); Controls.Add(layout);
+        AcceptButton=apply; CancelButton=cancel; Describe();
+    }
+    private static string DescribeRecipe(ShellPicker.Recipe r) =>
+        "Start: "+r.Menu+" · Button: "+r.Button+" · Windows/Explorer: "+r.Chrome+" · Taskbar: "+r.BarStyle+" / "+r.Alignment+
+        (r.Name=="Windows 11" ? " · OPSIS tile launcher (not native Start)" : "");
+}
