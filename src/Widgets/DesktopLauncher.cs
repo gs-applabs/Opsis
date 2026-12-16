@@ -52,6 +52,7 @@ internal sealed class DesktopLauncher : Form
     internal static void CloseStart()
     {
         if (_visible is { IsDisposed: false, _startMenu: true } menu) menu.Close();
+        ClassicStartMenu.CloseCompanion();
     }
 
     internal static bool SameStartDisplay(string? current, string requested) =>
@@ -62,10 +63,12 @@ internal sealed class DesktopLauncher : Form
     {
         if (_visible is { IsDisposed: false, _startMenu: true } menu && SameStartDisplay(menu._startDisplay, display))
             menu.Close();
+        ClassicStartMenu.CloseCompanion(display);
     }
 
     internal static void ReconcileStartAnchor(string display, Rectangle anchor, Rectangle work)
     {
+        ClassicStartMenu.ReconcileCompanion(display, anchor, work);
         if (_visible is not { IsDisposed: false, _startMenu: true } menu || !SameStartDisplay(menu._startDisplay, display)) return;
         menu._startAnchor = anchor;
         menu.PositionStart(work);
@@ -93,8 +96,15 @@ internal sealed class DesktopLauncher : Form
 
     internal static void OpenStart(Rectangle bar, Screen screen)
     {
-        var menuStyle = StartMenuKey.Style;
-        if (menuStyle != "Opsis") { ClassicStartMenu.Toggle(menuStyle, bar); return; }
+        var menuStyle = StartStudioPreferences.EffectiveCompanionMenu(
+            StartStudioPreferences.Read().CompanionMenuStyle, SystemInformation.HighContrast);
+        if (menuStyle != "Opsis" && ClassicStartMenu.FitsCompanion(menuStyle, screen.WorkingArea, bar))
+        {
+            if (_visible is { IsDisposed: false } prior) prior.Close();
+            ClassicStartMenu.ToggleCompanion(menuStyle, bar, screen);
+            return;
+        }
+        ClassicStartMenu.CloseCompanion();
         if (_visible is { IsDisposed: false } current)
         {
             bool toggle = current._startMenu && SameStartDisplay(current._startDisplay, screen.DeviceName);
@@ -142,7 +152,7 @@ internal sealed class DesktopLauncher : Form
         ShowInTaskbar = false;
         TopMost = true;
         KeyPreview = true;
-        ClientSize = new Size(575, 390);
+        ClientSize = startMenu ? new Size(690, 510) : new Size(575, 390);
         MinimumSize = new Size(430, 320);
         BackColor = UiTheme.PageBackground;
         ForeColor = UiTheme.TextPrimary;
@@ -181,6 +191,9 @@ internal sealed class DesktopLauncher : Form
             layout.RowCount = 3;
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var shortcuts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            var heading = new Label { AutoSize = true, Font = UiTheme.FontSubheading, Text = MainWindow.StudioText("Quick access", "Γρήγορη πρόσβαση"), Margin = new Padding(3, 8, 3, 8) };
+            actions.Controls.Add(heading);
             void Add(string label, Action action)
             {
                 var button = new Button { Text = label, AutoSize = true };
@@ -191,7 +204,10 @@ internal sealed class DesktopLauncher : Form
                     catch (Exception ex) { RotatingLogger.WriteException("Start shortcut action failed", ex); MessageBox.Show(ex.Message, "Opsis"); }
                 };
                 StyleShortcut(button);
-                shortcuts.Controls.Add(button);
+                button.Width = 154;
+                button.AutoSize = false;
+                button.Height = 36;
+                actions.Controls.Add(button);
             }
             _pinnedOnly.Text = MainWindow.StudioText("Pinned only", "Μόνο καρφιτσωμένα");
             _pinnedOnly.CheckedChanged += (_, _) => { _startResultLimit = 75; Filter(); };
@@ -228,10 +244,27 @@ internal sealed class DesktopLauncher : Form
                     Add(action, () => RunPowerAction(action));
             }
             catch (Exception ex) { RotatingLogger.Write("Start power settings: " + ex.Message); }
+            // Keep search/results and pin controls in the primary column; the
+            // action rail can scroll independently and is not another launcher.
+            layout.ColumnCount = 2;
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 184));
+            layout.SetColumnSpan(_query, 2);
+            layout.Controls.Add(actions, 1, 1);
+            layout.SetRowSpan(actions, 2);
             layout.Controls.Add(shortcuts, 0, 2);
+            void AdaptRail()
+            {
+                int rail = Math.Clamp(layout.ClientSize.Width / 3, 110, 184 * DeviceDpi / 96);
+                layout.ColumnStyles[1].Width = rail;
+                foreach (Button button in actions.Controls.OfType<Button>())
+                    button.Width = Math.Max(80, rail - SystemInformation.VerticalScrollBarWidth - 14);
+            }
+            layout.Resize += (_, _) => AdaptRail();
+            AdaptRail();
         }
         Controls.Add(layout);
-        if (_signature && startMenu)
+        if (startMenu)
         {
             var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = UiTheme.Sidebar };
             header.Paint += (_, e) =>
@@ -345,6 +378,7 @@ internal sealed class DesktopLauncher : Form
 
     private void MoveSelection(int direction)
     {
+        if (_results.Items.Count == 0) return;
         int selected = _results.SelectedIndices.Count > 0 ? _results.SelectedIndices[0] : -1;
         int next = Math.Clamp(selected + direction, 0, _results.Items.Count - 1);
         SelectResultAt(next);
@@ -360,7 +394,7 @@ internal sealed class DesktopLauncher : Form
 
     private void StyleShortcut(Button button)
     {
-        if (!_signature) return;
+        if (!_signature && !_startMenu || SystemInformation.HighContrast) return;
         button.FlatStyle = FlatStyle.Flat;
         button.UseVisualStyleBackColor = false;
         button.BackColor = UiTheme.Surface;
