@@ -80,7 +80,7 @@ public sealed class StartStudioForm : Form
         _toolbar.Controls.Add(_startStyle);
         _startPreview.FlatStyle = FlatStyle.Flat;
         _startPreview.Paint += (_, e) => OpsisStartButtonArt.PaintButton(_startPreview, e,
-            _startStyle.SelectedItem as string ?? "Opsis Glass", _startIcon);
+            _startStyle.SelectedItem as string ?? OpsisStartButtonArt.DefaultStyle, _startIcon);
         _startPreview.Click += (_, _) => MessageBox.Show(this,
             "This button design applies to the Opsis Replacement Taskbar. Native Windows Start stays unchanged.",
             "Opsis Start Button", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -296,7 +296,7 @@ public sealed class StartStudioForm : Form
         var confirm = new Button { AutoSize = true, Text = "Apply / Εφαρμογή", DialogResult = DialogResult.OK };
         var cancel = new Button { AutoSize = true, Text = "Cancel / Ακύρωση", DialogResult = DialogResult.Cancel };
         actions.Controls.AddRange([cancel, confirm]);
-        string selected = _startStyle.SelectedItem as string ?? "Opsis Glass";
+        string selected = _startStyle.SelectedItem as string ?? OpsisStartButtonArt.DefaultStyle;
         void SelectDesign(string style)
         {
             selected = style;
