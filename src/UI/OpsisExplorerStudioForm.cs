@@ -250,7 +250,7 @@ public sealed class OpsisExplorerStudioForm : Form
                 if(review.ShowDialog(dialog)!=DialogResult.OK)return;
                 var checkedRows=entries.CheckedIndices.Cast<int>().Select(i=>library.Sessions[i]).ToArray();
                 var result=ExplorerSessionStore.MergeLibrary(new ExplorerSessionStore.SessionLibrary(1,checkedRows));
-                RefreshNamed();MessageBox.Show(dialog,$"Added / Προστέθηκαν: {result.Added}\nExisting retained / Διατηρήθηκαν: {result.Existing}","Opsis");
+                RefreshNamed();MessageBox.Show(dialog,$"Added / Προστέθηκαν: {result.Added}\nIdentical retained / Ίδιες διατηρήθηκαν: {result.Existing}\nName conflicts skipped / Συνώνυμες διαφορετικές παραλείφθηκαν: {result.Conflicts}","Opsis");
             });
             renameNamed.Click += (_, _) => TryAction(() =>
             {
