@@ -198,6 +198,17 @@ public static class OpsisTaskbarDesigner
         }
     }
 
+    // Independent Aero overlay: never rewrite the saved shell or monitor profile.
+    internal static Profile WithAeroThumbnailMode(Profile profile,string mode)
+    {
+        if(!StartStudioPreferences.ValidAeroThumbnailMode(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        if(mode=="Follow")return profile;
+        var copy=Copy(profile);
+        copy.ThumbnailStyle=mode;
+        copy.HoverPreview=mode!="Off";
+        return copy;
+    }
+
     public static bool Equivalent(Profile? a, Profile? b) =>
         a == null || b == null ? a == b : JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b);
 

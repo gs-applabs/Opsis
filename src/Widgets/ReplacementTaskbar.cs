@@ -433,7 +433,12 @@ internal sealed class ReplacementTaskbar : Form
         TransparencyKey = segmented ? gapColor : Color.Empty;
         BackColor = _root.BackColor = _apps.BackColor = background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
-        try { _startArtStyle = StartStudioPreferences.Read().StartButtonStyle; }
+        try
+        {
+            var start=StartStudioPreferences.Read();
+            _startArtStyle=start.StartButtonStyle;
+            _visual=OpsisTaskbarDesigner.WithAeroThumbnailMode(profile,start.WindowsAeroThumbnailMode);
+        }
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = OpsisStartButtonArt.DefaultStyle; }
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;

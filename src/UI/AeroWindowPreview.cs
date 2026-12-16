@@ -38,7 +38,7 @@ internal sealed class AeroWindowPreview : Panel
         var baseBottom=high?SystemColors.Control:active?Color.FromArgb(115,159,195):Color.FromArgb(130,145,160);
         var top=_enabled&&!high?WindowsAeroEffects.Blend(baseTop,_tint,_strength/2):baseTop;
         var bottom=_enabled&&!high?WindowsAeroEffects.Blend(baseBottom,_tint,_strength):baseBottom;
-        var shadow=Rectangle.Offset(bounds,4,5);
+        var shadow=bounds;shadow.Offset(4,5);
         using var shadowBrush=new SolidBrush(Color.FromArgb(70,Color.Black));g.FillRectangle(shadowBrush,shadow);
         using var frame=new LinearGradientBrush(bounds,top,bottom,90f);g.FillRectangle(frame,bounds);
         using var border=new Pen(high?SystemColors.WindowText:Color.FromArgb(170,Color.White));g.DrawRectangle(border,bounds);

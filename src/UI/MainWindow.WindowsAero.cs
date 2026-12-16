@@ -76,6 +76,29 @@ public sealed partial class MainWindow
             }
         };
         card.Controls.Add(explorer);
+        var thumbnailRow=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
+        var thumbnailMode=new ComboBox { Width=195,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Aero taskbar thumbnail preference" };
+        string[] thumbnailModes={"Follow","Off","Compact","Large"};
+        thumbnailMode.Items.AddRange(new object[]{StudioText("Follow taskbar profile","Όπως το Taskbar"),StudioText("Off","Ανενεργές"),StudioText("Compact","Μικρές"),StudioText("Large","Μεγάλες")});
+        try { thumbnailMode.SelectedIndex=Array.IndexOf(thumbnailModes,StartStudioPreferences.Read().WindowsAeroThumbnailMode); }
+        catch { thumbnailMode.SelectedIndex=0; }
+        var thumbApply=new Button { AutoSize=true,Text=StudioText("Apply thumbnails","Εφαρμογή προεπισκοπήσεων") };
+        thumbApply.Click+=(_,_)=>{
+            if(thumbnailMode.SelectedIndex<0)return;
+            try
+            {
+                StartStudioPreferences.SetAeroThumbnailMode(thumbnailModes[thumbnailMode.SelectedIndex]);
+                TaskbarWindowPreview.CloseCurrent();
+                // Only refresh an already requested taskbar. Never enable a shell.
+                if(AppSettings.Peek().ReplaceWindowsTaskbar)ReplacementTaskbar.RefreshSettings();
+            }
+            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
+        };
+        thumbnailRow.Controls.Add(new Label{AutoSize=true,Text=StudioText("Live taskbar thumbnails","Ζωντανές προεπισκοπήσεις Taskbar"),Margin=new Padding(0,7,5,0)});
+        thumbnailRow.Controls.Add(thumbnailMode);thumbnailRow.Controls.Add(thumbApply);card.Controls.Add(thumbnailRow);
+        AddText(card,StudioText("Applies to the OPSIS taskbar on all monitors when it is active; does not enable it or alter native Windows thumbnails. Desktop Peek is separate.",
+            "Αφορά τη γραμμή OPSIS σε όλες τις οθόνες όταν είναι ενεργή· δεν την ενεργοποιεί ούτε αλλάζει τις εγγενείς προεπισκοπήσεις Windows. Το Desktop Peek είναι ξεχωριστό."));
+
         // Current native preferences: not inferred from the OPSIS Shell or skin.
         var native=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
         var snap=new CheckBox { AutoSize=true,Text=StudioText("Aero Snap (Windows)","Aero Snap (Windows)") };
