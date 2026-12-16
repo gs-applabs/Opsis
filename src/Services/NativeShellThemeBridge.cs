@@ -298,14 +298,15 @@ public static class NativeShellThemeBridge
             if (!ReadBackups().TryGetValue(id, out var original)) throw new InvalidOperationException("No original theme backup for this mod.");
             var current = await ReadThemeCore(id);
             RequireObservedTheme(expected, current);
+            string? receipt = null;
             if (current != original)
             {
                 await EnsureWritable(id);
                 RequireObservedTheme(current, await ReadThemeCore(id));
-                string receipt = await Run(id, original);
-                RequireWriteReceipt(receipt, id, current, original);
+                receipt = await Run(id, original);
             }
             var actual = await ReadThemeCore(id);
+            if (receipt != null) RequireWriteReceipt(receipt, id, current, original);
             if (actual != original) throw new InvalidOperationException("Theme restore readback differs.");
             return actual;
         }
