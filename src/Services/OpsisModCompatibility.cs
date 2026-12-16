@@ -158,10 +158,17 @@ public static class OpsisModCompatibility
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(path)) return result;
-        var info = new FileInfo(path);
-        if (info.Length > 256 * 1024 || (info.Attributes & FileAttributes.ReparsePoint) != 0) return result;
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        const int limit = 256 * 1024;
+        if (stream.Length > limit) throw new InvalidDataException("Windhawk configuration exceeds quota.");
+        var bytes = new byte[limit + 1];
+        int count = stream.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > limit) throw new InvalidDataException("Windhawk configuration exceeds quota.");
+        using var reader = new StreamReader(new MemoryStream(bytes, 0, count, writable: false), detectEncodingFromByteOrderMarks: true);
         bool inside = false;
-        foreach (var raw in File.ReadLines(path))
+        while (reader.ReadLine() is string raw)
         {
             var line = raw.Trim();
             if (line.StartsWith("[") && line.EndsWith("]")) { inside = line[1..^1].Equals(section, StringComparison.OrdinalIgnoreCase); continue; }
@@ -170,7 +177,10 @@ public static class OpsisModCompatibility
             if (equals <= 0) continue;
             var key = line[..equals].Trim();
             if (new[] { "Disabled", "Nuked", "Portable", "AppDataPath", "EnginePath", "LibraryFileName" }.Contains(key, StringComparer.OrdinalIgnoreCase))
-                result[key] = line[(equals + 1)..].Trim().Trim('"');
+            {
+                if (!result.TryAdd(key, line[(equals + 1)..].Trim().Trim('"')))
+                    throw new InvalidDataException("Ambiguous Windhawk configuration key.");
+            }
         }
         return result;
     }
@@ -216,17 +226,27 @@ public static class OpsisModCompatibility
                 var path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(configured), root);
                 if (!LocalPath(path)) continue;
                 var mods = Path.Combine(path, "Engine", "Mods");
-                if (!Directory.Exists(mods) || (File.GetAttributes(mods) & FileAttributes.ReparsePoint) != 0) continue;
+                if (!Directory.Exists(mods)) continue;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(mods);
                 foreach (var file in Directory.EnumerateFiles(mods, "*.ini", SearchOption.TopDirectoryOnly).Take(1000))
                 {
-                    var values = ReadIniSection(file, "Mod");
-                    if (!values.TryGetValue("LibraryFileName", out var library) || !HasWindhawkLibrary(library)) continue;
                     var id = Path.GetFileNameWithoutExtension(file);
-                    bool nuked = values.TryGetValue("Nuked", out var reason) && !string.IsNullOrWhiteSpace(reason);
-                    candidates.Add((id, ResolveWindhawkDisabled(Number(values, "Disabled"), null, null, nuked)));
+                    try
+                    {
+                        var values = ReadIniSection(file, "Mod");
+                        if (!values.TryGetValue("LibraryFileName", out var library) || !HasWindhawkLibrary(library)) continue;
+                        bool nuked = values.TryGetValue("Nuked", out var reason) && !string.IsNullOrWhiteSpace(reason);
+                        candidates.Add((id, ResolveWindhawkDisabled(Number(values, "Disabled"), null, null, nuked)));
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+                    {
+                        // An unreadable known config is uncertainty, never evidence of disabled.
+                        candidates.Add((id, null));
+                        RotatingLogger.Write("Optional Windhawk config unreadable: " + ex.GetType().Name);
+                    }
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
             { RotatingLogger.Write("Optional portable Windhawk inventory: " + ex.Message); }
         }
         return candidates;
