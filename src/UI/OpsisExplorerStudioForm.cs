@@ -113,10 +113,24 @@ public sealed class OpsisExplorerStudioForm : Form
         };
         options.Controls.Add(undoAll);
         var commands = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 480 };
-        foreach (var target in new[] { ("This PC", "shell:MyComputerFolder"), ("Home", "shell:HomeFolder"),
-            ("Downloads", "shell:Downloads"), ("Recycle Bin", "shell:RecycleBinFolder") })
+        string era = "10";
+        try
         {
-            var button = new Button { AutoSize = true, Text = target.Item1 };
+            var selected = StartStudioPreferences.Read().CompanionMenuStyle;
+            if (selected is "XP" or "Vista" or "7" or "8" or "10") era = selected;
+        }
+        catch (Exception ex) { RotatingLogger.Write("Explorer icon presentation: " + ex.Message); }
+        foreach (var target in new[] { ("This PC", "shell:MyComputerFolder", "computer"), ("Home", "shell:HomeFolder", "folder"),
+            ("Downloads", "shell:Downloads", "downloads"), ("Recycle Bin", "shell:RecycleBinFolder", "recycle-empty") })
+        {
+            var button = new Button { AutoSize = true, Text = target.Item1, AccessibleName = target.Item1,
+                TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(3) };
+            if (!SystemInformation.HighContrast)
+            {
+                var art = EraShellIconArt.Render(era, target.Item3, Math.Clamp(24 * DeviceDpi / 96, 16, 96));
+                button.Image = art;
+                button.Disposed += (_, _) => art?.Dispose();
+            }
             button.Click += (_, _) =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target.Item2) { UseShellExecute = true }); }
