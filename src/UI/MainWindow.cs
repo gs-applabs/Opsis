@@ -3486,7 +3486,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var studio = AddCardSection(panel, StudioText("Explorer Studio", "Σχεδιαστής Explorer"));
                 AddText(studio, StudioText("Existing Explorer designer and view profiles; no additional background engine.", "Υφιστάμενος σχεδιαστής και προφίλ Explorer, χωρίς δεύτερο μηχανισμό."));
                 AddButtonGrid(studio,
-                    (StudioText("Open Explorer Studio", "Άνοιγμα Explorer Studio"), (_, _) => { using var dialog = new OpsisExplorerStudioForm(); dialog.ShowDialog(this); }));
+                    (StudioText("Open Explorer Studio", "Άνοιγμα Explorer Studio"), (_, _) => { using var dialog = new OpsisExplorerStudioForm(); dialog.ShowDialog(this); }),
+                    (StudioText("OPSIS Explorer", "Εξερεύνηση OPSIS"), (_, _) => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(this); }));
                 // ---------- P0: Explorer View Profiles ----------
                 var explorerCard = AddCardSection(panel,
                     LocalizationManager.CurrentLanguage == "el" ? "Explorer — Προφίλ προβολής" : "Explorer — View profiles");
