@@ -182,7 +182,7 @@ public static class ExplorerSessionStore
     }
 
     public sealed record SessionLibrary(int Schema, PortableSession[] Sessions);
-    public sealed record LibraryImportResult(int Added, int Existing);
+    public sealed record LibraryImportResult(int Added, int Existing, int Conflicts = 0);
 
     internal static SessionLibrary ParseLibrary(string json)
     {
@@ -228,15 +228,20 @@ public static class ExplorerSessionStore
         var incoming=ParseLibrary(JsonSerializer.Serialize(library));
         lock(SessionGate)
         {
-            var sessions=ReadNamedCore();int added=0,existing=0;
+            var sessions=ReadNamedCore();int added=0,existing=0,conflicts=0;
             foreach(var row in incoming.Sessions)
             {
-                if(sessions.ContainsKey(row.Name)){existing++;continue;}
+                if(sessions.TryGetValue(row.Name,out var saved))
+                {
+                    if(saved.SequenceEqual(row.Folders,StringComparer.OrdinalIgnoreCase))existing++;
+                    else conflicts++;
+                    continue; // never replace existing metadata on library import
+                }
                 sessions.Add(row.Name,row.Folders.ToArray());added++;
             }
             if(sessions.Count>MaximumNamedSessions)throw new InvalidOperationException("Maximum 32 named sessions; no sessions imported.");
             if(added>0){OpsisRecoveryHub.Snapshot("Before importing Explorer session library");WriteNamedCore(sessions);}
-            return new LibraryImportResult(added,existing);
+            return new LibraryImportResult(added,existing,conflicts);
         }
     }
 
