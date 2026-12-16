@@ -2818,7 +2818,7 @@ try
             sample.InputDeviceId==audioGallerySaved.InputDeviceId && audioGallerySaved.Preset==OpsisMusicOverlay.VisualPreset.Radial &&
             !audioGallerySaved.HideTrackMetadata,"Audio gallery sample is detached and private: "+item.Title);
     }
-    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 18 &&
+    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 23 &&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Glass") &&
         !MotionDesk.UI.OpsisStartButtonArt.IsValid("not-a-design"),
         "Start button gallery has eighteen validated design choices");
@@ -2876,6 +2876,16 @@ try
         "Start geometry stays inside negative-coordinate work area and oversized display layout");
     Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Count(s => s.StartsWith("Spectrum ", StringComparison.Ordinal)) == 7,
         "Seven canonical Spectrum color styles are available");
+    Check(StartStudioPreferences.CompanionMenuStyles.All(StartStudioPreferences.ValidCompanionMenuStyle) &&
+        !StartStudioPreferences.ValidCompanionMenuStyle("Off") &&
+        StartStudioPreferences.EffectiveCompanionMenu("XP", true) == "Opsis",
+        "3800 companion appearance supports historic eras and high-contrast fallback");
+    var nativeStyleBefore3800 = StartStudioPreferences.Read().MenuStyle;
+    StartStudioPreferences.SetCompanionMenuStyle("7");
+    Check(StartStudioPreferences.Read().CompanionMenuStyle == "7" &&
+        StartStudioPreferences.Read().MenuStyle == nativeStyleBefore3800,
+        "3800 companion appearance persists independently from native Start invocation");
+    StartStudioPreferences.SetCompanionMenuStyle("Opsis");
     StartStudioPreferences.SetStartButton("Spectrum Violet");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Spectrum Violet", "Spectrum style persists via existing owner");
     StartStudioPreferences.SetStartButton("Opsis Glass");
