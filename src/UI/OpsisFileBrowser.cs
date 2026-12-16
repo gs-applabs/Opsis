@@ -50,8 +50,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Size = new Size(1080, 670); MinimumSize = new Size(680, 440);
         AutoScaleMode = AutoScaleMode.Dpi; Font = UiTheme.FontBody;
         Icon = AppWindowIcon.Value;
-        try { _era = StartStudioPreferences.Read().CompanionMenuStyle; }
-        catch (Exception ex) { RotatingLogger.Write("Explorer profile: " + ex.Message); }
+        _era = SavedChromeStyle();
         var header = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Padding = new Padding(10) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
