@@ -9,7 +9,8 @@ namespace MotionDesk.UI;
 internal static class EraShellIconArt
 {
     internal static readonly string[] Roles = { "documents", "pictures", "music", "downloads", "recent",
-        "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis" };
+        "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis",
+        "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh" };
 
     internal static Bitmap? Render(string era, string role, int size)
     {
@@ -30,9 +31,16 @@ internal static class EraShellIconArt
             bool xp = era == "XP";
             bool flat = era is "8" or "10";
             Color edge = flat ? Color.FromArgb(34, 86, 128) : xp ? Color.FromArgb(83, 91, 94) : Color.FromArgb(62, 95, 119);
-            Color blue = xp ? Color.FromArgb(42, 127, 220) : flat ? Color.FromArgb(38, 139, 202) : Color.FromArgb(51, 142, 194);
-            Color light = flat ? blue : Color.FromArgb(200, 237, 253);
-            Color gold = xp ? Color.FromArgb(255, 201, 77) : Color.FromArgb(238, 191, 86);
+            Color blue = era switch
+            {
+                "XP" => Color.FromArgb(42, 127, 220), "Vista" => Color.FromArgb(40, 112, 166),
+                "7" => Color.FromArgb(51, 142, 194), "8" => Color.FromArgb(15, 157, 213),
+                _ => Color.FromArgb(38, 117, 184)
+            };
+            Color light = flat ? blue : era == "Vista" ? Color.FromArgb(169, 210, 235) : Color.FromArgb(200, 237, 253);
+            Color gold = era switch { "XP" => Color.FromArgb(255, 201, 77),
+                "Vista" => Color.FromArgb(216, 171, 83), "7" => Color.FromArgb(238, 191, 86),
+                "8" => Color.FromArgb(245, 198, 83), _ => Color.FromArgb(241, 185, 71) };
             using var outline = new Pen(edge, 1.15f) { LineJoin = LineJoin.Round };
             using var ink = new SolidBrush(edge);
             void Panel(RectangleF r, Color top, Color bottom)
@@ -67,8 +75,66 @@ internal static class EraShellIconArt
                 Line(r.X+r.Width/2,r.Bottom,r.X+r.Width/2,r.Bottom+3);
                 Line(r.X+r.Width/4,r.Bottom+3,r.X+r.Width*3/4,r.Bottom+3);
             }
+            void Recycle(bool full)
+            {
+                if (full)
+                {
+                    Poly(new PointF[] {new(7,8),new(10,2),new(17,5),new(15,12)},Color.White,Color.FromArgb(202,225,242));
+                    Poly(new PointF[] {new(16,6),new(23,3),new(27,8),new(24,13)},Color.White,Color.FromArgb(186,214,234));
+                }
+                Poly(new PointF[] {new(5,9),new(27,9),new(24,29),new(8,29)},
+                    Color.FromArgb(233,247,252),Color.FromArgb(158,194,214));
+                using var rim = new SolidBrush(Color.FromArgb(215,232,242));
+                g.FillEllipse(rim,4,6,24,7);g.DrawEllipse(outline,4,6,24,7);
+                using var recycle = new Pen(Color.FromArgb(45,133,66),2.1f) { LineJoin = LineJoin.Round };
+                g.DrawLines(recycle,new PointF[]{new(12,21),new(17,14),new(22,21),new(12,21)});
+                using var arrow = new SolidBrush(recycle.Color);
+                g.FillPolygon(arrow,new PointF[]{new(16,14),new(19,14),new(18,18)});
+            }
+            void Navigation(string direction)
+            {
+                if (!flat)
+                {
+                    using var fill = new LinearGradientBrush(new RectangleF(2,2,28,28),light,blue,90f);
+                    g.FillEllipse(fill,2,2,28,28);g.DrawEllipse(outline,2,2,28,28);
+                }
+                using var stroke = new Pen(flat ? blue : Color.White,3.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                if (direction == "refresh")
+                {
+                    g.DrawArc(stroke,8,8,16,16,40,275);
+                    g.DrawLines(stroke,new PointF[]{new(24,7),new(24,15),new(16,15)});
+                }
+                else if (direction == "up")
+                {
+                    g.DrawLine(stroke,16,24,16,9);g.DrawLines(stroke,new PointF[]{new(9,16),new(16,9),new(23,16)});
+                }
+                else
+                {
+                    bool back = direction == "back";
+                    float tip = back ? 9 : 23, tail = back ? 23 : 9, bend = back ? 16 : 16;
+                    g.DrawLine(stroke,tail,16,tip,16);
+                    g.DrawLines(stroke,new PointF[]{new(bend,9),new(tip,16),new(bend,23)});
+                }
+            }
             switch(role)
             {
+                case "folder": Folder(); break;
+                case "folder-open":
+                    Folder();
+                    Poly(new PointF[]{new(4,17),new(30,14),new(25,28),new(3,28)},Color.FromArgb(255,245,191),gold);break;
+                case "drive":
+                    Poly(new PointF[]{new(4,12),new(8,5),new(24,5),new(28,12),new(28,25),new(4,25)},
+                        Color.FromArgb(243,246,248),Color.FromArgb(154,174,185));
+                    Panel(new RectangleF(4,19,24,7),Color.White,Color.FromArgb(124,146,158));
+                    using(var led = new SolidBrush(Color.FromArgb(67,190,92)))g.FillEllipse(led,22,21,3,3);
+                    Line(8,22,16,22);break;
+                case "recycle-empty": Recycle(false);break;
+                case "recycle-full": Recycle(true);break;
+                case "desktop":
+                    Monitor(new RectangleF(2,3,28,23));
+                    using(var sun = new SolidBrush(Color.FromArgb(255,226,98)))g.FillEllipse(sun,20,7,5,5);
+                    Poly(new PointF[]{new(5,23),new(13,13),new(20,20),new(27,16),new(27,23)},Color.FromArgb(164,217,117),Color.FromArgb(53,139,65));break;
+                case "back": case "forward": case "up": case "refresh": Navigation(role);break;
                 case "documents": Folder(); Document(); break;
                 case "pictures":
                     Folder(); Panel(new RectangleF(11,5,18,16),Color.White,Color.FromArgb(195,225,246));
