@@ -10,6 +10,7 @@ namespace MotionDesk.UI;
 public static class OpsisStartButtonArt
 {
     public static readonly string[] Styles = { "Opsis Glass", "Crystal", "Aurora", "Obsidian", "Minimal", "Classic", "Win11 Fluent", "Win11 Glass", "Win11 Dark", "Win11 Sharp", "Opsis Square",
+        "Era XP", "Era Vista", "Era 7", "Era 8", "Era 10",
         "Spectrum Original", "Spectrum Blue", "Spectrum Emerald", "Spectrum Violet", "Spectrum Ruby", "Spectrum Gold", "Spectrum Silver" };
     // Small cached color derivatives of the canonical transparent Spectrum artwork.
     private static readonly System.Collections.Generic.Dictionary<string, Bitmap> SpectrumVariants = new(StringComparer.Ordinal);
@@ -71,6 +72,29 @@ public static class OpsisStartButtonArt
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             var side = Math.Min(bounds.Width - 4, bounds.Height - 4);
             var rect = new Rectangle(bounds.X + (bounds.Width - side) / 2, bounds.Y + (bounds.Height - side) / 2, side, side);
+            if (style.StartsWith("Era ", StringComparison.Ordinal))
+            {
+                var era = style[4..];
+                bool flat = era is "8" or "10";
+                Color top = era switch
+                {
+                    "XP" => Color.FromArgb(111, 190, 86), "Vista" => Color.FromArgb(113, 181, 222),
+                    "7" => Color.FromArgb(148, 218, 249), "8" => Color.FromArgb(25, 136, 176),
+                    _ => Color.FromArgb(36, 76, 118)
+                };
+                Color bottom = era switch
+                {
+                    "XP" => Color.FromArgb(33, 99, 45), "Vista" => Color.FromArgb(22, 38, 63),
+                    "7" => Color.FromArgb(31, 78, 144), _ => top
+                };
+                var face = Rectangle.Inflate(rect, -1, -1);
+                using var shape = RoundedSquare(face, flat ? 2 : Math.Max(3, side / 3f));
+                using var fill = new LinearGradientBrush(face, top, bottom, 90f);
+                using var border = new Pen(flat ? Color.FromArgb(170, Color.White) : Color.FromArgb(225, 214, 240, 250));
+                g.FillPath(fill, shape); g.DrawPath(border, shape);
+                DrawMark(g, face, Color.White, true, applicationIcon);
+                return;
+            }
             if (style.StartsWith("Spectrum ", StringComparison.Ordinal))
             {
                 g.DrawImage(SpectrumVariant(style), rect);
@@ -179,6 +203,25 @@ public static class OpsisStartButtonArt
     {
         if (sender is not Control control) return;
         e.Graphics.Clear(control.BackColor);
-        Draw(e.Graphics, control.ClientRectangle, style, icon);
+        var bounds = control.ClientRectangle;
+        if (bounds.Width < 8 || bounds.Height < 8) return;
+        if (SystemInformation.HighContrast)
+        {
+            TextRenderer.DrawText(e.Graphics, "Start", control.Font, bounds,
+                control.ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+        else
+        {
+            bool hover = bounds.Contains(control.PointToClient(Control.MousePosition));
+            bool pressed = hover && control.Capture && (Control.MouseButtons & MouseButtons.Left) != 0;
+            if (hover)
+            {
+                using var background = new SolidBrush(pressed ? UiTheme.Surface : UiTheme.SurfaceHover);
+                e.Graphics.FillRectangle(background, bounds);
+            }
+            Draw(e.Graphics, pressed ? Rectangle.Inflate(bounds, -1, -1) : bounds, style, icon);
+        }
+        if (control.Focused)
+            ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(bounds, -2, -2), control.ForeColor, control.BackColor);
     }
 }
