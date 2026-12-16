@@ -105,7 +105,10 @@ namespace MotionDesk.Services
             var values = HasBackup ? ReadBackup() : new List<ValueSnapshot>();
             var extended = ExtendBackup(values, changed, name => before.TryGetValue(name,out var original) ? original : ReadRaw(name));
             if (extended.SequenceEqual(values)) return;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath + ".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(BackupPath)!);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
             AtomicFile.WriteAllText(BackupPath, JsonSerializer.Serialize(extended, new JsonSerializerOptions { WriteIndented = true }));
         }
 
@@ -188,8 +191,27 @@ namespace MotionDesk.Services
 
         private static List<ValueSnapshot> ReadBackup()
         {
-            if (new FileInfo(BackupPath).Length > 32768) throw new InvalidDataException("Explorer backup too large.");
-            var values = JsonSerializer.Deserialize<List<ValueSnapshot>>(File.ReadAllText(BackupPath))
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+            using var input = new FileStream(BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupPath);
+            if (input.Length is <= 0 or > 32768) throw new InvalidDataException("Explorer backup size invalid.");
+            var bytes = new byte[32769];
+            var count = input.ReadAtLeast(bytes, bytes.Length, false);
+            if (count > 32768) throw new InvalidDataException("Explorer backup too large.");
+            int start = count >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            using var doc = JsonDocument.Parse(bytes.AsMemory(start, count - start));
+            PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Invalid Explorer backup.");
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object ||
+                    !item.TryGetProperty("Path", out _) || !item.TryGetProperty("Name", out _) ||
+                    !item.TryGetProperty("Exists", out _) || !item.TryGetProperty("Value", out _) ||
+                    item.EnumerateObject().Any(x => x.Name is not ("Path" or "Name" or "Exists" or "Value" or "RestoreOnReset")))
+                    throw new InvalidDataException("Incomplete or unsupported Explorer backup item.");
+            }
+            var values = doc.RootElement.Deserialize<List<ValueSnapshot>>()
                 ?? throw new InvalidDataException("Invalid Explorer backup.");
             if (values.Count < 4 || values.Count > Entries.Length) throw new InvalidDataException("Unexpected Explorer backup format.");
             foreach (var value in values)
