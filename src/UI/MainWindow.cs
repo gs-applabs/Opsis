@@ -25,6 +25,125 @@ namespace MotionDesk.UI
         private Panel _brandPanel = null!;
         private FlowLayoutPanel _nav = null!;
         private int? _navBaseHeight;
+        // One on-demand, read-only snapshot of the existing compatibility owner.
+        // No service discovery or registry scanning during main-window startup.
+        private void ShowWindhawkCompatibilityInventory()
+        {
+            using var dialog = new Form
+            {
+                Text = StudioText("OPSIS — Shell compatibility", "OPSIS — Συμβατότητα κελύφους"),
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(860, 560),
+                MinimumSize = new Size(660, 430), BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary,
+                Font = UiTheme.FontBody, ShowInTaskbar = false
+            };
+            var summary = new Label { Dock = DockStyle.Top, Height = 68, Padding = new Padding(12),
+                Text = StudioText("Read-only configuration inventory. Enabled does not mean injected or verified.",
+                    "Απογραφή ρυθμίσεων μόνο για ανάγνωση. Ενεργό δεν σημαίνει φορτωμένο ή πιστοποιημένο.") };
+            var filters = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 4, 8, 4), AutoScroll = true };
+            var search = new TextBox { Width = 220, PlaceholderText = StudioText("Search by mod or area", "Αναζήτηση mod ή περιοχής"),
+                AccessibleName = StudioText("Filter compatibility inventory", "Φίλτρο συμβατότητας") };
+            var state = new ComboBox { Width = 175, DropDownStyle = ComboBoxStyle.DropDownList,
+                AccessibleName = StudioText("Configuration state", "Κατάσταση ρύθμισης") };
+            state.Items.AddRange(new object[] { StudioText("All states", "Όλες οι καταστάσεις"),
+                StudioText("Configured enabled", "Ρυθμισμένο ως ενεργό"), StudioText("Disabled", "Ανενεργό"),
+                StudioText("Unknown", "Άγνωστο") });
+            state.SelectedIndex = 0;
+            var refresh = new Button { AutoSize = true, Text = StudioText("Refresh snapshot", "Νέα απογραφή") };
+            var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
+                HideSelection = false, MultiSelect = false, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary,
+                AccessibleName = StudioText("Discovered Windhawk configuration", "Ρυθμίσεις Windhawk που εντοπίστηκαν") };
+            list.Columns.Add("Mod", 290);
+            list.Columns.Add(StudioText("Area", "Περιοχή"), 150);
+            list.Columns.Add(StudioText("State", "Κατάσταση"), 190);
+            var details = new Label { Dock = DockStyle.Bottom, Height = 94, Padding = new Padding(12),
+                Text = StudioText("Select an entry for its compatibility advice.", "Επιλέξτε εγγραφή για τις οδηγίες συμβατότητας.") };
+            var close = new Button { AutoSize = true, Text = StudioText("Close", "Κλείσιμο"), DialogResult = DialogResult.Cancel };
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, FlowDirection = FlowDirection.RightToLeft };
+            footer.Controls.Add(close);
+            filters.Controls.AddRange([search, state, refresh]);
+            dialog.Controls.Add(list); dialog.Controls.Add(details); dialog.Controls.Add(footer);
+            dialog.Controls.Add(filters); dialog.Controls.Add(summary);
+            dialog.CancelButton = close;
+            OpsisModCompatibility.CompatibilityInventory? snapshot = null;
+            bool busy = false;
+            string[] keys = { "", "Configured enabled", "Disabled", "Unknown" };
+            string StateText(string value) => value switch
+            {
+                "Configured enabled" => StudioText("Configured enabled", "Ρυθμισμένο ως ενεργό"),
+                "Disabled" => StudioText("Disabled", "Ανενεργό"),
+                _ => StudioText("Unknown", "Άγνωστο")
+            };
+            void Display()
+            {
+                if (dialog.IsDisposed || dialog.Disposing) return;
+                string term = search.Text.Trim();
+                string selected = keys[Math.Max(0, state.SelectedIndex)];
+                list.BeginUpdate();
+                try
+                {
+                    list.Items.Clear();
+                    list.Groups.Clear();
+                    if (snapshot == null) return;
+                    foreach (var group in snapshot.Windhawk
+                        .Where(x => (selected.Length == 0 || x.State == selected) &&
+                            (term.Length == 0 || x.Id.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                             x.Area.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                        .GroupBy(x => x.Area))
+                    {
+                        var section = new ListViewGroup(group.Key, HorizontalAlignment.Left);
+                        list.Groups.Add(section);
+                        foreach (var item in group)
+                        {
+                            var row = new ListViewItem(item.Id, section) { Tag = item };
+                            row.SubItems.Add(item.Area); row.SubItems.Add(StateText(item.State)); list.Items.Add(row);
+                        }
+                    }
+                }
+                finally { list.EndUpdate(); }
+            }
+            list.SelectedIndexChanged += (_, _) =>
+            {
+                details.Text = list.SelectedItems.Count == 1 && list.SelectedItems[0].Tag is OpsisModCompatibility.WindhawkInventoryEntry item
+                    ? item.Id + " — " + item.Advice
+                    : StudioText("Select an entry for its compatibility advice.", "Επιλέξτε εγγραφή για τις οδηγίες συμβατότητας.");
+            };
+            search.TextChanged += (_, _) => Display();
+            state.SelectedIndexChanged += (_, _) => Display();
+            async Task Refresh()
+            {
+                if (busy) return;
+                busy = true; refresh.Enabled = false; snapshot = null; Display();
+                summary.Text = StudioText("Scanning discovered local configuration…", "Έλεγχος τοπικών ρυθμίσεων…");
+                try
+                {
+                    var scanned = await Task.Run(OpsisModCompatibility.ScanInventory);
+                    if (dialog.IsDisposed || dialog.Disposing) return;
+                    snapshot = scanned;
+                    int enabled = scanned.Windhawk.Count(x => x.State == "Configured enabled");
+                    int disabled = scanned.Windhawk.Count(x => x.State == "Disabled");
+                    int unknown = scanned.Windhawk.Count - enabled - disabled;
+                    summary.Text = StudioText("Discovered configuration: ", "Ρυθμίσεις που εντοπίστηκαν: ") +
+                        $"{enabled} / {disabled} / {unknown}  " +
+                        StudioText("(enabled / disabled / unknown). Not proof of runtime compatibility.",
+                            "(ενεργές / ανενεργές / άγνωστες). Δεν αποτελεί πιστοποίηση συμβατότητας.");
+                    Display();
+                }
+                catch (Exception ex)
+                {
+                    if (!dialog.IsDisposed && !dialog.Disposing)
+                        summary.Text = StudioText("Inventory unavailable: ", "Αδυναμία απογραφής: ") + ex.Message;
+                }
+                finally
+                {
+                    busy = false;
+                    if (!dialog.IsDisposed && !dialog.Disposing) refresh.Enabled = true;
+                }
+            }
+            refresh.Click += async (_, _) => await Refresh();
+            dialog.Shown += async (_, _) => await Refresh();
+            dialog.ShowDialog(this);
+        }
+
         private void ReportTaskbarProfile()
         {
             _statusLabel.Text = "Opsis — Taskbar profile applied.";
@@ -4348,6 +4467,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 AddText(recoveryCard, LocalizationManager.CurrentLanguage == "el"
                     ? "Ενιαίος φάκελος για αντίγραφα ρυθμίσεων Opsis. Τα αρχεία των Windows ελέγχονται με hashes και εκδόσεις, αλλά δεν αντικαθίστανται ούτε επαναφέρονται με απλή αντιγραφή."
                     : "Unified Opsis settings snapshots. Windows shell files are checked by version and hash but are never overwritten or restored by simple file copy.");
+                recoveryCard.Controls.Add(NewHoverButton(StudioText("Shell compatibility inventory", "Απογραφή συμβατότητας κελύφους"),
+                    ShowWindhawkCompatibilityInventory));
                 AddButtonGrid(recoveryCard,
                     (LocalizationManager.CurrentLanguage == "el" ? "Backup ρυθμίσεων" : "Back up settings", (_, _) =>
                     {
