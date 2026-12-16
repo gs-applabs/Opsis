@@ -247,10 +247,11 @@ public static class OpsisThemeBundle
                 receipts.Add(new(id, version, name, reviewed.Sha256, Digest(appearance), Digest(scene)));
                 SaveManaged(receipts);
             }
-            catch
+            catch (Exception failure)
             {
-                if (sceneSaved) WeatherSceneComposer.Delete(name);
-                AppearancePresets.Delete(name);
+                Compensate(failure,
+                    () => { if (sceneSaved) WeatherSceneComposer.Delete(name); },
+                    () => AppearancePresets.Delete(name));
                 throw;
             }
             return name;
@@ -284,6 +285,20 @@ public static class OpsisThemeBundle
             var settings = ReadManagedSettings(expected);
             AppearancePresets.ApplyReviewed(settings.Appearance);
         }
+    }
+
+    // Attempt every independent compensation even when one fails. Preserve
+    // the original operation error and every recovery error for the Recovery Hub.
+    internal static void Compensate(Exception failure, params Action[] recovery)
+    {
+        var errors = new System.Collections.Generic.List<Exception> { failure };
+        foreach (var action in recovery)
+        {
+            try { action(); }
+            catch (Exception rollback) { errors.Add(rollback); }
+        }
+        if (errors.Count > 1)
+            throw new AggregateException("Theme operation and compensation failed; use Recovery Hub snapshot.", errors);
     }
 
     // The existing appearance and weather services remain the sole owners.
@@ -329,12 +344,9 @@ public static class OpsisThemeBundle
             }
             catch (Exception failure)
             {
-                try
-                {
-                    if (appearanceRemoved) AppearancePresets.SavePortable(appearance);
-                    if (sceneRemoved) WeatherSceneComposer.Save(scene);
-                }
-                catch (Exception rollback) { throw new AggregateException("Theme removal and compensation failed; use Recovery Hub snapshot.", failure, rollback); }
+                Compensate(failure,
+                    () => { if (sceneRemoved) WeatherSceneComposer.Save(scene); },
+                    () => { if (appearanceRemoved) AppearancePresets.SavePortable(appearance); });
                 throw;
             }
         }
@@ -359,7 +371,11 @@ public static class OpsisThemeBundle
             throw new IOException("A local preset or scene already uses this name.");
         AppearancePresets.SavePortable(appearance);
         try { WeatherSceneComposer.Save(scene); }
-        catch { AppearancePresets.Delete(appearance.Name); throw; }
+        catch (Exception failure)
+        {
+            Compensate(failure, () => AppearancePresets.Delete(appearance.Name));
+            throw;
+        }
         return header.Name;
         }
     }
