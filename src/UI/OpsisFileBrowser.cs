@@ -14,7 +14,7 @@ namespace MotionDesk.UI;
 /// <summary>On-demand, OPSIS-owned local file browser. No Explorer replacement,
 /// shell hooks, background indexing, file association changes or registry writes.
 /// The existing ExplorerSessionStore remains the owner of saved folder sessions.</summary>
-internal sealed class OpsisFileBrowser : Form
+internal sealed class OpsisFileBrowser : EraChromeWindow
 {
     private const int EntryLimit = 2500, HistoryLimit = 64;
     private sealed record Entry(string Path, string Name, bool Folder, bool Linked, bool Hidden, long? Bytes, DateTime Modified);
@@ -64,7 +64,7 @@ internal sealed class OpsisFileBrowser : Form
         _open = Command("Open / Reveal", "folder-open", OpenSelected);
         _native = Command("Windows Explorer", "computer", OpenNative);
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
-        _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
+        _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Concat(new[]{"11","Opsis Aero"}).Cast<object>().ToArray());
         _profile.SelectedItem = _era;
         _profile.SelectedIndexChanged += (_,_) => { if (_profile.SelectedItem is string style) { _era = style; ApplyAppearance(); } };
         _view.Items.AddRange(new object[] {"Details","List","Icons"});
@@ -135,17 +135,18 @@ internal sealed class OpsisFileBrowser : Form
     {
         if (ExplorerSessionStore.IsLocalFolderSyntax(path)) _places.Items.Add(new Place(title,path));
     }
-    private string ArtEra => _era == "Opsis" ? "10" : _era;
+    private string ArtEra => _era is "Opsis" or "Opsis Aero" or "11" ? "10" : _era;
     private void ApplyAppearance()
     {
         bool high = SystemInformation.HighContrast;
-        var surface = high ? SystemColors.Window : _era == "Opsis" ? UiTheme.Surface : Color.White;
-        var ink = high ? SystemColors.WindowText : _era == "Opsis" ? UiTheme.TextPrimary : Color.FromArgb(25,34,45);
+        bool opsis = _era is "Opsis" or "11" or "Opsis Aero";
+        var surface = high ? SystemColors.Window : _era=="Opsis Aero" ? Color.FromArgb(17,43,67) : opsis ? UiTheme.Surface : Color.White;
+        var ink = high ? SystemColors.WindowText : _era=="Opsis Aero" ? Color.White : opsis ? UiTheme.TextPrimary : Color.FromArgb(25,34,45);
         var chrome = high ? SystemColors.Control : _era switch
         {
             "XP" => Color.FromArgb(216,231,249), "Vista" => Color.FromArgb(199,219,232),
             "7" => Color.FromArgb(222,239,250), "8" => Color.FromArgb(232,239,245),
-            "10" => Color.FromArgb(241,244,248), _ => UiTheme.PageBackground
+            "10" => Color.FromArgb(241,244,248), "Opsis Aero" => Color.FromArgb(12,30,49), _ => UiTheme.PageBackground
         };
         BackColor = chrome; ForeColor = ink; _toolbar.BackColor = chrome; _toolbar.ForeColor = ink;
         foreach (Control field in new Control[]{_list,_places,_search,_address,_detail}) { field.BackColor = surface; field.ForeColor = ink; }
@@ -167,6 +168,7 @@ internal sealed class OpsisFileBrowser : Form
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
         }
         _list.Invalidate();
+        SetEraChrome(_era);
     }
 
     private static void RequireLocalFolder(string path)
