@@ -23,6 +23,8 @@ internal sealed class ClassicStartMenu : Form
     private static DateTime _cachedAt;
 
     private readonly string _style;
+    private string? _companionDisplay;
+    private Rectangle _companionAnchor, _companionWork;
     private readonly ListBox _list = new() { BorderStyle = BorderStyle.None, IntegralHeight = false };
     private readonly TextBox _search = new() { BorderStyle = BorderStyle.FixedSingle };
     private readonly Panel _tiles = new() { AutoScroll = true, BackColor = Color.Transparent };
@@ -45,6 +47,47 @@ internal sealed class ClassicStartMenu : Form
         menu.Activate();
         SetForegroundWindow(menu.Handle);
         if (menu._search.Visible) menu._search.Focus(); else menu._list.Focus();
+    }
+
+    // Classic presentation is reused by the admitted companion, without
+    // enabling the native Start key hooks or creating a second shell owner.
+    internal static bool FitsCompanion(string style, Rectangle work, Rectangle anchor)
+    {
+        if (work.Width <= 0 || work.Height <= 0) return false;
+        // Conservative space admission for fixed-layout historic menus.
+        int scale = Math.Max(96, (int)Math.Ceiling(96.0 * Math.Min(anchor.Width, anchor.Height) / 38));
+        int width = style == "10" ? 670 : style == "XP" ? 384 : 410;
+        int height = style == "10" ? 560 : style == "XP" ? 500 : 530;
+        return work.Width >= width * (long)scale / 96 && work.Height >= height * (long)scale / 96;
+    }
+
+    internal static void ToggleCompanion(string style, Rectangle anchor, Screen screen)
+    {
+        if (_open is { IsDisposed: false } current)
+        {
+            bool same = DesktopLauncher.SameStartDisplay(current._companionDisplay, screen.DeviceName) && current._style == style;
+            current.Close();
+            if (same) return;
+        }
+        Toggle(style, anchor);
+        if (_open is { IsDisposed: false } menu)
+        {
+            menu._companionDisplay = screen.DeviceName;
+            menu._companionAnchor = anchor; menu._companionWork = screen.WorkingArea;
+            menu.DpiChanged += (_, _) => menu.Close();
+        }
+    }
+
+    internal static void CloseCompanion(string? display = null)
+    {
+        if (_open is { IsDisposed: false, _companionDisplay: not null } menu &&
+            (display == null || DesktopLauncher.SameStartDisplay(menu._companionDisplay, display))) menu.Close();
+    }
+
+    internal static void ReconcileCompanion(string display, Rectangle anchor, Rectangle work)
+    {
+        if (_open is { IsDisposed: false } menu && DesktopLauncher.SameStartDisplay(menu._companionDisplay, display) &&
+            (menu._companionAnchor != anchor || menu._companionWork != work)) menu.Close();
     }
 
     internal static bool IsOpen => _open is { IsDisposed: false };
@@ -77,10 +120,7 @@ internal sealed class ClassicStartMenu : Form
         {
             var size = style switch { "10" => new Size(S(670), S(560)), "XP" => new Size(S(384), S(500)), _ => new Size(S(410), S(530)) };
             size = new Size(Math.Min(size.Width, area.Width), Math.Min(size.Height, area.Height));
-            bool top = anchor.Top < area.Top + area.Height / 2;
-            int x = Math.Clamp(style is "7" or "Vista" ? anchor.Left : area.Left, area.Left, area.Right - size.Width);
-            int y = top ? area.Top : area.Bottom - size.Height;
-            Bounds = new Rectangle(new Point(x, y), size);
+            Bounds = DesktopLauncher.StartBounds(anchor, area, size);
         }
 
         _list.Font = Font;
