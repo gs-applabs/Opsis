@@ -91,6 +91,25 @@ public sealed class StartStudioForm : Form
         var nativeStart = new Button { Text = "Windows Start / Έναρξη Windows", AutoSize = true, Height = 30 };
         nativeStart.Click += (_, _) => { using var dialog = new NativeStartSettingsForm(); dialog.ShowDialog(this); };
         _toolbar.Controls.Add(nativeStart);
+        var companionStyle = new ComboBox { Width = 125, DropDownStyle = ComboBoxStyle.DropDownList,
+            AccessibleName = "OPSIS Start experience / Εμφάνιση Έναρξης OPSIS" };
+        companionStyle.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
+        try { companionStyle.SelectedItem = StartStudioPreferences.Read().CompanionMenuStyle; }
+        catch (Exception ex) { RotatingLogger.Write("Start experience: " + ex.Message); }
+        var saveCompanion = new Button { AutoSize = true, Text = "Apply menu / Εφαρμογή μενού" };
+        saveCompanion.Click += (_, _) =>
+        {
+            if (companionStyle.SelectedItem is not string style) return;
+            try
+            {
+                StartStudioPreferences.SetCompanionMenuStyle(style);
+                MotionDesk.Widgets.DesktopLauncher.CloseStart();
+                _info.Text = "OPSIS menu saved / Αποθηκεύτηκε: " + style;
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
+        };
+        _toolbar.Controls.Add(new Label { Text = "OPSIS menu", AutoSize = true, Margin = new Padding(8, 11, 3, 0) });
+        _toolbar.Controls.Add(companionStyle); _toolbar.Controls.Add(saveCompanion);
         var invocation = new Button { Text = "Start invocation / Κλήση Έναρξης", AutoSize = true, Height = 30 };
         invocation.Click += (_, _) =>
         {
