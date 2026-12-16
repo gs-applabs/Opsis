@@ -16,10 +16,15 @@ public static class StartStudioPreferences
         // Native Opsis launcher presentation; does not replace Windows Start.
         public string DisplayStyle { get; set; } = "List"; // List | Tiles | Compact
         public bool GroupByFolder { get; set; } = true;
-        public string MenuStyle { get; set; } = "Off"; // Off | XP | Vista | 7 | 8 | 10
+        public string MenuStyle { get; set; } = "Off"; // Native invocation only
+        public string CompanionMenuStyle { get; set; } = "Opsis"; // Independent OPSIS-owned presentation
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = "Opsis Glass"; // Safe, Opsis-owned taskbar only
     }
+    public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10" });
+    public static bool ValidCompanionMenuStyle(string? style) => style != null && CompanionMenuStyles.Contains(style);
+    internal static string EffectiveCompanionMenu(string style, bool highContrast) =>
+        !highContrast && ValidCompanionMenuStyle(style) ? style : "Opsis";
     public static IReadOnlyList<string> AvailablePowerActions { get; } = Array.AsReadOnly(new[] { "Lock", "Sign out", "Restart", "Shut down" });
     public static bool ValidPowerActions(string[]? actions) => actions != null && actions.Length <= AvailablePowerActions.Count &&
         actions.Distinct(StringComparer.Ordinal).Count() == actions.Length && actions.All(AvailablePowerActions.Contains);
@@ -157,7 +162,7 @@ public static class StartStudioPreferences
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
-                !ValidPowerActions(data.PowerActions) || !MotionDesk.UI.OpsisStartButtonArt.IsValid(data.StartButtonStyle))
+                !ValidCompanionMenuStyle(data.CompanionMenuStyle) || !ValidPowerActions(data.PowerActions) || !MotionDesk.UI.OpsisStartButtonArt.IsValid(data.StartButtonStyle))
                 throw new InvalidDataException("Invalid pinned shortcut metadata.");
             data.PinnedShortcuts = data.PinnedShortcuts.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             return data;
@@ -268,6 +273,19 @@ public static class StartStudioPreferences
             var data = Read();
             if (data.MenuStyle == style) return;
             data.MenuStyle = style;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    public static void SetCompanionMenuStyle(string style)
+    {
+        if (!ValidCompanionMenuStyle(style)) throw new ArgumentOutOfRangeException(nameof(style));
+        lock (Gate)
+        {
+            var data = Read();
+            if (data.CompanionMenuStyle == style) return;
+            data.CompanionMenuStyle = style;
             Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
             AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
