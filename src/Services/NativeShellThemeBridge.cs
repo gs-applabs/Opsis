@@ -56,19 +56,41 @@ public static class NativeShellThemeBridge
         return null;
     }
 
+    internal static bool ConflictsWithOpsisOwner(string id, bool companion, bool nativeTaskbar,
+        bool nativeGestures, bool nativeStart, bool classicStart)
+    {
+        if (!KnownId(id)) return true;
+        if (id == "windows-11-start-menu-styler") return companion || nativeStart || classicStart;
+        if (id == "windows-11-taskbar-styler" || id.StartsWith("taskbar-", StringComparison.Ordinal))
+            return companion || nativeTaskbar || nativeGestures;
+        return false;
+    }
+
+    private static void RequireOpsisOwnerAvailable(string id)
+    {
+        if (RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("OPSIS is shutting down.");
+        // Only read classic Start preferences for the Start target.
+        bool classic = id == "windows-11-start-menu-styler" && StartStudioPreferences.Read().MenuStyle != "Off";
+        if (ConflictsWithOpsisOwner(id, AppSettings.Peek().ReplaceWindowsTaskbar,
+            ShellEngine.TaskbarConfigured, TaskbarMouse.WheelVolume || TaskbarMouse.MiddleClickClose,
+            ShellStartEngine.StartConfigured, classic))
+            throw new InvalidOperationException("An OPSIS shell owner is configured. Restore that surface before changing the external provider.");
+    }
+
     private static async Task EnsureWritable(string id)
     {
         if (!KnownId(id)) throw new ArgumentOutOfRangeException(nameof(id));
         if (!WindowsPlatformCapabilities.IsSupportedHost || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Windows 11 compatibility review is required.");
-        if ((id == "windows-11-taskbar-styler" || id.StartsWith("taskbar-", StringComparison.Ordinal)) && AppSettings.Peek().ReplaceWindowsTaskbar)
-            throw new InvalidOperationException("Turn off the Opsis replacement taskbar before using native Taskbar Styler.");
+        RequireOpsisOwnerAvailable(id);
         // A fresh inventory at the explicit write boundary, not a stale
         // cached UI diagnostic or a new background polling service.
         var findings = await Task.Run(OpsisModCompatibility.Scan);
         if (findings.Any(x => OpsisModCompatibility.BlocksNativeTheme(id, x)))
             throw new InvalidOperationException("A competing or unreviewed shell modification is present. Resolve it in the external provider first.");
         await Task.Run(WindowsUpdateGuard.RequireNativeWrite);
+        RequireOpsisOwnerAvailable(id);
     }
 
     // Parse only the official schema-1 CLI envelope, never execute or render it.
@@ -84,7 +106,11 @@ public static class NativeShellThemeBridge
         PluginCapabilityManifest.RequireUniqueFields(data);
         if (data.GetProperty("id").GetString() != id || data.GetProperty("key").GetString() != KeyFor(id))
             throw new InvalidDataException("Unexpected Windhawk theme response.");
-        var value = data.GetProperty("value");
+        return ReadScalar(data.GetProperty("value"), id);
+    }
+
+    private static string ReadScalar(JsonElement value, string id)
+    {
         string? result = value.ValueKind switch
         {
             JsonValueKind.String => value.GetString(),
@@ -95,6 +121,29 @@ public static class NativeShellThemeBridge
         if (result == null) throw new InvalidDataException("Setting is not initialized. Configure it in Windhawk first.");
         if (!SafeStoredTheme(result)) throw new InvalidDataException("Unsupported theme value.");
         return result!;
+    }
+
+    // Beta CLI reports the previous and requested value. This is post-write
+    // evidence, not a compare-and-swap lock on the external provider.
+    internal static void RequireWriteReceipt(string json, string id, string previous, string requested)
+    {
+        if (!KnownId(id) || json.Length > OutputLimit) throw new InvalidDataException("Invalid CLI write receipt.");
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        PluginCapabilityManifest.RequireUniqueFields(root);
+        if (root.GetProperty("schemaVersion").GetInt32() != 1 || !root.GetProperty("success").GetBoolean())
+            throw new InvalidDataException("Unsupported Windhawk write receipt. Re-read the actual setting.");
+        var data = root.GetProperty("data");
+        PluginCapabilityManifest.RequireUniqueFields(data);
+        var changes = data.GetProperty("changes");
+        if (data.GetProperty("id").GetString() != id || changes.ValueKind != JsonValueKind.Array || changes.GetArrayLength() != 1)
+            throw new InvalidDataException("Unexpected Windhawk write receipt. Re-read the actual setting.");
+        var change = changes[0];
+        PluginCapabilityManifest.RequireUniqueFields(change);
+        if (change.GetProperty("key").GetString() != KeyFor(id) ||
+            ReadScalar(change.GetProperty("value"), id) != requested ||
+            ReadScalar(change.GetProperty("previousValue"), id) != previous)
+            throw new InvalidOperationException("Windhawk reported a different change or a concurrent edit. Re-read the actual setting; no automatic overwrite.");
     }
 
     private const int OutputLimit = 65536;
@@ -139,7 +188,11 @@ public static class NativeShellThemeBridge
         using var cliLock = new FileStream(cli, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var hostLock = new FileStream(host, FileMode.Open, FileAccess.Read, FileShare.Read);
         RequireSignedCliPair(cli, host);
-        if (theme != null) await Task.Run(WindowsUpdateGuard.RequireNativeWrite);
+        if (theme != null)
+        {
+            await Task.Run(WindowsUpdateGuard.RequireNativeWrite);
+            RequireOpsisOwnerAvailable(id);
+        }
         var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(cli)! };
         foreach (var token in new[] { "--json", "--quiet", "mod", "settings", theme == null ? "get" : "set", id })
@@ -225,8 +278,9 @@ public static class NativeShellThemeBridge
             }
             await EnsureWritable(id);
             RequireObservedTheme(current, await ReadThemeCore(id));
-            await Run(id, theme);
+            string receipt = await Run(id, theme);
             var actual = await ReadThemeCore(id);
+            RequireWriteReceipt(receipt, id, current, theme);
             if (actual != theme) throw new InvalidOperationException("Theme readback differs; restore the original if necessary.");
             return actual;
         }
@@ -248,7 +302,8 @@ public static class NativeShellThemeBridge
             {
                 await EnsureWritable(id);
                 RequireObservedTheme(current, await ReadThemeCore(id));
-                await Run(id, original);
+                string receipt = await Run(id, original);
+                RequireWriteReceipt(receipt, id, current, original);
             }
             var actual = await ReadThemeCore(id);
             if (actual != original) throw new InvalidOperationException("Theme restore readback differs.");
