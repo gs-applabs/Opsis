@@ -4815,6 +4815,11 @@ try
         OpsisModCompatibility.ResolveWindhawkDisabled(0, 1, 0, true) == true &&
         OpsisModCompatibility.ResolveWindhawkDisabled(null, null, null, false) == null,
         "Windhawk user scope and revoked mods follow upstream disabled semantics");
+    Check(!OpsisModCompatibility.HasWindhawkLibrary(null) &&
+        !OpsisModCompatibility.HasWindhawkLibrary("") &&
+        !OpsisModCompatibility.HasWindhawkLibrary(1) &&
+        OpsisModCompatibility.HasWindhawkLibrary("fixture.dll"),
+        "Windhawk 1.7.3/2.0 installed configuration requires a nonempty library name; no library execution");
     Check(OpsisTaskbarDesigner.ValidGesture("Quick settings") && !OpsisTaskbarDesigner.ValidGesture("run.exe") &&
         OpsisTaskbarDesigner.ValidVolumeStyle("Compact") && !OpsisTaskbarDesigner.ValidVolumeStyle("unknown"),
         "P2 gesture and sound styles have fixed allowlists");
