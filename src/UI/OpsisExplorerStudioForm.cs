@@ -60,16 +60,21 @@ public sealed class OpsisExplorerStudioForm : Form
         {
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
             string caption = marker.Text;
-            var undo = new Button { AutoSize = true, Text = "Undo edit / Αναίρεση", Enabled = false,
-                AccessibleName = "Undo unsaved change: " + caption };
+            var undo = new Button { AutoSize = true, Text = "↶", Enabled = false,
+                AccessibleName = "Undo unsaved change / Αναίρεση: " + caption };
             undo.Click += (_, _) => { if (_observed != null && _observed.TryGetValue(key, out int value)) set(value); };
-            if (marker != editor) row.Controls.Add(marker);
-            row.Controls.Add(editor); row.Controls.Add(undo);
+            if (marker != editor)
+            {
+                var field = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+                field.Controls.Add(marker); field.Controls.Add(editor); row.Controls.Add(field);
+            }
+            else row.Controls.Add(editor);
+            row.Controls.Add(undo);
             options.Controls.Add(row);
             editRows.Add((key, marker, caption, undo, set));
         }
         var pendingSummary = new Label { AutoSize = true, MaximumSize = new Size(490, 0),
-            Text = "Pending edits / Εκκρεμείς αλλαγές: 0" };
+            Text = "Pending edits / Εκκρεμείς αλλαγές: 0 · ↶ Undo / Αναίρεση" };
         options.Controls.Add(pendingSummary);
         AddEditRow("HideFileExt", _extensions, _extensions, v => _extensions.Checked = v == 0);
         AddEditRow("Hidden", _hidden, _hidden, v => _hidden.Checked = v == 1);
@@ -429,13 +434,14 @@ public sealed class OpsisExplorerStudioForm : Form
             foreach (var row in editRows)
             {
                 bool dirty = changed.Contains(row.Key);
-                row.Marker.Text = row.Caption + (dirty ? "  • Edited / Αλλαγή" : "");
+                row.Marker.Text = row.Caption + (dirty ? "  •" : "");
+                row.Marker.AccessibleDescription = dirty ? "Unsaved change / Μη αποθηκευμένη αλλαγή" : "Matches current / Τρέχουσα τιμή";
                 row.Marker.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText :
                     dirty ? UiTheme.AccentCyan : UiTheme.TextPrimary;
                 row.Undo.Enabled = dirty;
             }
             pendingSummary.Text = _observed == null ? "Read settings first / Απαιτείται ανάγνωση" :
-                "Pending edits / Εκκρεμείς αλλαγές: " + count;
+                "Pending edits / Εκκρεμείς αλλαγές: " + count + " · ↶ Undo / Αναίρεση";
             undoAll.Enabled = count > 0;
             apply.Enabled = count > 0;
             apply.Text = "Apply / Εφαρμογή (" + count + ")";
@@ -492,14 +498,26 @@ public sealed class OpsisExplorerStudioForm : Form
                 OpsisRecoveryHub.Snapshot("Before Explorer Studio preference changes");
                 ExplorerViewProfiles.ApplyOptions(changes,observed);
                 LoadValues();
-                MessageBox.Show(this, "Explorer settings applied. Some changes may appear in the next Explorer window.",
+                // Unchecked edits are still drafts, not silently discarded.
+                // Re-stage only against an unchanged baseline after readback.
+                int staleDrafts = 0;
+                foreach (var draft in reviewed.Where(x => !changes.ContainsKey(x.Name)))
+                {
+                    if (_observed == null || !_observed.TryGetValue(draft.Name, out int current))
+                    { staleDrafts++; continue; }
+                    if (current == draft.After) continue;
+                    if (current != draft.Before) { staleDrafts++; continue; }
+                    editRows.Single(x => x.Key == draft.Name).Set(draft.After);
+                }
+                MessageBox.Show(this, "Explorer settings applied. Some changes may appear in the next Explorer window." +
+                    (staleDrafts > 0 ? "\n" + staleDrafts + " unchecked drafts need review because current settings changed or could not be read." : ""),
                     "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         };
         restore.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Restore the original Explorer settings recorded before Opsis?",
+            if (MessageBox.Show(this, "Restore the original Explorer settings recorded before Opsis? Unsaved edits will be discarded.",
                 "Opsis Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
