@@ -15,7 +15,7 @@ internal static class EraShellIconArt
     internal static Bitmap? Render(string era, string role, int size)
     {
         if (size < 8 || size > 256 || Array.IndexOf(Roles, role) < 0 ||
-            era is not ("XP" or "Vista" or "7" or "8" or "10")) return null;
+            era is not ("XP" or "Vista" or "7" or "8" or "10" or "11")) return null;
         var image = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         try
         {
@@ -29,18 +29,19 @@ internal static class EraShellIconArt
             }
             g.ScaleTransform(size / 32f, size / 32f);
             bool xp = era == "XP";
-            bool flat = era is "8" or "10";
+            bool flat = era is "8" or "10" or "11";
             Color edge = flat ? Color.FromArgb(34, 86, 128) : xp ? Color.FromArgb(83, 91, 94) : Color.FromArgb(62, 95, 119);
             Color blue = era switch
             {
                 "XP" => Color.FromArgb(42, 127, 220), "Vista" => Color.FromArgb(40, 112, 166),
                 "7" => Color.FromArgb(51, 142, 194), "8" => Color.FromArgb(15, 157, 213),
+                "11" => Color.FromArgb(64, 139, 221),
                 _ => Color.FromArgb(38, 117, 184)
             };
             Color light = flat ? blue : era == "Vista" ? Color.FromArgb(169, 210, 235) : Color.FromArgb(200, 237, 253);
             Color gold = era switch { "XP" => Color.FromArgb(255, 201, 77),
                 "Vista" => Color.FromArgb(216, 171, 83), "7" => Color.FromArgb(238, 191, 86),
-                "8" => Color.FromArgb(245, 198, 83), _ => Color.FromArgb(241, 185, 71) };
+                "8" => Color.FromArgb(245, 198, 83), "11" => Color.FromArgb(250, 198, 80), _ => Color.FromArgb(241, 185, 71) };
             using var outline = new Pen(edge, 1.15f) { LineJoin = LineJoin.Round };
             using var ink = new SolidBrush(edge);
             void Panel(RectangleF r, Color top, Color bottom)

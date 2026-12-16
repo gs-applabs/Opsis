@@ -14,7 +14,7 @@ internal sealed class ShellPickerForm : Form
     {
         Text="Shell Picker / Επιλογή Shell";
         StartPosition=FormStartPosition.CenterParent;
-        Size=new Size(650,510); MinimumSize=new Size(500,400);
+        Size=new Size(900,600); MinimumSize=new Size(700,470);
         AutoScaleMode=AutoScaleMode.Dpi; Font=UiTheme.FontBody;
         var layout=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=5, Padding=new Padding(16) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -27,7 +27,11 @@ internal sealed class ShellPickerForm : Form
         var list=new ListBox { Dock=DockStyle.Fill, AccessibleName="Shell profile / Προφίλ Shell" };
         list.Items.AddRange(ShellPicker.Names);
         list.SelectedItem=ShellPicker.Current();
-        var preview=new Label { AutoSize=true, MaximumSize=new Size(560,0) };
+        var preview=new Label { AutoSize=true, MaximumSize=new Size(820,0) };
+        var picture=new ShellProfilePreview { Dock=DockStyle.Fill };
+        var choices=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1 };
+        choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34)); choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));
+        choices.Controls.Add(list,0,0); choices.Controls.Add(picture,1,0);
         var apply=new Button { AutoSize=true, Text="Apply shell / Εφαρμογή Shell", Enabled=false };
         var cancel=new Button { AutoSize=true, Text="Cancel / Άκυρο", DialogResult=DialogResult.Cancel };
         var actions=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
@@ -35,6 +39,7 @@ internal sealed class ShellPickerForm : Form
         void Describe()
         {
             apply.Enabled=list.SelectedItem is string;
+            picture.Selection=list.SelectedItem as string;
             preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
                 name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep native settings. / Επιστροφή στην εγγενή γραμμή Windows." :
                 DescribeRecipe(ShellPicker.For(name));
@@ -49,7 +54,7 @@ internal sealed class ShellPickerForm : Form
             try { ShellPicker.Apply(name); DialogResult=DialogResult.OK; Close(); }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Error); Describe(); }
         };
-        layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(list,0,2);
+        layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(choices,0,2);
         layout.Controls.Add(preview,0,3); layout.Controls.Add(actions,0,4); Controls.Add(layout);
         AcceptButton=apply; CancelButton=cancel; Describe();
     }
