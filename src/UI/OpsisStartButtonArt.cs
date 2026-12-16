@@ -9,6 +9,7 @@ namespace MotionDesk.UI;
 /// <summary>Reusable, GDI+ rendered Opsis Start emblems. No shell hooks, DLL injection or bitmap assets.</summary>
 public static class OpsisStartButtonArt
 {
+    public const string DefaultStyle = "Spectrum Original";
     public static readonly string[] Styles = { "Opsis Glass", "Crystal", "Aurora", "Obsidian", "Minimal", "Classic", "Win11 Fluent", "Win11 Glass", "Win11 Dark", "Win11 Sharp", "Opsis Square",
         "Era XP", "Era Vista", "Era 7", "Era 8", "Era 10",
         "Spectrum Original", "Spectrum Blue", "Spectrum Emerald", "Spectrum Violet", "Spectrum Ruby", "Spectrum Gold", "Spectrum Silver" };
@@ -63,7 +64,7 @@ public static class OpsisStartButtonArt
     public static void Draw(Graphics graphics, Rectangle bounds, string? style, Icon? applicationIcon = null)
     {
         if (bounds.Width < 8 || bounds.Height < 8) return;
-        style = style != null && IsValid(style) ? style : Styles[0];
+        style = style != null && IsValid(style) ? style : DefaultStyle;
         var g = graphics;
         var state = g.Save();
         try
@@ -74,25 +75,7 @@ public static class OpsisStartButtonArt
             var rect = new Rectangle(bounds.X + (bounds.Width - side) / 2, bounds.Y + (bounds.Height - side) / 2, side, side);
             if (style.StartsWith("Era ", StringComparison.Ordinal))
             {
-                var era = style[4..];
-                bool flat = era is "8" or "10";
-                Color top = era switch
-                {
-                    "XP" => Color.FromArgb(111, 190, 86), "Vista" => Color.FromArgb(113, 181, 222),
-                    "7" => Color.FromArgb(148, 218, 249), "8" => Color.FromArgb(25, 136, 176),
-                    _ => Color.FromArgb(36, 76, 118)
-                };
-                Color bottom = era switch
-                {
-                    "XP" => Color.FromArgb(33, 99, 45), "Vista" => Color.FromArgb(22, 38, 63),
-                    "7" => Color.FromArgb(31, 78, 144), _ => top
-                };
-                var face = Rectangle.Inflate(rect, -1, -1);
-                using var shape = RoundedSquare(face, flat ? 2 : Math.Max(3, side / 3f));
-                using var fill = new LinearGradientBrush(face, top, bottom, 90f);
-                using var border = new Pen(flat ? Color.FromArgb(170, Color.White) : Color.FromArgb(225, 214, 240, 250));
-                g.FillPath(fill, shape); g.DrawPath(border, shape);
-                DrawMark(g, face, Color.White, true, applicationIcon);
+                DrawEra(g, bounds, rect, style[4..]);
                 return;
             }
             if (style.StartsWith("Spectrum ", StringComparison.Ordinal))
@@ -165,6 +148,76 @@ public static class OpsisStartButtonArt
             DrawMark(g, rect, Color.White, style == "Opsis Glass", applicationIcon);
         }
         finally { g.Restore(state); }
+    }
+
+    // Independently drawn historic silhouettes and four-pane motifs.
+    // No bundled Microsoft resource files; Spectrum remains the OPSIS identity.
+    private static void DrawEra(Graphics g, Rectangle bounds, Rectangle rect, string era)
+    {
+        if (era is "8" or "10")
+        {
+            var face = Rectangle.Inflate(rect, -Math.Max(1, rect.Width / 7), -Math.Max(1, rect.Height / 7));
+            DrawEraPanes(g, face, era == "8" ? Color.FromArgb(15, 157, 213) : Color.White, false);
+            return;
+        }
+        bool xp = era == "XP";
+        bool wide = xp && bounds.Width >= bounds.Height * 1.55;
+        var faceRect = wide ? Rectangle.Inflate(bounds, -2, -3) : Rectangle.Inflate(rect, -1, -1);
+        Color eraTop = xp ? Color.FromArgb(125, 202, 91) : era == "Vista" ? Color.FromArgb(87, 148, 185) : Color.FromArgb(139, 217, 252);
+        Color eraBottom = xp ? Color.FromArgb(32, 113, 37) : era == "Vista" ? Color.FromArgb(14, 30, 43) : Color.FromArgb(12, 51, 104);
+        using var fill = new LinearGradientBrush(faceRect, eraTop, eraBottom, 90f);
+        using var edge = new Pen(xp ? Color.FromArgb(29, 90, 37) : Color.FromArgb(190, 219, 241, 252));
+        if (xp)
+        {
+            using var shape = RoundedSquare(faceRect, Math.Max(2, faceRect.Height / 4f));
+            g.FillPath(fill, shape); g.DrawPath(edge, shape);
+        }
+        else
+        {
+            g.FillEllipse(fill, faceRect); g.DrawEllipse(edge, faceRect);
+            if (faceRect.Width > 10 && faceRect.Height > 10)
+            {
+                var gloss = new Rectangle(faceRect.X + faceRect.Width / 6, faceRect.Y + 2, faceRect.Width * 2 / 3, Math.Max(2, faceRect.Height / 3));
+                using var shine = new LinearGradientBrush(gloss, Color.FromArgb(160, Color.White), Color.FromArgb(0, Color.White), 90f);
+                g.FillEllipse(shine, gloss);
+            }
+        }
+        int markSize = Math.Max(3, (int)(faceRect.Height * .66));
+        var mark = new Rectangle(wide ? faceRect.Left + 4 : faceRect.Left + (faceRect.Width - markSize) / 2,
+            faceRect.Top + (faceRect.Height - markSize) / 2, markSize, markSize);
+        DrawEraPanes(g, mark, Color.White, true);
+        if (wide)
+        {
+            using var font = new Font("Tahoma", Math.Max(6, faceRect.Height * .32f), FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel);
+            var label = new Rectangle(mark.Right + 3, faceRect.Top, Math.Max(1, faceRect.Right - mark.Right - 5), faceRect.Height);
+            TextRenderer.DrawText(g, "start", font, label, Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+    }
+
+    private static void DrawEraPanes(Graphics g, Rectangle r, Color mono, bool historic)
+    {
+        if (r.Width < 3 || r.Height < 3) return;
+        var colors = historic ? new[] { Color.FromArgb(245, 89, 49), Color.FromArgb(133, 194, 56),
+            Color.FromArgb(45, 154, 231), Color.FromArgb(255, 201, 49) } : new[] { mono, mono, mono, mono };
+        // A slight flowing flag for XP/Aero, perspective quadrilateral for later eras.
+        float w = r.Width, h = r.Height;
+        PointF P(float x, float y) => new(r.X + x * w, r.Y + y * h);
+        PointF[][] panes = historic ? new[] {
+            new[] { P(.04f,.18f),P(.47f,.08f),P(.47f,.46f),P(.04f,.56f) },
+            new[] { P(.53f,.08f),P(.96f,.18f),P(.96f,.56f),P(.53f,.46f) },
+            new[] { P(.04f,.62f),P(.47f,.52f),P(.47f,.90f),P(.04f,1f) },
+            new[] { P(.53f,.52f),P(.96f,.62f),P(.96f,1f),P(.53f,.90f) }
+        } : new[] {
+            new[] { P(.03f,.20f),P(.46f,.13f),P(.46f,.48f),P(.03f,.48f) },
+            new[] { P(.51f,.12f),P(.97f,.03f),P(.97f,.48f),P(.51f,.48f) },
+            new[] { P(.03f,.53f),P(.46f,.53f),P(.46f,.87f),P(.03f,.80f) },
+            new[] { P(.51f,.53f),P(.97f,.53f),P(.97f,.97f),P(.51f,.88f) }
+        };
+        for (int i = 0; i < panes.Length; i++)
+        {
+            using var brush = new SolidBrush(colors[i]);
+            g.FillPolygon(brush, panes[i]);
+        }
     }
 
     private static GraphicsPath RoundedSquare(Rectangle r, float radius)
