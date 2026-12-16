@@ -235,7 +235,8 @@ internal sealed class DesktopLauncher : Form
             shortcuts.Controls.Add(_pinUp); shortcuts.Controls.Add(_pinDown);
             _results.SelectedIndexChanged += (_, _) => UpdatePinButton();
             Add(MainWindow.StudioText("Windows Start", "Έναρξη Windows"), VirtualWorkspaces.OpenNativeStart);
-            Add(MainWindow.StudioText("Explorer", "Εξερεύνηση"), () => Process.Start("explorer.exe"));
+            Add(MainWindow.StudioText("OPSIS Explorer", "Εξερεύνηση OPSIS"), () => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(); });
+            Add(MainWindow.StudioText("Windows Explorer", "Εξερεύνηση Windows"), () => Process.Start("explorer.exe"));
             Add(MainWindow.StudioText("Opsis settings", "Ρυθμίσεις Opsis"), () => TrayApplicationContext.OpenPage?.Invoke("Settings"));
             Add(MainWindow.StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView);
             try
