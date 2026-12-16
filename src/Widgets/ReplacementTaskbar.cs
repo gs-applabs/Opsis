@@ -25,7 +25,7 @@ internal sealed class ReplacementTaskbar : Form
     private readonly Panel _root = new() { Dock = DockStyle.Fill };
     private readonly Button _start = new();
     private readonly string _displayId;
-    private string _startArtStyle = "Opsis Glass";
+    private string _startArtStyle = OpsisStartButtonArt.DefaultStyle;
     private readonly System.Drawing.Icon? _opsisIcon = LoadOpsisIcon();
 
     private static System.Drawing.Icon? LoadOpsisIcon()
@@ -434,7 +434,7 @@ internal sealed class ReplacementTaskbar : Form
         BackColor = _root.BackColor = _apps.BackColor = background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
         try { _startArtStyle = StartStudioPreferences.Read().StartButtonStyle; }
-        catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = "Opsis Glass"; }
+        catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = OpsisStartButtonArt.DefaultStyle; }
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;
         string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
@@ -459,7 +459,7 @@ internal sealed class ReplacementTaskbar : Form
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
         ClearHover();
         _apps.Padding = Padding.Empty;
-        _start.Size = new Size(_visual.Style == "Compact" ? 60 : 66, _visual.Style == "Compact" ? 32 : 38);
+        _start.Size = new Size(!vertical && _startArtStyle == "Era XP" ? 94 : _visual.Style == "Compact" ? 60 : 66, _visual.Style == "Compact" ? 32 : 38);
         _taskView.Size = new Size(_visual.Style == "Compact" ? 35 : 42, _visual.Style == "Compact" ? 32 : 36);
         _clock.Size = new Size(104, _visual.Style == "Compact" ? 35 : 42);
         foreach (var fixedButton in new[] { _start, _taskView, _clock }) StyleButton(fixedButton, false);
