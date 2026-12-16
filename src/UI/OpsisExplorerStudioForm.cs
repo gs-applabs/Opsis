@@ -53,12 +53,39 @@ public sealed class OpsisExplorerStudioForm : Form
             Padding = new Padding(17, 15, 8, 7), AutoScroll = true
         };
         _home.Items.AddRange(new object[] { "This PC / Αυτός ο υπολογιστής", "Home / Αρχική" });
-        options.Controls.Add(_extensions);
-        options.Controls.Add(_hidden);
-        options.Controls.Add(_compact);
-        options.Controls.Add(_statusBar); options.Controls.Add(_sync); options.Controls.Add(_handlers);
-        options.Controls.Add(new Label { Text = "Open Explorer at / Εκκίνηση Explorer", AutoSize = true });
-        options.Controls.Add(_home);
+        // OPSIS-native staged editing: the observed Windows snapshot is the
+        // baseline, not an assumed factory default. Undo never writes to Windows.
+        var editRows = new List<(string Key, Control Marker, string Caption, Button Undo, Action<int> Set)>();
+        void AddEditRow(string key, Control editor, Control marker, Action<int> set)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
+            string caption = marker.Text;
+            var undo = new Button { AutoSize = true, Text = "Undo edit / Αναίρεση", Enabled = false,
+                AccessibleName = "Undo unsaved change: " + caption };
+            undo.Click += (_, _) => { if (_observed != null && _observed.TryGetValue(key, out int value)) set(value); };
+            if (marker != editor) row.Controls.Add(marker);
+            row.Controls.Add(editor); row.Controls.Add(undo);
+            options.Controls.Add(row);
+            editRows.Add((key, marker, caption, undo, set));
+        }
+        var pendingSummary = new Label { AutoSize = true, MaximumSize = new Size(490, 0),
+            Text = "Pending edits / Εκκρεμείς αλλαγές: 0" };
+        options.Controls.Add(pendingSummary);
+        AddEditRow("HideFileExt", _extensions, _extensions, v => _extensions.Checked = v == 0);
+        AddEditRow("Hidden", _hidden, _hidden, v => _hidden.Checked = v == 1);
+        AddEditRow("UseCompactMode", _compact, _compact, v => _compact.Checked = v == 1);
+        AddEditRow("ShowStatusBar", _statusBar, _statusBar, v => _statusBar.Checked = v == 1);
+        AddEditRow("ShowSyncProviderNotifications", _sync, _sync, v => _sync.Checked = v == 1);
+        AddEditRow("ShowPreviewHandlers", _handlers, _handlers, v => _handlers.Checked = v == 1);
+        var homeLabel = new Label { Text = "Open Explorer at / Εκκίνηση Explorer", AutoSize = true };
+        AddEditRow("LaunchTo", _home, homeLabel, v => _home.SelectedIndex = v == 1 ? 0 : 1);
+        var undoAll = new Button { Text = "Discard staged edits / Αναίρεση όλων", AutoSize = true, Enabled = false };
+        undoAll.Click += (_, _) =>
+        {
+            if (_observed == null) return;
+            foreach (var row in editRows) row.Set(_observed[row.Key]);
+        };
+        options.Controls.Add(undoAll);
         var commands = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 480 };
         foreach (var target in new[] { ("This PC", "shell:MyComputerFolder"), ("Home", "shell:HomeFolder"),
             ("Downloads", "shell:Downloads"), ("Recycle Bin", "shell:RecycleBinFolder") })
@@ -396,7 +423,20 @@ public sealed class OpsisExplorerStudioForm : Form
         void UpdatePreview()
         {
             _preview.Invalidate();
-            int count = _observed == null ? 0 : ExplorerViewProfiles.ReviewChanges(_observed,RequestedOptions()).Count;
+            var changed = _observed == null ? new HashSet<string>(StringComparer.Ordinal) :
+                ExplorerViewProfiles.ReviewChanges(_observed, RequestedOptions()).Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+            int count = changed.Count;
+            foreach (var row in editRows)
+            {
+                bool dirty = changed.Contains(row.Key);
+                row.Marker.Text = row.Caption + (dirty ? "  • Edited / Αλλαγή" : "");
+                row.Marker.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText :
+                    dirty ? UiTheme.AccentCyan : UiTheme.TextPrimary;
+                row.Undo.Enabled = dirty;
+            }
+            pendingSummary.Text = _observed == null ? "Read settings first / Απαιτείται ανάγνωση" :
+                "Pending edits / Εκκρεμείς αλλαγές: " + count;
+            undoAll.Enabled = count > 0;
             apply.Enabled = count > 0;
             apply.Text = "Apply / Εφαρμογή (" + count + ")";
         }
@@ -405,7 +445,15 @@ public sealed class OpsisExplorerStudioForm : Form
         _home.SelectedIndexChanged += (_,_) => UpdatePreview();
         // Re-evaluate after LoadValues publishes the complete observed snapshot.
         _previewStateChanged = UpdatePreview;
-        refresh.Click += (_, _) => LoadValues();
+        bool ConfirmDiscard() => _observed == null ||
+            ExplorerViewProfiles.ReviewChanges(_observed, RequestedOptions()).Count == 0 ||
+            MessageBox.Show(this, "Discard unsaved Explorer edits? / Απόρριψη μη αποθηκευμένων αλλαγών;",
+                "Opsis Explorer", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        refresh.Click += (_, _) => { if (ConfirmDiscard()) LoadValues(); };
+        FormClosing += (_, e) =>
+        {
+            if (e.CloseReason == CloseReason.UserClosing && !ConfirmDiscard()) e.Cancel = true;
+        };
         apply.Click += (_, _) =>
         {
             if (WindowsUpdateGuard.RequiresReview || SafeModeService.IsSafeMode)
