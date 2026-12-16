@@ -1749,6 +1749,12 @@ try
     var mergedLibrary=ExplorerSessionStore.MergeLibrary(libraryRows);
     Check(mergedLibrary.Added==1 && ExplorerSessionStore.MergeLibrary(libraryRows).Existing==1,"Explorer library import is non-destructive and idempotent");
     Check(ExplorerSessionStore.ReadNamed("Rolling13 fixture").SequenceEqual(libraryRows.Sessions[0].Folders),"Explorer library persisted through existing named store");
+    var conflictingLibrary = new ExplorerSessionStore.SessionLibrary(1,new[]{
+        new ExplorerSessionStore.PortableSession(1,"rolling13 fixture",new[]{@"C:\Temp",@"C:\Windows"})});
+    var conflictResult=ExplorerSessionStore.MergeLibrary(conflictingLibrary);
+    Check(conflictResult.Added==0 && conflictResult.Existing==0 && conflictResult.Conflicts==1 &&
+        ExplorerSessionStore.ReadNamed("Rolling13 fixture").SequenceEqual(libraryRows.Sessions[0].Folders),
+        "3800 Explorer library reports order/name conflict without overwriting existing session");
     ExplorerSessionStore.DeleteNamed("Rolling13 fixture");
     bool duplicateLibrary=false;try{ExplorerSessionStore.ParseLibrary(JsonSerializer.Serialize(new ExplorerSessionStore.SessionLibrary(1,new[]{libraryRows.Sessions[0],libraryRows.Sessions[0]})));}catch(InvalidDataException){duplicateLibrary=true;}
     Check(duplicateLibrary,"Explorer library refuses duplicate names before persistence");
@@ -3275,6 +3281,25 @@ try
     try{OpsisThemeBundle.ApplyCombined(()=>{},()=>throw new IOException("fixture weather failure"),()=>throw new InvalidOperationException("fixture rollback failure"));}
     catch(AggregateException ex){combinedAggregate=ex.InnerExceptions.Count==2;}
     Check(combinedAggregate,"Managed theme exposes both operation and rollback failures");
+    int recoveryAttempts3800=0;
+    var operationFailure3800=new IOException("fixture operation failure");
+    bool allCompensationErrors3800=false;
+    try
+    {
+        OpsisThemeBundle.Compensate(operationFailure3800,
+            ()=>{recoveryAttempts3800++;throw new IOException("fixture first recovery failure");},
+            ()=>{recoveryAttempts3800++;throw new InvalidOperationException("fixture second recovery failure");},
+            ()=>recoveryAttempts3800++);
+    }
+    catch(AggregateException ex)
+    {
+        allCompensationErrors3800=ex.InnerExceptions.Count==3 &&
+            ReferenceEquals(ex.InnerExceptions[0],operationFailure3800);
+    }
+    Check(recoveryAttempts3800==3 && allCompensationErrors3800,
+        "3800 managed theme compensation attempts every independent recovery and preserves all errors");
+    OpsisThemeBundle.Compensate(operationFailure3800,()=>recoveryAttempts3800++);
+    Check(recoveryAttempts3800==4,"3800 successful compensation returns to original exception handler");
     Directory.CreateDirectory(u111SceneCollision);
     bool u111SceneRefused = false;
     try { WeatherSceneComposer.Save(new WeatherSceneComposer.Scene { Name = "Occupied Scene" }); }
