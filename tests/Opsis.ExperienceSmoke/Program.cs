@@ -2923,6 +2923,13 @@ try
         Check(wideStart.GetPixel(10,19).A > 0 && wideStart.GetPixel(82,19).A > 0,
             "XP-inspired Start art spans its wide taskbar button");
     }
+    foreach (var era in new[] { "XP", "Vista", "7", "8", "10" })
+    foreach (var role in MotionDesk.UI.EraShellIconArt.Roles)
+    {
+        using var rendered = MotionDesk.UI.EraShellIconArt.Render(era,role,32);
+        Check(rendered != null && rendered.Width == 32 && rendered.Height == 32,
+            "Era shell icon rendered: " + era + "/" + role);
+    }
     StartStudioPreferences.SetStartButton("Win11 Glass");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Win11 Glass",
         "P2 rounded-square Windows 11 Start button persists");
