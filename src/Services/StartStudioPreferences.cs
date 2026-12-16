@@ -20,6 +20,9 @@ public static class StartStudioPreferences
         public string CompanionMenuStyle { get; set; } = "Opsis"; // Independent OPSIS-owned presentation
         public string WindowChromeStyle { get; set; } = "Follow"; // Follow companion or choose an independent frame
         public bool RestoreWindowsAero { get; set; } // Independent visual effect, not a shell profile.
+        public int WindowsAeroTintRgb { get; set; } = 0x7CB5DE;
+        public int WindowsAeroTintStrength { get; set; } = 35;
+        public int WindowsAeroShine { get; set; } = 55;
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
@@ -170,6 +173,8 @@ public static class StartStudioPreferences
                 data.WindowChromeStyle = "Opsis";
                 data.RestoreWindowsAero = true;
             }
+            if (data.WindowsAeroTintRgb is < 0 or > 0xFFFFFF || data.WindowsAeroTintStrength is < 0 or > 100 ||
+                data.WindowsAeroShine is < 0 or > 100) throw new InvalidDataException("Invalid Windows Aero appearance values.");
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
@@ -317,6 +322,20 @@ public static class StartStudioPreferences
             data.CompanionMenuStyle = style;
             Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
             AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    internal static void SetWindowsAeroAppearance(int tint, int strength, int shine)
+    {
+        if (tint is < 0 or > 0xFFFFFF || strength is < 0 or > 100 || shine is < 0 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(tint));
+        lock (Gate)
+        {
+            var data=Read();
+            if (data.WindowsAeroTintRgb==tint && data.WindowsAeroTintStrength==strength && data.WindowsAeroShine==shine) return;
+            data.WindowsAeroTintRgb=tint; data.WindowsAeroTintStrength=strength; data.WindowsAeroShine=shine;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data,new JsonSerializerOptions { WriteIndented=true }));
         }
     }
 

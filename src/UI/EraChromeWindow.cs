@@ -21,6 +21,7 @@ public class EraChromeWindow : Form
     private CaptionButton? _minimize, _maximize, _close;
     private bool _customFrame;
     private bool _changingFrame;
+    private WindowsAeroEffects.Appearance? _aeroAppearance;
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
     private bool _followsSavedChrome;
@@ -143,7 +144,18 @@ public class EraChromeWindow : Form
 
     private int D(int value)=>Math.Max(1,(int)Math.Round(value*DeviceDpi/96.0));
     private bool ActiveCaption=>ContainsFocus||ActiveForm==this;
-    private Palette CurrentPalette=>ColorsFor(_chromeEra,ActiveCaption);
+    private Palette CurrentPalette
+    {
+        get
+        {
+            var p=ColorsFor(_chromeEra,ActiveCaption);
+            if (_aeroAppearance is not { } a || SystemInformation.HighContrast) return p;
+            var top=WindowsAeroEffects.Blend(p.Top,a.Tint,a.Strength/2);
+            var bottom=WindowsAeroEffects.Blend(p.Bottom,a.Tint,a.Strength);
+            var ink=Services.TextContrast.Readable(p.Ink,bottom);
+            return p with {Top=top,Bottom=bottom,Ink=ink,Edge=WindowsAeroEffects.Blend(p.Edge,a.Tint,a.Strength),Gloss=true};
+        }
+    }
     private void LayoutCaption()
     {
         if(_caption==null||_buttons==null||_minimize==null||_maximize==null||_close==null) return;
@@ -177,6 +189,7 @@ public class EraChromeWindow : Form
     {
         if(!IsHandleCreated || IsDisposed) return;
         bool glass=_customFrame && WindowsAeroEffects.Effective;
+        _aeroAppearance=glass?WindowsAeroEffects.ReadAppearance():null;
         bool mica=_customFrame && _chromeEra=="11" && WindowsAeroEffects.MaterialPermitted;
         // Request the actual supported DWM backdrop; the authored caption has
         // a deterministic painted fallback even if the request is unsupported
@@ -262,7 +275,8 @@ public class EraChromeWindow : Form
             if(p.Gloss)
             {
                 var gloss=new Rectangle(0,0,r.Width,Math.Max(1,r.Height/2));
-                using var shine=new LinearGradientBrush(gloss,Color.FromArgb(115,Color.White),Color.FromArgb(10,Color.White),90f);
+                int strength=_owner._aeroAppearance is { } a ? a.Shine*2 : 115;
+                using var shine=new LinearGradientBrush(gloss,Color.FromArgb(strength,Color.White),Color.FromArgb(strength/12,Color.White),90f);
                 e.Graphics.FillRectangle(shine,gloss);
             }
             using var edge=new Pen(p.Edge);

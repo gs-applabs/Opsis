@@ -892,10 +892,17 @@ public static class DeskFlipEngine
     }
 
     public static void Show() => ShowCore(false, 1);
+    // Explicit Aero card action, uses the same privacy policy and overlay owner.
+    // Does not rewrite the saved DeskFlip style or acquire any reserved hotkey.
+    internal static void ShowAeroFlip()
+    {
+        CloseOverlay();
+        ShowCore(false,1,styleOverride:"Flip 3D");
+    }
     internal static void ShowReverse() => ShowCore(false, -1);
     internal const Keys ReverseShortcutKey = Keys.J;
 
-    private static void ShowCore(bool altSession, int direction, bool winSession = false)
+    private static void ShowCore(bool altSession, int direction, bool winSession = false, string? styleOverride = null)
     {
         if (!CanOpen())
         {
@@ -911,7 +918,7 @@ public static class DeskFlipEngine
             shown.MoveSelection(direction);
             return;
         }
-        var overlay = new DeskFlipOverlay(winSession ? ShortcutStyle(true) : altSession ? ShortcutStyle(false) : Style, altSession, direction, winSession: winSession);
+        var overlay = new DeskFlipOverlay(styleOverride ?? (winSession ? ShortcutStyle(true) : altSession ? ShortcutStyle(false) : Style), altSession, direction, winSession: winSession);
         if (!overlay.HasWindows) { overlay.Dispose(); if (altSession) DisableAltTab(); if (winSession) DisableWinTab(); return; }
         _overlay = overlay;
         overlay.FormClosed += (_, _) => { if (ReferenceEquals(_overlay, overlay)) _overlay = null; };
