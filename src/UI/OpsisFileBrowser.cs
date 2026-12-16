@@ -17,7 +17,7 @@ namespace MotionDesk.UI;
 internal sealed class OpsisFileBrowser : Form
 {
     private const int EntryLimit = 2500, HistoryLimit = 64;
-    private sealed record Entry(string Path, string Name, bool Folder, bool Linked, long? Bytes, DateTime Modified);
+    private sealed record Entry(string Path, string Name, bool Folder, bool Linked, bool Hidden, long? Bytes, DateTime Modified);
     private sealed record Listing(string Path, Entry[] Rows, bool Truncated);
     private readonly List<string> _history = new();
     private int _position = -1;
@@ -36,6 +36,7 @@ internal sealed class OpsisFileBrowser : Form
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly List<(Button Button, string Role)> _artButtons = new();
+    private readonly List<Bitmap> _iconArtwork = new();
     private readonly ComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
     private readonly CheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
@@ -60,8 +61,9 @@ internal sealed class OpsisFileBrowser : Form
         _forward = Command("Forward / Εμπρός", "forward", async () => await Travel(1));
         _up = Command("Up / Πάνω", "up", async () => { if (_listing != null && Directory.GetParent(_listing.Path) is DirectoryInfo parent) await Navigate(parent.FullName); });
         _refresh = Command("Refresh / Ανανέωση", "refresh", async () => { if (_listing != null) await Navigate(_listing.Path, false); });
-        _open = Command("Open / Άνοιγμα", "folder-open", OpenSelected);
+        _open = Command("Open / Reveal", "folder-open", OpenSelected);
         _native = Command("Windows Explorer", "computer", OpenNative);
+        Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
         _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
         _profile.SelectedItem = _era;
         _profile.SelectedIndexChanged += (_,_) => { if (_profile.SelectedItem is string style) { _era = style; ApplyAppearance(); } };
@@ -100,6 +102,7 @@ internal sealed class OpsisFileBrowser : Form
         _places.DoubleClick += async (_,_) => { if (_places.SelectedItem is Place p) await Navigate(p.Path); };
         _places.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter && _places.SelectedItem is Place p) { e.SuppressKeyPress = true; await Navigate(p.Path); } };
         Controls.Add(body); Controls.Add(_status); Controls.Add(header);
+        header.BringToFront(); _status.BringToFront();
         KeyPreview = true;
         KeyDown += async (_,e) =>
         {
@@ -116,6 +119,7 @@ internal sealed class OpsisFileBrowser : Form
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
             _lifetime.Dispose(); _icons.Dispose();
+            foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
     }
@@ -154,11 +158,13 @@ internal sealed class OpsisFileBrowser : Form
             old?.Dispose();
         }
         _icons.Images.Clear();
+        foreach (var art in _iconArtwork) art.Dispose();
+        _iconArtwork.Clear();
         _icons.ImageSize = new Size(32,32);
         foreach (string role in new[]{"folder","documents","drive"})
         {
-            using var art = high ? null : EraShellIconArt.Render(ArtEra,role,32);
-            if (art != null) _icons.Images.Add(role,art);
+            var art = high ? null : EraShellIconArt.Render(ArtEra,role,32);
+            if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
         }
         _list.Invalidate();
     }
@@ -186,7 +192,7 @@ internal sealed class OpsisFileBrowser : Form
             bool folder = (attributes & FileAttributes.Directory) != 0;
             bool linked = (attributes & FileAttributes.ReparsePoint) != 0;
             long? bytes = !folder && !linked && item is FileInfo f ? f.Length : null;
-            entries.Add(new Entry(item.FullName,item.Name,folder,linked,bytes,item.LastWriteTime));
+            entries.Add(new Entry(item.FullName,item.Name,folder,linked,(attributes & FileAttributes.Hidden) != 0,bytes,item.LastWriteTime));
         }
         return new Listing(path,entries.ToArray(),truncated);
     }
@@ -225,7 +231,7 @@ internal sealed class OpsisFileBrowser : Form
         if (_listing == null || _closed) return;
         string term = _search.Text.Trim();
         var rows = _listing.Rows.Where(x => term.Length == 0 || x.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase))
-            .Where(x => _hidden.Checked || !IsHidden(x));
+            .Where(x => _hidden.Checked || !x.Hidden);
         IOrderedEnumerable<Entry> sorted = rows.OrderByDescending(x => x.Folder);
         sorted = _sort switch
         {
@@ -249,13 +255,6 @@ internal sealed class OpsisFileBrowser : Form
         finally { _list.EndUpdate(); }
         _status.Text = _list.Items.Count + " visible / ορατά" + (_listing.Truncated ? " · limited to first 2500 entries" : "");
         UpdateSelection();
-    }
-    private static bool IsHidden(Entry e)
-    {
-        // Never follow a link when checking file attributes.
-        if (e.Linked) return false;
-        try { return (File.GetAttributes(e.Path) & FileAttributes.Hidden) != 0; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
     private static string TypeLabel(Entry e) => e.Linked ? "Link (restricted)" : e.Folder ? "Folder" : Path.GetExtension(e.Name).ToUpperInvariant();
     private Entry? Selected => _list.SelectedItems.Count == 1 ? _list.SelectedItems[0].Tag as Entry : null;
@@ -290,6 +289,28 @@ internal sealed class OpsisFileBrowser : Form
             Process.Start(info)?.Dispose();
         }
         catch (Exception ex) { _status.Text = ex.Message; }
+    }
+    private async Task ChooseSessionFolder()
+    {
+        if (_closed || _busy) return;
+        using var picker = new Form { Text = "Saved Explorer folders / Αποθηκευμένοι φάκελοι", StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(640,380), MinimumSize = new Size(440,260), Font = UiTheme.FontBody };
+        var sessions = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Saved session" };
+        var folders = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true, AccessibleName = "Saved local folders" };
+        var go = new Button { Dock = DockStyle.Bottom, Text = "Open folder / Άνοιγμα φακέλου", DialogResult = DialogResult.OK, Enabled = false, Height = 36 };
+        sessions.Items.AddRange(ExplorerSessionStore.ListNamed().Cast<object>().ToArray());
+        sessions.SelectedIndexChanged += (_,_) =>
+        {
+            folders.Items.Clear();
+            if (sessions.SelectedItem is string name) folders.Items.AddRange(ExplorerSessionStore.ReadNamed(name).Cast<object>().ToArray());
+            if (folders.Items.Count > 0) folders.SelectedIndex = 0;
+        };
+        folders.SelectedIndexChanged += (_,_) => go.Enabled = folders.SelectedItem is string;
+        folders.DoubleClick += (_,_) => { if (go.Enabled) picker.DialogResult = DialogResult.OK; };
+        picker.Controls.Add(folders); picker.Controls.Add(go); picker.Controls.Add(sessions);
+        picker.AcceptButton = go;
+        if (sessions.Items.Count > 0) sessions.SelectedIndex = 0;
+        if (picker.ShowDialog(this) == DialogResult.OK && folders.SelectedItem is string folder) await Navigate(folder);
     }
     private Task OpenNative()
     {
