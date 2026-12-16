@@ -185,8 +185,10 @@ internal sealed class ClassicStartMenu : Form
         return button;
     }
 
-    private Image? ShellPicture(string target, int size)
+    private Image? ShellPicture(string role, string target, int size)
     {
+        var eraArt = EraShellIconArt.Render(_style, role, size);
+        if (eraArt != null) { _pictures.Add(eraArt); return eraArt; }
         var (_, handle) = Icons(target);
         if (handle == IntPtr.Zero) return null;
         using var icon = System.Drawing.Icon.FromHandle(handle);
@@ -260,7 +262,7 @@ internal sealed class ClassicStartMenu : Form
         foreach (var key in keys)
         {
             if (Place(key) is not { } place) { y += S(9); continue; }
-            Item(place.Text, place.Open, ink, new Rectangle(x, y, width, height), icons ? ShellPicture(place.Icon, S(22)) : null, place.Bold);
+            Item(place.Text, place.Open, ink, new Rectangle(x, y, width, height), icons ? ShellPicture(key, place.Icon, S(22)) : null, place.Bold);
             y += height;
         }
     }
