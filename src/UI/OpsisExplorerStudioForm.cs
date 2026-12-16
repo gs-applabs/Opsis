@@ -149,6 +149,9 @@ public sealed class OpsisExplorerStudioForm : Form
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
         };
         options.Controls.Add(tabs);
+        var ownExplorer = new Button { AutoSize = true, Text = "OPSIS Explorer / Εξερεύνηση OPSIS" };
+        ownExplorer.Click += (_,_) => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(this); };
+        options.Controls.Add(ownExplorer);
         var nativeEditor = new Button { Text = "Windows Folder Options / Επιλογές φακέλων", AutoSize = true };
         nativeEditor.Click += (_, _) =>
         {
