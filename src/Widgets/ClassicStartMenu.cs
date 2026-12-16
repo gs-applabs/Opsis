@@ -262,7 +262,10 @@ internal sealed class ClassicStartMenu : Form
         foreach (var key in keys)
         {
             if (Place(key) is not { } place) { y += S(9); continue; }
-            Item(place.Text, place.Open, ink, new Rectangle(x, y, width, height), icons ? ShellPicture(key, place.Icon, S(22)) : null, place.Bold);
+            // Keep the original text-only Vista/7 places except for the
+            // dedicated OPSIS entry, which always uses our Spectrum identity.
+            Item(place.Text, place.Open, ink, new Rectangle(x, y, width, height),
+                icons || key == "opsis" ? ShellPicture(key, place.Icon, S(22)) : null, place.Bold);
             y += height;
         }
     }
