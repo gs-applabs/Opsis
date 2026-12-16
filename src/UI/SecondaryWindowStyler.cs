@@ -28,7 +28,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
 
     private static void CaptureColors(Control c)
     {
-        if (c.GetType().Namespace == "Opsis.UI") return;
+        if (c.GetType().Namespace == "Opsis.UI" || EraChromeWindow.IsChromePart(c)) return;
         Colors.GetValue(c, x => new OwnedColors { Back = DefaultBack(x.BackColor), Fore = DefaultFore(x.ForeColor) });
         foreach (Control child in c.Controls) CaptureColors(child);
     }
@@ -111,7 +111,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
 
     /// <summary>Pure rule (tested): which windows are secondary windows of the application.</summary>
     internal static bool ShouldStyle(Form f) =>
-        f is not MainWindow and not OpsisWindow && f.TopLevel && !f.IsDisposed && f.FormBorderStyle != FormBorderStyle.None && !"opsis-skip".Equals(f.Tag);
+        f is not MainWindow and not OpsisWindow && f.TopLevel && !f.IsDisposed && (f.FormBorderStyle != FormBorderStyle.None || f is EraChromeWindow { ChromeInstalled: true }) && !"opsis-skip".Equals(f.Tag);
 
     internal static void Style(Form f)
     {
@@ -123,7 +123,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
             if (ReferenceEquals(f.Icon, SystemIcons.Application) || f.ShowIcon) { try { f.Icon = AppWindowIcon.Value; } catch (Exception) { } }
             Recolor(f, t);
             // Recolor installs the single named ControlAdded handler for each node.
-            TitleBar(f, t);
+            if (f is not EraChromeWindow { ChromeInstalled: true }) TitleBar(f, t);
             f.Invalidate(true);
         }
         catch (Exception ex) { Services.RotatingLogger.Write("Secondary window style failed: " + ex.GetType().Name + ": " + ex.Message); }
@@ -133,7 +133,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
     // by this adapter follow the next palette; shared Opsis.UI controls are untouched.
     private static void Recolor(Control c, OpsisUiTokens t)
     {
-        if (c.GetType().Namespace == "Opsis.UI") return;                 // the shared controls draw from the tokens themselves
+        if (c.GetType().Namespace == "Opsis.UI" || EraChromeWindow.IsChromePart(c)) return; // shared and authored chrome own their pixels
         var state = Colors.GetValue(c, x => new OwnedColors { Back = DefaultBack(x.BackColor), Fore = DefaultFore(x.ForeColor) });
         switch (c)
         {
@@ -251,7 +251,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
 
     private static void OnHandleCreated(object? sender, EventArgs e)
     {
-        if (sender is Form f && ShouldStyle(f)) TitleBar(f, new OpsisUiTokens());
+        if (sender is Form f && ShouldStyle(f) && f is not EraChromeWindow { ChromeInstalled: true }) TitleBar(f, new OpsisUiTokens());
     }
 
     private static int Bgr(Color c) => c.R | (c.G << 8) | (c.B << 16);
