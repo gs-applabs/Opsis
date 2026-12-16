@@ -12,7 +12,7 @@ namespace MotionDesk.UI;
 /// P1 Start Studio: searchable, optional launcher for Start Menu shortcuts.
 /// It does not replace or inject code into the Windows Start menu.
 /// </summary>
-public sealed class StartStudioForm : Form
+public sealed class StartStudioForm : EraChromeWindow
 {
     private readonly System.Threading.CancellationTokenSource _scanCancellation = new();
     private bool _scanning;
@@ -202,6 +202,7 @@ public sealed class StartStudioForm : Form
                 e.SuppressKeyPress = true;
             }
         };
+        UseSavedEraChrome();
         Shown += async (_, _) => { _search.Focus(); await LoadShortcutsAsync(); };
         Disposed += (_, _) => { _scanCancellation.Cancel(); _scanCancellation.Dispose(); _startIcon?.Dispose(); };
     }
