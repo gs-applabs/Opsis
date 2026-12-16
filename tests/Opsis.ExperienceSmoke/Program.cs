@@ -4806,6 +4806,18 @@ try
     catch (InvalidOperationException) { staleNativeTheme = true; }
     NativeShellThemeBridge.RequireObservedTheme("", "");
     Check(staleNativeTheme, "G16 U103 stale native provider observation refused");
+    Check(NativeShellThemeBridge.ConflictsWithOpsisOwner("windows-11-taskbar-styler",false,true,false,false,false) &&
+        NativeShellThemeBridge.ConflictsWithOpsisOwner("taskbar-volume-control",false,false,true,false,false) &&
+        NativeShellThemeBridge.ConflictsWithOpsisOwner("windows-11-start-menu-styler",false,false,false,true,false) &&
+        NativeShellThemeBridge.ConflictsWithOpsisOwner("windows-11-start-menu-styler",false,false,false,false,true) &&
+        !NativeShellThemeBridge.ConflictsWithOpsisOwner("windows-11-file-explorer-styler",true,true,true,true,true),
+        "3800 external provider writes refuse existing OPSIS owners on overlapping surfaces");
+    const string betaReceipt3800 = "{\"schemaVersion\":1,\"success\":true,\"data\":{\"id\":\"explorer-command-bar\",\"changes\":[{\"key\":\"showSettingsItem\",\"value\":true,\"previousValue\":false}]}}";
+    NativeShellThemeBridge.RequireWriteReceipt(betaReceipt3800,"explorer-command-bar","false","true");
+    bool changedReceipt3800=false;
+    try { NativeShellThemeBridge.RequireWriteReceipt(betaReceipt3800,"explorer-command-bar","true","true"); }
+    catch(InvalidOperationException) { changedReceipt3800=true; }
+    Check(changedReceipt3800,"Windhawk beta write receipt detects different previous value without automatic overwrite");
     bool duplicateNativeTheme = false;
     try { NativeShellThemeBridge.ParseTheme("{\"schemaVersion\":1,\"success\":true,\"data\":{\"id\":\"explorer-command-bar\",\"key\":\"showSettingsItem\",\"value\":true,\"VALUE\":false}}", "explorer-command-bar"); }
     catch (InvalidDataException) { duplicateNativeTheme = true; }
