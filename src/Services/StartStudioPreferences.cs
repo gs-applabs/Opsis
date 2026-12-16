@@ -19,11 +19,12 @@ public static class StartStudioPreferences
         public string MenuStyle { get; set; } = "Off"; // Native invocation only
         public string CompanionMenuStyle { get; set; } = "Opsis"; // Independent OPSIS-owned presentation
         public string WindowChromeStyle { get; set; } = "Follow"; // Follow companion or choose an independent frame
+        public bool RestoreWindowsAero { get; set; } // Independent visual effect, not a shell profile.
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
     public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10" });
-    public static IReadOnlyList<string> WindowChromeStyles { get; } = Array.AsReadOnly(new[] { "Follow", "Opsis", "Opsis Aero", "XP", "Vista", "7", "8", "10", "11" });
+    public static IReadOnlyList<string> WindowChromeStyles { get; } = Array.AsReadOnly(new[] { "Follow", "Opsis", "XP", "Vista", "7", "8", "10", "11" });
     public static bool ValidWindowChromeStyle(string? style) => style != null && WindowChromeStyles.Contains(style);
     internal static string ResolveWindowChrome(Data data) => data.WindowChromeStyle == "Follow" ? data.CompanionMenuStyle : data.WindowChromeStyle;
     public static bool ValidCompanionMenuStyle(string? style) => style != null && CompanionMenuStyles.Contains(style);
@@ -163,6 +164,12 @@ public static class StartStudioPreferences
                 throw new InvalidDataException("Start Studio settings too large.");
             var data = JsonSerializer.Deserialize<Data>(AtomicFile.ReadAllText(Config))
                 ?? throw new InvalidDataException("Invalid Start Studio settings.");
+            // Migrate the former bundled style without exposing it as a selectable shell/frame.
+            if (data.WindowChromeStyle == "Opsis Aero")
+            {
+                data.WindowChromeStyle = "Opsis";
+                data.RestoreWindowsAero = true;
+            }
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
@@ -308,6 +315,17 @@ public static class StartStudioPreferences
             var data = Read();
             if (data.CompanionMenuStyle == style) return;
             data.CompanionMenuStyle = style;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    internal static void SetWindowsAero(bool enabled)
+    {
+        lock (Gate)
+        {
+            var data = Read();
+            data.RestoreWindowsAero = enabled;
             Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
             AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }

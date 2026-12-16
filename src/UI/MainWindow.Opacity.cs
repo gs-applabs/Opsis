@@ -34,7 +34,7 @@ public sealed partial class MainWindow
     private void SetMainWindowBackdrop(bool enabled)
     {
         if (!IsHandleCreated) return;
-        int material = !enabled ? 1 : AppSettings.Peek().ThemeMode == "SignatureGlass" ? 3 : 2;
+        int material = !enabled ? 1 : (WindowsAeroEffects.Effective || AppSettings.Peek().ThemeMode == "SignatureGlass") ? 3 : 2;
         if (_micaBackdrop == material) return;
         if (GlassBlur.TryApplySystemBackdrop(Handle, material)) _micaBackdrop = material;
         else if (material == 3 && GlassBlur.TryApplySystemBackdrop(Handle, 2)) _micaBackdrop = 2;

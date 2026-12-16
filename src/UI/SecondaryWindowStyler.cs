@@ -256,6 +256,7 @@ internal sealed class SecondaryWindowStyler : IMessageFilter
                 DwmSetWindowAttribute(f.Handle, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
                 DwmSetWindowAttribute(f.Handle, DWMWA_TEXT_COLOR, ref text, sizeof(int));
                 DwmSetWindowAttribute(f.Handle, DWMWA_BORDER_COLOR, ref border, sizeof(int));
+                WindowsAeroEffects.ApplySecondary(f);
             }
             catch (Exception) { }
         }

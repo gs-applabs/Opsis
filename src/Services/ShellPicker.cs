@@ -8,11 +8,10 @@ internal static class ShellPicker
 {
     internal sealed record Recipe(string Name, string Menu, string Chrome, string Button, string Display, bool Group,
         string BarStyle, string Alignment, int Thickness, int Width, bool TaskView, string Thumbnail);
-    internal static readonly string[] Names = { "Windows (native)", "Opsis Spectrum", "Opsis Aero", "Windows XP", "Windows Vista", "Windows 7", "Windows 8", "Windows 10", "Windows 11" };
+    internal static readonly string[] Names = { "Windows (native)", "Opsis Spectrum", "Windows XP", "Windows Vista", "Windows 7", "Windows 8", "Windows 10", "Windows 11" };
     internal static Recipe For(string name) => name switch
     {
         "Opsis Spectrum" => new(name,"Opsis","Opsis","Spectrum Original","Tiles",true,"Glass","Center",48,100,true,"Compact"),
-        "Opsis Aero" => new(name,"Opsis","Opsis Aero","Opsis Glass","Tiles",true,"Glass","Left",48,112,true,"Large"),
         "Windows XP" => new(name,"XP","XP","Era XP","List",true,"Classic","Left",40,144,false,"Off"),
         "Windows Vista" => new(name,"Vista","Vista","Era Vista","List",true,"Glass","Left",44,136,false,"Compact"),
         "Windows 7" => new(name,"7","7","Era 7","List",true,"Glass","Left",48,80,false,"Large"),

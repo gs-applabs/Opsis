@@ -39,7 +39,11 @@ public class EraChromeWindow : Form
         string era = SavedChromeStyle();
         // Browser instances can retain their explicit per-window selection.
         foreach (var window in Application.OpenForms.OfType<EraChromeWindow>().ToArray())
-            if (window._followsSavedChrome && !window.IsDisposed) window.SetEraChrome(era);
+            if (!window.IsDisposed)
+            {
+                if (window._followsSavedChrome) window.SetEraChrome(era);
+                else if (window.ChromeInstalled) { window.ApplyMaterial(); window.InvalidateCaption(); }
+            }
         SecondaryWindowStyler.RefreshWindowFrames();
     }
 
@@ -47,7 +51,7 @@ public class EraChromeWindow : Form
     {
         var p = ColorsFor(era,true);
         caption=p.Bottom; text=p.Ink; border=p.Edge; corners=p.Round?2:1;
-        return era is "XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis Aero";
+        return era is "XP" or "Vista" or "7" or "8" or "10" or "11";
     }
 
     private static Palette ColorsFor(string era, bool active)
@@ -60,7 +64,6 @@ public class EraChromeWindow : Form
             "8" => new(Color.FromArgb(0,130,154),Color.FromArgb(0,130,154),Color.FromArgb(0,102,126),Color.White,false,false,32,40),
             "10" => new(Color.FromArgb(247,247,247),Color.FromArgb(247,247,247),Color.FromArgb(160,160,160),Color.FromArgb(25,25,25),false,false,32,46),
             "11" => new(UiTheme.Surface,UiTheme.Surface,UiTheme.Border,UiTheme.TextPrimary,false,true,36,46),
-            "Opsis Aero" => new(Color.FromArgb(84,150,194),Color.FromArgb(12,39,66),Color.FromArgb(131,216,251),Color.White,true,true,38,42),
             _ => new(UiTheme.SurfaceHover,UiTheme.NavBackground,UiTheme.AccentCyan,UiTheme.TextPrimary,true,true,36,42)
         };
         if (active) return p;
@@ -71,7 +74,7 @@ public class EraChromeWindow : Form
 
     protected void SetEraChrome(string era)
     {
-        _chromeEra = era is "XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis" or "Opsis Aero" ? era : "Opsis";
+        _chromeEra = era is "XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis" ? era : "Opsis";
         if (_caption == null)
         {
             _caption = new CaptionSurface(this) { Dock=DockStyle.Top, TabStop=false, AccessibleName="Window title" };
@@ -173,11 +176,12 @@ public class EraChromeWindow : Form
     private void ApplyMaterial()
     {
         if(!IsHandleCreated || IsDisposed) return;
-        bool glass=_customFrame && (_chromeEra is "Vista" or "7" or "Opsis Aero" or "Opsis");
+        bool glass=_customFrame && WindowsAeroEffects.Effective;
+        bool mica=_customFrame && _chromeEra=="11" && WindowsAeroEffects.MaterialPermitted;
         // Request the actual supported DWM backdrop; the authored caption has
         // a deterministic painted fallback even if the request is unsupported
         // or the WinForms client remains opaque. No whole-window opacity.
-        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:_customFrame && _chromeEra=="11"?2:1);
+        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:mica?2:1);
         int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
         var c=CurrentPalette.Edge;
         int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
@@ -269,7 +273,7 @@ public class EraChromeWindow : Form
             base.OnPaint(e);
             var p=_owner.CurrentPalette;int size=Math.Max(8,Height-8);
             var mark=new Rectangle(5,(Height-size)/2,size,size);
-            if(_owner._chromeEra is "Opsis" or "Opsis Aero")
+            if(_owner._chromeEra == "Opsis")
                 OpsisStartButtonArt.Draw(e.Graphics,mark,OpsisStartButtonArt.DefaultStyle);
             else if(_owner.Icon!=null)e.Graphics.DrawIcon(_owner.Icon,mark);
             int right=_owner._buttons?.Left??Width;

@@ -3071,6 +3071,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
             if (section == "appearance")
             {
+                AddWindowsAeroCard(panel);
                 // ---------- P2: Appearance Preset Manager ----------
                 var presetCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
                     ? "Προφίλ εμφάνισης" : "Appearance presets");
