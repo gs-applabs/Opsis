@@ -9,7 +9,7 @@ namespace MotionDesk.UI;
 /// Guarded, reversible HKCU Explorer preferences. Does not manipulate protected
 /// Explorer command-bar, undocumented tab hooks or third-party shell extensions.
 /// </summary>
-public sealed class OpsisExplorerStudioForm : Form
+public sealed class OpsisExplorerStudioForm : EraChromeWindow
 {
     private readonly CheckBox _extensions = new() { Text = "Show file extensions / Επεκτάσεις αρχείων", AutoSize = true };
     private readonly CheckBox _hidden = new() { Text = "Show hidden items / Κρυφά στοιχεία", AutoSize = true };
@@ -565,6 +565,7 @@ public sealed class OpsisExplorerStudioForm : Form
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Explorer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         };
+        UseSavedEraChrome();
         LoadValues();
     }
     private void ShowNativeCommands()
