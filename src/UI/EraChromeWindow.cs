@@ -10,7 +10,7 @@ namespace MotionDesk.UI;
 /// Never subclasses Explorer or another process. Native system commands,
 /// resizing and taskbar identity remain with Windows. High contrast uses the
 /// ordinary system frame; the historical drawings are not Microsoft resources.</summary>
-internal class EraChromeWindow : Form
+public class EraChromeWindow : Form
 {
     private enum CaptionAction { Minimize, Maximize, Close }
     private sealed record Palette(Color Top, Color Bottom, Color Edge, Color Ink, bool Gloss, bool Round, int Height, int ButtonWidth);
@@ -20,6 +20,15 @@ internal class EraChromeWindow : Form
     private CaptionButton? _minimize, _maximize, _close;
     private bool _customFrame;
     private bool _changingFrame;
+    internal bool ChromeInstalled => _caption != null;
+    internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
+    protected void UseSavedEraChrome()
+    {
+        string era = "Opsis";
+        try { era = Services.StartStudioPreferences.Read().CompanionMenuStyle; }
+        catch (Exception ex) { Services.RotatingLogger.Write("Window profile: " + ex.Message); }
+        SetEraChrome(era);
+    }
 
     private static Palette ColorsFor(string era, bool active)
     {
@@ -30,6 +39,8 @@ internal class EraChromeWindow : Form
             "7" => new(Color.FromArgb(220,241,253),Color.FromArgb(123,173,218),Color.FromArgb(88,136,182),Color.FromArgb(17,34,53),true,true,31,31),
             "8" => new(Color.FromArgb(0,130,154),Color.FromArgb(0,130,154),Color.FromArgb(0,102,126),Color.White,false,false,32,40),
             "10" => new(Color.FromArgb(247,247,247),Color.FromArgb(247,247,247),Color.FromArgb(160,160,160),Color.FromArgb(25,25,25),false,false,32,46),
+            "11" => new(UiTheme.Surface,UiTheme.Surface,UiTheme.Border,UiTheme.TextPrimary,false,true,36,46),
+            "Opsis Aero" => new(Color.FromArgb(84,150,194),Color.FromArgb(12,39,66),Color.FromArgb(131,216,251),Color.White,true,true,38,42),
             _ => new(UiTheme.SurfaceHover,UiTheme.NavBackground,UiTheme.AccentCyan,UiTheme.TextPrimary,true,true,36,42)
         };
         if (active) return p;
@@ -40,7 +51,7 @@ internal class EraChromeWindow : Form
 
     protected void SetEraChrome(string era)
     {
-        _chromeEra = era is "XP" or "Vista" or "7" or "8" or "10" or "Opsis" or "Opsis Aero" ? era : "Opsis";
+        _chromeEra = era is "XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis" or "Opsis Aero" ? era : "Opsis";
         if (_caption == null)
         {
             _caption = new CaptionSurface(this) { Dock=DockStyle.Top, TabStop=false, AccessibleName="Window title" };
@@ -52,13 +63,6 @@ internal class EraChromeWindow : Form
             _buttons.Controls.AddRange(new Control[]{_minimize,_maximize,_close});
             _caption.Controls.Add(_buttons);
             Controls.Add(_caption);
-            _caption.MouseDown += (_,e) =>
-            {
-                if (e.Button == MouseButtons.Left && e.Clicks == 1 && IsHandleCreated)
-                { ReleaseCapture(); SendMessage(Handle,0x00A1,new IntPtr(2),IntPtr.Zero); }
-                else if (e.Button == MouseButtons.Right) ShowSystemMenu(_caption.PointToScreen(e.Location));
-            };
-            _caption.MouseDoubleClick += (_,e) => { if (e.Button==MouseButtons.Left && MaximizeBox) ExecuteCaption(CaptionAction.Maximize); };
             Activated += (_,_) => InvalidateCaption();
             Deactivate += (_,_) => InvalidateCaption();
             TextChanged += (_,_) => InvalidateCaption();
@@ -77,7 +81,6 @@ internal class EraChromeWindow : Form
         {
             bool custom=!SystemInformation.HighContrast;
             _customFrame=custom;
-            Tag=custom?"opsis-skip":null;
             var border=custom?FormBorderStyle.None:FormBorderStyle.Sizable;
             if(FormBorderStyle!=border) FormBorderStyle=border;
             _caption.Visible=custom;
@@ -106,7 +109,7 @@ internal class EraChromeWindow : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        ApplyMaterial();
+        if(ChromeInstalled) ApplyMaterial();
     }
 
     protected override void OnSystemColorsChanged(EventArgs e)
@@ -125,7 +128,7 @@ internal class EraChromeWindow : Form
         _caption.Height=D(p.Height);
         foreach(var b in new[]{_minimize,_maximize,_close})
         {
-            b.Size=new Size(D(p.ButtonWidth+(b==_close && _chromeEra is "Vista" or "7"?14:0)),D(p.Height-(_chromeEra=="XP"?6:2)));
+            b.Size=new Size(D(p.ButtonWidth+(b==_close && (_chromeEra is "Vista" or "7") ? 14 : 0)),D(p.Height-(_chromeEra=="XP"?6:2)));
             b.Margin=new Padding(_chromeEra=="XP"?D(1):0,_chromeEra=="XP"?D(3):0,0,0);
         }
         _minimize.Visible=MinimizeBox;
@@ -153,7 +156,7 @@ internal class EraChromeWindow : Form
         // Request the actual supported DWM backdrop; the authored caption has
         // a deterministic painted fallback even if the request is unsupported
         // or the WinForms client remains opaque. No whole-window opacity.
-        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:1);
+        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:_customFrame && _chromeEra=="11"?2:1);
         int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
         var c=CurrentPalette.Edge;
         int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
@@ -187,6 +190,22 @@ internal class EraChromeWindow : Form
         if(cmd!=0)SendMessage(Handle,0x0112,new IntPtr((long)cmd),IntPtr.Zero);
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (!_customFrame || _caption==null || m.Msg!=0x0084 || m.Result.ToInt32()!=1) return;
+        long raw=m.LParam.ToInt64();
+        var pt=PointToClient(new Point(unchecked((short)(raw&0xffff)),unchecked((short)((raw>>16)&0xffff))));
+        if(WindowState==FormWindowState.Normal)
+        {
+            int edge=D(6);bool left=pt.X<edge,right=pt.X>=ClientSize.Width-edge,top=pt.Y<edge,bottom=pt.Y>=ClientSize.Height-edge;
+            int hit=top?(left?13:right?14:12):bottom?(left?16:right?17:15):left?10:right?11:0;
+            if(hit!=0){m.Result=new IntPtr(hit);return;}
+        }
+        if(_caption.Bounds.Contains(pt) && (_buttons==null || !_buttons.Bounds.Contains(new Point(pt.X-_caption.Left,pt.Y-_caption.Top))))
+            m.Result=new IntPtr(2); // HTCAPTION: native drag, double-click, right-click.
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if(_customFrame && keyData==(Keys.Alt|Keys.Space) && _caption!=null)
@@ -201,6 +220,13 @@ internal class EraChromeWindow : Form
         {
             _owner=owner;
             SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+        }
+        protected override void WndProc(ref Message m)
+        {
+            // Let the owning form provide native hit-testing for the caption,
+            // while the actual child buttons retain their own input.
+            if(m.Msg==0x0084){m.Result=new IntPtr(-1);return;}
+            base.WndProc(ref m);
         }
         protected override void OnPaintBackground(PaintEventArgs e)
         {
@@ -272,7 +298,7 @@ internal class EraChromeWindow : Form
             if(_hover||_pressed)
             {
                 if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
-                else {top=ControlPaint.Light(top,_pressed?.12f:.28f);bottom=ControlPaint.Light(bottom,_pressed?.06f:.18f);}
+                else {top=ControlPaint.Light(top,_pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,_pressed ? .06f : .18f);}
             }
             using(var fill=new LinearGradientBrush(r,top,bottom,90f))g.FillRectangle(fill,r);
             if(xp||aero)
@@ -296,7 +322,6 @@ internal class EraChromeWindow : Form
     }
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
-    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam);
     [DllImport("user32.dll")] private static extern IntPtr GetSystemMenu(IntPtr hwnd,bool revert);
     [DllImport("user32.dll")] private static extern uint TrackPopupMenuEx(IntPtr menu,uint flags,int x,int y,IntPtr hwnd,IntPtr reserved);
