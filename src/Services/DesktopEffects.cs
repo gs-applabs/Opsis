@@ -16,6 +16,61 @@ namespace MotionDesk.Services
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool Spi(uint action, uint value, ref int data, uint flags);
 
+        // Documented SPI values; explicit per-user changes, never an automatic
+        // override of accessibility or another shell profile.
+        private const uint GetArrange=0x0082, SetArrange=0x0083, GetAnimation=0x0048, SetAnimation=0x0049;
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AnimationInfo { public uint Size; public int MinAnimate; }
+        [DllImport("user32.dll", EntryPoint="SystemParametersInfoW", SetLastError=true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SpiValue(uint action,uint value,IntPtr data,uint flags);
+        [DllImport("user32.dll", EntryPoint="SystemParametersInfoW", SetLastError=true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SpiAnimation(uint action,uint value,ref AnimationInfo data,uint flags);
+        private static void RequireAeroWrite()
+        {
+            if (MotionDesk.Appearance.AppearanceService.IsolatedRun || !WindowsPlatformCapabilities.IsSupportedHost ||
+                SafeModeService.IsSafeMode || RuntimeSessionPolicy.IsTerminating ||
+                WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SystemInformation.HighContrast)
+                throw new InvalidOperationException("Windows visual settings unavailable in this session.");
+        }
+        public static bool GetWindowArrangement()
+        {
+            int value=0;
+            if(!Spi(GetArrange,0,ref value,0)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            return value!=0;
+        }
+        public static bool GetMinimizeAnimation()
+        {
+            var a=new AnimationInfo{Size=(uint)Marshal.SizeOf<AnimationInfo>()};
+            if(!SpiAnimation(GetAnimation,a.Size,ref a,0)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            return a.MinAnimate!=0;
+        }
+        private static void WriteArrangement(bool enabled)
+        {
+            if(!SpiValue(SetArrange,0,enabled?new IntPtr(1):IntPtr.Zero,PersistAndBroadcast))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        private static void WriteAnimation(bool enabled)
+        {
+            var a=new AnimationInfo{Size=(uint)Marshal.SizeOf<AnimationInfo>(),MinAnimate=enabled?1:0};
+            if(!SpiAnimation(SetAnimation,a.Size,ref a,PersistAndBroadcast))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        internal static void ApplyAeroNativeOptions(bool observedSnap,bool observedAnimation,bool snap,bool animation)
+        {
+            RequireAeroWrite();
+            var before=new Dictionary<string,bool>{{"Snap",observedSnap},{"Animation",observedAnimation}};
+            var next=new Dictionary<string,bool>{{"Snap",snap},{"Animation",animation}};
+            bool Read(string id)=>id=="Snap"?GetWindowArrangement():GetMinimizeAnimation();
+            void Write(string id,bool value) { if(id=="Snap") WriteArrangement(value); else WriteAnimation(value); }
+            // Reuse the shared verified transaction. Reject stale dialog values
+            // and preserve external edits during rollback.
+            foreach(var pair in before)
+                if(Read(pair.Key)!=pair.Value) throw new InvalidOperationException("Windows settings changed; reload them before applying.");
+            ShellPreferenceTransaction.Apply(before,next,Read,Write,RequireAeroWrite);
+        }
+
         public static int GetMouseTrails()
         {
             int value = 0;

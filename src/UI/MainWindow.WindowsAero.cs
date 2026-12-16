@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         bool updating=false;
         var appearance=WindowsAeroEffects.ReadAppearance();
         Color tint=appearance.Tint;
-        var preview=new Panel { Width=300,Height=54,AccessibleName="Aero caption colour preview" };
+        var preview=new AeroWindowPreview { Width=480,Height=232,AccessibleName="Aero window appearance preview" };
         var strength=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Strength,Width=75 };
         var shine=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Shine,Width=75 };
         var tintButton=new Button { AutoSize=true,Text=StudioText("Glass tint","Χρώμα γυαλιού") };
@@ -30,23 +30,15 @@ public sealed partial class MainWindow
         controls.Controls.Add(strength);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Reflection %","Αντανάκλαση %"),Margin=new Padding(8,7,0,0) });
         controls.Controls.Add(shine); controls.Controls.Add(save); controls.Controls.Add(reset);
-        preview.Paint+=(_,e)=>
+        void UpdatePreview()
         {
-            var rect=preview.ClientRectangle;
-            if(rect.Width<2||rect.Height<2)return;
-            var top=WindowsAeroEffects.Blend(Color.FromArgb(222,239,250),tint,(int)strength.Value/2);
-            var bottom=WindowsAeroEffects.Blend(Color.FromArgb(115,159,195),tint,(int)strength.Value);
-            using var fill=new System.Drawing.Drawing2D.LinearGradientBrush(rect,top,bottom,90f);
-            e.Graphics.FillRectangle(fill,rect);
-            var half=new Rectangle(0,0,rect.Width,rect.Height/2);
-            using var reflection=new System.Drawing.Drawing2D.LinearGradientBrush(half,Color.FromArgb((int)shine.Value*2,Color.White),Color.Transparent,90f);
-            e.Graphics.FillRectangle(reflection,half);
-            TextRenderer.DrawText(e.Graphics,"Windows Aero",UiTheme.FontBody,rect,Services.TextContrast.Readable(Color.Black,bottom),
-                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
-        };
-        strength.ValueChanged+=(_,_)=>preview.Invalidate(); shine.ValueChanged+=(_,_)=>preview.Invalidate();
-        tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;preview.Invalidate();}};
-        reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;preview.Invalidate();};
+            preview.Configure(tint,(int)strength.Value,(int)shine.Value,toggle.Checked);
+        }
+        toggle.CheckedChanged+=(_,_)=>UpdatePreview();
+        UpdatePreview();
+        strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview();
+        tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
+        reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;UpdatePreview();};
         void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); }
         void Status() => status.Text=WindowsAeroEffects.Requested ?
             (WindowsAeroEffects.MaterialPermitted ? StudioText("Requested — actual visibility depends on the window and DWM.","Ενεργό αίτημα — η εμφάνιση εξαρτάται από το παράθυρο και το DWM.") :
@@ -84,6 +76,38 @@ public sealed partial class MainWindow
             }
         };
         card.Controls.Add(explorer);
+        // Current native preferences: not inferred from the OPSIS Shell or skin.
+        var native=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
+        var snap=new CheckBox { AutoSize=true,Text=StudioText("Aero Snap (Windows)","Aero Snap (Windows)") };
+        var animate=new CheckBox { AutoSize=true,Text=StudioText("Minimize / restore animations","Κίνηση ελαχιστοποίησης / επαναφοράς") };
+        var applyNative=new Button { AutoSize=true,Text=StudioText("Apply Windows settings","Εφαρμογή ρυθμίσεων Windows") };
+        var reloadNative=new Button { AutoSize=true,Text=StudioText("Read current","Ανάγνωση τρεχουσών") };
+        var nativeStatus=new Label { AutoSize=true };
+        bool oldSnap=false,oldAnimation=false;
+        void ReloadNative()
+        {
+            try
+            {
+                oldSnap=DesktopEffects.GetWindowArrangement(); oldAnimation=DesktopEffects.GetMinimizeAnimation();
+                snap.Checked=oldSnap; animate.Checked=oldAnimation;
+                snap.Enabled=animate.Enabled=applyNative.Enabled=true;
+                nativeStatus.Text=StudioText("Native settings read.","Αναγνώστηκαν οι εγγενείς ρυθμίσεις.");
+            }
+            catch(Exception ex)
+            {
+                snap.Enabled=animate.Enabled=applyNative.Enabled=false;
+                nativeStatus.Text=ex.Message;
+            }
+        }
+        applyNative.Click+=(_,_)=>{
+            if(MessageBox.Show(this,StudioText("Change these two native Windows preferences?","Να αλλάξουν αυτές οι δύο εγγενείς ρυθμίσεις των Windows;"),
+                "Windows Aero",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            try { DesktopEffects.ApplyAeroNativeOptions(oldSnap,oldAnimation,snap.Checked,animate.Checked); ReloadNative(); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); ReloadNative(); }
+        };
+        reloadNative.Click+=(_,_)=>ReloadNative();
+        native.Controls.AddRange(new Control[]{snap,animate,applyNative,reloadNative});
+        card.Controls.Add(native); card.Controls.Add(nativeStatus); ReloadNative();
         AddButtonGrid(card,(StudioText("Aero Flip 3D","Aero Flip 3D"),(_,_)=>{
             try { if(!DeskFlipEngine.CanOpen()) throw new InvalidOperationException("Window switcher unavailable in this session."); DeskFlipEngine.ShowAeroFlip(); }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }

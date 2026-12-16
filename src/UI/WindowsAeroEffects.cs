@@ -25,7 +25,7 @@ internal static class WindowsAeroEffects
         int Mix(int a,int b)=>(a*(100-p)+b*p+50)/100;
         return Color.FromArgb(original.A,Mix(original.R,tint.R),Mix(original.G,tint.G),Mix(original.B,tint.B));
     }
-    private sealed class Applied { }
+    private sealed record Applied(IntPtr Handle,int Before);
     private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
     internal static bool Requested
     {
@@ -40,17 +40,29 @@ internal static class WindowsAeroEffects
         Opsis.UI.GlassEnvironment.TransparencyEnabled;
     internal static bool Effective => Requested && MaterialPermitted;
 
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out int value,int size);
+    private static bool TryRead(IntPtr h,out int value)
+    {
+        value=0;
+        try { return DwmGetWindowAttribute(h,38,out value,4)>=0 && value is >=0 and <=4; }
+        catch(DllNotFoundException){return false;}catch(EntryPointNotFoundException){return false;}
+    }
     internal static void ApplySecondary(Form f)
     {
         if (!f.IsHandleCreated || f.IsDisposed) return;
+        if (Owned.TryGetValue(f,out var old) && old.Handle!=f.Handle) {Owned.Remove(f);old=null;}
+        if (!TryRead(f.Handle,out int current)) return;
         if (Effective)
         {
-            if (GlassBlur.TryApplySystemBackdrop(f.Handle,3))
-                Owned.GetValue(f,_=>new Applied());
+            if(old!=null) return; // do not fight a later change by another owner
+            if(current==3)return;
+            if(GlassBlur.TryApplySystemBackdrop(f.Handle,3) && TryRead(f.Handle,out int actual) && actual==3)
+                Owned.Add(f,new Applied(f.Handle,current));
         }
-        else if (Owned.TryGetValue(f,out _))
+        else if (old!=null)
         {
-            if (GlassBlur.TryApplySystemBackdrop(f.Handle,1)) Owned.Remove(f);
+            if(current!=3 || GlassBlur.TryApplySystemBackdrop(f.Handle,old.Before)) Owned.Remove(f);
         }
     }
 }
