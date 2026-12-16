@@ -19,7 +19,7 @@ public static class StartStudioPreferences
         public string MenuStyle { get; set; } = "Off"; // Native invocation only
         public string CompanionMenuStyle { get; set; } = "Opsis"; // Independent OPSIS-owned presentation
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
-        public string StartButtonStyle { get; set; } = "Opsis Glass"; // Safe, Opsis-owned taskbar only
+        public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
     public static IReadOnlyList<string> CompanionMenuStyles { get; } = Array.AsReadOnly(new[] { "Opsis", "XP", "Vista", "7", "8", "10" });
     public static bool ValidCompanionMenuStyle(string? style) => style != null && CompanionMenuStyles.Contains(style);
