@@ -21,7 +21,7 @@ internal static class ShellPicker
         "Windows 11" => new(name,"Opsis","11","Win11 Fluent","Tiles",true,"Compact","Center",48,88,true,"Compact"),
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
-    private static bool _applying;
+    private static int _applying;
     private static void SaveStart(StartStudioPreferences.Data p) =>
         StartStudioPreferences.SetShellAppearance(p.CompanionMenuStyle,p.WindowChromeStyle,p.StartButtonStyle,p.DisplayStyle,p.GroupByFolder);
 
@@ -53,12 +53,15 @@ internal static class ShellPicker
     }
     internal static void Apply(string name)
     {
-        if (_applying) throw new InvalidOperationException("Shell picker already applying.");
-        if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating)
-            throw new InvalidOperationException("Shell changes unavailable in this session.");
-        _applying=true;
-        try { ApplyCore(name); }
-        finally { _applying=false; }
+        if (System.Threading.Interlocked.CompareExchange(ref _applying,1,0)!=0)
+            throw new InvalidOperationException("Shell picker already applying.");
+        try
+        {
+            if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating)
+                throw new InvalidOperationException("Shell changes unavailable in this session.");
+            ApplyCore(name);
+        }
+        finally { System.Threading.Volatile.Write(ref _applying,0); }
     }
     private static void ApplyCore(string name)
     {
@@ -66,13 +69,13 @@ internal static class ShellPicker
         {
             // Native fallback leaves the user's own Windows preferences intact.
             ShellAuthorityManager.SetReplacementPreference(false);
+            if (AppSettings.Load().ReplaceWindowsTaskbar)
+                throw new IOException("Native shell preference readback failed.");
+            Refresh();
             return;
         }
         var recipe=For(name);
-        if (!WindowsUpdateGuard.CanStartNativeMutation() || !ShellAuthorityManager.JournalAllowsOverlay() ||
-            !ShellAuthorityManager.CompatibilityAllowsOverlay() || StartStudioPreferences.Read().MenuStyle!="Off" ||
-            !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar))
-            throw new InvalidOperationException("Shell profile blocked by compatibility, recovery or a native shell owner. Windows is unchanged.");
+        RequireCompanionAdmission();
         var start=StartStudioPreferences.Read();
         var before=OpsisTaskbarDesigner.Read();
         var monitors=OpsisTaskbarDesigner.ReadMonitorProfiles();
@@ -83,12 +86,18 @@ internal static class ShellPicker
         if (!StartStudioPreferences.ValidCompanionMenuStyle(recipe.Menu) || !StartStudioPreferences.ValidWindowChromeStyle(recipe.Chrome)
             || !OpsisStartButtonArt.IsValid(recipe.Button)) throw new InvalidDataException("Invalid built-in shell recipe.");
         OpsisRecoveryHub.Snapshot("Before unified shell picker: "+name);
+        // Snapshot and profile preparation may take time. Recheck the existing
+        // owners immediately before the first coordinated persistence operation.
+        RequireCompanionAdmission();
+        if (AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)
+            throw new IOException("Shell owner preference changed during preparation.");
         try
         {
             DesktopLauncher.CloseStart();
             StartStudioPreferences.SetShellAppearance(recipe.Menu,recipe.Chrome,recipe.Button,recipe.Display,recipe.Group);
             OpsisTaskbarDesigner.Save(next);
             foreach(var pair in nextMonitors) OpsisTaskbarDesigner.SaveMonitorProfile(pair.Key,pair.Value);
+            RequireCompanionAdmission();
             if(!wasEnabled) ShellAuthorityManager.SetReplacementPreference(true);
             if(Current()!=name) throw new IOException("Shell profile readback failed.");
             Refresh();
@@ -106,6 +115,14 @@ internal static class ShellPicker
             if(errors.Count>1) throw new AggregateException("Shell apply/rollback failed; recovery snapshot retained.",errors);
             throw;
         }
+    }
+    private static void RequireCompanionAdmission()
+    {
+        if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating ||
+            !WindowsUpdateGuard.CanStartNativeMutation() || !ShellAuthorityManager.JournalAllowsOverlay() ||
+            !ShellAuthorityManager.CompatibilityAllowsOverlay() || StartStudioPreferences.Read().MenuStyle!="Off" ||
+            !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar))
+            throw new InvalidOperationException("Shell profile blocked by compatibility, recovery or a native shell owner.");
     }
     private static void Refresh()
     {
