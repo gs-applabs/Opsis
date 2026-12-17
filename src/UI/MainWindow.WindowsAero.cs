@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview(); optics.ValueChanged+=(_,_)=>UpdatePreview();rear.CheckedChanged+=(_,_)=>UpdatePreview();
         tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
         reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;UpdatePreview();};
-        void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); }
+        void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); AppearanceService.Instance.ApplyEffects(); }
         void Status() => status.Text=WindowsAeroEffects.Requested ?
             (WindowsAeroEffects.MaterialPermitted ? StudioText("Requested — actual visibility depends on the window and DWM.","Ενεργό αίτημα — η εμφάνιση εξαρτάται από το παράθυρο και το DWM.") :
              StudioText("Saved; suspended by system policy.","Αποθηκεύτηκε· προσωρινά ανενεργό λόγω ρυθμίσεων συστήματος.")) :
@@ -83,6 +83,25 @@ public sealed partial class MainWindow
             }
         };
         card.Controls.Add(explorer);
+        AddText(card,StudioText("Optional native app Acrylic — named executable files only, default backdrop, no competing window effects. Empty list disables it. Windows may reject the effect.",
+            "Προαιρετικό Acrylic εγγενών εφαρμογών — μόνο ονομασμένα εκτελέσιμα, προεπιλεγμένο backdrop, χωρίς ανταγωνιστικά εφέ. Κενή λίστα το απενεργοποιεί. Τα Windows ενδέχεται να απορρίψουν το εφέ."));
+        var apps=new TextBox{Width=350,PlaceholderText="notepad.exe, app.exe",AccessibleName="Aero native app allowlist"};
+        try{apps.Text=string.Join(", ",StartStudioPreferences.Read().WindowsAeroNativeApps);}catch{}
+        var appStatus=new Label{AutoSize=true,MaximumSize=new Size(560,0)};
+        var appApply=new Button{AutoSize=true,Text=StudioText("Apply app scope","Εφαρμογή εφαρμογών")};
+        appApply.Click+=(_,_)=>{
+            try
+            {
+                var names=apps.Text.Split(new[]{',',';',' ','\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(n=>n.Trim().ToLowerInvariant()).Distinct().ToArray();
+                if(names.Length>0&&(!svc.EngineActive||!OpsisModCompatibility.AeroNativeMaterialAllowed()))
+                    throw new InvalidOperationException("Native material owner unavailable or competing provider found.");
+                StartStudioPreferences.SetAeroNativeApps(names);RefreshAero();
+                appStatus.Text=StudioText("Owned Acrylic requests: ","Αιτήματα Acrylic υπό διαχείριση: ")+svc.Effects.AeroOwnedCount;
+            }
+            catch(Exception ex){appStatus.Text=ex.Message;}
+        };
+        var appRow=new FlowLayoutPanel{AutoSize=true,WrapContents=true,Width=580};appRow.Controls.Add(apps);appRow.Controls.Add(appApply);
+        card.Controls.Add(appRow);card.Controls.Add(appStatus);
         var thumbnailRow=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
         var thumbnailMode=new ComboBox { Width=195,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Aero taskbar thumbnail preference" };
         string[] thumbnailModes={"Follow","Off","Compact","Large"};

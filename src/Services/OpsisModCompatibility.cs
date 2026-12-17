@@ -32,6 +32,9 @@ public static class OpsisModCompatibility
             "Review which individual Windhawk mods are enabled; non-shell mods may safely coexist."),
         ("Rainmeter", "Low", "Desktop widgets",
             "Rainmeter widgets can coexist; avoid duplicating high-frequency monitors or overlapping desktop regions."),
+        ("OpenGlass", "Review", "Window material", "Choose one window material owner."),
+        ("DWMBlurGlass", "Review", "Window material", "Choose one window material owner."),
+        ("Mica For Everyone", "Review", "Window material", "Choose one window material owner."),
         ("TranslucentTB", "Review", "Taskbar material",
             "Choose one owner for taskbar transparency; overlapping materials can flicker.")
     };
@@ -53,6 +56,8 @@ public static class OpsisModCompatibility
     // substring matches or claim that a configured mod is currently injected.
     private static readonly Dictionary<string, string> WindhawkAreas = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["dwm-restore-rounded-corners"] = "Window material",
+        ["aero-flyout-fix"] = "Window material",
         ["windows-11-start-menu-styler"] = "Start",
         ["windows-11-file-explorer-styler"] = "Explorer",
         ["explorer-command-bar"] = "Explorer",
@@ -108,6 +113,18 @@ public static class OpsisModCompatibility
         var conflict=Scan().FirstOrDefault(f=>BlocksDirectNativeWrite(area,f));
         if(conflict!=null) throw new InvalidOperationException("Competing native "+area+" customization: "+conflict.Product);
         WindowsUpdateGuard.RequireNativeWrite();
+    }
+
+    internal static bool AeroNativeMaterialAllowed()
+    {
+        try
+        {
+            return !ScanCached().Any(f=>f.Risk=="High" ||
+                (f.Product.StartsWith("Windhawk: ",StringComparison.OrdinalIgnoreCase)&&
+                f.Area is ("Unknown mod" or "Window material" or "Explorer")) ||
+                f.Product is ("OpenGlass" or "DWMBlurGlass" or "Mica For Everyone"));
+        }
+        catch{return false;}
     }
 
     internal static bool BlocksNativeTaskbarMaterial(Finding finding) =>

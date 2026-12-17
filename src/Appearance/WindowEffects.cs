@@ -58,6 +58,9 @@ public interface IDwmWindows
     string? ProcessName(IntPtr hwnd) => null;
     bool IsExplorerWindow(IntPtr hwnd) => false;
     bool SupportsExplorerGlass => true;
+    (uint Pid,uint Thread) Identity(IntPtr hwnd) => default;
+    bool TryReadBackdrop(IntPtr hwnd,out int value) {value=0;return false;}
+    bool TryWriteBackdrop(IntPtr hwnd,int value) => false;
     void SetCaptionColor(IntPtr hwnd, int colorRef) { }        // 0x00BBGGRR ή 0xFFFFFFFF = προεπιλογή
     void SetCaptionTextColor(IntPtr hwnd, int colorRef) { }
 }
@@ -82,6 +85,60 @@ public sealed class WindowEffectsEngine
     private readonly HashSet<IntPtr> _touched = new();
     private IntPtr _activeBordered = IntPtr.Zero;
     private bool? _taskbarOriginal;
+    private sealed record AeroLease(uint Pid,uint Thread,int Before);
+    private readonly Dictionary<IntPtr,AeroLease> _aeroLeases=new();
+    private readonly Dictionary<IntPtr,(uint Pid,uint Thread)> _aeroYielded=new();
+    private string[] _aeroApps=Array.Empty<string>();
+    private Func<bool>? _aeroAdmission;
+    internal int AeroOwnedCount=>_aeroLeases.Count;
+    internal void ConfigureAeroApps(string[] apps,Func<bool>? admission)
+    {
+        if(!_aeroApps.SequenceEqual(apps,StringComparer.OrdinalIgnoreCase))
+        {
+            ReleaseAeroApps();
+            _aeroYielded.Clear();
+        }
+        _aeroApps=apps.ToArray();_aeroAdmission=admission;
+    }
+    private bool AeroAllowed => _aeroApps.Length>0 && _aeroAdmission?.Invoke()==true &&
+        !Settings.AnyWindowEffect;
+    private void ReleaseAeroApps()
+    {
+        foreach(var pair in _aeroLeases.ToArray())
+        {
+            var h=pair.Key;var lease=pair.Value;
+            if(!_dwm.IsAlive(h)||_dwm.Identity(h)!=(lease.Pid,lease.Thread)){_aeroLeases.Remove(h);continue;}
+            if(!_dwm.TryReadBackdrop(h,out int current))continue;
+            if(current!=3||_dwm.TryWriteBackdrop(h,lease.Before))_aeroLeases.Remove(h);
+        }
+    }
+    internal void ReconcileAeroApps()
+    {
+        if(!AeroAllowed){ReleaseAeroApps();return;}
+        foreach(var h in _dwm.TopLevelWindows())ApplyAeroApp(h);
+    }
+    private void ApplyAeroApp(IntPtr h)
+    {
+        if(!AeroAllowed){if(_aeroLeases.Count>0)ReleaseAeroApps();return;}
+        foreach(var stale in _aeroLeases.Where(p=>!_dwm.IsAlive(p.Key)||_dwm.Identity(p.Key)!=(p.Value.Pid,p.Value.Thread)).Select(p=>p.Key).ToArray())
+            _aeroLeases.Remove(stale);
+        foreach(var stale in _aeroYielded.Where(p=>!_dwm.IsAlive(p.Key)||_dwm.Identity(p.Key)!=p.Value).Select(p=>p.Key).ToArray())
+            _aeroYielded.Remove(stale);
+        if(h==IntPtr.Zero||!_dwm.IsEligible(h)||_aeroYielded.ContainsKey(h))return;
+        if(_aeroLeases.TryGetValue(h,out var owned))
+        {
+            if(_dwm.TryReadBackdrop(h,out int actual)&&actual!=3){_aeroLeases.Remove(h);_aeroYielded[h]=(owned.Pid,owned.Thread);}
+            return;
+        }
+        var name=_dwm.ProcessName(h);
+        var id=_dwm.Identity(h);
+        if(id.Pid==0||id.Thread==0||id.Pid==(uint)Environment.ProcessId||name==null||
+            Settings.IsExcluded(name)||!_aeroApps.Contains(name,StringComparer.OrdinalIgnoreCase)||
+            _dwm.IsExplorerWindow(h)||_touched.Contains(h)||_aeroLeases.Count>=128)return;
+        if(!_dwm.TryReadBackdrop(h,out int before)||before!=0||_dwm.Identity(h)!=id)return;
+        if(_dwm.TryWriteBackdrop(h,3)&&_dwm.Identity(h)==id)
+            _aeroLeases[h]=new(id.Pid,id.Thread,before);
+    }
 
     public EffectsSettings Settings { get; private set; } = new();
     public int AccentRgb { get; set; } = 0x0078D4;
@@ -101,6 +158,7 @@ public sealed class WindowEffectsEngine
         var old = Settings;
         // The UI mutates the live settings in place: retain an independent previous snapshot.
         Settings = s.Snapshot();
+        if(!AeroAllowed) ReleaseAeroApps();
 
         // Παράθυρα: πρώτα καθάρισε ό,τι δεν ισχύει πια, μετά εφάρμοσε.
         foreach (var h in _touched.ToList())
@@ -122,11 +180,13 @@ public sealed class WindowEffectsEngine
         if (s.ActiveBorder) OnForegroundChanged(_dwm.Foreground);
 
         ApplyTaskbar(s.AutoHideTaskbar);
+        ReconcileAeroApps();
     }
 
     /// <summary>Νέο ή εμφανισμένο παράθυρο: εφαρμόζονται γωνίες/τίτλος/backdrop.</summary>
     public void ApplyToWindow(IntPtr h)
     {
+        ApplyAeroApp(h);
         if (h == IntPtr.Zero || !_dwm.IsEligible(h)) return;
         var s = Settings;
         if (s.ExcludedProcesses.Count > 0 && s.IsExcluded(_dwm.ProcessName(h)))
@@ -163,6 +223,7 @@ public sealed class WindowEffectsEngine
     /// <summary>Άλλαξε το ενεργό παράθυρο: το προηγούμενο χάνει το χρωματιστό border, το νέο το παίρνει.</summary>
     public void OnForegroundChanged(IntPtr h)
     {
+        ApplyAeroApp(h);
         if (!Settings.ActiveBorder) return;
         if (_activeBordered != IntPtr.Zero && _activeBordered != h && _dwm.IsAlive(_activeBordered)) _dwm.SetBorderColor(_activeBordered, ColorDefault);
         if (h != IntPtr.Zero && _dwm.IsEligible(h) && !Settings.IsExcluded(_dwm.ProcessName(h)))
@@ -202,6 +263,8 @@ public sealed class WindowEffectsEngine
     /// <summary>Επαναφέρει ΟΛΑ τα παράθυρα (και το taskbar) στην προεπιλογή. Καλείται όταν σταματά το plugin.</summary>
     public void RestoreAll()
     {
+        ReleaseAeroApps();
+        _aeroApps=Array.Empty<string>();_aeroAdmission=null;_aeroYielded.Clear();
         foreach (var h in _touched.ToList()) RestoreWindow(h, Settings);
         _touched.Clear();
         _activeBordered = IntPtr.Zero;
@@ -276,6 +339,12 @@ public sealed class RealDwmWindows : IDwmWindows
     public void SetCaptionTextColor(IntPtr h, int colorRef) => Set(h, 36, colorRef);      // DWMWA_TEXT_COLOR
 
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int value,int size);
+    public (uint Pid,uint Thread) Identity(IntPtr hwnd) {uint thread=GetWindowThreadProcessId(hwnd,out uint pid);return(pid,thread);}
+    public bool TryReadBackdrop(IntPtr hwnd,out int value)
+    {value=0;try{return DwmGetWindowAttribute(hwnd,38,out value,4)>=0&&value is >=0 and <=4;}catch{return false;}}
+    public bool TryWriteBackdrop(IntPtr hwnd,int value)
+    {try{return DwmSetWindowAttribute(hwnd,38,ref value,4)>=0&&TryReadBackdrop(hwnd,out int read)&&read==value;}catch{return false;}}
     private readonly Dictionary<uint, string?> _names = new();
     public string? ProcessName(IntPtr h)
     {

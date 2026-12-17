@@ -152,8 +152,16 @@ public sealed class AppearanceService
         try
         {
             _effects.AccentRgb = _engine.ReadAccent() ?? 0x0078D4;
+            var apps=Array.Empty<string>();
+            if(!_noSystem)
+            {
+                try {var aero=MotionDesk.Services.StartStudioPreferences.Read();if(aero.RestoreWindowsAero)apps=aero.WindowsAeroNativeApps;}
+                catch(Exception ex){MotionDesk.Services.RotatingLogger.Write("Aero scope: "+ex.Message);}
+            }
+            _effects.ConfigureAeroApps(apps,()=>AutomaticAllowed&&MotionDesk.UI.WindowsAeroEffects.MaterialPermitted&&
+                MotionDesk.Services.OpsisModCompatibility.AeroNativeMaterialAllowed());
             _effects.Apply(_settings.Effects);
-            bool need = _settings.Effects.AnyWindowEffect;
+            bool need = _settings.Effects.AnyWindowEffect || apps.Length>0;
             if (need && _watcher == null) _watcher = new WinEventWatcher(
                 h => { if (AutomaticAllowed) _effects.OnForegroundChanged(h); },
                 h => { if (AutomaticAllowed) _effects.ApplyToWindow(h); });

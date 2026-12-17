@@ -24,6 +24,7 @@ public static class StartStudioPreferences
         public int WindowsAeroTintStrength { get; set; } = 35;
         public int WindowsAeroShine { get; set; } = 55;
         public string WindowsAeroThumbnailMode { get; set; } = "Follow";
+        public string[] WindowsAeroNativeApps { get; set; } = Array.Empty<string>();
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
     }
@@ -175,7 +176,7 @@ public static class StartStudioPreferences
                 data.RestoreWindowsAero = true;
             }
             if (data.WindowsAeroTintRgb is < 0 or > 0xFFFFFF || data.WindowsAeroTintStrength is < 0 or > 100 ||
-                data.WindowsAeroShine is < 0 or > 100 || !ValidAeroThumbnailMode(data.WindowsAeroThumbnailMode)) throw new InvalidDataException("Invalid Windows Aero appearance values.");
+                data.WindowsAeroShine is < 0 or > 100 || !ValidAeroThumbnailMode(data.WindowsAeroThumbnailMode) || !ValidAeroNativeApps(data.WindowsAeroNativeApps)) throw new InvalidDataException("Invalid Windows Aero appearance values.");
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
@@ -323,6 +324,23 @@ public static class StartStudioPreferences
             data.CompanionMenuStyle = style;
             Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
             AtomicFile.WriteAllText(Config, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    internal static bool ValidAeroNativeApps(string[]? names) => names!=null && names.Length<=32 &&
+        names.Distinct(StringComparer.OrdinalIgnoreCase).Count()==names.Length &&
+        names.All(n=>n!=null && n.Length is >=5 and <=100 && n.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) &&
+            n.All(c=>char.IsAsciiLetterOrDigit(c)||c is '.' or '-' or '_') &&
+            n.ToLowerInvariant() is not ("explorer.exe" or "dwm.exe" or "winlogon.exe" or "csrss.exe" or "lsass.exe" or "logonui.exe" or "sihost.exe" or "taskmgr.exe" or "startmenuexperiencehost.exe" or "shellexperiencehost.exe" or "searchhost.exe" or "opsis.exe"));
+    internal static void SetAeroNativeApps(string[] names)
+    {
+        if(!ValidAeroNativeApps(names))throw new ArgumentException("Enter up to 32 distinct ordinary executable names, e.g. notepad.exe.");
+        lock(Gate)
+        {
+            var data=Read();
+            data.WindowsAeroNativeApps=names.ToArray();
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config,JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true}));
         }
     }
 

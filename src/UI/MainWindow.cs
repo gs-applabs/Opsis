@@ -437,7 +437,7 @@ namespace MotionDesk.UI
             if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility)
             {
                 if(IsDisposed||Disposing||!IsHandleCreated)return;
-                try { BeginInvoke(new Action(()=>{if(!IsDisposed&&!Disposing){RefreshMainWindowBackdrop();EraChromeWindow.RefreshSavedChrome();}})); }
+                try { BeginInvoke(new Action(()=>{if(!IsDisposed&&!Disposing){RefreshMainWindowBackdrop();EraChromeWindow.RefreshSavedChrome();Appearance.AppearanceService.Instance.ApplyEffects();}})); }
                 catch(InvalidOperationException){}
             }
         }
