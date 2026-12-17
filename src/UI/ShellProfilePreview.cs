@@ -75,11 +75,17 @@ internal sealed class ShellProfilePreview : Control
             // Representative Explorer window with the selected era's role icons.
             var window=new Rectangle(190,18,216,150);
             Fill(window,hc?SystemColors.Window:Color.FromArgb(250,250,252));Border(window,edge);
-            Fill(new Rectangle(window.X+1,window.Y+1,window.Width-2,20),recipe.Chrome is "XP" or "Vista" or "7"?bar:paper);
-            Color caption=recipe.Chrome is "XP" or "Vista" or "7"?Color.White:ink;
-            if(hc)caption=SystemColors.WindowText;
-            Text("Explorer",window.X+8,window.Y+6,115,caption,true);
-            Text("—  □  ×",window.Right-50,window.Y+6,46,caption);
+            var palette=EraChromeWindow.PreviewPalette(recipe.Chrome,true,null);
+            var title=new Rectangle(window.X+1,window.Y+1,window.Width-2,21);
+            using(var gradient=new LinearGradientBrush(title,palette.Top,palette.Bottom,90f))g.FillRectangle(gradient,title);
+            Text("Explorer",window.X+8,window.Y+6,100,palette.Ink,true);
+            int bw=Math.Max(16,palette.ButtonWidth/2),right=window.Right-2;
+            for(int button=2;button>=0;button--)
+            {
+                int w=bw+(button==2&&(recipe.Chrome is "Vista" or "7")?7:0);
+                EraChromeWindow.DrawCaptionButton(g,new Rectangle(right-w,window.Y+2,w,18),palette,recipe.Chrome,(EraChromeWindow.CaptionAction)button,true,radius:2);
+                right-=w;
+            }
             Color explorerInk=hc?SystemColors.WindowText:Color.FromArgb(45,54,67);
             string era=recipe.Chrome=="Opsis"?"11":recipe.Chrome;
             int x=window.X+8;

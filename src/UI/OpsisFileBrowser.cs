@@ -16,7 +16,19 @@ namespace MotionDesk.UI;
 /// The existing ExplorerSessionStore remains the owner of saved folder sessions.</summary>
 internal sealed class OpsisFileBrowser : EraChromeWindow
 {
-    private const int EntryLimit = 2500, HistoryLimit = 64;
+    private const int EntryLimit = 2500, HistoryLimit = 64, TabLimit=16;
+    private sealed class BrowserTab
+    {
+        public string[] History=Array.Empty<string>();
+        public int Position=-1,Sort,View;
+        public Listing? Listing;
+        public bool Descending,Hidden;
+        public string Filter="";
+    }
+    private readonly TabControl _tabs=new(){Dock=DockStyle.Fill,Height=35,Multiline=false,ShowToolTips=true,AccessibleName="Explorer tabs / Καρτέλες"};
+    private BrowserTab _activeTab=new();
+    private bool _tabSync;
+    private readonly Button _newTab,_closeTab,_saveTabs;
     private sealed record Entry(string Path, string Name, bool Folder, bool Linked, bool Hidden, long? Bytes, DateTime Modified);
     private sealed record Listing(string Path, Entry[] Rows, bool Truncated);
     private readonly List<string> _history = new();
@@ -51,11 +63,17 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AutoScaleMode = AutoScaleMode.Dpi; Font = UiTheme.FontBody;
         Icon = AppWindowIcon.Value;
         _era = SavedChromeStyle();
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Padding = new Padding(10) };
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 4, Padding = new Padding(10) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        header.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
+        _newTab=Command("New tab / Νέα καρτέλα","folder",NewTab);
+        _closeTab=Command("Close tab / Κλείσιμο καρτέλας","folder",()=>{CloseTab();return Task.CompletedTask;});
+        _saveTabs=Command("Save tabs / Αποθήκευση καρτελών","recent",()=>{SaveTabs();return Task.CompletedTask;});
+        _tabs.TabPages.Add(new TabPage("Home"){Tag=_activeTab});
+        _tabs.SelectedIndexChanged+=(_,_)=>{if(!_tabSync&&!_busy&&_tabs.SelectedTab?.Tag is BrowserTab tab)SwitchTab(tab);};
         _back = Command("Back / Πίσω", "back", async () => await Travel(-1));
         _forward = Command("Forward / Εμπρός", "forward", async () => await Travel(1));
         _up = Command("Up / Πάνω", "up", async () => { if (_listing != null && Directory.GetParent(_listing.Path) is DirectoryInfo parent) await Navigate(parent.FullName); });
@@ -79,6 +97,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _address.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_address.Text); } };
         addressRow.Controls.Add(_address,0,0); addressRow.Controls.Add(_go,1,0);
         header.Controls.Add(addressRow,0,1); header.Controls.Add(_search,0,2);
+        header.Controls.Add(_tabs,0,3);
         _search.TextChanged += (_,_) => DisplayRows();
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(8,0,8,0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,155));
@@ -108,6 +127,9 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             if (e.Alt && e.KeyCode == Keys.Left) { e.SuppressKeyPress = true; await Travel(-1); }
             else if (e.Alt && e.KeyCode == Keys.Right) { e.SuppressKeyPress = true; await Travel(1); }
             else if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; _address.Focus(); _address.SelectAll(); }
+            else if(e.Control&&e.KeyCode==Keys.T){e.SuppressKeyPress=true;await NewTab();}
+            else if(e.Control&&e.KeyCode==Keys.W){e.SuppressKeyPress=true;CloseTab();}
+            else if(e.Control&&e.KeyCode==Keys.Tab&&!_busy){e.SuppressKeyPress=true;_tabs.SelectedIndex=(_tabs.SelectedIndex+(e.Shift?_tabs.TabCount-1:1))%_tabs.TabCount;}
             else if (e.Control && e.KeyCode == Keys.F) { e.SuppressKeyPress = true; _search.Focus(); }
             else if (e.KeyCode == Keys.F5 && _listing != null) { e.SuppressKeyPress = true; await Navigate(_listing.Path,false); }
         };
@@ -167,6 +189,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
         }
         _list.Invalidate();
+        _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
     }
 
@@ -216,7 +239,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
                 _position = _history.Count-1;
             }
             else if (newPosition.HasValue) _position = newPosition.Value;
-            DisplayRows();
+            DisplayRows(); CaptureTab(); UpdateTabCaption();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!_closed) _status.Text = "Folder not opened: " + ex.Message; }
@@ -274,6 +297,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _up.Enabled = !_busy && _listing != null && Path.GetPathRoot(_listing.Path) != _listing.Path;
         _refresh.Enabled = _native.Enabled = !_busy && _listing != null;
         _open.Enabled = !_busy && Selected is { Linked: false };
+        _tabs.Enabled=!_busy;
+        _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
+        _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
+        _saveTabs.Enabled=!_busy&&(_listing!=null||_tabs.TabPages.Cast<TabPage>().Any(p=>p.Tag is BrowserTab t&&t.Listing!=null));
     }
     private async Task OpenSelected()
     {
@@ -291,6 +318,68 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         }
         catch (Exception ex) { _status.Text = ex.Message; }
     }
+    private void CaptureTab()
+    {
+        _activeTab.History=_history.ToArray();_activeTab.Position=_position;_activeTab.Listing=_listing;
+        _activeTab.Sort=_sort;_activeTab.Descending=_descending;_activeTab.Hidden=_hidden.Checked;
+        _activeTab.View=_view.SelectedIndex;_activeTab.Filter=_search.Text;
+    }
+    private void UpdateTabCaption()
+    {
+        var page=_tabs.TabPages.Cast<TabPage>().FirstOrDefault(p=>ReferenceEquals(p.Tag,_activeTab));
+        if(page==null)return;
+        var path=_activeTab.Listing?.Path;
+        string label=path==null?"Home":Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        page.Text=string.IsNullOrEmpty(label)?path??"Home":label;page.ToolTipText=path??"";
+    }
+    private void SwitchTab(BrowserTab tab)
+    {
+        if(ReferenceEquals(tab,_activeTab))return;
+        CaptureTab();_activeTab=tab;
+        _listing=null;_history.Clear();_history.AddRange(tab.History);_position=tab.Position;
+        _sort=tab.Sort;_descending=tab.Descending;_hidden.Checked=tab.Hidden;_view.SelectedIndex=Math.Clamp(tab.View,0,2);
+        _search.Text=tab.Filter;_address.Text=tab.Listing?.Path??"";
+        _listing=tab.Listing;_list.Items.Clear();
+        if(_listing!=null)DisplayRows();else{_status.Text="Choose a local folder / Επιλέξτε τοπικό φάκελο";UpdateSelection();}
+        EnableCommands();
+    }
+    private async Task NewTab()
+    {
+        if(_busy||_closed||_tabs.TabCount>=TabLimit)return;
+        string path=Selected is {Folder:true,Linked:false} row?row.Path:_listing?.Path??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        await AddTab(path);
+    }
+    private async Task AddTab(string path)
+    {
+        var tab=new BrowserTab();var page=new TabPage("Home"){Tag=tab};
+        _tabSync=true;
+        try{_tabs.TabPages.Add(page);_tabs.SelectedTab=page;}finally{_tabSync=false;}
+        SwitchTab(tab);await Navigate(path);
+    }
+    private void CloseTab()
+    {
+        if(_busy||_closed||_tabs.TabCount<=1||_tabs.SelectedTab is not TabPage page)return;
+        int next=Math.Max(0,_tabs.SelectedIndex-1);
+        _tabSync=true;
+        try{_tabs.TabPages.Remove(page);page.Dispose();_tabs.SelectedIndex=next;}finally{_tabSync=false;}
+        if(_tabs.SelectedTab?.Tag is BrowserTab tab)SwitchTab(tab);
+    }
+    private void SaveTabs()
+    {
+        if(_busy||_closed)return;
+        CaptureTab();
+        var paths=_tabs.TabPages.Cast<TabPage>().Select(p=>(p.Tag as BrowserTab)?.Listing?.Path)
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if(paths.Length==0)return;
+        using var form=new Form{Text="Save folder session / Αποθήκευση συνεδρίας",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(420,130),Font=UiTheme.FontBody};
+        var name=new TextBox{Dock=DockStyle.Top,PlaceholderText="New session name / Όνομα",MaxLength=60};
+        var label=new Label{Dock=DockStyle.Fill,Text=paths.Length+" distinct local folders; duplicates are saved once."};
+        var ok=new Button{Dock=DockStyle.Bottom,Text="Save new session / Αποθήκευση",DialogResult=DialogResult.OK,Height=35};
+        form.Controls.Add(label);form.Controls.Add(name);form.Controls.Add(ok);form.AcceptButton=ok;
+        if(form.ShowDialog(this)!=DialogResult.OK)return;
+        ExplorerSessionStore.SaveNamed(name.Text.Trim(),paths);
+        _status.Text="Folder session saved / Αποθηκεύτηκε η συνεδρία";
+    }
     private async Task ChooseSessionFolder()
     {
         if (_closed || _busy) return;
@@ -299,19 +388,27 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         var sessions = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Saved session" };
         var folders = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true, AccessibleName = "Saved local folders" };
         var go = new Button { Dock = DockStyle.Bottom, Text = "Open folder / Άνοιγμα φακέλου", DialogResult = DialogResult.OK, Enabled = false, Height = 36 };
+        var all=new Button{Dock=DockStyle.Bottom,Text="Open all in tabs / Άνοιγμα όλων σε καρτέλες",Height=36,Enabled=false};
+        bool openAll=false;all.Click+=(_,_)=>{openAll=true;picker.DialogResult=DialogResult.OK;};
         sessions.Items.AddRange(ExplorerSessionStore.ListNamed().Cast<object>().ToArray());
         sessions.SelectedIndexChanged += (_,_) =>
         {
             folders.Items.Clear();
             if (sessions.SelectedItem is string name) folders.Items.AddRange(ExplorerSessionStore.ReadNamed(name).Cast<object>().ToArray());
             if (folders.Items.Count > 0) folders.SelectedIndex = 0;
+            all.Enabled=folders.Items.Count>0&&folders.Items.Count<=TabLimit-_tabs.TabCount;
         };
         folders.SelectedIndexChanged += (_,_) => go.Enabled = folders.SelectedItem is string;
         folders.DoubleClick += (_,_) => { if (go.Enabled) picker.DialogResult = DialogResult.OK; };
-        picker.Controls.Add(folders); picker.Controls.Add(go); picker.Controls.Add(sessions);
+        picker.Controls.Add(folders); picker.Controls.Add(all);picker.Controls.Add(go); picker.Controls.Add(sessions);
         picker.AcceptButton = go;
         if (sessions.Items.Count > 0) sessions.SelectedIndex = 0;
-        if (picker.ShowDialog(this) == DialogResult.OK && folders.SelectedItem is string folder) await Navigate(folder);
+        if(picker.ShowDialog(this)!=DialogResult.OK)return;
+        if(!openAll){if(folders.SelectedItem is string folder)await Navigate(folder);return;}
+        var targets=folders.Items.Cast<string>().ToArray();
+        if(targets.Length>TabLimit-_tabs.TabCount)return;
+        foreach(var path in targets)RequireLocalFolder(path);
+        foreach(var path in targets){if(_closed)break;await AddTab(path);}
     }
     private Task OpenNative()
     {
