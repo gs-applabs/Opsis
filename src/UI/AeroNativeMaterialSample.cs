@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using MotionDesk.Services;
 
 namespace MotionDesk.UI;
@@ -7,54 +6,56 @@ namespace MotionDesk.UI;
 // mutation or long-running rendering. HRESULT is not visual certification.
 internal sealed class AeroNativeMaterialSample : Form
 {
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Margins {public int Left,Right,Top,Bottom;}
-    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr h,ref Margins margins);
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int value,int size);
     private readonly Label _status;
+    private readonly ComboBox _material=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=145};
+    private readonly NumericUpDown _extent=new(){Minimum=24,Maximum=120,Value=68,Width=70};
     private readonly Panel _body;
     internal AeroNativeMaterialSample()
     {
-        Text=WindowsAeroEffects.Brand+" — DWM Acrylic";
-        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(500,260);
-        MinimumSize=new Size(360,220);ShowInTaskbar=false;
+        Text=WindowsAeroEffects.Brand+" — DWM material";
+        StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(560,330);
+        MinimumSize=new Size(420,300);ShowInTaskbar=false;AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         BackColor=Color.Black;
         _body=new Panel{Dock=DockStyle.Fill,BackColor=UiTheme.Surface,Padding=new Padding(16)};
-        var body=_body;
+        _material.Items.AddRange(new object[]{"Acrylic","Mica","Solid"});_material.SelectedIndex=0;
+        var controls=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true};
+        controls.Controls.Add(new Label{AutoSize=true,Text="Material / Υλικό"});controls.Controls.Add(_material);
+        controls.Controls.Add(new Label{AutoSize=true,Text="Frame / Πλαίσιο (DIP)"});controls.Controls.Add(_extent);
         _status=new Label{Dock=DockStyle.Fill,ForeColor=UiTheme.TextPrimary,Text="DWM material request pending."};
         var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
-        body.Controls.Add(_status);body.Controls.Add(close);
-        Padding=new Padding(0,68,0,0);Controls.Add(body);AcceptButton=close;CancelButton=close;
-        Tag="opsis-skip"; // no second styling/backdrop owner
+        _body.Controls.Add(_status);_body.Controls.Add(controls);_body.Controls.Add(close);
+        Controls.Add(_body);AcceptButton=close;CancelButton=close;
+        Tag="opsis-skip";
+        _material.SelectedIndexChanged+=(_,_)=>RequestMaterial();
+        _extent.ValueChanged+=(_,_)=>RequestMaterial();
+        DpiChanged+=(_,_)=>RequestMaterial();
         Shown+=(_,_)=>RequestMaterial();
-        DpiChanged+=(_,_)=>{if(IsHandleCreated&&!IsDisposed)RequestMaterial();};
     }
     protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);if(Visible&&_status!=null)RequestMaterial();}
     protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);if(IsHandleCreated&&_status!=null)RequestMaterial();}
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if(m.Msg==0x031E&&_status!=null&&IsHandleCreated&&!IsDisposed&&!Disposing)RequestMaterial();
+    }
     private void RequestMaterial()
     {
-        bool accepted=false;
-        if(WindowsAeroEffects.MaterialPermitted)
+        if(!IsHandleCreated||IsDisposed||Disposing)return;
+        int top=Math.Max(1,(int)Math.Round((double)_extent.Value*DeviceDpi/96));
+        Padding=new Padding(0,top,0,0);
+        WindowsAeroEffects.FrameResult result;
+        if(_material.SelectedIndex==2)
         {
-            try
-            {
-                var m=new Margins{Top=Math.Max(0,Padding.Top)};
-                accepted=GlassBlur.TryApplySystemBackdrop(Handle,3)&&DwmExtendFrameIntoClientArea(Handle,ref m)>=0&&
-                    DwmGetWindowAttribute(Handle,38,out int material,4)>=0&&material==3;
-            }
-            catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+            WindowsAeroEffects.TryExtendFrame(Handle,0);GlassBlur.TryApplySystemBackdrop(Handle,1);
+            result=new(false,"Solid comparison selected / Συμπαγής εμφάνιση");
         }
-        if(!accepted)
-        {
-            try{var empty=new Margins();DwmExtendFrameIntoClientArea(Handle,ref empty);GlassBlur.TryApplySystemBackdrop(Handle,1);}
-            catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
-        }
-        bool high=SystemInformation.HighContrast;
-        _body.BackColor=high?SystemColors.Window:UiTheme.Surface;
-        _status.ForeColor=high?SystemColors.WindowText:UiTheme.TextPrimary;
-        BackColor=accepted?Color.Black:_body.BackColor;
-        _status.Text=accepted?"DWM accepted Acrylic and frame extension. Actual appearance depends on Windows composition and client rendering. / Το DWM αποδέχτηκε το αίτημα Acrylic· η εμφάνιση εξαρτάται από τη σύνθεση των Windows.":
-            "Native material unavailable or suspended. / Το εγγενές υλικό δεν είναι διαθέσιμο ή έχει ανασταλεί.";
+        else result=WindowsAeroEffects.RequestOwnFrame(Handle,_material.SelectedIndex==0?3:2,top);
+        BackColor=result.Accepted?Color.Black:SystemInformation.HighContrast?SystemColors.Control:UiTheme.Surface;
+        _body.BackColor=SystemInformation.HighContrast?SystemColors.Window:UiTheme.Surface;
+        _status.ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:UiTheme.TextPrimary;
+        _status.Text=result.Detail+"\n\n"+(result.Accepted?
+            "Compare the exposed top frame against the actual desktop. DWM readback is not proof of visual translucency. / Συγκρίνετε το πραγματικό πλαίσιο· η ανάγνωση DWM δεν πιστοποιεί τη διαφάνεια.":
+            "Solid fallback; no original Vista/7 compositor is emulated. / Συμπαγής εναλλακτική εμφάνιση.");
+        Invalidate(true);
     }
 }

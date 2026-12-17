@@ -40,6 +40,28 @@ internal static class WindowsAeroEffects
         try {var margin=new FrameMargins{Top=Math.Max(0,top)};return DwmExtendFrameIntoClientArea(hwnd,ref margin)>=0;}
         catch(DllNotFoundException){return false;}catch(EntryPointNotFoundException){return false;}
     }
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmIsCompositionEnabled([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]out bool enabled);
+    internal sealed record FrameResult(bool Accepted,string Detail);
+    // Shared own-window frame contract, used by production caption and live
+    // material sample. Successful API readback is not a pixel/blur guarantee.
+    internal static FrameResult RequestOwnFrame(IntPtr hwnd,int material,int top)
+    {
+        if(hwnd==IntPtr.Zero)return new(false,"Window handle unavailable");
+        void Fallback(){TryExtendFrame(hwnd,0);GlassBlur.TryApplySystemBackdrop(hwnd,1);}
+        try
+        {
+            if(!MaterialPermitted){Fallback();return new(false,"Material suspended by system or session policy");}
+            if(DwmIsCompositionEnabled(out bool composed)<0||!composed){Fallback();return new(false,"DWM composition unavailable");}
+            if(material is not (2 or 3)||top<0||top>1024){Fallback();return new(false,"Unsupported material or extent");}
+            if(!GlassBlur.TryApplySystemBackdrop(hwnd,material)){Fallback();return new(false,"DWM backdrop rejected");}
+            if(!TryRead(hwnd,out int read)||read!=material){Fallback();return new(false,"DWM backdrop readback differs");}
+            if(!TryExtendFrame(hwnd,top)){Fallback();return new(false,"DWM frame extension rejected");}
+            return new(true,"Backdrop readback and frame extension accepted; visibility depends on composition");
+        }
+        catch(DllNotFoundException){Fallback();return new(false,"DWM unavailable");}
+        catch(EntryPointNotFoundException){Fallback();return new(false,"DWM API unavailable");}
+    }
     private sealed record Applied(IntPtr Handle,int Before,bool Yielded=false);
     private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
     internal static bool Requested

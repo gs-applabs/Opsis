@@ -204,11 +204,14 @@ public class EraChromeWindow : Form
         // Request the actual supported DWM backdrop; the authored caption has
         // a deterministic painted fallback even if the request is unsupported
         // or the WinForms client remains opaque. No whole-window opacity.
-        bool backdrop=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:mica?2:1);
-        // Native frame request on our HWND only; authored caption remains a
-        // usable opaque fallback even if the compositor rejects the material.
-        _aeroFrameExtended=glass&&backdrop&&WindowsAeroEffects.TryExtendFrame(Handle,D(CurrentPalette.Height));
-        if(!_aeroFrameExtended)WindowsAeroEffects.TryExtendFrame(Handle,0);
+        // A shared native request verifies the actual backdrop attribute;
+        // the deterministic caption remains available when this fails.
+        _aeroFrameExtended=glass&&WindowsAeroEffects.RequestOwnFrame(Handle,3,D(CurrentPalette.Height)).Accepted;
+        if(!glass)
+        {
+            WindowsAeroEffects.TryExtendFrame(Handle,0);
+            GlassBlur.TryApplySystemBackdrop(Handle,mica?2:1);
+        }
         int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
         var c=CurrentPalette.Edge;
         int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
@@ -298,7 +301,10 @@ public class EraChromeWindow : Form
             using var edge=new Pen(p.Edge);
             e.Graphics.DrawLine(edge,0,r.Height-1,r.Width,r.Height-1);
             if(_owner._aeroFrameExtended&&!SystemInformation.HighContrast)
-            {using var material=new SolidBrush(Color.Black);e.Graphics.FillRectangle(material,0,0,r.Width,Math.Min(2,r.Height));}
+            {
+                using var material=new SolidBrush(Color.Black);
+                e.Graphics.FillRectangle(material,0,0,r.Width,Math.Min(_owner.D(3),r.Height));
+            }
         }
         protected override void OnPaint(PaintEventArgs e)
         {

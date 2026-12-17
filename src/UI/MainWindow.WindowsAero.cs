@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName="Illustrated optical effect"};
         var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
         preview.RearActivated+=value=>rear.Checked=value;
-        var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Windows material sample","Ζωντανό δείγμα υλικού Windows")};
+        var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Acrylic / Mica comparison","Ζωντανή σύγκριση Acrylic / Mica")};
         var eraPicker=new ComboBox{Width=120,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Preview window era"};
         eraPicker.Items.AddRange(new object[]{"Opsis","XP","Vista","7","8","10","11"});
         eraPicker.SelectedItem=EraChromeWindow.SavedChromeStyle();
