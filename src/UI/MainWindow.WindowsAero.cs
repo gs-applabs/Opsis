@@ -177,6 +177,44 @@ public sealed partial class MainWindow
         }));
     }
 
+    private void AddOwnWindowPeekPolicy(Control card)
+    {
+        AddText(card,StudioText("Native Peek policy — OPSIS custom windows only. Windows controls whether Peek is available; these flags do not invoke desktop hover Peek.",
+            "Εγγενής πολιτική Peek — μόνο για τα προσαρμοσμένα παράθυρα OPSIS. Τα Windows καθορίζουν τη διαθεσιμότητα του Peek· οι ρυθμίσεις δεν ενεργοποιούν το Desktop Hover Peek."));
+        var modes=new[]{"Follow","Allow","Suppress","KeepVisible"};
+        var picker=new ComboBox{Width=280,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Native window Peek policy"};
+        picker.Items.AddRange(new object[]{StudioText("Windows default","Προεπιλογή Windows"),StudioText("Allow native Peek","Να επιτρέπεται το Peek"),
+            StudioText("Suppress own window Peek","Χωρίς προεπισκόπηση δικού μας παραθύρου"),StudioText("Keep own window visible during Peek","Ορατό παράθυρο κατά το Peek")});
+        var apply=new Button{AutoSize=true,Text=StudioText("Apply policy","Εφαρμογή πολιτικής")};
+        var status=new Label{AutoSize=true,MaximumSize=new Size(560,0)};
+        try{picker.SelectedIndex=Array.IndexOf(modes,StartStudioPreferences.Read().WindowsAeroOwnPeekMode);}
+        catch(Exception ex){apply.Enabled=picker.Enabled=false;status.Text=ex.Message;}
+        apply.Click+=(_,_)=>{
+            if(picker.SelectedIndex<0)return;
+            try
+            {
+                StartStudioPreferences.SetAeroOwnPeekMode(modes[picker.SelectedIndex]);
+                EraChromeWindow.RefreshSavedChrome();
+                var failures=Application.OpenForms.OfType<EraChromeWindow>().Select(f=>f.PeekPolicyFailure).Where(x=>x!=null).Distinct().ToArray();
+                status.Text=failures.Length>0?string.Join("; ",failures):
+                    StudioText("Preference saved. DWM flags are set-only; actual Peek behavior requires Windows verification.",
+                    "Η επιλογή αποθηκεύτηκε. Οι σημαίες DWM είναι μόνο εγγραφής· η πραγματική συμπεριφορά απαιτεί έλεγχο στα Windows.");
+            }
+            catch(Exception ex){status.Text=ex.Message;}
+        };
+        var row=new FlowLayoutPanel{AutoSize=true,WrapContents=true,Width=580};row.Controls.AddRange(new Control[]{picker,apply});
+        card.Controls.Add(row);card.Controls.Add(status);
+        AddButtonGrid(card,(StudioText("Windows performance options","Επιλογές επιδόσεων Windows"),(_,_)=>{
+            try
+            {
+                var path=Path.Combine(Environment.SystemDirectory,"SystemPropertiesPerformance.exe");
+                if(!File.Exists(path))throw new FileNotFoundException("Windows performance options unavailable.");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path){UseShellExecute=true})?.Dispose();
+            }
+            catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
+        }));
+    }
+
     private void AddAeroShakeAndPeek(Control card)
     {
         AddText(card,StudioText("Aero Shake — title bar gesture","Aero Shake — κίνηση γραμμής τίτλου"));
@@ -222,6 +260,7 @@ public sealed partial class MainWindow
                 MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
         };
         card.Controls.Add(showDesktop);
+        AddOwnWindowPeekPolicy(card);
         AddText(card,StudioText("Desktop Peek — hold Windows + comma to temporarily reveal the desktop; release to restore. OPSIS does not simulate held system keys or hide third-party windows.",
             "Desktop Peek — κρατήστε Windows + κόμμα για προσωρινή εμφάνιση επιφάνειας εργασίας· αφήστε τα πλήκτρα για επιστροφή. Το OPSIS δεν προσομοιώνει παρατεταμένα πλήκτρα ούτε κρύβει παράθυρα τρίτων."));
         AddButtonGrid(card,(StudioText("Show / restore desktop","Εμφάνιση / επαναφορά επιφάνειας εργασίας"),(_,_)=>{

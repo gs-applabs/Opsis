@@ -62,6 +62,61 @@ internal static class WindowsAeroEffects
         catch(DllNotFoundException){Fallback();return new(false,"DWM unavailable");}
         catch(EntryPointNotFoundException){Fallback();return new(false,"DWM API unavailable");}
     }
+    // These are documented, set-only DWM flags. Only our own opted-in
+    // custom frames participate. They do not invoke desktop Peek, override
+    // a system policy, or promise that another application's preview works.
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
+    internal sealed class OwnPeekPolicy
+    {
+        private IntPtr _handle;
+        private bool? _disallow,_exclude;
+        private string? _lastFailure;
+        internal string? LastFailure=>_lastFailure;
+        private static bool Permitted=>WindowsPlatformCapabilities.IsSupportedHost&&
+            !MotionDesk.Appearance.AppearanceService.IsolatedRun&&!RuntimeSessionPolicy.IsTerminating&&
+            !SafeModeService.IsSafeMode&&!SystemInformation.HighContrast&&!SystemInformation.TerminalServerSession&&
+            !AppActivity.Snapshot.Locked&&!AppActivity.Snapshot.Remote&&
+            !WindowsUpdateGuard.RequiresReview&&!WindowsUpdateGuard.RuntimeHold;
+        internal void Refresh(Form form,bool custom)
+        {
+            if(!form.IsHandleCreated||form.IsDisposed)return;
+            var hwnd=form.Handle;
+            if(hwnd!=_handle){_handle=hwnd;_disallow=_exclude=null;_lastFailure=null;}
+            string mode="Follow";
+            if(custom&&Permitted)
+            {
+                try{mode=StartStudioPreferences.Read().WindowsAeroOwnPeekMode;}
+                catch(Exception ex){RotatingLogger.Write("EPIFANEIA Peek preference: "+ex.Message);}
+            }
+            // Follow initially leaves both flags untouched. After an explicit
+            // request, relinquish our policy by returning our HWND to the
+            // normal false/false attributes, never touching third-party HWNDs.
+            string? failure=null;
+            void Set(int attr,bool desired,ref bool? previous)
+            {
+                if(mode=="Follow"&&previous==null)return;
+                if(previous==desired)
+                {
+                    if(mode=="Follow")previous=null;
+                    return;
+                }
+                try
+                {
+                    int value=desired?1:0;
+                    int hr=DwmSetWindowAttribute(hwnd,attr,ref value,4);
+                    if(hr>=0)previous=mode=="Follow"?null:desired;
+                    else failure="DWM Peek attribute "+attr+" HRESULT 0x"+hr.ToString("X8");
+                }
+                catch(DllNotFoundException){failure="DWM unavailable";}
+                catch(EntryPointNotFoundException){failure="DWM Peek API unavailable";}
+            }
+            Set(11,mode=="Suppress",ref _disallow);
+            Set(12,mode=="KeepVisible",ref _exclude);
+            if(failure!=null&&failure!=_lastFailure)RotatingLogger.Write(failure);
+            _lastFailure=failure;
+        }
+    }
     private sealed record Applied(IntPtr Handle,int Before,bool Yielded=false);
     private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
     internal static bool Requested

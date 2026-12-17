@@ -25,6 +25,7 @@ public static class StartStudioPreferences
         public int WindowsAeroShine { get; set; } = 55;
         public string WindowsAeroThumbnailMode { get; set; } = "Follow";
         public bool WindowsAeroDesktopButton { get; set; }
+        public string WindowsAeroOwnPeekMode { get; set; } = "Follow";
         public string[] WindowsAeroNativeApps { get; set; } = Array.Empty<string>();
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
@@ -177,7 +178,7 @@ public static class StartStudioPreferences
                 data.RestoreWindowsAero = true;
             }
             if (data.WindowsAeroTintRgb is < 0 or > 0xFFFFFF || data.WindowsAeroTintStrength is < 0 or > 100 ||
-                data.WindowsAeroShine is < 0 or > 100 || !ValidAeroThumbnailMode(data.WindowsAeroThumbnailMode) || !ValidAeroNativeApps(data.WindowsAeroNativeApps)) throw new InvalidDataException("Invalid Windows Aero appearance values.");
+                data.WindowsAeroShine is < 0 or > 100 || !ValidAeroThumbnailMode(data.WindowsAeroThumbnailMode) || !ValidOwnPeekMode(data.WindowsAeroOwnPeekMode) || !ValidAeroNativeApps(data.WindowsAeroNativeApps)) throw new InvalidDataException("Invalid Windows Aero appearance values.");
             if (data.Schema != 1 || data.PinnedShortcuts?.Count > 250 ||
                 data.PinnedShortcuts == null || data.PinnedShortcuts.Any(p => !SafePath(p)) ||
                 data.DisplayStyle is not ("List" or "Tiles" or "Compact") || !StartMenuKey.Styles.Contains(data.MenuStyle) ||
@@ -346,6 +347,19 @@ public static class StartStudioPreferences
     }
 
     internal static bool ValidAeroThumbnailMode(string? mode) => mode is "Follow" or "Off" or "Compact" or "Large";
+    internal static bool ValidOwnPeekMode(string? mode)=>mode is "Follow" or "Allow" or "Suppress" or "KeepVisible";
+    internal static void SetAeroOwnPeekMode(string mode)
+    {
+        if(!ValidOwnPeekMode(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        lock(Gate)
+        {
+            var data=Read();
+            if(data.WindowsAeroOwnPeekMode==mode)return;
+            data.WindowsAeroOwnPeekMode=mode;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config,JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true}));
+        }
+    }
     internal static void SetAeroDesktopButton(bool enabled)
     {
         lock(Gate)

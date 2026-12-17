@@ -23,6 +23,8 @@ public class EraChromeWindow : Form
     private bool _changingFrame;
     private WindowsAeroEffects.Appearance? _aeroAppearance;
     private bool _aeroFrameExtended;
+    private readonly WindowsAeroEffects.OwnPeekPolicy _peekPolicy=new();
+    internal string? PeekPolicyFailure=>_peekPolicy.LastFailure;
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
     private bool _followsSavedChrome;
@@ -198,6 +200,7 @@ public class EraChromeWindow : Form
     private void ApplyMaterial()
     {
         if(!IsHandleCreated || IsDisposed) return;
+        _peekPolicy.Refresh(this,_customFrame);
         bool glass=_customFrame && WindowsAeroEffects.Effective;
         _aeroAppearance=glass?WindowsAeroEffects.ReadAppearance():null;
         bool mica=_customFrame && _chromeEra=="11" && WindowsAeroEffects.MaterialPermitted;
