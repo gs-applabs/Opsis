@@ -2403,6 +2403,7 @@
         ]
       },
       "evidence": {
+        "r41_container_edge_resize": {"source":"c3b6b84bd41b9c1154c568821b6ae12a8a07decd","groups":["G08","G22"],"implementation":"Native ContainerWindow now provides eight resize directions, DPI-aware rim, opposing-anchor geometry, capture and monitor bounds. Persisted per-container Auto/Top/Bottom hover roll-up anchor uses existing Extra; manual vertical resize disables automatic height; existing title/content layout and delays retained. CoreFoundation checks for eight directions, negative monitors, minimum bounds and reversible collapse. No new hooks, timers, DLL, schema or runtime.","remaining":"Exact Windows CI and physical glass/DPI/mixed-monitor tests, mouse capture and tab/drop regressions; no group closure or numerical progress credit."},
         "containers": {
           "sha": "9806016660bb81957573d8d5d6a95cbdd1a50e62",
           "run": 46423635005,
