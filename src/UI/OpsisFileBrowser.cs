@@ -127,7 +127,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _list.SmallImageList = _icons; _list.LargeImageList = _icons;
         _list.ColumnClick += (_,e) => { _descending = _sort == e.Column && !_descending; _sort = e.Column; DisplayRows(); };
         _list.SelectedIndexChanged += (_,_) => UpdateSelection();
-        _list.DoubleClick += async (_,_) => await OpenSelected();
+        _list.DoubleClick += async (_,_) => {try{await OpenSelected();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}};
         _list.KeyDown += async (_,e) =>
         {
             try
@@ -136,6 +136,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
                 else if(e.Control&&e.Shift&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedPath();}
                 else if(e.Control&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedToClipboard();}
                 else if(e.KeyCode==Keys.F2){e.SuppressKeyPress=true;await RenameSelected();}
+                else if(e.KeyCode==Keys.Delete&&!e.Shift){e.SuppressKeyPress=true;await RecycleSelected();}
             }
             catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
         };
@@ -145,8 +146,15 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AddItemAction("Rename / Μετονομασία",RenameSelected);
         AddItemAction("Copy to folder… / Αντιγραφή σε φάκελο",()=>TransferSelected(false));
         AddItemAction("Move to folder… / Μετακίνηση σε φάκελο",()=>TransferSelected(true));
+        AddItemAction("Request Recycle Bin / Μεταφορά στον Κάδο",RecycleSelected);
         AddItemAction("Reveal in Windows Explorer / Εμφάνιση στον Explorer",()=>{RevealSelected();return Task.CompletedTask;});
         _itemMenu.Opening+=(_,e)=>e.Cancel=_closed||_busy||Selected is not {Linked:false};
+        _list.MouseDown+=(_,e)=>{
+            if(e.Button!=MouseButtons.Right)return;
+            var hit=_list.GetItemAt(e.X,e.Y);
+            if(hit==null){foreach(ListViewItem item in _list.SelectedItems.Cast<ListViewItem>().ToArray())item.Selected=false;}
+            else {hit.Selected=true;hit.Focused=true;}
+        };
         _list.ContextMenuStrip=_itemMenu;
         AddPlace("Home / Αρχική",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         AddPlace("Desktop / Επιφάνεια",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
@@ -421,9 +429,35 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         using var picker=new FolderBrowserDialog{Description=move?"Move to folder / Μετακίνηση σε φάκελο":"Copy to folder / Αντιγραφή σε φάκελο",ShowNewFolderButton=false};
         if(picker.ShowDialog(this)!=DialogResult.OK)return;
         string destination=picker.SelectedPath;
-        if(MessageBox.Show(this,(move?"Move / Μετακίνηση: ":"Copy / Αντιγραφή: ")+row.Name+"\n→ "+destination+"\nNo overwrite / Χωρίς αντικατάσταση.",
+        bool crossVolume=move&&!string.Equals(Path.GetPathRoot(row.Path),Path.GetPathRoot(destination),StringComparison.OrdinalIgnoreCase);
+        if(crossVolume&&row.Folder){_status.Text="Cross-volume folder moves: use Windows Explorer.";return;}
+        string notice=crossVolume?"Windows handles progress and any collision prompts. Cancel any replacement. / Τα Windows χειρίζονται την πρόοδο και τυχόν συγκρούσεις. Ακυρώστε αντικατάσταση.":"No overwrite / Χωρίς αντικατάσταση.";
+        if(MessageBox.Show(this,(move?"Move / Μετακίνηση: ":"Copy / Αντιγραφή: ")+row.Name+"\n→ "+destination+"\n"+notice,
             Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        if(crossVolume)
+        {
+            await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Bytes,row.Modified,destination,Handle));
+            return;
+        }
         await MutateFolder(current.Path,token=>LocalBrowserOperations.Transfer(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,destination,move,token));
+    }
+    private async Task RecycleSelected()
+    {
+        if(_listing is not { } current||ReviewedSelection() is not Entry row)return;
+        if(row.Folder){_status.Text="For folder recycling use Windows Explorer.";return;}
+        if(MessageBox.Show(this,"Request Recycle Bin for:\n"+row.Path+"\nIf Windows offers permanent deletion, cancel it. / Αν τα Windows προτείνουν οριστική διαγραφή, ακυρώστε.",
+            Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Bytes,row.Modified,null,Handle));
+    }
+    private async Task RunNativeFileCommand(string folder,Func<bool> command)
+    {
+        if(_busy||_closed)return;
+        _busy=true;EnableCommands();
+        string result;
+        try{result=command()?"Native operation completed; verify in Explorer / Ολοκληρώθηκε η εντολή Windows.":"Cancelled or incomplete / Ακυρώθηκε ή δεν ολοκληρώθηκε.";}
+        catch(Exception ex){result=ex.Message;}
+        finally{_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
+        if(!_closed&&!IsDisposed){await Navigate(folder,false);_status.Text=result;}
     }
     private Entry? ReviewedSelection()
     {

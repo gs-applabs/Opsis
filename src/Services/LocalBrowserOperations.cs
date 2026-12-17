@@ -136,6 +136,36 @@ internal static class LocalBrowserOperations
             throw new IOException("Folder copy not published. Review retained staging folder: "+stage,ex);
         }
     }
+    // The native shell handles progress, undo and collision decisions. Limit
+    // this path to explicit single files, not recursive or linked trees.
+    internal static bool NativeFileOperation(string parent,string path,long? bytes,DateTime modified,string? destination,IntPtr owner)
+    {
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("File operation unavailable in this session.");
+        string source=Source(parent,path,false,bytes,modified);
+        string? target=null;
+        if(destination==null)
+        {
+            if(new DriveInfo(Path.GetPathRoot(source)!).DriveType!=DriveType.Fixed)
+                throw new IOException("Use Windows Explorer to review recycling on this volume.");
+        }
+        else
+        {
+            destination=LocalFolder(destination);
+            target=Child(destination,Path.GetFileName(source));RequireMissing(target);
+        }
+        bool complete=NativeExplorerFileOperation.Execute(source,destination,owner);
+        if(!complete)return false;
+        // A successful shell HRESULT alone does not establish completion.
+        if(File.Exists(source)||Directory.Exists(source))return false;
+        if(target!=null)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(target);
+            if(!File.Exists(target)||new FileInfo(target).Length!=bytes)
+                throw new IOException("Native move result differs; inspect source and destination.");
+        }
+        return true;
+    }
     internal static void Transfer(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
