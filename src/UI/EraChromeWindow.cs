@@ -443,13 +443,13 @@ public class EraChromeWindow : Form
             else if(action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
             else if(maximized)
             {
-                int left=cx-restoreSize-offset/2,top=cy-restoreSize+offset/2;
-                int backLeft=left+offset,backTop=top-offset,side=restoreSize*2;
+                int left=cx-restoreSize-offset/2,restoreTop=cy-restoreSize+offset/2;
+                int backLeft=left+offset,backTop=restoreTop-offset,side=restoreSize*2;
                 g.DrawLine(pen,backLeft,backTop,backLeft+side,backTop);
                 g.DrawLine(pen,backLeft+side,backTop,backLeft+side,backTop+side);
-                g.DrawLine(pen,backLeft,backTop,backLeft,top);
+                g.DrawLine(pen,backLeft,backTop,backLeft,restoreTop);
                 g.DrawLine(pen,left+side,backTop+side,backLeft+side,backTop+side);
-                g.DrawRectangle(pen,left,top,side,side);
+                g.DrawRectangle(pen,left,restoreTop,side,side);
             }
             else
             {
