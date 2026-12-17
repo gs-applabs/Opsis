@@ -11,6 +11,7 @@ internal static class ShellPickerRuntimeJournal
     private static string PathName => Path.Combine(OpsisRecoveryHub.Root,"shell-picker-runtime.json");
     private static string? _activePath, _cachedPath;
     private static bool _cachedClear;
+    private static int _activeThread;
     private static Intent? _intent;
     private static bool Terminal(string phase)=>phase is "Completed" or "NativeFallback";
 
@@ -56,7 +57,7 @@ internal static class ShellPickerRuntimeJournal
         get
         {
             string path=PathName;
-            if(_activePath==path)return true;
+            if(_activePath==path&&_activeThread==Environment.CurrentManagedThreadId)return true;
             if(_cachedPath==path)return _cachedClear;
             _cachedPath=path;
             try { var current=Read();_cachedClear=current==null||Terminal(current.Phase); }
@@ -78,12 +79,12 @@ internal static class ShellPickerRuntimeJournal
         RequireClear();
         var next=new Intent(1,profile,snapshotId,"Preparing",DateTime.UtcNow);
         Write(next);
-        _intent=next;_activePath=PathName;
+        _intent=next;_activeThread=Environment.CurrentManagedThreadId;_activePath=PathName;
     }
 
     internal static void Advance(string phase)
     {
-        if(_activePath!=PathName||_intent==null)throw new InvalidOperationException("Shell picker runtime intent is not active.");
+        if(_activePath!=PathName||_activeThread!=Environment.CurrentManagedThreadId||_intent==null)throw new InvalidOperationException("Shell picker runtime intent is not active.");
         if(Read()!=_intent)throw new IOException("Shell picker runtime intent changed.");
         var next=_intent with {Phase=phase};
         Write(next);_intent=next;
@@ -91,7 +92,7 @@ internal static class ShellPickerRuntimeJournal
 
     internal static void End()
     {
-        _activePath=null;_intent=null;_cachedPath=null;
+        _activePath=null;_activeThread=0;_intent=null;_cachedPath=null;
     }
 
     internal static void AcknowledgeNativeFallback()

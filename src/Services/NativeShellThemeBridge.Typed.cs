@@ -39,6 +39,12 @@ public static partial class NativeShellThemeBridge
         if(spec.Kind=="Boolean")return value is "true" or "false";
         return spec.Kind=="Choice"&&(restoring||spec.Choices.Contains(value,StringComparer.Ordinal));
     }
+    // The form and the writer share exactly the same reviewed constraints.
+    // Unknown current values remain observable and restorable, but cannot be
+    // silently substituted by a default control value.
+    internal static bool IsReviewedReplacement(string id,string key,string value)
+        =>ValidTypedValue(RequireSpec(id,key),value,false);
+
     private static JsonElement ReadTypedData(JsonDocument doc,string id)
     {
         var root=doc.RootElement;PluginCapabilityManifest.RequireUniqueFields(root);
