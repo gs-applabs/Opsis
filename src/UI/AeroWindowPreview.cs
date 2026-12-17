@@ -10,6 +10,8 @@ internal sealed class AeroWindowPreview : Panel
     private int _strength=35,_shine=55;
     private bool _enabled, _rearActive;
     private int _optics=55;
+    private string _era="7";
+    internal void SetPreviewEra(string era){_era=era;Invalidate();}
     internal event Action<bool>? RearActivated;
     private static readonly Rectangle BackWindow=new(24,18,286,154),FrontWindow=new(110,56,340,155);
     internal void SetPreviewOptics(int amount,bool rearActive) { _optics=Math.Clamp(amount,0,100);_rearActive=rearActive;Invalidate(); }
@@ -71,10 +73,9 @@ internal sealed class AeroWindowPreview : Panel
     private void DrawWindow(Graphics g,Rectangle bounds,bool active,Bitmap underlay)
     {
         bool high=SystemInformation.HighContrast;
-        var baseTop=high?SystemColors.Control:active?Color.FromArgb(222,239,250):Color.FromArgb(199,210,220);
-        var baseBottom=high?SystemColors.Control:active?Color.FromArgb(115,159,195):Color.FromArgb(130,145,160);
-        var top=_enabled&&!high?WindowsAeroEffects.Blend(baseTop,_tint,_strength/2):baseTop;
-        var bottom=_enabled&&!high?WindowsAeroEffects.Blend(baseBottom,_tint,_strength):baseBottom;
+        var p=EraChromeWindow.PreviewPalette(_era,active,_enabled&&!high?new WindowsAeroEffects.Appearance(_tint,_strength,_shine):null);
+        var top=p.Top;var bottom=p.Bottom;
+        int titleHeight=Math.Max(22,(int)(p.Height*.8f));
         var shadow=bounds;shadow.Offset(4,5);
         using var shadowBrush=new SolidBrush(Color.FromArgb(70,Color.Black));g.FillRectangle(shadowBrush,shadow);
         if(_enabled&&!high&&_optics>0)
@@ -98,30 +99,33 @@ internal sealed class AeroWindowPreview : Panel
             g.FillRectangle(glaze,bounds);
         }
         else {using var frame=new LinearGradientBrush(bounds,top,bottom,90f);g.FillRectangle(frame,bounds);}
-        using var border=new Pen(high?SystemColors.WindowText:Color.FromArgb(170,Color.White));g.DrawRectangle(border,bounds);
-        if(_enabled&&!high&&_shine>0)
+        using var border=new Pen(p.Edge);g.DrawRectangle(border,bounds);
+        if(p.Gloss&&!high&&(!_enabled||_shine>0))
         {
-            var band=new Rectangle(bounds.X+1,bounds.Y+1,bounds.Width-2,14);
-            using var reflection=new LinearGradientBrush(band,Color.FromArgb(_shine*2,Color.White),Color.FromArgb(0,Color.White),90f);
+            var band=new Rectangle(bounds.X+1,bounds.Y+1,bounds.Width-2,Math.Max(1,titleHeight/2));
+            int shine=_enabled?_shine*2:115;
+            using var reflection=new LinearGradientBrush(band,Color.FromArgb(shine,Color.White),Color.FromArgb(shine/12,Color.White),90f);
             g.FillRectangle(reflection,band);
         }
-        var content=new Rectangle(bounds.X+6,bounds.Y+30,bounds.Width-12,bounds.Height-36);
+        var content=new Rectangle(bounds.X+6,bounds.Y+titleHeight,bounds.Width-12,bounds.Height-titleHeight-6);
         using var white=new SolidBrush(high?SystemColors.Window:Color.FromArgb(250,252,254));g.FillRectangle(white,content);
         using var side=new SolidBrush(high?SystemColors.Control:Color.FromArgb(229,239,247));g.FillRectangle(side,content.X,content.Y,70,content.Height);
         using var line=new Pen(high?SystemColors.WindowText:Color.FromArgb(174,194,209));g.DrawRectangle(line,content);
-        var ink=Services.TextContrast.Readable(Color.FromArgb(28,43,60),bottom);
-        using var titleBrush=new SolidBrush(ink);
-        using var font=new Font("Segoe UI",10f,FontStyle.Regular,GraphicsUnit.Pixel);
-        g.DrawString(active?"Windows Aero — Explorer":"Inactive window",font,titleBrush,bounds.X+9,bounds.Y+8);
-        for(int i=0;i<3;i++)
+        var ink=p.Ink;
+        using var font=new Font(_era=="XP"?"Tahoma":"Segoe UI",10f,_era=="XP"?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+        int bw=Math.Max(20,(int)(p.ButtonWidth*.67f));
+        int extra=_era is "Vista" or "7"?9:0;
+        int buttonRight=bounds.Right-2;
+        for(int i=2;i>=0;i--)
         {
-            var b=new Rectangle(bounds.Right-75+i*23,bounds.Y+2,23,20);
-            using var face=new SolidBrush(i==2?Color.FromArgb(185,61,51):bottom);g.FillRectangle(face,b);
-            using var p=new Pen(i==2?Color.White:ink,1.3f);
-            if(i==0)g.DrawLine(p,b.X+7,b.Y+13,b.X+16,b.Y+13);
-            else if(i==1)g.DrawRectangle(p,b.X+7,b.Y+6,9,8);
-            else {g.DrawLine(p,b.X+7,b.Y+6,b.X+16,b.Y+14);g.DrawLine(p,b.X+16,b.Y+6,b.X+7,b.Y+14);}
+            int w=bw+(i==2?extra:0);
+            var b=new Rectangle(buttonRight-w,bounds.Y+2,w,Math.Max(18,titleHeight-4));
+            EraChromeWindow.DrawCaptionButton(g,b,p,_era,(EraChromeWindow.CaptionAction)i,active,radius:2);
+            buttonRight-=w;
         }
+        TextRenderer.DrawText(g,active?"Windows Aero — Explorer":"Inactive window",font,
+            new Rectangle(bounds.X+9,bounds.Y+2,Math.Max(1,buttonRight-bounds.X-14),titleHeight-3),ink,
+            TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
         using var muted=new SolidBrush(high?SystemColors.WindowText:Color.FromArgb(120,151,174));
         for(int i=0;i<4;i++)g.FillRectangle(muted,content.X+10,content.Y+12+i*19,35+i*4,4);
         for(int i=0;i<3;i++)

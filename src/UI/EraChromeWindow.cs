@@ -13,8 +13,8 @@ namespace MotionDesk.UI;
 /// ordinary system frame; the historical drawings are not Microsoft resources.</summary>
 public class EraChromeWindow : Form
 {
-    private enum CaptionAction { Minimize, Maximize, Close }
-    private sealed record Palette(Color Top, Color Bottom, Color Edge, Color Ink, bool Gloss, bool Round, int Height, int ButtonWidth);
+    internal enum CaptionAction { Minimize, Maximize, Close }
+    internal sealed record Palette(Color Top, Color Bottom, Color Edge, Color Ink, bool Gloss, bool Round, int Height, int ButtonWidth);
     private string _chromeEra = "Opsis";
     private CaptionSurface? _caption;
     private FlowLayoutPanel? _buttons;
@@ -144,17 +144,19 @@ public class EraChromeWindow : Form
 
     private int D(int value)=>Math.Max(1,(int)Math.Round(value*DeviceDpi/96.0));
     private bool ActiveCaption=>ContainsFocus||ActiveForm==this;
-    private Palette CurrentPalette
+    private Palette CurrentPalette=>PreviewPalette(_chromeEra,ActiveCaption,_aeroAppearance);
+    // Shared presentation contract: the illustration and real custom window
+    // use exactly the same era colours, tint and geometry.
+    internal static Palette PreviewPalette(string era,bool active,WindowsAeroEffects.Appearance? appearance)
     {
-        get
-        {
-            var p=ColorsFor(_chromeEra,ActiveCaption);
-            if (_aeroAppearance is not { } a || SystemInformation.HighContrast) return p;
-            var top=WindowsAeroEffects.Blend(p.Top,a.Tint,a.Strength/2);
-            var bottom=WindowsAeroEffects.Blend(p.Bottom,a.Tint,a.Strength);
-            var ink=Services.TextContrast.Readable(p.Ink,bottom);
-            return p with {Top=top,Bottom=bottom,Ink=ink,Edge=WindowsAeroEffects.Blend(p.Edge,a.Tint,a.Strength),Gloss=true};
-        }
+        if(SystemInformation.HighContrast)return new(SystemColors.Control,SystemColors.Control,SystemColors.WindowText,SystemColors.ControlText,false,false,32,42);
+        var p=ColorsFor(era,active);
+        if(appearance is not { } a)return p;
+        int strength=active?a.Strength:a.Strength/2;
+        var top=WindowsAeroEffects.Blend(p.Top,a.Tint,strength/2);
+        var bottom=WindowsAeroEffects.Blend(p.Bottom,a.Tint,strength);
+        var ink=Services.TextContrast.Readable(p.Ink,bottom);
+        return p with {Top=top,Bottom=bottom,Ink=ink,Edge=WindowsAeroEffects.Blend(p.Edge,a.Tint,strength),Gloss=true};
     }
     private void LayoutCaption()
     {
@@ -319,10 +321,23 @@ public class EraChromeWindow : Form
         protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g=e.Graphics;var r=ClientRectangle;if(r.Width<4||r.Height<4)return;
-            var p=_owner.CurrentPalette;bool close=_action==CaptionAction.Close;
-            bool xp=_owner._chromeEra=="XP",aero=_owner._chromeEra is "Vista" or "7";
-            g.Clear(p.Bottom);
+            DrawCaptionButton(e.Graphics,ClientRectangle,_owner.CurrentPalette,_owner._chromeEra,_action,
+                _owner.ActiveCaption,_hover,_pressed,_owner.WindowState==FormWindowState.Maximized,Focused,_owner.D(3));
+        }
+    }
+
+    internal static void DrawCaptionButton(Graphics g,Rectangle bounds,Palette p,string era,CaptionAction action,bool active,
+        bool hover=false,bool pressed=false,bool maximized=false,bool focused=false,int radius=3)
+    {
+        var state=g.Save();
+        try
+        {
+            g.TranslateTransform(bounds.X,bounds.Y);
+            var r=new Rectangle(0,0,bounds.Width,bounds.Height);
+            if(r.Width<4||r.Height<4)return;
+            bool close=action==CaptionAction.Close;
+            bool xp=era=="XP",aero=era is "Vista" or "7";
+            using(var bg=new SolidBrush(p.Bottom))g.FillRectangle(bg,r);
             Color top=p.Top,bottom=p.Bottom,ink=p.Ink;
             if(xp)
             {
@@ -331,17 +346,17 @@ public class EraChromeWindow : Form
             }
             else if(aero)
             {
-                bool vista=_owner._chromeEra=="Vista";
+                bool vista=era=="Vista";
                 top=close?Color.FromArgb(241,178,162):vista?Color.FromArgb(173,207,230):Color.FromArgb(224,241,253);
                 bottom=close?Color.FromArgb(159,44,35):vista?Color.FromArgb(57,94,124):Color.FromArgb(104,150,192);
                 ink=close||vista?Color.White:Color.FromArgb(20,39,56);
             }
-            if(_hover||_pressed)
+            if(hover||pressed)
             {
                 if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
-                else {top=ControlPaint.Light(top,_pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,_pressed ? .06f : .18f);}
+                else {top=ControlPaint.Light(top,pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,pressed ? .06f : .18f);}
             }
-            if(!_owner.ActiveCaption && !_hover && !_pressed)
+            if(!active && !hover && !pressed)
             {
                 top=Color.FromArgb((top.R+170)/2,(top.G+170)/2,(top.B+170)/2);
                 bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
@@ -349,7 +364,7 @@ public class EraChromeWindow : Form
             if(xp)
             {
                 var face=Rectangle.Inflate(r,-1,-1);
-                using var shape=UiTheme.RoundedPath(face,Math.Max(2,_owner.D(3)));
+                using var shape=UiTheme.RoundedPath(face,Math.Max(2,radius));
                 using var fill=new LinearGradientBrush(face,top,bottom,90f);
                 g.SmoothingMode=SmoothingMode.AntiAlias;g.FillPath(fill,shape);
                 using var line=new Pen(Color.FromArgb(225,Color.White));g.DrawPath(line,shape);
@@ -368,16 +383,17 @@ public class EraChromeWindow : Form
             int cx=r.Width/2,cy=r.Height/2,s=Math.Max(4,Math.Min(r.Width,r.Height)/5);
             using var pen=new Pen(ink,xp?2f:1.35f);
             if(close){g.DrawLine(pen,cx-s,cy-s,cx+s,cy+s);g.DrawLine(pen,cx+s,cy-s,cx-s,cy+s);}
-            else if(_action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
-            else if(_owner.WindowState==FormWindowState.Maximized)
+            else if(action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
+            else if(maximized)
             {
                 g.DrawRectangle(pen,cx-s+2,cy-s-2,s*2,s*2);
                 using var cover=new SolidBrush(bottom);g.FillRectangle(cover,cx-s-2,cy-s+2,s*2,s*2);
                 g.DrawRectangle(pen,cx-s-2,cy-s+2,s*2,s*2);
             }
             else g.DrawRectangle(pen,cx-s,cy-s,s*2,s*2);
-            if(Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
+            if(focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
         }
+        finally{g.Restore(state);}
     }
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);

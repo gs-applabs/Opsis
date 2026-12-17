@@ -28,6 +28,10 @@ public sealed partial class MainWindow
         var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
         preview.RearActivated+=value=>rear.Checked=value;
         var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Windows material sample","Ζωντανό δείγμα υλικού Windows")};
+        var eraPicker=new ComboBox{Width=120,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Preview window era"};
+        eraPicker.Items.AddRange(new object[]{"Opsis","XP","Vista","7","8","10","11"});
+        eraPicker.SelectedItem=EraChromeWindow.SavedChromeStyle();
+        if(eraPicker.SelectedIndex<0)eraPicker.SelectedItem="7";
         var controls=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
         controls.Controls.Add(tintButton);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Tint %","Χρώμα %"),Margin=new Padding(8,7,0,0) });
@@ -36,15 +40,17 @@ public sealed partial class MainWindow
         controls.Controls.Add(shine); controls.Controls.Add(save); controls.Controls.Add(reset);
         controls.Controls.Add(new Label{AutoSize=true,Text=StudioText("Optical preview %","Οπτική προεπισκόπηση %"),Margin=new Padding(8,7,0,0)});
         controls.Controls.Add(optics);controls.Controls.Add(rear);controls.Controls.Add(nativeSample);
+        controls.Controls.Add(new Label{AutoSize=true,Text=StudioText("Preview frame only","Πλαίσιο προεπισκόπησης"),Margin=new Padding(8,7,0,0)});controls.Controls.Add(eraPicker);
         nativeSample.Click+=(_,_)=>{using var demo=new AeroNativeMaterialSample();demo.ShowDialog(this);};
         void UpdatePreview()
         {
             preview.Configure(tint,(int)strength.Value,(int)shine.Value,toggle.Checked);
             preview.SetPreviewOptics((int)optics.Value,rear.Checked);
+            preview.SetPreviewEra(eraPicker.SelectedItem as string??"7");
         }
         toggle.CheckedChanged+=(_,_)=>UpdatePreview();
         UpdatePreview();
-        strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview(); optics.ValueChanged+=(_,_)=>UpdatePreview();rear.CheckedChanged+=(_,_)=>UpdatePreview();
+        strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview(); optics.ValueChanged+=(_,_)=>UpdatePreview();rear.CheckedChanged+=(_,_)=>UpdatePreview();eraPicker.SelectedIndexChanged+=(_,_)=>UpdatePreview();
         tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
         reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;optics.Value=55;rear.Checked=false;UpdatePreview();};
         void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); AppearanceService.Instance.ApplyEffects(); }
