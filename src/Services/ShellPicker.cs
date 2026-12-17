@@ -122,20 +122,39 @@ internal static class ShellPicker
                 classic!=StartStudioPreferences.Read().MenuStyle)
                 throw new IOException("Native shell settings changed after review.");
             ShellEngine.Suspend(); // stops existing OPSIS native Start/Taskbar/gesture owners
+            ClassicStartMenu.CloseOpen();
+            // The same owned-settings journal now protects the two native
+            // preference files. No schema migration or unknown-property loss.
+            var expected=OpsisRecoveryHub.CaptureShellOwnerFiles();
+            var current=AppSettings.Load();
+            if(current.ReplaceWindowsTaskbar||ReadNativeState(current)!=before||StartStudioPreferences.Read().MenuStyle!=classic)
+                throw new IOException("Native settings changed during handoff.");
+            var changes=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+            if(expected["settings.json"] is byte[] settingsBytes)
+            {
+                var obj=ReadHandoffObject(settingsBytes);
+                if(obj["schemaVersion"]?.GetValue<int>()!=AppSettings.SchemaVersion)
+                    throw new IOException("Settings schema is not current; reopen OPSIS before applying.");
+                foreach(var field in new[]{"TaskbarEngineLook","TaskbarEngineShape","TaskbarEngineHide","TaskbarEngineIconSize",
+                    "TaskbarEngineClock","TaskbarEngineButton","StartEngineLook","StartEngineCorner","StartEngineHide"})
+                    obj[field]=0;
+                obj["TaskbarEngineMaximizedLook"]=-1;
+                foreach(var field in new[]{"TaskbarEnginePlainPaint","TaskbarEngineLoading","TaskbarWheelVolume","TaskbarMiddleClickClose"})
+                    obj[field]=false;
+                changes["settings.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(obj);
+            }
+            else if(before!=NeutralNative)throw new IOException("Native settings file unavailable.");
             if(classic!="Off")
             {
-                if(StartStudioPreferences.Read().MenuStyle!=classic)throw new IOException("Classic Start preference changed.");
-                StartMenuKey.Apply("Off");
+                var raw=expected["start-studio.json"]??throw new IOException("Classic Start preferences unavailable.");
+                var obj=ReadHandoffObject(raw);
+                if(obj["MenuStyle"]?.GetValue<string>()!=classic)throw new IOException("Classic Start changed.");
+                obj["MenuStyle"]="Off";changes["start-studio.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(obj);
             }
-            AppSettings.Update(s=>{
-                if(s.ReplaceWindowsTaskbar||ReadNativeState(s)!=before)
-                    throw new IOException("Native settings changed during handoff.");
-                s.TaskbarEngineLook=s.TaskbarEngineShape=s.TaskbarEngineHide=s.TaskbarEngineIconSize=
-                    s.TaskbarEngineClock=s.TaskbarEngineButton=0;
-                s.TaskbarEngineMaximizedLook=-1;s.TaskbarEnginePlainPaint=s.TaskbarEngineLoading=false;
-                s.StartEngineLook=s.StartEngineCorner=s.StartEngineHide=0;
-                s.TaskbarWheelVolume=s.TaskbarMiddleClickClose=false;
-            });
+            if(InspectDependencies(name).Any(x=>x.Blocking&&!IsOwnedConflict(x)))
+                throw new IOException("New external or recovery blocker during handoff.");
+            OpsisRecoveryHub.ApplyShellOwnerFiles(expected,changes);
+            AppSettings.PublishExternalSettingsCommit();
             if(ReadNativeState(AppSettings.Load())!=NeutralNative||
                 StartStudioPreferences.Read().MenuStyle!="Off"||ShellEngine.TaskbarConfigured||
                 ShellStartEngine.StartConfigured||TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose)
@@ -149,6 +168,17 @@ internal static class ShellPicker
         }
     }
 
+    private static System.Text.Json.Nodes.JsonObject ReadHandoffObject(byte[] bytes)
+    {
+        // The SettingsStore accepts a UTF-8 BOM; keep strict duplicate-field
+        // validation here before manipulating the original JSON object.
+        ReadOnlyMemory<byte> data=bytes;
+        if(bytes.Length>=3&&bytes[0]==0xef&&bytes[1]==0xbb&&bytes[2]==0xbf)data=data.Slice(3);
+        using var doc=System.Text.Json.JsonDocument.Parse(data);
+        PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        return System.Text.Json.Nodes.JsonNode.Parse(doc.RootElement.GetRawText()) as System.Text.Json.Nodes.JsonObject
+            ??throw new InvalidDataException("Invalid settings object.");
+    }
     internal static void Apply(string name,bool resolveOwnedConflicts=false)
     {
         if (System.Threading.Interlocked.CompareExchange(ref _applying,1,0)!=0)

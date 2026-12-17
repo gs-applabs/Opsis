@@ -279,6 +279,7 @@ namespace MotionDesk.Services
         }
 
         internal static void InvalidateReadCache() { lock (PeekLock) _peek = null; }
+        internal static void PublishExternalSettingsCommit() { InvalidateReadCache(); NotifySaved(); }
 
         internal static event Action? SettingsSaved;
 

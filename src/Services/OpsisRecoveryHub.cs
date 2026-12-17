@@ -259,13 +259,16 @@ public static partial class OpsisRecoveryHub
     // owned-settings restore. Only the three explicitly owned appearance files
     // are admitted; the companion/native owner still has its own journal.
     private static readonly string[] ShellVisualPaths={"start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"};
-    internal static Dictionary<string,byte[]?> CaptureShellVisualFiles()
+    private static readonly string[] ShellOwnerPaths={"settings.json","start-studio.json"};
+    internal static Dictionary<string,byte[]?> CaptureShellVisualFiles()=>CaptureShellFiles(ShellVisualPaths);
+    internal static Dictionary<string,byte[]?> CaptureShellOwnerFiles()=>CaptureShellFiles(ShellOwnerPaths);
+    private static Dictionary<string,byte[]?> CaptureShellFiles(string[] paths)
     {
         lock(Sync)
         {
             if(ReadSettingsRestoreJournal()?.Phase=="Pending")throw new IOException("Settings recovery pending.");
             var result=new Dictionary<string,byte[]?>(StringComparer.OrdinalIgnoreCase);
-            foreach(string relative in ShellVisualPaths)
+            foreach(string relative in paths)
             {
                 string path=SourceFor(relative);byte[]? bytes=null;
                 try{bytes=ReadRestoreBytes(path);}catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
@@ -275,19 +278,23 @@ public static partial class OpsisRecoveryHub
         }
     }
     internal static void ApplyShellVisualFiles(IReadOnlyDictionary<string,byte[]?> expected,IReadOnlyDictionary<string,byte[]> changes)
+        =>ApplyShellFiles(ShellVisualPaths,"Before unified shell visual profile",expected,changes);
+    internal static void ApplyShellOwnerFiles(IReadOnlyDictionary<string,byte[]?> expected,IReadOnlyDictionary<string,byte[]> changes)
+        =>ApplyShellFiles(ShellOwnerPaths,"Before OPSIS native owner preference handoff",expected,changes);
+    private static void ApplyShellFiles(string[] paths,string reason,IReadOnlyDictionary<string,byte[]?> expected,IReadOnlyDictionary<string,byte[]> changes)
     {
         lock(Sync)
         {
             if(ReadSettingsRestoreJournal()?.Phase=="Pending")throw new IOException("Settings recovery pending.");
-            if(expected.Count!=ShellVisualPaths.Length || !ShellVisualPaths.All(expected.ContainsKey) ||
-                changes.Keys.Any(k=>!ShellVisualPaths.Contains(k,StringComparer.Ordinal)) ||
-                changes.Values.Any(v=>v.Length==0||v.Length>128*1024))throw new InvalidDataException("Invalid shell visual plan.");
+            if(expected.Count!=paths.Length || !paths.All(expected.ContainsKey) ||
+                changes.Keys.Any(k=>!paths.Contains(k,StringComparer.Ordinal)) ||
+                changes.Values.Any(v=>v.Length==0||v.Length>128*1024))throw new InvalidDataException("Invalid shell settings plan.");
             foreach(var pair in expected)
                 if(!RestoreBytesMatch(SourceFor(pair.Key),pair.Value))throw new IOException("Shell visual file changed: "+pair.Key);
             if(changes.Count==0)return;
             var validated=changes.Select(p=>(bytes:p.Value,dest:SourceFor(p.Key),relative:p.Key)).ToList();
             var before=expected.ToDictionary(p=>SourceFor(p.Key),p=>p.Value,StringComparer.OrdinalIgnoreCase);
-            ApplyVerifiedSettingsBatch("Before unified shell visual profile",validated,before);
+            ApplyVerifiedSettingsBatch(reason,validated,before);
         }
     }
 
