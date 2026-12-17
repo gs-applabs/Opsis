@@ -10,7 +10,7 @@ internal static class EraShellIconArt
 {
     internal static readonly string[] Roles = { "documents", "pictures", "music", "downloads", "recent",
         "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis",
-        "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh", "new-folder", "rename", "copy", "move" };
+        "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh", "new-folder", "rename", "copy", "move", "file", "file-image", "file-audio", "file-video", "file-archive", "file-app", "file-text", "file-link" };
 
     internal static Bitmap? Render(string era, string role, int size)
     {
@@ -145,6 +145,22 @@ internal static class EraShellIconArt
                     using(var sun = new SolidBrush(Color.FromArgb(255,226,98)))g.FillEllipse(sun,20,7,5,5);
                     Poly(new PointF[]{new(5,23),new(13,13),new(20,20),new(27,16),new(27,23)},Color.FromArgb(164,217,117),Color.FromArgb(53,139,65));break;
                 case "back": case "forward": case "up": case "refresh": Navigation(role);break;
+                case "file": Document();break;
+                case "file-text": Document();break;
+                case "file-image":
+                    Document();Panel(new RectangleF(10,12,15,12),Color.White,light);
+                    Poly(new PointF[]{new(11,23),new(16,16),new(20,21),new(24,17),new(24,23)},Color.FromArgb(153,213,94),Color.FromArgb(54,128,64));break;
+                case "file-audio":
+                    Document();using(var note=new SolidBrush(blue)){g.FillEllipse(note,11,20,7,5);g.FillEllipse(note,20,18,6,5);g.FillRectangle(note,16,11,2,12);g.FillRectangle(note,24,9,2,12);g.FillPolygon(note,new PointF[]{new(16,11),new(26,9),new(26,13),new(16,15)});}break;
+                case "file-video":
+                    Document();Panel(new RectangleF(10,12,15,12),Color.FromArgb(103,125,151),Color.FromArgb(39,62,86));
+                    Poly(new PointF[]{new(15,14),new(22,18),new(15,22)},Color.White,Color.FromArgb(211,231,247));break;
+                case "file-archive":
+                    Document();using(var zipper=new Pen(Color.FromArgb(180,126,40),2)){g.DrawLine(zipper,17,5,17,24);for(int y=7;y<22;y+=3)g.DrawLine(zipper,15,y,20,y);}break;
+                case "file-app":
+                    Document();Panel(new RectangleF(10,11,15,12),Color.White,light);using(var title=new SolidBrush(blue))g.FillRectangle(title,10,11,15,3);break;
+                case "file-link":
+                    Document();Panel(new RectangleF(4,20,13,11),Color.White,light);using(var arrow=new Pen(blue,2)){g.DrawLine(arrow,7,28,14,22);g.DrawLines(arrow,new PointF[]{new(8,22),new(14,22),new(14,28)});}break;
                 case "documents": Folder(); Document(); break;
                 case "pictures":
                     Folder(); Panel(new RectangleF(11,5,18,16),Color.White,Color.FromArgb(195,225,246));

@@ -52,6 +52,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly ComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
     private readonly Button _createFolder,_renameItem,_copyItem,_moveItem;
+    private readonly ContextMenuStrip _itemMenu=new();
     private readonly CheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
     private readonly ComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
     private sealed record Place(string Name, string Path) { public override string ToString() => Name; }
@@ -86,6 +87,14 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _copyItem=Command("Copy to… / Αντιγραφή…","copy",()=>TransferSelected(false));
         _moveItem=Command("Move to… / Μετακίνηση…","move",()=>TransferSelected(true));
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
+        Command("Recycle Bin / Κάδος ανακύκλωσης","recycle-empty",()=>{
+            if(!_busy&&!_closed)
+            {
+                var info=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};
+                info.ArgumentList.Add("shell:RecycleBinFolder");Process.Start(info)?.Dispose();
+            }
+            return Task.CompletedTask;
+        });
         _profile.Items.Add("Follow");
         _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
         _profile.SelectedItem="Follow";
@@ -119,7 +128,26 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _list.ColumnClick += (_,e) => { _descending = _sort == e.Column && !_descending; _sort = e.Column; DisplayRows(); };
         _list.SelectedIndexChanged += (_,_) => UpdateSelection();
         _list.DoubleClick += async (_,_) => await OpenSelected();
-        _list.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await OpenSelected(); } };
+        _list.KeyDown += async (_,e) =>
+        {
+            try
+            {
+                if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await OpenSelected();}
+                else if(e.Control&&e.Shift&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedPath();}
+                else if(e.Control&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedToClipboard();}
+                else if(e.KeyCode==Keys.F2){e.SuppressKeyPress=true;await RenameSelected();}
+            }
+            catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
+        };
+        AddItemAction("Open / Άνοιγμα",OpenSelected);
+        AddItemAction("Copy to clipboard / Αντιγραφή στο πρόχειρο",()=>{CopySelectedToClipboard();return Task.CompletedTask;});
+        AddItemAction("Copy path / Αντιγραφή διαδρομής",()=>{CopySelectedPath();return Task.CompletedTask;});
+        AddItemAction("Rename / Μετονομασία",RenameSelected);
+        AddItemAction("Copy to folder… / Αντιγραφή σε φάκελο",()=>TransferSelected(false));
+        AddItemAction("Move to folder… / Μετακίνηση σε φάκελο",()=>TransferSelected(true));
+        AddItemAction("Reveal in Windows Explorer / Εμφάνιση στον Explorer",()=>{RevealSelected();return Task.CompletedTask;});
+        _itemMenu.Opening+=(_,e)=>e.Cancel=_closed||_busy||Selected is not {Linked:false};
+        _list.ContextMenuStrip=_itemMenu;
         AddPlace("Home / Αρχική",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         AddPlace("Desktop / Επιφάνεια",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         AddPlace("Documents / Έγγραφα",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
@@ -147,12 +175,19 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_itemMenu.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
     }
 
+    private void AddItemAction(string title,Func<Task> action)
+    {
+        _itemMenu.Items.Add(title,null,async (_,_)=>{
+            if(_busy||_closed)return;
+            try{await action();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
+        });
+    }
     private Button Command(string title, string role, Func<Task> action)
     {
         var b = new Button { Text = title, AutoSize = true, TextImageRelation = TextImageRelation.ImageBeforeText,
@@ -201,7 +236,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         foreach (var art in _iconArtwork) art.Dispose();
         _iconArtwork.Clear();
         _icons.ImageSize = new Size(32,32);
-        foreach (string role in new[]{"folder","documents","drive"})
+        foreach (string role in new[]{"folder","documents","drive","file","file-image","file-audio","file-video","file-archive","file-app","file-text","file-link"})
         {
             var art = high ? null : EraShellIconArt.Render(ArtEra,role,32);
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
@@ -290,7 +325,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             _list.Items.Clear();
             foreach (var row in sorted)
             {
-                var item = new ListViewItem(row.Name) { Tag = row, ImageKey = row.Folder ? "folder" : "documents", ToolTipText = row.Path };
+                var item = new ListViewItem(row.Name) { Tag = row, ImageKey = ItemArt(row), ToolTipText = row.Path };
                 item.SubItems.Add(TypeLabel(row)); item.SubItems.Add(row.Bytes is long n ? n.ToString("N0") : "—");
                 item.SubItems.Add(row.Modified.ToString("g")); _list.Items.Add(item);
             }
@@ -298,6 +333,21 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         finally { _list.EndUpdate(); }
         _status.Text = _list.Items.Count + " visible / ορατά" + (_listing.Truncated ? " · limited to first 2500 entries" : "");
         UpdateSelection();
+    }
+    private static string ItemArt(Entry row)
+    {
+        if(row.Linked)return "file-link";
+        if(row.Folder)return "folder";
+        return Path.GetExtension(row.Name).ToLowerInvariant() switch
+        {
+            ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".tiff" or ".svg"=>"file-image",
+            ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" or ".m4a"=>"file-audio",
+            ".mp4" or ".mkv" or ".avi" or ".mov" or ".webm" or ".wmv"=>"file-video",
+            ".zip" or ".7z" or ".rar" or ".tar" or ".gz"=>"file-archive",
+            ".exe" or ".msi" or ".com" or ".bat" or ".cmd"=>"file-app",
+            ".txt" or ".md" or ".log" or ".csv" or ".json" or ".xml" or ".ini"=>"file-text",
+            _=>"file"
+        };
     }
     private static string TypeLabel(Entry e) => e.Linked ? "Link (restricted)" : e.Folder ? "Folder" : Path.GetExtension(e.Name).ToUpperInvariant();
     private Entry? Selected => _list.SelectedItems.Count == 1 ? _list.SelectedItems[0].Tag as Entry : null;
@@ -375,21 +425,40 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         await MutateFolder(current.Path,token=>LocalBrowserOperations.Transfer(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,destination,move,token));
     }
+    private Entry? ReviewedSelection()
+    {
+        if(_busy||_closed||_listing==null||Selected is not {Linked:false} row)return null;
+        RequireLocalFolder(_listing.Path);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(row.Path);
+        var attrs=File.GetAttributes(row.Path);
+        if((attrs&FileAttributes.ReparsePoint)!=0||((attrs&FileAttributes.Directory)!=0)!=row.Folder)
+            throw new IOException("Selected item changed; refresh the folder.");
+        return row;
+    }
+    private void CopySelectedPath()
+    {
+        if(ReviewedSelection() is not Entry row)return;
+        Clipboard.SetText(row.Path);
+        _status.Text="Path copied / Αντιγράφηκε η διαδρομή";
+    }
+    private void CopySelectedToClipboard()
+    {
+        if(ReviewedSelection() is not Entry row)return;
+        var paths=new System.Collections.Specialized.StringCollection();paths.Add(row.Path);
+        Clipboard.SetFileDropList(paths);
+        _status.Text="Copied for native paste / Αντιγραφή για επικόλληση στον Explorer";
+    }
+    private void RevealSelected()
+    {
+        if(ReviewedSelection() is not Entry row)return;
+        var info=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};
+        info.ArgumentList.Add("/select,"+row.Path);Process.Start(info)?.Dispose();
+    }
     private async Task OpenSelected()
     {
-        if (_busy || Selected is not Entry row || row.Linked) return;
-        if (row.Folder) { await Navigate(row.Path); return; }
-        // Reveal in native Explorer for execution, deletion/recycling or
-        // operations outside the bounded local commands.
-        try
-        {
-            MotionDesk.Containers.NativeMigration.RejectReparsePath(row.Path);
-            if (!File.Exists(row.Path)) throw new FileNotFoundException("File no longer available.");
-            var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-            info.ArgumentList.Add("/select," + row.Path);
-            Process.Start(info)?.Dispose();
-        }
-        catch (Exception ex) { _status.Text = ex.Message; }
+        if(ReviewedSelection() is not Entry row)return;
+        if(row.Folder){await Navigate(row.Path);return;}
+        RevealSelected(); // native Explorer retains execution and recycling
     }
     private void CaptureTab()
     {
