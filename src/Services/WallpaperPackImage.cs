@@ -68,7 +68,9 @@ public static class WallpaperPackImage
     public static System.Drawing.Image ReadThumbnail(string path, int width)
     {
         // Bound the bytes actually read, not only an earlier FileInfo snapshot.
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         long length = stream.Length;
         if (length is <= 0 or > 32L * 1024 * 1024)
             throw new InvalidDataException("Image byte quota exceeded.");

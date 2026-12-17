@@ -58,6 +58,33 @@ public sealed partial class MainWindow
         var europeIds = LandmarkCatalog.Europe.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var photoEntries = EuropeanPhotoCatalog.Discover().ToDictionary(x => x.Scene.Id, StringComparer.OrdinalIgnoreCase);
         var webItems = WallpaperGalleryCatalog.WithoutNativeWeatherDuplicates(packReport.Entries, nativeIds);
+        var sceneById = nativeScenes.ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
+        string? LocalWeatherPoster(string? relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative) || !OpsisEcosystemGallery.SafeRelative(relative)) return null;
+            try
+            {
+                string root = Path.Combine(AppContext.BaseDirectory, "widgets", "wallpaper");
+                string path = Path.GetFullPath(Path.Combine(root, relative));
+                if (!path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                    || Path.GetExtension(path).ToLowerInvariant() is not (".webp" or ".jpg" or ".jpeg" or ".png")) return null;
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                return File.Exists(path) && new FileInfo(path).Length is > 0 and <= 32L * 1024 * 1024 ? path : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+        }
+        bool MatchesGallerySearch(string mode, string path, string title, string category, string query)
+        {
+            if (query.Length == 0) return true;
+            var compare = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
+            const System.Globalization.CompareOptions flags = System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+            bool Has(string? value) => !string.IsNullOrEmpty(value) && compare.IndexOf(value, query, flags) >= 0;
+            if (Has(title) || Has(category)) return true;
+            if (mode == "Weather" && sceneById.TryGetValue(path, out var city))
+                return Has(city.Name) || Has(city.NameEn) || Has(city.Country) || Has(city.Id);
+            var studio = StudioWallpaperCatalog.Find(mode);
+            return studio != null && (Has(studio.English) || Has(studio.Greek) || Has(studio.EnglishDetail) || Has(studio.GreekDetail));
+        }
         var signature = webItems.FirstOrDefault(x => x.Id == "opsis-glass-signature");
         WallpaperTile? signatureTile = null;
         void ApplyWeb(WallpaperGalleryCatalog.Entry item)
@@ -73,7 +100,7 @@ public sealed partial class MainWindow
             host.RefreshAll();
         }
         var addonItems = OpsisEcosystemGallery.Discover().Where(x => !string.Equals(x.Category, "European Capitals", StringComparison.OrdinalIgnoreCase) && x.Type.Equals("wallpaper", StringComparison.OrdinalIgnoreCase) &&
-            !nativeIds.Contains(x.Id) && Path.GetExtension(x.AssetPath).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp")
+            !(nativeIds.Contains(x.Id) && string.Equals(x.Category, "Weather", StringComparison.OrdinalIgnoreCase)) && Path.GetExtension(x.AssetPath).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp")
             .Select(x => (Title: x.Title, Category: x.Category, Path: x.AssetPath, Poster: (string?)x.AssetPath,
                 Mode: "Image", Apply: (Action)(() => OpsisEcosystemGallery.ApplyStaticWallpaper(x))))
             .Concat(webItems.Where(x => x.Id != "opsis-glass-signature")
@@ -81,15 +108,16 @@ public sealed partial class MainWindow
                     Category: x.Category, Path: x.IndexPath, Poster: x.PosterPath, Mode: "Page", Apply: (Action)(() => ApplyWeb(x)))))
             .Concat(nativeScenes.Select(x => (Title: StudioText(x.NameEn, x.Name) +
                     (photoEntries.TryGetValue(x.Id, out var photo) && photo.IsPreview ? StudioText(" · photo preview", " · προεπισκόπηση φωτογραφίας") : ""),
-                Category: europeIds.Contains(x.Id) ? StudioText("European Capitals", "Ευρωπαϊκές πρωτεύουσες") : StudioText("Greek Landscapes", "Ελληνικά τοπία"),
-                Path: x.Id, Poster: photoEntries.TryGetValue(x.Id, out var entry) ? entry.Poster : null,
+                Category: europeIds.Contains(x.Id) ? StudioText("European Capitals", "Ευρωπαϊκές πρωτεύουσες") :
+                    x.ManualOnly ? StudioText("Greek Islands", "Ελληνικά νησιά") : StudioText("Greek Landscapes", "Ελληνικά τοπία"),
+                Path: x.Id, Poster: photoEntries.TryGetValue(x.Id, out var entry) ? entry.Poster : LocalWeatherPoster(x.File),
                 Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(x.Id)))))
             .Concat(LandmarkCatalog.Landmarks.Select(x => (Title: StudioText(x.Name, x.NameEl),
                 Category: StudioText("Greek Landscapes", "Ελληνικά τοπία"), Path: x.Id, Poster: (string?)null,
                 Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(x.Id)))))
             .Append((Title: CityScenePicker.Describe(LandmarkCatalog.MountainLake),
                 Category: StudioText("Greek Landscapes", "Ελληνικά τοπία"), Path: LandmarkCatalog.MountainLake,
-                Poster: (string?)null, Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(LandmarkCatalog.MountainLake))))
+                Poster: LocalWeatherPoster("scenes/mountain-lake.webp"), Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(LandmarkCatalog.MountainLake))))
             .Concat(StudioWallpaperCatalog.Scenes.Select(x => (Title: x.Title(StudioGreek),
                 Category: StudioText("Standard Gallery", "Βασική συλλογή"), Path: x.Asset, Poster: (string?)null,
                 Mode: x.Mode, Apply: (Action)(() => host.SetMode(x.Mode)))))
@@ -229,8 +257,7 @@ public sealed partial class MainWindow
         {
             var filtered = addonItems.Where(x => (categoryPicker.SelectedIndex == 0 ||
                 string.Equals(x.Category, categoryPicker.SelectedItem?.ToString(), StringComparison.OrdinalIgnoreCase)) &&
-                (packQuery.Length == 0 || x.Title.Contains(packQuery, StringComparison.CurrentCultureIgnoreCase) ||
-                    x.Category.Contains(packQuery, StringComparison.CurrentCultureIgnoreCase))).ToArray();
+                MatchesGallerySearch(x.Mode, x.Path, x.Title, x.Category, packQuery)).ToArray();
             int pages = Math.Max(1, (filtered.Length + PackPageSize - 1) / PackPageSize);
             packPage = Math.Clamp(packPage, 0, pages - 1);
             addonGrid.SuspendLayout();
@@ -243,7 +270,8 @@ public sealed partial class MainWindow
                     bool studio = item.Mode.StartsWith("Studio ", StringComparison.Ordinal);
                     var scene = studio ? StudioWallpaperCatalog.Find(item.Mode) : null;
                     var tile = new WallpaperTile(item.Mode, item.Title, scene?.Detail(StudioGreek) ?? item.Category,
-                        studio ? item.Path : null, animate: studio, externalPoster: item.Poster);
+                        studio ? item.Path : null, animate: studio, externalPoster: item.Poster,
+                        allowBuiltIn: item.Mode != "Weather");
                     tile.Name = "wallpaper-entry-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(item.Mode + ":" + item.Path))).Substring(0, 16);
                     tile.Click += (_, _) =>
                     {
@@ -327,7 +355,7 @@ public sealed partial class MainWindow
 
         internal string Mode { get; }
 
-        internal WallpaperTile(string mode, string title, string subtitle, string? asset, bool animate = false, string? externalPoster = null)
+        internal WallpaperTile(string mode, string title, string subtitle, string? asset, bool animate = false, string? externalPoster = null, bool allowBuiltIn = true)
         {
             Mode = mode;
             Text = title;
@@ -349,7 +377,7 @@ public sealed partial class MainWindow
                 if (animate) _previewPath = Path.Combine(folder, asset + ".preview.jpg");
             }
             if (externalPoster != null) _posterPath = externalPoster;
-            _builtIn = externalPoster == null ? BuiltInWallpaperPreview.Create(mode) : null;
+            _builtIn = allowBuiltIn && externalPoster == null ? BuiltInWallpaperPreview.Create(mode) : null;
             _timer.Interval = _builtIn?.Animated == true ? 50 : 100;
             _timer.Tick += (_, _) =>
             {
@@ -433,7 +461,14 @@ public sealed partial class MainWindow
                 var frame = new Rectangle(index % Columns * FrameWidth, index / Columns * FrameHeight, FrameWidth, FrameHeight);
                 e.Graphics.DrawImage(_preview, photograph, frame, GraphicsUnit.Pixel);
             }
-            else if (_poster != null) e.Graphics.DrawImage(_poster, photograph);
+            else if (_poster != null)
+            {
+                // Center crop without stretching photographs or aspect ratios.
+                float scale = Math.Max((float)photograph.Width / _poster.Width, (float)photograph.Height / _poster.Height);
+                var source = new RectangleF((_poster.Width - photograph.Width / scale) / 2f,
+                    (_poster.Height - photograph.Height / scale) / 2f, photograph.Width / scale, photograph.Height / scale);
+                e.Graphics.DrawImage(_poster, photograph, source, GraphicsUnit.Pixel);
+            }
             else
             {
                 using var gradient = new LinearGradientBrush(photograph, Color.FromArgb(18, 25, 45), Color.FromArgb(52, 73, 109), 26f);
