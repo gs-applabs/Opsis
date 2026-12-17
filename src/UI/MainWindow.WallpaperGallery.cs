@@ -350,7 +350,8 @@ public sealed partial class MainWindow
         private bool _posterLoaded;
         private readonly System.Windows.Forms.Timer _timer = new();
         private Image? _preview;
-        private bool _pointer, _active;
+        private bool _pointer, _active, _previewAttempted;
+        private bool MotionAllowed => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
         private int _frame;
 
         internal string Mode { get; }
@@ -381,8 +382,8 @@ public sealed partial class MainWindow
             _timer.Interval = _builtIn?.Animated == true ? 50 : 100;
             _timer.Tick += (_, _) =>
             {
-                if (!RectangleToScreen(ClientRectangle).Contains(Cursor.Position)) { _pointer = false; StopPreview(); return; }
-                _frame = _builtIn?.Animated == true ? (_frame + 1) % 7200 : (_frame + 1) % (Frames * 2 - 2);
+                if (!Visible || !MotionAllowed || !RectangleToScreen(ClientRectangle).Contains(Cursor.Position)) { _pointer = false; StopPreview(); return; }
+                _frame = _preview != null ? (_frame + 1) % (Frames * 2 - 2) : (_frame + 1) % 7200;
                 Invalidate();
             };
         }
@@ -391,6 +392,7 @@ public sealed partial class MainWindow
         {
             if (_active == active) return;
             _active = active;
+            AccessibleDescription = _subtitle + (active ? " · Active / Ενεργό" : "");
             Invalidate();
         }
 
@@ -408,7 +410,7 @@ public sealed partial class MainWindow
                 if (original.Width <= 0 || original.Height <= 0 || (long)original.Width * original.Height > 40_000_000) return null;
                 return width > 0 ? new Bitmap(original, width, Math.Clamp((int)((long)original.Height * width / original.Width), 1, 960)) : new Bitmap(original);
             }
-            catch (Exception ex) when (ex is IOException or ArgumentException or System.Runtime.InteropServices.ExternalException or DllNotFoundException or TypeInitializationException or InvalidDataException) { return null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.ExternalException or DllNotFoundException or TypeInitializationException or InvalidDataException) { return null; }
         }
 
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _pointer = true; StartPreview(); }
@@ -419,12 +421,20 @@ public sealed partial class MainWindow
 
         private void StartPreview()
         {
-            if (_builtIn?.Animated == true) { _builtIn.RefreshPalette(); _timer.Start(); }
-            if (_previewPath != null && _preview == null)
+            if (!MotionAllowed || !Visible) { Invalidate(); return; }
+            if (_previewPath != null && _preview == null && !_previewAttempted)
             {
-                _preview = ReadImage(_previewPath);
-                if (_preview != null) { _frame = 0; _timer.Start(); }
+                _previewAttempted = true;
+                var sprite = ReadImage(_previewPath);
+                // Reject incomplete/incorrect atlases before DrawImage receives an out-of-bounds frame.
+                if (sprite != null && (sprite.Width != Columns * FrameWidth ||
+                    sprite.Height != ((Frames + Columns - 1) / Columns) * FrameHeight))
+                { sprite.Dispose(); sprite = null; }
+                _preview = sprite;
             }
+            _frame = 0;
+            if (_preview != null) _timer.Start();
+            else if (_builtIn?.Animated == true) { _builtIn.RefreshPalette(); _timer.Start(); }
             Invalidate();
         }
 
@@ -433,6 +443,8 @@ public sealed partial class MainWindow
             _timer.Stop();
             _preview?.Dispose();
             _preview = null;
+            _previewAttempted = false;
+            _frame = 0;
             Invalidate();
         }
 
@@ -440,10 +452,11 @@ public sealed partial class MainWindow
         {
             var bounds = Rectangle.Inflate(ClientRectangle, -1, -1);
             if (bounds.Width < 16 || bounds.Height < 68) return;
-            e.Graphics.Clear(UiTheme.PageBackground);
+            bool highContrast = SystemInformation.HighContrast;
+            e.Graphics.Clear(highContrast ? SystemColors.Window : UiTheme.PageBackground);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var outline = UiTheme.RoundedPath(bounds, 12);
-            using var shell = new SolidBrush(_pointer ? UiTheme.SurfaceHover : UiTheme.Surface);
+            using var shell = new SolidBrush(highContrast ? SystemColors.Window : _pointer ? UiTheme.SurfaceHover : UiTheme.Surface);
             e.Graphics.FillPath(shell, outline);
             var photograph = new Rectangle(8, 8, Width - 16, Height - 60);
             var state = e.Graphics.Save();
@@ -454,13 +467,14 @@ public sealed partial class MainWindow
                 _posterLoaded = true;
                 _poster = ReadImage(_posterPath, 480);
             }
-            if (_builtIn != null) _builtIn.Draw(e.Graphics, photograph, _frame * .05);
-            else if (_preview != null)
+            if (_preview != null && MotionAllowed)
             {
                 int index = Math.Min(_frame, Frames * 2 - 2 - _frame);
                 var frame = new Rectangle(index % Columns * FrameWidth, index / Columns * FrameHeight, FrameWidth, FrameHeight);
                 e.Graphics.DrawImage(_preview, photograph, frame, GraphicsUnit.Pixel);
             }
+            else if (_builtIn?.Animated == true && _timer.Enabled && MotionAllowed)
+                _builtIn.Draw(e.Graphics, photograph, _frame * .05);
             else if (_poster != null)
             {
                 // Center crop without stretching photographs or aspect ratios.
@@ -469,6 +483,7 @@ public sealed partial class MainWindow
                     (_poster.Height - photograph.Height / scale) / 2f, photograph.Width / scale, photograph.Height / scale);
                 e.Graphics.DrawImage(_poster, photograph, source, GraphicsUnit.Pixel);
             }
+            else if (_builtIn != null) _builtIn.Draw(e.Graphics, photograph, 0);
             else
             {
                 using var gradient = new LinearGradientBrush(photograph, Color.FromArgb(18, 25, 45), Color.FromArgb(52, 73, 109), 26f);
@@ -482,18 +497,19 @@ public sealed partial class MainWindow
             e.Graphics.Restore(state);
             if (_active)
             {
-                using var badge = new SolidBrush(UiTheme.AccentCyan);
+                using var badge = new SolidBrush(highContrast ? SystemColors.Highlight : UiTheme.AccentCyan);
                 e.Graphics.FillEllipse(badge, Width - 35, 16, 20, 20);
                 TextRenderer.DrawText(e.Graphics, "✓", UiTheme.FontBody, new Rectangle(Width - 35, 16, 20, 20),
-                    Color.FromArgb(15, 22, 33), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    highContrast ? SystemColors.HighlightText : Color.FromArgb(15, 22, 33), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             TextRenderer.DrawText(e.Graphics, Text, UiTheme.FontSubheading,
-                new Rectangle(12, Height - 49, Width - 24, 24), UiTheme.TextPrimary, flags);
+                new Rectangle(12, Height - 49, Width - 24, 24), highContrast ? SystemColors.WindowText : UiTheme.TextPrimary, flags);
             TextRenderer.DrawText(e.Graphics, _subtitle, UiTheme.FontBody,
-                new Rectangle(12, Height - 25, Width - 24, 17), UiTheme.TextSecondary, flags);
-            using var border = new Pen(_active || Focused ? UiTheme.AccentCyan : UiTheme.Border, _active ? 2 : 1);
+                new Rectangle(12, Height - 25, Width - 24, 17), highContrast ? SystemColors.WindowText : UiTheme.TextSecondary, flags);
+            using var border = new Pen(highContrast ? (_active || Focused ? SystemColors.Highlight : SystemColors.WindowText) : _active || Focused ? UiTheme.AccentCyan : UiTheme.Border, _active || Focused ? 2 : 1);
             e.Graphics.DrawPath(border, outline);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(bounds, -4, -4), highContrast ? SystemColors.WindowText : UiTheme.TextPrimary, highContrast ? SystemColors.Window : UiTheme.Surface);
         }
 
         protected override void Dispose(bool disposing)

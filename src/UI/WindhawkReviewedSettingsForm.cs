@@ -12,6 +12,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private readonly CheckBox _replaceUnsupported=new(){AutoSize=true,Text="Explicitly replace unsupported current value / Ρητή αντικατάσταση μη υποστηριζόμενης τιμής"};
     private readonly Label _status=new(){AutoSize=true,MaximumSize=new Size(620,0),AccessibleName="Provider value and backup"};
     private readonly Label _validation=new(){AutoSize=true,MaximumSize=new Size(620,0),AccessibleName="Replacement validation"};
+    private readonly ProgressBar _activity=new(){Width=420,Height=7,Visible=false,Style=ProgressBarStyle.Blocks,AccessibleName="Provider operation / Εργασία παρόχου"};
     private readonly Button _read=new(){AutoSize=true,Text="Read / Ανάγνωση"};
     private readonly Button _apply=new(){AutoSize=true,Text="Apply / Εφαρμογή"};
     private readonly Button _restore=new(){AutoSize=true,Text="Restore original / Επαναφορά"};
@@ -32,7 +33,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         panel.Controls.Add(_key);panel.Controls.Add(_choice);panel.Controls.Add(_number);
         panel.Controls.Add(_replaceUnsupported);panel.Controls.Add(_validation);
         var actions=new FlowLayoutPanel{AutoSize=true};actions.Controls.Add(_read);actions.Controls.Add(_apply);actions.Controls.Add(_restore);
-        panel.Controls.Add(actions);panel.Controls.Add(_status);Controls.Add(panel);
+        panel.Controls.Add(actions);panel.Controls.Add(_activity);panel.Controls.Add(_status);Controls.Add(panel);
         _key.SelectedIndexChanged+=(_,_)=>SelectKey();
         _choice.SelectedIndexChanged+=(_,_)=>UpdateButtons();
         _number.ValueChanged+=(_,_)=>UpdateButtons();
@@ -75,6 +76,10 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     {
         if(_initializing||IsDisposed||_key.SelectedIndex<0)return;
         _key.Enabled=_read.Enabled=!_busy;
+        bool animate=_busy&&SystemInformation.IsMenuAnimationEnabled&&!SystemInformation.HighContrast;
+        _activity.Style=animate?ProgressBarStyle.Marquee:ProgressBarStyle.Blocks;
+        _activity.MarqueeAnimationSpeed=animate?35:0;
+        _activity.Visible=animate;
         _replaceUnsupported.Visible=_observed!=null&&!_supported;
         _replaceUnsupported.Enabled=!_busy&&_replaceUnsupported.Visible;
         _number.Enabled=_choice.Enabled=CanEdit;
@@ -92,7 +97,8 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private async Task Read()
     {
         if(_busy||IsDisposed)return;
-        _busy=true;_observed=_original=null;_supported=false;_replaceUnsupported.Checked=false;UpdateButtons();
+        _busy=true;_observed=_original=null;_supported=false;_replaceUnsupported.Checked=false;
+        _status.Text="Reading provider / Ανάγνωση παρόχου…";UpdateButtons();
         try
         {
             var s=Spec;var v=await NativeShellThemeBridge.ReadReviewedSetting(s.Id,s.Key);
@@ -128,7 +134,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         if(MessageBox.Show(this,(restore?"Restore backed-up original / Επαναφορά: ":"Change / Αλλαγή: ")+
             s.Key+Environment.NewLine+_observed+" → "+target,Text,MessageBoxButtons.YesNo,
             MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-        _busy=true;UpdateButtons();
+        _busy=true;_status.Text=restore?"Restoring backup / Επαναφορά αντιγράφου…":"Applying reviewed value / Εφαρμογή ελεγμένης τιμής…";UpdateButtons();
         try
         {
             await NativeShellThemeBridge.WriteReviewedSetting(s.Id,s.Key,_observed,requested,restore);

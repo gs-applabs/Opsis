@@ -49,7 +49,8 @@ internal sealed class ShellPickerForm : Form
         list.SelectedItem=saved;
         var preview=new Label { AutoSize=true, MaximumSize=new Size(820,0) };
         var picture=new ShellProfilePreview { Dock=DockStyle.Fill };
-        var choices=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1 };
+        var choices=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, Margin=new Padding(0,8,0,8) };
+        choices.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34)); choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));
         choices.Controls.Add(list,0,0); choices.Controls.Add(picture,1,0);
         var apply=new Button { AutoSize=true, Text="Apply shell / Εφαρμογή Shell", Enabled=false };
@@ -61,12 +62,18 @@ internal sealed class ShellPickerForm : Form
                 var entries=ShellPicker.InspectDependencies(name);
                 using var dialog=new Form{Text="Shell dependencies / Εξαρτήσεις",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,450),Font=UiTheme.FontBody};
                 var grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,
-                    AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+                    AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,
+                    SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,AccessibleName="Shell dependency review / Έλεγχος εξαρτήσεων"};
+                grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;
                 grid.Columns.Add("Surface","Surface");grid.Columns.Add("State","State");grid.Columns.Add("Advice","Required action");
                 grid.Columns[2].FillWeight=230;
-                foreach(var entry in entries)grid.Rows.Add(entry.Surface,entry.State,entry.Advice);
+                foreach(var entry in entries)
+                {
+                    int row=grid.Rows.Add(entry.Surface,entry.State,entry.Advice);
+                    if(entry.Blocking)grid.Rows[row].Cells[1].Value="⚠ "+entry.State;
+                }
                 var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
-                dialog.Controls.Add(grid);dialog.Controls.Add(close);dialog.AcceptButton=close;
+                dialog.Controls.Add(grid);dialog.Controls.Add(close);dialog.AcceptButton=close;dialog.CancelButton=close;
                 dialog.ShowDialog(this);
             }
             catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}
