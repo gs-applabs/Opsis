@@ -131,6 +131,7 @@ public sealed partial class MainWindow
         reloadNative.Click+=(_,_)=>ReloadNative();
         native.Controls.AddRange(new Control[]{snap,animate,applyNative,reloadNative});
         card.Controls.Add(native); card.Controls.Add(nativeStatus); ReloadNative();
+        AddAeroShakeAndPeek(card);
         AddButtonGrid(card,(StudioText("Aero Flip 3D","Aero Flip 3D"),(_,_)=>{
             try { if(!DeskFlipEngine.CanOpen()) throw new InvalidOperationException("Window switcher unavailable in this session."); DeskFlipEngine.ShowAeroFlip(); }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
@@ -140,6 +141,48 @@ public sealed partial class MainWindow
         }),(StudioText("Windows visual effects settings","Ρυθμίσεις οπτικών εφέ Windows"),(_,_)=>{
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:easeofaccess-visualeffects"){UseShellExecute=true}); }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
+        }));
+    }
+
+    private void AddAeroShakeAndPeek(Control card)
+    {
+        AddText(card,StudioText("Aero Shake — title bar gesture","Aero Shake — κίνηση γραμμής τίτλου"));
+        var row=new FlowLayoutPanel {AutoSize=true,WrapContents=true,Width=580};
+        var picker=new ComboBox {Width=220,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Aero Shake preference"};
+        picker.Items.AddRange(new object[]{StudioText("Windows default (not set)","Προεπιλογή Windows (χωρίς τιμή)"),StudioText("Enable title bar shake","Ενεργοποίηση Shake"),StudioText("Disable title bar shake","Απενεργοποίηση Shake")});
+        var apply=new Button{AutoSize=true,Text=StudioText("Apply Shake","Εφαρμογή Shake")};
+        var read=new Button{AutoSize=true,Text=StudioText("Refresh","Ανανέωση")};
+        var status=new Label{AutoSize=true,MaximumSize=new Size(560,0)};
+        int? observed=null;
+        void Reload()
+        {
+            try
+            {
+                observed=DesktopEffects.ReadShakePreference();
+                picker.SelectedIndex=observed==null?0:observed.Value+1;
+                bool managed=DesktopEffects.ShakeManaged();
+                picker.Enabled=apply.Enabled=!managed;
+                status.Text=managed?StudioText("Managed by policy; no override.","Ελεγχόμενο από πολιτική· δεν επιτρέπεται παράκαμψη."):
+                    StudioText("Stored preference; confirm the gesture in Windows. May require sign-out.","Αποθηκευμένη ρύθμιση· επιβεβαιώστε την κίνηση στα Windows. Ενδέχεται να απαιτηθεί αποσύνδεση.");
+            }
+            catch(Exception ex){picker.Enabled=apply.Enabled=false;status.Text=ex.Message;}
+        }
+        apply.Click+=(_,_)=>{
+            if(picker.SelectedIndex<0)return;
+            int? next=picker.SelectedIndex==0?null:picker.SelectedIndex-1;
+            if(MessageBox.Show(this,StudioText("Apply this current-user Windows preference?","Εφαρμογή της ρύθμισης Windows για τον τρέχοντα χρήστη;"),"Windows Aero",
+                MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            try{DesktopEffects.ApplyShakePreference(observed,next);}
+            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
+            Reload();
+        };
+        read.Click+=(_,_)=>Reload();
+        row.Controls.AddRange(new Control[]{picker,apply,read});card.Controls.Add(row);card.Controls.Add(status);Reload();
+        AddText(card,StudioText("Desktop Peek — hold Windows + comma to temporarily reveal the desktop; release to restore. OPSIS does not simulate held system keys or hide third-party windows.",
+            "Desktop Peek — κρατήστε Windows + κόμμα για προσωρινή εμφάνιση επιφάνειας εργασίας· αφήστε τα πλήκτρα για επιστροφή. Το OPSIS δεν προσομοιώνει παρατεταμένα πλήκτρα ούτε κρύβει παράθυρα τρίτων."));
+        AddButtonGrid(card,(StudioText("Native taskbar settings","Εγγενείς ρυθμίσεις γραμμής εργασιών"),(_,_)=>{
+            try {System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:taskbar"){UseShellExecute=true});}
+            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
         }));
     }
 }

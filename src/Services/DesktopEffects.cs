@@ -71,6 +71,61 @@ namespace MotionDesk.Services
             ShellPreferenceTransaction.Apply(before,next,Read,Write,RequireAeroWrite);
         }
 
+        // Per-user Explorer preference, NOT the administrative policy. No
+        // assumption about Windows' default when the value is absent.
+        private const string ShakePath=@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        private const string ShakeValue="DisallowShaking";
+        private const string ShakePolicyPath=@"Software\Policies\Microsoft\Windows\Explorer";
+        private const string ShakePolicyValue="NoWindowMinimizingShortcuts";
+        public static bool ShakeManaged()
+        {
+            foreach(var hive in new[]{Registry.CurrentUser,Registry.LocalMachine})
+            {
+                using var key=hive.OpenSubKey(ShakePolicyPath);
+                if(key?.GetValue(ShakePolicyValue)!=null)return true;
+            }
+            return false;
+        }
+        public static int? ReadShakePreference()
+        {
+            using var key=Registry.CurrentUser.OpenSubKey(ShakePath);
+            var raw=key?.GetValue(ShakeValue,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if(raw==null)return null;
+            if(raw is not int value || value is not (0 or 1) || key!.GetValueKind(ShakeValue)!=RegistryValueKind.DWord)
+                throw new InvalidDataException("Unsupported native Shake preference.");
+            return value;
+        }
+        private static void RequireShakeWrite()
+        {
+            RequireAeroWrite();
+            if(ShakeManaged())throw new InvalidOperationException("Aero Shake is managed by Windows policy.");
+            OpsisModCompatibility.RequireDirectNativeWrite("Explorer");
+        }
+        private static void WriteShakePreference(int? value)
+        {
+            if(value==null)
+            {
+                using var key=Registry.CurrentUser.OpenSubKey(ShakePath,true);
+                key?.DeleteValue(ShakeValue,false);
+            }
+            else
+            {
+                using var key=Registry.CurrentUser.CreateSubKey(ShakePath);
+                key.SetValue(ShakeValue,value.Value,RegistryValueKind.DWord);
+            }
+        }
+        internal static void ApplyShakePreference(int? observed,int? requested)
+        {
+            if(requested is not (null or 0 or 1))throw new ArgumentOutOfRangeException(nameof(requested));
+            RequireShakeWrite();
+            if(ReadShakePreference()!=observed)throw new InvalidOperationException("Aero Shake changed outside OPSIS; refresh first.");
+            ShellPreferenceTransaction.Apply(new Dictionary<string,int?>{{ShakeValue,observed}},
+                new Dictionary<string,int?>{{ShakeValue,requested}},_=>ReadShakePreference(),
+                (_,v)=>WriteShakePreference(v),RequireShakeWrite);
+            // Explorer may cache the preference. No restart or policy override;
+            // settings UI is the supported route to confirm behavior.
+        }
+
         public static int GetMouseTrails()
         {
             int value = 0;
