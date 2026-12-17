@@ -351,6 +351,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     }
     private async Task AddTab(string path)
     {
+        if(_closed||_busy||_tabs.TabCount>=TabLimit)return;
         var tab=new BrowserTab();var page=new TabPage("Home"){Tag=tab};
         _tabSync=true;
         try{_tabs.TabPages.Add(page);_tabs.SelectedTab=page;}finally{_tabSync=false;}

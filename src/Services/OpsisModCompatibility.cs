@@ -291,6 +291,15 @@ public static class OpsisModCompatibility
             }).OrderBy(x => x.Area).ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    // A configured enabled entry is not proof of injection. For writes,
+    // conflicting scope/view results or unreadable enable flags are ambiguous.
+    internal static bool IsWindhawkUnambiguouslyEnabled(string id)
+    {
+        if(string.IsNullOrWhiteSpace(id))return false;
+        var entries=ReadWindhawkCandidates().Where(x=>x.Id.Equals(id,StringComparison.OrdinalIgnoreCase)).ToArray();
+        return entries.Length>0&&entries.All(x=>x.Disabled==false);
+    }
+
     private static IReadOnlyList<(string Id, bool? Disabled)> ReadWindhawkCandidates()
     {
         var candidates = new List<(string Id, bool? Disabled)>();

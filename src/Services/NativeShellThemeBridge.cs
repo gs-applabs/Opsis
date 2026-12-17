@@ -78,14 +78,50 @@ public static class NativeShellThemeBridge
             throw new InvalidOperationException("An OPSIS shell owner is configured. Restore that surface before changing the external provider.");
     }
 
+    internal sealed record ProviderStatus(string Version,string TargetState,bool CanRead,bool CanWrite,string Detail);
+    internal static ProviderStatus InspectTarget(string id)
+    {
+        if(!KnownId(id))throw new ArgumentOutOfRangeException(nameof(id));
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
+            return new("Unknown","Unavailable",false,false,"Isolated or closing session.");
+        var cli=FindCli();
+        if(cli==null)return new("Unknown","Unavailable",false,false,"Installed compatible CLI not found; use Windhawk directly.");
+        string version="Unknown";
+        try
+        {
+            string host=Path.Combine(Path.GetDirectoryName(cli)!,"windhawk.exe");
+            RequireSignedCliPair(cli,host);
+            version=FileVersionInfo.GetVersionInfo(host).ProductVersion??"Unknown";
+        }
+        catch(Exception ex){return new(version,"Unavailable",false,false,ex.Message);}
+        try
+        {
+            var inventory=OpsisModCompatibility.ScanInventory();
+            var entry=inventory.Windhawk.FirstOrDefault(x=>x.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
+            string state=entry?.State??"Not detected";
+            if(!OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id))
+                return new(version,state,false,false,"Target is absent, disabled or ambiguous; review installed provider.");
+            if(!WindowsPlatformCapabilities.IsSupportedHost||SafeModeService.IsSafeMode||WindowsUpdateGuard.RequiresReview||WindowsUpdateGuard.RuntimeHold)
+                return new(version,state,true,false,"Compatibility review or safe mode prevents writes.");
+            try{RequireOpsisOwnerAvailable(id);}
+            catch(Exception ex){return new(version,state,true,false,ex.Message);}
+            if(OpsisModCompatibility.Scan().Any(x=>OpsisModCompatibility.BlocksNativeTheme(id,x)))
+                return new(version,state,true,false,"Competing or unreviewed customization detected.");
+            return new(version,state,true,true,"Configured enabled; CLI schema and runtime behavior are not verified until readback.");
+        }
+        catch(Exception ex){return new(version,"Unknown",false,false,ex.Message);}
+    }
+
     private static async Task EnsureWritable(string id)
     {
         if (!KnownId(id)) throw new ArgumentOutOfRangeException(nameof(id));
-        if (!WindowsPlatformCapabilities.IsSupportedHost || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
+        if (MotionDesk.Appearance.AppearanceService.IsolatedRun || !WindowsPlatformCapabilities.IsSupportedHost || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold)
             throw new InvalidOperationException("Windows 11 compatibility review is required.");
         RequireOpsisOwnerAvailable(id);
         // A fresh inventory at the explicit write boundary, not a stale
         // cached UI diagnostic or a new background polling service.
+        if(!await Task.Run(()=>OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id)))
+            throw new InvalidOperationException("Windhawk mod is not unambiguously configured enabled.");
         var findings = await Task.Run(OpsisModCompatibility.Scan);
         if (findings.Any(x => OpsisModCompatibility.BlocksNativeTheme(id, x)))
             throw new InvalidOperationException("A competing or unreviewed shell modification is present. Resolve it in the external provider first.");
@@ -180,6 +216,10 @@ public static class NativeShellThemeBridge
     private static async Task<string> Run(string id, string? theme = null)
     {
         if (!KnownId(id) || (theme != null && !SafeStoredTheme(theme))) throw new ArgumentException("Invalid theme request.");
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("External provider is unavailable in this session.");
+        if(!await Task.Run(()=>OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id)))
+            throw new InvalidOperationException("Target mod configuration is absent, disabled or ambiguous.");
         var cli = FindCli() ?? throw new FileNotFoundException("Compatible windhawk-cli.exe was not found in the installed Windhawk folder.");
         string host = Path.Combine(Path.GetDirectoryName(cli)!, "windhawk.exe");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(host);
