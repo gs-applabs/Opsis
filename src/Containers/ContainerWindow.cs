@@ -350,7 +350,7 @@ namespace MotionDesk.Containers
 
     /// <summary>
     /// A container window (phase 6 part B, first slice): a LAYERED per-pixel-alpha window drawn by <see cref="ContainerRenderer"/>, with an Opsis.Glass pane directly below it when
-    /// GPU glass is on. Title drag with snapping, corner resize, wheel scroll, double click on the title = roll-up, lock. Not activating, not in Alt+Tab.
+    /// GPU glass is on. Title drag with snapping, eight-direction resize, wheel scroll, double click on the title = roll-up, lock. Not activating, not in Alt+Tab.
     /// z-order against the desktop icon layer / wallpaper window and Win+D are NOT solved here (manual tests listed in PLAN-2.6.0-PROGRESS.md).
     /// </summary>
     internal sealed partial class ContainerWindow : Form
@@ -360,7 +360,11 @@ namespace MotionDesk.Containers
         private readonly System.Windows.Forms.Timer _repaint = new() { Interval = 8 };
         private GlassPaneBinder? _pane;
         private int _scroll, _hover = -1, _selected = -1;
-        private Point _dragStart; private Rectangle _boundsAtDragStart; private enum Drag { None, Move, Resize } private Drag _drag;
+        private Point _dragStart; private Rectangle _boundsAtDragStart, _resizeWorkArea; private enum Drag { None, Move, Resize } private Drag _drag;
+        private ContainerResizeEdge _resizeEdge;
+        private int _expandedHeightAtDragStart;
+        internal const string RevealEdgeKey = "opsisRevealEdge";
+        internal static ContainerRevealEdge RevealEdgeOf(Container item) => item.Extra?.TryGetValue(RevealEdgeKey, out var value) == true && value.ValueKind == System.Text.Json.JsonValueKind.String ? ContainerEdgeGeometry.ParseReveal(value.GetString()) : ContainerRevealEdge.Auto;
         private readonly Func<IEnumerable<Rectangle>> _others;
 
         // a drag that started in a container: lets another container tell "my own item came back" from "an item of that container" and lets the source remove the item when it was MOVED
@@ -715,7 +719,17 @@ namespace MotionDesk.Containers
         {
             var pulse = PulseProgress();
             ContainerRenderer.Paint(g, size, Model, Items, Metrics, _scroll, _hover, _selected, _icons, GlassOn, DpiScale, highContrast, _pulseIndex, pulse, _selection, titleOnly: IsCollapsed, rowsOverride: UsesRows);
-            if (!IsCollapsed) PaintTabIndicator(g);
+            if (!IsCollapsed)
+            {
+                PaintTabIndicator(g);
+                // Per-pixel layered HWNDs ignore zero-alpha pixels. Keep the full resize rim hit-testable even with GPU glass.
+                if (!Model.Locked) {
+                    int band = Math.Min(ResizeBand, Math.Max(1, Math.Min(size.Width, size.Height)/2));
+                    using var hit = new SolidBrush(Color.FromArgb(2, 255, 255, 255));
+                    g.FillRectangle(hit, 0, 0, size.Width, band); g.FillRectangle(hit, 0, size.Height-band, size.Width, band);
+                    g.FillRectangle(hit, 0, 0, band, size.Height); g.FillRectangle(hit, size.Width-band, 0, band, size.Height);
+                }
+            }
         }
 
         // ---- launch effect ("Pulse", per container): a ring around the launched item for 450 ms
@@ -750,18 +764,29 @@ namespace MotionDesk.Containers
         }
 
         // ---- interaction ---------------------------------------------------------------------------------------------
-        private Rectangle Grip => new(Width - (int)(18 * DpiScale), Height - (int)(18 * DpiScale), (int)(18 * DpiScale), (int)(18 * DpiScale));
+        private int ResizeBand => Math.Max(5, (int)Math.Round(7 * DpiScale));
+        private ContainerResizeEdge ResizeAt(Point point) => Model.Locked || IsCollapsed ? ContainerResizeEdge.None : ContainerEdgeGeometry.Hit(ClientSize, point, ResizeBand, Math.Max(ResizeBand,(int)Math.Round(15 * DpiScale)));
+        private static Cursor ResizeCursor(ContainerResizeEdge edge) => edge switch
+        {
+            ContainerResizeEdge.Left or ContainerResizeEdge.Right => Cursors.SizeWE,
+            ContainerResizeEdge.Top or ContainerResizeEdge.Bottom => Cursors.SizeNS,
+            (ContainerResizeEdge.Left | ContainerResizeEdge.Top) or (ContainerResizeEdge.Right | ContainerResizeEdge.Bottom) => Cursors.SizeNWSE,
+            (ContainerResizeEdge.Right | ContainerResizeEdge.Top) or (ContainerResizeEdge.Left | ContainerResizeEdge.Bottom) => Cursors.SizeNESW,
+            _ => Cursors.Default
+        };
         private Rectangle WorkArea => Screen.FromControl(this).WorkingArea;
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             if (e.Button == MouseButtons.Right) { if (_pressedTab >= 0) CancelTabDrag(); else ShowMenu(e.Location); return; }
-            if (e.Button == MouseButtons.Left && TabAt(e.Location) is int tab && tab >= 0) { PressTab(tab); return; }
             if (e.Button != MouseButtons.Left) return;
+            var edge = ResizeAt(e.Location);
+            if (edge == ContainerResizeEdge.None && TabAt(e.Location) is int tab && tab >= 0) { PressTab(tab); return; }
             _dragStart = Cursor.Position; _boundsAtDragStart = Bounds;
-            if (Grip.Contains(e.Location) && !IsCollapsed) _drag = Drag.Resize;
-            else if (e.Y < Metrics.TitleBarHeight) _drag = Drag.Move;
+            _expandedHeightAtDragStart = Math.Max(Height, _effectiveExpandedBounds.Height);
+            if (edge != ContainerResizeEdge.None) { _resizeEdge = edge; _resizeWorkArea = WorkArea; _drag = Drag.Resize; Capture = true; }
+            else if (e.Y < Metrics.TitleBarHeight) { if (!Model.Locked) { _drag = Drag.Move; Capture = true; } }
             else
             {
                 int hit = ItemLayout.HitTest(e.Location, Items.Count, _scroll);
@@ -804,11 +829,11 @@ namespace MotionDesk.Containers
             {
                 var h = e.Y < Metrics.TitleBarHeight ? -1 : ItemLayout.HitTest(e.Location, Items.Count, _scroll);
                 if (h != _hover) { _hover = h; Dirty(); }
-                Cursor = Grip.Contains(e.Location) && !IsCollapsed ? Cursors.SizeNWSE : Cursors.Default;
+                Cursor = ResizeCursor(ResizeAt(e.Location));
                 return;
             }
             var d = new Size(Cursor.Position.X - _dragStart.X, Cursor.Position.Y - _dragStart.Y);
-            Rectangle wanted = _drag == Drag.Move ? new Rectangle(_boundsAtDragStart.Location + d, _boundsAtDragStart.Size) : ContainerBehavior.Resize(_boundsAtDragStart, _boundsAtDragStart.Size + d, WorkArea);
+            Rectangle wanted = _drag == Drag.Move ? new Rectangle(_boundsAtDragStart.Location + d, _boundsAtDragStart.Size) : ContainerEdgeGeometry.Resize(_boundsAtDragStart, d, _resizeEdge, _resizeWorkArea, new Size(Math.Max(80,(int)(80*DpiScale)), Math.Max(Metrics.TitleBarHeight+12,(int)(60*DpiScale))));
             if (_drag == Drag.Move) wanted = ContainerBehavior.Snap(wanted, _others(), WorkArea, (int)(12 * DpiScale));
             wanted = ContainerBehavior.ApplyLock(Model.Locked, Bounds, wanted);
             SetFrameBounds(wanted);
@@ -839,9 +864,17 @@ namespace MotionDesk.Containers
         private void CommitGeometry()
         {
             if (_drag == Drag.None) return;
-            _drag = Drag.None;
+            var completed = _drag;
+            _drag = Drag.None; _resizeEdge = ContainerResizeEdge.None;
+            if (Capture) Capture = false;
             if (Bounds == _boundsAtDragStart) { UpdateAutoHide(); return; }
-            _expandedBounds = new Rectangle(Location, new Size(Width, IsCollapsed ? Math.Max(60, _expandedBounds.Height) : Height));
+            if (completed == Drag.Resize && Height != _boundsAtDragStart.Height && AutoHeightOf(Model))
+                (Model.Extra ??= new())[AutoHeightKey] = System.Text.Json.JsonSerializer.SerializeToElement(false);
+            var area = Screen.FromRectangle(Bounds).WorkingArea;
+            _expandedBounds = IsCollapsed
+                ? ContainerEdgeGeometry.ExpandFromTitle(Bounds, Math.Max(60, _expandedHeightAtDragStart), ContainerEdgeGeometry.ResolveReveal(RevealEdgeOf(Model), Bounds, area))
+                : Bounds;
+            _expandedBounds = ContainerBehavior.Unroll(_expandedBounds, _expandedBounds.Height, area);
             Model.UnrolledHeight = _expandedBounds.Height;
             Model.Geometry = LegacyImporter.Normalize(_expandedBounds.X, _expandedBounds.Y, _expandedBounds.Width,
                 _expandedBounds.Height, Screen.AllScreens.Select(screen => new MonitorInfo(screen.DeviceName, screen.Bounds, screen.Primary)).ToList());
@@ -864,7 +897,7 @@ namespace MotionDesk.Containers
 
         private readonly System.Windows.Forms.Timer _hoverTimer = new() { Interval = 65 };
         private readonly ContainerHoverDelay _hoverDelay = new();
-        private Rectangle _expandedBounds;
+        private Rectangle _expandedBounds, _effectiveExpandedBounds;
         private bool _autoCollapsed, _waitForPointerExit, _dropActive;
         private bool _expandedForExternalDrop;
         private int _menuInteractions;
@@ -918,7 +951,9 @@ namespace MotionDesk.Containers
             // Use the expanded window's reachable anchor in both states. This keeps the title in
             // place even on a secondary monitor or when full height requires clamping to its work area.
             expanded = ContainerBehavior.Unroll(expanded, expanded.Height, area);
-            var target = IsCollapsed ? ContainerHoverDelay.TitleBounds(expanded, Metrics.TitleBarHeight) : expanded;
+            _effectiveExpandedBounds = expanded;
+            var edge = ContainerEdgeGeometry.ResolveReveal(RevealEdgeOf(Model), expanded, area);
+            var target = IsCollapsed ? ContainerEdgeGeometry.TitleBounds(expanded, Metrics.TitleBarHeight, edge) : expanded;
             SetFrameBounds(target);
         }
 
@@ -983,7 +1018,7 @@ namespace MotionDesk.Containers
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
-            if (e.Button != MouseButtons.Left) return;
+            if (e.Button != MouseButtons.Left || ResizeAt(e.Location) != ContainerResizeEdge.None) return;
             if (e.Y >= Metrics.TitleBarHeight)
             {
                 if (Model.Kind == ContainerKind.Note) { EditNote(); return; }

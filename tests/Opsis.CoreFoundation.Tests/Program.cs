@@ -1,4 +1,6 @@
 using MotionDesk.Services;
+using MotionDesk.Containers;
+using System.Drawing;
 using System.IO;
 
 int checks = 0;
@@ -311,6 +313,39 @@ try
         Directory.GetFiles(exportRoot).Length == 1, "approved export replaces atomically without backups or staging residue");
 }
 finally { Directory.Delete(exportRoot, true); }
+var edgeStart = new Rectangle(-900, 200, 300, 240);
+var edgeArea = new Rectangle(-1200, 0, 1200, 900);
+var minEdge = new Size(80,60);
+var edgeCases = new (ContainerResizeEdge Edge, Point Hit, Rectangle Expected)[]
+{
+    (ContainerResizeEdge.Left,new(0,120),new(-880,200,280,240)),
+    (ContainerResizeEdge.Right,new(299,120),new(-900,200,320,240)),
+    (ContainerResizeEdge.Top,new(150,0),new(-900,230,300,210)),
+    (ContainerResizeEdge.Bottom,new(150,239),new(-900,200,300,270)),
+    (ContainerResizeEdge.Left|ContainerResizeEdge.Top,new(2,2),new(-880,230,280,210)),
+    (ContainerResizeEdge.Right|ContainerResizeEdge.Top,new(298,2),new(-900,230,320,210)),
+    (ContainerResizeEdge.Left|ContainerResizeEdge.Bottom,new(2,238),new(-880,200,280,270)),
+    (ContainerResizeEdge.Right|ContainerResizeEdge.Bottom,new(298,238),new(-900,200,320,270))
+};
+foreach(var fixture in edgeCases)
+{
+    Check(ContainerEdgeGeometry.Hit(edgeStart.Size,fixture.Hit,7,15)==fixture.Edge,"container hit "+fixture.Edge);
+    Check(ContainerEdgeGeometry.Resize(edgeStart,new(20,30),fixture.Edge,edgeArea,minEdge)==fixture.Expected,"container opposite anchor "+fixture.Edge);
+}
+Check(ContainerEdgeGeometry.Hit(edgeStart.Size,new(150,120),7,15)==ContainerResizeEdge.None,"container interior remains interactive");
+Check(ContainerEdgeGeometry.Resize(edgeStart,new(9999,9999),ContainerResizeEdge.Left|ContainerResizeEdge.Top,edgeArea,minEdge)==new Rectangle(-680,380,80,60),"container minimum size on top-left drag");
+Check(ContainerEdgeGeometry.Resize(edgeStart,new(9999,9999),ContainerResizeEdge.Right|ContainerResizeEdge.Bottom,edgeArea,minEdge)==new Rectangle(-900,200,900,700),"container monitor work area bounds");
+var bottomContainer = new Rectangle(-900,600,300,240);
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Auto,edgeStart,edgeArea)==ContainerRevealEdge.Top,"top half auto anchor");
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Auto,bottomContainer,edgeArea)==ContainerRevealEdge.Bottom,"bottom half auto anchor");
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Bottom,edgeStart,edgeArea)==ContainerRevealEdge.Bottom,"manual override");
+foreach(var edge in new[]{ContainerRevealEdge.Top,ContainerRevealEdge.Bottom})
+{
+    var title=ContainerEdgeGeometry.TitleBounds(bottomContainer,30,edge);
+    Check(title.Height==32 && (edge==ContainerRevealEdge.Top?title.Top==bottomContainer.Top:title.Bottom==bottomContainer.Bottom),"collapsed anchor "+edge);
+    Check(ContainerEdgeGeometry.ExpandFromTitle(title,bottomContainer.Height,edge)==bottomContainer,"reversible collapsed geometry "+edge);
+}
+Check(ContainerEdgeGeometry.ParseReveal("unknown")==ContainerRevealEdge.Auto && ContainerEdgeGeometry.RevealKey(ContainerRevealEdge.Bottom)=="bottom","old and unknown settings default to auto");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider
