@@ -101,6 +101,7 @@ public static partial class OpsisRecoveryHub
         yield return "taskbar-monitor-profiles.json";
         yield return "native-start-original.json";
         yield return "native-shell-theme-backups.json";
+        yield return "native-shell-typed-backups.json";
         yield return "explorer-session.json";
         yield return "explorer-named-sessions.json";
         yield return "native-taskbar-autohide.json";

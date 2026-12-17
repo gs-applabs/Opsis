@@ -166,7 +166,8 @@ internal static class LocalBrowserOperations
         }
         return true;
     }
-    internal static void CopyClipboardItem(string path,string destination,CancellationToken token)
+    private sealed record ClipboardCopy(string Path,string Parent,bool Folder,long? Length,DateTime Modified,string Target);
+    private static ClipboardCopy ReviewClipboardItem(string path,string destination,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if(!Path.IsPathFullyQualified(path))throw new IOException("Clipboard path is not absolute.");
@@ -181,7 +182,44 @@ internal static class LocalBrowserOperations
         bool folder=(attrs&FileAttributes.Directory)!=0;
         FileSystemInfo info=folder?new DirectoryInfo(path):new FileInfo(path);
         long? length=folder?null:((FileInfo)info).Length;
-        Transfer(parent,path,folder,length,info.LastWriteTime,destination,false,token);
+        var source=Source(parent,path,folder,length,info.LastWriteTime);
+        var target=Child(destination,Path.GetFileName(source));
+        RequireMissing(target);
+        if(folder&&(destination.Equals(source,StringComparison.OrdinalIgnoreCase)||
+            destination.StartsWith(source.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("Cannot copy a folder into itself.");
+        return new(source,parent,folder,length,info.LastWriteTime,target);
+    }
+    internal static void CopyClipboardItem(string path,string destination,CancellationToken token)
+        =>CopyClipboardBatch(new[]{path},destination,token);
+    internal static void CopyClipboardBatch(string[] paths,string destination,CancellationToken token)
+    {
+        if(paths.Length is <1 or >32||paths.Any(p=>!ExplorerSessionStore.IsLocalFolderSyntax(p)))
+            throw new IOException("Only 1–32 local clipboard items are supported.");
+        destination=LocalFolder(destination);
+        var plan=paths.Select(p=>ReviewClipboardItem(p,destination,token)).ToArray();
+        if(plan.Select(x=>x.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=plan.Length||
+            plan.Select(x=>x.Target).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=plan.Length)
+            throw new IOException("Duplicate source or destination in clipboard.");
+        foreach(var item in plan.Where(p=>p.Folder))
+            if(plan.Any(other=>other.Path.StartsWith(item.Path.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Clipboard contains overlapping folder and child selections.");
+        int completed=0;
+        try
+        {
+            foreach(var item in plan)
+            {
+                token.ThrowIfCancellationRequested();
+                Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,false,token);
+                completed++;
+            }
+        }
+        catch(Exception ex)
+        {
+            // Previous successful publications are retained; do not silently
+            // roll them back by deleting potentially changed destination data.
+            throw new IOException($"Copy stopped after {completed}/{plan.Length} completed item(s). {ex.Message}",ex);
+        }
     }
 
     internal static void Transfer(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token)

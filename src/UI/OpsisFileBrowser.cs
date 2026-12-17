@@ -41,7 +41,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly TextBox _address = new() { Dock = DockStyle.Fill, AccessibleName = "Folder path / Διαδρομή" };
     private readonly TextBox _search = new() { Dock = DockStyle.Fill, PlaceholderText = "Filter this folder / Φίλτρο φακέλου", AccessibleName = "Filter visible files" };
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
-        HideSelection = false, MultiSelect = false, ShowItemToolTips = true };
+        HideSelection = false, MultiSelect = true, ShowItemToolTips = true };
     private readonly ListBox _places = new() { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Places / Τοποθεσίες" };
     private readonly Label _detail = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new Padding(12) };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 32, Padding = new Padding(10,6,6,2), AutoEllipsis = true };
@@ -150,12 +150,16 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AddItemAction("Move to folder… / Μετακίνηση σε φάκελο",()=>TransferSelected(true));
         AddItemAction("Request Recycle Bin / Μεταφορά στον Κάδο",RecycleSelected);
         AddItemAction("Reveal in Windows Explorer / Εμφάνιση στον Explorer",()=>{RevealSelected();return Task.CompletedTask;});
-        _itemMenu.Opening+=(_,e)=>e.Cancel=_closed||_busy||Selected is not {Linked:false};
+        _itemMenu.Opening+=(_,e)=>e.Cancel=_closed||_busy||Selected is not {Linked:false}; // single-item menu; Ctrl+C supports multiple selections
         _list.MouseDown+=(_,e)=>{
             if(e.Button!=MouseButtons.Right)return;
             var hit=_list.GetItemAt(e.X,e.Y);
             if(hit==null){foreach(ListViewItem item in _list.SelectedItems.Cast<ListViewItem>().ToArray())item.Selected=false;}
-            else {hit.Selected=true;hit.Focused=true;}
+            else
+            {
+                if(!hit.Selected)foreach(ListViewItem item in _list.SelectedItems.Cast<ListViewItem>().ToArray())item.Selected=false;
+                hit.Selected=true;hit.Focused=true;
+            }
         };
         _list.ContextMenuStrip=_itemMenu;
         AddPlace("Home / Αρχική",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
@@ -365,7 +369,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         _detail.Text = Selected is Entry item
             ? item.Name + "\n\n" + TypeLabel(item) + "\n" + (item.Bytes is long n ? n.ToString("N0") + " bytes\n" : "") + item.Modified.ToString("g") + "\n\n" + item.Path
-            : "Select an item / Επιλέξτε στοιχείο";
+            : _list.SelectedItems.Count>1?_list.SelectedItems.Count+" selected / επιλεγμένα":"Select an item / Επιλέξτε στοιχείο";
         EnableCommands();
     }
     private void EnableCommands()
@@ -485,19 +489,31 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         // FileDrop as a copy request, not as permission to delete the source.
         if(!Clipboard.ContainsFileDropList()){_status.Text="No file or folder in clipboard.";return;}
         var drop=Clipboard.GetFileDropList();
-        if(drop.Count!=1){_status.Text="Use Windows Explorer for multi-item clipboard operations.";return;}
-        string? path=drop[0];
-        if(string.IsNullOrWhiteSpace(path)||!Path.IsPathFullyQualified(path)){_status.Text="Unsupported clipboard path.";return;}
-        if(MessageBox.Show(this,"Copy (not cut) this item into the current folder?\n"+path+"\n→ "+current.Path+
-            "\nNo overwrite / Χωρίς αντικατάσταση.",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-        await MutateFolder(current.Path,token=>LocalBrowserOperations.CopyClipboardItem(path,current.Path,token));
+        if(drop.Count is <1 or >32){_status.Text="Copy supports 1–32 items. Use Windows Explorer for larger batches.";return;}
+        var paths=drop.Cast<string>().ToArray();
+        if(paths.Any(p=>!ExplorerSessionStore.IsLocalFolderSyntax(p))){_status.Text="Unsupported clipboard path.";return;}
+        if(MessageBox.Show(this,"Copy (not cut) "+paths.Length+" item(s) into the current folder?\n"+string.Join("\n",paths.Take(5))+
+            (paths.Length>5?"\n…":"")+"\n→ "+current.Path+"\nNo overwrite. Stops on failure; earlier copies remain. / Χωρίς αντικατάσταση. Διακοπή σε αποτυχία.",
+            Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        await MutateFolder(current.Path,token=>LocalBrowserOperations.CopyClipboardBatch(paths,current.Path,token));
     }
     private void CopySelectedToClipboard()
     {
-        if(ReviewedSelection() is not Entry row)return;
-        var paths=new System.Collections.Specialized.StringCollection();paths.Add(row.Path);
+        if(_busy||_closed||_listing==null||_list.SelectedItems.Count is <1 or >32)return;
+        var rows=_list.SelectedItems.Cast<ListViewItem>().Select(x=>x.Tag as Entry).ToArray();
+        if(rows.Any(x=>x==null||x.Linked))throw new IOException("Linked or missing selections are not supported.");
+        RequireLocalFolder(_listing.Path);
+        var paths=new System.Collections.Specialized.StringCollection();
+        foreach(var row in rows)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(row!.Path);
+            var attrs=File.GetAttributes(row.Path);
+            if((attrs&FileAttributes.ReparsePoint)!=0||((attrs&FileAttributes.Directory)!=0)!=row.Folder)
+                throw new IOException("Selection changed; refresh the folder.");
+            paths.Add(row.Path);
+        }
         Clipboard.SetFileDropList(paths);
-        _status.Text="Copied for native paste / Αντιγραφή για επικόλληση στον Explorer";
+        _status.Text=paths.Count+" copied for native paste / αντιγράφηκαν στο πρόχειρο";
     }
     private void RevealSelected()
     {
