@@ -12,7 +12,7 @@ namespace MotionDesk.Services;
 /// <summary>Optional adapter to an already installed, compatible Windhawk CLI.
 /// No bundled mods, installs, updates, elevation, injection, arbitrary commands,
 /// XAML/JS evaluation, or direct writes to another product's storage.</summary>
-public static class NativeShellThemeBridge
+public static partial class NativeShellThemeBridge
 {
     public sealed record Target(string Id, string Label, string[] Themes, string Key = "theme");
     public static IReadOnlyList<Target> Targets { get; } = Array.AsReadOnly(new[]
@@ -214,9 +214,10 @@ public static class NativeShellThemeBridge
     }
 
     private enum QueryKind { Selected, All, Defaults, Options }
-    private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected)
+    private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected,string? reviewedKey=null)
     {
-        if (!KnownId(id) || (theme != null && (!SafeStoredTheme(theme)||query!=QueryKind.Selected))) throw new ArgumentException("Invalid theme request.");
+        if (!KnownId(id) || (theme != null && (!SafeStoredTheme(theme)||query!=QueryKind.Selected)) ||
+            (reviewedKey!=null&&(query!=QueryKind.Selected||!ReviewedSettings.Any(x=>x.Id==id&&x.Key==reviewedKey)))) throw new ArgumentException("Invalid reviewed setting request.");
         if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
             throw new InvalidOperationException("External provider is unavailable in this session.");
         if(!await Task.Run(()=>OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id)))
@@ -241,7 +242,7 @@ public static class NativeShellThemeBridge
             info.ArgumentList.Add(token);
         if(query==QueryKind.Selected)
         {
-            var key=KeyFor(id);info.ArgumentList.Add(theme==null?key:key+"="+theme);
+            var key=reviewedKey??KeyFor(id);info.ArgumentList.Add(theme==null?key:key+"="+theme);
         }
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Windhawk CLI could not start.");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));

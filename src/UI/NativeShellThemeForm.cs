@@ -21,6 +21,7 @@ internal sealed class NativeShellThemeForm : Form
     private readonly Button _inspect=new(){AutoSize=true,Text="Inspect provider / Έλεγχος παρόχου"};
     private readonly Button _review=new(){AutoSize=true,Text="Current / default settings · Τρέχουσες / προεπιλεγμένες"};
     private readonly Button _options=new(){AutoSize=true,Enabled=false,Text="Dynamic choices / Δυναμικές επιλογές"};
+    private readonly Button _typed=new(){AutoSize=true,Enabled=false,Text="Reviewed settings / Ελεγμένες ρυθμίσεις"};
     private bool _working;
     private NativeShellThemeBridge.Target Selected => NativeShellThemeBridge.Targets[_target.SelectedIndex];
 
@@ -38,7 +39,7 @@ internal sealed class NativeShellThemeForm : Form
         _target.Items.AddRange(NativeShellThemeBridge.Targets.Select(x => (object)x.Label).ToArray());
         panel.Controls.Add(_target); panel.Controls.Add(_theme); panel.Controls.Add(_inspect);panel.Controls.Add(_providerStatus);
         var buttons = new FlowLayoutPanel { AutoSize = true, Width = 460, WrapContents = true };
-        buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore);buttons.Controls.Add(_review);buttons.Controls.Add(_options); panel.Controls.Add(buttons);
+        buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore);buttons.Controls.Add(_review);buttons.Controls.Add(_options);buttons.Controls.Add(_typed); panel.Controls.Add(buttons);
         panel.Controls.Add(_status);
         _target.SelectedIndexChanged += async (_, _) =>
         {
@@ -55,6 +56,7 @@ internal sealed class NativeShellThemeForm : Form
         _inspect.Click+=async (_,_)=>await Inspect();
         _review.Click+=async (_,_)=>await ReviewSettings();
         _options.Click+=async (_,_)=>await ReviewChoices();
+        _typed.Click+=(_,_)=>{using var f=new WindhawkReviewedSettingsForm(Selected.Id);f.ShowDialog(this);_observed=null;UpdateAdmission();};
         Shown+=async (_,_)=>await Inspect();
         FormClosing += (_, e) => { if (!_target.Enabled && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
         _read.Click += async (_, _) => await Run(() => NativeShellThemeBridge.ReadTheme(Selected.Id));
@@ -87,6 +89,7 @@ internal sealed class NativeShellThemeForm : Form
     {
         _inspect.Enabled=_target.Enabled=_theme.Enabled=!_working;
         _read.Enabled=_review.Enabled=_options.Enabled=!_working&&_provider?.CanRead==true;
+        _typed.Enabled=!_working&&_provider?.CanRead==true&&NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==Selected.Id);
         _apply.Enabled=_restore.Enabled=!_working&&_provider?.CanWrite==true&&_observed!=null;
     }
 

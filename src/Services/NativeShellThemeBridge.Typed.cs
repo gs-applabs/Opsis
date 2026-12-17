@@ -1,0 +1,119 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace MotionDesk.Services;
+
+public static partial class NativeShellThemeBridge
+{
+    internal sealed record ReviewedSetting(string Id,string Key,string Label,string Kind,string[] Choices,int Min=0,int Max=0);
+    // Reviewed scalar subset of the upstream mod setting annotations. These
+    // are intentionally conservative UI bounds, not claimed provider limits.
+    internal static readonly ReviewedSetting[] ReviewedSettings=
+    {
+        new("confirm-closing-multiple-explorer-tabs","tabCountThreshold","Confirm close from N tabs","Integer",Array.Empty<string>(),2,100),
+        new("taskbar-volume-control","scrollArea","Scroll region","Choice",new[]{"taskbar","notification_area","taskbarWithoutNotificationArea","none"}),
+        new("taskbar-volume-control","middleClickToMute","Middle click mutes volume","Boolean",new[]{"true","false"}),
+        new("taskbar-volume-control","ctrlScrollVolumeChange","Require Ctrl for volume scrolling","Boolean",new[]{"true","false"}),
+        new("taskbar-volume-control","noAutomaticMuteToggle","Keep mute state","Boolean",new[]{"true","false"}),
+        new("taskbar-volume-control","volumeChangeStep","Volume step (even percent)","Integer",Array.Empty<string>(),2,20)
+    };
+    private static string TypedBackupFile=>Path.Combine(AppPaths.AppDataFolder,"native-shell-typed-backups.json");
+    private static string BackupKey(ReviewedSetting spec)=>spec.Id+"/"+spec.Key;
+    private static ReviewedSetting RequireSpec(string id,string key)=>ReviewedSettings.SingleOrDefault(x=>x.Id==id&&x.Key==key)
+        ??throw new ArgumentOutOfRangeException(nameof(key));
+    private static string TypedScalar(ReviewedSetting spec,JsonElement value)
+    {
+        if(spec.Kind=="Integer"&&value.ValueKind==JsonValueKind.Number&&value.TryGetInt32(out int n))
+            return n.ToString(CultureInfo.InvariantCulture);
+        if(spec.Kind=="Boolean"&&value.ValueKind is JsonValueKind.True or JsonValueKind.False)return value.GetBoolean()?"true":"false";
+        if(spec.Kind=="Choice"&&value.ValueKind==JsonValueKind.String&&SafeStoredTheme(value.GetString()))return value.GetString()!;
+        throw new InvalidDataException("Installed setting type differs from reviewed schema.");
+    }
+    private static bool ValidTypedValue(ReviewedSetting spec,string value,bool restoring)
+    {
+        if(!SafeStoredTheme(value))return false;
+        if(spec.Kind=="Integer")
+            return int.TryParse(value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out int n)&&
+                value==n.ToString(CultureInfo.InvariantCulture)&&(restoring||n>=spec.Min&&n<=spec.Max&&
+                (spec.Key!="volumeChangeStep"||n%2==0));
+        if(spec.Kind=="Boolean")return value is "true" or "false";
+        return spec.Kind=="Choice"&&(restoring||spec.Choices.Contains(value,StringComparer.Ordinal));
+    }
+    private static JsonElement ReadTypedData(JsonDocument doc,string id)
+    {
+        var root=doc.RootElement;PluginCapabilityManifest.RequireUniqueFields(root);
+        if(root.GetProperty("schemaVersion").GetInt32()!=1||!root.GetProperty("success").GetBoolean())
+            throw new InvalidDataException("Unsupported typed setting response.");
+        var data=root.GetProperty("data");PluginCapabilityManifest.RequireUniqueFields(data);
+        if(data.GetProperty("id").GetString()!=id)throw new InvalidDataException("Unexpected mod identity.");
+        return data;
+    }
+    private static async Task<string> ReadTypedCore(ReviewedSetting spec)
+    {
+        using var doc=JsonDocument.Parse(await Run(spec.Id,reviewedKey:spec.Key));
+        var data=ReadTypedData(doc,spec.Id);
+        if(data.GetProperty("key").GetString()!=spec.Key)throw new InvalidDataException("Unexpected setting key.");
+        return TypedScalar(spec,data.GetProperty("value"));
+    }
+    private static Dictionary<string,string> ReadTypedBackups()
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(TypedBackupFile);
+        if(!File.Exists(TypedBackupFile))return new();
+        using var input=new FileStream(TypedBackupFile,FileMode.Open,FileAccess.Read,FileShare.Read);
+        if(input.Length is <=0 or >8192)throw new InvalidDataException("Invalid typed backup size.");
+        using var doc=JsonDocument.Parse(input);PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        var map=doc.RootElement.Deserialize<Dictionary<string,string>>()??throw new InvalidDataException("Invalid typed backup.");
+        foreach(var p in map)
+        {
+            var spec=ReviewedSettings.SingleOrDefault(s=>BackupKey(s)==p.Key);
+            if(spec==null||!ValidTypedValue(spec,p.Value,true))throw new InvalidDataException("Invalid typed backup entry.");
+        }
+        return map;
+    }
+    internal static async Task<(string Current,string? Original)> ReadReviewedSetting(string id,string key)
+    {
+        var spec=RequireSpec(id,key);
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
+        try
+        {
+            var current=await ReadTypedCore(spec);ReadTypedBackups().TryGetValue(BackupKey(spec),out var original);
+            return(current,original);
+        }
+        finally{Gate.Release();}
+    }
+    internal static async Task<string> WriteReviewedSetting(string id,string key,string expected,string? requested,bool restore)
+    {
+        var spec=RequireSpec(id,key);
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
+        try
+        {
+            await EnsureWritable(id);
+            var current=await ReadTypedCore(spec);RequireObservedTheme(expected,current);
+            var backup=ReadTypedBackups();string backupKey=BackupKey(spec);
+            if(restore)
+            {
+                if(!backup.TryGetValue(backupKey,out requested))throw new InvalidOperationException("No original setting backup.");
+            }
+            if(requested==null||!ValidTypedValue(spec,requested,restore))throw new ArgumentException("Value outside reviewed setting bounds.");
+            if(current==requested)return current;
+            if(!backup.ContainsKey(backupKey))
+            {
+                backup.Add(backupKey,current);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(TypedBackupFile+".bak");
+                AtomicFile.WriteAllText(TypedBackupFile,JsonSerializer.Serialize(backup));
+                if(!ReadTypedBackups().TryGetValue(backupKey,out var saved)||saved!=current)throw new IOException("Backup readback failed.");
+            }
+            await EnsureWritable(id);RequireObservedTheme(current,await ReadTypedCore(spec));
+            string receipt=await Run(id,requested,reviewedKey:key);
+            var actual=await ReadTypedCore(spec);
+            using var doc=JsonDocument.Parse(receipt);var data=ReadTypedData(doc,id);var changes=data.GetProperty("changes");
+            if(changes.ValueKind!=JsonValueKind.Array||changes.GetArrayLength()!=1)throw new InvalidDataException("Unexpected write receipt.");
+            var change=changes[0];PluginCapabilityManifest.RequireUniqueFields(change);
+            if(change.GetProperty("key").GetString()!=key||TypedScalar(spec,change.GetProperty("previousValue"))!=current||
+                TypedScalar(spec,change.GetProperty("value"))!=requested||actual!=requested)
+                throw new IOException("Setting readback or receipt differs. Re-read before any further changes.");
+            return actual;
+        }
+        finally{Gate.Release();}
+    }
+}
