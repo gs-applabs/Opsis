@@ -213,9 +213,10 @@ public static class NativeShellThemeBridge
             throw new InvalidOperationException("Windhawk executable signer mismatch; use its own interface.");
     }
 
-    private static async Task<string> Run(string id, string? theme = null)
+    private enum QueryKind { Selected, All, Defaults }
+    private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected)
     {
-        if (!KnownId(id) || (theme != null && !SafeStoredTheme(theme))) throw new ArgumentException("Invalid theme request.");
+        if (!KnownId(id) || (theme != null && (!SafeStoredTheme(theme)||query!=QueryKind.Selected))) throw new ArgumentException("Invalid theme request.");
         if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
             throw new InvalidOperationException("External provider is unavailable in this session.");
         if(!await Task.Run(()=>OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id)))
@@ -235,10 +236,13 @@ public static class NativeShellThemeBridge
         }
         var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(cli)! };
-        foreach (var token in new[] { "--json", "--quiet", "mod", "settings", theme == null ? "get" : "set", id })
+        string command=theme!=null?"set":query==QueryKind.Defaults?"defaults":"get";
+        foreach (var token in new[] { "--json", "--quiet", "mod", "settings", command, id })
             info.ArgumentList.Add(token);
-        var key = KeyFor(id);
-        info.ArgumentList.Add(theme == null ? key : key + "=" + theme);
+        if(query==QueryKind.Selected)
+        {
+            var key=KeyFor(id);info.ArgumentList.Add(theme==null?key:key+"="+theme);
+        }
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Windhawk CLI could not start.");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
@@ -259,6 +263,61 @@ public static class NativeShellThemeBridge
                 throw new TimeoutException("Windhawk CLI timed out. Re-read the actual theme before retrying.");
             throw;
         }
+    }
+
+    internal sealed record SettingScalar(string Kind,string Display,string Raw);
+    internal sealed record SettingReview(string Key,string Type,string Current,string Default,bool Differs,bool Editable);
+    // CLI get/defaults return flat maps of scalar values. Only the known
+    // target key may be edited by our existing guarded single-setting writer.
+    // Unknown arrays/objects remain display-only and are never interpreted.
+    internal static IReadOnlyDictionary<string,SettingScalar> ParseSettingMap(string json,string id)
+    {
+        if(!KnownId(id)||json.Length>OutputLimit)throw new InvalidDataException("Invalid settings response.");
+        using var doc=JsonDocument.Parse(json,new JsonDocumentOptions{MaxDepth=20});
+        var root=doc.RootElement;PluginCapabilityManifest.RequireUniqueFields(root);
+        if(root.GetProperty("schemaVersion").GetInt32()!=1||!root.GetProperty("success").GetBoolean())
+            throw new InvalidDataException("Unsupported Windhawk settings response.");
+        var data=root.GetProperty("data");PluginCapabilityManifest.RequireUniqueFields(data);
+        if(data.GetProperty("id").GetString()!=id)throw new InvalidDataException("Unexpected mod identity.");
+        var settings=data.GetProperty("settings");PluginCapabilityManifest.RequireUniqueFields(settings);
+        var map=new Dictionary<string,SettingScalar>(StringComparer.Ordinal);
+        foreach(var entry in settings.EnumerateObject())
+        {
+            if(map.Count>=512||entry.Name.Length is <1 or >256||entry.Name.Any(char.IsControl))
+                throw new InvalidDataException("Settings map exceeds reviewed bounds.");
+            var value=entry.Value;
+            string kind=value.ValueKind switch
+            {
+                JsonValueKind.String=>"Text",JsonValueKind.True or JsonValueKind.False=>"Boolean",
+                JsonValueKind.Number when value.TryGetInt64(out _)=>"Integer",
+                JsonValueKind.Null=>"Unset",_=>"Unsupported"
+            };
+            string raw=value.GetRawText();
+            string display=kind=="Text"?value.GetString()??"":kind=="Unsupported"?"[Unsupported value]":raw;
+            display=new string(display.Take(256).Select(c=>char.IsControl(c)?' ':c).ToArray())+(display.Length>256?"…":"");
+            map.Add(entry.Name,new(kind,display,raw));
+        }
+        return map;
+    }
+    internal static async Task<IReadOnlyList<SettingReview>> ReadSettingReview(string id)
+    {
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
+        try
+        {
+            var current=ParseSettingMap(await Run(id,query:QueryKind.All),id);
+            var defaults=ParseSettingMap(await Run(id,query:QueryKind.Defaults),id);
+            // Reject a moving configuration rather than presenting a stale comparison.
+            var again=ParseSettingMap(await Run(id,query:QueryKind.All),id);
+            if(current.Count!=again.Count||current.Any(p=>!again.TryGetValue(p.Key,out var value)||value.Raw!=p.Value.Raw))
+                throw new IOException("Windhawk settings changed during inspection; refresh.");
+            return current.Keys.Concat(defaults.Keys).Distinct(StringComparer.Ordinal).OrderBy(k=>k,StringComparer.Ordinal)
+                .Select(k=>{
+                    current.TryGetValue(k,out var a);defaults.TryGetValue(k,out var b);
+                    return new SettingReview(k,a?.Kind??b?.Kind??"Unset",a?.Display??"[Unset]",b?.Display??"[Unset]",
+                        a?.Raw!=b?.Raw,k==KeyFor(id)&&a!=null&&a.Kind!="Unsupported");
+                }).ToArray();
+        }
+        finally{Gate.Release();}
     }
 
     private static async Task<string> ReadThemeCore(string id) => ParseTheme(await Run(id), id);

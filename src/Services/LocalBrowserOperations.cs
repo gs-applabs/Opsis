@@ -86,20 +86,19 @@ internal static class LocalBrowserOperations
             return;
         }
         if(folder)throw new NotSupportedException("Recursive folder copies use Windows Explorer.");
-        // Stage a single copy, flush, and publish without overwrite. Cleanup
+        // Stage a native single-file copy and publish without overwrite. Cleanup
         // only the staging file created by this invocation.
         string temp=Child(destination,".opsis-copy-"+Guid.NewGuid().ToString("N")+".tmp");
         bool created=false;
         try
         {
-            using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
-            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-            {
-                created=true;var buffer=new byte[128*1024];int n;
-                while((n=input.Read(buffer,0,buffer.Length))>0){token.ThrowIfCancellationRequested();output.Write(buffer,0,n);}
-                output.Flush(true);
-                if(output.Length!=bytes)throw new IOException("Source length changed.");
-            }
+            // Let Windows copy the file, including supported file metadata and
+            // alternate streams. Do not silently downgrade to a byte-only copy.
+            LocalFolder(destination);RequireMissing(temp);
+            token.ThrowIfCancellationRequested();Source(parent,source,false,bytes,modified);
+            File.Copy(source,temp,false);created=true;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(temp);
+            if(new FileInfo(temp).Length!=bytes)throw new IOException("Source length changed.");
             token.ThrowIfCancellationRequested();Source(parent,source,false,bytes,modified);LocalFolder(destination);
             RequireMissing(target);File.Move(temp,target,false);created=false;
         }

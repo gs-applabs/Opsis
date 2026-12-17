@@ -19,6 +19,7 @@ internal sealed class NativeShellThemeForm : Form
     private NativeShellThemeBridge.ProviderStatus? _provider;
     private readonly Label _providerStatus=new(){AutoSize=false,Width=480,Height=88};
     private readonly Button _inspect=new(){AutoSize=true,Text="Inspect provider / Έλεγχος παρόχου"};
+    private readonly Button _review=new(){AutoSize=true,Text="Current / default settings · Τρέχουσες / προεπιλεγμένες"};
     private bool _working;
     private NativeShellThemeBridge.Target Selected => NativeShellThemeBridge.Targets[_target.SelectedIndex];
 
@@ -36,12 +37,12 @@ internal sealed class NativeShellThemeForm : Form
         _target.Items.AddRange(NativeShellThemeBridge.Targets.Select(x => (object)x.Label).ToArray());
         panel.Controls.Add(_target); panel.Controls.Add(_theme); panel.Controls.Add(_inspect);panel.Controls.Add(_providerStatus);
         var buttons = new FlowLayoutPanel { AutoSize = true, Width = 460, WrapContents = true };
-        buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore); panel.Controls.Add(buttons);
+        buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore);buttons.Controls.Add(_review); panel.Controls.Add(buttons);
         panel.Controls.Add(_status);
         _target.SelectedIndexChanged += async (_, _) =>
         {
             _observed = null;_provider=null;
-            _read.Enabled=_apply.Enabled = _restore.Enabled = false;
+            _read.Enabled=_review.Enabled=_apply.Enabled = _restore.Enabled = false;
             _providerStatus.Text="Provider status not inspected. Setting key: "+Selected.Key;
             _theme.Items.Clear();
             foreach (var item in Selected.Themes) _theme.Items.Add(item == "" ? "(None)" : item);
@@ -51,6 +52,7 @@ internal sealed class NativeShellThemeForm : Form
         };
         _target.SelectedIndex = 0;
         _inspect.Click+=async (_,_)=>await Inspect();
+        _review.Click+=async (_,_)=>await ReviewSettings();
         Shown+=async (_,_)=>await Inspect();
         FormClosing += (_, e) => { if (!_target.Enabled && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
         _read.Click += async (_, _) => await Run(() => NativeShellThemeBridge.ReadTheme(Selected.Id));
@@ -75,14 +77,14 @@ internal sealed class NativeShellThemeForm : Form
         if (NativeShellThemeBridge.FindCli() == null)
         {
             _status.Text = "Compatible installed CLI not detected. Native style adapter is unavailable.";
-            _read.Enabled = _apply.Enabled = _restore.Enabled = false;
+            _read.Enabled = _review.Enabled = _apply.Enabled = _restore.Enabled = false;
         }
     }
 
     private void UpdateAdmission()
     {
         _inspect.Enabled=_target.Enabled=_theme.Enabled=!_working;
-        _read.Enabled=!_working&&_provider?.CanRead==true;
+        _read.Enabled=_review.Enabled=!_working&&_provider?.CanRead==true;
         _apply.Enabled=_restore.Enabled=!_working&&_provider?.CanWrite==true&&_observed!=null;
     }
 
@@ -100,6 +102,34 @@ internal sealed class NativeShellThemeForm : Form
             _providerStatus.Text="Windhawk "+result.Version+" · "+result.TargetState+"\nSetting: "+Selected.Key+"\n"+result.Detail;
         }
         catch(Exception ex){if(!IsDisposed)_providerStatus.Text=ex.Message;}
+        finally{_working=false;if(!IsDisposed)UpdateAdmission();}
+    }
+
+    private async Task ReviewSettings()
+    {
+        if(_working||IsDisposed||_provider?.CanRead!=true)return;
+        _working=true;UpdateAdmission();
+        string id=Selected.Id;
+        try
+        {
+            var entries=await NativeShellThemeBridge.ReadSettingReview(id);
+            if(IsDisposed)return;
+            using var dialog=new Form{Text="Windhawk — settings review / Έλεγχος ρυθμίσεων",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(850,460),MinimumSize=new Size(550,300),Font=UiTheme.FontBody};
+            var grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
+                AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect};
+            foreach(var column in new[]{"Key","Type","Current","Default","State"})grid.Columns.Add(column,column);
+            foreach(var value in entries)
+            {
+                int row=grid.Rows.Add(value.Key,value.Type,value.Current,value.Default,
+                    (value.Differs?"Changed":"Default")+(value.Editable?" · Reviewed key":" · Read only"));
+                if(value.Differs&&!SystemInformation.HighContrast)grid.Rows[row].DefaultCellStyle.Font=dialog.Font;
+            }
+            var info=new Label{Dock=DockStyle.Top,Height=48,Text="Read-only comparison. Only the reviewed key can be changed through the existing guarded editor. Other settings, dynamic options and dependencies stay in Windhawk."};
+            var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
+            dialog.Controls.Add(grid);dialog.Controls.Add(info);dialog.Controls.Add(close);dialog.AcceptButton=close;
+            dialog.ShowDialog(this);
+        }
+        catch(Exception ex){if(!IsDisposed)_status.Text=ex.Message;}
         finally{_working=false;if(!IsDisposed)UpdateAdmission();}
     }
 
