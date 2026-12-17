@@ -35,12 +35,30 @@ internal sealed class ShellPickerForm : Form
         choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34)); choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));
         choices.Controls.Add(list,0,0); choices.Controls.Add(picture,1,0);
         var apply=new Button { AutoSize=true, Text="Apply shell / Εφαρμογή Shell", Enabled=false };
+        var dependencies=new Button {AutoSize=true,Text="Review dependencies / Έλεγχος εξαρτήσεων"};
+        dependencies.Click+=(_,_)=>{
+            if(list.SelectedItem is not string name)return;
+            try
+            {
+                var entries=ShellPicker.InspectDependencies(name);
+                using var dialog=new Form{Text="Shell dependencies / Εξαρτήσεις",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,450),Font=UiTheme.FontBody};
+                var grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,
+                    AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+                grid.Columns.Add("Surface","Surface");grid.Columns.Add("State","State");grid.Columns.Add("Advice","Required action");
+                grid.Columns[2].FillWeight=230;
+                foreach(var entry in entries)grid.Rows.Add(entry.Surface,entry.State,entry.Advice);
+                var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
+                dialog.Controls.Add(grid);dialog.Controls.Add(close);dialog.AcceptButton=close;
+                dialog.ShowDialog(this);
+            }
+            catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}
+        };
         var cancel=new Button { AutoSize=true, Text="Cancel / Άκυρο", DialogResult=DialogResult.Cancel };
         var actions=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
-        actions.Controls.Add(apply); actions.Controls.Add(cancel);
+        actions.Controls.Add(apply);actions.Controls.Add(dependencies); actions.Controls.Add(cancel);
         void Describe()
         {
-            apply.Enabled=list.SelectedItem is string;
+            apply.Enabled=dependencies.Enabled=list.SelectedItem is string;
             picture.Selection=list.SelectedItem as string;
             preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
                 name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep native settings. / Επιστροφή στην εγγενή γραμμή Windows." :

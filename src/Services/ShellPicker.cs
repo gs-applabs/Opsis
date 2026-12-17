@@ -60,6 +60,36 @@ internal static class ShellPicker
         }
         return "Custom / Προσαρμοσμένο";
     }
+    internal sealed record DependencyReview(string Surface,string State,string Advice,bool Blocking);
+    internal static IReadOnlyList<DependencyReview> InspectDependencies(string name)
+    {
+        if(!Names.Contains(name,StringComparer.Ordinal))throw new ArgumentOutOfRangeException(nameof(name));
+        var result=new List<DependencyReview>();
+        void Add(string surface,bool blocked,string advice)=>result.Add(new(surface,blocked?"Blocked":"Ready",advice,blocked));
+        bool native=name==Names[0];
+        Add("Session",Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating,
+            "An isolated or closing session cannot change the shell.");
+        if(native)
+        {
+            result.Add(new("Native Windows","Explicit handoff","Stop the companion taskbar; saved native and EPIFANEIA preferences are retained.",false));
+            return result;
+        }
+        Add("Windows update / recovery",!WindowsUpdateGuard.CanStartNativeMutation()||!ShellAuthorityManager.JournalAllowsOverlay(),
+            "Resolve pending compatibility review or the shell recovery journal.");
+        Add("Companion service",!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar),
+            "Check session permissions and safe mode.");
+        Add("Native taskbar style",ShellEngine.TaskbarConfigured,"Turn off the native taskbar appearance owner in its own controls.");
+        Add("Native taskbar gestures",TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose,"Disable the conflicting native mouse gestures.");
+        Add("Native Start styling",ShellStartEngine.StartConfigured,"Return the native Start styling controls to Windows.");
+        Add("Classic Start hook",StartStudioPreferences.Read().MenuStyle!="Off","Turn off the separate native Start hook.");
+        var external=OpsisModCompatibility.Scan().Where(OpsisModCompatibility.BlocksTaskbarOverlay).ToArray();
+        Add("External providers",external.Length>0,external.Length==0?"No blocking entry found in current inventory.":
+            string.Join("; ",external.Select(x=>x.Product+" — "+x.Advice).Take(12)));
+        result.Add(new("Start / Taskbar / Explorer / Windows","Coordinated","Saved visual settings are applied as one Recovery Hub batch; current open following Explorer windows refresh.",false));
+        result.Add(new(WindowsAeroEffects.Brand,"Independent","Its explicit Aero, desktop button and thumbnail overrides are preserved.",false));
+        return result;
+    }
+
     internal static void Apply(string name)
     {
         if (System.Threading.Interlocked.CompareExchange(ref _applying,1,0)!=0)
@@ -84,6 +114,8 @@ internal static class ShellPicker
             return;
         }
         var recipe=For(name);
+        var blockers=InspectDependencies(name).Where(x=>x.Blocking).ToArray();
+        if(blockers.Length>0)throw new InvalidOperationException(string.Join(Environment.NewLine,blockers.Select(x=>x.Surface+": "+x.Advice)));
         RequireCompanionAdmission();
         var expected=OpsisRecoveryHub.CaptureShellVisualFiles();
         OpsisTaskbarDesigner.InvalidateVisualCaches();

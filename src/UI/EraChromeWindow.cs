@@ -36,6 +36,8 @@ public class EraChromeWindow : Form
         _followsSavedChrome = true;
         SetEraChrome(SavedChromeStyle());
     }
+    // Derived windows may have companion visual content beyond the caption.
+    protected virtual void OnSavedShellVisualsChanged(string era) { }
     internal static void RefreshSavedChrome()
     {
         string era = SavedChromeStyle();
@@ -43,6 +45,7 @@ public class EraChromeWindow : Form
         foreach (var window in Application.OpenForms.OfType<EraChromeWindow>().ToArray())
             if (!window.IsDisposed)
             {
+                window.OnSavedShellVisualsChanged(era);
                 if (window._followsSavedChrome) window.SetEraChrome(era);
                 else if (window.ChromeInstalled) { window.ApplyMaterial(); window.InvalidateCaption(); }
             }

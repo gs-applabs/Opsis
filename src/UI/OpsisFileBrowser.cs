@@ -86,9 +86,12 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _copyItem=Command("Copy file to… / Αντιγραφή αρχείου…","documents",()=>TransferSelected(false));
         _moveItem=Command("Move to… / Μετακίνηση…","folder-open",()=>TransferSelected(true));
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
+        _profile.Items.Add("Follow");
         _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
-        _profile.SelectedItem = _era;
-        _profile.SelectedIndexChanged += (_,_) => { if (_profile.SelectedItem is string style) { _era = style; ApplyAppearance(); } };
+        _profile.SelectedItem="Follow";
+        _profile.SelectedIndexChanged+=(_,_)=>{
+            if(_profile.SelectedItem is string style){_era=style=="Follow"?SavedChromeStyle():style;ApplyAppearance();}
+        };
         _view.Items.AddRange(new object[] {"Details","List","Icons"});
         _view.SelectedIndex = 0;
         _view.SelectedIndexChanged += (_,_) => _list.View = _view.SelectedIndex switch {1 => View.List, 2 => View.LargeIcon, _ => View.Details};
@@ -161,7 +164,17 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         if (ExplorerSessionStore.IsLocalFolderSyntax(path)) _places.Items.Add(new Place(title,path));
     }
-    private string ArtEra => _era is "Opsis" or "11" ? "10" : _era;
+    private string ArtEra => _era=="Opsis"?"11":_era;
+    protected override void OnSavedShellVisualsChanged(string era)
+    {
+        if(_profile.SelectedItem as string!="Follow"||_era==era)return;
+        _era=era;ApplyAppearance();
+    }
+    protected override void OnSystemColorsChanged(EventArgs e)
+    {
+        base.OnSystemColorsChanged(e);
+        if(_profile!=null&&_artButtons!=null&&!IsDisposed&&!Disposing&&IsHandleCreated)ApplyAppearance();
+    }
     private void ApplyAppearance()
     {
         bool high = SystemInformation.HighContrast;
