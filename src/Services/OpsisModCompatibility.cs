@@ -132,7 +132,7 @@ public static class OpsisModCompatibility
             {
                 bool configured = g.Any(m => m.Disabled == false);
                 var known = WindhawkAreas.TryGetValue(g.Key, out var area);
-                return new Finding("Windhawk: " + g.Key, configured && ExclusiveTaskbarMods.Contains(g.Key) ? "Hold" : "Review", area ?? "Unknown mod",
+                return new Finding("Windhawk: " + g.Key, ExclusiveTaskbarMods.Contains(g.Key) ? "Hold" : "Review", area ?? "Unknown mod",
                     (configured ? "Configured enabled; runtime injection not verified. " : "Enabled state unknown. ") +
                     (known ? "Check overlap with Opsis before changing this shell area."
                            : "Review this mod manually; no automatic compatibility assumption."));
@@ -289,14 +289,25 @@ public static class OpsisModCompatibility
                 if (root == null) continue;
                 foreach (var id in root.GetSubKeyNames().Take(1000))
                 {
-                    using var mod = root.OpenSubKey(id, false);
-                    if (mod == null || !HasWindhawkLibrary(mod.GetValue("LibraryFileName"))) continue;
-                    int? global = mod.GetValue("Disabled") is int flag ? flag : null;
-                    bool nuked = mod.GetValue("Nuked") is string reason && !string.IsNullOrWhiteSpace(reason);
-                    using var user = sid == null ? null : mod.OpenSubKey(@"Users\" + sid, false);
-                    int? scoped = user?.GetValue("UserScoped") is int scope ? scope : null;
-                    int? userDisabled = user?.GetValue("Disabled") is int disabled ? disabled : null;
-                    candidates.Add((id, ResolveWindhawkDisabled(global, scoped, userDisabled, nuked)));
+                    try
+                    {
+                        using var mod = root.OpenSubKey(id, false);
+                        if (mod == null) { candidates.Add((id, null)); continue; }
+                        if (!HasWindhawkLibrary(mod.GetValue("LibraryFileName"))) continue;
+                        int? global = mod.GetValue("Disabled") is int flag ? flag : null;
+                        bool nuked = mod.GetValue("Nuked") is string reason && !string.IsNullOrWhiteSpace(reason);
+                        using var user = sid == null ? null : mod.OpenSubKey(@"Users\" + sid, false);
+                        int? scoped = user?.GetValue("UserScoped") is int scope ? scope : null;
+                        int? userDisabled = user?.GetValue("Disabled") is int disabled ? disabled : null;
+                        candidates.Add((id, ResolveWindhawkDisabled(global, scoped, userDisabled, nuked)));
+                    }
+                    catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+                    {
+                        // One unreadable mod must not suppress all subsequent mods
+                        // in this registry view or appear to be disabled.
+                        candidates.Add((id, null));
+                        RotatingLogger.Write("Optional Windhawk registry mod unreadable: " + ex.GetType().Name);
+                    }
                 }
             }
             catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or PlatformNotSupportedException)

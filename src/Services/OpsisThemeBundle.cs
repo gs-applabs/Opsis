@@ -195,12 +195,21 @@ public static class OpsisThemeBundle
         return list;
     }
 
+    private static string SerializeManaged(System.Collections.Generic.List<ManagedVersion> list)
+    {
+        var json = JsonSerializer.Serialize(list, Json);
+        if (System.Text.Encoding.UTF8.GetByteCount(json) > 128 * 1024)
+            throw new InvalidDataException("Theme receipts exceed quota.");
+        return json;
+    }
+
     private static void SaveManaged(System.Collections.Generic.List<ManagedVersion> list)
     {
+        var json = SerializeManaged(list);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(ManagedPath);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(ManagedPath + ".bak");
         Directory.CreateDirectory(Path.GetDirectoryName(ManagedPath)!);
-        AtomicFile.WriteAllText(ManagedPath, JsonSerializer.Serialize(list, Json));
+        AtomicFile.WriteAllText(ManagedPath, json);
     }
 
     public static ManagedVersion[] ListManaged()
@@ -238,13 +247,16 @@ public static class OpsisThemeBundle
             if (AppearancePresets.List().Contains(name, StringComparer.OrdinalIgnoreCase) ||
                 WeatherSceneComposer.List().Contains(name, StringComparer.OrdinalIgnoreCase))
                 throw new IOException("A local preset or scene already owns the version name.");
+            // Admit the complete next receipt before writing either preset.
+            // A successful installation must remain readable by ReadManaged.
+            receipts.Add(new(id, version, name, reviewed.Sha256, Digest(appearance), Digest(scene)));
+            _ = SerializeManaged(receipts);
             OpsisRecoveryHub.Snapshot("Before installing managed theme");
             AppearancePresets.SavePortable(appearance);
             bool sceneSaved = false;
             try
             {
                 WeatherSceneComposer.Save(scene); sceneSaved = true;
-                receipts.Add(new(id, version, name, reviewed.Sha256, Digest(appearance), Digest(scene)));
                 SaveManaged(receipts);
             }
             catch (Exception failure)

@@ -413,6 +413,25 @@ public static class OpsisRainmeterSkinImporter
     // Mixed compositions use the native stacked row renderer, not Rainmeter's
     // arbitrary positioning. Explicit review is required; external resources
     // and unsupported active sections remain fail-closed.
+    // Rainmeter r/R coordinates reference the previous meter's origin/end on
+    // the same axis. Evaluate only bounded signed literal offsets; no runtime
+    // expressions or references are introduced.
+    private static int PositionedCoordinate(string raw, int? previousOrigin, int? previousExtent, int maximum)
+    {
+        if (raw.EndsWith("r", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!previousOrigin.HasValue || !previousExtent.HasValue ||
+                !Regex.IsMatch(raw, @"\A[+-]?[0-9]{1,4}[rR]\z", RegexOptions.CultureInvariant) ||
+                !int.TryParse(raw[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int offset))
+                throw new InvalidDataException("Relative meter position requires a previous meter and a literal offset.");
+            long position = (long)previousOrigin.Value + (raw[^1] == 'R' ? previousExtent.Value : 0) + offset;
+            if (position < 0 || position > maximum)
+                throw new InvalidDataException("Relative meter position exceeds native canvas.");
+            return (int)position;
+        }
+        return VisualNumber(raw, 0, 0, maximum);
+    }
+
     private static Preview PreviewMixed(Dictionary<string, Dictionary<string, string>> sections,
         KeyValuePair<string, Dictionary<string, string>>[] meters, string name, string? directory, bool positioned=false)
     {
@@ -431,8 +450,9 @@ public static class OpsisRainmeterSkinImporter
             int x=0,y=cursorY;
             if(positioned)
             {
-                x=options.Remove("X",out var rawX)?VisualNumber(rawX,0,0,1200):0;
-                y=options.Remove("Y",out var rawY)?VisualNumber(rawY,0,0,700):cursorY;
+                var previous = boxes.Count == 0 ? null : boxes[^1];
+                x=options.Remove("X",out var rawX)?PositionedCoordinate(rawX,previous?.X,previous?.Width,1200):0;
+                y=options.Remove("Y",out var rawY)?PositionedCoordinate(rawY,previous?.Y,previous?.Height,700):cursorY;
             }
             if (kind.Equals("Shape", StringComparison.OrdinalIgnoreCase) || kind.Equals("Image", StringComparison.OrdinalIgnoreCase))
             {
