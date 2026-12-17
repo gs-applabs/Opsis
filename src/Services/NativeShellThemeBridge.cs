@@ -213,7 +213,7 @@ public static class NativeShellThemeBridge
             throw new InvalidOperationException("Windhawk executable signer mismatch; use its own interface.");
     }
 
-    private enum QueryKind { Selected, All, Defaults }
+    private enum QueryKind { Selected, All, Defaults, Options }
     private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected)
     {
         if (!KnownId(id) || (theme != null && (!SafeStoredTheme(theme)||query!=QueryKind.Selected))) throw new ArgumentException("Invalid theme request.");
@@ -236,7 +236,7 @@ public static class NativeShellThemeBridge
         }
         var info = new ProcessStartInfo(cli) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(cli)! };
-        string command=theme!=null?"set":query==QueryKind.Defaults?"defaults":"get";
+        string command=theme!=null?"set":query==QueryKind.Defaults?"defaults":query==QueryKind.Options?"options":"get";
         foreach (var token in new[] { "--json", "--quiet", "mod", "settings", command, id })
             info.ArgumentList.Add(token);
         if(query==QueryKind.Selected)
@@ -263,6 +263,42 @@ public static class NativeShellThemeBridge
                 throw new TimeoutException("Windhawk CLI timed out. Re-read the actual theme before retrying.");
             throw;
         }
+    }
+
+    internal sealed record DynamicChoice(string Key,string Value,string Label);
+    internal static IReadOnlyList<DynamicChoice> ParseDynamicChoices(string json,string id)
+    {
+        if(!KnownId(id)||json.Length>OutputLimit)throw new InvalidDataException("Invalid options response.");
+        using var doc=JsonDocument.Parse(json,new JsonDocumentOptions{MaxDepth=20});
+        var root=doc.RootElement;PluginCapabilityManifest.RequireUniqueFields(root);
+        if(root.GetProperty("schemaVersion").GetInt32()!=1||!root.GetProperty("success").GetBoolean())
+            throw new InvalidDataException("Unsupported options response.");
+        var data=root.GetProperty("data");PluginCapabilityManifest.RequireUniqueFields(data);
+        if(data.GetProperty("id").GetString()!=id)throw new InvalidDataException("Unexpected mod identity.");
+        var options=data.GetProperty("options");PluginCapabilityManifest.RequireUniqueFields(options);
+        var list=new List<DynamicChoice>();
+        foreach(var property in options.EnumerateObject())
+        {
+            if(property.Name.Length is <1 or >256||property.Name.Any(char.IsControl)||property.Value.ValueKind!=JsonValueKind.Array)
+                throw new InvalidDataException("Invalid dynamic setting path.");
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var entry in property.Value.EnumerateArray())
+            {
+                PluginCapabilityManifest.RequireUniqueFields(entry);
+                var value=entry.GetProperty("value").GetString();var label=entry.GetProperty("label").GetString();
+                if(list.Count>=1024||value==null||label==null||value.Length>512||label.Length>512||
+                    value.Any(char.IsControl)||label.Any(char.IsControl)||!seen.Add(value))
+                    throw new InvalidDataException("Invalid or ambiguous dynamic choice.");
+                list.Add(new(property.Name,value,label));
+            }
+        }
+        return list;
+    }
+    internal static async Task<IReadOnlyList<DynamicChoice>> ReadDynamicChoices(string id)
+    {
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
+        try{return ParseDynamicChoices(await Run(id,query:QueryKind.Options),id);}
+        finally{Gate.Release();}
     }
 
     internal sealed record SettingScalar(string Kind,string Display,string Raw);
