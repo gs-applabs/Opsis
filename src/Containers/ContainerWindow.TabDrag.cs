@@ -47,8 +47,10 @@ internal sealed partial class ContainerWindow
         Rectangle bar;
         if (window.IsCollapsed || tabs.Count == 0 || local.Y < window.Metrics.TitleBarHeight)
         {
-            _tabSlot = tabs.Count;
-            bar = new Rectangle(6, Math.Max(1, window.Metrics.TitleBarHeight - 5), Math.Max(1, window.Width - 12), 3);
+            _tabSlot = window.IsCollapsed && window.Model.TabsEnabled ? window.Model.Tabs.Count : tabs.Count;
+            if (window.IsCollapsed && ContainerEdgeGeometry.IsSide(window._displayRevealEdge))
+                bar = new Rectangle(window._displayRevealEdge == ContainerRevealEdge.Left ? Math.Max(0, window.Width - 4) : 1, 6, Math.Min(3, window.Width), Math.Max(1, window.Height - 12));
+            else bar = new Rectangle(6, Math.Max(1, window.Metrics.TitleBarHeight - 5), Math.Max(1, window.Width - 12), 3);
         }
         else
         {
@@ -65,7 +67,7 @@ internal sealed partial class ContainerWindow
     }
 
     internal bool TitleStripContains(Point screenPoint) => Visible && !IsDisposed && ContainerHost.SupportsTabs(Model) &&
-        new Rectangle(Left, Top, Width, Math.Min(Height, Metrics.TitleBarHeight + Metrics.TopInset)).Contains(screenPoint);
+        (IsCollapsed ? Bounds : new Rectangle(Left, Top, Width, Math.Min(Height, Metrics.TitleBarHeight + Metrics.TopInset))).Contains(screenPoint);
 
     private void SetTabMarker(Rectangle marker)
     {

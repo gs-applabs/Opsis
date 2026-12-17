@@ -730,12 +730,13 @@ namespace MotionDesk.Containers
                     ContainerRenderer.Paint(g, new Size(size.Height,size.Width), Model, Items, Metrics, _scroll, -1, -1, _icons, GlassOn, DpiScale, highContrast, titleOnly:true, rowsOverride:UsesRows);
                 }
                 finally { g.Restore(state); }
+                PaintTabIndicator(g);
                 return;
             }
             ContainerRenderer.Paint(g, size, Model, Items, Metrics, _scroll, _hover, _selected, _icons, GlassOn, DpiScale, highContrast, _pulseIndex, pulse, _selection, titleOnly: IsCollapsed, rowsOverride: UsesRows);
+            PaintTabIndicator(g);
             if (!IsCollapsed)
             {
-                PaintTabIndicator(g);
                 // Per-pixel layered HWNDs ignore zero-alpha pixels. Keep the full resize rim hit-testable even with GPU glass.
                 if (!Model.Locked) {
                     int band = Math.Min(ResizeBand, Math.Max(1, Math.Min(size.Width, size.Height)/2));
@@ -971,6 +972,7 @@ namespace MotionDesk.Containers
             var edge = ContainerEdgeGeometry.ResolveReveal(RevealEdgeOf(Model), expanded, area);
             bool edgeChanged = _displayRevealEdge != edge;
             _displayRevealEdge = edge;
+            if (IsCollapsed) { _scrollGliding = false; _scrollTimer?.Stop(); _scrollTarget = _scroll; }
             var target = IsCollapsed ? ContainerEdgeGeometry.TitleBounds(expanded, Metrics.TitleBarHeight, edge) : expanded;
             SetFrameBounds(target);
             if (edgeChanged) Dirty();
@@ -1136,10 +1138,11 @@ namespace MotionDesk.Containers
             public override string? Name { get => _w.Model.Title + " container"; set { } }
             public override AccessibleRole Role => AccessibleRole.List;
             public override string? Description => $"{_w.Items.Count} items" + (_w.Model.Locked ? ", locked" : "");
-            public override int GetChildCount() => _w.Items.Count;
-            public override AccessibleObject? GetChild(int index) => index >= 0 && index < _w.Items.Count ? new ItemAccessible(this, _w, index) : null;
+            public override int GetChildCount() => _w.IsCollapsed ? 0 : _w.Items.Count;
+            public override AccessibleObject? GetChild(int index) => index >= 0 && index < GetChildCount() ? new ItemAccessible(this, _w, index) : null;
             public override AccessibleObject? HitTest(int x, int y)
             {
+                if (_w.IsCollapsed) return this;
                 var p = _w.PointToClient(new Point(x, y)); var i = _w.ItemLayout.HitTest(p, _w.Items.Count, _w._scroll);
                 return i >= 0 ? GetChild(i) : this;
             }
@@ -1159,11 +1162,11 @@ namespace MotionDesk.Containers
             public override AccessibleObject? Parent => _parent;
             public override AccessibleRole Role => AccessibleRole.ListItem;
             public override string DefaultAction => "Open";
-            public override void DoDefaultAction() => _w.OpenItem(_i);
-            public override AccessibleStates State => AccessibleStates.Selectable | AccessibleStates.Focusable |
+            public override void DoDefaultAction() { if (!_w.IsCollapsed) _w.OpenItem(_i); }
+            public override AccessibleStates State => _w.IsCollapsed ? AccessibleStates.Invisible | AccessibleStates.Offscreen : AccessibleStates.Selectable | AccessibleStates.Focusable |
                 (Item is { } item && _w._selection.Contains(item.Path) ? AccessibleStates.Selected : 0) | (_w._selected == _i ? AccessibleStates.Focused : 0);
-            public override Rectangle Bounds => _w.RectangleToScreen(_w.ItemLayout.CellRect(_i, _w._scroll));
-            public override void Select(AccessibleSelection flags) { if ((flags & AccessibleSelection.TakeSelection) != 0) { _w.UpdateSelection(_i, false, false); _w._scroll = _w.ItemLayout.ScrollIntoView(_i, _w.Items.Count, _w._scroll); _w.Dirty(); } }
+            public override Rectangle Bounds => _w.IsCollapsed ? Rectangle.Empty : _w.RectangleToScreen(_w.ItemLayout.CellRect(_i, _w._scroll));
+            public override void Select(AccessibleSelection flags) { if (!_w.IsCollapsed && (flags & AccessibleSelection.TakeSelection) != 0) { _w.UpdateSelection(_i, false, false); _w._scroll = _w.ItemLayout.ScrollIntoView(_i, _w.Items.Count, _w._scroll); _w.Dirty(); } }
         }
 
         // ---- context menu: the container's OWN small menu (no shell extensions loaded into our process); every action is isolated by try/catch ----
@@ -1413,6 +1416,7 @@ namespace MotionDesk.Containers
         private int _scrollTarget; private bool _scrollGliding; private System.Windows.Forms.Timer? _scrollTimer;
         public void ScrollBy(int pixels)
         {
+            if (IsCollapsed) return;
             if (!MotionDesk.Services.AppSettings.Peek().EnableAnimations) { _scroll = ItemLayout.ClampScroll(_scroll + pixels, Items.Count); _scrollGliding = false; Dirty(); return; }
             _scrollTarget = ItemLayout.ClampScroll((_scrollGliding ? _scrollTarget : _scroll) + pixels, Items.Count);
             _scrollGliding = true;
@@ -1423,6 +1427,7 @@ namespace MotionDesk.Containers
 
         private void GlideTick(object? sender, EventArgs e)
         {
+            if (IsCollapsed) { _scrollGliding = false; _scrollTimer?.Stop(); _scrollTarget = _scroll; return; }
             int diff = _scrollTarget - _scroll;
             if (!_scrollGliding || IsDisposed || Math.Abs(diff) <= 1) { _scroll = ItemLayout.ClampScroll(_scrollTarget, Items.Count); _scrollGliding = false; _scrollTimer?.Stop(); Dirty(); return; }
             int step = (int)Math.Round(diff * 0.26); if (step == 0) step = Math.Sign(diff);
