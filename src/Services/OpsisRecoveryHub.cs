@@ -248,69 +248,114 @@ public static partial class OpsisRecoveryHub
                 // Retain exactly the verified bytes, including any original BOM.
                 validated.Add((bytes, destination, entry.RelativePath));
             }
-            var safety = SnapshotCore("Automatic backup before settings restore", validated.Select(item => item.relative));
-            var safetyEntries = safety.Files.ToDictionary(e => Path.GetFullPath(SourceFor(e.RelativePath)),
-                StringComparer.OrdinalIgnoreCase);
-            var original = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (_, dest, _) in validated)
-            {
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(dest);
-                byte[]? prior = null;
-                if (safetyEntries.TryGetValue(Path.GetFullPath(dest), out var saved))
-                {
-                    string backup = Path.Combine(SnapshotsRoot, safety.Id, "files", saved.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-                    MotionDesk.Containers.NativeMigration.RejectReparsePath(backup);
-                    // Flush the actual safety copy before durable intent can reference it.
-                    using (var durable = new FileStream(backup, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
-                        durable.Flush(flushToDisk: true);
-                    prior = ReadRestoreBytes(backup);
-                    if (!Convert.ToHexString(SHA256.HashData(prior)).Equals(saved.Sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Pre-restore snapshot integrity failed.");
-                }
-                if (!RestoreBytesMatch(dest, prior))
-                    throw new IOException("Restore target changed after snapshot: " + dest);
-                original.Add(dest, prior);
-            }
+            ApplyVerifiedSettingsBatch("Automatic backup before settings restore",validated,null);
+        }
+    }
 
-            // Persist the whole before/after plan before the first live mutation.
-            var intent = new SettingsRestoreJournal(1, Guid.NewGuid().ToString("N"), safety.Id, "Pending",
-                validated.Select(item => new SettingsRestoreEntry(item.relative,
-                    original[item.dest] is byte[] prior ? RestoreDigest(prior) : null,
-                    RestoreDigest(item.bytes))).ToArray());
-            WriteSettingsRestoreJournal(intent);
-            try
+    // ShellPicker uses the same durable journal and recovery path as ordinary
+    // owned-settings restore. Only the three explicitly owned appearance files
+    // are admitted; the companion/native owner still has its own journal.
+    private static readonly string[] ShellVisualPaths={"start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"};
+    internal static Dictionary<string,byte[]?> CaptureShellVisualFiles()
+    {
+        lock(Sync)
+        {
+            if(ReadSettingsRestoreJournal()?.Phase=="Pending")throw new IOException("Settings recovery pending.");
+            var result=new Dictionary<string,byte[]?>(StringComparer.OrdinalIgnoreCase);
+            foreach(string relative in ShellVisualPaths)
             {
-                int replaced = 0;
-                foreach (var (bytes, dest, _) in validated)
+                string path=SourceFor(relative);byte[]? bytes=null;
+                try{bytes=ReadRestoreBytes(path);}catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
+                result.Add(relative,bytes);
+            }
+            return result;
+        }
+    }
+    internal static void ApplyShellVisualFiles(IReadOnlyDictionary<string,byte[]?> expected,IReadOnlyDictionary<string,byte[]> changes)
+    {
+        lock(Sync)
+        {
+            if(ReadSettingsRestoreJournal()?.Phase=="Pending")throw new IOException("Settings recovery pending.");
+            if(expected.Count!=ShellVisualPaths.Length || !ShellVisualPaths.All(expected.ContainsKey) ||
+                changes.Keys.Any(k=>!ShellVisualPaths.Contains(k,StringComparer.Ordinal)) ||
+                changes.Values.Any(v=>v.Length==0||v.Length>128*1024))throw new InvalidDataException("Invalid shell visual plan.");
+            foreach(var pair in expected)
+                if(!RestoreBytesMatch(SourceFor(pair.Key),pair.Value))throw new IOException("Shell visual file changed: "+pair.Key);
+            if(changes.Count==0)return;
+            var validated=changes.Select(p=>(bytes:p.Value,dest:SourceFor(p.Key),relative:p.Key)).ToList();
+            var before=expected.ToDictionary(p=>SourceFor(p.Key),p=>p.Value,StringComparer.OrdinalIgnoreCase);
+            ApplyVerifiedSettingsBatch("Before unified shell visual profile",validated,before);
+        }
+    }
+
+    private static void ApplyVerifiedSettingsBatch(string reason,List<(byte[] bytes,string dest,string relative)> validated,
+        IReadOnlyDictionary<string,byte[]?>? expected)
+    {
+        var safety = SnapshotCore(reason, validated.Select(item => item.relative));
+        var safetyEntries = safety.Files.ToDictionary(e => Path.GetFullPath(SourceFor(e.RelativePath)),
+            StringComparer.OrdinalIgnoreCase);
+        var original = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, dest, _) in validated)
+        {
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(dest);
+            byte[]? prior = null;
+            if (safetyEntries.TryGetValue(Path.GetFullPath(dest), out var saved))
+            {
+                string backup = Path.Combine(SnapshotsRoot, safety.Id, "files", saved.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(backup);
+                // Flush the actual safety copy before durable intent can reference it.
+                using (var durable = new FileStream(backup, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+                    durable.Flush(flushToDisk: true);
+                prior = ReadRestoreBytes(backup);
+                if (!Convert.ToHexString(SHA256.HashData(prior)).Equals(saved.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Pre-restore snapshot integrity failed.");
+            }
+            if (!RestoreBytesMatch(dest, prior))
+                throw new IOException("Restore target changed after snapshot: " + dest);
+            if(expected!=null && (!expected.TryGetValue(dest,out var previous) ||
+                (prior==null?previous!=null:previous==null||!prior.AsSpan().SequenceEqual(previous))))
+                throw new IOException("Shell visual target changed during preparation: "+dest);
+            original.Add(dest, prior);
+        }
+
+        // Persist the whole before/after plan before the first live mutation.
+        var intent = new SettingsRestoreJournal(1, Guid.NewGuid().ToString("N"), safety.Id, "Pending",
+            validated.Select(item => new SettingsRestoreEntry(item.relative,
+                original[item.dest] is byte[] prior ? RestoreDigest(prior) : null,
+                RestoreDigest(item.bytes))).ToArray());
+        WriteSettingsRestoreJournal(intent);
+        try
+        {
+            int replaced = 0;
+            foreach (var (bytes, dest, _) in validated)
+            {
+                if (!RestoreBytesMatch(dest, original[dest]))
+                    throw new IOException("Restore target changed before replacement: " + dest);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                AtomicFile.WriteRecoveryBytes(dest, bytes, () =>
                 {
                     if (!RestoreBytesMatch(dest, original[dest]))
-                        throw new IOException("Restore target changed before replacement: " + dest);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                    AtomicFile.WriteRecoveryBytes(dest, bytes, () =>
-                    {
-                        if (!RestoreBytesMatch(dest, original[dest]))
-                            throw new IOException("Restore target changed before swap: " + dest);
-                    });
-                    if (++replaced == 1) SettingsRestoreCrashForTests("after-first-replacement");
-                }
-                foreach (var (bytes, dest, _) in validated)
-                    if (!RestoreBytesMatch(dest, bytes))
-                        throw new IOException("Restore verification failed: " + dest);
-                WriteSettingsRestoreJournal(intent with { Phase = "Committed" });
+                        throw new IOException("Restore target changed before swap: " + dest);
+                });
+                if (++replaced == 1) SettingsRestoreCrashForTests("after-first-replacement");
             }
-            catch (Exception failure)
-            {
-                try { RollbackSettingsRestore(intent); }
-                catch (Exception rollback)
-                {
-                    WindowsUpdateGuard.HoldForRecovery();
-                    throw new AggregateException("Settings restore compensation failed; safety snapshot " + safety.Id,
-                        failure, rollback);
-                }
-                throw;
-            }
-            finally { AppSettings.InvalidateReadCache(); }
+            foreach (var (bytes, dest, _) in validated)
+                if (!RestoreBytesMatch(dest, bytes))
+                    throw new IOException("Restore verification failed: " + dest);
+            WriteSettingsRestoreJournal(intent with { Phase = "Committed" });
         }
+        catch (Exception failure)
+        {
+            try { RollbackSettingsRestore(intent); }
+            catch (Exception rollback)
+            {
+                WindowsUpdateGuard.HoldForRecovery();
+                throw new AggregateException("Settings restore compensation failed; safety snapshot " + safety.Id,
+                    failure, rollback);
+            }
+            throw;
+        }
+        finally { AppSettings.InvalidateReadCache(); }
     }
 
     private static byte[] ReadRestoreBytes(string path)

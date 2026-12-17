@@ -49,6 +49,10 @@ public static class OpsisTaskbarDesigner
     private static string? _cachedPath;
     private static long _checkedAt;
     public static Profile Default => new();
+    internal static void InvalidateVisualCaches()
+    {
+        lock(Gate){_cached=null;_cachedPath=null;_checkedAt=0;_monitorCache=null;_monitorCachePath=null;_monitorCheckedAt=0;}
+    }
 
     // Original Opsis presets; use only the already shipped geometry/rendering
     // and sound owners. Never invoke an external shell mod or activate a bar.

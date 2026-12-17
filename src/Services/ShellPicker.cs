@@ -85,73 +85,50 @@ internal static class ShellPicker
         }
         var recipe=For(name);
         RequireCompanionAdmission();
+        var expected=OpsisRecoveryHub.CaptureShellVisualFiles();
+        OpsisTaskbarDesigner.InvalidateVisualCaches();
         var start=StartStudioPreferences.Read();
         var before=OpsisTaskbarDesigner.Read();
         var monitors=OpsisTaskbarDesigner.ReadMonitorProfiles();
         bool wasEnabled=AppSettings.Load().ReplaceWindowsTaskbar;
-        // Validate every planned profile before persisting any of the coordinated changes.
         var next=Bar(recipe,OpsisTaskbarDesigner.Read());
-        var nextMonitors=OpsisTaskbarDesigner.ReadMonitorProfiles().ToDictionary(x=>x.Key,x=>Bar(recipe,x.Value));
+        var nextMonitors=OpsisTaskbarDesigner.ReadMonitorProfiles().ToDictionary(x=>x.Key,x=>Bar(recipe,x.Value),StringComparer.OrdinalIgnoreCase);
         if (!StartStudioPreferences.ValidCompanionMenuStyle(recipe.Menu) || !StartStudioPreferences.ValidWindowChromeStyle(recipe.Chrome)
             || !OpsisStartButtonArt.IsValid(recipe.Button)) throw new InvalidDataException("Invalid built-in shell recipe.");
-        OpsisRecoveryHub.Snapshot("Before unified shell picker: "+name);
-        // Snapshot and profile preparation may take time. Recheck the existing
-        // owners immediately before the first coordinated persistence operation.
+        var changes=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+        if(!MatchesStart(recipe,start))
+        {
+            start.CompanionMenuStyle=recipe.Menu;start.WindowChromeStyle=recipe.Chrome;start.StartButtonStyle=recipe.Button;
+            start.DisplayStyle=recipe.Display;start.GroupByFolder=recipe.Group;
+            changes["start-studio.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(start,new System.Text.Json.JsonSerializerOptions{WriteIndented=true});
+        }
+        if(!OpsisTaskbarDesigner.Equivalent(before,next))
+            changes["taskbar-designer.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(next,new System.Text.Json.JsonSerializerOptions{WriteIndented=true});
+        if(!SameMonitors(monitors,nextMonitors))
+            changes["taskbar-monitor-profiles.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(nextMonitors);
         RequireCompanionAdmission();
-        if (AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled ||
-            !SameStart(start,StartStudioPreferences.Read()) || !OpsisTaskbarDesigner.Equivalent(before,OpsisTaskbarDesigner.Read()) ||
-            !SameMonitors(monitors,OpsisTaskbarDesigner.ReadMonitorProfiles()))
-            throw new IOException("Shell preferences changed during preparation; review the new state.");
-        bool startAttempted=false,barAttempted=false,ownerAttempted=false;
-        var monitorAttempts=new List<string>();
+        if(AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)throw new IOException("Shell owner changed during preparation.");
+        // The visual batch is independently durable. Owner admission follows
+        // only after it commits; interruption cannot leave a partial visual plan.
+        DesktopLauncher.CloseStart();
+        try {OpsisRecoveryHub.ApplyShellVisualFiles(expected,changes);}
+        finally {OpsisTaskbarDesigner.InvalidateVisualCaches();}
         try
         {
-            DesktopLauncher.CloseStart();
-            startAttempted=true;
-            StartStudioPreferences.SetShellAppearance(recipe.Menu,recipe.Chrome,recipe.Button,recipe.Display,recipe.Group);
-            if(!OpsisTaskbarDesigner.Equivalent(before,OpsisTaskbarDesigner.Read()))throw new IOException("Taskbar profile changed.");
-            barAttempted=true;OpsisTaskbarDesigner.Save(next);
-            foreach(var pair in nextMonitors)
-            {
-                if(!OpsisTaskbarDesigner.ReadMonitorProfiles().TryGetValue(pair.Key,out var actual)||
-                    !OpsisTaskbarDesigner.Equivalent(monitors[pair.Key],actual))throw new IOException("Monitor profile changed: "+pair.Key);
-                monitorAttempts.Add(pair.Key);OpsisTaskbarDesigner.SaveMonitorProfile(pair.Key,pair.Value);
-            }
             RequireCompanionAdmission();
-            if(!wasEnabled){ownerAttempted=true;ShellAuthorityManager.SetReplacementPreference(true);}
-            if(Current()!=name) throw new IOException("Shell profile readback failed.");
+            if(AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)throw new IOException("Shell owner changed after visual commit.");
+            if(!wasEnabled)ShellAuthorityManager.SetReplacementPreference(true);
+            if(Current()!=name)throw new IOException("Shell profile readback failed.");
             Refresh();
         }
-        catch(Exception failure)
+        catch(Exception ex)
         {
-            var errors=new List<Exception>{failure};
-            void Undo(Action action) { try { action(); } catch(Exception ex) { errors.Add(ex); } }
-            // Compensate only attempted writes. A later external edit must not
-            // be overwritten; the recovery snapshot remains available.
-            if(ownerAttempted) Undo(()=>{if(AppSettings.Load().ReplaceWindowsTaskbar)ShellAuthorityManager.SetReplacementPreference(false);});
-            foreach(var key in monitorAttempts.AsEnumerable().Reverse()) Undo(()=>{
-                if(!OpsisTaskbarDesigner.ReadMonitorProfiles().TryGetValue(key,out var actual))throw new IOException("Monitor removed: "+key);
-                if(OpsisTaskbarDesigner.Equivalent(monitors[key],actual))return;
-                if(!OpsisTaskbarDesigner.Equivalent(nextMonitors[key],actual))throw new IOException("External monitor edit retained: "+key);
-                OpsisTaskbarDesigner.SaveMonitorProfile(key,monitors[key]);
-            });
-            if(barAttempted) Undo(()=>{
-                var actual=OpsisTaskbarDesigner.Read();
-                if(OpsisTaskbarDesigner.Equivalent(before,actual))return;
-                if(!OpsisTaskbarDesigner.Equivalent(next,actual))throw new IOException("External taskbar edit retained.");
-                OpsisTaskbarDesigner.Save(before);
-            });
-            if(startAttempted) Undo(()=>{
-                var actual=StartStudioPreferences.Read();
-                if(SameStart(start,actual))return;
-                if(!MatchesStart(recipe,actual))throw new IOException("External Start appearance edit retained.");
-                SaveStart(start);
-            });
-            Undo(Refresh);
-            if(errors.Count>1) throw new AggregateException("Shell apply/rollback failed; recovery snapshot retained.",errors);
-            throw;
+            // Do not undo a committed visual transaction or unrelated edits.
+            // ShellAuthorityManager retains independent owner recovery.
+            throw new InvalidOperationException("Visual profile saved; shell activation or refresh failed. Review owner state before retrying.",ex);
         }
     }
+
     private static void RequireCompanionAdmission()
     {
         if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating ||
