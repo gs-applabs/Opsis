@@ -278,9 +278,11 @@ public static partial class NativeShellThemeBridge
         if(data.GetProperty("id").GetString()!=id)throw new InvalidDataException("Unexpected mod identity.");
         var options=data.GetProperty("options");PluginCapabilityManifest.RequireUniqueFields(options);
         var list=new List<DynamicChoice>();
+        int paths=0;
         foreach(var property in options.EnumerateObject())
         {
-            if(property.Name.Length is <1 or >256||property.Name.Any(char.IsControl)||property.Value.ValueKind!=JsonValueKind.Array)
+            // Empty option arrays also consume a path slot.
+            if(++paths>512||property.Name.Length is <1 or >256||property.Name.Any(char.IsControl)||property.Value.ValueKind!=JsonValueKind.Array)
                 throw new InvalidDataException("Invalid dynamic setting path.");
             var seen=new HashSet<string>(StringComparer.Ordinal);
             foreach(var entry in property.Value.EnumerateArray())
@@ -350,8 +352,14 @@ public static partial class NativeShellThemeBridge
             return current.Keys.Concat(defaults.Keys).Distinct(StringComparer.Ordinal).OrderBy(k=>k,StringComparer.Ordinal)
                 .Select(k=>{
                     current.TryGetValue(k,out var a);defaults.TryGetValue(k,out var b);
+                    // Compare decoded scalar strings rather than JSON escape spelling.
+                    // Unsupported structures remain a raw diagnostic comparison.
+                    bool same=a==null||b==null?a==b:
+                        a.Kind==b.Kind&&(a.Kind=="Text"
+                            ? JsonSerializer.Deserialize<string>(a.Raw)==JsonSerializer.Deserialize<string>(b.Raw)
+                            : a.Raw==b.Raw);
                     return new SettingReview(k,a?.Kind??b?.Kind??"Unset",a?.Display??"[Unset]",b?.Display??"[Unset]",
-                        a?.Raw!=b?.Raw,k==KeyFor(id)&&a!=null&&(a.Kind=="Text"||a.Kind=="Boolean"&&KeyFor(id)=="showSettingsItem"));
+                        !same,k==KeyFor(id)&&a!=null&&(a.Kind=="Text"||a.Kind=="Boolean"&&KeyFor(id)=="showSettingsItem"));
                 }).ToArray();
         }
         finally{Gate.Release();}

@@ -74,9 +74,10 @@ public static class OpsisThemeBundle
         var bytes = new byte[64 * 1024 + 1];
         int count = input.ReadAtLeast(bytes, bytes.Length, false);
         if (count > 64 * 1024 || count != entry.Length) throw new InvalidDataException("Theme entry exceeds quota or declared length.");
-        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
-        using var reader = new StreamReader(buffer, Encoding.UTF8, true);
-        return reader.ReadToEnd();
+        // Bundle schema 1 is UTF-8 (optional UTF-8 BOM). Reject invalid
+        // bytes instead of hashing replacement characters after decoding.
+        int offset = count >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
+        return new UTF8Encoding(false, true).GetString(bytes, offset, count - offset);
     }
 
     internal static string ValidateBundle(byte[] data)
@@ -203,6 +204,24 @@ public static class OpsisThemeBundle
         return json;
     }
 
+    // Compensation may remove only the exact objects created by this import.
+    // A concurrent edit or replacement belongs to the user, not this operation.
+    private static void RemoveCreatedAppearance(AppearancePresets.Preset expected)
+    {
+        if (!AppearancePresets.List().Contains(expected.Name, StringComparer.OrdinalIgnoreCase)) return;
+        if (Digest(AppearancePresets.Read(expected.Name)) != Digest(expected))
+            throw new IOException("Appearance changed during theme compensation; preserved.");
+        AppearancePresets.Delete(expected.Name);
+    }
+
+    private static void RemoveCreatedScene(WeatherSceneComposer.Scene expected)
+    {
+        if (!WeatherSceneComposer.List().Contains(expected.Name, StringComparer.OrdinalIgnoreCase)) return;
+        if (Digest(WeatherSceneComposer.Read(expected.Name)) != Digest(expected))
+            throw new IOException("Weather scene changed during theme compensation; preserved.");
+        WeatherSceneComposer.Delete(expected.Name);
+    }
+
     private static void SaveManaged(System.Collections.Generic.List<ManagedVersion> list)
     {
         var json = SerializeManaged(list);
@@ -262,8 +281,8 @@ public static class OpsisThemeBundle
             catch (Exception failure)
             {
                 Compensate(failure,
-                    () => { if (sceneSaved) WeatherSceneComposer.Delete(name); },
-                    () => AppearancePresets.Delete(name));
+                    () => { if (sceneSaved) RemoveCreatedScene(scene); },
+                    () => RemoveCreatedAppearance(appearance));
                 throw;
             }
             return name;
@@ -381,11 +400,12 @@ public static class OpsisThemeBundle
         if (AppearancePresets.List().Contains(appearance.Name, StringComparer.OrdinalIgnoreCase) ||
             WeatherSceneComposer.List().Contains(scene.Name, StringComparer.OrdinalIgnoreCase))
             throw new IOException("A local preset or scene already uses this name.");
+        OpsisRecoveryHub.Snapshot("Before importing reviewed theme");
         AppearancePresets.SavePortable(appearance);
         try { WeatherSceneComposer.Save(scene); }
         catch (Exception failure)
         {
-            Compensate(failure, () => AppearancePresets.Delete(appearance.Name));
+            Compensate(failure, () => RemoveCreatedAppearance(appearance));
             throw;
         }
         return header.Name;
