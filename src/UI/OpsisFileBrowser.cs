@@ -11,7 +11,7 @@ using MotionDesk.Services;
 
 namespace MotionDesk.UI;
 
-/// <summary>On-demand, OPSIS-owned local file browser. No Explorer replacement,
+/// <summary>On-demand, OPSIS-owned local file browser with explicit, bounded local operations. No Explorer replacement,
 /// shell hooks, background indexing, file association changes or registry writes.
 /// The existing ExplorerSessionStore remains the owner of saved folder sessions.</summary>
 internal sealed class OpsisFileBrowser : EraChromeWindow
@@ -51,6 +51,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly List<Bitmap> _iconArtwork = new();
     private readonly ComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
+    private readonly Button _createFolder,_renameItem,_copyItem,_moveItem;
     private readonly CheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
     private readonly ComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
     private sealed record Place(string Name, string Path) { public override string ToString() => Name; }
@@ -80,8 +81,12 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _refresh = Command("Refresh / Ανανέωση", "refresh", async () => { if (_listing != null) await Navigate(_listing.Path, false); });
         _open = Command("Open / Reveal", "folder-open", OpenSelected);
         _native = Command("Windows Explorer", "computer", OpenNative);
+        _createFolder=Command("New folder / Νέος φάκελος","folder",CreateFolder);
+        _renameItem=Command("Rename / Μετονομασία","documents",RenameSelected);
+        _copyItem=Command("Copy file to… / Αντιγραφή αρχείου…","documents",()=>TransferSelected(false));
+        _moveItem=Command("Move to… / Μετακίνηση…","folder-open",()=>TransferSelected(true));
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
-        _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Concat(new[]{"11"}).Cast<object>().ToArray());
+        _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
         _profile.SelectedItem = _era;
         _profile.SelectedIndexChanged += (_,_) => { if (_profile.SelectedItem is string style) { _era = style; ApplyAppearance(); } };
         _view.Items.AddRange(new object[] {"Details","List","Icons"});
@@ -297,17 +302,71 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _up.Enabled = !_busy && _listing != null && Path.GetPathRoot(_listing.Path) != _listing.Path;
         _refresh.Enabled = _native.Enabled = !_busy && _listing != null;
         _open.Enabled = !_busy && Selected is { Linked: false };
+        _createFolder.Enabled=!_busy&&_listing!=null;
+        _renameItem.Enabled=_moveItem.Enabled=!_busy&&Selected is {Linked:false};
+        _copyItem.Enabled=!_busy&&Selected is {Linked:false,Folder:false};
         _tabs.Enabled=!_busy;
         _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
         _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
         _saveTabs.Enabled=!_busy&&(_listing!=null||_tabs.TabPages.Cast<TabPage>().Any(p=>p.Tag is BrowserTab t&&t.Listing!=null));
     }
+    private string? AskName(string title,string initial)
+    {
+        using var form=new Form{Text=title,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(430,110),Font=UiTheme.FontBody};
+        var input=new TextBox{Dock=DockStyle.Top,Text=initial,MaxLength=255,AccessibleName="Name / Όνομα"};
+        var ok=new Button{Dock=DockStyle.Bottom,Text="OK",DialogResult=DialogResult.OK,Height=35};
+        form.Controls.Add(input);form.Controls.Add(ok);form.AcceptButton=ok;
+        input.SelectAll();
+        return form.ShowDialog(this)==DialogResult.OK?input.Text:null;
+    }
+    private async Task MutateFolder(string folder,Action<CancellationToken> operation)
+    {
+        if(_busy||_closed)return;
+        _busy=true;EnableCommands();
+        _status.Text="Working / Εκτέλεση…";
+        string? error=null;
+        try
+        {
+            var token=_lifetime.Token;
+            await Task.Run(()=>operation(token),token);
+        }
+        catch(OperationCanceledException){error="Cancelled / Ακυρώθηκε";}
+        catch(Exception ex){error=ex.Message;}
+        finally{_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
+        if(_closed||IsDisposed)return;
+        await Navigate(folder,false);
+        if(error!=null)_status.Text=error;
+    }
+    private async Task CreateFolder()
+    {
+        if(_listing is not { } current||_busy)return;
+        var name=AskName("New folder / Νέος φάκελος","New folder");
+        if(name==null)return;
+        await MutateFolder(current.Path,token=>LocalBrowserOperations.CreateFolder(current.Path,name,token));
+    }
+    private async Task RenameSelected()
+    {
+        if(_listing is not { } current||Selected is not {Linked:false} row||_busy)return;
+        var name=AskName("Rename / Μετονομασία",row.Name);
+        if(name==null||name==row.Name)return;
+        await MutateFolder(current.Path,token=>LocalBrowserOperations.Rename(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,name,token));
+    }
+    private async Task TransferSelected(bool move)
+    {
+        if(_listing is not { } current||Selected is not {Linked:false} row||_busy||!move&&row.Folder)return;
+        using var picker=new FolderBrowserDialog{Description=move?"Move to folder / Μετακίνηση σε φάκελο":"Copy file to folder / Αντιγραφή σε φάκελο",ShowNewFolderButton=false};
+        if(picker.ShowDialog(this)!=DialogResult.OK)return;
+        string destination=picker.SelectedPath;
+        if(MessageBox.Show(this,(move?"Move / Μετακίνηση: ":"Copy / Αντιγραφή: ")+row.Name+"\n→ "+destination+"\nNo overwrite / Χωρίς αντικατάσταση.",
+            Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        await MutateFolder(current.Path,token=>LocalBrowserOperations.Transfer(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,destination,move,token));
+    }
     private async Task OpenSelected()
     {
         if (_busy || Selected is not Entry row || row.Linked) return;
         if (row.Folder) { await Navigate(row.Path); return; }
-        // Keep this browser read-only: reveal the selected item in the native
-        // Explorer for any file operation or execution.
+        // Reveal in native Explorer for execution, deletion/recycling, complex
+        // folder copy, or other operations outside the bounded local commands.
         try
         {
             MotionDesk.Containers.NativeMigration.RejectReparsePath(row.Path);
