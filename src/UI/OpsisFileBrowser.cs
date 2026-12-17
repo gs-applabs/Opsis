@@ -81,10 +81,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _refresh = Command("Refresh / Ανανέωση", "refresh", async () => { if (_listing != null) await Navigate(_listing.Path, false); });
         _open = Command("Open / Reveal", "folder-open", OpenSelected);
         _native = Command("Windows Explorer", "computer", OpenNative);
-        _createFolder=Command("New folder / Νέος φάκελος","folder",CreateFolder);
-        _renameItem=Command("Rename / Μετονομασία","documents",RenameSelected);
-        _copyItem=Command("Copy file to… / Αντιγραφή αρχείου…","documents",()=>TransferSelected(false));
-        _moveItem=Command("Move to… / Μετακίνηση…","folder-open",()=>TransferSelected(true));
+        _createFolder=Command("New folder / Νέος φάκελος","new-folder",CreateFolder);
+        _renameItem=Command("Rename / Μετονομασία","rename",RenameSelected);
+        _copyItem=Command("Copy to… / Αντιγραφή…","copy",()=>TransferSelected(false));
+        _moveItem=Command("Move to… / Μετακίνηση…","move",()=>TransferSelected(true));
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
         _profile.Items.Add("Follow");
         _profile.Items.AddRange(StartStudioPreferences.CompanionMenuStyles.Cast<object>().ToArray());
@@ -248,7 +248,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             var token = _lifetime.Token;
             var data = await Task.Run(() => ReadFolder(path,token),token);
             if (_closed || IsDisposed || token.IsCancellationRequested) return;
-            _listing = data; _address.Text = data.Path; _search.Clear();
+            bool sameFolder=string.Equals(_listing?.Path,data.Path,StringComparison.OrdinalIgnoreCase);
+            _listing = data; _address.Text = data.Path; if(!sameFolder)_search.Clear();
             if (record && (_position < 0 || !string.Equals(_history[_position],data.Path,StringComparison.OrdinalIgnoreCase)))
             {
                 _history.RemoveRange(_position+1,_history.Count-_position-1);
@@ -317,7 +318,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _open.Enabled = !_busy && Selected is { Linked: false };
         _createFolder.Enabled=!_busy&&_listing!=null;
         _renameItem.Enabled=_moveItem.Enabled=!_busy&&Selected is {Linked:false};
-        _copyItem.Enabled=!_busy&&Selected is {Linked:false,Folder:false};
+        _copyItem.Enabled=!_busy&&Selected is {Linked:false};
         _tabs.Enabled=!_busy;
         _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
         _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
@@ -366,8 +367,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     }
     private async Task TransferSelected(bool move)
     {
-        if(_listing is not { } current||Selected is not {Linked:false} row||_busy||!move&&row.Folder)return;
-        using var picker=new FolderBrowserDialog{Description=move?"Move to folder / Μετακίνηση σε φάκελο":"Copy file to folder / Αντιγραφή σε φάκελο",ShowNewFolderButton=false};
+        if(_listing is not { } current||Selected is not {Linked:false} row||_busy)return;
+        using var picker=new FolderBrowserDialog{Description=move?"Move to folder / Μετακίνηση σε φάκελο":"Copy to folder / Αντιγραφή σε φάκελο",ShowNewFolderButton=false};
         if(picker.ShowDialog(this)!=DialogResult.OK)return;
         string destination=picker.SelectedPath;
         if(MessageBox.Show(this,(move?"Move / Μετακίνηση: ":"Copy / Αντιγραφή: ")+row.Name+"\n→ "+destination+"\nNo overwrite / Χωρίς αντικατάσταση.",
@@ -378,8 +379,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         if (_busy || Selected is not Entry row || row.Linked) return;
         if (row.Folder) { await Navigate(row.Path); return; }
-        // Reveal in native Explorer for execution, deletion/recycling, complex
-        // folder copy, or other operations outside the bounded local commands.
+        // Reveal in native Explorer for execution, deletion/recycling or
+        // operations outside the bounded local commands.
         try
         {
             MotionDesk.Containers.NativeMigration.RejectReparsePath(row.Path);

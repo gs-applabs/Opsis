@@ -10,7 +10,7 @@ internal static class EraShellIconArt
 {
     internal static readonly string[] Roles = { "documents", "pictures", "music", "downloads", "recent",
         "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis",
-        "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh" };
+        "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh", "new-folder", "rename", "copy", "move" };
 
     internal static Bitmap? Render(string era, string role, int size)
     {
@@ -120,6 +120,15 @@ internal static class EraShellIconArt
             switch(role)
             {
                 case "folder": Folder(); break;
+                case "new-folder":
+                    Folder();using(var plus=new Pen(Color.FromArgb(37,148,72),3)){g.DrawLine(plus,23,3,23,15);g.DrawLine(plus,17,9,29,9);}break;
+                case "rename":
+                    Document();using(var pencil=new Pen(blue,4){StartCap=LineCap.Round})g.DrawLine(pencil,12,25,26,11);
+                    Poly(new PointF[]{new(9,28),new(11,21),new(16,26)},Color.White,gold);break;
+                case "copy":
+                    Panel(new RectangleF(3,4,17,23),Color.White,Color.FromArgb(190,218,237));Document();break;
+                case "move":
+                    Folder();Poly(new PointF[]{new(9,8),new(20,8),new(20,3),new(30,12),new(20,21),new(20,16),new(9,16)},light,blue);break;
                 case "folder-open":
                     Folder();
                     Poly(new PointF[]{new(4,17),new(30,14),new(25,28),new(3,28)},Color.FromArgb(255,245,191),gold);break;

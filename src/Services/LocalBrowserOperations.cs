@@ -1,7 +1,7 @@
 namespace MotionDesk.Services;
 
-// Explicit single-item operations only. No overwrite, recursive copying,
-// deletion, elevation, shell execution or network/reparse paths.
+// Explicit local operations only. No overwrite, permanent deletion,
+// elevation, shell execution or network/reparse paths.
 internal static class LocalBrowserOperations
 {
     private static string LocalFolder(string path)
@@ -68,6 +68,74 @@ internal static class LocalBrowserOperations
         Source(parent,source,folder,bytes,modified);LocalFolder(parent);
         if(folder)Directory.Move(source,target);else File.Move(source,target,false);
     }
+    private sealed record CopyEntry(string Relative,bool Folder,long Length,DateTime Modified,FileAttributes Attributes);
+    // Enumerate without following reparse points. Limit both count and depth
+    // and repeat the inventory before publishing; do not silently skip files.
+    private static CopyEntry[] Inventory(string root,CancellationToken token)
+    {
+        var entries=new List<CopyEntry>();
+        var pending=new Stack<(string Path,int Depth)>();pending.Push((root,0));
+        long bytes=0;
+        while(pending.Count>0)
+        {
+            token.ThrowIfCancellationRequested();
+            var item=pending.Pop();
+            LocalFolder(item.Path);
+            if(item.Depth>64)throw new IOException("Folder nesting exceeds 64 levels; use Windows Explorer.");
+            foreach(var info in new DirectoryInfo(item.Path).EnumerateFileSystemInfos())
+            {
+                token.ThrowIfCancellationRequested();
+                if(entries.Count>=10000)throw new IOException("Copy exceeds 10,000 entries; use Windows Explorer.");
+                var attrs=info.Attributes;
+                if((attrs&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked item excluded from bounded folder copy: "+info.FullName);
+                bool folder=(attrs&FileAttributes.Directory)!=0;
+                long length=folder?0:((FileInfo)info).Length;
+                bytes=checked(bytes+length);
+                if(bytes>20L*1024*1024*1024)throw new IOException("Copy exceeds 20 GiB; use Windows Explorer.");
+                entries.Add(new(Path.GetRelativePath(root,info.FullName),folder,length,info.LastWriteTimeUtc,attrs));
+                if(folder)pending.Push((info.FullName,item.Depth+1));
+            }
+        }
+        return entries.OrderBy(x=>x.Relative,StringComparer.Ordinal).ToArray();
+    }
+    private static void CopyFolder(string source,string destination,string target,CancellationToken token)
+    {
+        var plan=Inventory(source,token);
+        var stage=Child(destination,".opsis-folder-copy-"+Guid.NewGuid().ToString("N"));
+        bool staged=false;
+        try
+        {
+            token.ThrowIfCancellationRequested();LocalFolder(destination);RequireMissing(stage);Directory.CreateDirectory(stage);staged=true;
+            foreach(var entry in plan.Where(e=>e.Folder).OrderBy(e=>e.Relative.Count(c=>c==Path.DirectorySeparatorChar)))
+            {
+                token.ThrowIfCancellationRequested();
+                var path=Path.Combine(stage,entry.Relative);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);Directory.CreateDirectory(path);
+            }
+            foreach(var entry in plan.Where(e=>!e.Folder))
+            {
+                token.ThrowIfCancellationRequested();
+                var from=Path.Combine(source,entry.Relative);var to=Path.Combine(stage,entry.Relative);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(from);MotionDesk.Containers.NativeMigration.RejectReparsePath(to);
+                var info=new FileInfo(from);
+                if(!info.Exists||info.Length!=entry.Length||info.LastWriteTimeUtc!=entry.Modified)throw new IOException("Source changed: "+entry.Relative);
+                File.Copy(from,to,false);
+                if(new FileInfo(to).Length!=entry.Length)throw new IOException("Copied length differs: "+entry.Relative);
+            }
+            foreach(var entry in plan.Where(e=>e.Folder).OrderByDescending(e=>e.Relative.Count(c=>c==Path.DirectorySeparatorChar)))
+                Directory.SetLastWriteTimeUtc(Path.Combine(stage,entry.Relative),entry.Modified);
+            token.ThrowIfCancellationRequested();
+            if(!Inventory(source,token).SequenceEqual(plan))throw new IOException("Source folder changed during copy.");
+            LocalFolder(destination);RequireMissing(target);MotionDesk.Containers.NativeMigration.RejectReparsePath(stage);
+            Directory.Move(stage,target);staged=false;
+        }
+        catch(Exception ex) when(staged)
+        {
+            // Do not recursively delete a staging tree which may have received
+            // unrelated changes. Expose its exact path for explicit review.
+            throw new IOException("Folder copy not published. Review retained staging folder: "+stage,ex);
+        }
+    }
     internal static void Transfer(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -85,7 +153,7 @@ internal static class LocalBrowserOperations
             if(folder)Directory.Move(source,target);else File.Move(source,target,false);
             return;
         }
-        if(folder)throw new NotSupportedException("Recursive folder copies use Windows Explorer.");
+        if(folder){CopyFolder(source,destination,target,token);return;}
         // Stage a native single-file copy and publish without overwrite. Cleanup
         // only the staging file created by this invocation.
         string temp=Child(destination,".opsis-copy-"+Guid.NewGuid().ToString("N")+".tmp");
