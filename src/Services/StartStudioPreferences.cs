@@ -24,6 +24,7 @@ public static class StartStudioPreferences
         public int WindowsAeroTintStrength { get; set; } = 35;
         public int WindowsAeroShine { get; set; } = 55;
         public string WindowsAeroThumbnailMode { get; set; } = "Follow";
+        public bool WindowsAeroDesktopButton { get; set; }
         public string[] WindowsAeroNativeApps { get; set; } = Array.Empty<string>();
         public string[] PowerActions { get; set; } = new[] { "Lock", "Sign out", "Restart", "Shut down" };
         public string StartButtonStyle { get; set; } = MotionDesk.UI.OpsisStartButtonArt.DefaultStyle; // Safe, Opsis-owned taskbar only
@@ -345,6 +346,18 @@ public static class StartStudioPreferences
     }
 
     internal static bool ValidAeroThumbnailMode(string? mode) => mode is "Follow" or "Off" or "Compact" or "Large";
+    internal static void SetAeroDesktopButton(bool enabled)
+    {
+        lock(Gate)
+        {
+            var data=Read();
+            if(data.WindowsAeroDesktopButton==enabled)return;
+            data.WindowsAeroDesktopButton=enabled;
+            Directory.CreateDirectory(Path.GetDirectoryName(Config)!);
+            AtomicFile.WriteAllText(Config,JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true}));
+        }
+    }
+
     internal static void SetAeroThumbnailMode(string mode)
     {
         if(!ValidAeroThumbnailMode(mode))throw new ArgumentOutOfRangeException(nameof(mode));

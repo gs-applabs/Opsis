@@ -22,6 +22,7 @@ public class EraChromeWindow : Form
     private bool _customFrame;
     private bool _changingFrame;
     private WindowsAeroEffects.Appearance? _aeroAppearance;
+    private bool _aeroFrameExtended;
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
     private bool _followsSavedChrome;
@@ -91,7 +92,7 @@ public class EraChromeWindow : Form
             Deactivate += (_,_) => InvalidateCaption();
             TextChanged += (_,_) => InvalidateCaption();
             Resize += (_,_) => InvalidateCaption();
-            DpiChanged += (_,_) => LayoutCaption();
+            DpiChanged += (_,_) => {LayoutCaption();ApplyMaterial();};
         }
         ApplyFrameMode();
         LayoutCaption();
@@ -196,7 +197,11 @@ public class EraChromeWindow : Form
         // Request the actual supported DWM backdrop; the authored caption has
         // a deterministic painted fallback even if the request is unsupported
         // or the WinForms client remains opaque. No whole-window opacity.
-        _=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:mica?2:1);
+        bool backdrop=GlassBlur.TryApplySystemBackdrop(Handle,glass?3:mica?2:1);
+        // Native frame request on our HWND only; authored caption remains a
+        // usable opaque fallback even if the compositor rejects the material.
+        _aeroFrameExtended=glass&&backdrop&&WindowsAeroEffects.TryExtendFrame(Handle,D(CurrentPalette.Height));
+        if(!_aeroFrameExtended)WindowsAeroEffects.TryExtendFrame(Handle,0);
         int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
         var c=CurrentPalette.Edge;
         int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
@@ -233,6 +238,8 @@ public class EraChromeWindow : Form
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
+        if(m.Msg==0x031E&&ChromeInstalled&&!IsDisposed&&!Disposing)
+        {ApplyMaterial();InvalidateCaption();}
         if (!_customFrame || _caption==null || m.Msg!=0x0084 || m.Result.ToInt32()!=1) return;
         long raw=m.LParam.ToInt64();
         var pt=PointToClient(new Point(unchecked((short)(raw&0xffff)),unchecked((short)((raw>>16)&0xffff))));
@@ -283,6 +290,8 @@ public class EraChromeWindow : Form
             }
             using var edge=new Pen(p.Edge);
             e.Graphics.DrawLine(edge,0,r.Height-1,r.Width,r.Height-1);
+            if(_owner._aeroFrameExtended&&!SystemInformation.HighContrast)
+            {using var material=new SolidBrush(Color.Black);e.Graphics.FillRectangle(material,0,0,r.Width,Math.Min(2,r.Height));}
         }
         protected override void OnPaint(PaintEventArgs e)
         {

@@ -45,6 +45,8 @@ internal sealed class ReplacementTaskbar : Form
     }
     private readonly Button _taskView = new();
     private readonly Button _clock = new();
+    private readonly Button _desktop=new(){Text="▏",TabStop=true,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
+    private bool _desktopRequested;
     private string? _content;
     private bool _vertical;
     private OpsisTaskbarDesigner.Profile _visual = OpsisTaskbarDesigner.Default;
@@ -345,6 +347,10 @@ internal sealed class ReplacementTaskbar : Form
         _taskView.Click += (_, _) => VirtualWorkspaces.OpenTaskView();
         _clock.AccessibleName = MainWindow.StudioText("Clock and calendar", "Ρολόι και ημερολόγιο");
         _clock.Click += (_, _) => TrayApplicationContext.OpenPage?.Invoke("Widgets");
+        _desktop.Click+=(_,_)=>{
+            try{if(!Admission||!Visible||!_desktopRequested)return;DesktopLauncher.CloseStart();TaskbarWindowPreview.CloseCurrent();VirtualWorkspaces.ToggleNativeDesktop();}
+            catch(Exception ex){RotatingLogger.Write("Desktop toggle: "+ex.Message);}
+        };
         var menu = new ContextMenuStrip();
         menu.Items.Add(MainWindow.StudioText("DeskStrip settings", "Ρυθμίσεις DeskStrip"), null, (_, _) => TrayApplicationContext.OpenPage?.Invoke("DeskStrip"));
         menu.Items.Add(MainWindow.StudioText("Open Windows notification area", "Περιοχή ειδοποιήσεων Windows"), null, (_, _) =>
@@ -391,7 +397,7 @@ internal sealed class ReplacementTaskbar : Form
             if (!Visible) { ClearHover(); DesktopLauncher.CloseStartForDisplay(_displayId); }
             SyncPulse();
         };
-        _root.Controls.AddRange([_apps, _clock, _taskView, _start]);
+        _root.Controls.AddRange([_apps, _clock, _desktop, _taskView, _start]);
         Controls.Add(_root);
     }
 
@@ -433,16 +439,18 @@ internal sealed class ReplacementTaskbar : Form
         TransparencyKey = segmented ? gapColor : Color.Empty;
         BackColor = _root.BackColor = _apps.BackColor = background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
+        _desktopRequested=false;
         try
         {
             var start=StartStudioPreferences.Read();
+            _desktopRequested=start.WindowsAeroDesktopButton;
             _startArtStyle=start.StartButtonStyle;
             _visual=OpsisTaskbarDesigner.WithAeroThumbnailMode(profile,start.WindowsAeroThumbnailMode);
         }
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = OpsisStartButtonArt.DefaultStyle; }
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;
-        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
+        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
             string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
         if (_content == key)
         {
@@ -458,7 +466,8 @@ internal sealed class ReplacementTaskbar : Form
         _start.Invalidate();
         _vertical = vertical;
         _start.Dock = _taskView.Dock = vertical ? DockStyle.Top : DockStyle.Left;
-        _clock.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
+        _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
+        _desktop.Visible=_desktopRequested;
         _taskView.Visible = _visual.ShowTaskView;
         _clock.Visible = _visual.ShowClock;
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
@@ -467,7 +476,8 @@ internal sealed class ReplacementTaskbar : Form
         _start.Size = new Size(!vertical && _startArtStyle == "Era XP" ? 94 : _visual.Style == "Compact" ? 60 : 66, _visual.Style == "Compact" ? 32 : 38);
         _taskView.Size = new Size(_visual.Style == "Compact" ? 35 : 42, _visual.Style == "Compact" ? 32 : 36);
         _clock.Size = new Size(104, _visual.Style == "Compact" ? 35 : 42);
-        foreach (var fixedButton in new[] { _start, _taskView, _clock }) StyleButton(fixedButton, false);
+        _desktop.Size=vertical?new Size(32,22):new Size(Math.Max(18,DeviceDpi/5),32);
+        foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop }) StyleButton(fixedButton, false);
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
         _apps.SuspendLayout();
         try

@@ -206,6 +206,23 @@ internal static class VirtualWorkspaces
         keybd_event(win, 0, 2, UIntPtr.Zero);
     }
 
+    // Native Show Desktop command, not hover Peek and not held synthetic keys.
+    internal static void ToggleNativeDesktop()
+    {
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating||
+            SafeModeService.IsSafeMode||WindowsUpdateGuard.RuntimeHold||WindowsUpdateGuard.RequiresReview||
+            AppActivity.Snapshot.Locked||AppActivity.Snapshot.Remote)
+            throw new InvalidOperationException("Desktop command unavailable in this session.");
+        var type=Type.GetTypeFromProgID("Shell.Application")??throw new NotSupportedException("Windows shell automation unavailable.");
+        object? shell=null;
+        try
+        {
+            shell=Activator.CreateInstance(type)??throw new InvalidOperationException("Windows shell unavailable.");
+            type.InvokeMember("ToggleDesktop",System.Reflection.BindingFlags.InvokeMethod,null,shell,null);
+        }
+        finally{if(shell!=null&&Marshal.IsComObject(shell))Marshal.ReleaseComObject(shell);}
+    }
+
     internal static void OpenSystemTray() => DesktopKey(0x42, ctrl: false);
     internal static void OpenNotifications() => DesktopKey(0x4E, ctrl: false);
     internal static void OpenQuickSettings() => DesktopKey(0x41, ctrl: false);

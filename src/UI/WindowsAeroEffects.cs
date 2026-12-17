@@ -30,6 +30,16 @@ internal static class WindowsAeroEffects
         int Mix(int a,int b)=>(a*(100-p)+b*p+50)/100;
         return Color.FromArgb(original.A,Mix(original.R,tint.R),Mix(original.G,tint.G),Mix(original.B,tint.B));
     }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FrameMargins {public int Left,Right,Top,Bottom;}
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd,ref FrameMargins margins);
+    internal static bool TryExtendFrame(IntPtr hwnd,int top)
+    {
+        if(hwnd==IntPtr.Zero)return false;
+        try {var margin=new FrameMargins{Top=Math.Max(0,top)};return DwmExtendFrameIntoClientArea(hwnd,ref margin)>=0;}
+        catch(DllNotFoundException){return false;}catch(EntryPointNotFoundException){return false;}
+    }
     private sealed record Applied(IntPtr Handle,int Before);
     private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
     internal static bool Requested

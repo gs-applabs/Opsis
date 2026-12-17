@@ -211,9 +211,22 @@ public sealed partial class MainWindow
         };
         read.Click+=(_,_)=>Reload();
         row.Controls.AddRange(new Control[]{picker,apply,read});card.Controls.Add(row);card.Controls.Add(status);Reload();
+        var showDesktop=new CheckBox{AutoSize=true,Text=StudioText("Show desktop button on OPSIS taskbar","Κουμπί εμφάνισης επιφάνειας εργασίας στη γραμμή OPSIS")};
+        try{showDesktop.Checked=StartStudioPreferences.Read().WindowsAeroDesktopButton;}catch{showDesktop.Enabled=false;}
+        bool changing=false;
+        showDesktop.CheckedChanged+=(_,_)=>{
+            if(changing)return;
+            try{StartStudioPreferences.SetAeroDesktopButton(showDesktop.Checked);
+                if(AppSettings.Peek().ReplaceWindowsTaskbar)ReplacementTaskbar.RefreshSettings();}
+            catch(Exception ex){changing=true;try{showDesktop.Checked=StartStudioPreferences.Read().WindowsAeroDesktopButton;}catch{showDesktop.Enabled=false;}finally{changing=false;}
+                MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
+        };
+        card.Controls.Add(showDesktop);
         AddText(card,StudioText("Desktop Peek — hold Windows + comma to temporarily reveal the desktop; release to restore. OPSIS does not simulate held system keys or hide third-party windows.",
             "Desktop Peek — κρατήστε Windows + κόμμα για προσωρινή εμφάνιση επιφάνειας εργασίας· αφήστε τα πλήκτρα για επιστροφή. Το OPSIS δεν προσομοιώνει παρατεταμένα πλήκτρα ούτε κρύβει παράθυρα τρίτων."));
-        AddButtonGrid(card,(StudioText("Native taskbar settings","Εγγενείς ρυθμίσεις γραμμής εργασιών"),(_,_)=>{
+        AddButtonGrid(card,(StudioText("Show / restore desktop","Εμφάνιση / επαναφορά επιφάνειας εργασίας"),(_,_)=>{
+            try{VirtualWorkspaces.ToggleNativeDesktop();}catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
+        }),(StudioText("Native taskbar settings","Εγγενείς ρυθμίσεις γραμμής εργασιών"),(_,_)=>{
             try {System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:taskbar"){UseShellExecute=true});}
             catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
         }));
