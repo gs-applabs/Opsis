@@ -36,6 +36,8 @@ internal sealed class ShellPickerForm : Form
                     :"Companion requested, service stopped / Ζητήθηκε, υπηρεσία ανενεργή";
                 current.Text="Saved / Αποθηκευμένο: "+saved+" · "+state+
                     (enabled?" · Start shortcut: "+MotionDesk.Widgets.ReplacementTaskbar.StartShortcutStatus:"");
+                string recovery=ShellPickerRuntimeJournal.Describe();
+                if(recovery.Length>0)current.Text+=Environment.NewLine+recovery;
             }
             catch(Exception ex){saved="Unavailable";current.Text="Unavailable / Μη διαθέσιμο: "+ex.Message;}
             return saved;
@@ -80,7 +82,7 @@ internal sealed class ShellPickerForm : Form
                 ?"Schematic, not a live desktop / Σχηματική προεπισκόπηση: "+chosen
                 :"Choose a profile / Επιλέξτε προφίλ";
             preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
-                name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep native settings. / Επιστροφή στην εγγενή γραμμή Windows." :
+                name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep saved native settings and acknowledge an interrupted picker transition. / Επιστροφή στην εγγενή γραμμή Windows χωρίς αυτόματη επαναφορά αντιγράφων." :
                 DescribeRecipe(ShellPicker.For(name));
         }
         list.SelectedIndexChanged+=(_,_)=>Describe();

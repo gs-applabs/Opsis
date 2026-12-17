@@ -111,12 +111,11 @@ internal static class ShellPicker
     // is retained if any step fails; never automatically restart a previous
     // native owner after an uncertain transition.
     private sealed record PreparedHandoff(Dictionary<string,byte[]?> Expected,Dictionary<string,byte[]> Changes,string SnapshotId);
-    private static PreparedHandoff PrepareOwnedConflicts(string name)
+    private static PreparedHandoff PrepareOwnedConflicts(string name,string snapshotId)
     {
         if(!CanResolveOwnedConflicts(name))throw new InvalidOperationException("Native owner handoff is not currently admissible.");
         var before=ReadNativeState(AppSettings.Load());
         var classic=StartStudioPreferences.Read().MenuStyle;
-        var safety=OpsisRecoveryHub.SnapshotShellOwnerHandoff();
         try
         {
             if(!CanResolveOwnedConflicts(name)||before!=ReadNativeState(AppSettings.Load())||
@@ -154,11 +153,11 @@ internal static class ShellPicker
             }
             if(InspectDependencies(name).Any(x=>x.Blocking&&!IsOwnedConflict(x)))
                 throw new IOException("New external or recovery blocker during handoff.");
-            return new PreparedHandoff(expected,changes,safety.Id);
+            return new PreparedHandoff(expected,changes,snapshotId);
         }
         catch(Exception ex)
         {
-            throw new InvalidOperationException("Native handoff incomplete. Companion activation was not attempted. Review saved state and Recovery Hub snapshot "+safety.Id+".",ex);
+            throw new InvalidOperationException("Native handoff incomplete. Companion activation was not attempted. Review saved state and Recovery Hub snapshot "+snapshotId+".",ex);
         }
     }
 
@@ -182,14 +181,38 @@ internal static class ShellPicker
             if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating)
                 throw new InvalidOperationException("Shell changes unavailable in this session.");
             if(!Names.Contains(name,StringComparer.Ordinal))throw new ArgumentOutOfRangeException(nameof(name));
-            PreparedHandoff? handoff=null;
-            if(resolveOwnedConflicts&&name!=Names[0]&&InspectDependencies(name).Any(x=>x.Blocking))
-                handoff=PrepareOwnedConflicts(name);
-            try{ApplyCore(name,handoff);}
-            catch(Exception ex) when(handoff!=null)
+            if(name==Names[0])
             {
-                throw new InvalidOperationException("Shell transition interrupted. Review current owner and Recovery Hub snapshot "+handoff.SnapshotId+". "+ex.Message,ex);
+                ApplyCore(name,null);
+                ShellPickerRuntimeJournal.AcknowledgeNativeFallback();
+                return;
             }
+            ShellPickerRuntimeJournal.RequireClear();
+            var blockers=InspectDependencies(name).Where(x=>x.Blocking).ToArray();
+            if(blockers.Length>0&&(!resolveOwnedConflicts||!CanResolveOwnedConflicts(name)))
+                throw new InvalidOperationException(string.Join(Environment.NewLine,blockers.Select(x=>x.Surface+": "+x.Advice)));
+            var safety=OpsisRecoveryHub.SnapshotShellOwnerHandoff();
+            ShellPickerRuntimeJournal.Begin(name,safety.Id);
+            try
+            {
+                PreparedHandoff? handoff=null;
+                if(resolveOwnedConflicts&&InspectDependencies(name).Any(x=>x.Blocking))
+                    handoff=PrepareOwnedConflicts(name,safety.Id);
+                ShellPickerRuntimeJournal.Advance("ApplyingFiles");
+                ApplyCore(name,handoff);
+                if(!ReplacementTaskbar.ActivityDemand)
+                    throw new IOException("Companion service was not scheduled.");
+                ShellPickerRuntimeJournal.Advance("Completed");
+            }
+            catch(Exception ex)
+            {
+                // Leave persisted stage and snapshot intact. Stop only our
+                // companion; never restart an uncertain native owner here.
+                try { ReplacementTaskbar.Stop(); }
+                catch(Exception stop){throw new AggregateException("Shell transition and companion stop failed. Snapshot: "+safety.Id,ex,stop);}
+                throw new InvalidOperationException("Shell transition interrupted. Select Windows (native) before retrying. Recovery Hub snapshot "+safety.Id+". "+ex.Message,ex);
+            }
+            finally{ShellPickerRuntimeJournal.End();}
         }
         finally { System.Threading.Volatile.Write(ref _applying,0); }
     }
@@ -250,6 +273,7 @@ internal static class ShellPicker
             else OpsisRecoveryHub.ApplyShellVisualFiles(expected,changes);
         }
         finally {OpsisTaskbarDesigner.InvalidateVisualCaches();}
+        ShellPickerRuntimeJournal.Advance("FilesCommitted");
         try
         {
             if(handoff!=null)
@@ -262,6 +286,7 @@ internal static class ShellPicker
             }
             RequireCompanionAdmission();
             if(AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)throw new IOException("Shell owner changed after visual commit.");
+            ShellPickerRuntimeJournal.Advance("ActivatingOwner");
             if(!wasEnabled)ShellAuthorityManager.SetReplacementPreference(true);
             if(Current()!=name)throw new IOException("Shell profile readback failed.");
             Refresh();

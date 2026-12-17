@@ -58,7 +58,7 @@ internal static class ShellAuthorityManager
     // are not silently rewritten and the original Windows taskbar stays usable.
     internal static bool JournalAllowsOverlay()
     {
-        if (RuntimeSessionPolicy.IsTerminating) return false;
+        if (RuntimeSessionPolicy.IsTerminating || !ShellPickerRuntimeJournal.AllowsRuntime) return false;
         if (_transition) return true;
         string path = JournalPath;
         if (_checkedPath == path) return _journalClear;

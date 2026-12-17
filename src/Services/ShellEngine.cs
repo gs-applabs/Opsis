@@ -201,6 +201,7 @@ public static class ShellEngine
     /// <summary>At start-up: re-apply the saved look (also after Explorer was restarted).</summary>
     public static void Resume()
     {
+        if(!ShellPickerRuntimeJournal.AllowsRuntime)return;
         StartMenuKey.Resume();
         TaskbarMouse.Resume();
         ShellStartEngine.Resume();

@@ -125,7 +125,7 @@ public static partial class OpsisRecoveryHub
 
     public static SnapshotManifest Snapshot(string reason) => SnapshotCore(reason, OwnedFiles().Where(IsAllowed));
     internal static SnapshotManifest SnapshotShellOwnerHandoff() =>
-        SnapshotCore("Before switching OPSIS native shell owners",new[]{"settings.json","start-studio.json"});
+        SnapshotCore("Before switching OPSIS shell owners and visual profiles",new[]{"settings.json","start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"});
 
     // A profile-specific restore must not roll back unrelated desktop settings.
     internal static SnapshotManifest SnapshotWorkspaceProfile(string name)
