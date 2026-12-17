@@ -9,7 +9,7 @@ internal static class NativeExplorerFileOperation
 {
     private static readonly Guid FileOperationClass=new("3AD05575-8857-4850-9277-11B85BDB8E09");
     private static readonly Guid ShellItemId=new("43826D1E-E718-42EE-BC55-A1E261C37BFE");
-    private const uint AllowUndo=0x40,WantNukeWarning=0x4000,RecycleOnDelete=0x80000,AddUndoRecord=0x20000000;
+    private const uint AllowUndo=0x40,NoConnectedElements=0x2000,WantNukeWarning=0x4000,RecycleOnDelete=0x80000,AddUndoRecord=0x20000000;
     [ComImport,Guid("947AAB5F-0A5C-4C13-B4D6-4BF7836FC9F8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IFileOperation
     {
@@ -54,7 +54,7 @@ internal static class NativeExplorerFileOperation
             instance=Activator.CreateInstance(type)??throw new IOException("Windows file operation unavailable.");
             var operation=(IFileOperation)instance;
             Check(operation.SetOwnerWindow(owner));
-            Check(operation.SetOperationFlags(AllowUndo|AddUndoRecord|(destination==null?RecycleOnDelete|WantNukeWarning:0u)));
+            Check(operation.SetOperationFlags(AllowUndo|AddUndoRecord|NoConnectedElements|(destination==null?RecycleOnDelete|WantNukeWarning:0u)));
             item=Bind(source);
             if(destination==null)Check(operation.DeleteItem(item,IntPtr.Zero));
             else {folder=Bind(destination);Check(operation.MoveItem(item,folder,null,IntPtr.Zero));}

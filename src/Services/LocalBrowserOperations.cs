@@ -136,13 +136,14 @@ internal static class LocalBrowserOperations
             throw new IOException("Folder copy not published. Review retained staging folder: "+stage,ex);
         }
     }
-    // The native shell handles progress, undo and collision decisions. Limit
-    // this path to explicit single files, not recursive or linked trees.
-    internal static bool NativeFileOperation(string parent,string path,long? bytes,DateTime modified,string? destination,IntPtr owner)
+    // Native shell confirmation/progress and undo, with a bounded preflight
+    // for folders. No automatic permanent delete or copy/delete fallback.
+    private sealed record NativePlan(string Parent,string Source,bool Folder,long? Bytes,DateTime Modified,
+        string? Destination,string? Target,CopyEntry[]? Entries);
+    private static NativePlan ReviewNativePlan(string parent,string path,bool folder,long? bytes,DateTime modified,string? destination,CancellationToken token)
     {
-        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
-            throw new InvalidOperationException("File operation unavailable in this session.");
-        string source=Source(parent,path,false,bytes,modified);
+        token.ThrowIfCancellationRequested();
+        string source=Source(parent,path,folder,bytes,modified);
         string? target=null;
         if(destination==null)
         {
@@ -152,19 +153,54 @@ internal static class LocalBrowserOperations
         else
         {
             destination=LocalFolder(destination);
+            if(folder&&(destination.Equals(source,StringComparison.OrdinalIgnoreCase)||
+                destination.StartsWith(source.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Cannot move a folder into itself.");
             target=Child(destination,Path.GetFileName(source));RequireMissing(target);
         }
-        bool complete=NativeExplorerFileOperation.Execute(source,destination,owner);
-        if(!complete)return false;
-        // A successful shell HRESULT alone does not establish completion.
-        if(File.Exists(source)||Directory.Exists(source))return false;
-        if(target!=null)
-        {
-            MotionDesk.Containers.NativeMigration.RejectReparsePath(target);
-            if(!File.Exists(target)||new FileInfo(target).Length!=bytes)
+        var entries=folder?Inventory(source,token):null;
+        return new(parent,source,folder,bytes,modified,destination,target,entries);
+    }
+    private static void RequireNativeSession()
+    {
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("File operation unavailable in this session.");
+    }
+    internal static async Task<bool> NativeFileOperation(string parent,string path,bool folder,long? bytes,DateTime modified,string? destination,IntPtr owner,CancellationToken token)
+    {
+        RequireNativeSession();
+        if(Thread.CurrentThread.GetApartmentState()!=ApartmentState.STA||SynchronizationContext.Current==null)
+            throw new InvalidOperationException("Native shell command requires the browser UI thread.");
+        var plan=await Task.Run(()=>ReviewNativePlan(parent,path,folder,bytes,modified,destination,token),token);
+        RequireNativeSession();token.ThrowIfCancellationRequested();
+        // Recheck the root selection and collision immediately before the shell
+        // takes over. The native shell can still encounter concurrent changes.
+        Source(plan.Parent,plan.Source,plan.Folder,plan.Bytes,plan.Modified);
+        if(plan.Target!=null){LocalFolder(plan.Destination!);RequireMissing(plan.Target);}
+        if(!NativeExplorerFileOperation.Execute(plan.Source,plan.Destination,owner))return false;
+        // A successful HRESULT alone is not evidence that the file or folder
+        // was transferred. Do not equate inaccessible paths with absence.
+        return await Task.Run(()=>{
+            if(!MissingNativeSource(plan.Source))return false;
+            if(plan.Target==null)return true;
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(plan.Target);
+            if(plan.Folder)
+            {
+                if(!Directory.Exists(plan.Target))throw new IOException("Native move destination folder is missing.");
+                var actual=Inventory(plan.Target,CancellationToken.None);
+                var expected=plan.Entries!;
+                if(actual.Length!=expected.Length||!actual.Select(x=>(x.Relative,x.Folder,x.Length)).SequenceEqual(expected.Select(x=>(x.Relative,x.Folder,x.Length))))
+                    throw new IOException("Native folder move inventory differs; inspect source and destination.");
+            }
+            else if(!File.Exists(plan.Target)||new FileInfo(plan.Target).Length!=plan.Bytes)
                 throw new IOException("Native move result differs; inspect source and destination.");
-        }
-        return true;
+            return true;
+        });
+    }
+    private static bool MissingNativeSource(string path)
+    {
+        try{_ = File.GetAttributes(path);return false;}
+        catch(FileNotFoundException){return true;}catch(DirectoryNotFoundException){return true;}
     }
     private sealed record ClipboardCopy(string Path,string Parent,bool Folder,long? Length,DateTime Modified,string Target);
     private static ClipboardCopy ReviewClipboardItem(string path,string destination,CancellationToken token)

@@ -437,13 +437,12 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         if(picker.ShowDialog(this)!=DialogResult.OK)return;
         string destination=picker.SelectedPath;
         bool crossVolume=move&&!string.Equals(Path.GetPathRoot(row.Path),Path.GetPathRoot(destination),StringComparison.OrdinalIgnoreCase);
-        if(crossVolume&&row.Folder){_status.Text="Cross-volume folder moves: use Windows Explorer.";return;}
         string notice=crossVolume?"Windows handles progress and any collision prompts. Cancel any replacement. / Τα Windows χειρίζονται την πρόοδο και τυχόν συγκρούσεις. Ακυρώστε αντικατάσταση.":"No overwrite / Χωρίς αντικατάσταση.";
         if(MessageBox.Show(this,(move?"Move / Μετακίνηση: ":"Copy / Αντιγραφή: ")+row.Name+"\n→ "+destination+"\n"+notice,
             Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         if(crossVolume)
         {
-            await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Bytes,row.Modified,destination,Handle));
+            await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,destination,Handle,_lifetime.Token));
             return;
         }
         await MutateFolder(current.Path,token=>LocalBrowserOperations.Transfer(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,destination,move,token));
@@ -451,17 +450,16 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private async Task RecycleSelected()
     {
         if(_listing is not { } current||ReviewedSelection() is not Entry row)return;
-        if(row.Folder){_status.Text="For folder recycling use Windows Explorer.";return;}
-        if(MessageBox.Show(this,"Request Recycle Bin for:\n"+row.Path+"\nIf Windows offers permanent deletion, cancel it. / Αν τα Windows προτείνουν οριστική διαγραφή, ακυρώστε.",
+        if(MessageBox.Show(this,"Request Recycle Bin for:\n"+row.Path+(row.Folder?"\nIncluding the folder contents / Μαζί με τα περιεχόμενα":"")+"\nIf Windows offers permanent deletion, cancel it. / Αν τα Windows προτείνουν οριστική διαγραφή, ακυρώστε.",
             Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-        await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Bytes,row.Modified,null,Handle));
+        await RunNativeFileCommand(current.Path,()=>LocalBrowserOperations.NativeFileOperation(current.Path,row.Path,row.Folder,row.Bytes,row.Modified,null,Handle,_lifetime.Token));
     }
-    private async Task RunNativeFileCommand(string folder,Func<bool> command)
+    private async Task RunNativeFileCommand(string folder,Func<Task<bool>> command)
     {
         if(_busy||_closed)return;
         _busy=true;EnableCommands();
         string result;
-        try{result=command()?"Native operation completed; verify in Explorer / Ολοκληρώθηκε η εντολή Windows.":"Cancelled or incomplete / Ακυρώθηκε ή δεν ολοκληρώθηκε.";}
+        try{result=await command()?"Native operation completed; verify in Explorer / Ολοκληρώθηκε η εντολή Windows.":"Cancelled or incomplete / Ακυρώθηκε ή δεν ολοκληρώθηκε.";}
         catch(Exception ex){result=ex.Message;}
         finally{_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
         if(!_closed&&!IsDisposed){await Navigate(folder,false);_status.Text=result;}
