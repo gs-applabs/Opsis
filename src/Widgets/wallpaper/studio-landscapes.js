@@ -61,6 +61,32 @@ float finFish(vec2 d,float t){
  float ventral=step(q.y,-.34)*(1.-smoothstep(.79,.94,-q.y+2.7*abs(q.x-.29)));
  return max(body,max(tail,max(dorsal,ventral)));
 }
+
+/* Native-resolution original terrain, conifer and precipitation primitives.
+   All remaster animation uses integer harmonics of a 30-second phase. */
+float remasterTree(vec2 q,float h,float seed,float wind,float snow){
+ float v=q.y/h;
+ float bend=wind*v*v*.14*h;
+ float x=abs(q.x-bend);
+ float trunk=(1.-smoothstep(h*.022,h*.043,x))*step(-.05,v)*step(v,1.);
+ float levels=v*(8.+floor(seed*3.));
+ float tooth=fract(levels);
+ float span=h*(1.-v)*(.18+.43*pow(1.-tooth,1.35));
+ float needles=noise(vec2(q.x*890.,q.y*760.+seed*21.));
+ float edge=span*(.88+.20*needles);
+ float crown=(1.-smoothstep(edge-.002,edge+.0015,x))*step(.08,v)*step(v,1.);
+ float cap=smoothstep(.57,.90,tooth)*crown*snow;
+ return max(trunk,crown)*(1.+cap);
+}
+float remasterSnow(vec2 p,float a,float density,float speed,float seed){
+ vec2 q=p*density+vec2(sin(a)*.70+sin(2.*a)*.21,a/(2.*PI)*speed);
+ vec2 id=floor(q),f=fract(q)-.5;
+ float h=hash(vec2(id.x,mod(id.y,speed))+seed);
+ vec2 off=vec2(hash(vec2(id.x,mod(id.y,speed))+seed+3.),hash(vec2(id.x,mod(id.y,speed))+seed+7.))*.66-.33;
+ float radius=.022+.068*h*h;
+ return (1.-smoothstep(radius,radius+.025,length(f-off)))*smoothstep(.42,.93,h);
+}
+
 float soaring(vec2 d,float phase){
  float x=abs(d.x)/.030;
  float beat=sin(phase+(d.x<0.?-.17:.17));
@@ -352,50 +378,113 @@ vec3 scene(vec2 p,vec2 u,float t){
 }`,
         'Studio Canyon': `
 vec3 scene(vec2 p,vec2 u,float t){
- float current=p.x-.19*sin(u.y*3.+t*.03);
- vec3 c=skyLight(p,t,vec2(.38,.23),vec3(.91,.66,.48),vec3(.39,.51,.63));
+ float a=2.*PI*mod(t,30.)/30.;
+ vec2 sun=vec2(-.52,.25);
+ float sunHalo=exp(-length(p-sun)*5.5);
+ vec3 c=ramp(vec3(.94,.64,.40),vec3(.20,.36,.53),smoothstep(.32,1.,u.y));
+ c+=vec3(.38,.17,.055)*sunHalo;
+ c=mix(c,vec3(1.,.91,.73),disc(p-sun,.028));
+ vec2 cloudPos=vec2(p.x+.035*sin(a),u.y*3.);
+ float cloud=smoothstep(.49,.75,fb(cloudPos*vec2(4.,2.8)+8.))*band(u.y-.74,.12);
+ c=mix(c,vec3(.94,.72,.56),cloud*.47);
+ float x=p.x;
+ float riverCenter=.10*sin(5.2*u.y+.5)-.12*sin(2.2*u.y);
+ float riverWidth=.05+.38*pow(max(0.,.49-u.y),1.1);
  for(int i=0;i<5;i++){
-  float k=float(i), dist=abs(current+.024*k);
-  float crest=.61+dryRidge(p.x*(5.+k)+k*5.,8.+k)*.25-k*.040;
-  float canyon=smoothstep(.14+k*.024,.22+k*.025,dist);
-  float ridgeLines=sin(u.y*(111.+k*7.)+.9*sin(p.x*7.+k)+4.*fb(p*10.));
-  vec3 base=mix(vec3(.54,.29,.24),vec3(.34,.105,.080),k*.23);
-  c=mix(c,base*(.53+.64*fb(vec2(p.x*34.,u.y*12.))+ridgeLines*.095),canyon*(1.-smoothstep(crest,crest+.002,u.y)));
+  float k=float(i);
+  float relief=dryRidge(x*(3.4+k*.95)+k*9.,19.+k*3.);
+  float top=.77-.071*k+.16*relief;
+  float inner=riverWidth+.29-.052*k+.045*noise(vec2(u.y*13.,k+4.));
+  float flank=smoothstep(inner-.005,inner+.006,abs(x-riverCenter)+.07*sin(u.y*7.+k));
+  float silhouette=1.-smoothstep(top,top+.002,u.y);
+  float stratum=u.y*94.+6.*fb(vec2(x*4.8,u.y*3.))+2.6*sin(x*11.+k);
+  float beds=.5+.5*sin(stratum),fracture=1.-abs(2.*noise(vec2(x*78.+k,u.y*9.))-1.);
+  float lit=smoothstep(-.45,.50,-x+.22*sin(u.y*8.));
+  vec3 rock=ramp(vec3(.25,.079,.062),vec3(.80,.36,.17),lit*.75+.11);
+  rock*=.64+.24*beds+.21*noise(vec2(x*144.,u.y*105.))+.16*fracture;
+  rock=mix(vec3(.64,.40,.32),rock,.46+.13*k);
+  c=mix(c,rock,silhouette*flank);
  }
- float bed=.16+.023*sin(p.x*9.);
- if(u.y<bed)c=mix(c,waterBands(p,u.y-bed,t,vec2(.19,.02),vec3(.13,.20,.20),vec3(.38,.43,.30)),(1.-smoothstep(.03,.27,abs(current)))*.85);
+ float waterMask=(1.-smoothstep(riverWidth-.005,riverWidth+.006,abs(x-riverCenter)))*(1.-smoothstep(.43,.46,u.y));
+ float depth=.17/(.49-u.y+.035);
+ vec2 flow=vec2((x-riverCenter)*depth*9.,depth);
+ float waves=sin(flow.y*39.-4.*a+sin(flow.x*4.+a)*1.3);
+ float ripples=sin(flow.y*83.+flow.x*7.-7.*a);
+ float glints=pow(max(0.,.65*waves+.35*ripples),8.);
+ vec3 water=ramp(vec3(.061,.19,.21),vec3(.25,.49,.43),.48+.24*waves+.14*ripples);
+ water+=vec3(.78,.48,.22)*glints*band(x-riverCenter+.07*sin(flow.y),.11)*.72;
+ float shore=band(abs(x-riverCenter)-riverWidth,.007);
+ water=mix(water,vec3(.67,.75,.66),shore*(.3+.3*waves));
+ c=mix(c,water,waterMask);
+ float dust=band(u.y-.39,.055)*smoothstep(.40,.74,fb(vec2(x*6.+.15*sin(a),u.y*17.)));
+ c=mix(c,vec3(.87,.64,.47),dust*.14);
  return c;
 }`,
         'Studio Snowfall': `
 vec3 scene(vec2 p,vec2 u,float t){
- vec3 c=skyLight(p,t,vec2(-.58,.19),vec3(.82,.80,.79),vec3(.32,.49,.63));
- for(int i=0;i<4;i++){
-  float k=float(i),z=10.+k*11.,x=p.x+k*.9;
-  float ground=.60-k*.128+.13*dryRidge(x*4.,k+77.);
-  float h=.065+.12*hash(vec2(floor(x*z),k))+k*.005;
-  float tree=spruce(vec2((fract(x*z)-.5)/z,u.y-ground),h,k*.711);
-  vec3 ice=ramp(vec3(.69,.76,.80),vec3(.31,.46,.58),k*.33);
-  c=mix(c,ice*(.87+.24*noise(p*46.)),max(tree,1.-smoothstep(ground,ground+.002,u.y)));
-  c+=vec3(.92,.95,1.)*stars(p+vec2(t*(.016+k*.008),t*(.025+k*.022)),t,68.-k*14.)*(.38+k*.12);
+ float a=2.*PI*mod(t,30.)/30.;
+ vec3 c=ramp(vec3(.83,.88,.90),vec3(.23,.39,.55),smoothstep(.18,1.,u.y));
+ vec2 sun=p-vec2(-.59,.23);
+ c+=vec3(.44,.38,.26)*exp(-length(sun)*6.)*.45;
+ float distant=.49+.19*dryRidge(p.x*3.7,99.);
+ float snowline=.54+.055*noise(vec2(p.x*21.,5.));
+ vec3 mountain=ramp(vec3(.34,.48,.59),vec3(.86,.91,.94),smoothstep(snowline-.04,snowline+.09,u.y));
+ c=mix(c,mountain,1.-smoothstep(distant,distant+.002,u.y));
+ for(int i=0;i<5;i++){
+  float k=float(i),density=16.+k*3.;
+  float x=p.x+k*.71;
+  float ground=.48-k*.104+.065*dryRidge(x*4.,77.+k);
+  float cell=floor(x*density);
+  float seed=hash(vec2(cell,k+11.));
+  float height=.085+k*.034+.085*seed;
+  float trunkX=(fract(x*density)-.5)/density;
+  float tree=remasterTree(vec2(trunkX,u.y-ground),height,seed,.23*sin(a+k)+.12*sin(3.*a+seed*4.),1.);
+  vec3 needles=ramp(vec3(.49,.63,.69),vec3(.063,.19,.23),k*.24);
+  vec3 treeColor=mix(needles,vec3(.82,.89,.92),clamp(tree-1.,0.,1.)*.88);
+  float terrain=1.-smoothstep(ground,ground+.002,u.y);
+  vec3 bank=ramp(vec3(.65,.76,.82),vec3(.37,.51,.61),.38+.32*sin(p.x*12.+k)+.16*noise(p*90.));
+  c=mix(c,bank,terrain);
+  c=mix(c,treeColor,clamp(tree,0.,1.));
+  float mist=band(u.y-ground-.024,.055)*smoothstep(.30,.73,fb(vec2(x*6.+.16*sin(a),u.y*17.)));
+  c=mix(c,vec3(.73,.82,.86),mist*(.20-.025*k));
+  c+=vec3(.93,.97,1.)*remasterSnow(p,a,85.-k*12.,5.+k*3.,k+12.)*(.25+k*.11);
  }
  return c;
 }`,
         'Studio Fireflies': `
 vec3 scene(vec2 p,vec2 u,float t){
- vec2 m=p-vec2(.27,.255);
- vec3 c=ramp(vec3(.12,.21,.26),vec3(.019,.048,.10),u.y);
- c+=vec3(.51,.55,.64)*band(length(m),.102)*.35;
- c=mix(c,lunar(m,.070,.53),disc(m,.070));
- for(int i=0;i<4;i++){
-  float k=float(i),z=10.+k*9.,x=p.x+k*.61;
-  float ground=.54-k*.095+.15*dryRidge(x*2.,4.+k);
-  float tree=spruce(vec2((fract(x*z)-.5)/z,u.y-ground),.08+.12*hash(vec2(floor(z*x),k)),k*.71);
-  c=mix(c,vec3(.07,.19,.16)/(1.+k*.52),max(tree,1.-smoothstep(ground,ground+.002,u.y)));
+ float a=2.*PI*mod(t,30.)/30.;
+ vec2 moon=p-vec2(.35,.29);
+ vec3 c=ramp(vec3(.095,.22,.23),vec3(.010,.026,.067),u.y);
+ c+=vec3(.32,.43,.48)*exp(-length(moon)*7.)*.48;
+ c=mix(c,lunar(moon,.046,.68),disc(moon,.046));
+ float starsStill=stars(p,0.,112.);
+ c+=vec3(.49,.65,.82)*starsStill*smoothstep(.52,.9,u.y)*(.85+.15*sin(a));
+ float opening=.24+.075*sin(u.y*6.);
+ for(int i=0;i<5;i++){
+  float k=float(i),density=14.+k*3.;
+  float x=p.x+k*.77;
+  float ground=.49-k*.089+.064*dryRidge(x*3.1,14.+k);
+  float seed=hash(vec2(floor(x*density),k+2.));
+  float tree=remasterTree(vec2((fract(x*density)-.5)/density,u.y-ground),.095+k*.025+.12*seed,seed,.16*sin(a+k)+.09*sin(2.*a+seed),0.);
+  float side=smoothstep(opening-.04,opening+.08,abs(p.x+.08*sin(u.y*9.)));
+  vec3 foliage=ramp(vec3(.14,.28,.25),vec3(.012,.049,.043),k*.23);
+  c=mix(c,foliage*(.78+.22*noise(p*87.)),clamp(tree,0.,1.)*mix(.45,1.,side));
+  c=mix(c,foliage*.61,1.-smoothstep(ground-.005,ground+.005,u.y));
+  float mist=band(u.y-ground-.022,.049)*smoothstep(.37,.72,fb(vec2(x*5.+.10*sin(a),u.y*15.)));
+  c=mix(c,vec3(.19,.32,.31),mist*.11);
  }
- for(int i=0;i<18;i++){
-  float k=float(i), h=hash(vec2(k,9.));vec2 d=p-vec2(hash(vec2(k,3.))*1.7-.85+.05*sin(t*.44+k),-.37+h*.39+.04*sin(t*.73+k));
-  float glow=.17+.83*pow(.5+.5*sin(t*(.9+h)+k),3.);
-  c+=vec3(1.,.76,.29)*glow*(band(length(d),.024)*.23+band(length(d),.004)*.97);
+ for(int i=0;i<32;i++){
+  float k=float(i),seed=hash(vec2(k,9.)),z=.35+.65*hash(vec2(k,17.));
+  float phase=k*2.399;
+  vec2 center=vec2(hash(vec2(k,3.))*1.65-.825+.055*sin(a*(1.+floor(seed*3.))+phase),
+    -.40+seed*.58+.035*sin(2.*a+phase)+.014*cos(5.*a+k));
+  vec2 d=p-center;
+  float blink=.035+.965*pow(.5+.5*sin(a*(3.+floor(seed*6.))+phase),5.);
+  float radius=.002+.003*z;
+  float core=exp(-dot(d,d)/(radius*radius));
+  float halo=exp(-length(d)/(.012+.017*z));
+  c+=vec3(1.,.80,.28)*blink*(core*.86+halo*.19)*z;
  }
  return c;
 }`
