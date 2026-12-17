@@ -5,33 +5,51 @@ namespace MotionDesk.Containers;
 
 [Flags]
 internal enum ContainerResizeEdge { None=0, Left=1, Right=2, Top=4, Bottom=8 }
-internal enum ContainerRevealEdge { Auto, Top, Bottom }
+internal enum ContainerRevealEdge { Auto, Top, Bottom, Left, Right }
 
 /// <summary>Pixel geometry only; no HWND, global hook, timer or persisted schema dependency.</summary>
 internal static class ContainerEdgeGeometry
 {
     internal static ContainerRevealEdge ParseReveal(string? value) => value switch
     {
-        "top" => ContainerRevealEdge.Top, "bottom" => ContainerRevealEdge.Bottom, _ => ContainerRevealEdge.Auto
+        "top" => ContainerRevealEdge.Top, "bottom" => ContainerRevealEdge.Bottom,
+        "left" => ContainerRevealEdge.Left, "right" => ContainerRevealEdge.Right, _ => ContainerRevealEdge.Auto
     };
     internal static string RevealKey(ContainerRevealEdge value) => value switch
     {
-        ContainerRevealEdge.Top => "top", ContainerRevealEdge.Bottom => "bottom", _ => "auto"
+        ContainerRevealEdge.Top => "top", ContainerRevealEdge.Bottom => "bottom",
+        ContainerRevealEdge.Left => "left", ContainerRevealEdge.Right => "right", _ => "auto"
     };
     internal static ContainerRevealEdge ResolveReveal(ContainerRevealEdge requested, Rectangle bounds, Rectangle area)
     {
         if (requested != ContainerRevealEdge.Auto) return requested;
+        // Portrait containers favor a vertical reveal strip; landscape/square containers
+        // retain the horizontal behavior. Compare the center in the current monitor work area.
+        if (bounds.Height > bounds.Width)
+            return (long)bounds.Left + bounds.Right <= (long)area.Left + area.Right
+                ? ContainerRevealEdge.Left : ContainerRevealEdge.Right;
         return (long)bounds.Top + bounds.Bottom <= (long)area.Top + area.Bottom
             ? ContainerRevealEdge.Top : ContainerRevealEdge.Bottom;
     }
+    internal static bool IsSide(ContainerRevealEdge edge) => edge is ContainerRevealEdge.Left or ContainerRevealEdge.Right;
     internal static Rectangle TitleBounds(Rectangle expanded, int titleHeight, ContainerRevealEdge edge)
     {
+        if (IsSide(edge))
+        {
+            int width = Math.Clamp(titleHeight + 2, 1, Math.Max(1, expanded.Width));
+            return new Rectangle(edge == ContainerRevealEdge.Right ? expanded.Right - width : expanded.Left, expanded.Y, width, expanded.Height);
+        }
         int height = Math.Clamp(titleHeight + 2, 1, Math.Max(1, expanded.Height));
         return new Rectangle(expanded.X, edge == ContainerRevealEdge.Bottom ? expanded.Bottom - height : expanded.Top, expanded.Width, height);
     }
-    internal static Rectangle ExpandFromTitle(Rectangle title, int height, ContainerRevealEdge edge)
+    internal static Rectangle ExpandFromTitle(Rectangle title, Size expandedSize, ContainerRevealEdge edge)
     {
-        height = Math.Max(title.Height, height);
+        if (IsSide(edge))
+        {
+            int width = Math.Max(title.Width, expandedSize.Width);
+            return new Rectangle(edge == ContainerRevealEdge.Right ? title.Right - width : title.Left, title.Y, width, title.Height);
+        }
+        int height = Math.Max(title.Height, expandedSize.Height);
         return new Rectangle(title.X, edge == ContainerRevealEdge.Bottom ? title.Bottom - height : title.Top, title.Width, height);
     }
     internal static ContainerResizeEdge Hit(Size size, Point point, int band, int corner)

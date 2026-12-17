@@ -343,9 +343,25 @@ foreach(var edge in new[]{ContainerRevealEdge.Top,ContainerRevealEdge.Bottom})
 {
     var title=ContainerEdgeGeometry.TitleBounds(bottomContainer,30,edge);
     Check(title.Height==32 && (edge==ContainerRevealEdge.Top?title.Top==bottomContainer.Top:title.Bottom==bottomContainer.Bottom),"collapsed anchor "+edge);
-    Check(ContainerEdgeGeometry.ExpandFromTitle(title,bottomContainer.Height,edge)==bottomContainer,"reversible collapsed geometry "+edge);
+    Check(ContainerEdgeGeometry.ExpandFromTitle(title,bottomContainer.Size,edge)==bottomContainer,"reversible collapsed geometry "+edge);
 }
 Check(ContainerEdgeGeometry.ParseReveal("unknown")==ContainerRevealEdge.Auto && ContainerEdgeGeometry.RevealKey(ContainerRevealEdge.Bottom)=="bottom","old and unknown settings default to auto");
+var portraitLeft = new Rectangle(-1180,120,180,560);
+var portraitRight = new Rectangle(-200,120,180,560);
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Auto,portraitLeft,edgeArea)==ContainerRevealEdge.Left,"portrait on negative monitor left");
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Auto,portraitRight,edgeArea)==ContainerRevealEdge.Right,"portrait on negative monitor right");
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Top,portraitLeft,edgeArea)==ContainerRevealEdge.Top,"manual top overrides portrait");
+Check(ContainerEdgeGeometry.ResolveReveal(ContainerRevealEdge.Right,edgeStart,edgeArea)==ContainerRevealEdge.Right,"manual right overrides landscape");
+foreach(var edge in new[]{ContainerRevealEdge.Left,ContainerRevealEdge.Right})
+{
+    var title=ContainerEdgeGeometry.TitleBounds(portraitLeft,30,edge);
+    Check(title.Width==32 && title.Height==portraitLeft.Height && (edge==ContainerRevealEdge.Left?title.Left==portraitLeft.Left:title.Right==portraitLeft.Right),"side strip anchor "+edge);
+    Check(ContainerEdgeGeometry.ExpandFromTitle(title,portraitLeft.Size,edge)==portraitLeft,"side expand preserves width and height "+edge);
+    title.Offset(60,40);
+    var moved=portraitLeft;moved.Offset(60,40);
+    Check(ContainerEdgeGeometry.ExpandFromTitle(title,portraitLeft.Size,edge)==moved,"moving side strip preserves full geometry "+edge);
+    Check(ContainerEdgeGeometry.ParseReveal(ContainerEdgeGeometry.RevealKey(edge))==edge,"persist side mode "+edge);
+}
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

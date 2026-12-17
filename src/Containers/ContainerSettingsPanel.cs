@@ -164,8 +164,8 @@ namespace MotionDesk.Containers
                     (model.Extra ??= new())[ContainerWindow.AutoHeightKey] = System.Text.Json.JsonSerializer.SerializeToElement(enabled));
             Chk(T("DCM.HoverRollUp"), c.Appearance.HoverRollUp, (k, v) => { k.Appearance.HoverRollUp = v; k.RolledUp = false; });
             var reveal = new FlatComboBox { Width = compact ? 136 : 190 };
-            string[] revealLabels = [T("DCM.Auto"), MainWindow.StudioText("Top", "Επάνω"), MainWindow.StudioText("Bottom", "Κάτω")];
-            ContainerRevealEdge[] revealModes = [ContainerRevealEdge.Auto, ContainerRevealEdge.Top, ContainerRevealEdge.Bottom];
+            string[] revealLabels = [T("DCM.Auto"), MainWindow.StudioText("Top", "Επάνω"), MainWindow.StudioText("Bottom", "Κάτω"), MainWindow.StudioText("Left", "Αριστερά"), MainWindow.StudioText("Right", "Δεξιά")];
+            ContainerRevealEdge[] revealModes = [ContainerRevealEdge.Auto, ContainerRevealEdge.Top, ContainerRevealEdge.Bottom, ContainerRevealEdge.Left, ContainerRevealEdge.Right];
             string revealLabel = MainWindow.StudioText("Auto-hide anchor", "Πλευρά αυτόματης απόκρυψης");
             reveal.AccessibleName = revealLabel;
             reveal.SetItems(revealLabels, revealLabels[Array.IndexOf(revealModes, ContainerWindow.RevealEdgeOf(c))]);
