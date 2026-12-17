@@ -45,7 +45,7 @@ internal sealed class ReplacementTaskbar : Form
     }
     private readonly Button _taskView = new();
     private readonly Button _clock = new();
-    private readonly Button _desktop=new(){Text="▏",TabStop=true,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
+    private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
     private bool _desktopRequested;
     private string? _content;
     private bool _vertical;

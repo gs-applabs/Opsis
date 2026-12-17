@@ -314,7 +314,7 @@ public static class NativeShellThemeBridge
                 .Select(k=>{
                     current.TryGetValue(k,out var a);defaults.TryGetValue(k,out var b);
                     return new SettingReview(k,a?.Kind??b?.Kind??"Unset",a?.Display??"[Unset]",b?.Display??"[Unset]",
-                        a?.Raw!=b?.Raw,k==KeyFor(id)&&a!=null&&a.Kind!="Unsupported");
+                        a?.Raw!=b?.Raw,k==KeyFor(id)&&a!=null&&(a.Kind=="Text"||a.Kind=="Boolean"&&KeyFor(id)=="showSettingsItem"));
                 }).ToArray();
         }
         finally{Gate.Release();}

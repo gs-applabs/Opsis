@@ -161,13 +161,14 @@ public sealed class AppearanceService
             _effects.ConfigureAeroApps(apps,()=>AutomaticAllowed&&MotionDesk.UI.WindowsAeroEffects.MaterialPermitted&&
                 MotionDesk.Services.OpsisModCompatibility.AeroNativeMaterialAllowed());
             _effects.Apply(_settings.Effects);
-            bool need = _settings.Effects.AnyWindowEffect || apps.Length>0;
+            // Keep event-based cleanup admission until owned requests are actually released.
+            bool need = _settings.Effects.AnyWindowEffect || apps.Length>0 || _effects.AeroCleanupOutstanding;
             if (need && _watcher == null) _watcher = new WinEventWatcher(
                 h => { if (AutomaticAllowed) _effects.OnForegroundChanged(h); },
                 h => { if (AutomaticAllowed) _effects.ApplyToWindow(h); });
             else if (!need && _watcher != null) { _watcher.Dispose(); _watcher = null; }
         }
-        catch (Exception) { /* an effect that fails must never take Opsis down */ }
+        catch (Exception ex) { MotionDesk.Services.RotatingLogger.WriteRecurring(MotionDesk.Services.RotatingLogger.RecurringSource.Experience,"Window effect application: "+ex.Message); }
     }
 
     /// <summary>Saves the user's original values once, before anything is changed.</summary>

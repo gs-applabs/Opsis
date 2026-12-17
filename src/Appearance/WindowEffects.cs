@@ -92,6 +92,7 @@ public sealed class WindowEffectsEngine
     private Func<bool>? _aeroAdmission;
     private bool _aeroCleanupPending;
     internal int AeroOwnedCount=>_aeroLeases.Count;
+    internal bool AeroCleanupOutstanding=>_aeroLeases.Count>0;
     internal void ConfigureAeroApps(string[] apps,Func<bool>? admission)
     {
         if(!_aeroApps.SequenceEqual(apps,StringComparer.OrdinalIgnoreCase))
@@ -122,6 +123,7 @@ public sealed class WindowEffectsEngine
     }
     private void ApplyAeroApp(IntPtr h)
     {
+        if(_aeroCleanupPending){ReleaseAeroApps();_aeroCleanupPending=_aeroLeases.Count!=0;}
         if(!AeroAllowed){if(_aeroLeases.Count>0)ReleaseAeroApps();return;}
         foreach(var stale in _aeroLeases.Where(p=>!_dwm.IsAlive(p.Key)||_dwm.Identity(p.Key)!=(p.Value.Pid,p.Value.Thread)).Select(p=>p.Key).ToArray())
             _aeroLeases.Remove(stale);

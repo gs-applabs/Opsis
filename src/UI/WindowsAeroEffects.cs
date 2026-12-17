@@ -40,7 +40,7 @@ internal static class WindowsAeroEffects
         try {var margin=new FrameMargins{Top=Math.Max(0,top)};return DwmExtendFrameIntoClientArea(hwnd,ref margin)>=0;}
         catch(DllNotFoundException){return false;}catch(EntryPointNotFoundException){return false;}
     }
-    private sealed record Applied(IntPtr Handle,int Before);
+    private sealed record Applied(IntPtr Handle,int Before,bool Yielded=false);
     private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
     internal static bool Requested
     {
@@ -72,14 +72,25 @@ internal static class WindowsAeroEffects
         if (!TryRead(f.Handle,out int current)) return;
         if (Effective)
         {
-            if(old!=null) return; // do not fight a later change by another owner
-            if(current==3)return;
-            if(GlassBlur.TryApplySystemBackdrop(f.Handle,3) && TryRead(f.Handle,out int actual) && actual==3)
+            if(old!=null)
+            {
+                if(!old.Yielded&&current!=3){Owned.Remove(f);Owned.Add(f,old with {Yielded=true});}
+                return; // do not fight a later change by another owner
+            }
+            if(current is not (0 or 1))return; // preserve an explicit competing material
+            if(GlassBlur.TryApplySystemBackdrop(f.Handle,3))
+            {
+                // Remember an accepted request even if immediate readback is unavailable.
                 Owned.Add(f,new Applied(f.Handle,current));
+                if(TryRead(f.Handle,out int actual)&&actual!=3)
+                {Owned.Remove(f);Owned.Add(f,new Applied(f.Handle,current,true));}
+            }
         }
         else if (old!=null)
         {
-            if(current!=3 || GlassBlur.TryApplySystemBackdrop(f.Handle,old.Before)) Owned.Remove(f);
+            if(old.Yielded||current!=3){Owned.Remove(f);return;}
+            if(GlassBlur.TryApplySystemBackdrop(f.Handle,old.Before)&&TryRead(f.Handle,out int restored)&&restored==old.Before)
+                Owned.Remove(f);
         }
     }
 }
