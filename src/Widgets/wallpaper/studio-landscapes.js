@@ -406,7 +406,7 @@ vec3 scene(vec2 p,vec2 u,float t){
   c=mix(c,rock,silhouette*flank);
  }
  float waterMask=(1.-smoothstep(riverWidth-.005,riverWidth+.006,abs(x-riverCenter)))*(1.-smoothstep(.43,.46,u.y));
- float depth=.17/(.49-u.y+.035);
+ float depth=.17/max(.035,.49-u.y+.035);
  vec2 flow=vec2((x-riverCenter)*depth*9.,depth);
  float waves=sin(flow.y*39.-4.*a+sin(flow.x*4.+a)*1.3);
  float ripples=sin(flow.y*83.+flow.x*7.-7.*a);
