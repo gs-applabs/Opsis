@@ -110,7 +110,8 @@ internal static class ShellPicker
     // mod disablement and no new native hook or injection. The safety backup
     // is retained if any step fails; never automatically restart a previous
     // native owner after an uncertain transition.
-    private static void ResolveOwnedConflicts(string name)
+    private sealed record PreparedHandoff(Dictionary<string,byte[]?> Expected,Dictionary<string,byte[]> Changes,string SnapshotId);
+    private static PreparedHandoff PrepareOwnedConflicts(string name)
     {
         if(!CanResolveOwnedConflicts(name))throw new InvalidOperationException("Native owner handoff is not currently admissible.");
         var before=ReadNativeState(AppSettings.Load());
@@ -125,7 +126,7 @@ internal static class ShellPicker
             ClassicStartMenu.CloseOpen();
             // The same owned-settings journal now protects the two native
             // preference files. No schema migration or unknown-property loss.
-            var expected=OpsisRecoveryHub.CaptureShellOwnerFiles();
+            var expected=OpsisRecoveryHub.CaptureUnifiedShellFiles();
             var current=AppSettings.Load();
             if(current.ReplaceWindowsTaskbar||ReadNativeState(current)!=before||StartStudioPreferences.Read().MenuStyle!=classic)
                 throw new IOException("Native settings changed during handoff.");
@@ -153,14 +154,7 @@ internal static class ShellPicker
             }
             if(InspectDependencies(name).Any(x=>x.Blocking&&!IsOwnedConflict(x)))
                 throw new IOException("New external or recovery blocker during handoff.");
-            OpsisRecoveryHub.ApplyShellOwnerFiles(expected,changes);
-            AppSettings.PublishExternalSettingsCommit();
-            if(ReadNativeState(AppSettings.Load())!=NeutralNative||
-                StartStudioPreferences.Read().MenuStyle!="Off"||ShellEngine.TaskbarConfigured||
-                ShellStartEngine.StartConfigured||TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose)
-                throw new IOException("Native preference readback failed.");
-            if(InspectDependencies(name).Any(x=>x.Blocking))
-                throw new IOException("A shell dependency still blocks activation.");
+            return new PreparedHandoff(expected,changes,safety.Id);
         }
         catch(Exception ex)
         {
@@ -187,12 +181,19 @@ internal static class ShellPicker
         {
             if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating)
                 throw new InvalidOperationException("Shell changes unavailable in this session.");
-            if(resolveOwnedConflicts&&name!=Names[0]&&InspectDependencies(name).Any(x=>x.Blocking))ResolveOwnedConflicts(name);
-            ApplyCore(name);
+            if(!Names.Contains(name,StringComparer.Ordinal))throw new ArgumentOutOfRangeException(nameof(name));
+            PreparedHandoff? handoff=null;
+            if(resolveOwnedConflicts&&name!=Names[0]&&InspectDependencies(name).Any(x=>x.Blocking))
+                handoff=PrepareOwnedConflicts(name);
+            try{ApplyCore(name,handoff);}
+            catch(Exception ex) when(handoff!=null)
+            {
+                throw new InvalidOperationException("Shell transition interrupted. Review current owner and Recovery Hub snapshot "+handoff.SnapshotId+". "+ex.Message,ex);
+            }
         }
         finally { System.Threading.Volatile.Write(ref _applying,0); }
     }
-    private static void ApplyCore(string name)
+    private static void ApplyCore(string name,PreparedHandoff? handoff)
     {
         if (name==Names[0])
         {
@@ -204,10 +205,15 @@ internal static class ShellPicker
             return;
         }
         var recipe=For(name);
-        var blockers=InspectDependencies(name).Where(x=>x.Blocking).ToArray();
-        if(blockers.Length>0)throw new InvalidOperationException(string.Join(Environment.NewLine,blockers.Select(x=>x.Surface+": "+x.Advice)));
-        RequireCompanionAdmission();
-        var expected=OpsisRecoveryHub.CaptureShellVisualFiles();
+        void CheckBeforeCommit()
+        {
+            var blockers=InspectDependencies(name).Where(x=>x.Blocking&&(handoff==null||!IsOwnedConflict(x))).ToArray();
+            if(blockers.Length>0)throw new InvalidOperationException(string.Join(Environment.NewLine,blockers.Select(x=>x.Surface+": "+x.Advice)));
+            if(handoff==null)RequireCompanionAdmission();
+            else if(AppSettings.Load().ReplaceWindowsTaskbar)throw new IOException("Native owner changed during preparation.");
+        }
+        CheckBeforeCommit();
+        var expected=handoff?.Expected??OpsisRecoveryHub.CaptureShellVisualFiles();
         OpsisTaskbarDesigner.InvalidateVisualCaches();
         var start=StartStudioPreferences.Read();
         var before=OpsisTaskbarDesigner.Read();
@@ -217,26 +223,43 @@ internal static class ShellPicker
         var nextMonitors=OpsisTaskbarDesigner.ReadMonitorProfiles().ToDictionary(x=>x.Key,x=>Bar(recipe,x.Value),StringComparer.OrdinalIgnoreCase);
         if (!StartStudioPreferences.ValidCompanionMenuStyle(recipe.Menu) || !StartStudioPreferences.ValidWindowChromeStyle(recipe.Chrome)
             || !OpsisStartButtonArt.IsValid(recipe.Button)) throw new InvalidDataException("Invalid built-in shell recipe.");
-        var changes=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+        var changes=handoff?.Changes??new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
         if(!MatchesStart(recipe,start))
         {
-            start.CompanionMenuStyle=recipe.Menu;start.WindowChromeStyle=recipe.Chrome;start.StartButtonStyle=recipe.Button;
-            start.DisplayStyle=recipe.Display;start.GroupByFolder=recipe.Group;
-            changes["start-studio.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(start,new System.Text.Json.JsonSerializerOptions{WriteIndented=true});
+            // Preserve independent EPIFANEIA, pins, and unknown fields. Merge
+            // the already reviewed classic Start shutdown into this same file.
+            var raw=changes.GetValueOrDefault("start-studio.json")??expected["start-studio.json"];
+            var obj=raw!=null?ReadHandoffObject(raw):ReadHandoffObject(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(start));
+            obj["CompanionMenuStyle"]=recipe.Menu;obj["WindowChromeStyle"]=recipe.Chrome;obj["StartButtonStyle"]=recipe.Button;
+            obj["DisplayStyle"]=recipe.Display;obj["GroupByFolder"]=recipe.Group;
+            changes["start-studio.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(obj,new System.Text.Json.JsonSerializerOptions{WriteIndented=true});
         }
         if(!OpsisTaskbarDesigner.Equivalent(before,next))
             changes["taskbar-designer.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(next,new System.Text.Json.JsonSerializerOptions{WriteIndented=true});
         if(!SameMonitors(monitors,nextMonitors))
             changes["taskbar-monitor-profiles.json"]=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(nextMonitors);
-        RequireCompanionAdmission();
+        CheckBeforeCommit();
         if(AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)throw new IOException("Shell owner changed during preparation.");
-        // The visual batch is independently durable. Owner admission follows
-        // only after it commits; interruption cannot leave a partial visual plan.
+        // When an owned handoff is needed, the native preferences and all
+        // three visual files are committed together under one durable journal.
+        // Runtime suspension and ShellAuthority activation stay independent.
         DesktopLauncher.CloseStart();
-        try {OpsisRecoveryHub.ApplyShellVisualFiles(expected,changes);}
+        try
+        {
+            if(handoff!=null)OpsisRecoveryHub.ApplyUnifiedShellFiles(expected,changes);
+            else OpsisRecoveryHub.ApplyShellVisualFiles(expected,changes);
+        }
         finally {OpsisTaskbarDesigner.InvalidateVisualCaches();}
         try
         {
+            if(handoff!=null)
+            {
+                AppSettings.PublishExternalSettingsCommit();
+                if(ReadNativeState(AppSettings.Load())!=NeutralNative||
+                    StartStudioPreferences.Read().MenuStyle!="Off"||ShellEngine.TaskbarConfigured||
+                    ShellStartEngine.StartConfigured||TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose)
+                    throw new IOException("Native preference readback failed.");
+            }
             RequireCompanionAdmission();
             if(AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)throw new IOException("Shell owner changed after visual commit.");
             if(!wasEnabled)ShellAuthorityManager.SetReplacementPreference(true);

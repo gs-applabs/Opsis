@@ -260,6 +260,10 @@ public static partial class OpsisRecoveryHub
     // are admitted; the companion/native owner still has its own journal.
     private static readonly string[] ShellVisualPaths={"start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"};
     private static readonly string[] ShellOwnerPaths={"settings.json","start-studio.json"};
+    private static readonly string[] ShellUnifiedPaths={"settings.json","start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"};
+    internal static Dictionary<string,byte[]?> CaptureUnifiedShellFiles()=>CaptureShellFiles(ShellUnifiedPaths);
+    internal static void ApplyUnifiedShellFiles(IReadOnlyDictionary<string,byte[]?> expected,IReadOnlyDictionary<string,byte[]> changes)
+        =>ApplyShellFiles(ShellUnifiedPaths,"Before unified shell owner and visual profile",expected,changes);
     internal static Dictionary<string,byte[]?> CaptureShellVisualFiles()=>CaptureShellFiles(ShellVisualPaths);
     internal static Dictionary<string,byte[]?> CaptureShellOwnerFiles()=>CaptureShellFiles(ShellOwnerPaths);
     private static Dictionary<string,byte[]?> CaptureShellFiles(string[] paths)
