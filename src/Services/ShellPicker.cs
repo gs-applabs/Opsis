@@ -51,6 +51,7 @@ internal static class ShellPicker
     internal static string Current()
     {
         if (!AppSettings.Load().ReplaceWindowsTaskbar) return Names[0];
+        OpsisTaskbarDesigner.InvalidateVisualCaches();
         var p=StartStudioPreferences.Read(); var b=OpsisTaskbarDesigner.Read();
         var monitors=OpsisTaskbarDesigner.ReadMonitorProfiles();
         foreach(var name in Names.Skip(1))
@@ -82,7 +83,7 @@ internal static class ShellPicker
         Add("Native taskbar gestures",TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose,"Disable conflicting native mouse gestures or approve the OPSIS-owned handoff.");
         Add("Native Start styling",ShellStartEngine.StartConfigured,"Return the native Start styling controls to Windows.");
         Add("Classic Start hook",StartStudioPreferences.Read().MenuStyle!="Off","Turn off the separate native Start hook.");
-        var external=OpsisModCompatibility.Scan().Where(OpsisModCompatibility.BlocksTaskbarOverlay).ToArray();
+        var external=OpsisModCompatibility.RefreshScan().Where(OpsisModCompatibility.BlocksTaskbarOverlay).ToArray();
         Add("External providers",external.Length>0,external.Length==0?"No blocking entry found in current inventory.":
             string.Join("; ",external.Select(x=>x.Product+" — "+x.Advice).Take(12)));
         result.Add(new("Start / Taskbar / Explorer / Windows","Coordinated","Saved visual settings are applied as one Recovery Hub batch; current open following Explorer windows refresh.",false));
@@ -224,14 +225,16 @@ internal static class ShellPicker
     {
         if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating ||
             !WindowsUpdateGuard.CanStartNativeMutation() || !ShellAuthorityManager.JournalAllowsOverlay() ||
-            !ShellAuthorityManager.CompatibilityAllowsOverlay() || StartStudioPreferences.Read().MenuStyle!="Off" ||
+            !ShellAuthorityManager.CompatibilityAllowsOverlay(fresh:true) || StartStudioPreferences.Read().MenuStyle!="Off" ||
             !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar))
             throw new InvalidOperationException("Shell profile blocked by compatibility, recovery or a native shell owner.");
     }
     private static void Refresh()
     {
         EraChromeWindow.RefreshSavedChrome();
-        ReplacementTaskbar.RefreshStartButtonArt();
+        // RefreshSettings rechecks admission before the existing bar refresh.
+        // Do not repaint an old overlay before that owner check.
         ReplacementTaskbar.RefreshSettings();
+        ReplacementTaskbar.RefreshStartButtonArt();
     }
 }

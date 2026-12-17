@@ -360,6 +360,13 @@ public static class OpsisModCompatibility
                 Environment.TickCount64 - _lastScanTicks < maxAgeSeconds * 1000L)
                 return _lastScan;
         }
+        return RefreshScan();
+    }
+
+    // Explicit owner transitions use a fresh inventory and update the very
+    // same cache used by the running taskbar; no second inventory owner.
+    internal static IReadOnlyList<Finding> RefreshScan()
+    {
         var result = Scan();
         lock (CacheGate)
         {

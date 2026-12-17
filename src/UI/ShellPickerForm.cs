@@ -22,9 +22,25 @@ internal sealed class ShellPickerForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        string saved;
-        try{saved=ShellPicker.Current();}catch(Exception ex){saved="Unavailable / Μη διαθέσιμο: "+ex.Message;}
-        var current=new Label { AutoSize=true, MaximumSize=new Size(820,0),Text="Saved / Αποθηκευμένο: "+saved };
+        var current=new Label { AutoSize=true, MaximumSize=new Size(820,0),AccessibleName="Saved shell and service state / Κατάσταση Shell" };
+        string UpdateStatus()
+        {
+            string saved;
+            try
+            {
+                saved=ShellPicker.Current();
+                var enabled=AppSettings.Load().ReplaceWindowsTaskbar;
+                var state=!enabled?"Native requested / Ζητήθηκαν εγγενή Windows":
+                    MotionDesk.Widgets.ReplacementTaskbar.ActivityDemand
+                    ?"Companion service scheduled / Προγραμματισμένη υπηρεσία"
+                    :"Companion requested, service stopped / Ζητήθηκε, υπηρεσία ανενεργή";
+                current.Text="Saved / Αποθηκευμένο: "+saved+" · "+state+
+                    (enabled?" · Start shortcut: "+MotionDesk.Widgets.ReplacementTaskbar.StartShortcutStatus:"");
+            }
+            catch(Exception ex){saved="Unavailable";current.Text="Unavailable / Μη διαθέσιμο: "+ex.Message;}
+            return saved;
+        }
+        var saved=UpdateStatus();
         var detail=new Label { AutoSize=true, MaximumSize=new Size(560,0), Text="One choice coordinates the OPSIS Start menu, Start button, window and Explorer appearance, taskbar and all saved monitor visual profiles. Pins and placement are preserved. Native Windows stays available. / Μία επιλογή συντονίζει τις εμφανίσεις Start, κουμπιού Έναρξης, παραθύρων, Explorer και γραμμής εργασιών. Διατηρούνται καρφιτσώματα και θέση." };
         var list=new ListBox { Dock=DockStyle.Fill, AccessibleName="Shell profile / Προφίλ Shell" };
         list.Items.AddRange(ShellPicker.Names);
@@ -60,6 +76,9 @@ internal sealed class ShellPickerForm : Form
         {
             apply.Enabled=dependencies.Enabled=list.SelectedItem is string;
             picture.Selection=list.SelectedItem as string;
+            picture.AccessibleDescription=list.SelectedItem is string chosen
+                ?"Schematic, not a live desktop / Σχηματική προεπισκόπηση: "+chosen
+                :"Choose a profile / Επιλέξτε προφίλ";
             preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
                 name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep native settings. / Επιστροφή στην εγγενή γραμμή Windows." :
                 DescribeRecipe(ShellPicker.For(name));
@@ -79,7 +98,7 @@ internal sealed class ShellPickerForm : Form
                     Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Describe();return;}
                 ShellPicker.Apply(name,handoff); DialogResult=DialogResult.OK; Close();
             }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Error); Describe(); }
+            catch(Exception ex) { UpdateStatus(); MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Error); Describe(); }
         };
         layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(choices,0,2);
         layout.Controls.Add(preview,0,3); layout.Controls.Add(actions,0,4); Controls.Add(layout);
