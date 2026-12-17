@@ -1335,6 +1335,7 @@ namespace MotionDesk.UI
 
         internal static void RegisterDesktopHotkeys(HotkeyManager keys, Action toggleGaming, Action showWindow, bool optionalAllowed)
         {
+            if (!HotkeyManager.GlobalKeyboardEnabled) return; // restore via tray or normal app activation
             keys.RegisterCtrlAlt('M', showWindow);
             if (!optionalAllowed || !RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopHotkeys) || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
             RegisterOptionalDesktopHotkeys(keys, toggleGaming);
@@ -1342,6 +1343,7 @@ namespace MotionDesk.UI
 
         internal static void RegisterOptionalDesktopHotkeys(HotkeyManager keys, Action toggleGaming)
         {
+            if (!HotkeyManager.GlobalKeyboardEnabled) return;
             keys.RegisterCtrlAlt('G', toggleGaming);
             keys.RegisterCtrlAltShift(Keys.Left, () => ZoneSnapEngine.MoveForegroundWindowToZone(ZoneSnapEngine.ZoneDirection.Left));
             keys.RegisterCtrlAltShift(Keys.Right, () => ZoneSnapEngine.MoveForegroundWindowToZone(ZoneSnapEngine.ZoneDirection.Right));
@@ -3637,8 +3639,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 flipPicker.SetItems(new[] { "Flip 3D", "Thumbnail grid", "Compact list" }, DeskFlipEngine.Style);
                 flipCard.Controls.Add(flipPicker);
                 AddText(flipCard, deskFlipGreek
-                    ? "Επιλέξτε εμφάνιση για το Ctrl+Alt+F. Το Alt+Tab είναι προαιρετικό για την τρέχουσα συνεδρία, μόνο αν τα Windows επιτρέψουν και τις δύο συντομεύσεις."
-                    : "Choose the Ctrl+Alt+F appearance. Alt+Tab is optional for the current session, only when Windows accepts both registrations.");
+                    ? "Επιλέξτε εμφάνιση και ανοίξτε το DeskFlip από το κουμπί. Οι συντομεύσεις Windows και Microsoft 365 παραμένουν διαθέσιμες."
+                    : "Choose the appearance and open DeskFlip using the button. Windows and Microsoft 365 shortcuts remain available.");
                 AddButtonGrid(flipCard,
                     (deskFlipGreek ? "Αποθήκευση εμφάνισης" : "Save style", (_, _) =>
                     {
@@ -3657,6 +3659,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             "DeskFlip", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }));
 
+                if (HotkeyManager.GlobalKeyboardEnabled)
+                {
                 AddButtonGrid(flipCard,
                     (deskFlipGreek ? "Δοκιμή Alt+Tab" : "Try Alt+Tab", (_, _) =>
                     {
@@ -3711,6 +3715,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         MessageBox.Show(this, installed ? StudioText("Optional remap installed for this session; test the chord and restore if necessary.", "Ο προαιρετικός μηχανισμός ενεργοποιήθηκε για τη συνεδρία· δοκιμάστε τη συντόμευση και επαναφέρετε αν χρειάζεται.") : StudioText("Remap unavailable or another mode is active.", "Ο μηχανισμός δεν είναι διαθέσιμος ή υπάρχει άλλη ενεργή λειτουργία."), "DeskFlip");
                     }));
                 }
+                }
+                else AddText(flipCard, StudioText("System-wide shortcut remapping is disabled; use DeskFlip manually.", "Η καθολική αντικατάσταση συντομεύσεων είναι απενεργοποιημένη· ανοίξτε το DeskFlip χειροκίνητα."));
                 AddButtonGrid(flipCard,
                     (StudioText("Restore all Windows shortcuts", "Επαναφορά όλων των συντομεύσεων Windows"), (_, _) => DeskFlipEngine.RestoreWindowsShortcuts()),
                     (StudioText("Open Windows Task View", "Άνοιγμα προβολής εργασιών Windows"), (_, _) => VirtualWorkspaces.OpenTaskView()));

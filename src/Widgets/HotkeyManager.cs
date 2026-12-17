@@ -9,6 +9,9 @@ namespace MotionDesk.Widgets
     // και σηκώνει ένα .NET event, ώστε να μη χρειάζεται να "κρύβουμε" hotkey λογική μέσα σε φόρμες UI.
     public sealed class HotkeyManager : NativeWindow, IDisposable
     {
+        // R4.1 Windows/Microsoft 365 compatibility: no global keyboard capture,
+        // even from saved/legacy settings. Window-local commands remain available.
+        internal static bool GlobalKeyboardEnabled => false;
         private const int WM_HOTKEY = 0x0312;
         private const uint MOD_CONTROL = 0x0002;
         private const uint MOD_ALT = 0x0001;
@@ -70,6 +73,7 @@ namespace MotionDesk.Widgets
         private bool Register(uint modifiers, uint vk, Action onPressed)
         {
             LastRegistrationError = 0;
+            if (!GlobalKeyboardEnabled) { LastRegistrationError = 50; return false; } // policy, not an OS conflict
             if (_disposed || Handle == IntPtr.Zero) { LastRegistrationError = 6; return false; }
             int id = _nextId++;
             bool ok = RegisterHotKey(Handle, id, modifiers, vk);
@@ -105,6 +109,7 @@ namespace MotionDesk.Widgets
         /// <summary>Probe the exact combination without installing a hotkey handler or stealing a key.</summary>
         public static (bool Available, int Win32Error) Probe(Keys key, bool ctrl, bool alt, bool shift)
         {
+            if (!GlobalKeyboardEnabled) return (false, 50); // do not even temporarily claim a chord
             uint modifiers = (ctrl ? MOD_CONTROL : 0u) | (alt ? MOD_ALT : 0u) | (shift ? MOD_SHIFT : 0u);
             if (modifiers == 0 || key is Keys.None or Keys.ControlKey or Keys.Menu or Keys.ShiftKey)
                 return (false, 87);
@@ -141,7 +146,7 @@ namespace MotionDesk.Widgets
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_HOTKEY && _handlers.TryGetValue(m.WParam.ToInt32(), out var handler))
+            if (GlobalKeyboardEnabled && m.Msg == WM_HOTKEY && _handlers.TryGetValue(m.WParam.ToInt32(), out var handler))
             {
                 if (!_disposed)
                 {

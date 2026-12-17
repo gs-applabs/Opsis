@@ -34,9 +34,12 @@ internal static class HotkeyDiagnosticDialog
         var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
         controls.Controls.Add(ctrl); controls.Controls.Add(alt); controls.Controls.Add(shift); controls.Controls.Add(keys);
         panel.Controls.Add(controls);
-        var result = new Label { AutoSize = true, Text = MainWindow.StudioText("No key has been probed.", "Δεν έχει δοκιμαστεί συνδυασμός.") };
+        var result = new Label { AutoSize = true, Text = HotkeyManager.GlobalKeyboardEnabled
+            ? MainWindow.StudioText("No key has been probed.", "Δεν έχει δοκιμαστεί συνδυασμός.")
+            : MainWindow.StudioText("Global keyboard shortcuts are disabled to protect Windows and Microsoft 365.", "Οι καθολικές συντομεύσεις έχουν απενεργοποιηθεί για προστασία Windows και Microsoft 365.") };
         panel.Controls.Add(result);
         var probe = new Button { Text = MainWindow.StudioText("Check combination", "Έλεγχος συνδυασμού"), AutoSize = true };
+        controls.Enabled = probe.Enabled = HotkeyManager.GlobalKeyboardEnabled;
         probe.Click += (_, _) =>
         {
             if (!Enum.TryParse<Keys>((string)keys.SelectedItem!, out var key)) return;
