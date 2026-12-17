@@ -8,7 +8,7 @@ public sealed partial class MainWindow
 {
     private void AddWindowsAeroCard(Control panel)
     {
-        var card=AddCardSection(panel,StudioText("Restore Windows Aero features","Επαναφορά δυνατοτήτων Windows Aero"));
+        var card=AddCardSection(panel,StudioText(WindowsAeroEffects.EnglishTitle,WindowsAeroEffects.GreekTitle));
         AddText(card,StudioText(
             "Independent window effects, not a shell or skin. Modern DWM glass/acrylic with a painted caption fallback. Not the original Vista/7 compositor.",
             "Ανεξάρτητα εφέ παραθύρων, όχι shell ή skin. Σύγχρονο DWM glass/acrylic με σχεδιασμένη εναλλακτική γραμμή τίτλου. Δεν είναι ο αυθεντικός compositor Vista/7."));
@@ -65,13 +65,13 @@ public sealed partial class MainWindow
             catch(Exception ex)
             {
                 updating=true; toggle.Checked=WindowsAeroEffects.Requested; updating=false;
-                MessageBox.Show(this,ex.Message,"Windows Aero",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand,MessageBoxButtons.OK,MessageBoxIcon.Error);
             }
             Status();
         };
         save.Click+=(_,_)=>{
             try { StartStudioPreferences.SetWindowsAeroAppearance(tint.ToArgb()&0xFFFFFF,(int)strength.Value,(int)shine.Value); RefreshAero(); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); }
         };
         card.Controls.Add(toggle); card.Controls.Add(status); card.Controls.Add(preview); card.Controls.Add(controls); Status();
         AddText(card,StudioText("Tint and reflection adjust the painted OPSIS caption. Optical preview is illustrative only; the live sample requests native DWM Acrylic without desktop capture.",
@@ -86,7 +86,7 @@ public sealed partial class MainWindow
             catch(Exception ex) {
                 svc.Settings.Effects.ExplorerGlass=before;
                 updating=true;explorer.Checked=before;updating=false;
-                MessageBox.Show(this,ex.Message,"Windows Aero");
+                MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);
             }
         };
         card.Controls.Add(explorer);
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
                 // Only refresh an already requested taskbar. Never enable a shell.
                 if(AppSettings.Peek().ReplaceWindowsTaskbar)ReplacementTaskbar.RefreshSettings();
             }
-            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
+            catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
         };
         thumbnailRow.Controls.Add(new Label{AutoSize=true,Text=StudioText("Live taskbar thumbnails","Ζωντανές προεπισκοπήσεις Taskbar"),Margin=new Padding(0,7,5,0)});
         thumbnailRow.Controls.Add(thumbnailMode);thumbnailRow.Controls.Add(thumbApply);card.Controls.Add(thumbnailRow);
@@ -159,7 +159,7 @@ public sealed partial class MainWindow
             if(MessageBox.Show(this,StudioText("Change these two native Windows preferences?","Να αλλάξουν αυτές οι δύο εγγενείς ρυθμίσεις των Windows;"),
                 "Windows Aero",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             try { DesktopEffects.ApplyAeroNativeOptions(oldSnap,oldAnimation,snap.Checked,animate.Checked); ReloadNative(); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); ReloadNative(); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); ReloadNative(); }
         };
         reloadNative.Click+=(_,_)=>ReloadNative();
         native.Controls.AddRange(new Control[]{snap,animate,applyNative,reloadNative});
@@ -167,13 +167,13 @@ public sealed partial class MainWindow
         AddAeroShakeAndPeek(card);
         AddButtonGrid(card,(StudioText("Aero Flip 3D","Aero Flip 3D"),(_,_)=>{
             try { if(!DeskFlipEngine.CanOpen()) throw new InvalidOperationException("Window switcher unavailable in this session."); DeskFlipEngine.ShowAeroFlip(); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); }
         }),(StudioText("Windows Snap & Shake settings","Ρυθμίσεις Snap & Shake των Windows"),(_,_)=>{
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:multitasking"){UseShellExecute=true}); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); }
         }),(StudioText("Windows visual effects settings","Ρυθμίσεις οπτικών εφέ Windows"),(_,_)=>{
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:easeofaccess-visualeffects"){UseShellExecute=true}); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); }
         }));
     }
 
@@ -203,10 +203,10 @@ public sealed partial class MainWindow
         apply.Click+=(_,_)=>{
             if(picker.SelectedIndex<0)return;
             int? next=picker.SelectedIndex==0?null:picker.SelectedIndex-1;
-            if(MessageBox.Show(this,StudioText("Apply this current-user Windows preference?","Εφαρμογή της ρύθμισης Windows για τον τρέχοντα χρήστη;"),"Windows Aero",
+            if(MessageBox.Show(this,StudioText("Apply this current-user Windows preference?","Εφαρμογή της ρύθμισης Windows για τον τρέχοντα χρήστη;"),WindowsAeroEffects.Brand,
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             try{DesktopEffects.ApplyShakePreference(observed,next);}
-            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
+            catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
             Reload();
         };
         read.Click+=(_,_)=>Reload();
@@ -215,7 +215,7 @@ public sealed partial class MainWindow
             "Desktop Peek — κρατήστε Windows + κόμμα για προσωρινή εμφάνιση επιφάνειας εργασίας· αφήστε τα πλήκτρα για επιστροφή. Το OPSIS δεν προσομοιώνει παρατεταμένα πλήκτρα ούτε κρύβει παράθυρα τρίτων."));
         AddButtonGrid(card,(StudioText("Native taskbar settings","Εγγενείς ρυθμίσεις γραμμής εργασιών"),(_,_)=>{
             try {System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:taskbar"){UseShellExecute=true});}
-            catch(Exception ex){MessageBox.Show(this,ex.Message,"Windows Aero");}
+            catch(Exception ex){MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);}
         }));
     }
 }

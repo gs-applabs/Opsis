@@ -8,6 +8,11 @@ namespace MotionDesk.UI;
 // can remain opaque. High contrast and safe mode always take precedence.
 internal static class WindowsAeroEffects
 {
+    // Product/module identity only; retain existing serialized setting names
+    // and the independent Shell Picker contract for upgrades.
+    internal const string Brand="EPIFANEIA";
+    internal const string EnglishTitle=Brand+" — Restore Windows Aero features";
+    internal const string GreekTitle=Brand+" — Επαναφορά δυνατοτήτων Windows Aero";
     internal sealed record Appearance(Color Tint, int Strength, int Shine);
     internal static Appearance ReadAppearance()
     {

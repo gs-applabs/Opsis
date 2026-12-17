@@ -14,7 +14,7 @@ internal sealed class AeroNativeMaterialSample : Form
     private readonly Label _status;
     internal AeroNativeMaterialSample()
     {
-        Text="Windows Aero — DWM Acrylic";
+        Text=WindowsAeroEffects.Brand+" — DWM Acrylic";
         StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(500,260);
         MinimumSize=new Size(360,220);ShowInTaskbar=false;
         BackColor=Color.Black;
