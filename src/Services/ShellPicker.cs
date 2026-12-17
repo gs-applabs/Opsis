@@ -22,6 +22,15 @@ internal static class ShellPicker
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
     private static int _applying;
+    private static bool SameStart(StartStudioPreferences.Data a,StartStudioPreferences.Data b) =>
+        a.CompanionMenuStyle==b.CompanionMenuStyle && a.WindowChromeStyle==b.WindowChromeStyle &&
+        a.StartButtonStyle==b.StartButtonStyle && a.DisplayStyle==b.DisplayStyle && a.GroupByFolder==b.GroupByFolder;
+    private static bool MatchesStart(Recipe r,StartStudioPreferences.Data p) =>
+        p.CompanionMenuStyle==r.Menu && p.WindowChromeStyle==r.Chrome && p.StartButtonStyle==r.Button &&
+        p.DisplayStyle==r.Display && p.GroupByFolder==r.Group;
+    private static bool SameMonitors(IReadOnlyDictionary<string,OpsisTaskbarDesigner.Profile> a,
+        IReadOnlyDictionary<string,OpsisTaskbarDesigner.Profile> b) =>
+        a.Count==b.Count && a.All(p=>b.TryGetValue(p.Key,out var value)&&OpsisTaskbarDesigner.Equivalent(p.Value,value));
     private static void SaveStart(StartStudioPreferences.Data p) =>
         StartStudioPreferences.SetShellAppearance(p.CompanionMenuStyle,p.WindowChromeStyle,p.StartButtonStyle,p.DisplayStyle,p.GroupByFolder);
 
@@ -89,16 +98,27 @@ internal static class ShellPicker
         // Snapshot and profile preparation may take time. Recheck the existing
         // owners immediately before the first coordinated persistence operation.
         RequireCompanionAdmission();
-        if (AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled)
-            throw new IOException("Shell owner preference changed during preparation.");
+        if (AppSettings.Load().ReplaceWindowsTaskbar!=wasEnabled ||
+            !SameStart(start,StartStudioPreferences.Read()) || !OpsisTaskbarDesigner.Equivalent(before,OpsisTaskbarDesigner.Read()) ||
+            !SameMonitors(monitors,OpsisTaskbarDesigner.ReadMonitorProfiles()))
+            throw new IOException("Shell preferences changed during preparation; review the new state.");
+        bool startAttempted=false,barAttempted=false,ownerAttempted=false;
+        var monitorAttempts=new List<string>();
         try
         {
             DesktopLauncher.CloseStart();
+            startAttempted=true;
             StartStudioPreferences.SetShellAppearance(recipe.Menu,recipe.Chrome,recipe.Button,recipe.Display,recipe.Group);
-            OpsisTaskbarDesigner.Save(next);
-            foreach(var pair in nextMonitors) OpsisTaskbarDesigner.SaveMonitorProfile(pair.Key,pair.Value);
+            if(!OpsisTaskbarDesigner.Equivalent(before,OpsisTaskbarDesigner.Read()))throw new IOException("Taskbar profile changed.");
+            barAttempted=true;OpsisTaskbarDesigner.Save(next);
+            foreach(var pair in nextMonitors)
+            {
+                if(!OpsisTaskbarDesigner.ReadMonitorProfiles().TryGetValue(pair.Key,out var actual)||
+                    !OpsisTaskbarDesigner.Equivalent(monitors[pair.Key],actual))throw new IOException("Monitor profile changed: "+pair.Key);
+                monitorAttempts.Add(pair.Key);OpsisTaskbarDesigner.SaveMonitorProfile(pair.Key,pair.Value);
+            }
             RequireCompanionAdmission();
-            if(!wasEnabled) ShellAuthorityManager.SetReplacementPreference(true);
+            if(!wasEnabled){ownerAttempted=true;ShellAuthorityManager.SetReplacementPreference(true);}
             if(Current()!=name) throw new IOException("Shell profile readback failed.");
             Refresh();
         }
@@ -106,11 +126,27 @@ internal static class ShellPicker
         {
             var errors=new List<Exception>{failure};
             void Undo(Action action) { try { action(); } catch(Exception ex) { errors.Add(ex); } }
-            // Stop the companion on failure; never force another shell owner off.
-            Undo(()=>ShellAuthorityManager.SetReplacementPreference(false));
-            Undo(()=>SaveStart(start)); Undo(()=>OpsisTaskbarDesigner.Save(before));
-            foreach(var pair in monitors) Undo(()=>OpsisTaskbarDesigner.SaveMonitorProfile(pair.Key,pair.Value));
-            if(wasEnabled && errors.Count==1) Undo(()=>ShellAuthorityManager.SetReplacementPreference(true));
+            // Compensate only attempted writes. A later external edit must not
+            // be overwritten; the recovery snapshot remains available.
+            if(ownerAttempted) Undo(()=>{if(AppSettings.Load().ReplaceWindowsTaskbar)ShellAuthorityManager.SetReplacementPreference(false);});
+            foreach(var key in monitorAttempts.AsEnumerable().Reverse()) Undo(()=>{
+                if(!OpsisTaskbarDesigner.ReadMonitorProfiles().TryGetValue(key,out var actual))throw new IOException("Monitor removed: "+key);
+                if(OpsisTaskbarDesigner.Equivalent(monitors[key],actual))return;
+                if(!OpsisTaskbarDesigner.Equivalent(nextMonitors[key],actual))throw new IOException("External monitor edit retained: "+key);
+                OpsisTaskbarDesigner.SaveMonitorProfile(key,monitors[key]);
+            });
+            if(barAttempted) Undo(()=>{
+                var actual=OpsisTaskbarDesigner.Read();
+                if(OpsisTaskbarDesigner.Equivalent(before,actual))return;
+                if(!OpsisTaskbarDesigner.Equivalent(next,actual))throw new IOException("External taskbar edit retained.");
+                OpsisTaskbarDesigner.Save(before);
+            });
+            if(startAttempted) Undo(()=>{
+                var actual=StartStudioPreferences.Read();
+                if(SameStart(start,actual))return;
+                if(!MatchesStart(recipe,actual))throw new IOException("External Start appearance edit retained.");
+                SaveStart(start);
+            });
             Undo(Refresh);
             if(errors.Count>1) throw new AggregateException("Shell apply/rollback failed; recovery snapshot retained.",errors);
             throw;

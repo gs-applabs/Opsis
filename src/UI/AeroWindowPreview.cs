@@ -10,8 +10,30 @@ internal sealed class AeroWindowPreview : Panel
     private int _strength=35,_shine=55;
     private bool _enabled, _rearActive;
     private int _optics=55;
+    internal event Action<bool>? RearActivated;
+    private static readonly Rectangle BackWindow=new(24,18,286,154),FrontWindow=new(110,56,340,155);
     internal void SetPreviewOptics(int amount,bool rearActive) { _optics=Math.Clamp(amount,0,100);_rearActive=rearActive;Invalidate(); }
-    internal AeroWindowPreview() => SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+    internal AeroWindowPreview()
+    {
+        SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);
+        TabStop=true;Cursor=Cursors.Hand;
+    }
+    private void ActivateRear(bool rear)
+    {
+        if(_rearActive==rear)return;_rearActive=rear;Invalidate();RearActivated?.Invoke(rear);
+    }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);if(e.Button!=MouseButtons.Left||Width<=0||Height<=0)return;
+        Focus();var p=new Point((int)(480f*e.X/Width),(int)(232f*e.Y/Height));
+        if(_rearActive){if(!BackWindow.Contains(p)&&FrontWindow.Contains(p))ActivateRear(false);}
+        else if(!FrontWindow.Contains(p)&&BackWindow.Contains(p))ActivateRear(true);
+    }
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        if(keyData is Keys.Left or Keys.Right){ActivateRear(keyData==Keys.Left);return true;}
+        return base.ProcessDialogKey(keyData);
+    }
     internal void Configure(Color tint,int strength,int shine,bool enabled)
     { _tint=tint;_strength=Math.Clamp(strength,0,100);_shine=Math.Clamp(shine,0,100);_enabled=enabled;Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
@@ -32,7 +54,7 @@ internal sealed class AeroWindowPreview : Panel
                 desktop.DrawBezier(wave,-40,220,150,-30,280,-35,520,160);
                 desktop.DrawBezier(wave,-40,250,150,0,280,0,520,190);
             }
-            var back=new Rectangle(24,18,286,154);var front=new Rectangle(110,56,340,155);
+            var back=BackWindow;var front=FrontWindow;
             void Layer(Rectangle bounds,bool active)
             {
                 using var underlay=(Bitmap)scene.Clone();

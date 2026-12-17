@@ -90,18 +90,20 @@ public sealed class WindowEffectsEngine
     private readonly Dictionary<IntPtr,(uint Pid,uint Thread)> _aeroYielded=new();
     private string[] _aeroApps=Array.Empty<string>();
     private Func<bool>? _aeroAdmission;
+    private bool _aeroCleanupPending;
     internal int AeroOwnedCount=>_aeroLeases.Count;
     internal void ConfigureAeroApps(string[] apps,Func<bool>? admission)
     {
         if(!_aeroApps.SequenceEqual(apps,StringComparer.OrdinalIgnoreCase))
         {
             ReleaseAeroApps();
+            _aeroCleanupPending=_aeroLeases.Count!=0;
             _aeroYielded.Clear();
         }
         _aeroApps=apps.ToArray();_aeroAdmission=admission;
     }
     private bool AeroAllowed => _aeroApps.Length>0 && _aeroAdmission?.Invoke()==true &&
-        !Settings.AnyWindowEffect;
+        !Settings.AnyWindowEffect && !_aeroCleanupPending;
     private void ReleaseAeroApps()
     {
         foreach(var pair in _aeroLeases.ToArray())
@@ -109,11 +111,12 @@ public sealed class WindowEffectsEngine
             var h=pair.Key;var lease=pair.Value;
             if(!_dwm.IsAlive(h)||_dwm.Identity(h)!=(lease.Pid,lease.Thread)){_aeroLeases.Remove(h);continue;}
             if(!_dwm.TryReadBackdrop(h,out int current))continue;
-            if(current!=3||_dwm.TryWriteBackdrop(h,lease.Before))_aeroLeases.Remove(h);
+            if(current!=3||(_dwm.TryWriteBackdrop(h,lease.Before)&&_dwm.TryReadBackdrop(h,out int restored)&&restored==lease.Before))_aeroLeases.Remove(h);
         }
     }
     internal void ReconcileAeroApps()
     {
+        if(_aeroCleanupPending){ReleaseAeroApps();_aeroCleanupPending=_aeroLeases.Count!=0;}
         if(!AeroAllowed){ReleaseAeroApps();return;}
         foreach(var h in _dwm.TopLevelWindows())ApplyAeroApp(h);
     }
@@ -137,7 +140,11 @@ public sealed class WindowEffectsEngine
             _dwm.IsExplorerWindow(h)||_touched.Contains(h)||_aeroLeases.Count>=128)return;
         if(!_dwm.TryReadBackdrop(h,out int before)||before!=0||_dwm.Identity(h)!=id)return;
         if(_dwm.TryWriteBackdrop(h,3)&&_dwm.Identity(h)==id)
+        {
+            // Retain a possible lease even if readback is temporarily unavailable.
             _aeroLeases[h]=new(id.Pid,id.Thread,before);
+            if(_dwm.TryReadBackdrop(h,out int actual)&&actual!=3){_aeroLeases.Remove(h);_aeroYielded[h]=id;}
+        }
     }
 
     public EffectsSettings Settings { get; private set; } = new();
@@ -270,6 +277,7 @@ public sealed class WindowEffectsEngine
         _activeBordered = IntPtr.Zero;
         ApplyTaskbar(false);
         Settings = new EffectsSettings();
+        if(_aeroLeases.Count!=0)throw new IOException("Some Aero materials could not be restored; ownership retained.");
     }
 }
 
@@ -344,7 +352,7 @@ public sealed class RealDwmWindows : IDwmWindows
     public bool TryReadBackdrop(IntPtr hwnd,out int value)
     {value=0;try{return DwmGetWindowAttribute(hwnd,38,out value,4)>=0&&value is >=0 and <=4;}catch{return false;}}
     public bool TryWriteBackdrop(IntPtr hwnd,int value)
-    {try{return DwmSetWindowAttribute(hwnd,38,ref value,4)>=0&&TryReadBackdrop(hwnd,out int read)&&read==value;}catch{return false;}}
+    {try{return DwmSetWindowAttribute(hwnd,38,ref value,4)>=0;}catch{return false;}}
     private readonly Dictionary<uint, string?> _names = new();
     public string? ProcessName(IntPtr h)
     {

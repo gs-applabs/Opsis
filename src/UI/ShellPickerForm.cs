@@ -22,11 +22,13 @@ internal sealed class ShellPickerForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var current=new Label { AutoSize=true, Text="Saved / Αποθηκευμένο: "+ShellPicker.Current() };
+        string saved;
+        try{saved=ShellPicker.Current();}catch(Exception ex){saved="Unavailable / Μη διαθέσιμο: "+ex.Message;}
+        var current=new Label { AutoSize=true, MaximumSize=new Size(820,0),Text="Saved / Αποθηκευμένο: "+saved };
         var detail=new Label { AutoSize=true, MaximumSize=new Size(560,0), Text="One choice coordinates the OPSIS Start menu, Start button, window and Explorer appearance, taskbar and all saved monitor visual profiles. Pins and placement are preserved. Native Windows stays available. / Μία επιλογή συντονίζει τις εμφανίσεις Start, κουμπιού Έναρξης, παραθύρων, Explorer και γραμμής εργασιών. Διατηρούνται καρφιτσώματα και θέση." };
         var list=new ListBox { Dock=DockStyle.Fill, AccessibleName="Shell profile / Προφίλ Shell" };
         list.Items.AddRange(ShellPicker.Names);
-        list.SelectedItem=ShellPicker.Current();
+        list.SelectedItem=saved;
         var preview=new Label { AutoSize=true, MaximumSize=new Size(820,0) };
         var picture=new ShellProfilePreview { Dock=DockStyle.Fill };
         var choices=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1 };

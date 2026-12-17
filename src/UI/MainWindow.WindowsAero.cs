@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         var reset=new Button { AutoSize=true,Text=StudioText("Default","Προεπιλογή") };
         var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName="Illustrated optical effect"};
         var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
+        preview.RearActivated+=value=>rear.Checked=value;
         var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Windows material sample","Ζωντανό δείγμα υλικού Windows")};
         var controls=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
         controls.Controls.Add(tintButton);
@@ -45,7 +46,7 @@ public sealed partial class MainWindow
         UpdatePreview();
         strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview(); optics.ValueChanged+=(_,_)=>UpdatePreview();rear.CheckedChanged+=(_,_)=>UpdatePreview();
         tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
-        reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;UpdatePreview();};
+        reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;optics.Value=55;rear.Checked=false;UpdatePreview();};
         void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); AppearanceService.Instance.ApplyEffects(); }
         void Status() => status.Text=WindowsAeroEffects.Requested ?
             (WindowsAeroEffects.MaterialPermitted ? StudioText("Requested — actual visibility depends on the window and DWM.","Ενεργό αίτημα — η εμφάνιση εξαρτάται από το παράθυρο και το DWM.") :
