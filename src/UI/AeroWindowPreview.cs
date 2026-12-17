@@ -14,15 +14,21 @@ internal sealed class AeroWindowPreview : Panel
     internal void SetPreviewEra(string era){_era=era;Invalidate();}
     internal event Action<bool>? RearActivated;
     private static readonly Rectangle BackWindow=new(24,18,286,154),FrontWindow=new(110,56,340,155);
-    internal void SetPreviewOptics(int amount,bool rearActive) { _optics=Math.Clamp(amount,0,100);_rearActive=rearActive;Invalidate(); }
+    internal void SetPreviewOptics(int amount,bool rearActive)
+    {
+        _optics=Math.Clamp(amount,0,100);_rearActive=rearActive;UpdateAccessibleState();Invalidate();
+    }
+    private void UpdateAccessibleState() =>
+        AccessibleDescription=(_rearActive?"Rear window active / Πίσω παράθυρο ενεργό":"Front window active / Μπροστινό παράθυρο ενεργό")+
+            " · Left/right arrows or Space switch windows / Βέλη ή Space για εναλλαγή. Schematic, not a live desktop / Σχηματική προεπισκόπηση.";
     internal AeroWindowPreview()
     {
         SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);
-        TabStop=true;Cursor=Cursors.Hand;
+        TabStop=true;Cursor=Cursors.Hand;UpdateAccessibleState();
     }
     private void ActivateRear(bool rear)
     {
-        if(_rearActive==rear)return;_rearActive=rear;Invalidate();RearActivated?.Invoke(rear);
+        if(_rearActive==rear)return;_rearActive=rear;UpdateAccessibleState();Invalidate();RearActivated?.Invoke(rear);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -31,11 +37,20 @@ internal sealed class AeroWindowPreview : Panel
         if(_rearActive){if(!BackWindow.Contains(p)&&FrontWindow.Contains(p))ActivateRear(false);}
         else if(!FrontWindow.Contains(p)&&BackWindow.Contains(p))ActivateRear(true);
     }
-    protected override bool ProcessDialogKey(Keys keyData)
+    protected override bool IsInputKey(Keys keyData) =>
+        keyData is Keys.Left or Keys.Right or Keys.Space || base.IsInputKey(keyData);
+    protected override void OnKeyDown(KeyEventArgs e)
     {
-        if(keyData is Keys.Left or Keys.Right){ActivateRear(keyData==Keys.Left);return true;}
-        return base.ProcessDialogKey(keyData);
+        if(e.Modifiers==Keys.None&&e.KeyCode is (Keys.Left or Keys.Right or Keys.Space))
+        {
+            ActivateRear(e.KeyCode==Keys.Space?!_rearActive:e.KeyCode==Keys.Left);
+            e.Handled=true;e.SuppressKeyPress=true;return;
+        }
+        base.OnKeyDown(e);
     }
+    protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+    protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+    protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);Invalidate();}
     internal void Configure(Color tint,int strength,int shine,bool enabled)
     { _tint=tint;_strength=Math.Clamp(strength,0,100);_shine=Math.Clamp(shine,0,100);_enabled=enabled;Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
@@ -50,11 +65,15 @@ internal sealed class AeroWindowPreview : Panel
             using(var desktop=Graphics.FromImage(scene))
             {
                 desktop.SmoothingMode=SmoothingMode.AntiAlias;
-                using var sky=new LinearGradientBrush(new Rectangle(0,0,480,232),Color.FromArgb(14,42,75),Color.FromArgb(84,163,198),35f);
-                desktop.FillRectangle(sky,0,0,480,232);
-                using var wave=new Pen(Color.FromArgb(85,Color.White),18);
-                desktop.DrawBezier(wave,-40,220,150,-30,280,-35,520,160);
-                desktop.DrawBezier(wave,-40,250,150,0,280,0,520,190);
+                if(SystemInformation.HighContrast)desktop.Clear(SystemColors.Desktop);
+                else
+                {
+                    using var sky=new LinearGradientBrush(new Rectangle(0,0,480,232),Color.FromArgb(14,42,75),Color.FromArgb(84,163,198),35f);
+                    desktop.FillRectangle(sky,0,0,480,232);
+                    using var wave=new Pen(Color.FromArgb(85,Color.White),18);
+                    desktop.DrawBezier(wave,-40,220,150,-30,280,-35,520,160);
+                    desktop.DrawBezier(wave,-40,250,150,0,280,0,520,190);
+                }
             }
             var back=BackWindow;var front=FrontWindow;
             void Layer(Rectangle bounds,bool active)
@@ -69,6 +88,9 @@ internal sealed class AeroWindowPreview : Panel
             g.DrawImage(scene,ClientRectangle);
         }
         finally {g.Restore(state);}
+        if(Focused&&ShowFocusCues)
+            ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3),
+                SystemColors.WindowText,SystemColors.Window);
     }
     private void DrawWindow(Graphics g,Rectangle bounds,bool active,Bitmap underlay)
     {

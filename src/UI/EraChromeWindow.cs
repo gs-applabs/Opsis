@@ -187,7 +187,11 @@ public class EraChromeWindow : Form
             _maximize.AccessibleName=WindowState==FormWindowState.Maximized?"Restore / Επαναφορά":"Maximize / Μεγιστοποίηση";
             _maximize.Invalidate();
         }
-        _buttons?.Invalidate(true);
+        if(_buttons!=null)
+        {
+            _buttons.BackColor=CurrentPalette.Bottom;
+            _buttons.Invalidate(true);
+        }
         _caption.Invalidate();
     }
 
@@ -348,7 +352,8 @@ public class EraChromeWindow : Form
             var r=new Rectangle(0,0,bounds.Width,bounds.Height);
             if(r.Width<4||r.Height<4)return;
             bool close=action==CaptionAction.Close;
-            bool xp=era=="XP",aero=era is "Vista" or "7";
+            bool high=SystemInformation.HighContrast;
+            bool xp=!high&&era=="XP",aero=!high&&era is ("Vista" or "7");
             using(var bg=new SolidBrush(p.Bottom))g.FillRectangle(bg,r);
             Color top=p.Top,bottom=p.Bottom,ink=p.Ink;
             if(xp)
@@ -363,17 +368,29 @@ public class EraChromeWindow : Form
                 bottom=close?Color.FromArgb(159,44,35):vista?Color.FromArgb(57,94,124):Color.FromArgb(104,150,192);
                 ink=close||vista?Color.White:Color.FromArgb(20,39,56);
             }
-            if(hover||pressed)
+            if(high)
+            {
+                top=bottom=hover||pressed?SystemColors.Highlight:SystemColors.Control;
+                ink=hover||pressed?SystemColors.HighlightText:SystemColors.ControlText;
+            }
+            else if(hover||pressed)
             {
                 if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
                 else {top=ControlPaint.Light(top,pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,pressed ? .06f : .18f);}
             }
-            if(!active && !hover && !pressed)
+            if(!high && !active && !hover && !pressed)
             {
                 top=Color.FromArgb((top.R+170)/2,(top.G+170)/2,(top.B+170)/2);
                 bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
             }
-            if(xp)
+            if(high)
+            {
+                using var fill=new SolidBrush(bottom);
+                g.FillRectangle(fill,r);
+                using var outline=new Pen(SystemColors.WindowText);
+                g.DrawRectangle(outline,0,0,r.Width-1,r.Height-1);
+            }
+            else if(xp)
             {
                 var face=Rectangle.Inflate(r,-1,-1);
                 using var shape=UiTheme.RoundedPath(face,Math.Max(2,radius));
