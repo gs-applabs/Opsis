@@ -71,7 +71,14 @@ internal sealed class ShellPickerForm : Form
             if(MessageBox.Show(this,"Apply "+name+" to the shared shell settings? / Εφαρμογή του προφίλ σε όλες τις κοινές ρυθμίσεις Shell;",Text,
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             apply.Enabled=false;
-            try { ShellPicker.Apply(name); DialogResult=DialogResult.OK; Close(); }
+            try
+            {
+                bool handoff=ShellPicker.CanResolveOwnedConflicts(name);
+                if(handoff&&MessageBox.Show(this,
+                    "The selected companion requires disabling the conflicting OPSIS native Start/Taskbar styling and gestures. A Recovery Hub backup will be saved. No external provider is changed. Continue?\n\nΗ μετάβαση απαιτεί απενεργοποίηση των ανταγωνιστικών εγγενών ρυθμίσεων OPSIS, με αντίγραφο ανάκτησης. Δεν αλλάζει κανένας εξωτερικός πάροχος.",
+                    Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Describe();return;}
+                ShellPicker.Apply(name,handoff); DialogResult=DialogResult.OK; Close();
+            }
             catch(Exception ex) { MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Error); Describe(); }
         };
         layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(choices,0,2);

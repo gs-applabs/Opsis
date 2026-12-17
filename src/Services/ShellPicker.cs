@@ -78,8 +78,8 @@ internal static class ShellPicker
             "Resolve pending compatibility review or the shell recovery journal.");
         Add("Companion service",!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.ReplacementTaskbar),
             "Check session permissions and safe mode.");
-        Add("Native taskbar style",ShellEngine.TaskbarConfigured,"Turn off the native taskbar appearance owner in its own controls.");
-        Add("Native taskbar gestures",TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose,"Disable the conflicting native mouse gestures.");
+        Add("Native taskbar style",ShellEngine.TaskbarConfigured,"Turn off the native taskbar appearance owner or approve the OPSIS-owned handoff.");
+        Add("Native taskbar gestures",TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose,"Disable conflicting native mouse gestures or approve the OPSIS-owned handoff.");
         Add("Native Start styling",ShellStartEngine.StartConfigured,"Return the native Start styling controls to Windows.");
         Add("Classic Start hook",StartStudioPreferences.Read().MenuStyle!="Off","Turn off the separate native Start hook.");
         var external=OpsisModCompatibility.Scan().Where(OpsisModCompatibility.BlocksTaskbarOverlay).ToArray();
@@ -90,7 +90,65 @@ internal static class ShellPicker
         return result;
     }
 
-    internal static void Apply(string name)
+    private static bool IsOwnedConflict(DependencyReview item)=>item.Blocking&&
+        item.Surface is ("Native taskbar style" or "Native taskbar gestures" or "Native Start styling" or "Classic Start hook");
+    internal static bool CanResolveOwnedConflicts(string name)
+    {
+        if(name==Names[0])return false;
+        var blocked=InspectDependencies(name).Where(x=>x.Blocking).ToArray();
+        return blocked.Length>0&&blocked.All(IsOwnedConflict)&&!AppSettings.Load().ReplaceWindowsTaskbar;
+    }
+    private sealed record NativeState(int Taskbar,int Shape,int Hide,int IconSize,int Clock,int Button,int Maximized,
+        int Start,int Corner,int StartHide,bool Wheel,bool Middle,bool Plain);
+    private static NativeState ReadNativeState(AppSettings s)=>new(s.TaskbarEngineLook,s.TaskbarEngineShape,s.TaskbarEngineHide,
+        s.TaskbarEngineIconSize,s.TaskbarEngineClock,s.TaskbarEngineButton,s.TaskbarEngineMaximizedLook,
+        s.StartEngineLook,s.StartEngineCorner,s.StartEngineHide,s.TaskbarWheelVolume,s.TaskbarMiddleClickClose,s.TaskbarEnginePlainPaint);
+    private static readonly NativeState NeutralNative=new(0,0,0,0,0,0,-1,0,0,0,false,false,false);
+
+    // Explicit, reviewed handoff of OPSIS-owned settings only. No external
+    // mod disablement and no new native hook or injection. The safety backup
+    // is retained if any step fails; never automatically restart a previous
+    // native owner after an uncertain transition.
+    private static void ResolveOwnedConflicts(string name)
+    {
+        if(!CanResolveOwnedConflicts(name))throw new InvalidOperationException("Native owner handoff is not currently admissible.");
+        var before=ReadNativeState(AppSettings.Load());
+        var classic=StartStudioPreferences.Read().MenuStyle;
+        var safety=OpsisRecoveryHub.SnapshotShellOwnerHandoff();
+        try
+        {
+            if(!CanResolveOwnedConflicts(name)||before!=ReadNativeState(AppSettings.Load())||
+                classic!=StartStudioPreferences.Read().MenuStyle)
+                throw new IOException("Native shell settings changed after review.");
+            ShellEngine.Suspend(); // stops existing OPSIS native Start/Taskbar/gesture owners
+            if(classic!="Off")
+            {
+                if(StartStudioPreferences.Read().MenuStyle!=classic)throw new IOException("Classic Start preference changed.");
+                StartMenuKey.Apply("Off");
+            }
+            AppSettings.Update(s=>{
+                if(s.ReplaceWindowsTaskbar||ReadNativeState(s)!=before)
+                    throw new IOException("Native settings changed during handoff.");
+                s.TaskbarEngineLook=s.TaskbarEngineShape=s.TaskbarEngineHide=s.TaskbarEngineIconSize=
+                    s.TaskbarEngineClock=s.TaskbarEngineButton=0;
+                s.TaskbarEngineMaximizedLook=-1;s.TaskbarEnginePlainPaint=s.TaskbarEngineLoading=false;
+                s.StartEngineLook=s.StartEngineCorner=s.StartEngineHide=0;
+                s.TaskbarWheelVolume=s.TaskbarMiddleClickClose=false;
+            });
+            if(ReadNativeState(AppSettings.Load())!=NeutralNative||
+                StartStudioPreferences.Read().MenuStyle!="Off"||ShellEngine.TaskbarConfigured||
+                ShellStartEngine.StartConfigured||TaskbarMouse.WheelVolume||TaskbarMouse.MiddleClickClose)
+                throw new IOException("Native preference readback failed.");
+            if(InspectDependencies(name).Any(x=>x.Blocking))
+                throw new IOException("A shell dependency still blocks activation.");
+        }
+        catch(Exception ex)
+        {
+            throw new InvalidOperationException("Native handoff incomplete. Companion activation was not attempted. Review saved state and Recovery Hub snapshot "+safety.Id+".",ex);
+        }
+    }
+
+    internal static void Apply(string name,bool resolveOwnedConflicts=false)
     {
         if (System.Threading.Interlocked.CompareExchange(ref _applying,1,0)!=0)
             throw new InvalidOperationException("Shell picker already applying.");
@@ -98,6 +156,7 @@ internal static class ShellPicker
         {
             if (Appearance.AppearanceService.IsolatedRun || RuntimeSessionPolicy.IsTerminating)
                 throw new InvalidOperationException("Shell changes unavailable in this session.");
+            if(resolveOwnedConflicts&&name!=Names[0]&&InspectDependencies(name).Any(x=>x.Blocking))ResolveOwnedConflicts(name);
             ApplyCore(name);
         }
         finally { System.Threading.Volatile.Write(ref _applying,0); }
