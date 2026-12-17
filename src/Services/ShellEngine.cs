@@ -226,6 +226,7 @@ public static class ShellEngine
         {
             settings.TaskbarEngineLook = 0;
             settings.TaskbarEngineShape = settings.TaskbarEngineHide = settings.TaskbarEngineIconSize = settings.TaskbarEngineClock = 0;
+            settings.TaskbarEngineButton = 0; // A failed native button override must not reactivate the engine on restart.
         }
         settings.Save();
         RotatingLogger.Write("Shell engine: " + reason + (again ? "; retrying without blur." : "; switched off."));
