@@ -8,7 +8,9 @@ internal sealed class AeroWindowPreview : Panel
 {
     private Color _tint=Color.FromArgb(124,181,222);
     private int _strength=35,_shine=55;
-    private bool _enabled;
+    private bool _enabled, _rearActive;
+    private int _optics=55;
+    internal void SetPreviewOptics(int amount,bool rearActive) { _optics=Math.Clamp(amount,0,100);_rearActive=rearActive;Invalidate(); }
     internal AeroWindowPreview() => SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
     internal void Configure(Color tint,int strength,int shine,bool enabled)
     { _tint=tint;_strength=Math.Clamp(strength,0,100);_shine=Math.Clamp(shine,0,100);_enabled=enabled;Invalidate(); }
@@ -19,19 +21,32 @@ internal sealed class AeroWindowPreview : Panel
         var g=e.Graphics;var state=g.Save();
         try
         {
-            g.ScaleTransform(Width/480f,Height/232f);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            using var sky=new LinearGradientBrush(new Rectangle(0,0,480,232),Color.FromArgb(14,42,75),Color.FromArgb(84,163,198),35f);
-            g.FillRectangle(sky,0,0,480,232);
-            using var wave=new Pen(Color.FromArgb(50,Color.White),18);
-            g.DrawBezier(wave,-40,220,150,-30,280,-35,520,160);
-            g.DrawBezier(wave,-40,250,150,0,280,0,520,190);
-            DrawWindow(g,new Rectangle(24,18,286,154),false);
-            DrawWindow(g,new Rectangle(110,56,340,155),true);
+            // Render only an authored synthetic desktop. No screen/window capture.
+            using var scene=new Bitmap(480,232,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using(var desktop=Graphics.FromImage(scene))
+            {
+                desktop.SmoothingMode=SmoothingMode.AntiAlias;
+                using var sky=new LinearGradientBrush(new Rectangle(0,0,480,232),Color.FromArgb(14,42,75),Color.FromArgb(84,163,198),35f);
+                desktop.FillRectangle(sky,0,0,480,232);
+                using var wave=new Pen(Color.FromArgb(85,Color.White),18);
+                desktop.DrawBezier(wave,-40,220,150,-30,280,-35,520,160);
+                desktop.DrawBezier(wave,-40,250,150,0,280,0,520,190);
+            }
+            var back=new Rectangle(24,18,286,154);var front=new Rectangle(110,56,340,155);
+            void Layer(Rectangle bounds,bool active)
+            {
+                using var underlay=(Bitmap)scene.Clone();
+                using var layer=Graphics.FromImage(scene);
+                layer.SmoothingMode=SmoothingMode.AntiAlias;
+                DrawWindow(layer,bounds,active,underlay);
+            }
+            if(_rearActive){Layer(front,false);Layer(back,true);}else{Layer(back,false);Layer(front,true);}
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            g.DrawImage(scene,ClientRectangle);
         }
         finally {g.Restore(state);}
     }
-    private void DrawWindow(Graphics g,Rectangle bounds,bool active)
+    private void DrawWindow(Graphics g,Rectangle bounds,bool active,Bitmap underlay)
     {
         bool high=SystemInformation.HighContrast;
         var baseTop=high?SystemColors.Control:active?Color.FromArgb(222,239,250):Color.FromArgb(199,210,220);
@@ -40,7 +55,27 @@ internal sealed class AeroWindowPreview : Panel
         var bottom=_enabled&&!high?WindowsAeroEffects.Blend(baseBottom,_tint,_strength):baseBottom;
         var shadow=bounds;shadow.Offset(4,5);
         using var shadowBrush=new SolidBrush(Color.FromArgb(70,Color.Black));g.FillRectangle(shadowBrush,shadow);
-        using var frame=new LinearGradientBrush(bounds,top,bottom,90f);g.FillRectangle(frame,bounds);
+        if(_enabled&&!high&&_optics>0)
+        {
+            // Downsample then interpolate an offset sample of the synthetic
+            // underlay for a low-cost frosted/refracted preview. The opaque
+            // client is painted afterwards so only the frame remains glass.
+            int factor=1+_optics/12;
+            using var reduced=new Bitmap(Math.Max(1,underlay.Width/factor),Math.Max(1,underlay.Height/factor));
+            using(var small=Graphics.FromImage(reduced))
+            {small.InterpolationMode=InterpolationMode.HighQualityBilinear;small.DrawImage(underlay,new Rectangle(0,0,reduced.Width,reduced.Height));}
+            using var blurred=new Bitmap(underlay.Width,underlay.Height);
+            using(var large=Graphics.FromImage(blurred))
+            {large.InterpolationMode=InterpolationMode.HighQualityBicubic;large.DrawImage(reduced,new Rectangle(0,0,blurred.Width,blurred.Height));}
+            int shift=1+_optics/15;
+            var src=new Rectangle(Math.Clamp(bounds.X+shift,0,blurred.Width-bounds.Width),
+                Math.Clamp(bounds.Y-shift,0,blurred.Height-bounds.Height),bounds.Width,bounds.Height);
+            g.DrawImage(blurred,bounds,src,GraphicsUnit.Pixel);
+            int alpha=Math.Clamp(210-_optics+(active?0:25),90,235);
+            using var glaze=new LinearGradientBrush(bounds,Color.FromArgb(alpha,top),Color.FromArgb(alpha,bottom),90f);
+            g.FillRectangle(glaze,bounds);
+        }
+        else {using var frame=new LinearGradientBrush(bounds,top,bottom,90f);g.FillRectangle(frame,bounds);}
         using var border=new Pen(high?SystemColors.WindowText:Color.FromArgb(170,Color.White));g.DrawRectangle(border,bounds);
         if(_enabled&&!high&&_shine>0)
         {

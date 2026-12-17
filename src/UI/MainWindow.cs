@@ -434,6 +434,12 @@ namespace MotionDesk.UI
         private void OnWindowsPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
         {
             if (e.Category == UserPreferenceCategory.General) ThemeManager.RefreshFromWindows();
+            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility)
+            {
+                if(IsDisposed||Disposing||!IsHandleCreated)return;
+                try { BeginInvoke(new Action(()=>{if(!IsDisposed&&!Disposing){RefreshMainWindowBackdrop();EraChromeWindow.RefreshSavedChrome();}})); }
+                catch(InvalidOperationException){}
+            }
         }
 
         // ΠΑΝΤΑ μέσω BeginInvoke (όχι μόνο όταν InvokeRequired) — ζητήθηκε bug fix: όταν η

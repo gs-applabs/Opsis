@@ -24,19 +24,26 @@ public sealed partial class MainWindow
         var tintButton=new Button { AutoSize=true,Text=StudioText("Glass tint","Χρώμα γυαλιού") };
         var save=new Button { AutoSize=true,Text=StudioText("Apply appearance","Εφαρμογή εμφάνισης") };
         var reset=new Button { AutoSize=true,Text=StudioText("Default","Προεπιλογή") };
+        var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName="Illustrated optical effect"};
+        var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
+        var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Windows material sample","Ζωντανό δείγμα υλικού Windows")};
         var controls=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
         controls.Controls.Add(tintButton);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Tint %","Χρώμα %"),Margin=new Padding(8,7,0,0) });
         controls.Controls.Add(strength);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Reflection %","Αντανάκλαση %"),Margin=new Padding(8,7,0,0) });
         controls.Controls.Add(shine); controls.Controls.Add(save); controls.Controls.Add(reset);
+        controls.Controls.Add(new Label{AutoSize=true,Text=StudioText("Optical preview %","Οπτική προεπισκόπηση %"),Margin=new Padding(8,7,0,0)});
+        controls.Controls.Add(optics);controls.Controls.Add(rear);controls.Controls.Add(nativeSample);
+        nativeSample.Click+=(_,_)=>{using var demo=new AeroNativeMaterialSample();demo.ShowDialog(this);};
         void UpdatePreview()
         {
             preview.Configure(tint,(int)strength.Value,(int)shine.Value,toggle.Checked);
+            preview.SetPreviewOptics((int)optics.Value,rear.Checked);
         }
         toggle.CheckedChanged+=(_,_)=>UpdatePreview();
         UpdatePreview();
-        strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview();
+        strength.ValueChanged+=(_,_)=>UpdatePreview(); shine.ValueChanged+=(_,_)=>UpdatePreview(); optics.ValueChanged+=(_,_)=>UpdatePreview();rear.CheckedChanged+=(_,_)=>UpdatePreview();
         tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
         reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;UpdatePreview();};
         void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); }
@@ -60,8 +67,8 @@ public sealed partial class MainWindow
             catch(Exception ex) { MessageBox.Show(this,ex.Message,"Windows Aero"); }
         };
         card.Controls.Add(toggle); card.Controls.Add(status); card.Controls.Add(preview); card.Controls.Add(controls); Status();
-        AddText(card,StudioText("Tint and reflection adjust the painted OPSIS caption, not system-wide DWM transparency.",
-            "Το χρώμα και η αντανάκλαση αφορούν τη σχεδιασμένη γραμμή τίτλου OPSIS, όχι την καθολική διαφάνεια DWM."));
+        AddText(card,StudioText("Tint and reflection adjust the painted OPSIS caption. Optical preview is illustrative only; the live sample requests native DWM Acrylic without desktop capture.",
+            "Το χρώμα και η αντανάκλαση αφορούν τη σχεδιασμένη γραμμή τίτλου OPSIS. Η οπτική προεπισκόπηση είναι ενδεικτική· το ζωντανό δείγμα ζητά εγγενές DWM Acrylic χωρίς καταγραφή επιφάνειας εργασίας."));
         var svc=AppearanceService.Instance;
         var explorer=new CheckBox { AutoSize=true,Text=StudioText("Explorer acrylic backdrop (existing window effects)","Φόντο Acrylic στον Explorer (υφιστάμενα εφέ)"),
             Checked=svc.Settings.Effects.ExplorerGlass,Enabled=svc.EngineActive&&WindowsAeroEffects.MaterialPermitted };

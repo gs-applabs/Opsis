@@ -36,7 +36,9 @@ internal static class WindowsAeroEffects
         }
     }
     internal static bool MaterialPermitted => WindowsPlatformCapabilities.IsSupportedHost &&
-        !SafeModeService.IsSafeMode && !SystemInformation.HighContrast &&
+        !MotionDesk.Appearance.AppearanceService.IsolatedRun && !RuntimeSessionPolicy.IsTerminating &&
+        !SafeModeService.IsSafeMode && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession &&
+        !AppActivity.Snapshot.Locked && !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold &&
         Opsis.UI.GlassEnvironment.TransparencyEnabled;
     internal static bool Effective => Requested && MaterialPermitted;
 
