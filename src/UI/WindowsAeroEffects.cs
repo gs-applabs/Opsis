@@ -73,6 +73,13 @@ internal static class WindowsAeroEffects
         private bool? _disallow,_exclude;
         private string? _lastFailure;
         internal string? LastFailure=>_lastFailure;
+        // A numeric HWND may be reused after recreation. Explicitly forget
+        // the prior generation even when Windows allocates the same value.
+        internal void ForgetHandle()
+        {
+            _handle=IntPtr.Zero;_disallow=_exclude=null;_lastFailure=null;Status="Not evaluated";
+        }
+        internal string Status {get;private set;}="Not evaluated";
         private static bool Permitted=>WindowsPlatformCapabilities.IsSupportedHost&&
             !MotionDesk.Appearance.AppearanceService.IsolatedRun&&!RuntimeSessionPolicy.IsTerminating&&
             !SafeModeService.IsSafeMode&&!SystemInformation.HighContrast&&!SystemInformation.TerminalServerSession&&
@@ -82,17 +89,20 @@ internal static class WindowsAeroEffects
         {
             if(!form.IsHandleCreated||form.IsDisposed)return;
             var hwnd=form.Handle;
-            if(hwnd!=_handle){_handle=hwnd;_disallow=_exclude=null;_lastFailure=null;}
+            if(hwnd!=_handle){ForgetHandle();_handle=hwnd;}
             string mode="Follow";
-            if(custom&&Permitted)
+            bool admitted=custom&&Permitted;
+            string? preferenceFailure=null;
+            if(admitted)
             {
                 try{mode=StartStudioPreferences.Read().WindowsAeroOwnPeekMode;}
-                catch(Exception ex){RotatingLogger.Write("EPIFANEIA Peek preference: "+ex.Message);}
+                catch(Exception ex){preferenceFailure="Peek preference unavailable: "+ex.Message;}
             }
             // Follow initially leaves both flags untouched. After an explicit
             // request, relinquish our policy by returning our HWND to the
             // normal false/false attributes, never touching third-party HWNDs.
-            string? failure=null;
+            var failures=new List<string>();
+            if(preferenceFailure!=null)failures.Add(preferenceFailure);
             void Set(int attr,bool desired,ref bool? previous)
             {
                 if(mode=="Follow"&&previous==null)return;
@@ -106,15 +116,18 @@ internal static class WindowsAeroEffects
                     int value=desired?1:0;
                     int hr=DwmSetWindowAttribute(hwnd,attr,ref value,4);
                     if(hr>=0)previous=mode=="Follow"?null:desired;
-                    else failure="DWM Peek attribute "+attr+" HRESULT 0x"+hr.ToString("X8");
+                    else failures.Add("DWM Peek attribute "+attr+" HRESULT 0x"+hr.ToString("X8"));
                 }
-                catch(DllNotFoundException){failure="DWM unavailable";}
-                catch(EntryPointNotFoundException){failure="DWM Peek API unavailable";}
+                catch(DllNotFoundException){failures.Add("DWM unavailable");}
+                catch(EntryPointNotFoundException){failures.Add("DWM Peek API unavailable");}
             }
             Set(11,mode=="Suppress",ref _disallow);
             Set(12,mode=="KeepVisible",ref _exclude);
+            string? failure=failures.Count==0?null:string.Join("; ",failures.Distinct());
             if(failure!=null&&failure!=_lastFailure)RotatingLogger.Write(failure);
             _lastFailure=failure;
+            Status=failure!=null?"DWM request incomplete":!admitted?"Suspended / Follow Windows":
+                mode=="Follow"?"Follow Windows":"DWM requests accepted: "+mode+" (set-only)";
         }
     }
     private sealed record Applied(IntPtr Handle,int Before,bool Yielded=false);
@@ -130,7 +143,7 @@ internal static class WindowsAeroEffects
     internal static bool MaterialPermitted => WindowsPlatformCapabilities.IsSupportedHost &&
         !MotionDesk.Appearance.AppearanceService.IsolatedRun && !RuntimeSessionPolicy.IsTerminating &&
         !SafeModeService.IsSafeMode && !SystemInformation.HighContrast && !SystemInformation.TerminalServerSession &&
-        !AppActivity.Snapshot.Locked && !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold &&
+        !AppActivity.Snapshot.Locked && !AppActivity.Snapshot.Remote && !WindowsUpdateGuard.RequiresReview && !WindowsUpdateGuard.RuntimeHold &&
         Opsis.UI.GlassEnvironment.TransparencyEnabled;
     internal static bool Effective => Requested && MaterialPermitted;
 

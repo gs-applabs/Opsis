@@ -195,10 +195,13 @@ public sealed partial class MainWindow
             {
                 StartStudioPreferences.SetAeroOwnPeekMode(modes[picker.SelectedIndex]);
                 EraChromeWindow.RefreshSavedChrome();
-                var failures=Application.OpenForms.OfType<EraChromeWindow>().Select(f=>f.PeekPolicyFailure).Where(x=>x!=null).Distinct().ToArray();
-                status.Text=failures.Length>0?string.Join("; ",failures):
-                    StudioText("Preference saved. DWM flags are set-only; actual Peek behavior requires Windows verification.",
-                    "Η επιλογή αποθηκεύτηκε. Οι σημαίες DWM είναι μόνο εγγραφής· η πραγματική συμπεριφορά απαιτεί έλεγχο στα Windows.");
+                var windows=Application.OpenForms.OfType<EraChromeWindow>().Where(f=>f.ChromeInstalled&&f.IsHandleCreated&&!f.IsDisposed).ToArray();
+                var failures=windows.Select(f=>f.PeekPolicyFailure).Where(x=>x!=null).Distinct().ToArray();
+                status.Text=StudioText("Preference saved. Own windows inspected: ","Η επιλογή αποθηκεύτηκε. Παράθυρα OPSIS που εξετάστηκαν: ")+windows.Length+
+                    (windows.Length==0?Environment.NewLine+StudioText("No live custom window to apply this policy to.","Δεν υπάρχει ενεργό προσαρμοσμένο παράθυρο για εφαρμογή."):
+                    Environment.NewLine+string.Join("; ",windows.GroupBy(f=>f.PeekPolicyStatus).Select(g=>g.Key+": "+g.Count())))+
+                    (failures.Length==0?"":Environment.NewLine+string.Join("; ",failures))+
+                    Environment.NewLine+StudioText("DWM flags are set-only; no visual verification or desktop hover Peek.","Οι σημαίες DWM είναι μόνο εγγραφής· δεν πιστοποιείται η εμφάνιση ή το Desktop Hover Peek.");
             }
             catch(Exception ex){status.Text=ex.Message;}
         };

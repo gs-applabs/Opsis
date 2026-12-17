@@ -25,6 +25,7 @@ public class EraChromeWindow : Form
     private bool _aeroFrameExtended;
     private readonly WindowsAeroEffects.OwnPeekPolicy _peekPolicy=new();
     internal string? PeekPolicyFailure=>_peekPolicy.LastFailure;
+    internal string PeekPolicyStatus=>_peekPolicy.Status;
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
     private bool _followsSavedChrome;
@@ -93,7 +94,7 @@ public class EraChromeWindow : Form
             _buttons.Controls.AddRange(new Control[]{_minimize,_maximize,_close});
             _caption.Controls.Add(_buttons);
             Controls.Add(_caption);
-            Activated += (_,_) => InvalidateCaption();
+            Activated += (_,_) => {ApplyMaterial();InvalidateCaption();};
             Deactivate += (_,_) => InvalidateCaption();
             TextChanged += (_,_) => InvalidateCaption();
             Resize += (_,_) => InvalidateCaption();
@@ -140,6 +141,13 @@ public class EraChromeWindow : Form
     {
         base.OnHandleCreated(e);
         if(ChromeInstalled) ApplyMaterial();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        _peekPolicy.ForgetHandle();
+        _aeroFrameExtended=false;
+        base.OnHandleDestroyed(e);
     }
 
     protected override void OnSystemColorsChanged(EventArgs e)
@@ -312,13 +320,17 @@ public class EraChromeWindow : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            var p=_owner.CurrentPalette;int size=Math.Max(8,Height-8);
-            var mark=new Rectangle(5,(Height-size)/2,size,size);
+            var p=_owner.CurrentPalette;
+            // Historical small icons use a 16-DIP footprint; Spectrum keeps
+            // its larger authored mark. Preserve clipping at extreme DPI.
+            int size=Math.Max(1,Math.Min(Height-2,_owner.D(_owner._chromeEra=="Opsis"?24:16)));
+            int margin=_owner.D(5);
+            var mark=new Rectangle(margin,(Height-size)/2,size,size);
             if(_owner._chromeEra == "Opsis")
                 OpsisStartButtonArt.Draw(e.Graphics,mark,OpsisStartButtonArt.DefaultStyle);
             else if(_owner.Icon!=null)e.Graphics.DrawIcon(_owner.Icon,mark);
             int right=_owner._buttons?.Left??Width;
-            var text=new Rectangle(mark.Right+6,0,Math.Max(1,right-mark.Right-10),Height);
+            var text=new Rectangle(mark.Right+_owner.D(6),0,Math.Max(1,right-mark.Right-_owner.D(10)),Height);
             using var font=new Font(_owner._chromeEra=="XP"?"Tahoma":"Segoe UI",9.25f,
                 _owner._chromeEra=="XP"?FontStyle.Bold:FontStyle.Regular);
             TextRenderer.DrawText(e.Graphics,_owner.Text,font,text,p.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
@@ -418,18 +430,33 @@ public class EraChromeWindow : Form
                     g.FillRectangle(shine,shineRect);
                 }
             }
-            int cx=r.Width/2,cy=r.Height/2,s=Math.Max(4,Math.Min(r.Width,r.Height)/5);
-            using var pen=new Pen(ink,xp?2f:1.35f);
+            float scale=Math.Clamp(radius/3f,.75f,4f);
+            int cx=r.Width/2,cy=r.Height/2;
+            int s=Math.Max(1,Math.Min((int)Math.Round((xp?4.5:5.0)*scale),(Math.Min(r.Width,r.Height)-3)/2));
+            int offset=Math.Max(1,(int)Math.Round(2*scale));
+            // Fit overlapping restore outlines rather than covering them with
+            // an opaque patch that disagrees with the historical gradient.
+            int restoreSize=Math.Max(1,Math.Min(s,(Math.Min(r.Width,r.Height)-2*offset-2)/2));
+            g.SmoothingMode=SmoothingMode.None;
+            using var pen=new Pen(ink,Math.Max(1f,(xp?2f:1.2f)*scale));
             if(close){g.DrawLine(pen,cx-s,cy-s,cx+s,cy+s);g.DrawLine(pen,cx+s,cy-s,cx-s,cy+s);}
             else if(action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
             else if(maximized)
             {
-                g.DrawRectangle(pen,cx-s+2,cy-s-2,s*2,s*2);
-                using var cover=new SolidBrush(bottom);g.FillRectangle(cover,cx-s-2,cy-s+2,s*2,s*2);
-                g.DrawRectangle(pen,cx-s-2,cy-s+2,s*2,s*2);
+                int left=cx-restoreSize-offset/2,top=cy-restoreSize+offset/2;
+                int backLeft=left+offset,backTop=top-offset,side=restoreSize*2;
+                g.DrawLine(pen,backLeft,backTop,backLeft+side,backTop);
+                g.DrawLine(pen,backLeft+side,backTop,backLeft+side,backTop+side);
+                g.DrawLine(pen,backLeft,backTop,backLeft,top);
+                g.DrawLine(pen,left+side,backTop+side,backLeft+side,backTop+side);
+                g.DrawRectangle(pen,left,top,side,side);
             }
-            else g.DrawRectangle(pen,cx-s,cy-s,s*2,s*2);
-            if(focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
+            else
+            {
+                g.DrawRectangle(pen,cx-s,cy-s,s*2,s*2);
+                if(xp||aero)g.DrawLine(pen,cx-s,cy-s+Math.Max(1,(int)scale),cx+s,cy-s+Math.Max(1,(int)scale));
+            }
+            if(focused&&r.Width>6&&r.Height>6)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
         }
         finally{g.Restore(state);}
     }
