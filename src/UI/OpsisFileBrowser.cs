@@ -51,7 +51,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly List<Bitmap> _iconArtwork = new();
     private readonly ComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
-    private readonly Button _createFolder,_renameItem,_copyItem,_moveItem;
+    private readonly Button _createFolder,_renameItem,_copyItem,_moveItem,_pasteItem;
     private readonly ContextMenuStrip _itemMenu=new();
     private readonly CheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
     private readonly ComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
@@ -85,6 +85,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _createFolder=Command("New folder / Νέος φάκελος","new-folder",CreateFolder);
         _renameItem=Command("Rename / Μετονομασία","rename",RenameSelected);
         _copyItem=Command("Copy to… / Αντιγραφή…","copy",()=>TransferSelected(false));
+        _pasteItem=Command("Paste copy / Επικόλληση αντιγράφου","paste",PasteCopy);
         _moveItem=Command("Move to… / Μετακίνηση…","move",()=>TransferSelected(true));
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
         Command("Recycle Bin / Κάδος ανακύκλωσης","recycle-empty",()=>{
@@ -135,6 +136,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
                 if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await OpenSelected();}
                 else if(e.Control&&e.Shift&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedPath();}
                 else if(e.Control&&e.KeyCode==Keys.C){e.SuppressKeyPress=true;CopySelectedToClipboard();}
+                else if(e.Control&&e.KeyCode==Keys.V){e.SuppressKeyPress=true;await PasteCopy();}
                 else if(e.KeyCode==Keys.F2){e.SuppressKeyPress=true;await RenameSelected();}
                 else if(e.KeyCode==Keys.Delete&&!e.Shift){e.SuppressKeyPress=true;await RecycleSelected();}
             }
@@ -377,6 +379,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _createFolder.Enabled=!_busy&&_listing!=null;
         _renameItem.Enabled=_moveItem.Enabled=!_busy&&Selected is {Linked:false};
         _copyItem.Enabled=!_busy&&Selected is {Linked:false};
+        _pasteItem.Enabled=!_busy&&_listing!=null;
         _tabs.Enabled=!_busy;
         _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
         _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
@@ -474,6 +477,20 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         if(ReviewedSelection() is not Entry row)return;
         Clipboard.SetText(row.Path);
         _status.Text="Path copied / Αντιγράφηκε η διαδρομή";
+    }
+    private async Task PasteCopy()
+    {
+        if(_busy||_closed||_listing is not { } current)return;
+        // Only inspect clipboard data after explicit user action. Treat every
+        // FileDrop as a copy request, not as permission to delete the source.
+        if(!Clipboard.ContainsFileDropList()){_status.Text="No file or folder in clipboard.";return;}
+        var drop=Clipboard.GetFileDropList();
+        if(drop.Count!=1){_status.Text="Use Windows Explorer for multi-item clipboard operations.";return;}
+        string? path=drop[0];
+        if(string.IsNullOrWhiteSpace(path)||!Path.IsPathFullyQualified(path)){_status.Text="Unsupported clipboard path.";return;}
+        if(MessageBox.Show(this,"Copy (not cut) this item into the current folder?\n"+path+"\n→ "+current.Path+
+            "\nNo overwrite / Χωρίς αντικατάσταση.",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        await MutateFolder(current.Path,token=>LocalBrowserOperations.CopyClipboardItem(path,current.Path,token));
     }
     private void CopySelectedToClipboard()
     {

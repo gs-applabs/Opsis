@@ -166,6 +166,24 @@ internal static class LocalBrowserOperations
         }
         return true;
     }
+    internal static void CopyClipboardItem(string path,string destination,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if(!Path.IsPathFullyQualified(path))throw new IOException("Clipboard path is not absolute.");
+        // Check the local path syntax before any filesystem query.
+        if(!ExplorerSessionStore.IsLocalFolderSyntax(path))throw new IOException("Clipboard source must be local.");
+        path=Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string parent=Path.GetDirectoryName(path)??throw new IOException("Cannot copy a volume root.");
+        parent=LocalFolder(parent);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        var attrs=File.GetAttributes(path);
+        if((attrs&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked clipboard items are not supported.");
+        bool folder=(attrs&FileAttributes.Directory)!=0;
+        FileSystemInfo info=folder?new DirectoryInfo(path):new FileInfo(path);
+        long? length=folder?null:((FileInfo)info).Length;
+        Transfer(parent,path,folder,length,info.LastWriteTime,destination,false,token);
+    }
+
     internal static void Transfer(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
