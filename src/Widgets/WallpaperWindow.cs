@@ -2098,6 +2098,21 @@ namespace MotionDesk.Widgets
             _ = RefreshAllAsync();
         }
 
+        /// <summary>Activate a specific native scene in one settings write; the live weather location stays independent.</summary>
+        public void ActivateWeatherScene(string id)
+        {
+            if (id is LandmarkCatalog.Auto or LandmarkCatalog.Off || !LandmarkCatalog.IsValid(id))
+                throw new ArgumentException("Unknown native weather scene.", nameof(id));
+            var settings = WallpaperSettings.Load();
+            settings.Mode = "Weather";
+            settings.WeatherLandmarkId = id;
+            settings.WeatherLandmarks = true;
+            settings.Save();
+            UiResourceAudit.Mark("wallpaper-mode", settings.Mode);
+            Enable();
+            _ = RefreshAllAsync();
+        }
+
         public void SetAthensPhase(string phase)
         {
             var settings = WallpaperSettings.Load();

@@ -50,7 +50,14 @@ public sealed partial class MainWindow
         var tiles = new List<WallpaperTile>();
         var addonTiles = new List<(WallpaperTile Tile, string Mode, string Path)>();
         var packReport = WallpaperGalleryCatalog.Inspect();
-        var webItems = packReport.Entries;
+        var nativeScenes = LandmarkCatalog.Scenes.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First()).ToArray();
+        var nativeIds = nativeScenes.Select(x => x.Id)
+            .Concat(LandmarkCatalog.Landmarks.Select(x => x.Id))
+            .Append(LandmarkCatalog.MountainLake).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var europeIds = LandmarkCatalog.Europe.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var photoEntries = EuropeanPhotoCatalog.Discover().ToDictionary(x => x.Scene.Id, StringComparer.OrdinalIgnoreCase);
+        var webItems = WallpaperGalleryCatalog.WithoutNativeWeatherDuplicates(packReport.Entries, nativeIds);
         var signature = webItems.FirstOrDefault(x => x.Id == "opsis-glass-signature");
         WallpaperTile? signatureTile = null;
         void ApplyWeb(WallpaperGalleryCatalog.Entry item)
@@ -66,16 +73,28 @@ public sealed partial class MainWindow
             host.RefreshAll();
         }
         var addonItems = OpsisEcosystemGallery.Discover().Where(x => !string.Equals(x.Category, "European Capitals", StringComparison.OrdinalIgnoreCase) && x.Type.Equals("wallpaper", StringComparison.OrdinalIgnoreCase) &&
-            Path.GetExtension(x.AssetPath).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp")
+            !nativeIds.Contains(x.Id) && Path.GetExtension(x.AssetPath).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp")
             .Select(x => (Title: x.Title, Category: x.Category, Path: x.AssetPath, Poster: (string?)x.AssetPath,
                 Mode: "Image", Apply: (Action)(() => OpsisEcosystemGallery.ApplyStaticWallpaper(x))))
             .Concat(webItems.Where(x => x.Id != "opsis-glass-signature")
                 .Select(x => (Title: StudioText(x.Name, string.IsNullOrWhiteSpace(x.NameEl) ? x.Name : x.NameEl),
                     Category: x.Category, Path: x.IndexPath, Poster: x.PosterPath, Mode: "Page", Apply: (Action)(() => ApplyWeb(x)))))
+            .Concat(nativeScenes.Select(x => (Title: StudioText(x.NameEn, x.Name) +
+                    (photoEntries.TryGetValue(x.Id, out var photo) && photo.IsPreview ? StudioText(" · photo preview", " · προεπισκόπηση φωτογραφίας") : ""),
+                Category: europeIds.Contains(x.Id) ? StudioText("European Capitals", "Ευρωπαϊκές πρωτεύουσες") : StudioText("Greek Landscapes", "Ελληνικά τοπία"),
+                Path: x.Id, Poster: photoEntries.TryGetValue(x.Id, out var entry) ? entry.Poster : null,
+                Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(x.Id)))))
+            .Concat(LandmarkCatalog.Landmarks.Select(x => (Title: StudioText(x.Name, x.NameEl),
+                Category: StudioText("Greek Landscapes", "Ελληνικά τοπία"), Path: x.Id, Poster: (string?)null,
+                Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(x.Id)))))
+            .Append((Title: CityScenePicker.Describe(LandmarkCatalog.MountainLake),
+                Category: StudioText("Greek Landscapes", "Ελληνικά τοπία"), Path: LandmarkCatalog.MountainLake,
+                Poster: (string?)null, Mode: "Weather", Apply: (Action)(() => host.ActivateWeatherScene(LandmarkCatalog.MountainLake))))
+            .Concat(StudioWallpaperCatalog.Scenes.Select(x => (Title: x.Title(StudioGreek),
+                Category: StudioText("Standard Gallery", "Βασική συλλογή"), Path: x.Asset, Poster: (string?)null,
+                Mode: x.Mode, Apply: (Action)(() => host.SetMode(x.Mode)))))
             .OrderBy(x => x.Category, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        foreach (var scene in StudioWallpaperCatalog.Scenes)
-            AddTile(featured, scene.Mode, scene.Title(StudioGreek), scene.Detail(StudioGreek), scene.Asset, true);
         if (signature != null)
         {
             var item = signature;
@@ -103,7 +122,7 @@ public sealed partial class MainWindow
         AddTile(library, "Particles", StudioText("Particles", "Σωματίδια"), StudioText("Floating particles", "Αιωρούμενα σωματίδια"), null);
         page.Controls.Add(weatherDepth);
         page.Controls.Add(library);
-        AddSection(page, StudioText("Installed wallpaper add-ons", "Εγκατεστημένα πρόσθετα φόντων"));
+        AddSection(page, StudioText("All wallpapers — Standard, Weather and add-ons", "Όλα τα φόντα — Βασική συλλογή, Καιρός και πρόσθετα"));
         AddText(page, StudioText("Pack folders: ", "Φάκελοι πακέτου: ") + packReport.PackFolders +
             StudioText(" · Recognized web scenes: ", " · Αναγνωρισμένες web σκηνές: ") + packReport.RecognizedPackScenes +
             (packReport.ScanLimited ? StudioText(" · Scan limit reached", " · Όριο σάρωσης") : "") +
@@ -112,8 +131,8 @@ public sealed partial class MainWindow
         var packControls = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
         var categoryPicker = new FlatComboBox { Width = 220, AccessibleName = StudioText("Wallpaper category", "Κατηγορία φόντων") };
         var packSearch = new TextBox { Width = 205, MaxLength = 120,
-            PlaceholderText = StudioText("Search add-ons", "Αναζήτηση πρόσθετων"),
-            AccessibleName = StudioText("Search installed wallpaper add-ons", "Αναζήτηση εγκατεστημένων πρόσθετων φόντων") };
+            PlaceholderText = StudioText("Search wallpapers", "Αναζήτηση φόντων"),
+            AccessibleName = StudioText("Search all wallpapers", "Αναζήτηση όλων των φόντων") };
         var searchPack = new Button { AutoSize = true, Text = StudioText("Search", "Αναζήτηση") };
         var clearPackSearch = new Button { AutoSize = true, Text = StudioText("Clear", "Καθαρισμός") };
         string packQuery = "";
@@ -190,7 +209,8 @@ public sealed partial class MainWindow
             power.Text = host.IsEnabled ? StudioText("Disable wallpaper", "Απενεργοποίηση φόντου")
                 : StudioText("Enable wallpaper", "Ενεργοποίηση φόντου");
             details.Text = mode == "Weather" ? StudioText("Weather settings", "Ρυθμίσεις Weather") : StudioText("Wallpaper settings", "Ρυθμίσεις φόντου");
-            foreach (var tile in tiles) tile.SetActive(host.IsEnabled && tile.Mode == mode && tile.Mode is not ("Page" or "Image"));
+            foreach (var tile in tiles) tile.SetActive(host.IsEnabled && tile.Mode == mode && tile.Mode is not ("Page" or "Image") &&
+                (mode != "Weather" || !settings.WeatherLandmarks || !nativeIds.Contains(settings.WeatherLandmarkId)));
             string? pagePath = MediaSource.LocalPagePath(settings.PageSource);
             foreach (var tile in tiles.Where(x => x.Mode is "Page" or "Image"))
             {
@@ -200,7 +220,9 @@ public sealed partial class MainWindow
             }
             signatureTile?.SetActive(host.IsEnabled && mode == "Page" && string.Equals(pagePath, signature?.IndexPath, StringComparison.OrdinalIgnoreCase));
             foreach (var tile in addonTiles) tile.Tile.SetActive(host.IsEnabled && mode == tile.Mode &&
-                string.Equals(tile.Mode == "Weather" ? settings.WeatherLandmarkId : tile.Mode == "Page" ? pagePath : settings.ImagePath, tile.Path, StringComparison.OrdinalIgnoreCase));
+                (tile.Mode.StartsWith("Studio ", StringComparison.Ordinal) ||
+                (tile.Mode != "Weather" || settings.WeatherLandmarks) &&
+                string.Equals(tile.Mode == "Weather" ? settings.WeatherLandmarkId : tile.Mode == "Page" ? pagePath : settings.ImagePath, tile.Path, StringComparison.OrdinalIgnoreCase)));
         }
 
         void DrawAddonPage()
@@ -218,8 +240,11 @@ public sealed partial class MainWindow
                 addonTiles.Clear();
                 foreach (var item in filtered.Skip(packPage * PackPageSize).Take(PackPageSize))
                 {
-                    var tile = new WallpaperTile(item.Mode, item.Title, item.Category, null, externalPoster: item.Poster);
-                    tile.Name = "wallpaper-addon-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(item.Path))).Substring(0, 16);
+                    bool studio = item.Mode.StartsWith("Studio ", StringComparison.Ordinal);
+                    var scene = studio ? StudioWallpaperCatalog.Find(item.Mode) : null;
+                    var tile = new WallpaperTile(item.Mode, item.Title, scene?.Detail(StudioGreek) ?? item.Category,
+                        studio ? item.Path : null, animate: studio, externalPoster: item.Poster);
+                    tile.Name = "wallpaper-entry-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(item.Mode + ":" + item.Path))).Substring(0, 16);
                     tile.Click += (_, _) =>
                     {
                         try { item.Apply(); Sync(); }
@@ -229,8 +254,8 @@ public sealed partial class MainWindow
                 }
             }
             finally { addonGrid.ResumeLayout(); }
-            packCount.Text = filtered.Length == 0 ? (addonItems.Length == 0 ? StudioText("No add-ons installed", "Δεν υπάρχουν πρόσθετα") :
-                StudioText("No matching add-ons", "Δεν βρέθηκαν πρόσθετα")) : $"{packPage + 1}/{pages} • {filtered.Length}";
+            packCount.Text = filtered.Length == 0 ? (addonItems.Length == 0 ? StudioText("No wallpapers available", "Δεν υπάρχουν διαθέσιμα φόντα") :
+                StudioText("No matching wallpapers", "Δεν βρέθηκαν φόντα")) : $"{packPage + 1}/{pages} • {filtered.Length}";
             previousPackPage.Enabled = packPage > 0; nextPackPage.Enabled = packPage + 1 < pages;
             lastLayoutWidth = 0; ResizeTiles(); Sync();
         }
