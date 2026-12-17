@@ -172,8 +172,19 @@ public sealed partial class MainWindow
                 : TextContrast.Readable(disabled ? tokens.TextMuted : combo.ForeColor, fill);
             using (var brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, e.Bounds);
             if (e.Index >= 0 && e.Index < combo.Items.Count)
-                TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]), combo.Font,
-                    Rectangle.Inflate(e.Bounds, -2, 0), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            {
+                // Keep the main branch's DPI and RTL improvements in the shared painter.
+                int inset = Math.Max(2, 8 * combo.DeviceDpi / 96);
+                var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+                flags |= combo.RightToLeft == RightToLeft.Yes
+                    ? TextFormatFlags.RightToLeft | TextFormatFlags.Right : TextFormatFlags.Left;
+                var textBounds = new Rectangle(e.Bounds.X + inset, e.Bounds.Y,
+                    Math.Max(0, e.Bounds.Width - inset * 2), e.Bounds.Height);
+                if (textBounds.Width > 0 && textBounds.Height > 0)
+                    TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]),
+                        combo.Font, textBounds, ink, flags);
+            }
             if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
                 ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, ink, fill);
         };
