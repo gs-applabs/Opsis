@@ -26,6 +26,8 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
     {
         _dispatch = dispatch;
         _callback = Callback;
+        if (!HotkeyManager.GlobalKeyboardEnabled)
+            throw new NotSupportedException("Windows/Microsoft 365 keyboard compatibility prohibits reserved remaps.");
         if (_failedUnhook != null) throw new InvalidOperationException("Restart Opsis before retrying the optional remap.");
         try
         {
@@ -48,7 +50,7 @@ internal sealed class DeskFlipReservedShortcuts : NativeWindow, IDisposable
 
     private IntPtr Callback(int code, IntPtr message, IntPtr data)
     {
-        if (code >= 0 && !_disposed && data != IntPtr.Zero)
+        if (HotkeyManager.GlobalKeyboardEnabled && code >= 0 && !_disposed && data != IntPtr.Zero)
         {
             try
             {

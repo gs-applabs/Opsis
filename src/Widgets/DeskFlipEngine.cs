@@ -693,6 +693,7 @@ public static class DeskFlipEngine
     // This native registration path never installs a hook or modifies Windows shell configuration.
     internal static bool TryEnableAltTab(Control owner)
     {
+        if (!HotkeyManager.GlobalKeyboardEnabled) { LastAltTabAttempt = "windows-office-compatibility"; return false; }
         if (!AltTabEnabled) LastAltPairDetail = "not-attempted";
         if (!CanOpen()) { LastAltTabAttempt = "session-policy"; return false; }
         if (owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired)
@@ -766,6 +767,7 @@ public static class DeskFlipEngine
 
     internal static bool TryEnableWinTab(Control owner, bool reverseOnly = false)
     {
+        if (!HotkeyManager.GlobalKeyboardEnabled) { LastWinTabAttempt = "windows-office-compatibility"; return false; }
         if (ReservedWinEnabled) { LastWinTabAttempt = "restore-before-changing-mode"; return false; }
         if (WinTabEnabled)
         {
@@ -837,6 +839,7 @@ public static class DeskFlipEngine
     }
     internal static bool TryEnableReservedTab(Control owner, bool win)
     {
+        if (!HotkeyManager.GlobalKeyboardEnabled) return false;
         if (!CanOpen() || owner.IsDisposed || !owner.IsHandleCreated || owner.InvokeRequired) return false;
         if (win ? WinTabEnabled : AltTabEnabled) return false; // explicit restore first
         try

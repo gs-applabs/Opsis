@@ -1291,7 +1291,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 (SessionBackgroundService.HotCorners, new ToolStripMenuItem(T("Allow hot corners", "Επιτρέπονται οι ενεργές γωνίες"))),
                 (SessionBackgroundService.WindowRules, new ToolStripMenuItem(T("Allow window rules", "Επιτρέπονται οι κανόνες παραθύρων"))),
                 (SessionBackgroundService.CursorEffects, new ToolStripMenuItem(T("Allow cursor effects", "Επιτρέπονται τα εφέ δείκτη"))),
-                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow optional desktop shortcuts", "Επιτρέπονται οι προαιρετικές συντομεύσεις"))),
+                (SessionBackgroundService.DesktopHotkeys, new ToolStripMenuItem(T("Allow DeskFlip (in-app only)", "Επιτρέπεται το DeskFlip (εντός εφαρμογής)"))),
                 (SessionBackgroundService.QuickHideMouseHook, new ToolStripMenuItem(T("Allow desktop double-click Quick Hide", "Επιτρέπεται η απόκρυψη με διπλό κλικ στην επιφάνεια")))
             };
             wallpaper.Click += (_, _) => ToggleSessionService(SessionBackgroundService.AnimatedWallpaper);
@@ -1420,6 +1420,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 if (!RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.DesktopHotkeys)) { StopOptionalHotkeys(); return; }
                 DeskFlipEngine.ReconcileAltTab();
                 DeskFlipEngine.ReconcileWinTab();
+                if (!HotkeyManager.GlobalKeyboardEnabled)
+                {
+                    if (_optionalHotkeys != null) StopOptionalHotkeys();
+                    return;
+                }
                 if (_optionalHotkeys != null) return;
                 var keys = new HotkeyManager();
                 try

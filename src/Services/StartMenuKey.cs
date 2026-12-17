@@ -5,8 +5,8 @@ using MotionDesk.Widgets;
 namespace MotionDesk.Services;
 
 /// <summary>
-/// While a classic menu style is chosen, a tap of the Windows key and a click on the taskbar's Start button open
-/// Opsis' menu. Win+letter shortcuts, Ctrl+Esc and everything else stay with Windows. The hooks end with the
+/// While a classic menu style is chosen, a click on the taskbar's Start button opens
+/// Opsis' menu. All keyboard shortcuts stay with Windows in compatibility mode. The hooks end with the
 /// process, so a closed or crashed Opsis leaves Windows Start as it was.
 /// </summary>
 internal static class StartMenuKey
@@ -72,9 +72,10 @@ internal static class StartMenuKey
             _thread = new Thread(() =>
             {
                 _threadId = GetCurrentThreadId();
-                var keyboard = SetWindowsHookEx(13, Keyboard, GetModuleHandle(null), 0);
+                // Preserve mouse-only classic Start customization, never capture the Windows key in compatibility mode.
+                var keyboard = HotkeyManager.GlobalKeyboardEnabled ? SetWindowsHookEx(13, Keyboard, GetModuleHandle(null), 0) : IntPtr.Zero;
                 var mouse = SetWindowsHookEx(14, Mouse, GetModuleHandle(null), 0);
-                if (keyboard == IntPtr.Zero || mouse == IntPtr.Zero) RotatingLogger.Write("Start menu key: hooks not installed.");
+                if ((HotkeyManager.GlobalKeyboardEnabled && keyboard == IntPtr.Zero) || mouse == IntPtr.Zero) RotatingLogger.Write("Start menu key: hooks not installed.");
                 PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
                 ready.Set();
                 // Keys are sent from here, not from inside a hook: there they would be queued behind the swallowed key.
@@ -112,7 +113,8 @@ internal static class StartMenuKey
     {
         // An unused key before the Windows key goes up, so that Windows does not open its own menu. The key events
         // also let the menu take the foreground.
-        if (winKey == 0) Send(Key(0xE8, false), Key(0xE8, true));
+        if (winKey != 0 && !HotkeyManager.GlobalKeyboardEnabled) return;
+        if (winKey == 0) { /* Mouse action needs no synthetic keystroke. */ }
         else if (!Send(Key(0xE8, false), Key(0xE8, true), Key(winKey, true, extended: true)))
         {
             RotatingLogger.Write("Start menu key: SendInput failed, error " + Marshal.GetLastWin32Error());
@@ -130,6 +132,7 @@ internal static class StartMenuKey
 
     private static IntPtr OnKey(int code, IntPtr message, IntPtr data)
     {
+        if (!HotkeyManager.GlobalKeyboardEnabled) return CallNextHookEx(IntPtr.Zero, code, message, data);
         if (code == 0)
         {
             var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data);
