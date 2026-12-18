@@ -2818,10 +2818,12 @@ try
             sample.InputDeviceId==audioGallerySaved.InputDeviceId && audioGallerySaved.Preset==OpsisMusicOverlay.VisualPreset.Radial &&
             !audioGallerySaved.HideTrackMetadata,"Audio gallery sample is detached and private: "+item.Title);
     }
-    Check(MotionDesk.UI.OpsisStartButtonArt.Styles.Length == 23 &&
+    var startDesigns=MotionDesk.UI.OpsisStartButtonArt.Styles;
+    Check(startDesigns.Length==24 && startDesigns.Distinct(StringComparer.Ordinal).Count()==24 &&
+        new[]{"XP","Vista","7","8","10","11"}.All(era=>MotionDesk.UI.OpsisStartButtonArt.IsValid("Era "+era)) &&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Opsis Glass") &&
         !MotionDesk.UI.OpsisStartButtonArt.IsValid("not-a-design"),
-        "Start button gallery has eighteen validated design choices");
+        "Start button gallery has 24 unique validated designs including six historical eras");
     Check(OpsisModCore.Catalog.All(m => OpsisModulePreview.HasEffect(m.Id) &&
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, false)) &&
         !string.IsNullOrWhiteSpace(OpsisModulePreview.Describe(m.Id, true))),
