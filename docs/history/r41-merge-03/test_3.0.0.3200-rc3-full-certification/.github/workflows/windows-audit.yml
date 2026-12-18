@@ -1,0 +1,134 @@
+name: Opsis - Desktop Customization Windows audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ci/rc-validation-base]
+    paths:
+      - '.github/workflows/windows-audit.yml'
+  push:
+    branches: [rc3.0-base, patch/3.0.0.3200-appearance, release/2.8.0.2510, release/3.0.0.3200-rc2-r2, test/3.0.0.3200-rc3-full-certification, fix/3.0.0.3200-post-rc2-audit]
+
+concurrency:
+  group: opsis-full-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build installer and matching source archive
+        id: installer
+        shell: pwsh
+        run: |
+          winget install --id JRSoftware.InnoSetup.7 --exact --silent --accept-package-agreements --accept-source-agreements
+          $compiler = @("${env:ProgramFiles}\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) { throw 'Inno Setup 7 compiler missing' }
+          ./installer/build.ps1 -Compiler $compiler
+          git archive --format=zip --output=Output/Opsis-Source.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+      - name: Run isolated self-tests and weather renderer regressions
+        id: selftests
+        shell: pwsh
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'opsis-selftests'
+          # Opsis.exe is a GUI (WinExe) program: a plain call does not wait for it and leaves $LASTEXITCODE empty, so wait for it and read the real exit code
+          $selftest = Start-Process -FilePath (Resolve-Path .\publish\Opsis.exe).Path -ArgumentList '--run-selftest' -Wait -PassThru
+          if ($selftest.ExitCode -ne 0) { throw "Opsis self-test failed: $($selftest.ExitCode)" }
+          node --test
+          if ($LASTEXITCODE -ne 0) { throw "Wallpaper JavaScript tests failed: $LASTEXITCODE" }
+      - name: Record reproducible toolchain and installer SHA-256
+        id: manifest
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem Output -File -Filter 'OpsisSetup-*.exe' | Select-Object -First 1
+          if (!$setup) { throw 'Installer output missing' }
+          [ordered]@{
+            sourceCommit = (git rev-parse HEAD)
+            appVersion = (Get-Item .\publish\Opsis.exe).VersionInfo.FileVersion
+            dotnetSdk = (dotnet --version)
+            node = (node --version)
+            installerName = $setup.Name
+            installerSha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
+            generatedUtc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json | Out-File Output/build-manifest.json -Encoding utf8
+      - name: Audit the application and taskbar registry
+        id: audit
+        shell: pwsh
+        run: |
+          $env:OPSIS_APPDATA = Join-Path $env:RUNNER_TEMP 'opsis-studio-audit'
+          $env:OPSIS_E2E = '1'
+          $env:OPSIS_AUDIT_TASKBAR = '1'
+          $env:OPSIS_AUDIT_RESOURCE_CYCLES = '3'
+          $env:OPSIS_AUDIT_SOAK_MINUTES = '10'
+          $output = Join-Path $env:GITHUB_WORKSPACE 'audit-result'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $env:OPSIS_TRACE = Join-Path $output 'trace.txt'     # hang hunting: the last line shows where the UI thread stopped
+          $process = Start-Process .\publish\Opsis.exe -ArgumentList @('--ui-audit', ('"' + $output + '"')) -PassThru
+          if (-not $process.WaitForExit(1200000)) {
+            Stop-Process -Id $process.Id -Force
+            throw 'Opsis audit timed out'
+          }
+          $report = Join-Path $output 'ui-audit.md'
+          if (Test-Path $report) { Get-Content $report | Out-File -Append $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+          $auditJson = Join-Path $output 'ui-audit.json'
+          if (Test-Path $auditJson) {
+            $audit = Get-Content -LiteralPath $auditJson -Raw | ConvertFrom-Json
+            foreach ($problem in $audit.problems) { Write-Host ('OPSIS_UI_PROBLEM ' + $problem) }
+            foreach ($caption in $audit.captionReview) { Write-Host ('OPSIS_UI_CAPTION_REVIEW ' + $caption) }
+          }
+          $resources = Join-Path $output 'ui-resources.json'
+          if (Test-Path $resources) {
+            $data = Get-Content -LiteralPath $resources -Raw | ConvertFrom-Json
+            if ($data.trend) { Write-Host ('OPSIS_RESOURCE_TREND ' + ($data.trend | ConvertTo-Json -Depth 6 -Compress)) }
+          }
+          if ($process.ExitCode -ne 0) { throw "Opsis audit failed with exit code $($process.ExitCode)" }
+          if (!(Test-Path $resources)) { throw 'Required resource audit evidence missing' }
+          if (!$data.trend -or $data.trend.soakLast.count -lt 4) { throw 'Required resource soak evidence missing' }
+      # Roadmap #98: record stage outcomes even when the build or tests FAIL.
+      # This diagnostic artifact is not a validated release or installer.
+      - name: Always record the exact stage and toolchain
+        if: always()
+        shell: pwsh
+        env:
+          OP_INSTALLER: ${{ steps.installer.outcome }}
+          OP_SELFTESTS: ${{ steps.selftests.outcome }}
+          OP_MANIFEST: ${{ steps.manifest.outcome }}
+          OP_AUDIT: ${{ steps.audit.outcome }}
+        run: |
+          New-Item -ItemType Directory -Force -Path Output | Out-Null
+          ./tools/write-build-report.ps1 -OutFile Output/build-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Opsis-${{ github.run_id }}-build-diagnostics
+          path: Output/build-report.json
+          if-no-files-found: warn
+      # Do not publish a release-candidate installer as a successful artifact before
+      # the application's actual UI and resource audit has passed.
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Opsis-${{ github.run_id }}-UNRELEASED-audited-build
+          path: Output/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opsis-studio-windows-audit
+          path: audit-result
+          if-no-files-found: warn
