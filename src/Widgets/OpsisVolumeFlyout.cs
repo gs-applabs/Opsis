@@ -13,14 +13,14 @@ internal sealed class OpsisVolumeFlyout : Form
 {
     private static OpsisVolumeFlyout? _current;
     private readonly TrackBar _volume = new() { Minimum = 0, Maximum = 100, TickStyle = TickStyle.None, Dock = DockStyle.Top };
-    private readonly CheckBox _mute = new() { Text = "Mute / Σίγαση", Dock = DockStyle.Top };
+    private readonly EraCheckBox _mute = new() { Text = "Mute / Σίγαση", Dock = DockStyle.Top };
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 48, AutoEllipsis = true };
     private bool _loading;
     private string? _deviceId;
     private float _originalVolume;
     private int _originalPercent;
     private bool _originalMute;
-    private readonly Button _apply = new() { Text = "Apply / Εφαρμογή", Dock = DockStyle.Bottom, Height = 34, Enabled = false };
+    private readonly EraCommandButton _apply = new() { Text = "Apply / Εφαρμογή", Dock = DockStyle.Bottom, Height = 34, Enabled = false };
 
     internal static void CloseCurrent() { _current?.Close(); _current = null; }
     internal static void Open(Rectangle anchor, string style, bool quickSettings = false)
@@ -41,7 +41,25 @@ internal sealed class OpsisVolumeFlyout : Form
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
         ClientSize = quickSettings ? new Size(420, 345) : style == "Large" ? new Size(420, 200) : new Size(300, 180);
         BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
-        var reload = new Button { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
+        // Quick Settings is the independent Spectrum surface. Only the volume
+        // flyout follows a selected historical companion profile.
+        string era="Opsis";
+        if(!quickSettings)
+        {
+            try{era=StartStudioPreferences.Read().CompanionMenuStyle;}catch(Exception){}
+        }
+        bool historical=EraClassicControlArt.Supports(era)&&!SystemInformation.HighContrast;
+        var reload = new EraCommandButton { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
+        if(historical)
+        {
+            Font=EraShellTypography.Body(era);
+            BackColor=era=="XP"?Color.FromArgb(236,233,216):Color.FromArgb(240,244,248);
+            ForeColor=Color.Black;
+            _status.ForeColor=ForeColor;_mute.ForeColor=ForeColor;
+            EraExplorerControls.Apply(_apply,era,false);
+            EraExplorerControls.Apply(reload,era,false);
+            _mute.SetProfile(era,false);
+        }
         reload.Click += (_, _) => Reload();
         if (quickSettings)
         {

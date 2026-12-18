@@ -47,6 +47,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly ListBox _places = new() { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Places / Τοποθεσίες" };
     private readonly Label _detail = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new Padding(12) };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 32, Padding = new Padding(10,6,6,2), AutoEllipsis = true };
+    private readonly EraBatchProgress _batchProgress=new(){Dock=DockStyle.Bottom,Height=20,Visible=false};
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly List<(Button Button, string Role)> _artButtons = new();
@@ -175,8 +176,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AddPlace("Music / Μουσική",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
         _places.DoubleClick += async (_,_) => { if (_places.SelectedItem is Place p) await Navigate(p.Path); };
         _places.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter && _places.SelectedItem is Place p) { e.SuppressKeyPress = true; await Navigate(p.Path); } };
-        Controls.Add(body); Controls.Add(_status); Controls.Add(header);
-        header.BringToFront(); _status.BringToFront();
+        Controls.Add(body); Controls.Add(_batchProgress); Controls.Add(_status); Controls.Add(header);
+        header.BringToFront(); _batchProgress.BringToFront(); _status.BringToFront();
         KeyPreview = true;
         KeyDown += async (_,e) =>
         {
@@ -265,6 +266,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _hidden.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
         _hidden.ForeColor=ink;
         _hidden.SetProfile(_era,high);
+        _batchProgress.SetProfile(_era,high);
         _itemMenu.Font=EraShellTypography.Body(_era);
         foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
         _list.Invalidate();
@@ -412,22 +414,37 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         input.SelectAll();
         return form.ShowDialog(this)==DialogResult.OK?input.Text:null;
     }
-    private async Task MutateFolder(string folder,Action<CancellationToken> operation)
+    private Task MutateFolder(string folder,Action<CancellationToken> operation)
+        =>MutateFolder(folder,(token,_)=>operation(token));
+    private async Task MutateFolder(string folder,Action<CancellationToken,IProgress<(int Completed,int Total)>> operation,int batchTotal=0)
     {
         if(_busy||_closed)return;
         using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _mutation=cancellation;
         _busy=true;EnableCommands();
         _status.Text="Working / Εκτέλεση…";
+        if(batchTotal>0)
+        {
+            _batchProgress.SetCounts(0,batchTotal);
+            _batchProgress.Visible=true;
+            _status.Text=$"Reviewing {batchTotal} item(s) / Έλεγχος στοιχείων…";
+        }
+        var progress=new Progress<(int Completed,int Total)>(value=>{
+            if(_closed||IsDisposed||!ReferenceEquals(_mutation,cancellation)||batchTotal<=0)return;
+            if(value.Total!=batchTotal||value.Completed<0||value.Completed>value.Total)return;
+            _batchProgress.SetCounts(value.Completed,value.Total);
+            if(!cancellation.IsCancellationRequested)
+                _status.Text=$"{value.Completed}/{value.Total} items completed / Ολοκληρωμένα στοιχεία";
+        });
         string? error=null;
         try
         {
             var token=cancellation.Token;
-            await Task.Run(()=>operation(token),token);
+            await Task.Run(()=>operation(token,progress),token);
         }
         catch(OperationCanceledException){error="Cancelled / Ακυρώθηκε";}
         catch(Exception ex){error=ex.Message;}
-        finally{_mutation=null;_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
+        finally{_mutation=null;_busy=false;if(!_closed&&!IsDisposed){_batchProgress.Visible=false;EnableCommands();}}
         if(_closed||IsDisposed)return;
         await Navigate(folder,false);
         if(error!=null)_status.Text=error;
@@ -529,7 +546,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         if(MessageBox.Show(this,verb+" "+paths.Length+" item(s)?\n"+string.Join("\n",paths.Take(5))+
             (paths.Length>5?"\n…":"")+"\n→ "+current.Path+"\nNo overwrite / Χωρίς αντικατάσταση.\n"+notice,
             Text,MessageBoxButtons.YesNo,move?MessageBoxIcon.Warning:MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-        await MutateFolder(current.Path,token=>LocalBrowserOperations.TransferClipboardBatch(paths,current.Path,move,token));
+        await MutateFolder(current.Path,(token,progress)=>LocalBrowserOperations.TransferClipboardBatch(paths,current.Path,move,token,progress),paths.Length);
     }
     private void CopySelectedToClipboard(bool move=false)
     {

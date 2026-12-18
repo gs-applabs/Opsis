@@ -41,6 +41,48 @@
       "validation": "Unit/smoke checks authored for battery classification and glyph rendering; CI and historical screenshot comparison pending.",
       "limitations": "Exact Vista/7/8/10 battery geometry and release-specific icon detail require per-era image comparison; audio and notification live states not yet implemented; no physical validation.",
       "assetRights": "Original drawn geometry; no copied Windows assets or fonts."
+    },
+    {
+      "id": "R41-P21-BATCH-PROGRESS",
+      "kind": "design",
+      "target": "XP Luna Blue and Vista/7 Aero companion Explorer batch progress and volume flyout controls",
+      "paths": [
+        "src/UI/EraBatchProgress.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/Services/LocalBrowserOperations.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft design guide",
+          "version": "2001 XP"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-sliders",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/controls",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://revelation.wiki/doku.php?id=third_party_content%3Arevdevx%3A16595.6021990741",
+          "type": "historical control comparison",
+          "version": "2013 XP and Aero progress controls"
+        }
+      ],
+      "decisions": "XP default segmented progress, Aero smooth progress option; report only successfully published top-level clipboard items, preserve cancellation and previous published files, no byte or ETA estimate. Reuse classic command and checkbox painters in volume-only flyout; independent Quick Settings retains Spectrum. Native host progress fallback for 8/10/11 and high contrast.",
+      "validation": "New smoke checks for bounded fraction and XP segment gaps versus smooth Aero fill; CI and visual/physical acceptance pending.",
+      "limitations": "Authored colors and block dimensions approximate. Vista shares Aero grammar pending retail-specific screenshot comparison. Native slider, combo, radio and scrollbar reconstruction remains open; 8/10/11 progress uses host fallback. No real device or physical screenshot test yet.",
+      "assetRights": "Original painted shapes; no redistributed Windows resources."
     }
   ]
 }

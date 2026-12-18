@@ -2998,6 +2998,22 @@ try
         using var opened=MotionDesk.UI.EraShellIconArt.Render(era,"folder-open",32)!;
         if(upright) Check(opened.GetPixel(7,4).A>100,"Open upright folder retains spine: "+era);
     }
+    Check(MotionDesk.UI.EraBatchProgress.Fraction(0,4)==0f&&MotionDesk.UI.EraBatchProgress.Fraction(2,4)==.5f&&
+        MotionDesk.UI.EraBatchProgress.Fraction(4,4)==1f&&MotionDesk.UI.EraBatchProgress.Fraction(9,4)==1f&&
+        MotionDesk.UI.EraBatchProgress.Fraction(1,0)==0f,"Batch progress uses bounded completed-item counts");
+    using(var xpBatchArt=new System.Drawing.Bitmap(120,20))
+    using(var aeroBatchArt=new System.Drawing.Bitmap(120,20))
+    {
+        using(var xpBatchGraphics=System.Drawing.Graphics.FromImage(xpBatchArt))
+            MotionDesk.UI.EraBatchProgress.Draw(xpBatchGraphics,new System.Drawing.Rectangle(0,0,120,20),"XP",2,4,1f,false);
+        using(var aeroBatchGraphics=System.Drawing.Graphics.FromImage(aeroBatchArt))
+            MotionDesk.UI.EraBatchProgress.Draw(aeroBatchGraphics,new System.Drawing.Rectangle(0,0,120,20),"7",2,4,1f,false);
+        Check(xpBatchArt.GetPixel(6,10).G>xpBatchArt.GetPixel(6,10).R&&
+            xpBatchArt.GetPixel(12,10).G<=xpBatchArt.GetPixel(12,10).R+5&&
+            aeroBatchArt.GetPixel(12,10).G>aeroBatchArt.GetPixel(12,10).R&&
+            aeroBatchArt.GetPixel(90,10).G<=aeroBatchArt.GetPixel(90,10).R+10,
+            "XP segmented versus Aero continuous progress, unfilled region remains neutral");
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

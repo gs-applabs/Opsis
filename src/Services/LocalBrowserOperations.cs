@@ -231,7 +231,7 @@ internal static class LocalBrowserOperations
         =>CopyClipboardBatch(new[]{path},destination,token);
     internal static void CopyClipboardBatch(string[] paths,string destination,CancellationToken token)
         =>TransferClipboardBatch(paths,destination,false,token);
-    internal static void TransferClipboardBatch(string[] paths,string destination,bool move,CancellationToken token)
+    internal static void TransferClipboardBatch(string[] paths,string destination,bool move,CancellationToken token,IProgress<(int Completed,int Total)>? progress=null)
     {
         if(paths.Length is <1 or >32||paths.Any(p=>!ExplorerSessionStore.IsLocalFolderSyntax(p)))
             throw new IOException("Only 1–32 local clipboard items are supported.");
@@ -272,6 +272,8 @@ internal static class LocalBrowserOperations
                 TransferReviewed(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token,
                     item.Folder?inventories[item.Path]:null);
                 completed++;
+                // Observation cannot change the filesystem transaction outcome.
+                try{progress?.Report((completed,plan.Length));}catch(Exception){}
             }
         }
         catch(Exception ex)
