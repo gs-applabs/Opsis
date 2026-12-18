@@ -11,7 +11,7 @@ public static class OpsisStartButtonArt
 {
     public const string DefaultStyle = "Spectrum Original";
     public static readonly string[] Styles = { "Opsis Glass", "Crystal", "Aurora", "Obsidian", "Minimal", "Classic", "Win11 Fluent", "Win11 Glass", "Win11 Dark", "Win11 Sharp", "Opsis Square",
-        "Era XP", "Era Vista", "Era 7", "Era 8", "Era 10",
+        "Era XP", "Era Vista", "Era 7", "Era 8", "Era 10", "Era 11",
         "Spectrum Original", "Spectrum Blue", "Spectrum Emerald", "Spectrum Violet", "Spectrum Ruby", "Spectrum Gold", "Spectrum Silver" };
     // Small cached color derivatives of the canonical transparent Spectrum artwork.
     private static readonly System.Collections.Generic.Dictionary<string, Bitmap> SpectrumVariants = new(StringComparer.Ordinal);
@@ -154,10 +154,17 @@ public static class OpsisStartButtonArt
     // No bundled Microsoft resource files; Spectrum remains the OPSIS identity.
     private static void DrawEra(Graphics g, Rectangle bounds, Rectangle rect, string era)
     {
-        if (era is "8" or "10")
+        // Era 8 is the functional 8.1-inspired companion button (8 RTM
+        // had no persistent desktop Start button). Never remove navigation.
+        if (era is "8" or "10" or "11")
         {
             var face = Rectangle.Inflate(rect, -Math.Max(1, rect.Width / 7), -Math.Max(1, rect.Height / 7));
-            DrawEraPanes(g, face, era == "8" ? Color.FromArgb(15, 157, 213) : Color.White, false);
+            if(era=="11")
+            {
+                // Equal square panes, no perspective and no enclosing orb.
+                DrawEraPanes(g,face,Color.FromArgb(0,120,212),false,true);
+            }
+            else DrawEraPanes(g, face, era == "8" ? Color.FromArgb(15, 157, 213) : Color.White, false);
             return;
         }
         bool xp = era == "XP";
@@ -175,10 +182,16 @@ public static class OpsisStartButtonArt
         else
         {
             g.FillEllipse(fill, faceRect); g.DrawEllipse(edge, faceRect);
+            if(era=="7"&&faceRect.Width>12)
+            {
+                var inner=Rectangle.Inflate(faceRect,-2,-2);
+                using var ring=new Pen(Color.FromArgb(150,162,226,255));
+                g.DrawEllipse(ring,inner);
+            }
             if (faceRect.Width > 10 && faceRect.Height > 10)
             {
                 var gloss = new Rectangle(faceRect.X + faceRect.Width / 6, faceRect.Y + 2, faceRect.Width * 2 / 3, Math.Max(2, faceRect.Height / 3));
-                using var shine = new LinearGradientBrush(gloss, Color.FromArgb(160, Color.White), Color.FromArgb(0, Color.White), 90f);
+                using var shine = new LinearGradientBrush(gloss, Color.FromArgb(era=="Vista"?185:125, Color.White), Color.FromArgb(0, Color.White), 90f);
                 g.FillEllipse(shine, gloss);
             }
         }
@@ -194,9 +207,18 @@ public static class OpsisStartButtonArt
         }
     }
 
-    private static void DrawEraPanes(Graphics g, Rectangle r, Color mono, bool historic)
+    private static void DrawEraPanes(Graphics g, Rectangle r, Color mono, bool historic,bool equalSquares=false)
     {
         if (r.Width < 3 || r.Height < 3) return;
+        if(equalSquares)
+        {
+            float side=Math.Min(r.Width,r.Height),gap=Math.Max(1,side*.075f),pane=(side-gap)/2;
+            float x=r.X+(r.Width-side)/2,y=r.Y+(r.Height-side)/2;
+            using var brush=new SolidBrush(mono);
+            foreach(int row in new[]{0,1})foreach(int col in new[]{0,1})
+                g.FillRectangle(brush,x+col*(pane+gap),y+row*(pane+gap),pane,pane);
+            return;
+        }
         var colors = historic ? new[] { Color.FromArgb(245, 89, 49), Color.FromArgb(133, 194, 56),
             Color.FromArgb(45, 154, 231), Color.FromArgb(255, 201, 49) } : new[] { mono, mono, mono, mono };
         // A slight flowing flag for XP/Aero, perspective quadrilateral for later eras.

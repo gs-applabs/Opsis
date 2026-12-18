@@ -18,7 +18,7 @@ internal static class ShellPicker
         "Windows 8" => new(name,"8","8","Era 8","Tiles",true,"Classic","Left",44,104,false,"Compact"),
         "Windows 10" => new(name,"10","10","Era 10","Tiles",true,"Compact","Left",44,104,true,"Compact"),
         // Distinct Windows 11-inspired companion menu, not native Start replacement code.
-        "Windows 11" => new(name,"11","11","Win11 Fluent","Tiles",true,"Compact","Center",48,88,true,"Compact"),
+        "Windows 11" => new(name,"11","11","Era 11","Tiles",true,"Compact","Center",48,88,true,"Compact"),
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
     private static int _applying;

@@ -58,10 +58,39 @@ internal static class EraShellIconArt
             void Line(float x,float y,float a,float b) => g.DrawLine(outline,x,y,a,b);
             void Folder()
             {
-                Poly(new PointF[] { new(3,8),new(13,8),new(16,12),new(29,12),new(29,27),new(3,27) },
+                // Separate silhouettes, not merely one recoloured folder.
+                if(era=="11")
+                {
+                    using var back=new SolidBrush(Color.FromArgb(216,143,32));
+                    using var rear=new GraphicsPath();
+                    rear.AddPolygon(new PointF[]{new(3,7),new(13,7),new(16,10),new(29,10),new(29,25),new(3,25)});
+                    g.FillPath(back,rear);
+                    using var front=new GraphicsPath();
+                    front.AddArc(2,12,5,5,180,90);front.AddArc(25,12,5,5,270,90);
+                    front.AddArc(25,23,5,5,0,90);front.AddArc(2,23,5,5,90,90);front.CloseFigure();
+                    using var fill=new LinearGradientBrush(new RectangleF(2,12,28,16),Color.FromArgb(255,222,135),gold,90f);
+                    g.FillPath(fill,front);return;
+                }
+                if(era is "8" or "10")
+                {
+                    using var back=new SolidBrush(Color.FromArgb(210,150,44));
+                    g.FillPolygon(back,new PointF[]{new(3,7),new(13,7),new(16,10),new(29,10),new(29,27),new(3,27)});
+                    using var front=new SolidBrush(gold);
+                    g.FillRectangle(front,2,13,28,15);
+                    if(era=="10"){using var seam=new Pen(Color.FromArgb(255,219,131));g.DrawLine(seam,3,14,28,14);}
+                    return;
+                }
+                if(era=="XP")
+                {
+                    Poly(new PointF[]{new(4,7),new(13,7),new(16,11),new(28,11),new(28,26),new(4,26)},Color.FromArgb(255,239,154),gold);
+                    Poly(new PointF[]{new(2,14),new(30,14),new(26,28),new(5,28)},Color.FromArgb(255,244,183),gold);
+                    return;
+                }
+                bool vista=era=="Vista";
+                Poly(new PointF[]{new(5,5),new(13,5),new(17,9),new(27,9),new(27,27),new(5,27)},
                     Color.FromArgb(255,239,154),gold);
-                Poly(new PointF[] { new(2,15),new(29,15),new(26,28),new(4,28) },
-                    Color.FromArgb(255,244,183),gold);
+                Poly(vista?new PointF[]{new(4,13),new(30,9),new(26,28),new(5,28)}:
+                    new PointF[]{new(3,13),new(29,11),new(27,28),new(4,28)},Color.FromArgb(255,244,183),gold);
             }
             void Document()
             {
@@ -96,10 +125,13 @@ internal static class EraShellIconArt
             {
                 if (!flat)
                 {
-                    using var fill = new LinearGradientBrush(new RectangleF(2,2,28,28),light,blue,90f);
+                    Color nav= xp?Color.FromArgb(61,155,56):blue;
+                    using var fill = new LinearGradientBrush(new RectangleF(2,2,28,28),xp?Color.FromArgb(180,232,140):light,nav,90f);
                     g.FillEllipse(fill,2,2,28,28);g.DrawEllipse(outline,2,2,28,28);
                 }
-                using var stroke = new Pen(flat ? blue : Color.White,3.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                float weight=era=="11"?1.8f:era is "8" or "10"?2.2f:3f;
+                bool round=era=="11"||!flat;
+                using var stroke = new Pen(flat ? blue : Color.White,weight) { StartCap = round?LineCap.Round:LineCap.Flat, EndCap = round?LineCap.Round:LineCap.Flat, LineJoin = round?LineJoin.Round:LineJoin.Miter };
                 if (direction == "refresh")
                 {
                     g.DrawArc(stroke,8,8,16,16,40,275);

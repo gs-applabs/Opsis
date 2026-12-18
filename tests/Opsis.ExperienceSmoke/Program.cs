@@ -2957,12 +2957,25 @@ try
         Check(wideStart.GetPixel(10,19).A > 0 && wideStart.GetPixel(82,19).A > 0,
             "XP-inspired Start art spans its wide taskbar button");
     }
-    foreach (var era in new[] { "XP", "Vista", "7", "8", "10" })
+    foreach (var era in new[] { "XP", "Vista", "7", "8", "10", "11" })
     foreach (var role in MotionDesk.UI.EraShellIconArt.Roles)
     {
         using var rendered = MotionDesk.UI.EraShellIconArt.Render(era,role,32);
         Check(rendered != null && rendered.Width == 32 && rendered.Height == 32,
             "Era shell icon rendered: " + era + "/" + role);
+    }
+    Check(MotionDesk.Services.ShellPicker.For("Windows 11").Button=="Era 11"&&
+        MotionDesk.UI.OpsisStartButtonArt.IsValid("Win11 Fluent"),"Historical Windows 11 Start and existing custom variant remain distinct");
+    foreach(string role in new[]{"folder","back","forward"})
+    {
+        var fingerprints=new HashSet<string>();
+        foreach(string era in new[]{"XP","Vista","7","8","10","11"})
+        {
+            using var image=MotionDesk.UI.EraShellIconArt.Render(era,role,48)!;
+            using var stream=new MemoryStream();image.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+            fingerprints.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream.ToArray())));
+        }
+        Check(fingerprints.Count==6,"Distinct era role artwork: "+role);
     }
     StartStudioPreferences.SetStartButton("Win11 Glass");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Win11 Glass",
