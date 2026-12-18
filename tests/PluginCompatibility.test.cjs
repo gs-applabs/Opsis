@@ -207,3 +207,20 @@ test('Crawler P0 environment preserves dispatch admission and all Windows shell 
   assert.match(host, /GetMethod\("SetOpsisP0Environment"/);
   assert.match(host, /WeatherService\.GetWallpaperWeatherJsonAsync\(latitude, longitude\)/);
 });
+
+
+test('additive native plugin widgets use owner-scoped safe IDs and current admission', () => {
+  const host = source('src/Services/PluginHost.cs');
+  const widget = source('src/Widgets/WidgetEngine.cs');
+  const main = source('src/UI/MainWindow.cs');
+  assert.match(host, /AdditionalWidgetId[\s\S]*?SHA256\.HashData[\s\S]*?owner\.ToUpperInvariant\(\)[\s\S]*?key\.ToUpperInvariant\(\)/);
+  assert.match(host, /GetAdditionalWidgets\(\)[\s\S]*?Snap\(\)\.Where\(CanDispatch\)/);
+  assert.match(host, /provider\.GetWidgets\(\)\.Take\(64\)/);
+  assert.match(host, /results\.Count >= 32/);
+  assert.match(host, /if \(!CanDispatch\(owner\)\) return null;/);
+  assert.match(widget, /else if \(widgetId\.StartsWith\("plugin-", StringComparison\.OrdinalIgnoreCase\)\)\s*InitializeAdditionalPluginWidget\(widgetId\);\s*else\s*_ = InitializeWebViewAsync\(\)/);
+  assert.match(widget, /!PluginHost\.IsAdditionalWidgetId\(id\)/);
+  assert.match(widget, /PluginHost\.Instance\.Changed -= _additionalWidgetChanged/);
+  assert.match(widget, /area\.Dispose\(\);\s*Close\(\)/);
+  assert.match(main, /FindAdditionalWidget\(id\) != null[\s\S]*?RequestWidget\(id,/);
+});

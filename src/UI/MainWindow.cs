@@ -1648,6 +1648,22 @@ namespace MotionDesk.UI
                 ("Calendar", LocalizationManager.T("Widgets.Calendar"), (_, _) => WidgetHostEngine.Instance.RequestWidget("calendar", 450, 600, ww, wh)),
                 ("Bluetooth", LocalizationManager.T("Widgets.Bluetooth"), (_, _) => WidgetHostEngine.Instance.RequestWidget("bluetooth", 800, 600, ww, wh)));
 
+            var pluginWidgets = PluginHost.Instance.GetAdditionalWidgets();
+            if (pluginWidgets.Count > 0)
+            {
+                AddSection(panel, StudioText("Additional app widgets", "Πρόσθετα widgets εφαρμογών"));
+                AddIconButtonGrid(panel, pluginWidgets.Select(widget =>
+                {
+                    var id = widget.Id;
+                    var title = LocalizationManager.CurrentLanguage == "el" ? widget.TitleEl : widget.TitleEn;
+                    return ("Widgets", title, (EventHandler)((_, _) =>
+                    {
+                        if (PluginHost.Instance.FindAdditionalWidget(id) != null)
+                            WidgetHostEngine.Instance.RequestWidget(id, 450, 350, ww, wh);
+                    }));
+                }).ToArray());
+            }
+
             // Μετακινήθηκε εδώ από τις γενικές Ρυθμίσεις (ζητήθηκε ρητά "διάσπαρτες ρυθμίσεις που
             // μπορούν να μπουν στις αντίστοιχες καρτέλες") - το θέμα widgets/containers και το
             // προεπιλεγμένο μέγεθος νέων widgets αφορούν ΑΠΟΚΛΕΙΣΤΙΚΑ αυτή τη σελίδα.

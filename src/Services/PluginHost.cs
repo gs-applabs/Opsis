@@ -809,6 +809,62 @@ namespace MotionDesk.Services
             return null;
         }
 
+        // An additive widget belongs to a particular admitted provider, never to a
+        // raw plugin key or a WebView path. Persist only the filesystem-safe identity.
+        internal sealed record AdditionalWidget(string Id, string TitleEl, string TitleEn,
+            Func<bool> IsAvailable, Func<System.Windows.Forms.Control?> Create);
+
+        internal static string AdditionalWidgetId(string owner, string key) =>
+            "plugin-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(owner.ToUpperInvariant() + "\0" + key.ToUpperInvariant()))).ToLowerInvariant();
+
+        internal static bool IsAdditionalWidgetId(string? id) =>
+            id != null && id.Length == 71 && id.StartsWith("plugin-", StringComparison.OrdinalIgnoreCase) &&
+            id.Skip(7).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+
+        internal IReadOnlyList<AdditionalWidget> GetAdditionalWidgets()
+        {
+            var results = new List<AdditionalWidget>();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var owner in Snap().Where(CanDispatch).OrderBy(p => p.Plugin.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                if (owner.Plugin is not IPluginWidgetProvider provider) continue;
+                try
+                {
+                    if (!CanDispatch(owner)) continue;
+                    foreach (var widget in provider.GetWidgets().Take(64))
+                    {
+                        if (!CanDispatch(owner)) break;
+                        if (widget is null || !string.IsNullOrWhiteSpace(widget.ReplacesBuiltIn) ||
+                            string.IsNullOrWhiteSpace(widget.Key) || widget.Key.Length > 96 ||
+                            widget.Key.Any(char.IsControl) || widget.Key.Contains(':') || widget.CreateContent is null) continue;
+                        var id = AdditionalWidgetId(owner.Plugin.Id, widget.Key);
+                        if (!used.Add(id)) continue;
+                        results.Add(new AdditionalWidget(id, widget.TitleEl, widget.TitleEn,
+                            () => CanDispatch(owner), () =>
+                            {
+                                if (!CanDispatch(owner)) return null;
+                                try
+                                {
+                                    var control = widget.CreateContent();
+                                    if (CanDispatch(owner)) return control;
+                                    control?.Dispose();
+                                }
+                                catch (Exception ex) { Log($"Additional widget '{id}' creation failed: {ex.Message}"); }
+                                return null;
+                            }));
+                        if (results.Count >= 32) return results;
+                    }
+                }
+                catch (Exception ex) { Log($"Plugin '{owner.Plugin.Name}' additional widgets failed: {ex.Message}"); }
+            }
+            return results;
+        }
+
+        internal AdditionalWidget? FindAdditionalWidget(string id) =>
+            IsAdditionalWidgetId(id) ? GetAdditionalWidgets().FirstOrDefault(w =>
+                string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase) && w.IsAvailable()) : null;
+
         /// <summary>Σελίδες των plugin για το sidebar, ταξινομημένες κατά Order. Ένα απενεργοποιημένο plugin δεν συνεισφέρει.</summary>
         public IReadOnlyList<PluginNavigationItem> GetNavigationItems()
         {

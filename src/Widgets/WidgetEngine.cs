@@ -258,11 +258,11 @@ namespace MotionDesk.Widgets
         }
         internal int PrivateFontCount => _widgetFonts.Count;
         private bool _movingWithGuides;
-        private Action? _clockStyleSubscription, _weatherLocationSubscription;
+        private Action? _clockStyleSubscription, _weatherLocationSubscription, _additionalWidgetChanged;
         private readonly CancellationTokenSource _widgetLifetime = new();
         private bool OwnerClosed => _widgetResourcesDisposed || IsDisposed || Disposing || RuntimeSessionPolicy.IsTerminating;
         internal bool ResourcesReleased => _widgetResourcesDisposed && !_perfHooked &&
-            _clockStyleSubscription == null && _weatherLocationSubscription == null &&
+            _clockStyleSubscription == null && _weatherLocationSubscription == null && _additionalWidgetChanged == null &&
             _themeHandler == null && _presentationPrivacyChanged == null &&
             _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null &&
             _widgetFonts.Count == 0;
@@ -377,6 +377,8 @@ namespace MotionDesk.Widgets
                 _ = InitializeNativeNotificationsAsync();
             else if (string.Equals(widgetId, "bluetooth", StringComparison.OrdinalIgnoreCase))
                 _ = InitializeNativeBluetoothAsync();
+            else if (widgetId.StartsWith("plugin-", StringComparison.OrdinalIgnoreCase))
+                InitializeAdditionalPluginWidget(widgetId);
             else
                 _ = InitializeWebViewAsync();
         }
@@ -436,6 +438,8 @@ namespace MotionDesk.Widgets
             _clockStyleSubscription = null;
             if (_weatherLocationSubscription != null) WallpaperHostEngine.WeatherLocationChanged -= _weatherLocationSubscription;
             _weatherLocationSubscription = null;
+            if (_additionalWidgetChanged != null) PluginHost.Instance.Changed -= _additionalWidgetChanged;
+            _additionalWidgetChanged = null;
             _geocodeHandler = null;
             Release(_widgetLifetime.Cancel);
             if (_movingWithGuides) { _movingWithGuides = false; Release(SnapOverlayWindow.ReleaseIfCreated); }
@@ -1548,6 +1552,46 @@ namespace MotionDesk.Widgets
         // ίδιο μοτίβο με πολλά desktop calendar widgets (π.χ. Rainmeter): δείχνει μήνα/ημέρες/
         // σήμερα, όχι πραγματικά ραντεβού.
         // A plugin (e.g. "On this day") can replace a built-in widget with its own content: the plugin control is hosted in the same native panel (title, drag, resize).
+        private void InitializeAdditionalPluginWidget(string id)
+        {
+            var widget = PluginHost.Instance.FindAdditionalWidget(id);
+            var content = widget?.Create();
+            if (widget == null || content == null || !widget.IsAvailable())
+            {
+                content?.Dispose();
+                CreateNativePanel(LocalizationManager.CurrentLanguage == "el" ? "Μη διαθέσιμο widget" : "Widget unavailable", out var label);
+                label.Text = LocalizationManager.CurrentLanguage == "el" ? "Η εφαρμογή δεν είναι ενεργή." : "The app is not active.";
+                return; // Never fall back to a file or WebView URL.
+            }
+            var panel = CreateNativePanel(LocalizationManager.CurrentLanguage == "el" ? widget.TitleEl : widget.TitleEn, out var values);
+            values.Visible = false;
+            content.Dock = DockStyle.Fill;
+            var area = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+            area.Controls.Add(content);
+            panel.Controls.Add(area);
+            area.BringToFront();
+
+            void CheckAdmission()
+            {
+                if (OwnerClosed || widget.IsAvailable()) return;
+                // Dispose the hosted control immediately on revocation, then close the shell.
+                area.Dispose();
+                Close();
+            }
+            _additionalWidgetChanged = () =>
+            {
+                if (OwnerClosed || !IsHandleCreated) return;
+                if (InvokeRequired)
+                {
+                    try { BeginInvoke((Action)CheckAdmission); }
+                    catch (InvalidOperationException) { }
+                }
+                else CheckAdmission();
+            };
+            PluginHost.Instance.Changed += _additionalWidgetChanged;
+            Shown += (_, _) => CheckAdmission();
+        }
+
         private bool TryInitializePluginWidget(string builtInId)
         {
             var widget = PluginHost.Instance.FindWidgetReplacing(builtInId);
@@ -2859,6 +2903,8 @@ namespace MotionDesk.Widgets
 
         private static void ValidateWidgetId(string id)
         {
+            if (id != null && id.StartsWith("plugin-", StringComparison.OrdinalIgnoreCase) && !PluginHost.IsAdditionalWidgetId(id))
+                throw new ArgumentException("Invalid plugin widget identity.");
             if (string.IsNullOrWhiteSpace(id) || id != Path.GetFileName(id) ||
                 id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id is "." or "..")
                 throw new ArgumentException("Invalid widget identity.");
