@@ -130,8 +130,16 @@ internal static class WindowsAeroEffects
                 mode=="Follow"?"Follow Windows":"DWM requests accepted: "+mode+" (set-only)";
         }
     }
-    private sealed record Applied(IntPtr Handle,int Before,bool Yielded=false);
-    private static readonly ConditionalWeakTable<Form, Applied> Owned = new();
+    private sealed class SecondaryLease
+    {
+        internal IntPtr Handle;
+        internal readonly AeroBackdropLease Lease=new();
+    }
+    private static readonly ConditionalWeakTable<Form, SecondaryLease> Owned = new();
+    private static void ForgetSecondaryHandle(object? sender,EventArgs e)
+    {
+        if(sender is Form form)Owned.Remove(form);
+    }
     internal static bool Requested
     {
         get
@@ -157,30 +165,18 @@ internal static class WindowsAeroEffects
     }
     internal static void ApplySecondary(Form f)
     {
-        if (!f.IsHandleCreated || f.IsDisposed) return;
-        if (Owned.TryGetValue(f,out var old) && old.Handle!=f.Handle) {Owned.Remove(f);old=null;}
-        if (!TryRead(f.Handle,out int current)) return;
-        if (Effective)
-        {
-            if(old!=null)
-            {
-                if(!old.Yielded&&current!=3){Owned.Remove(f);Owned.Add(f,old with {Yielded=true});}
-                return; // do not fight a later change by another owner
-            }
-            if(current is not (0 or 1))return; // preserve an explicit competing material
-            if(GlassBlur.TryApplySystemBackdrop(f.Handle,3))
-            {
-                // Remember an accepted request even if immediate readback is unavailable.
-                Owned.Add(f,new Applied(f.Handle,current));
-                if(TryRead(f.Handle,out int actual)&&actual!=3)
-                {Owned.Remove(f);Owned.Add(f,new Applied(f.Handle,current,true));}
-            }
-        }
-        else if (old!=null)
-        {
-            if(old.Yielded||current!=3){Owned.Remove(f);return;}
-            if(GlassBlur.TryApplySystemBackdrop(f.Handle,old.Before)&&TryRead(f.Handle,out int restored)&&restored==old.Before)
-                Owned.Remove(f);
-        }
+        if (!f.IsHandleCreated || f.IsDisposed || f.Disposing) return;
+        // HandleDestroyed is the generation boundary, not the numeric HWND.
+        // Reinstall one static handler only; the weak table does not root forms.
+        f.HandleDestroyed-=ForgetSecondaryHandle;
+        f.HandleDestroyed+=ForgetSecondaryHandle;
+        var handle=f.Handle;
+        var state=Owned.GetValue(f,_=>new SecondaryLease());
+        if(state.Handle!=handle){state.Lease.Reset();state.Handle=handle;}
+        bool CurrentGeneration()=>!f.IsDisposed&&!f.Disposing&&f.IsHandleCreated&&f.Handle==handle&&
+            Owned.TryGetValue(f,out var live)&&ReferenceEquals(live,state);
+        int? Read()=>CurrentGeneration()&&TryRead(handle,out int value)?value:null;
+        bool Write(int value)=>CurrentGeneration()&&GlassBlur.TryApplySystemBackdrop(handle,value);
+        state.Lease.Refresh(Effective,Read(),Write,Read);
     }
 }

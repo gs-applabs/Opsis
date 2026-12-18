@@ -374,6 +374,54 @@ Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,239),28,
 Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,239),28,18,500,500)==0,"drag scroll stops at end");
 Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,40),28,18,0,0)==0,"no drag scroll for fitting content");
 Check(ContainerEdgeGeometry.DragScrollDelta(new Rectangle(0,0,1,2),new Point(0,0),28,18,100,500)==0,"no drag scroll for tiny viewport");
+var aeroLease = new AeroBackdropLease();
+int? nativeBackdrop = 1;
+bool backdropWritable = true, backdropReadable = true;
+var backdropWrites = new List<int>();
+int? ReadBackdrop() => backdropReadable ? nativeBackdrop : null;
+bool WriteBackdrop(int value)
+{
+    backdropWrites.Add(value);
+    if (!backdropWritable) return false;
+    nativeBackdrop = value;
+    return true;
+}
+void RefreshBackdrop(bool enabled) => aeroLease.Refresh(enabled,ReadBackdrop(),WriteBackdrop,ReadBackdrop);
+RefreshBackdrop(true);
+Check(nativeBackdrop==3&&aeroLease.OwnsRequest&&backdropWrites.SequenceEqual(new[]{3}),"Aero lease acquires ordinary backdrop");
+RefreshBackdrop(true);
+Check(backdropWrites.Count==1,"Aero lease avoids duplicate writes");
+RefreshBackdrop(false);
+Check(nativeBackdrop==1&&!aeroLease.OwnsRequest&&backdropWrites.SequenceEqual(new[]{3,1}),"Aero lease restores exact previous backdrop");
+nativeBackdrop=2;backdropWrites.Clear();RefreshBackdrop(true);
+Check(backdropWrites.Count==0&&!aeroLease.OwnsRequest,"Aero lease respects competing Mica");
+nativeBackdrop=4;RefreshBackdrop(true);
+Check(backdropWrites.Count==0,"Aero lease respects tabbed backdrop");
+nativeBackdrop=0;RefreshBackdrop(true);nativeBackdrop=1;RefreshBackdrop(true);RefreshBackdrop(true);
+Check(aeroLease.Yielded&&backdropWrites.SequenceEqual(new[]{3}),"Aero lease yields to later owner without reacquiring");
+RefreshBackdrop(false);
+Check(nativeBackdrop==1&&!aeroLease.Yielded&&backdropWrites.Count==1,"Aero lease never restores yielded request");
+nativeBackdrop=0;RefreshBackdrop(true);aeroLease.Reset();nativeBackdrop=1;RefreshBackdrop(false);
+Check(nativeBackdrop==1&&!aeroLease.OwnsRequest,"Aero handle generation forgets old restoration");
+nativeBackdrop=0;backdropWrites.Clear();backdropReadable=false;RefreshBackdrop(true);
+Check(backdropWrites.Count==0,"Aero lease never writes without initial readback");
+backdropReadable=true;backdropWritable=false;RefreshBackdrop(true);
+Check(!aeroLease.OwnsRequest&&nativeBackdrop==0,"Aero rejected acquisition does not claim ownership");
+backdropWritable=true;RefreshBackdrop(true);backdropWritable=false;RefreshBackdrop(false);
+Check(aeroLease.OwnsRequest&&nativeBackdrop==3,"Aero failed restoration retains lease");
+backdropReadable=false;int beforeUnreadable=backdropWrites.Count;RefreshBackdrop(false);
+Check(backdropWrites.Count==beforeUnreadable&&aeroLease.OwnsRequest,"Aero missing restore readback avoids blind write");
+backdropReadable=true;backdropWritable=true;RefreshBackdrop(false);
+Check(nativeBackdrop==0&&!aeroLease.OwnsRequest,"Aero restoration retry succeeds");
+nativeBackdrop=1;backdropWrites.Clear();
+aeroLease.Refresh(true,nativeBackdrop,v=>{nativeBackdrop=2;backdropWrites.Add(v);return true;},ReadBackdrop);
+Check(aeroLease.Yielded&&!aeroLease.OwnsRequest&&nativeBackdrop==2,"Aero mismatched readback yields");
+RefreshBackdrop(false);
+Check(nativeBackdrop==2&&backdropWrites.Count==1,"Aero mismatched readback never overwrites later material");
+aeroLease.Refresh(true,1,v=>{nativeBackdrop=v;return true;},()=>null);
+Check(aeroLease.OwnsRequest,"Aero accepted request with missing readback keeps conditional lease");
+RefreshBackdrop(false);
+Check(nativeBackdrop==1&&!aeroLease.OwnsRequest,"Aero deferred readback permits conditional restoration");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider
