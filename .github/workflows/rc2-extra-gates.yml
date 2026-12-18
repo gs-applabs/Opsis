@@ -47,7 +47,9 @@ jobs:
           node addons/opsis-100/authoring/validate.cjs
           python -m pip install Pillow
           python addons/opsis-100/authoring/test-stage-approved-europe.py
-          node --test
+          $testFiles = @(Get-ChildItem -LiteralPath tests -Recurse -File | Where-Object { $_.Name -match '\.(test|spec)\.(cjs|mjs|js)$' } | Sort-Object FullName | ForEach-Object { $_.FullName })
+          if ($testFiles.Count -eq 0) { throw 'No active Node tests found' }
+          node --test @testFiles
       - name: Report missing and present European production payload
         if: always()
         run: |

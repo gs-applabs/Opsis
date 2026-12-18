@@ -224,3 +224,14 @@ test('additive native plugin widgets use owner-scoped safe IDs and current admis
   assert.match(widget, /area\.Dispose\(\);\s*Close\(\)/);
   assert.match(main, /FindAdditionalWidget\(id\) != null[\s\S]*?RequestWidget\(id,/);
 });
+
+
+test('historical Windows audit workflows discover only active Node tests', () => {
+  for (const name of ['windows-audit.yml', '3.0-rc-vm-audit.yml', 'rc2-extra-gates.yml', '3600-family-validation.yml']) {
+    const workflow = source('.github/workflows/' + name);
+    assert.ok(workflow.includes('Get-ChildItem -LiteralPath tests -Recurse -File'), name);
+    assert.ok(workflow.includes('node --test @testFiles'), name);
+    assert.ok(workflow.includes("throw 'No active Node tests found'"), name);
+    assert.doesNotMatch(workflow, /^\s*node --test\s*$/m, name);
+  }
+});

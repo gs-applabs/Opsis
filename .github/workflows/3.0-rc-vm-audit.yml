@@ -98,7 +98,9 @@ jobs:
             node --check "src/Widgets/wallpaper/$file"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          node --test
+          $testFiles = @(Get-ChildItem -LiteralPath tests -Recurse -File | Where-Object { $_.Name -match '\.(test|spec)\.(cjs|mjs|js)$' } | Sort-Object FullName | ForEach-Object { $_.FullName })
+          if ($testFiles.Count -eq 0) { throw 'No active Node tests found' }
+          node --test @testFiles
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Read-only add-on recovery audit regression tests
         id: addon

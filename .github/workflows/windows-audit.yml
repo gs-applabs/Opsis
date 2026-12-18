@@ -49,7 +49,9 @@ jobs:
           # Opsis.exe is a GUI (WinExe) program: a plain call does not wait for it and leaves $LASTEXITCODE empty, so wait for it and read the real exit code
           $selftest = Start-Process -FilePath (Resolve-Path .\publish\Opsis.exe).Path -ArgumentList '--run-selftest' -Wait -PassThru
           if ($selftest.ExitCode -ne 0) { throw "Opsis self-test failed: $($selftest.ExitCode)" }
-          node --test
+          $testFiles = @(Get-ChildItem -LiteralPath tests -Recurse -File | Where-Object { $_.Name -match '\.(test|spec)\.(cjs|mjs|js)$' } | Sort-Object FullName | ForEach-Object { $_.FullName })
+          if ($testFiles.Count -eq 0) { throw 'No active Node tests found' }
+          node --test @testFiles
           if ($LASTEXITCODE -ne 0) { throw "Wallpaper JavaScript tests failed: $LASTEXITCODE" }
       - name: Record reproducible toolchain and installer SHA-256
         id: manifest
