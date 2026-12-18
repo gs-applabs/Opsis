@@ -315,10 +315,10 @@ internal sealed class ClassicStartMenu : Form
     {
         int width = ClientSize.Width, height = ClientSize.Height;
         bool seven=_style=="7";
-        int column=S(seven?248:236),left=S(seven?10:9),top=S(seven?12:10),bottom=height-S(46);
-        _list.Bounds=new Rectangle(left,top,column,bottom-top-S(34));
-        AllPrograms(new Rectangle(left,_list.Bottom,column,S(32)),Color.FromArgb(24,24,24),bold:!seven).BackColor=Color.White;
-        _search.Bounds=new Rectangle(left,height-S(34),column,S(24));
+        int column=S(seven?248:236),listLeft=S(seven?10:9),top=S(seven?12:10),bottom=height-S(46);
+        _list.Bounds=new Rectangle(listLeft,top,column,bottom-top-S(34));
+        AllPrograms(new Rectangle(listLeft,_list.Bottom,column,S(32)),Color.FromArgb(24,24,24),bold:!seven).BackColor=Color.White;
+        _search.Bounds=new Rectangle(listLeft,height-S(34),column,S(24));
 
         int x=column+S(18),w=width-x-S(8);
         var user = Item(Environment.UserName, () => Open(Folder(Environment.SpecialFolder.UserProfile)), Color.White, new Rectangle(x, S(seven?82:78), w, S(30)));
