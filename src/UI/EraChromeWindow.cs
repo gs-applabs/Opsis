@@ -183,8 +183,10 @@ public class EraChromeWindow : Form
         _caption.Height=D(p.Height);
         foreach(var b in new[]{_minimize,_maximize,_close})
         {
-            b.Size=new Size(D(p.ButtonWidth+(b==_close && (_chromeEra is "Vista" or "7") ? 14 : 0)),D(p.Height-(_chromeEra=="XP"?6:2)));
-            b.Margin=new Padding(_chromeEra=="XP"?D(1):0,_chromeEra=="XP"?D(3):0,0,0);
+            var action=b==_close?CaptionAction.Close:b==_maximize?CaptionAction.Maximize:CaptionAction.Minimize;
+            var metrics=CaptionMetricsFor(_chromeEra,action);
+            b.Size=new Size(D(metrics.Width),D(metrics.Height));
+            b.Margin=new Padding(metrics.Gap==0?0:D(metrics.Gap),metrics.Top==0?0:D(metrics.Top),0,0);
         }
         _minimize.Visible=ControlBox&&MinimizeBox;
         _maximize.Visible=ControlBox&&MaximizeBox;
@@ -368,6 +370,24 @@ public class EraChromeWindow : Form
         }
     }
 
+    // Authored era-specific dimensions and glyph geometry in 96-DPI units.
+    // Shared by real windows and previews, not extracted Microsoft artwork.
+    internal sealed record CaptionMetrics(int Width,int Height,int Gap,int Top,float Glyph,float Stroke,int RestoreOffset,int MinY,bool HeavyTop,bool RoundedGlyph);
+    internal static CaptionMetrics CaptionMetricsFor(string era,CaptionAction action)
+    {
+        bool close=action==CaptionAction.Close;
+        return era switch
+        {
+            "XP"=>new(23,23,2,3,11,2.1f,3,3,true,false),
+            "Vista"=>new(close?47:28,20,0,0,9,1.8f,3,3,true,false),
+            "7"=>new(close?46:30,21,0,0,10,1.7f,3,3,false,false),
+            "8"=>new(close?45:30,24,0,0,10,1.5f,3,3,false,false),
+            "10"=>new(46,30,0,0,10,1f,2,0,false,false),
+            "11"=>new(46,32,0,0,10,1f,2,0,false,true),
+            _=>new(42,34,0,0,12,1.5f,3,1,false,true)
+        };
+    }
+
     internal static void DrawCaptionButton(Graphics g,Rectangle bounds,Palette p,string era,CaptionAction action,bool active,
         bool hover=false,bool pressed=false,bool maximized=false,bool focused=false,int radius=3)
     {
@@ -380,6 +400,8 @@ public class EraChromeWindow : Form
             bool close=action==CaptionAction.Close;
             bool high=SystemInformation.HighContrast;
             bool xp=!high&&era=="XP",aero=!high&&era is ("Vista" or "7");
+            bool eight=!high&&era=="8",modern=!high&&era is ("10" or "11");
+            var metrics=CaptionMetricsFor(era,action);
             using(var bg=new SolidBrush(p.Bottom))g.FillRectangle(bg,r);
             Color top=p.Top,bottom=p.Bottom,ink=p.Ink;
             if(xp)
@@ -392,7 +414,12 @@ public class EraChromeWindow : Form
                 bool vista=era=="Vista";
                 top=close?Color.FromArgb(241,178,162):vista?Color.FromArgb(173,207,230):Color.FromArgb(224,241,253);
                 bottom=close?Color.FromArgb(159,44,35):vista?Color.FromArgb(57,94,124):Color.FromArgb(104,150,192);
-                ink=close||vista?Color.White:Color.FromArgb(20,39,56);
+                ink=Color.White;
+            }
+            if(eight)
+            {
+                top=bottom=close&&(active||hover||pressed)?Color.FromArgb(pressed?155:196,46,43):p.Bottom;
+                ink=close&&(active||hover||pressed)?Color.White:p.Ink;
             }
             if(high)
             {
@@ -401,13 +428,37 @@ public class EraChromeWindow : Form
             }
             else if(hover||pressed)
             {
-                if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
-                else {top=ControlPaint.Light(top,pressed ? .12f : .28f);bottom=ControlPaint.Light(bottom,pressed ? .06f : .18f);}
+                if(modern)
+                {
+                    top=bottom=close?Color.FromArgb(pressed?179:232,17,35):WindowsAeroEffects.Blend(p.Bottom,p.Ink,pressed?17:9);
+                    if(close)ink=Color.White;
+                }
+                else if(eight)
+                {
+                    if(!close)top=bottom=WindowsAeroEffects.Blend(p.Bottom,Color.Black,pressed?27:13);
+                }
+                else if(aero&&!close)
+                {
+                    top=Color.FromArgb(171,233,255);
+                    bottom=Color.FromArgb(pressed?29:51,pressed?109:172,pressed?159:235);
+                }
+                else if(close){top=Color.FromArgb(238,78,65);bottom=Color.FromArgb(188,24,29);ink=Color.White;}
+                else {top=pressed?ControlPaint.Dark(top,.15f):ControlPaint.Light(top,.28f);bottom=pressed?ControlPaint.Dark(bottom,.15f):ControlPaint.Light(bottom,.18f);}
             }
             if(!high && !active && !hover && !pressed)
             {
-                top=Color.FromArgb((top.R+170)/2,(top.G+170)/2,(top.B+170)/2);
-                bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
+                if(modern||eight)ink=WindowsAeroEffects.Blend(ink,bottom,40);
+                else if(aero)
+                {
+                    top=WindowsAeroEffects.Blend(top,p.Top,65);
+                    bottom=WindowsAeroEffects.Blend(bottom,p.Bottom,75);
+                    ink=Color.FromArgb(210,225,232);
+                }
+                else
+                {
+                    top=Color.FromArgb((top.R+170)/2,(top.G+170)/2,(top.B+170)/2);
+                    bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
+                }
             }
             if(high)
             {
@@ -426,40 +477,53 @@ public class EraChromeWindow : Form
             }
             else
             {
-                using(var fill=new LinearGradientBrush(r,top,bottom,90f))g.FillRectangle(fill,r);
+                if(modern||eight){using var solid=new SolidBrush(bottom);g.FillRectangle(solid,r);}
+                else {using var fill=new LinearGradientBrush(r,top,bottom,90f);g.FillRectangle(fill,r);}
                 if(aero)
                 {
                     using var line=new Pen(p.Edge);g.DrawRectangle(line,0,0,r.Width-1,r.Height-1);
                     var shineRect=new Rectangle(1,1,Math.Max(1,r.Width-2),Math.Max(1,r.Height/2-1));
-                    using var shine=new LinearGradientBrush(shineRect,Color.FromArgb(95,Color.White),Color.FromArgb(0,Color.White),90f);
+                    using var shine=new LinearGradientBrush(shineRect,Color.FromArgb(era=="Vista"?125:85,Color.White),Color.FromArgb(0,Color.White),90f);
                     g.FillRectangle(shine,shineRect);
                 }
             }
-            float scale=Math.Clamp(radius/3f,.75f,4f);
-            int cx=r.Width/2,cy=r.Height/2;
-            int s=Math.Max(1,Math.Min((int)Math.Round((xp?4.5:5.0)*scale),(Math.Min(r.Width,r.Height)-3)/2));
-            int offset=Math.Max(1,(int)Math.Round(2*scale));
-            // Fit overlapping restore outlines rather than covering them with
-            // an opaque patch that disagrees with the historical gradient.
-            int restoreSize=Math.Max(1,Math.Min(s,(Math.Min(r.Width,r.Height)-2*offset-2)/2));
-            g.SmoothingMode=SmoothingMode.None;
-            using var pen=new Pen(ink,Math.Max(1f,(xp?2f:1.2f)*scale));
-            if(close){g.DrawLine(pen,cx-s,cy-s,cx+s,cy+s);g.DrawLine(pen,cx+s,cy-s,cx-s,cy+s);}
-            else if(action==CaptionAction.Minimize)g.DrawLine(pen,cx-s,cy+s,cx+s,cy+s);
-            else if(maximized)
+            float scale=Math.Min(r.Width/(float)metrics.Width,r.Height/(float)metrics.Height);
+            float size=Math.Max(2,Math.Min(metrics.Glyph*scale,Math.Min(r.Width,r.Height)-4));
+            float half=size/2,cx=r.Width/2f,cy=r.Height/2f;
+            bool rounded=metrics.RoundedGlyph&&!high;
+            g.SmoothingMode=rounded?SmoothingMode.AntiAlias:SmoothingMode.None;
+            using var pen=new Pen(ink,Math.Max(.75f,metrics.Stroke*scale)){LineJoin=rounded?LineJoin.Round:LineJoin.Miter};
+            if(close)
             {
-                int left=cx-restoreSize-offset/2,restoreTop=cy-restoreSize+offset/2;
-                int backLeft=left+offset,backTop=restoreTop-offset,side=restoreSize*2;
-                g.DrawLine(pen,backLeft,backTop,backLeft+side,backTop);
-                g.DrawLine(pen,backLeft+side,backTop,backLeft+side,backTop+side);
-                g.DrawLine(pen,backLeft,backTop,backLeft,restoreTop);
-                g.DrawLine(pen,left+side,backTop+side,backLeft+side,backTop+side);
-                g.DrawRectangle(pen,left,restoreTop,side,side);
+                g.DrawLine(pen,cx-half,cy-half,cx+half,cy+half);
+                g.DrawLine(pen,cx+half,cy-half,cx-half,cy+half);
+            }
+            else if(action==CaptionAction.Minimize)
+            {
+                float y=cy+Math.Min(half,metrics.MinY*scale);
+                g.DrawLine(pen,cx-half,y,cx+half,y);
             }
             else
             {
-                g.DrawRectangle(pen,cx-s,cy-s,s*2,s*2);
-                if(xp||aero)g.DrawLine(pen,cx-s,cy-s+Math.Max(1,(int)scale),cx+s,cy-s+Math.Max(1,(int)scale));
+                void Front(float x,float y,float side)
+                {
+                    if(rounded&&side>=4)
+                    {
+                        using var outline=UiTheme.RoundedPath(Rectangle.Round(new RectangleF(x,y,side,side)),Math.Max(1f,scale));
+                        g.DrawPath(pen,outline);
+                    }
+                    else g.DrawRectangle(pen,x,y,side,side);
+                    if(metrics.HeavyTop)g.DrawLine(pen,x,y+Math.Max(1,scale),x+side,y+Math.Max(1,scale));
+                }
+                if(maximized)
+                {
+                    float offset=Math.Max(1,metrics.RestoreOffset*scale),side=Math.Max(2,size-offset);
+                    float left=cx-(side+offset)/2,frontTop=cy-(side+offset)/2+offset;
+                    float backLeft=left+offset,backTop=frontTop-offset;
+                    g.DrawLines(pen,new[]{new PointF(backLeft,frontTop),new PointF(backLeft,backTop),new PointF(backLeft+side,backTop),new PointF(backLeft+side,backTop+side),new PointF(left+side,backTop+side)});
+                    Front(left,frontTop,side);
+                }
+                else Front(cx-half,cy-half,size);
             }
             if(focused&&r.Width>6&&r.Height>6)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3),ink,bottom);
         }

@@ -27,3 +27,15 @@ test('era chrome respects disabled native system commands and hidden control box
  assert.match(chrome,/CaptionAction.Maximize when ControlBox&&MaximizeBox/);
  assert.match(chrome,/_customFrame && ControlBox && keyData==/);
 });
+
+test('era caption buttons use distinct historical geometry in live and preview paths',()=>{
+ const chrome=fs.readFileSync(path.join(__dirname,'../src/UI/EraChromeWindow.cs'),'utf8');
+ const metrics=[...chrome.matchAll(/"(XP|Vista|7|8|10|11)"=>new\(([^\n]+)\),/g)].filter(m=>m[2].includes('false')&&m[2].includes('f,'));
+ assert.equal(metrics.length,6);
+ assert.equal(new Set(metrics.map(m=>m[2])).size,6);
+ assert.match(chrome,/var metrics=CaptionMetricsFor\(_chromeEra,action\)/);
+ assert.match(chrome,/bool eight=!high&&era=="8",modern=/);
+ assert.match(chrome,/metrics.RoundedGlyph/);
+ for(const file of ['AeroWindowPreview.cs','ShellProfilePreview.cs'])
+   assert.match(fs.readFileSync(path.join(__dirname,'../src/UI',file),'utf8'),/CaptionMetricsFor\(/);
+});

@@ -135,15 +135,15 @@ internal sealed class AeroWindowPreview : Panel
         using var line=new Pen(high?SystemColors.WindowText:Color.FromArgb(174,194,209));g.DrawRectangle(line,content);
         var ink=p.Ink;
         using var font=new Font(_era=="XP"?"Tahoma":"Segoe UI",10f,_era=="XP"?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
-        int bw=Math.Max(20,(int)(p.ButtonWidth*.67f));
-        int extra=_era is "Vista" or "7"?9:0;
         int buttonRight=bounds.Right-2;
         for(int i=2;i>=0;i--)
         {
-            int w=bw+(i==2?extra:0);
-            var b=new Rectangle(buttonRight-w,bounds.Y+2,w,Math.Max(18,titleHeight-4));
-            EraChromeWindow.DrawCaptionButton(g,b,p,_era,(EraChromeWindow.CaptionAction)i,active,radius:2);
-            buttonRight-=w;
+            var action=(EraChromeWindow.CaptionAction)i;
+            var m=EraChromeWindow.CaptionMetricsFor(_era,action);
+            int w=Math.Max(10,(int)Math.Round(m.Width*.67)),h=Math.Max(7,(int)Math.Round(m.Height*.67));
+            var b=new Rectangle(buttonRight-w,bounds.Y+2+(int)Math.Round(m.Top*.67),w,h);
+            EraChromeWindow.DrawCaptionButton(g,b,p,_era,action,active,radius:2);
+            buttonRight-=w+(int)Math.Round(m.Gap*.67);
         }
         TextRenderer.DrawText(g,active?WindowsAeroEffects.Brand+" — Explorer":"Inactive window",font,
             new Rectangle(bounds.X+9,bounds.Y+2,Math.Max(1,buttonRight-bounds.X-14),titleHeight-3),ink,
