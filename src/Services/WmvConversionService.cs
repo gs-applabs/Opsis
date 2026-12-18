@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 
 namespace MotionDesk.Services
 {
-    // Πραγματική λύση για το .wmv (όχι μόνο προειδοποίηση): μετατρέπει αυτόματα σε .mp4 (H.264/
-    // AAC) μέσω FFmpeg πριν προστεθεί στο Wallpaper Studio, αφού το ενσωματωμένο player (WebView2/
+    // Πραγματική λύση για το .wmv (όχι μόνο προειδοποίηση): μετατρέπει αυτόματα σε .webm (VP9/
+    // Opus) μέσω FFmpeg πριν προστεθεί στο Wallpaper Studio, αφού το ενσωματωμένο player (WebView2/
     // Chromium) δεν έχει decoder για τον παλιό codec WMV3/VC-1. Επιλέχθηκε FFmpeg (εξωτερική
     // διεργασία, όχι COM) αντί για το legacy Windows Media Player ActiveX control ή για χειροποίητο
     // Media Foundation COM interop — και τα δύο θα απαιτούσαν εύθραυστο, μη-επαληθεύσιμο κώδικα
@@ -17,11 +17,26 @@ namespace MotionDesk.Services
     // με σταθερό, καλά τεκμηριωμένο command-line interface.
     public static class WmvConversionService
     {
-        private static string DefaultCacheDir => Path.Combine(AppPaths.AppDataFolder, "converted");
+        private static string DefaultCacheDir
+        {
+            get
+            {
+                string videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+                if (string.IsNullOrWhiteSpace(videos))
+                {
+                    string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    if (string.IsNullOrWhiteSpace(profile)) return Path.Combine(AppPaths.AppDataFolder, "converted");
+                    videos = Path.Combine(profile, "Videos");
+                }
+                return Path.Combine(videos, "Opsis");
+            }
+        }
+
+        private static readonly System.Threading.SemaphoreSlim EncodeGate = new(1, 1);
 
         // Ο χρήστης μπορεί να επιλέξει δικό του φάκελο αποθήκευσης για ΟΛΑ τα μετατρεπόμενα
         // βίντεο (ζητήθηκε ρητά "να έχει επιλογή ο χρήστης το path αποθήκευσης") — προεπιλογή
-        // παραμένει ο φάκελος της εφαρμογής στο AppData.
+        // είναι ο φάκελος Βίντεο/Opsis (AppData μόνο αν δεν υπάρχει διαδρομή προφίλ).
         public static string CacheDir
         {
             get
@@ -143,29 +158,41 @@ namespace MotionDesk.Services
             catch { }
         }
 
-        // Μετατρέπει ένα .wmv σε .mp4, με cache βάσει μεγέθους+ημερομηνίας αρχείου ώστε να μην
+        // Μετατρέπει ένα .wmv σε .webm ή .mp4, με cache βάσει μεγέθους+ημερομηνίας αρχείου ώστε να μην
         // ξαναμετατρέπεται το ίδιο αρχείο σε κάθε επανεκκίνηση της εφαρμογής.
-        public static async Task<string?> ConvertToMp4Async(string wmvPath)
+        public static Task<string?> ConvertToMp4Async(string wmvPath) => ConvertAsync(wmvPath, false);
+
+        public static Task<string?> ConvertToWebmAsync(string wmvPath) => ConvertAsync(wmvPath, true);
+
+        private static async Task<string?> ConvertAsync(string wmvPath, bool webm)
         {
-            string? ffmpeg = FindFfmpeg();
+            await EncodeGate.WaitAsync().ConfigureAwait(false);
+            try { return await ConvertCoreAsync(wmvPath, webm).ConfigureAwait(false); }
+            finally { EncodeGate.Release(); }
+        }
+
+        private static async Task<string?> ConvertCoreAsync(string wmvPath, bool webm)
+        {
+            string? ffmpeg = await Task.Run(FindFfmpeg).ConfigureAwait(false);
             if (ffmpeg == null || !File.Exists(wmvPath)) return null;
 
+            string extension = webm ? ".webm" : ".mp4";
             string outputPath;
             try
             {
                 var cache = CacheDir;
                 Directory.CreateDirectory(cache);
-                outputPath = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(wmvPath)}_{QuickHash(wmvPath)}.mp4");
+                outputPath = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(wmvPath)}_{QuickHash(wmvPath)}{extension}");
                 if (File.Exists(outputPath) && new FileInfo(outputPath).Length > 0) return outputPath;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             { return null; }
 
             // Γράφουμε πρώτα σε προσωρινό αρχείο και μετονομάζουμε μόνο σε επιτυχία — αλλιώς μια
-            // διακοπή/αποτυχία άφηνε μισό .mp4 που το cache (File.Exists) θα επέστρεφε για πάντα
+            // διακοπή/αποτυχία άφηνε μισό αρχείο που το cache (File.Exists) θα επέστρεφε για πάντα
             // ως "έτοιμο". Το -pix_fmt yuv420p και το scale σε ζυγές διαστάσεις είναι απαραίτητα
-            // για libx264 (αλλιώς αποτυγχάνει σε WMV με περιττό πλάτος/ύψος ή μη-4:2:0 pixel format).
-            string tempPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial.mp4";
+            // για τους κωδικοποιητές (αλλιώς αποτυγχάνει σε WMV με περιττό πλάτος/ύψος ή μη-4:2:0 pixel format).
+            string tempPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial" + extension;
             // ArgumentList, όχι interpolated string — ένα " στο όνομα του αρχείου (έγκυρο σε NTFS)
             // θα έσπαγε το parsing των ορισμάτων του ffmpeg.
             var psi = new ProcessStartInfo(ffmpeg)
@@ -175,9 +202,13 @@ namespace MotionDesk.Services
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };
-            foreach (var a in new[] { "-nostdin", "-y", "-i", wmvPath, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", tempPath })
+            foreach (var a in new[] { "-nostdin", "-y", "-i", wmvPath, "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p" })
                 psi.ArgumentList.Add(a);
+            string[] codecArgs = webm
+                ? new[] { "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-threads", "2", "-b:v", "0", "-crf", "24", "-c:a", "libopus", "-b:a", "96k", "-f", "webm" }
+                : new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart" };
+            foreach (var a in codecArgs) psi.ArgumentList.Add(a);
+            psi.ArgumentList.Add(tempPath);
 
             try
             {

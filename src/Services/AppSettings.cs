@@ -117,7 +117,7 @@ namespace MotionDesk.Services
         public List<string> PendingPluginRemovals { get; set; } = new();
         public Dictionary<string, string> PendingPluginRemovalHashes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-        // Φάκελος όπου αποθηκεύονται τα μετατρεπόμενα .wmv->.mp4 (κενό = προεπιλογή στο AppData).
+        // Φάκελος μετατροπής .wmv (κενό = προεπιλογή Βίντεο/Opsis).
         public string? WmvConversionOutputDir { get; set; }
 
         // MD roadmap item: η οθόνη κλειδώματος/υποδοχής να μπορεί να γίνει ακριβές στιγμιότυπο του
