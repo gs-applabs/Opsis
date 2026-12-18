@@ -229,6 +229,8 @@ internal static class LocalBrowserOperations
     internal static void CopyClipboardItem(string path,string destination,CancellationToken token)
         =>CopyClipboardBatch(new[]{path},destination,token);
     internal static void CopyClipboardBatch(string[] paths,string destination,CancellationToken token)
+        =>TransferClipboardBatch(paths,destination,false,token);
+    internal static void TransferClipboardBatch(string[] paths,string destination,bool move,CancellationToken token)
     {
         if(paths.Length is <1 or >32||paths.Any(p=>!ExplorerSessionStore.IsLocalFolderSyntax(p)))
             throw new IOException("Only 1–32 local clipboard items are supported.");
@@ -240,13 +242,33 @@ internal static class LocalBrowserOperations
         foreach(var item in plan.Where(p=>p.Folder))
             if(plan.Any(other=>other.Path.StartsWith(item.Path.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Clipboard contains overlapping folder and child selections.");
+        // All move sources must pass the same-volume and bounded folder checks
+        // before any publication. Clipboard metadata alone authorizes nothing.
+        var inventories=new Dictionary<string,CopyEntry[]>(StringComparer.OrdinalIgnoreCase);
+        if(move)
+        {
+            RequireNativeSession();
+            foreach(var item in plan)
+            {
+                token.ThrowIfCancellationRequested();
+                if(!ExplorerClipboardPolicy.SameVolume(Path.GetPathRoot(item.Path),Path.GetPathRoot(destination)))
+                    throw new IOException("Clipboard move is same-volume only. Use Windows Explorer for cross-volume cut/paste.");
+                if(item.Folder)inventories[item.Path]=Inventory(item.Path,token);
+            }
+        }
         int completed=0;
         try
         {
             foreach(var item in plan)
             {
                 token.ThrowIfCancellationRequested();
-                Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,false,token);
+                if(move)
+                {
+                    RequireNativeSession();
+                    if(item.Folder&&!Inventory(item.Path,token).SequenceEqual(inventories[item.Path]))
+                        throw new IOException("Reviewed folder contents changed; refresh and try again.");
+                }
+                Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token);
                 completed++;
             }
         }
@@ -254,7 +276,7 @@ internal static class LocalBrowserOperations
         {
             // Previous successful publications are retained; do not silently
             // roll them back by deleting potentially changed destination data.
-            throw new IOException($"Copy stopped after {completed}/{plan.Length} completed item(s). {ex.Message}",ex);
+            throw new IOException($"{(move?"Move":"Copy")} stopped after {completed}/{plan.Length} completed item(s). {ex.Message}",ex);
         }
     }
 

@@ -422,6 +422,15 @@ aeroLease.Refresh(true,1,v=>{nativeBackdrop=v;return true;},()=>null);
 Check(aeroLease.OwnsRequest,"Aero accepted request with missing readback keeps conditional lease");
 RefreshBackdrop(false);
 Check(nativeBackdrop==1&&!aeroLease.OwnsRequest,"Aero deferred readback permits conditional restoration");
+Check(ExplorerClipboardPolicy.Parse(null)==ExplorerClipboardIntent.Copy,"clipboard unspecified effect copies");
+Check(ExplorerClipboardPolicy.Parse(ExplorerClipboardPolicy.Encode(false))==ExplorerClipboardIntent.Copy,"clipboard copy round trip");
+Check(ExplorerClipboardPolicy.Parse(ExplorerClipboardPolicy.Encode(true))==ExplorerClipboardIntent.Move,"clipboard cut round trip");
+Check(ExplorerClipboardPolicy.Parse(new byte[]{5,0,0,0})==ExplorerClipboardIntent.Copy,"clipboard copy/link flag remains copy");
+foreach(var badEffect in new[]{Array.Empty<byte>(),new byte[]{2},new byte[]{2,0,0,0,0},new byte[]{0,0,0,0},new byte[]{3,0,0,0},new byte[]{4,0,0,0},new byte[]{6,0,0,0},new byte[]{2,0,0,128}})
+    Check(ExplorerClipboardPolicy.Parse(badEffect)==ExplorerClipboardIntent.Unsupported,"clipboard refuses malformed or ambiguous effect "+Convert.ToHexString(badEffect));
+Check(ExplorerClipboardPolicy.SameVolume(@"C:\",@"c:\"),"clipboard same volume case independent");
+Check(!ExplorerClipboardPolicy.SameVolume(@"C:\",@"D:\"),"clipboard refuses different volumes");
+Check(!ExplorerClipboardPolicy.SameVolume(null,@"C:\"),"clipboard missing root refused");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider
