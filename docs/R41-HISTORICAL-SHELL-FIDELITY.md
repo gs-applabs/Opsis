@@ -25,3 +25,6 @@ See [historical control reference ledger](R41-HISTORICAL-CONTROL-REFERENCES.md).
 
 ## Repository-wide design evidence
 All visual and interaction work, including original Spectrum design, is governed by [DESIGN-REFERENCE-STANDARD.md](DESIGN-REFERENCE-STANDARD.md). Historical references are a specialized part of the central design register, not an exception limited to this pass.
+
+## PASS 23 — Explorer header topology
+XP standard buttons above address; Vista/7 address/search above command row, Up retained as an OPSIS extension outside the location row; 8/10 command row above navigation/address; 11 targets the 23H2-style tabs/address/command order, not the initial 2021 release. Sources and limitations in design-reference-register.json. This does not certify native Ribbon, breadcrumb, task-pane or command-bar fidelity. All original companion commands remain available.

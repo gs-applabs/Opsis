@@ -3033,6 +3033,13 @@ try
         Check(smallDriveArt.Width==16&&largeDriveArt.Width==32&&
             Enumerable.Range(0,32).Any(y=>Enumerable.Range(0,32).Any(x=>emptyBinArt.GetPixel(x,y).ToArgb()!=fullBinArt.GetPixel(x,y).ToArgb())),"Drive sizes and empty/full recycle artwork: "+iconSizeEra);
     }
+    Check(MotionDesk.UI.EraExplorerLayout.For("XP").Rows.SequenceEqual(new[]{"commands","address","search","tabs"})&&
+        MotionDesk.UI.EraExplorerLayout.For("Vista").Rows.SequenceEqual(new[]{"address","commands","tabs"})&&
+        !MotionDesk.UI.EraExplorerLayout.For("7").UpAtAddress&&
+        MotionDesk.UI.EraExplorerLayout.For("8").Rows.SequenceEqual(new[]{"commands","address","tabs"})&&
+        MotionDesk.UI.EraExplorerLayout.For("10").UpAtAddress&&
+        MotionDesk.UI.EraExplorerLayout.For("11").Rows.SequenceEqual(new[]{"tabs","address","commands"}),
+        "Explorer layout follows shipping-era command/address order; legacy tabs are OPSIS extensions");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

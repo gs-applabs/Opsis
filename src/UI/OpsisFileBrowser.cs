@@ -49,6 +49,11 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 32, Padding = new Padding(10,6,6,2), AutoEllipsis = true };
     private readonly EraBatchProgress _batchProgress=new(){Dock=DockStyle.Bottom,Height=20,Visible=false};
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+    private readonly TableLayoutPanel _header=new(){Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(10)};
+    private readonly TableLayoutPanel _locationRow=new(){Dock=DockStyle.Fill,AutoSize=true,ColumnCount=4};
+    private readonly FlowLayoutPanel _navigationRow=new(){AutoSize=true,WrapContents=false,Margin=Padding.Empty,Anchor=AnchorStyles.Left};
+    private Control[] _originalToolbarOrder=Array.Empty<Control>();
+    private string? _layoutEra;
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly ImageList _smallIcons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly List<(Button Button, string Role)> _artButtons = new();
@@ -59,7 +64,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly ContextMenuStrip _itemMenu=new();
     private readonly EraCheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
     private readonly EraListComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
-    private sealed record Place(string Name, string Path) { public override string ToString() => Name; }
+    private sealed record Place(string Name, string Path,string Role) { public override string ToString() => Name; }
 
     internal OpsisFileBrowser()
     {
@@ -69,12 +74,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AutoScaleMode = AutoScaleMode.Dpi; Font = UiTheme.FontBody;
         Icon = AppWindowIcon.Value;
         _era = SavedChromeStyle();
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 4, Padding = new Padding(10) };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        header.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
+        _header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         _newTab=Command("New tab / Νέα καρτέλα","folder",NewTab);
         _closeTab=Command("Close tab / Κλείσιμο καρτέλας","folder",()=>{CloseTab();return Task.CompletedTask;});
         _saveTabs=Command("Save tabs / Αποθήκευση καρτελών","recent",()=>{SaveTabs();return Task.CompletedTask;});
@@ -113,15 +113,16 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _view.SelectedIndexChanged += (_,_) => _list.View = _view.SelectedIndex switch {1 => View.List, 2 => View.LargeIcon, _ => View.Details};
         _toolbar.Controls.Add(_profile); _toolbar.Controls.Add(_view); _toolbar.Controls.Add(_hidden);
         _hidden.CheckedChanged += (_,_) => DisplayRows();
-        header.Controls.Add(_toolbar,0,0);
-        var addressRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
-        addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _originalToolbarOrder=_toolbar.Controls.Cast<Control>().ToArray();
+        _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70));
+        _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
         _go = new EraCommandButton { ToolbarCommand=true, AutoSize = true, Text = "Go / Μετάβαση", AccessibleName = "Navigate to folder" };
         _go.Click += async (_,_) => await Navigate(_address.Text);
         _address.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_address.Text); } };
-        addressRow.Controls.Add(_address,0,0); addressRow.Controls.Add(_go,1,0);
-        header.Controls.Add(addressRow,0,1); header.Controls.Add(_search,0,2);
-        header.Controls.Add(_tabs,0,3);
+        _locationRow.Controls.Add(_address,1,0);_locationRow.Controls.Add(_go,2,0);
+        _locationRow.Controls.Add(_navigationRow,0,0);
         _search.TextChanged += (_,_) => DisplayRows();
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(8,0,8,0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,155));
@@ -170,15 +171,17 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             }
         };
         _list.ContextMenuStrip=_itemMenu;
-        AddPlace("Home / Αρχική",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        AddPlace("Desktop / Επιφάνεια",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        AddPlace("Documents / Έγγραφα",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        AddPlace("Pictures / Εικόνες",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
-        AddPlace("Music / Μουσική",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+        AddPlace("Home / Αρχική",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"folder");
+        AddPlace("Desktop / Επιφάνεια",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"desktop");
+        AddPlace("Documents / Έγγραφα",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"documents");
+        AddPlace("Pictures / Εικόνες",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"pictures");
+        AddPlace("Music / Μουσική",Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),"music");
+        _places.DrawMode=DrawMode.OwnerDrawFixed;
+        _places.DrawItem+=(_,e)=>DrawPlace(e);
         _places.DoubleClick += async (_,_) => { if (_places.SelectedItem is Place p) await Navigate(p.Path); };
         _places.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter && _places.SelectedItem is Place p) { e.SuppressKeyPress = true; await Navigate(p.Path); } };
-        Controls.Add(body); Controls.Add(_batchProgress); Controls.Add(_status); Controls.Add(header);
-        header.BringToFront(); _batchProgress.BringToFront(); _status.BringToFront();
+        Controls.Add(body); Controls.Add(_batchProgress); Controls.Add(_status); Controls.Add(_header);
+        _header.BringToFront(); _batchProgress.BringToFront(); _status.BringToFront();
         KeyPreview = true;
         KeyDown += async (_,e) =>
         {
@@ -217,9 +220,69 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         b.Click += async (_,_) => { try { await action(); } catch (Exception ex) { if (!_closed) _status.Text = ex.Message; } };
         _toolbar.Controls.Add(b); _artButtons.Add((b,role)); return b;
     }
-    private void AddPlace(string title, string path)
+    private void AddPlace(string title, string path,string role)
     {
-        if (ExplorerSessionStore.IsLocalFolderSyntax(path)) _places.Items.Add(new Place(title,path));
+        if (ExplorerSessionStore.IsLocalFolderSyntax(path)) _places.Items.Add(new Place(title,path,role));
+    }
+    private void DrawPlace(DrawItemEventArgs e)
+    {
+        if(e.Index<0||e.Index>=_places.Items.Count)return;
+        e.DrawBackground();
+        if(_places.Items[e.Index] is not Place place)return;
+        var area=e.Bounds;
+        if(!SystemInformation.HighContrast&&_smallIcons.Images.ContainsKey(place.Role))
+        {
+            var image=_smallIcons.Images[place.Role];
+            if(image!=null)
+            {
+                int side=Math.Min(area.Height-2,image.Width);
+                if(side>0)e.Graphics.DrawImage(image,area.X+3,area.Y+(area.Height-side)/2,side,side);
+                area.X+=side+8;area.Width-=side+8;
+            }
+        }
+        if(area.Width>0)TextRenderer.DrawText(e.Graphics,place.Name,_places.Font,area,e.ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+        e.DrawFocusRectangle();
+    }
+
+    private void ApplyHeaderLayout()
+    {
+        if(_layoutEra==_era)return;
+        _layoutEra=_era;
+        var layout=EraExplorerLayout.For(_era);
+        _header.SuspendLayout();_toolbar.SuspendLayout();_locationRow.SuspendLayout();
+        try
+        {
+            // Reparent existing controls rather than duplicate commands or handlers.
+            foreach(var button in new[]{_back,_forward,_up,_refresh})
+                _toolbar.Controls.Add(button);
+            foreach(var control in _originalToolbarOrder.Reverse())
+                _toolbar.Controls.SetChildIndex(control,0);
+            if(layout.NavigationAtAddress)
+            {
+                _navigationRow.Controls.Add(_back);_navigationRow.Controls.Add(_forward);
+                if(layout.UpAtAddress)_navigationRow.Controls.Add(_up);
+                _navigationRow.Controls.Add(_refresh);
+            }
+            _navigationRow.Visible=layout.NavigationAtAddress;
+            _locationRow.Controls.Remove(_search);
+            _header.Controls.Clear();_header.RowStyles.Clear();
+            _locationRow.ColumnStyles[1].Width=layout.SearchAtAddress?70:100;
+            _locationRow.ColumnStyles[3].Width=layout.SearchAtAddress?30:0;
+            if(layout.SearchAtAddress)_locationRow.Controls.Add(_search,3,0);
+            var rows=layout.Rows;
+            _header.RowCount=rows.Length;
+            for(int i=0;i<rows.Length;i++)
+            {
+                Control row=rows[i] switch
+                {
+                    "commands"=>_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
+                    _=>throw new InvalidOperationException("Unknown Explorer row")
+                };
+                _header.RowStyles.Add(rows[i]=="tabs"?new RowStyle(SizeType.Absolute,35):new RowStyle(SizeType.AutoSize));
+                _header.Controls.Add(row,0,i);
+            }
+        }
+        finally{_locationRow.ResumeLayout(true);_toolbar.ResumeLayout(true);_header.ResumeLayout(true);}
     }
     private string ArtEra => _era=="Opsis"?"11":_era;
     protected override void OnSavedShellVisualsChanged(string era)
@@ -262,7 +325,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         int smallSide=Math.Clamp(16*DeviceDpi/96,16,64),largeSide=Math.Clamp(32*DeviceDpi/96,32,128);
         _smallIcons.ImageSize=new Size(smallSide,smallSide);
         _icons.ImageSize=new Size(largeSide,largeSide);
-        foreach (string role in new[]{"folder","documents","drive","file","file-image","file-audio","file-video","file-archive","file-app","file-text","file-link"})
+        foreach (string role in new[]{"folder","documents","desktop","pictures","music","drive","file","file-image","file-audio","file-video","file-archive","file-app","file-text","file-link"})
         {
             var art = high ? null : EraShellIconArt.Render(ArtEra,role,largeSide);
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
@@ -287,6 +350,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
+        ApplyHeaderLayout();
+        _navigationRow.BackColor=chrome;_navigationRow.ForeColor=ink;
+        _places.ItemHeight=Math.Max(smallSide+4,_places.Font.Height+4);
+        _places.Invalidate();
     }
 
     private static void RequireLocalFolder(string path)
