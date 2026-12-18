@@ -233,21 +233,21 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void ApplyAppearance()
     {
         bool high = SystemInformation.HighContrast;
-        bool opsis = _era is "Opsis" or "11";
+        bool opsis = _era=="Opsis";
         var surface = high ? SystemColors.Window : opsis ? UiTheme.Surface : Color.White;
         var ink = high ? SystemColors.WindowText : opsis ? UiTheme.TextPrimary : Color.FromArgb(25,34,45);
         var chrome = high ? SystemColors.Control : _era switch
         {
             "XP" => Color.FromArgb(216,231,249), "Vista" => Color.FromArgb(199,219,232),
             "7" => Color.FromArgb(222,239,250), "8" => Color.FromArgb(232,239,245),
-            "10" => Color.FromArgb(241,244,248), _ => UiTheme.PageBackground
+            "10" => Color.FromArgb(241,244,248), "11"=>Color.FromArgb(243,246,250), _ => UiTheme.PageBackground
         };
         BackColor = chrome; ForeColor = ink; _toolbar.BackColor = chrome; _toolbar.ForeColor = ink;
         foreach (Control field in new Control[]{_list,_places,_search,_address,_detail}) { field.BackColor = surface; field.ForeColor = ink; }
         foreach (var item in _artButtons)
         {
             item.Button.BackColor = surface; item.Button.ForeColor = ink;
-            item.Button.FlatStyle = FlatStyle.Flat; item.Button.FlatAppearance.BorderColor = high ? SystemColors.WindowText : UiTheme.Border;
+            EraExplorerControls.Apply(item.Button,_era,high);
             var old = item.Button.Image;
             item.Button.Image = high ? null : EraShellIconArt.Render(ArtEra,item.Role,24);
             old?.Dispose();
@@ -261,6 +261,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             var art = high ? null : EraShellIconArt.Render(ArtEra,role,32);
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
         }
+        foreach(var field in new[]{_profile,_view}) field.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
+        _hidden.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
+        _hidden.ForeColor=ink;
+        foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
@@ -398,7 +402,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     }
     private string? AskName(string title,string initial)
     {
-        using var form=new Form{Text=title,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(430,110),Font=UiTheme.FontBody};
+        using var form=new Form{Text=title,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(430,110),Font=EraShellTypography.Body(_era)};
         var input=new TextBox{Dock=DockStyle.Top,Text=initial,MaxLength=255,AccessibleName="Name / Όνομα"};
         var ok=new Button{Dock=DockStyle.Bottom,Text="OK",DialogResult=DialogResult.OK,Height=35};
         form.Controls.Add(input);form.Controls.Add(ok);form.AcceptButton=ok;

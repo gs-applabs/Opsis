@@ -46,6 +46,8 @@ internal sealed class ReplacementTaskbar : Form
     private readonly Button _taskView = new();
     private readonly Button _clock = new();
     private readonly Button _tray = new();
+    private readonly ToolTip _appTips=new(){ShowAlways=true};
+    private readonly Button _sound=new(), _network=new(), _notices=new();
     private string _textEra = "Opsis";
     private EraTaskbarArt.Palette? HistoricalPalette => EraTaskbarArt.For(_textEra);
     private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
@@ -352,6 +354,17 @@ internal sealed class ReplacementTaskbar : Form
         _tray.AccessibleName=MainWindow.StudioText("Open Windows notification area","Περιοχή ειδοποιήσεων Windows");
         _tray.Click+=(_,_)=>OpenNativeTray();
         _tray.Text="⌃";
+        _sound.AccessibleName=MainWindow.StudioText("Sound settings","Ρυθμίσεις ήχου");
+        _network.AccessibleName=MainWindow.StudioText("Network settings","Ρυθμίσεις δικτύου");
+        _notices.AccessibleName=MainWindow.StudioText("Notifications","Ειδοποιήσεις");
+        _sound.Click+=(_,_)=>RunGesture("Volume");
+        _network.Click+=(_,_)=>{if(Admission&&!SafeModeService.IsSafeMode)OpenSettings("ms-settings:network");};
+        _notices.Click+=(_,_)=>RunGesture("Notifications");
+        foreach(var (button,role) in new[]{(_sound,"sound"),(_network,"network"),(_notices,"notifications")})
+        {
+            _appTips.SetToolTip(button,button.AccessibleName);
+            button.Paint+=(_,e)=>EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast);
+        }
         _desktop.Click+=(_,_)=>{
             try{if(!Admission||!Visible||!_desktopRequested)return;DesktopLauncher.CloseStart();TaskbarWindowPreview.CloseCurrent();VirtualWorkspaces.ToggleNativeDesktop();}
             catch(Exception ex){RotatingLogger.Write("Desktop toggle: "+ex.Message);}
@@ -385,7 +398,7 @@ internal sealed class ReplacementTaskbar : Form
             surface.MouseUp += (_, e) => { if (e.Button == MouseButtons.Middle) RunGesture(_visual.EmptyMiddleClick); };
             surface.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) RunGesture(_visual.EmptyDoubleClick); };
         }
-        Disposed += (_, _) => { ClearHover(); _pulse.Stop(); _pulse.Dispose(); menu.Dispose(); _opsisIcon?.Dispose(); };
+        Disposed += (_, _) => { ClearHover(); _pulse.Stop(); _pulse.Dispose(); menu.Dispose(); _appTips.Dispose(); _opsisIcon?.Dispose(); };
         _pulse.Tick += (_, _) =>
         {
             if (!CanPulse || _activeItem is not { IsDisposed: false } active) { SyncPulse(); return; }
@@ -399,7 +412,7 @@ internal sealed class ReplacementTaskbar : Form
             if (!Visible) { ClearHover(); DesktopLauncher.CloseStartForDisplay(_displayId); }
             SyncPulse();
         };
-        _root.Controls.AddRange([_apps, _tray, _clock, _desktop, _taskView, _start]);
+        _root.Controls.AddRange([_apps, _tray, _sound, _network, _notices, _clock, _desktop, _taskView, _start]);
         Controls.Add(_root);
     }
 
@@ -483,7 +496,10 @@ internal sealed class ReplacementTaskbar : Form
         _start.Invalidate();
         _vertical = vertical;
         _start.Dock = _taskView.Dock = vertical ? DockStyle.Top : DockStyle.Left;
-        _tray.Dock = _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
+        _sound.Dock=_network.Dock=_notices.Dock=_tray.Dock = _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
+        bool room=vertical?Height>=320:Width>=420;
+        _sound.Visible=_network.Visible=historical!=null&&room;
+        _notices.Visible=historical!=null&&room&&textEra is "10" or "11";
         _tray.Visible=historical!=null;
         _tray.Text=EraTaskbarArt.TrayGlyph(textEra);
         _desktop.Visible=_desktopRequested;
@@ -497,7 +513,12 @@ internal sealed class ReplacementTaskbar : Form
         _clock.Size = new Size(historical!=null?Math.Max(68,DeviceDpi*82/96):104, _visual.Style == "Compact" ? 35 : 42);
         _tray.Size=vertical?new Size(32,Math.Max(23,DeviceDpi*24/96)):new Size(Math.Max(25,DeviceDpi*25/96),32);
         _desktop.Size=vertical?new Size(32,22):new Size(Math.Max(18,DeviceDpi/5),32);
-        foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray }) StyleButton(fixedButton, false);
+        foreach(var shortcut in new[]{_sound,_network,_notices})
+        {
+            shortcut.Size=vertical?new Size(32,Math.Max(24,DeviceDpi*24/96)):new Size(Math.Max(25,DeviceDpi*25/96),32);
+            shortcut.Invalidate();
+        }
+        foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray, _sound, _network, _notices }) StyleButton(fixedButton, false);
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
         _apps.SuspendLayout();
         try
@@ -509,7 +530,7 @@ internal sealed class ReplacementTaskbar : Form
             foreach (Control old in _apps.Controls.Cast<Control>().ToArray()) old.Dispose();
             foreach (var file in pins.Take(14))
             {
-                AddItem(Path.GetFileNameWithoutExtension(file), ActionLaunch, false);
+                AddItem(Path.GetFileNameWithoutExtension(file), ActionLaunch, false, iconPath:file);
                 void ActionLaunch()
                 {
                     if (SafeLaunch.IsAllowed(file))
@@ -542,7 +563,7 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
-    private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0)
+    private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null)
     {
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
             Width = _vertical ? Math.Max(24, Width - 2 * Math.Max(3, _visual.ButtonGap) - 2) : _visual.ButtonWidth,
@@ -550,8 +571,36 @@ internal sealed class ReplacementTaskbar : Form
             Margin = new Padding(_visual.Segmented ? Math.Max(3, _visual.ButtonGap) : _visual.ButtonGap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
         item.Tag = window;
+        if(HistoricalPalette!=null&&!SystemInformation.HighContrast)
+        {
+            int side=Math.Clamp(DeviceDpi*EraTaskbarArt.IconSize(_textEra)/96,16,64);
+            var artwork=HistoricalTaskIcon.TryLoad(iconPath,window,pid,thread,side);
+            if(artwork!=null)
+            {
+                item.Image=artwork;
+                item.Disposed+=(_,_)=>artwork.Dispose();
+                if(EraTaskbarArt.IconOnly(_textEra)&&!_vertical)
+                {
+                    item.Text="";
+                    item.Width=Math.Min(item.Width,Math.Max(side+16,DeviceDpi*48/96));
+                    item.ImageAlign=ContentAlignment.MiddleCenter;
+                }
+                else
+                {
+                    item.ImageAlign=ContentAlignment.MiddleLeft;
+                    item.TextImageRelation=TextImageRelation.ImageBeforeText;
+                    item.TextAlign=ContentAlignment.MiddleLeft;
+                }
+            }
+            _appTips.SetToolTip(item,label);
+            if(EraTaskbarArt.IconOnly(_textEra))
+                item.Paint+=(_,e)=>{
+                    if(ReferenceEquals(item,_activeItem)&&!SystemInformation.HighContrast)
+                        EraTaskbarArt.DrawActiveIndicator(e.Graphics,item.ClientRectangle,_textEra);
+                };
+        }
         StyleButton(item, active);
-        if (active) _activeItem = item;
+        if (active) { _activeItem = item; item.Invalidate(); }
         item.Click += (_, _) => click();
         if (window != IntPtr.Zero && _visual.ThumbnailStyle != "Off")
         {
@@ -593,10 +642,12 @@ internal sealed class ReplacementTaskbar : Form
         if (_activeHandle == active) return;
         _activeHandle = active;
         _pulseBright = false;
-        if (_activeItem is { IsDisposed: false } previous) StyleButton(previous, false);
+        var previous=_activeItem;
+        if (previous is { IsDisposed: false }) StyleButton(previous, false);
         _activeItem = active == IntPtr.Zero ? null : _apps.Controls.OfType<Button>()
             .FirstOrDefault(button => button.Tag is IntPtr handle && handle == active);
-        if (_activeItem != null) StyleButton(_activeItem, true);
+        if (_activeItem != null) { StyleButton(_activeItem, true); _activeItem.Invalidate(); }
+        if(previous is { IsDisposed:false })previous.Invalidate();
     }
 
     private void StyleButton(Button button, bool active)
@@ -607,7 +658,7 @@ internal sealed class ReplacementTaskbar : Form
         var historical=HistoricalPalette;
         if(!contrast && historical!=null)
         {
-            bool chrome=ReferenceEquals(button,_start)||ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_desktop)||ReferenceEquals(button,_taskView);
+            bool chrome=ReferenceEquals(button,_start)||ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_desktop)||ReferenceEquals(button,_taskView)||ReferenceEquals(button,_sound)||ReferenceEquals(button,_network)||ReferenceEquals(button,_notices);
             button.BackColor=chrome?historical.Bar:active?historical.Active:historical.Button;
             button.ForeColor=historical.Ink;
             button.FlatAppearance.BorderSize=chrome?0:active?1:historical.Raised?1:0;

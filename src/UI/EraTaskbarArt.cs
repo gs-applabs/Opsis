@@ -20,6 +20,65 @@ internal static class EraTaskbarArt
         "11"=>new(C(0xE4ECF5),C(0xE4ECF5),C(0xC9DDED),C(0xD5E3F0),C(0x202020),C(0x0067C0),false),
         _=>null
     };
+    internal static bool IconOnly(string era)=>era is "7" or "8" or "10" or "11";
+    internal static int IconSize(string era)=>era is "XP" or "Vista"?16:24;
+    internal static void DrawActiveIndicator(Graphics g,Rectangle bounds,string era)
+    {
+        if(bounds.Width<8||bounds.Height<4||For(era)==null)return;
+        using var fill=new SolidBrush(era=="11"?C(0x0067C0):era=="10"?C(0x69B6E9):C(0xBCE7FF));
+        int width=era=="11"?Math.Min(16,bounds.Width-4):bounds.Width-4;
+        g.FillRectangle(fill,bounds.X+(bounds.Width-width)/2,bounds.Bottom-3,width,era=="11"?3:2);
+    }
+    // Action symbols, not simulated telemetry. Network, sound and notification
+    // state remain owned by the real Windows notification area.
+    internal static void DrawTraySymbol(Graphics g,Rectangle bounds,string era,string role,Color ink,bool high)
+    {
+        if(bounds.Width<8||bounds.Height<8)return;
+        var state=g.Save();
+        try
+        {
+            float side=Math.Min(era is "XP" or "Vista"?18f:20f,Math.Min(bounds.Width-4,bounds.Height-4));
+            g.TranslateTransform(bounds.X+(bounds.Width-side)/2,bounds.Y+(bounds.Height-side)/2);
+            g.ScaleTransform(side/20f,side/20f);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            bool old=era is "XP" or "Vista" or "7";
+            using var pen=new Pen(ink,era=="11"?1.5f:1.6f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round};
+            using var brush=new SolidBrush(!high&&old?C(0xDCEAF3):ink);
+            if(role=="sound")
+            {
+                var shape=new PointF[]{new(2,7),new(6,7),new(11,3),new(11,17),new(6,13),new(2,13)};
+                if(old&&!high)g.FillPolygon(brush,shape);else g.DrawPolygon(pen,shape);
+                g.DrawArc(pen,8,6,9,8,-55,110);g.DrawArc(pen,7,2,13,16,-55,110);
+            }
+            else if(role=="network")
+            {
+                if(old||era=="8")
+                {
+                    g.DrawRectangle(pen,2,3,14,10);g.DrawLine(pen,9,13,9,16);g.DrawLine(pen,5,16,13,16);
+                    if(old&&!high){using var blue=new SolidBrush(C(0x75C7F0));g.FillRectangle(blue,4,5,10,6);}
+                }
+                else
+                {
+                    g.DrawArc(pen,1,2,18,16,225,90);g.DrawArc(pen,5,6,10,10,225,90);
+                    g.FillEllipse(brush,8.5f,14,3,3);
+                }
+            }
+            else if(role=="notifications")
+            {
+                if(era=="11")
+                {
+                    g.DrawLines(pen,new PointF[]{new(4,14),new(6,11),new(6,7),new(8,4),new(12,4),new(14,7),new(14,11),new(16,14),new(4,14)});
+                    g.DrawArc(pen,8,13,4,4,0,180);
+                }
+                else
+                {
+                    g.DrawPolygon(pen,new PointF[]{new(2,3),new(18,3),new(18,14),new(12,14),new(8,18),new(8,14),new(2,14)});
+                    g.DrawLine(pen,5,7,15,7);g.DrawLine(pen,5,10,12,10);
+                }
+            }
+        }
+        finally{g.Restore(state);}
+    }
     internal static string TrayGlyph(string era)=>era is "XP" or "Vista"?"‹":"⌃";
     internal static string ClockText(string era,DateTime time,bool vertical)
     {

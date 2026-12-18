@@ -3007,6 +3007,14 @@ try
         Check(MotionDesk.UI.EraTaskbarArt.ClockText(taskbarEra,new DateTime(2026,1,2,12,30,0),false).Contains('\n')==(taskbarEra is "7" or "8" or "10" or "11"),"Historical clock layout: "+taskbarEra);
     }
     Check(taskbarEraColors.Count==6&&MotionDesk.UI.EraTaskbarArt.For("Opsis")==null,"Six separate historical taskbar palettes; preserve Spectrum");
+    foreach(string taskIconEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        Check(MotionDesk.UI.EraTaskbarArt.IconOnly(taskIconEra)==(taskIconEra is "7" or "8" or "10" or "11"),"Historical taskbar label rule: "+taskIconEra);
+        using var taskbarSymbolBitmap=new System.Drawing.Bitmap(24,24);
+        using(var taskbarSymbolGraphics=System.Drawing.Graphics.FromImage(taskbarSymbolBitmap))
+            MotionDesk.UI.EraTaskbarArt.DrawTraySymbol(taskbarSymbolGraphics,new System.Drawing.Rectangle(0,0,24,24),taskIconEra,"sound",System.Drawing.Color.White,false);
+        Check(Enumerable.Range(0,24).Any(y=>Enumerable.Range(0,24).Any(x=>taskbarSymbolBitmap.GetPixel(x,y).A>0)),"Historical sound action glyph: "+taskIconEra);
+    }
     Check(MotionDesk.Services.ShellPicker.For("Windows 11").Button=="Era 11"&&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Win11 Fluent"),"Historical Windows 11 Start and existing custom variant remain distinct");
     foreach(string role in new[]{"folder","folder-open","file","file-text","computer","desktop","network","back","forward"})

@@ -172,10 +172,16 @@ internal sealed class ShellProfilePreview : Control
                 int ix=first+n*(buttonWidth+gap),iy=barTop+(barHeight-18)/2;
                 Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:historicalBar!=null?(n==1?historicalBar.Active:historicalBar.Button):Color.FromArgb(100,Color.White));
                 if(!hc&&historicalBar?.Raised==true)Border(new Rectangle(ix,iy,buttonWidth,18),historicalBar.Edge);
+                if(!hc&&n==1&&EraTaskbarArt.IconOnly(recipe.Chrome))EraTaskbarArt.DrawActiveIndicator(g,new Rectangle(ix,iy,buttonWidth,18),recipe.Chrome);
                 if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,ix+(buttonWidth-14)/2,iy+2,14,14);}
             }
             var trayInk=hc?SystemColors.ControlText:historicalBar?.Ink??Color.White;
-            if(historicalBar!=null)Text(EraTaskbarArt.TrayGlyph(recipe.Chrome),366,barTop+(barHeight-10)/2,15,trayInk);
+            if(historicalBar!=null)
+            {
+                Text(EraTaskbarArt.TrayGlyph(recipe.Chrome),366,barTop+(barHeight-10)/2,15,trayInk);
+                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(344,barTop,18,barHeight),recipe.Chrome,"sound",trayInk,hc);
+                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(324,barTop,18,barHeight),recipe.Chrome,"network",trayInk,hc);
+            }
             Text("12:00",383,barTop+(barHeight-10)/2,35,trayInk);
         }
         finally {g.Restore(state);}
