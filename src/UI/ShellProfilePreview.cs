@@ -105,16 +105,24 @@ internal sealed class ShellProfilePreview : Control
             }
             // Render a menu schematic, not a purported native screenshot.
             bool modern=recipe.Menu is "11" or "Opsis" or "8" or "10";
-            int mw=modern?176:151,mh=modern?165:152;
-            int mx=recipe.Alignment=="Center"?(420-mw)/2:7,my=207-mh;
+            // Draw the same selected recipe's relative taskbar thickness,
+            // alignment, button widths, and Task View choice.
+            int barHeight=Math.Clamp((int)Math.Round(recipe.Thickness*.66),24,34);
+            int barTop=240-barHeight;
+            int mw=recipe.Menu=="8"?278:modern?176:recipe.Menu=="XP"?168:164;
+            int mh=recipe.Menu=="8"?175:modern?165:152;
+            int mx=recipe.Menu=="8"?(420-mw)/2:recipe.Alignment=="Center"?(420-mw)/2:7;
+            int my=barTop-3-mh;
             var menu=new Rectangle(mx,my,mw,mh);
             Fill(menu,paper);Border(menu,edge);
-            Text(recipe.Menu=="11"?"Pinned / All apps":recipe.Menu=="Opsis"?"Spectrum": "Start · "+recipe.Menu,mx+8,my+6,mw-16,ink,true);
+            if(recipe.Menu=="XP"&&!hc)Fill(new Rectangle(mx+1,my+1,mw-2,19),Color.FromArgb(38,99,198));
+            Text(recipe.Menu=="11"?"Pinned / All apps":recipe.Menu=="Opsis"?"Spectrum": "Start · "+recipe.Menu,mx+8,my+6,mw-16,
+                recipe.Menu=="XP"&&!hc?Color.White:ink,true);
             if(modern)
             {
                 Fill(new Rectangle(mx+8,my+22,mw-16,12),hc?SystemColors.Control:dark?Color.FromArgb(68,76,88):Color.FromArgb(226,233,242));
                 Text("Search",mx+12,my+24,mw-24,ink);
-                int cols=recipe.Menu=="10"?3:4,cell=(mw-20)/cols;
+                int cols=recipe.Menu=="8"?6:recipe.Menu=="10"?3:4,cell=(mw-20)/cols;
                 for(int n=0;n<12;n++)
                 {
                     int tx=mx+10+n%cols*cell,ty=my+43+n/cols*31;
@@ -124,25 +132,44 @@ internal sealed class ShellProfilePreview : Control
             }
             else
             {
-                for(int n=0;n<6;n++)
+                // The classic previews retain a separate places column;
+                // use the era art already shared by the real shell controls.
+                int side=mx+mw*58/100;
+                Fill(new Rectangle(side,my+22,mx+mw-side-1,mh-38),hc?SystemColors.Control:
+                    recipe.Menu=="XP"?Color.FromArgb(211,228,250):Color.FromArgb(225,234,244));
+                for(int n=0;n<4;n++)
                 {
-                    int y=my+24+n*18;
-                    if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","documents","pictures","music","computer","settings"}[n],13);if(icon!=null)g.DrawImage(icon,mx+7,y,13,13);}
-                    Text(new[]{"Programs","Documents","Pictures","Music","Computer","Settings"}[n],mx+25,y+3,mw-28,ink);
+                    int y=my+26+n*22;
+                    if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","documents","music","settings"}[n],13);if(icon!=null)g.DrawImage(icon,mx+7,y,13,13);}
+                    Text(new[]{"Programs","Documents","Music","Settings"}[n],mx+24,y+3,side-mx-25,ink);
                 }
+                for(int n=0;n<3;n++)Text(new[]{"Pictures","Computer","Control panel"}[n],side+5,my+30+n*22,mx+mw-side-7,
+                    hc?SystemColors.ControlText:Color.FromArgb(32,54,78));
             }
             Text("Power",mx+mw-38,my+mh-13,35,ink);
-            Fill(new Rectangle(0,210,420,30),bar);
-            int bx=recipe.Alignment=="Center"?156:4;
-            if(!hc)OpsisStartButtonArt.Draw(g,new Rectangle(bx,211,38,28),recipe.Button);
-            else Text("Start",bx,218,40,SystemColors.ControlText,true);
+            Fill(new Rectangle(0,barTop,420,barHeight),bar);
+            int buttonWidth=Math.Clamp(recipe.Width/3,23,48);
+            int startWidth=recipe.Chrome=="XP"?44:34;
+            int gap=4,taskViewWidth=recipe.TaskView?22:0;
+            int groupWidth=startWidth+taskViewWidth+4*(buttonWidth+gap);
+            int bx=recipe.Alignment=="Center"?(420-groupWidth)/2:4;
+            if(!hc)OpsisStartButtonArt.Draw(g,new Rectangle(bx,barTop+1,startWidth,barHeight-2),recipe.Button);
+            else Text("Start",bx,barTop+6,startWidth,SystemColors.ControlText,true);
+            int first=bx+startWidth+gap;
+            if(recipe.TaskView)
+            {
+                int y=barTop+(barHeight-12)/2;
+                Border(new Rectangle(first,y,12,9),hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
+                Border(new Rectangle(first+3,y+3,12,9),hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
+                first+=taskViewWidth;
+            }
             for(int n=0;n<4;n++)
             {
-                int ix=bx+43+n*30;
-                Fill(new Rectangle(ix,216,25,18),hc?SystemColors.Window:Color.FromArgb(100,Color.White));
-                if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,ix+5,218,14,14);}
+                int ix=first+n*(buttonWidth+gap),iy=barTop+(barHeight-18)/2;
+                Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:Color.FromArgb(100,Color.White));
+                if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,ix+(buttonWidth-14)/2,iy+2,14,14);}
             }
-            Text("12:00",383,220,35,hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
+            Text("12:00",383,barTop+(barHeight-10)/2,35,hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
         }
         finally {g.Restore(state);}
     }

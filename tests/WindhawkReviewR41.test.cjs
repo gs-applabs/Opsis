@@ -38,3 +38,13 @@ test('typed backup uses bounded exact bytes and rejects additional data',()=>{
  assert.match(s,/input.ReadByte\(\)!=-1/);
  assert.match(s,/RejectReparsePath\(path\)/);
 });
+
+test('shell schematic derives relative taskbar geometry from the selected recipe',()=>{
+ const s=read('src/UI/ShellProfilePreview.cs');
+ assert.match(s,/recipe.Thickness\*\.66/);
+ assert.match(s,/recipe.Width\/3/);
+ assert.match(s,/recipe.TaskView\?22:0/);
+ assert.match(s,/recipe.Alignment=="Center"\?\(420-groupWidth\)\/2:4/);
+ assert.match(s,/recipe.Menu=="8"\?278/);
+ assert.match(s,/OpsisStartButtonArt.Draw/);
+});

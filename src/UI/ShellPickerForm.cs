@@ -47,7 +47,7 @@ internal sealed class ShellPickerForm : Form
         var list=new ListBox { Dock=DockStyle.Fill, AccessibleName="Shell profile / Προφίλ Shell" };
         list.Items.AddRange(ShellPicker.Names);
         list.SelectedItem=saved;
-        var preview=new Label { AutoSize=true, MaximumSize=new Size(820,0) };
+        var preview=new Label { AutoSize=true, MaximumSize=new Size(820,0),AccessibleName="Selected shell recipe / Επιλεγμένο προφίλ" };
         var picture=new ShellProfilePreview { Dock=DockStyle.Fill };
         var choices=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, Margin=new Padding(0,8,0,8) };
         choices.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -62,6 +62,7 @@ internal sealed class ShellPickerForm : Form
             {
                 var entries=ShellPicker.InspectDependencies(name);
                 using var dialog=new Form{Text="Shell dependencies / Εξαρτήσεις",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(780,450),Font=UiTheme.FontBody};
+                dialog.AutoScaleMode=AutoScaleMode.Dpi;dialog.MinimumSize=new Size(500,300);
                 var grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,
                     AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,
                     SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,AccessibleName="Shell dependency review / Έλεγχος εξαρτήσεων"};
@@ -133,5 +134,6 @@ internal sealed class ShellPickerForm : Form
     }
     private static string DescribeRecipe(ShellPicker.Recipe r) =>
         "Start: "+r.Menu+" · Button: "+r.Button+" · Windows/Explorer: "+r.Chrome+" · Taskbar: "+r.BarStyle+" / "+r.Alignment+
+        " · "+r.Thickness+" DIP · Task View: "+(r.TaskView?"On":"Off")+" · Thumbnails: "+r.Thumbnail+
         (r.Name=="Windows 11" ? " · Windows 11-inspired companion (not native Start)" : "");
 }
