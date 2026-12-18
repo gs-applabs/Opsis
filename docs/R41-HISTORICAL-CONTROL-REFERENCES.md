@@ -1,0 +1,19 @@
+# R4.1 historical control reference gate
+
+Each era is referenced against its own shipping desktop interface; Windows 11 Fluent is not a base for earlier eras. Genuine inherited designs may coincide (e.g. Vista/7 Aero command buttons). A different hash alone is not fidelity. Record the version, control, screenshot or guide, dimensions, normal/hover/pressed/disabled/default states and any uncertain measurements before promotion. Original artwork only; do not redistribute Windows binaries or font files.
+
+## Reference ledger
+
+| Era | Reference | Design observations | Status |
+|---|---|---|---|
+| XP Luna Blue | [Microsoft Windows XP Visual Guidelines (2001), controls](https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm) | Neutral cream toolbar, 16/24px toolbar icons, minimally rounded 75x23 command buttons, navy border, orange hot ring, blue default ring, green checked mark, segmented green progress. The toolbar is not a row of dialog buttons. | Button and checkbox paint authored; exact screenshot acceptance pending |
+| Vista Aero | [2006 contemporary Vista UI tour](https://www.computerworld.com/article/1642857/visual-tour-vista-s-new-ui.html), [Aero source comparison](https://libwinui.com/background/themes/aero/) | Glossy neutral button with split face, blue hot/default feedback; light checkbox with colored check, not a filled modern toggle. Glass frame distinct from ordinary controls. | Shared Aero control geometry authored, Vista-specific pixel measurements still provisional |
+| Windows 7 Aero | [Microsoft Windows 7 command buttons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-buttons), [controls](https://learn.microsoft.com/en-us/windows/win32/uxguide/controls), [Aero source comparison](https://libwinui.com/background/themes/aero/) | Segoe UI 9pt, split-gloss gray button and blue hover; check well, visible focus, shared Aero legacy. | Button/checkbox paint authored; physical screenshot pending |
+| Windows 8 | [2012-era desktop review](https://www.techradar.com/reviews/pc-mac/software/operating-systems/windows-8-1093002/review/3) | Square desktop frames/ribbon tabs; distinguish desktop common controls from full-screen Start. Retail 8 vs 8.1 Start button must be separately recorded. | Reference only; current custom control implementation not certified |
+| Windows 10 | [Windows 10 introductory desktop reference](https://zisman.ca/win10/), [2016 desktop button discussion](https://www.tenforums.com/general-support/54804-unable-see-selected-buttons.html) | Flat desktop/Win32 controls are not necessarily identical to UWP controls; rectangular frames; task indicators. | Reference only; independent Win32 reference matrix pending |
+| Windows 11 | [Microsoft geometry](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/geometry) | Modern controls 4px radius, top-level surfaces 8px; legacy Win32 remains a distinct reference target. | Reference only; no backport to previous eras |
+
+## Current scope
+- Custom authored paint is enabled for XP/Vista/7 companion command buttons and checkbox only. Existing native WinForms interactions, focus, keyboard and accessibility remain; high contrast and Spectrum retain host appearance. Exact colors/radii of XP are approximations based on illustrated states, not measured Microsoft bitmap copies. Aero shares a documented gradient grammar; no artificial divergence is required.
+- Existing Explorer native controls (combo/dropdown, scrollbars, trackbars, progress and tabs) are **not** yet reconstructed. Do not mark them complete.
+- Full desktop/tray state, Explorer layout, DPI variants and historical screenshot comparison remain required. Compare source screenshots against live OPSIS, not mockups. Do not promote solely on smoke-test hashes.

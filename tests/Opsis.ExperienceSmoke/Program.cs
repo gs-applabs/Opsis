@@ -3007,6 +3007,24 @@ try
         Check(MotionDesk.UI.EraTaskbarArt.ClockText(taskbarEra,new DateTime(2026,1,2,12,30,0),false).Contains('\n')==(taskbarEra is "7" or "8" or "10" or "11"),"Historical clock layout: "+taskbarEra);
     }
     Check(taskbarEraColors.Count==6&&MotionDesk.UI.EraTaskbarArt.For("Opsis")==null,"Six separate historical taskbar palettes; preserve Spectrum");
+    foreach(string commandEra in new[]{"XP","Vista","7"})
+    {
+        var commandStateHashes=new HashSet<string>();
+        foreach(var commandState in Enum.GetValues<MotionDesk.UI.EraClassicControlArt.State>())
+        {
+            using var commandBitmap=new System.Drawing.Bitmap(75,23);
+            using(var commandGraphics=System.Drawing.Graphics.FromImage(commandBitmap))
+                MotionDesk.UI.EraClassicControlArt.DrawButton(commandGraphics,new System.Drawing.Rectangle(0,0,75,23),commandEra,commandState,false,1f);
+            using var commandStream=new MemoryStream();
+            commandBitmap.Save(commandStream,System.Drawing.Imaging.ImageFormat.Png);
+            commandStateHashes.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(commandStream.ToArray())));
+        }
+        Check(commandStateHashes.Count==5,"Five classic command states: "+commandEra);
+        using var classicCheckBitmap=new System.Drawing.Bitmap(16,16);
+        using(var classicCheckGraphics=System.Drawing.Graphics.FromImage(classicCheckBitmap))
+            MotionDesk.UI.EraClassicControlArt.DrawCheck(classicCheckGraphics,new System.Drawing.Rectangle(0,0,16,16),commandEra,MotionDesk.UI.EraClassicControlArt.State.Normal,System.Windows.Forms.CheckState.Checked);
+        Check(Enumerable.Range(0,16).Any(y=>Enumerable.Range(0,16).Any(x=>classicCheckBitmap.GetPixel(x,y).A>0)),"Historical check glyph renders: "+commandEra);
+    }
     foreach(string taskIconEra in new[]{"XP","Vista","7","8","10","11"})
     {
         Check(MotionDesk.UI.EraTaskbarArt.IconOnly(taskIconEra)==(taskIconEra is "7" or "8" or "10" or "11"),"Historical taskbar label rule: "+taskIconEra);

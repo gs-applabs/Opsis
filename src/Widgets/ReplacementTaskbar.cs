@@ -85,7 +85,7 @@ internal sealed class ReplacementTaskbar : Form
         if (_hoverOpened || Environment.TickCount64-_hoverSince<450 ||
             Control.MouseButtons!=MouseButtons.None || item.ContextMenuStrip?.Visible==true) return;
         _hoverOpened=true;
-        TaskbarWindowPreview.Open(hwnd,item.Text,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
+        TaskbarWindowPreview.Open(hwnd,item.AccessibleName??item.Text,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
             hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread);
     }
     private bool SignatureLook => HistoricalPalette==null && AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;

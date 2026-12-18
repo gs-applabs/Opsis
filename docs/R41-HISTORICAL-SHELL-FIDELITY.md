@@ -19,3 +19,6 @@ References: [Microsoft Windows 7 icon guidelines](https://learn.microsoft.com/en
 - Verify taskbar, tray, chrome, Start, menus, toolbars, file views and typography at 100/125/150/200% DPI, Greek/English, active/inactive/hover/pressed/disabled and high contrast. Exercise shell switching and restoration; no OS-wide font replacement.
 - Store only original authored assets, licensed assets or local user-owned resources under the established asset owner. Record provenance. No Microsoft font files in installers or repository.
 - Current change covers upright folder geometry and shared typography in OPSIS-owned shell components; the full reference matrix, native system icon integration and screenshot comparison remain open until evidenced.
+
+## Per-control evidence
+See [historical control reference ledger](R41-HISTORICAL-CONTROL-REFERENCES.md). Distinguish shipping desktop Win32, modern app controls and genuine inherited design; incomplete visual surfaces must remain open.

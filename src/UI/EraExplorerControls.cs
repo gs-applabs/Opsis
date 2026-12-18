@@ -9,12 +9,13 @@ internal static class EraExplorerControls
 {
     internal static void Apply(Button button,string era,bool high)
     {
-        if(high){button.FlatStyle=FlatStyle.System;button.UseVisualStyleBackColor=true;return;}
+        if(button is EraCommandButton historical) historical.SetProfile(era,high);
+        if(high){button.FlatStyle=FlatStyle.Standard;button.UseVisualStyleBackColor=true;return;}
         if(era=="Opsis"){button.FlatStyle=FlatStyle.Flat;button.UseVisualStyleBackColor=false;
             button.BackColor=UiTheme.Surface;button.ForeColor=UiTheme.TextPrimary;
             button.FlatAppearance.BorderColor=UiTheme.Border;return;}
         bool classic=era is "XP" or "Vista" or "7";
-        button.FlatStyle=classic?FlatStyle.Standard:FlatStyle.Flat;
+        button.FlatStyle=classic&&button is not EraCommandButton?FlatStyle.Standard:FlatStyle.Flat;
         button.UseVisualStyleBackColor=false;
         button.ForeColor=Color.FromArgb(25,34,45);
         button.BackColor=era switch

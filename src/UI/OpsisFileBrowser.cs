@@ -55,7 +55,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
     private readonly Button _createFolder,_renameItem,_copyItem,_moveItem,_pasteItem;
     private readonly ContextMenuStrip _itemMenu=new();
-    private readonly CheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
+    private readonly EraCheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
     private readonly ComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
     private sealed record Place(string Name, string Path) { public override string ToString() => Name; }
 
@@ -114,7 +114,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         header.Controls.Add(_toolbar,0,0);
         var addressRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
         addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); addressRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _go = new Button { AutoSize = true, Text = "Go / Μετάβαση", AccessibleName = "Navigate to folder" };
+        _go = new EraCommandButton { ToolbarCommand=true, AutoSize = true, Text = "Go / Μετάβαση", AccessibleName = "Navigate to folder" };
         _go.Click += async (_,_) => await Navigate(_address.Text);
         _address.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_address.Text); } };
         addressRow.Controls.Add(_address,0,0); addressRow.Controls.Add(_go,1,0);
@@ -210,7 +210,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     }
     private Button Command(string title, string role, Func<Task> action)
     {
-        var b = new Button { Text = title, AutoSize = true, TextImageRelation = TextImageRelation.ImageBeforeText,
+        var b = new EraCommandButton { ToolbarCommand=true, Text = title, AutoSize = true, TextImageRelation = TextImageRelation.ImageBeforeText,
             Padding = new Padding(4), AccessibleName = title };
         b.Click += async (_,_) => { try { await action(); } catch (Exception ex) { if (!_closed) _status.Text = ex.Message; } };
         _toolbar.Controls.Add(b); _artButtons.Add((b,role)); return b;
@@ -238,7 +238,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         var ink = high ? SystemColors.WindowText : opsis ? UiTheme.TextPrimary : Color.FromArgb(25,34,45);
         var chrome = high ? SystemColors.Control : _era switch
         {
-            "XP" => Color.FromArgb(216,231,249), "Vista" => Color.FromArgb(199,219,232),
+            "XP" => Color.FromArgb(236,233,216), "Vista" => Color.FromArgb(199,219,232),
             "7" => Color.FromArgb(222,239,250), "8" => Color.FromArgb(232,239,245),
             "10" => Color.FromArgb(241,244,248), "11"=>Color.FromArgb(243,246,250), _ => UiTheme.PageBackground
         };
@@ -264,6 +264,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         foreach(var field in new[]{_profile,_view}) field.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
         _hidden.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
         _hidden.ForeColor=ink;
+        _hidden.SetProfile(_era,high);
+        _itemMenu.Font=EraShellTypography.Body(_era);
         foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
@@ -404,7 +406,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         using var form=new Form{Text=title,StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(430,110),Font=EraShellTypography.Body(_era)};
         var input=new TextBox{Dock=DockStyle.Top,Text=initial,MaxLength=255,AccessibleName="Name / Όνομα"};
-        var ok=new Button{Dock=DockStyle.Bottom,Text="OK",DialogResult=DialogResult.OK,Height=35};
+        var ok=new EraCommandButton{Dock=DockStyle.Bottom,Text="OK",DialogResult=DialogResult.OK,Height=35};
+        EraExplorerControls.Apply(ok,_era,SystemInformation.HighContrast);
         form.Controls.Add(input);form.Controls.Add(ok);form.AcceptButton=ok;
         input.SelectAll();
         return form.ShowDialog(this)==DialogResult.OK?input.Text:null;
