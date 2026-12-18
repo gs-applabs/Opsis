@@ -103,32 +103,25 @@ namespace MotionDesk.Services
         // για οθόνες που εκθέτουν αυτή την κλάση (σχεδόν πάντα laptop panels· σπάνια εξωτερικές
         // οθόνες μέσω DDC/CI). Αν δεν υπάρχει καμία instance, η κάρτα απλώς κρύβει το slider —
         // ίδιο μοτίβο "αν δεν υποστηρίζεται, κρύψου" με τα Dependencies της εφαρμογής.
-        public static bool IsBrightnessSupported()
-        {
-            if (RuntimeSessionPolicy.IsTerminating) return false;
-            try
-            {
-                using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
-                using var results = searcher.Get();
-                foreach (ManagementObject item in results) { using (item) return true; }
-                return false;
-            }
-            catch (Exception) { return false; }
-        }
+        public static bool IsBrightnessSupported() => GetBrightnessSnapshot().HasValue;
 
-        public static int GetBrightness()
+        // A missing WMI provider is not a real 50% brightness reading.
+        internal static int? GetBrightnessSnapshot()
         {
-            if (RuntimeSessionPolicy.IsTerminating) return 50;
+            if (RuntimeSessionPolicy.IsTerminating) return null;
             try
             {
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
                 using var results = searcher.Get();
                 foreach (ManagementObject mo in results)
-                    using (mo) return Convert.ToInt32(mo["CurrentBrightness"]);
+                    using (mo) return Math.Clamp(Convert.ToInt32(mo["CurrentBrightness"]), 0, 100);
             }
             catch (Exception) { }
-            return 50;
+            return null;
         }
+
+        // Preserve the historical fallback for existing callers; the widget uses the nullable snapshot.
+        public static int GetBrightness() => GetBrightnessSnapshot() ?? 50;
 
         public static void SetBrightness(int percent0To100)
         {
