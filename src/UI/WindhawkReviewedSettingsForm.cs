@@ -20,7 +20,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private bool _busy,_initializing,_supported;
     private NativeShellThemeBridge.ReviewedSetting Spec=>_specs[_key.SelectedIndex];
 
-    internal WindhawkReviewedSettingsForm(string id)
+    internal WindhawkReviewedSettingsForm(string id,string? selectedKey=null)
     {
         _specs=NativeShellThemeBridge.ReviewedSettings.Where(x=>x.Id==id).ToArray();
         if(_specs.Length==0)throw new ArgumentException("No reviewed settings.");
@@ -41,7 +41,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         _read.Click+=async (_,_)=>await Read();
         _apply.Click+=async (_,_)=>await Write(false);_restore.Click+=async (_,_)=>await Write(true);
         FormClosing+=(_,e)=>{if(_busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
-        _key.SelectedIndex=0;
+        _key.SelectedIndex=Math.Max(0,Array.FindIndex(_specs,s=>s.Key==selectedKey));
     }
 
     private void SelectKey()
@@ -130,14 +130,15 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         }
         else if(!CanEdit||requested==null||requested==_observed||
             !NativeShellThemeBridge.IsReviewedReplacement(s.Id,s.Key,requested))return;
-        string target=restore?_original!:requested!;
+        string expected=_observed,target=restore?_original!:requested!;
+        string? original=_original;
         if(MessageBox.Show(this,(restore?"Restore backed-up original / Επαναφορά: ":"Change / Αλλαγή: ")+
             s.Key+Environment.NewLine+_observed+" → "+target,Text,MessageBoxButtons.YesNo,
             MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         _busy=true;_status.Text=restore?"Restoring backup / Επαναφορά αντιγράφου…":"Applying reviewed value / Εφαρμογή ελεγμένης τιμής…";UpdateButtons();
         try
         {
-            await NativeShellThemeBridge.WriteReviewedSetting(s.Id,s.Key,_observed,requested,restore);
+            await NativeShellThemeBridge.WriteReviewedSetting(s.Id,s.Key,expected,requested,restore,original);
             _busy=false;await Read();
         }
         catch(Exception ex){_observed=_original=null;_supported=false;if(!IsDisposed){_replaceUnsupported.Checked=false;_status.Text=ex.Message+Environment.NewLine+"Read again before changing any value.";}}

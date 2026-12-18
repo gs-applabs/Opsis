@@ -35,6 +35,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private int _position = -1;
     private Listing? _listing;
     private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _mutation;
+    private readonly Button _cancelMutation=new(){AutoSize=true,Text="Cancel transfer / Ακύρωση",Enabled=false,AccessibleName="Cancel local file operation"};
     private bool _busy, _closed, _descending;
     private int _sort;
     private string _era = "Opsis";
@@ -87,6 +89,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _copyItem=Command("Copy to… / Αντιγραφή…","copy",()=>TransferSelected(false));
         _pasteItem=Command("Paste / Επικόλληση","paste",PasteClipboard);
         _moveItem=Command("Move to… / Μετακίνηση…","move",()=>TransferSelected(true));
+        _cancelMutation.Click+=(_,_)=>{_mutation?.Cancel();_cancelMutation.Enabled=false;_status.Text="Cancelling after current filesystem step / Ακύρωση μετά το τρέχον βήμα…";};
+        _toolbar.Controls.Add(_cancelMutation);
         Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
         Command("Recycle Bin / Κάδος ανακύκλωσης","recycle-empty",()=>{
             if(!_busy&&!_closed)
@@ -386,6 +390,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _renameItem.Enabled=_moveItem.Enabled=!_busy&&Selected is {Linked:false};
         _copyItem.Enabled=!_busy&&Selected is {Linked:false};
         _pasteItem.Enabled=!_busy&&_listing!=null;
+        _cancelMutation.Enabled=_busy&&_mutation is {IsCancellationRequested:false};
         _tabs.Enabled=!_busy;
         _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
         _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
@@ -403,17 +408,19 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private async Task MutateFolder(string folder,Action<CancellationToken> operation)
     {
         if(_busy||_closed)return;
+        using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _mutation=cancellation;
         _busy=true;EnableCommands();
         _status.Text="Working / Εκτέλεση…";
         string? error=null;
         try
         {
-            var token=_lifetime.Token;
+            var token=cancellation.Token;
             await Task.Run(()=>operation(token),token);
         }
         catch(OperationCanceledException){error="Cancelled / Ακυρώθηκε";}
         catch(Exception ex){error=ex.Message;}
-        finally{_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
+        finally{_mutation=null;_busy=false;if(!_closed&&!IsDisposed)EnableCommands();}
         if(_closed||IsDisposed)return;
         await Navigate(folder,false);
         if(error!=null)_status.Text=error;

@@ -155,10 +155,23 @@ internal sealed class NativeShellThemeForm : Form
                     (value.Differs?"Changed":"Default")+(value.Editable?" · Reviewed key":" · Read only"));
                 if(value.Differs&&!SystemInformation.HighContrast)grid.Rows[row].DefaultCellStyle.Font=dialog.Font;
             }
-            var info=new Label{Dock=DockStyle.Top,Height=48,Text="Read-only comparison. Only the reviewed key can be changed through the existing guarded editor. Other settings and dependency edits stay in Windhawk; dynamic choices can be inspected separately."};
+            grid.CellDoubleClick+=(_,e)=>{
+                if(e.RowIndex<0||e.RowIndex>=entries.Count)return;
+                var entry=entries[e.RowIndex];
+                if(!entry.Editable||!NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==id&&s.Key==entry.Key))return;
+                using var reviewed=new WindhawkReviewedSettingsForm(id,entry.Key);
+                reviewed.ShowDialog(dialog);
+                dialog.DialogResult=DialogResult.Retry;
+                dialog.Close();
+            };
+            var info=new Label{Dock=DockStyle.Top,Height=56,Text="Read-only comparison. Double-click a reviewed scalar to open its guarded editor, then read the live value. Theme keys use the main editor. Other settings remain in Windhawk."};
             var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
             dialog.Controls.Add(grid);dialog.Controls.Add(info);dialog.Controls.Add(close);dialog.AcceptButton=close;
-            dialog.ShowDialog(this);
+            if(dialog.ShowDialog(this)==DialogResult.Retry)
+            {
+                _observed=null;
+                _status.Text="Settings comparison may have changed. Read again before editing.";
+            }
         }
         catch(Exception ex){if(!IsDisposed)_status.Text=ex.Message;}
         finally{_working=false;if(!IsDisposed)UpdateAdmission();}

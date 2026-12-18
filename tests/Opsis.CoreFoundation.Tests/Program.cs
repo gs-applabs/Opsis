@@ -431,6 +431,27 @@ foreach(var badEffect in new[]{Array.Empty<byte>(),new byte[]{2},new byte[]{2,0,
 Check(ExplorerClipboardPolicy.SameVolume(@"C:\",@"c:\"),"clipboard same volume case independent");
 Check(!ExplorerClipboardPolicy.SameVolume(@"C:\",@"D:\"),"clipboard refuses different volumes");
 Check(!ExplorerClipboardPolicy.SameVolume(null,@"C:\"),"clipboard missing root refused");
+var reviewedBackup=new Dictionary<string,string>{{"a","1"},{"b","false"}};
+Check(ReviewedSettingConsent.SameBackups(reviewedBackup,new Dictionary<string,string>{{"b","false"},{"a","1"}}),"Windhawk backup map order independent");
+Check(!ReviewedSettingConsent.SameBackups(reviewedBackup,new Dictionary<string,string>{{"a","2"},{"b","false"}}),"Windhawk backup changed refused");
+Check(!ReviewedSettingConsent.SameBackups(reviewedBackup,new Dictionary<string,string>{{"a","1"}}),"Windhawk missing backup refused");
+Check(!ReviewedSettingConsent.SameBackups(reviewedBackup,new Dictionary<string,string>{{"A","1"},{"b","false"}}),"Windhawk key exact");
+Check(ReviewedSettingConsent.RestoreMatches("0","0"),"Windhawk exact reviewed restoration");
+Check(!ReviewedSettingConsent.RestoreMatches("0","1"),"Windhawk stale restore refused");
+Check(!ReviewedSettingConsent.RestoreMatches(null,null),"Windhawk missing restore refused");
+Check(ShellTransitionAdmission.AllowsActive("p",7,"p",7),"shell active owner same profile and thread");
+Check(!ShellTransitionAdmission.AllowsActive("p",7,"q",7),"shell active owner cannot enter another profile");
+Check(!ShellTransitionAdmission.AllowsActive("p",7,"p",8),"shell active owner cannot enter another thread");
+Check(!ShellTransitionAdmission.AllowsActive("p",0,"p",0),"shell owner thread missing");
+string[] transitionPhases=["Preparing","ApplyingFiles","FilesCommitted","ActivatingOwner","Completed"];
+for(int i=0;i<transitionPhases.Length-1;i++)
+    Check(ShellTransitionAdmission.Next(transitionPhases[i])==transitionPhases[i+1],"shell sequential phase "+transitionPhases[i]);
+Check(ShellTransitionAdmission.Next("Completed")==null&&ShellTransitionAdmission.Next("NativeFallback")==null&&ShellTransitionAdmission.Next("corrupt")==null,"shell terminal/invalid phases cannot advance");
+Check(ExplorerBatchBudget.Fits(9999,ExplorerBatchBudget.MaximumBytes-1,1,1),"Explorer aggregate exact budget");
+Check(!ExplorerBatchBudget.Fits(9999,0,2,0),"Explorer aggregate entry cap");
+Check(!ExplorerBatchBudget.Fits(0,ExplorerBatchBudget.MaximumBytes,1,1),"Explorer aggregate byte cap");
+Check(!ExplorerBatchBudget.Fits(0,0,1,long.MaxValue),"Explorer huge batch rejected without overflow");
+Check(!ExplorerBatchBudget.Fits(-1,0,1,0)&&!ExplorerBatchBudget.Fits(0,0,1,-1),"Explorer negative budget refused");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

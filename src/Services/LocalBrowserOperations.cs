@@ -98,9 +98,10 @@ internal static class LocalBrowserOperations
         }
         return entries.OrderBy(x=>x.Relative,StringComparer.Ordinal).ToArray();
     }
-    private static void CopyFolder(string source,string destination,string target,CancellationToken token)
+    private static void CopyFolder(string source,string destination,string target,CancellationToken token,CopyEntry[]? reviewed=null)
     {
         var plan=Inventory(source,token);
+        if(reviewed!=null&&!plan.SequenceEqual(reviewed))throw new IOException("Reviewed folder contents changed; refresh and try again.");
         var stage=Child(destination,".opsis-folder-copy-"+Guid.NewGuid().ToString("N"));
         bool staged=false;
         try
@@ -242,19 +243,25 @@ internal static class LocalBrowserOperations
         foreach(var item in plan.Where(p=>p.Folder))
             if(plan.Any(other=>other.Path.StartsWith(item.Path.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Clipboard contains overlapping folder and child selections.");
-        // All move sources must pass the same-volume and bounded folder checks
-        // before any publication. Clipboard metadata alone authorizes nothing.
+        // Review the entire batch before publishing anything, including copy folders.
         var inventories=new Dictionary<string,CopyEntry[]>(StringComparer.OrdinalIgnoreCase);
-        if(move)
+        if(move)RequireNativeSession();
+        long entries=0,bytes=0;
+        foreach(var item in plan)
         {
-            RequireNativeSession();
-            foreach(var item in plan)
+            token.ThrowIfCancellationRequested();
+            if(move&&!ExplorerClipboardPolicy.SameVolume(Path.GetPathRoot(item.Path),Path.GetPathRoot(destination)))
+                throw new IOException("Clipboard move is same-volume only. Use Windows Explorer for cross-volume cut/paste.");
+            long addEntries=1,addBytes=item.Length??0;
+            if(item.Folder)
             {
-                token.ThrowIfCancellationRequested();
-                if(!ExplorerClipboardPolicy.SameVolume(Path.GetPathRoot(item.Path),Path.GetPathRoot(destination)))
-                    throw new IOException("Clipboard move is same-volume only. Use Windows Explorer for cross-volume cut/paste.");
-                if(item.Folder)inventories[item.Path]=Inventory(item.Path,token);
+                var inventory=Inventory(item.Path,token);
+                inventories[item.Path]=inventory;
+                addEntries+=inventory.Length;addBytes+=inventory.Sum(e=>e.Length);
             }
+            if(!ExplorerBatchBudget.Fits(entries,bytes,addEntries,addBytes))
+                throw new IOException("Clipboard batch exceeds 10,000 entries or 20 GiB; use Windows Explorer.");
+            entries+=addEntries;bytes+=addBytes;
         }
         int completed=0;
         try
@@ -268,7 +275,13 @@ internal static class LocalBrowserOperations
                     if(item.Folder&&!Inventory(item.Path,token).SequenceEqual(inventories[item.Path]))
                         throw new IOException("Reviewed folder contents changed; refresh and try again.");
                 }
-                Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token);
+                if(!move&&item.Folder)
+                {
+                    Source(item.Parent,item.Path,true,null,item.Modified);
+                    LocalFolder(destination);RequireMissing(item.Target);
+                    CopyFolder(item.Path,destination,item.Target,token,inventories[item.Path]);
+                }
+                else Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token);
                 completed++;
             }
         }

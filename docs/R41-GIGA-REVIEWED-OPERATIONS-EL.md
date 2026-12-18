@@ -1,0 +1,6 @@
+# OPSIS 3800 — R4.1 combined GIGA pass: Windhawk, Shell Picker, Explorer
+
+- Windhawk reviewed scalar comparison opens existing guarded editor at chosen key; fresh read required. Restore consent binds the exact original backup; compare all backup entries before guarded atomic publication and before/after provider write. Inaccessible backup is not silently treated as missing. Existing six-key allowlist, signed CLI admission and exact receipt unchanged. No general conditional editor claimed.
+- Shell Picker active intent bars other profiles and threads, captures journal path for write/readback and checks profile identity, rejects foreign-thread end and preserves sequential phases. No automatic rollback or cross-process lease claimed.
+- Explorer inventories all selected directories before publication, combined limits 10,000 entries / 20 GiB, rechecks reviewed inventory when copying. Adds local cancellation between filesystem steps; native shell commands are not interrupted. Completed publications retained, no automatic overwrite or deletion rollback.
+- 21 additional deterministic policy checks. Exact development CI, installed Windhawk provider, Windows shell interruption, OLE clipboard and filesystem acceptance open. No new hooks/timers, no release authorization.

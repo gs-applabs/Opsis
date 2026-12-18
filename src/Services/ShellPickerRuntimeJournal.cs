@@ -17,9 +17,9 @@ internal static class ShellPickerRuntimeJournal
     private static Intent? _intent;
     private static bool Terminal(string phase)=>phase is "Completed" or "NativeFallback";
 
-    internal static Intent? Read()
+    internal static Intent? Read(string? path=null)
     {
-        string path=PathName;
+        path??=PathName;
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         FileStream input;
         try { input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read); }
@@ -40,9 +40,9 @@ internal static class ShellPickerRuntimeJournal
         return value;
     }
 
-    private static void Write(Intent? expected,Intent value)
+    private static void Write(string path,Intent? expected,Intent value)
     {
-        string path=PathName;
+        if(PathName!=path)throw new IOException("Shell picker profile changed.");
         _cachedPath=path;_cachedClear=false;_checkedAt=Environment.TickCount64;
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path+".bak");
@@ -51,10 +51,10 @@ internal static class ShellPickerRuntimeJournal
         // publish. The in-process lock is not a cross-process file lease.
         AtomicFile.WriteRecoveryBytes(path,JsonSerializer.SerializeToUtf8Bytes(value),()=>
         {
-            if(PathName!=path||Read()!=expected)
+            if(PathName!=path||Read(path)!=expected)
                 throw new IOException("Shell picker runtime journal changed before publish.");
         });
-        if(PathName!=path||Read()!=value)throw new IOException("Shell picker runtime journal readback failed.");
+        if(PathName!=path||Read(path)!=value)throw new IOException("Shell picker runtime journal readback failed.");
         _checkedAt=Environment.TickCount64;_cachedClear=Terminal(value.Phase);
     }
 
@@ -67,13 +67,13 @@ internal static class ShellPickerRuntimeJournal
             lock(Gate)
             {
                 string path=PathName;
-                if(_activePath==path)return _activeThread==Environment.CurrentManagedThreadId;
+                if(_activePath!=null)return ShellTransitionAdmission.AllowsActive(_activePath,_activeThread,path,Environment.CurrentManagedThreadId);
                 long now=Environment.TickCount64;
                 // Recheck periodically even if the profile path did not change.
                 // A failed read is never treated as permission to activate.
                 if(_cachedPath==path&&now-_checkedAt<1000)return _cachedClear;
                 _cachedPath=path;_checkedAt=now;
-                try { var current=Read();_cachedClear=current==null||Terminal(current.Phase); }
+                try { var current=Read(path);_cachedClear=PathName==path&&(current==null||Terminal(current.Phase)); }
                 catch(Exception ex)
                 {
                     if(_cachedClear)RotatingLogger.Write("Shell picker runtime recovery: "+ex.Message);
@@ -88,7 +88,10 @@ internal static class ShellPickerRuntimeJournal
     {
         lock(Gate)
         {
-            var current=Read();
+            if(_activePath!=null)throw new InvalidOperationException("Shell transition already active.");
+            string path=PathName;
+            var current=Read(path);
+            if(PathName!=path)throw new IOException("Shell picker profile changed.");
             if(current!=null&&!Terminal(current.Phase))
                 throw new InvalidOperationException("Interrupted shell transition ("+current.Phase+"). Select Windows (native) first. Recovery Hub snapshot: "+current.SnapshotId);
         }
@@ -99,12 +102,13 @@ internal static class ShellPickerRuntimeJournal
         lock(Gate)
         {
             if(_activePath!=null)throw new InvalidOperationException("Shell picker runtime transition already active.");
-            var prior=Read();
+            string path=PathName;
+            var prior=Read(path);
             if(prior!=null&&!Terminal(prior.Phase))
                 throw new InvalidOperationException("Interrupted shell transition. Select Windows (native) first.");
             var next=new Intent(1,profile,snapshotId,"Preparing",DateTime.UtcNow);
-            Write(prior,next);
-            _intent=next;_activeThread=Environment.CurrentManagedThreadId;_activePath=PathName;
+            Write(path,prior,next);
+            _intent=next;_activeThread=Environment.CurrentManagedThreadId;_activePath=path;
         }
     }
 
@@ -114,17 +118,10 @@ internal static class ShellPickerRuntimeJournal
         {
             if(_activePath!=PathName||_activeThread!=Environment.CurrentManagedThreadId||_intent==null)
                 throw new InvalidOperationException("Shell picker runtime intent is not active.");
-            string? required=_intent.Phase switch
-            {
-                "Preparing"=>"ApplyingFiles",
-                "ApplyingFiles"=>"FilesCommitted",
-                "FilesCommitted"=>"ActivatingOwner",
-                "ActivatingOwner"=>"Completed",
-                _=>null
-            };
+            string? required=ShellTransitionAdmission.Next(_intent.Phase);
             if(required!=phase)throw new InvalidOperationException("Invalid shell picker phase transition.");
             var next=_intent with {Phase=phase};
-            Write(_intent,next);_intent=next;
+            Write(_activePath!,_intent,next);_intent=next;
         }
     }
 
@@ -132,6 +129,8 @@ internal static class ShellPickerRuntimeJournal
     {
         lock(Gate)
         {
+            if(_activePath!=null&&_activeThread!=Environment.CurrentManagedThreadId)
+                throw new InvalidOperationException("Only the owning thread may end a shell transition.");
             _activePath=null;_activeThread=0;_intent=null;_cachedPath=null;_cachedClear=false;
         }
     }
@@ -143,8 +142,10 @@ internal static class ShellPickerRuntimeJournal
         lock(Gate)
         {
             if(_activePath!=null)throw new InvalidOperationException("Runtime transition still active.");
-            var current=Read();
-            if(current!=null&&!Terminal(current.Phase))Write(current,current with {Phase="NativeFallback"});
+            string path=PathName;
+            var current=Read(path);
+            if(PathName!=path)throw new IOException("Shell picker profile changed.");
+            if(current!=null&&!Terminal(current.Phase))Write(path,current,current with {Phase="NativeFallback"});
             _cachedPath=null;_cachedClear=false;
         }
     }

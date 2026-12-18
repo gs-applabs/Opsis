@@ -359,7 +359,8 @@ public static partial class NativeShellThemeBridge
                             ? JsonSerializer.Deserialize<string>(a.Raw)==JsonSerializer.Deserialize<string>(b.Raw)
                             : a.Raw==b.Raw);
                     return new SettingReview(k,a?.Kind??b?.Kind??"Unset",a?.Display??"[Unset]",b?.Display??"[Unset]",
-                        !same,k==KeyFor(id)&&a!=null&&(a.Kind=="Text"||a.Kind=="Boolean"&&KeyFor(id)=="showSettingsItem"));
+                        !same,a!=null&&((k==KeyFor(id)&&(a.Kind=="Text"||a.Kind=="Boolean"&&KeyFor(id)=="showSettingsItem"))||
+                            ReviewedSettings.Any(s=>s.Id==id&&s.Key==k&&((s.Kind=="Choice"&&a.Kind=="Text")||s.Kind==a.Kind))));
                 }).ToArray();
         }
         finally{Gate.Release();}

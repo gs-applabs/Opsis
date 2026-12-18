@@ -61,11 +61,15 @@ public static partial class NativeShellThemeBridge
         if(data.GetProperty("key").GetString()!=spec.Key)throw new InvalidDataException("Unexpected setting key.");
         return TypedScalar(spec,data.GetProperty("value"));
     }
-    private static Dictionary<string,string> ReadTypedBackups()
+    private static Dictionary<string,string> ReadTypedBackups(string? path=null)
     {
-        MotionDesk.Containers.NativeMigration.RejectReparsePath(TypedBackupFile);
-        if(!File.Exists(TypedBackupFile))return new();
-        using var input=new FileStream(TypedBackupFile,FileMode.Open,FileAccess.Read,FileShare.Read);
+        path??=TypedBackupFile;
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        FileStream stream;
+        try{stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);}
+        catch(FileNotFoundException){return new();}
+        catch(DirectoryNotFoundException){return new();}
+        using var input=stream;
         if(input.Length is <=0 or >8192)throw new InvalidDataException("Invalid typed backup size.");
         using var doc=JsonDocument.Parse(input);PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         var map=doc.RootElement.Deserialize<Dictionary<string,string>>()??throw new InvalidDataException("Invalid typed backup.");
@@ -87,31 +91,44 @@ public static partial class NativeShellThemeBridge
         }
         finally{Gate.Release();}
     }
-    internal static async Task<string> WriteReviewedSetting(string id,string key,string expected,string? requested,bool restore)
+    internal static async Task<string> WriteReviewedSetting(string id,string key,string expected,string? requested,bool restore,string? expectedOriginal=null)
     {
         var spec=RequireSpec(id,key);
         if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
-            await EnsureWritable(id);
-            var current=await ReadTypedCore(spec);RequireObservedTheme(expected,current);
-            var backup=ReadTypedBackups();string backupKey=BackupKey(spec);
+            string path=TypedBackupFile;
+            void RequireProfile(){if(TypedBackupFile!=path)throw new IOException("Settings profile changed; read again.");}
+            await EnsureWritable(id);RequireProfile();
+            var current=await ReadTypedCore(spec);RequireProfile();RequireObservedTheme(expected,current);
+            var before=ReadTypedBackups(path);
+            var backup=new Dictionary<string,string>(before,StringComparer.Ordinal);string backupKey=BackupKey(spec);
+            void RequireBackup(IReadOnlyDictionary<string,string> reviewed)
+            {
+                RequireProfile();
+                if(!ReviewedSettingConsent.SameBackups(reviewed,ReadTypedBackups(path)))
+                    throw new IOException("Original settings backup changed; read again.");
+            }
             if(restore)
             {
                 if(!backup.TryGetValue(backupKey,out requested))throw new InvalidOperationException("No original setting backup.");
+                if(!ReviewedSettingConsent.RestoreMatches(expectedOriginal,requested))
+                    throw new IOException("Original setting differs from reviewed restore value; read again.");
             }
             if(requested==null||!ValidTypedValue(spec,requested,restore))throw new ArgumentException("Value outside reviewed setting bounds.");
             if(current==requested)return current;
             if(!backup.ContainsKey(backupKey))
             {
                 backup.Add(backupKey,current);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(TypedBackupFile+".bak");
-                AtomicFile.WriteAllText(TypedBackupFile,JsonSerializer.Serialize(backup));
-                if(!ReadTypedBackups().TryGetValue(backupKey,out var saved)||saved!=current)throw new IOException("Backup readback failed.");
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path+".bak");
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                AtomicFile.WriteRecoveryBytes(path,JsonSerializer.SerializeToUtf8Bytes(backup),()=>RequireBackup(before));
+                RequireBackup(backup);
             }
             await EnsureWritable(id);RequireObservedTheme(current,await ReadTypedCore(spec));
+            RequireBackup(backup);
             string receipt=await Run(id,requested,reviewedKey:key);
-            var actual=await ReadTypedCore(spec);
+            var actual=await ReadTypedCore(spec);RequireBackup(backup);
             using var doc=JsonDocument.Parse(receipt);var data=ReadTypedData(doc,id);var changes=data.GetProperty("changes");
             if(changes.ValueKind!=JsonValueKind.Array||changes.GetArrayLength()!=1)throw new InvalidDataException("Unexpected write receipt.");
             var change=changes[0];PluginCapabilityManifest.RequireUniqueFields(change);
