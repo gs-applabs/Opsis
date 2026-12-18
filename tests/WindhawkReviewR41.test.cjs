@@ -23,3 +23,18 @@ test('reviewed settings keep progress visible without animation and fit availabl
  assert.match(s,/if\(!animate\)_activity.Value=_busy\?100:0/);
  assert.match(s,/actions.MaximumSize=new Size\(room,0\)/);
 });
+
+test('sorted setting rows retain exact keys and keyboard admission',()=>{
+ const s=read('src/UI/NativeShellThemeForm.cs');
+ assert.match(s,/grid.Rows\[row\].Tag=value.Key/);
+ assert.match(s,/grid.Rows\[row\].Tag is not string key/);
+ assert.doesNotMatch(s,/entries\[e.RowIndex\]/);
+ assert.match(s,/e.Modifiers!=Keys.None\|\|e.KeyCode!=Keys.Enter/);
+});
+test('typed backup uses bounded exact bytes and rejects additional data',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.Typed.cs');
+ assert.match(s,/input.Length is <=0 or >8192/);
+ assert.match(s,/input.ReadExactly\(bytes\)/);
+ assert.match(s,/input.ReadByte\(\)!=-1/);
+ assert.match(s,/RejectReparsePath\(path\)/);
+});

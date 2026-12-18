@@ -11,14 +11,14 @@ internal sealed class NativeShellThemeForm : Form
 {
     private readonly ComboBox _target = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 };
     private readonly ComboBox _theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
-    private readonly Label _status = new() { AutoSize = false, Width = 460, Height = 65 };
+    private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(460,0),AccessibleName="Current value and original backup / Τρέχουσα τιμή και αντίγραφο" };
     private readonly Button _read = new() { AutoSize = true, Text = "Read current / Ανάγνωση" };
     private readonly Button _apply = new() { AutoSize = true, Text = "Apply / Εφαρμογή" };
     private readonly Button _restore = new() { AutoSize = true, Text = "Restore original / Επαναφορά" };
     private string? _observed,_original,_reviewedProfile;
     private readonly CheckBox _replaceUnknown=new(){AutoSize=true,Text="Explicitly replace unlisted value / Ρητή αντικατάσταση άγνωστης τιμής"};
     private NativeShellThemeBridge.ProviderStatus? _provider;
-    private readonly Label _providerStatus=new(){AutoSize=false,Width=480,Height=88};
+    private readonly Label _providerStatus=new(){AutoSize=true,MaximumSize=new Size(480,0),AccessibleName="Provider status / Κατάσταση παρόχου"};
     private readonly Button _inspect=new(){AutoSize=true,Text="Inspect provider / Έλεγχος παρόχου"};
     private readonly Button _review=new(){AutoSize=true,Text="Current / default settings · Τρέχουσες / προεπιλεγμένες"};
     private readonly Button _options=new(){AutoSize=true,Enabled=false,Text="Dynamic choices / Δυναμικές επιλογές"};
@@ -36,7 +36,7 @@ internal sealed class NativeShellThemeForm : Form
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
         Controls.Add(panel);
-        panel.Controls.Add(new Label { AutoSize = false, Width = 460, Height = 76,
+        panel.Controls.Add(new Label { AutoSize = true, MaximumSize=new Size(460,0),
             Text = "Experimental external-provider adapter. Requires compatible Windhawk CLI and the corresponding installed, enabled mod. No mod is installed or enabled automatically. Native appearance changes are performed by Windhawk, not an Opsis hook." });
         _target.Items.AddRange(NativeShellThemeBridge.Targets.Select(x => (object)x.Label).ToArray());
         _target.AccessibleName="Reviewed mod / Ελεγμένο mod";_theme.AccessibleName="Replacement theme / Νέα εμφάνιση";
@@ -44,6 +44,16 @@ internal sealed class NativeShellThemeForm : Form
         var buttons = new FlowLayoutPanel { AutoSize = true, Width = 460, WrapContents = true };
         buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore);buttons.Controls.Add(_review);buttons.Controls.Add(_options);buttons.Controls.Add(_typed); panel.Controls.Add(buttons);
         panel.Controls.Add(_status);
+        void FitRows()
+        {
+            int room=Math.Max(1,panel.ClientSize.Width-panel.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth-10);
+            _target.Width=Math.Min(room,Math.Max(1,420*DeviceDpi/96));
+            _theme.Width=Math.Min(room,Math.Max(1,360*DeviceDpi/96));
+            buttons.MaximumSize=new Size(room,0);
+            foreach(Control item in panel.Controls)
+                if(item is Label or CheckBox)item.MaximumSize=new Size(room,0);
+        }
+        panel.ClientSizeChanged+=(_,_)=>FitRows();DpiChanged+=(_,_)=>FitRows();FitRows();
         _target.SelectedIndexChanged += async (_, _) =>
         {
             _observed=_original=_reviewedProfile=null;_provider=null;_replaceUnknown.Checked=false;
@@ -157,24 +167,33 @@ internal sealed class NativeShellThemeForm : Form
             if(IsDisposed)return;
             using var dialog=new Form{Text="Windhawk — settings review / Έλεγχος ρυθμίσεων",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(850,460),MinimumSize=new Size(550,300),Font=UiTheme.FontBody};
             var grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
-                AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect};
+                AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,
+                AccessibleName="Current and default Windhawk settings / Τρέχουσες και προεπιλεγμένες ρυθμίσεις"};
             foreach(var column in new[]{"Key","Type","Current","Default","State"})grid.Columns.Add(column,column);
             foreach(var value in entries)
             {
                 int row=grid.Rows.Add(value.Key,value.Type,value.Current,value.Default,
                     (value.Differs?"Changed":"Default")+(value.Editable?" · Reviewed key":" · Read only"));
-                if(value.Differs&&!SystemInformation.HighContrast)grid.Rows[row].DefaultCellStyle.Font=dialog.Font;
+                // The row may move when the user sorts a column. Never map a
+                // visible row index back to the original unsorted array.
+                grid.Rows[row].Tag=value.Key;
             }
-            grid.CellDoubleClick+=(_,e)=>{
-                if(e.RowIndex<0||e.RowIndex>=entries.Count)return;
-                var entry=entries[e.RowIndex];
-                if(!entry.Editable||!NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==id&&s.Key==entry.Key))return;
-                using var reviewed=new WindhawkReviewedSettingsForm(id,entry.Key);
+            void OpenReviewedRow(int row)
+            {
+                if(row<0||row>=grid.Rows.Count||grid.Rows[row].Tag is not string key)return;
+                var entry=entries.SingleOrDefault(x=>x.Key==key);
+                if(entry==null||!entry.Editable||!NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==id&&s.Key==key))return;
+                using var reviewed=new WindhawkReviewedSettingsForm(id,key);
                 reviewed.ShowDialog(dialog);
                 dialog.DialogResult=DialogResult.Retry;
                 dialog.Close();
+            }
+            grid.CellDoubleClick+=(_,e)=>OpenReviewedRow(e.RowIndex);
+            grid.KeyDown+=(_,e)=>{
+                if(e.Modifiers!=Keys.None||e.KeyCode!=Keys.Enter||grid.CurrentRow==null)return;
+                e.Handled=true;e.SuppressKeyPress=true;OpenReviewedRow(grid.CurrentRow.Index);
             };
-            var info=new Label{Dock=DockStyle.Top,Height=56,Text="Read-only comparison. Double-click a reviewed scalar to open its guarded editor, then read the live value. Theme keys use the main editor. Other settings remain in Windhawk."};
+            var info=new Label{Dock=DockStyle.Top,Height=64,Text="Read-only comparison. Double-click or press Enter on a reviewed scalar to open its guarded editor, then read the live value. Theme keys use the main editor. Other settings remain in Windhawk."};
             var close=new Button{Dock=DockStyle.Bottom,Height=35,Text="Close / Κλείσιμο",DialogResult=DialogResult.OK};
             dialog.Controls.Add(grid);dialog.Controls.Add(info);dialog.Controls.Add(close);dialog.AcceptButton=close;
             if(dialog.ShowDialog(this)==DialogResult.Retry)

@@ -70,8 +70,14 @@ public static partial class NativeShellThemeBridge
         catch(FileNotFoundException){return new();}
         catch(DirectoryNotFoundException){return new();}
         using var input=stream;
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         if(input.Length is <=0 or >8192)throw new InvalidDataException("Invalid typed backup size.");
-        using var doc=JsonDocument.Parse(input);PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
+        var bytes=new byte[(int)input.Length];
+        input.ReadExactly(bytes);
+        if(input.ReadByte()!=-1)throw new InvalidDataException("Typed backup changed during read.");
+        ReadOnlyMemory<byte> json=bytes;
+        if(bytes.Length>=3&&bytes[0]==0xef&&bytes[1]==0xbb&&bytes[2]==0xbf)json=json.Slice(3);
+        using var doc=JsonDocument.Parse(json);PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         var map=doc.RootElement.Deserialize<Dictionary<string,string>>()??throw new InvalidDataException("Invalid typed backup.");
         foreach(var p in map)
         {
