@@ -1220,89 +1220,178 @@ namespace MotionDesk.Widgets
         {
             var panel = CreateNativePanel(LocalizationManager.T("Widgets.QuickSettings"), out var values);
             values.Visible = false;
+            MinimumSize = new Size(Math.Max(MinimumSize.Width, 280), Math.Max(MinimumSize.Height, 180));
 
-            var stack = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.Transparent, Padding = new Padding(10, 6, 10, 6) };
-            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            panel.Controls.Add(stack);
-            stack.BringToFront();
+            // Fixed-height rows within a scrolling host: never hide actions below a clipped percent row.
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.Transparent };
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1, BackColor = Color.Transparent, Padding = new Padding(3)
+            };
+            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            scroll.Controls.Add(stack);
+            panel.Controls.Add(scroll);
+            scroll.BringToFront();
 
-            // ---- Ήχος: κουμπί σίγασης + slider ----
-            var volumeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
-            var muteBtn = new GlassLabel { Text = "🔊", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 12), Cursor = Cursors.Hand };
-            var volumeSlider = new FlatSlider { Width = 150, Height = 24, Minimum = 0, Maximum = 100, Margin = new Padding(6, 0, 6, 0) };
-            var volumeLabel = new GlassLabel { Width = 36, Height = 24, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody };
-            volumeRow.Controls.Add(muteBtn);
-            volumeRow.Controls.Add(volumeSlider);
-            volumeRow.Controls.Add(volumeLabel);
-            stack.Controls.Add(volumeRow, 0, 0);
+            string T(string key) => LocalizationManager.T(key);
+            string Local(string el, string en) => LocalizationManager.CurrentLanguage == "el" ? el : en;
+            string unavailable = T("WidgetText.BluetoothUnsupported");
+            void AddRow(Control row, int height)
+            {
+                int index = stack.RowCount++;
+                stack.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+                row.Dock = DockStyle.Fill;
+                row.Margin = new Padding(0, 2, 0, 2);
+                stack.Controls.Add(row, 0, index);
+            }
+            Button ActionButton(string text)
+            {
+                var button = new Button
+                {
+                    Text = text, AccessibleName = text, AutoEllipsis = true, TabStop = true,
+                    FlatStyle = FlatStyle.Flat, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary,
+                    Font = UiTheme.FontBody, Dock = DockStyle.Fill, Margin = new Padding(2), UseVisualStyleBackColor = false
+                };
+                button.FlatAppearance.BorderColor = UiTheme.TextMuted;
+                return button;
+            }
+            GlassLabel Readout() => new GlassLabel
+            {
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody, AutoEllipsis = true
+            };
+            TableLayoutPanel SliderRow(Control first, Control slider, Control last)
+            {
+                var row = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent };
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+                first.Dock = slider.Dock = last.Dock = DockStyle.Fill;
+                row.Controls.Add(first, 0, 0);
+                row.Controls.Add(slider, 1, 0);
+                row.Controls.Add(last, 2, 0);
+                return row;
+            }
+            var status = Readout();
+            status.Text = T("Nav.Settings");
+            void OpenSettings(string uri)
+            {
+                if (RuntimeSessionPolicy.IsTerminating) return;
+                try
+                {
+                    // URI is a literal from the local action list, never supplied by widget packages.
+                    using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
+                    status.Text = T("Nav.Settings");
+                }
+                catch (Exception) { status.Text = unavailable; }
+            }
 
+            var muteBtn = ActionButton(T("Wallpaper.AudioVolume"));
+            var volumeSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = T("Wallpaper.AudioVolume"), TabStop = true };
+            var volumeLabel = Readout();
+            AddRow(SliderRow(muteBtn, volumeSlider, volumeLabel), 38);
             bool updatingVolume = false;
             void RefreshVolumeUi()
             {
                 var volume = SystemControlService.GetVolumeSnapshot();
-                bool muted = volume.Muted;
                 muteBtn.Enabled = volumeSlider.Enabled = volume.Available;
-                muteBtn.Text = muted ? "🔇" : "🔊";
+                muteBtn.Text = volume.Muted ? "🔇" : "🔊";
+                muteBtn.AccessibleName = T("Wallpaper.AudioVolume") + (volume.Muted ? " · " + T("WidgetText.Muted") : "");
                 int pct = (int)Math.Round(volume.Volume * 100);
                 updatingVolume = true;
-                try { volumeSlider.Value = pct; }
+                try { volumeSlider.Value = Math.Clamp(pct, 0, 100); }
                 finally { updatingVolume = false; }
-                volumeLabel.Text = !volume.Available ? "—" : muted ? LocalizationManager.T("WidgetText.Muted") : $"{pct}%";
+                volumeLabel.Text = !volume.Available ? "—" : $"{pct}%";
             }
             muteBtn.Click += (_, _) => { SystemControlService.ToggleMute(); RefreshVolumeUi(); };
             volumeSlider.ValueChanged += (_, _) =>
             {
-                if (updatingVolume) return;
+                if (updatingVolume || !volumeSlider.Enabled) return;
                 SystemControlService.SetVolumeAndUnmute(volumeSlider.Value / 100f);
                 RefreshVolumeUi();
             };
 
-            // ---- Φωτεινότητα: μόνο αν υποστηρίζεται από την οθόνη ----
+            string displayName = Local("Οθόνη", "Display");
+            var brightnessBtn = ActionButton(displayName);
+            brightnessBtn.Click += (_, _) => OpenSettings("ms-settings:display");
+            var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = Local("Φωτεινότητα", "Brightness"), TabStop = true };
+            var brightnessLabel = Readout();
             bool brightnessSupported = SystemControlService.IsBrightnessSupported();
-            var brightnessRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top, Visible = brightnessSupported };
-            var brightnessIcon = new GlassLabel { Text = "☀", Width = 28, Height = 24, TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextPrimary, Font = WidgetFont("Segoe UI", 12) };
-            var brightnessSlider = new FlatSlider { Width = 150, Height = 24, Minimum = 0, Maximum = 100, Margin = new Padding(6, 0, 6, 0) };
-            var brightnessLabel = new GlassLabel { Width = 36, Height = 24, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody };
-            brightnessRow.Controls.Add(brightnessIcon);
-            brightnessRow.Controls.Add(brightnessSlider);
-            brightnessRow.Controls.Add(brightnessLabel);
-            stack.Controls.Add(brightnessRow, 0, 1);
+            brightnessSlider.Enabled = brightnessSupported;
+            brightnessLabel.Text = "—";
             if (brightnessSupported)
             {
-                brightnessSlider.Value = SystemControlService.GetBrightness();
+                brightnessSlider.Value = Math.Clamp(SystemControlService.GetBrightness(), 0, 100);
                 brightnessLabel.Text = $"{brightnessSlider.Value}%";
-                brightnessSlider.ValueChanged += (_, _) => { SystemControlService.SetBrightness(brightnessSlider.Value); brightnessLabel.Text = $"{brightnessSlider.Value}%"; };
+                brightnessSlider.ValueChanged += (_, _) =>
+                {
+                    SystemControlService.SetBrightness(brightnessSlider.Value);
+                    brightnessLabel.Text = $"{SystemControlService.GetBrightness()}%";
+                };
             }
+            // Even desktops without WMI brightness keep a usable Display action.
+            AddRow(SliderRow(brightnessBtn, brightnessSlider, brightnessLabel), 38);
 
-            // ---- Σχέδιο ενέργειας: ένα κουμπί ανά διαθέσιμο σχέδιο, το ενεργό τονισμένο ----
-            var powerPanel = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Top, Margin = new Padding(0, 6, 0, 0) };
-            stack.Controls.Add(powerPanel, 0, 2);
-            (Guid Guid, string Name, bool IsActive)[] displayedPlans = [];
+            var powerRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
+            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var powerBtn = ActionButton(T("Performance.PowerLabel"));
+            powerBtn.Click += (_, _) => OpenSettings("ms-settings:powersleep");
+            var plansBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = T("Performance.PowerLabel"), Font = UiTheme.FontBody, TabStop = true };
+            powerRow.Controls.Add(powerBtn, 0, 0);
+            powerRow.Controls.Add(plansBox, 1, 0);
+            AddRow(powerRow, 38);
+            PowerPlanInfo[] displayedPlans = [];
             void RefreshPowerPlans()
             {
-                var plans = SystemControlService.GetPowerPlans();
-                var state = plans.Select(plan => (plan.Guid, plan.Name, plan.IsActive)).ToArray();
-                if (displayedPlans.SequenceEqual(state)) return;
-                displayedPlans = state;
-
-                foreach (Control old in powerPanel.Controls.Cast<Control>().ToArray())
-                    old.Dispose();
-                foreach (var plan in plans)
+                var plans = SystemControlService.GetPowerPlans().ToArray();
+                if (displayedPlans.Select(p => (p.Guid, p.Name, p.IsActive))
+                    .SequenceEqual(plans.Select(p => (p.Guid, p.Name, p.IsActive))) && plansBox.Items.Count > 0) return;
+                displayedPlans = plans;
+                plansBox.BeginUpdate();
+                try
                 {
-                    var btn = new GlassLabel
-                    {
-                        Text = plan.Name, AutoSize = true, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(0, 0, 6, 6),
-                        Cursor = Cursors.Hand, Font = UiTheme.FontBody,
-                        ForeColor = plan.IsActive ? Color.White : UiTheme.TextSecondary,
-                        BackColor = plan.IsActive ? UiTheme.AccentCyan : UiTheme.Surface,
-                    };
-                    var guid = plan.Guid;
-                    btn.Click += (_, _) => { SystemControlService.SetActivePowerPlan(guid); RefreshPowerPlans(); };
-                    powerPanel.Controls.Add(btn);
+                    plansBox.Items.Clear();
+                    foreach (var plan in plans) plansBox.Items.Add(plan.Name);
+                    plansBox.Enabled = plans.Length > 0;
+                    if (plans.Length == 0) { plansBox.Items.Add(unavailable); plansBox.SelectedIndex = 0; }
+                    else plansBox.SelectedIndex = Array.FindIndex(plans, p => p.IsActive);
                 }
+                finally { plansBox.EndUpdate(); }
             }
+            plansBox.SelectionChangeCommitted += (_, _) =>
+            {
+                if (plansBox.SelectedIndex < 0 || plansBox.SelectedIndex >= displayedPlans.Length) return;
+                SystemControlService.SetActivePowerPlan(displayedPlans[plansBox.SelectedIndex].Guid);
+                // Force a read-back even if Windows rejected the selection.
+                displayedPlans = [];
+                RefreshPowerPlans();
+            };
+
+            // Explicit OS settings shortcuts, not fake radio-state toggles.
+            var shortcuts = new TableLayoutPanel { ColumnCount = 2, RowCount = 3, BackColor = Color.Transparent };
+            shortcuts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            shortcuts.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            for (int i = 0; i < 3; i++) shortcuts.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 3));
+            var links = new (string Label, string Uri)[]
+            {
+                (T("Widgets.Network"), "ms-settings:network"),
+                (T("Widgets.Bluetooth"), "ms-settings:bluetooth"),
+                (T("DCM.Sounds"), "ms-settings:sound"),
+                (Local("Νυχτερινός φωτισμός", "Night light"), "ms-settings:nightlight"),
+                (Local("Ειδοποιήσεις", "Notifications"), "ms-settings:notifications"),
+                (T("Nav.Personalization"), "ms-settings:personalization")
+            };
+            for (int i = 0; i < links.Length; i++)
+            {
+                var link = links[i];
+                var button = ActionButton(link.Label);
+                button.Click += (_, _) => OpenSettings(link.Uri);
+                shortcuts.Controls.Add(button, i % 2, i / 2);
+            }
+            AddRow(shortcuts, 114);
+            AddRow(status, 28);
 
             RefreshVolumeUi();
             RefreshPowerPlans();
