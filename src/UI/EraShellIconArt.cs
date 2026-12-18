@@ -322,9 +322,30 @@ internal static class EraShellIconArt
                 case "computer": Monitor(new RectangleF(3,4,26,20));break;
                 case "network": Monitor(new RectangleF(2,3,17,13));Monitor(new RectangleF(13,15,17,13));Line(8,19,8,25);Line(8,25,13,25);break;
                 case "devices": Panel(new RectangleF(9,2,15,14),Color.White,Color.Gainsboro);Panel(new RectangleF(3,12,26,11),Color.White,Color.FromArgb(139,153,163));Panel(new RectangleF(8,20,16,9),Color.White,Color.Gainsboro);Line(12,24,20,24);break;
-                case "control": case "settings": case "defaults":
+                case "control":
+                    // Control Panel is a panel, not the modern Settings gear.
                     Panel(new RectangleF(3,4,26,24),Color.White,Color.FromArgb(192,219,238));
                     for(int i=0;i<3;i++){float y=10+6*i;Line(7,y,25,y);using var knob=new SolidBrush(blue);g.FillEllipse(knob,9+5*(i%3),y-2,5,4);}break;
+                case "settings":
+                    {
+                        using var gear=new GraphicsPath();
+                        var points=new PointF[40];
+                        for(int i=0;i<points.Length;i++)
+                        {
+                            double angle=-Math.PI/2+i*Math.PI*2/points.Length;
+                            float r=(i%5 is 1 or 2 or 3)?13.5f:10.4f;
+                            points[i]=new PointF(16+(float)Math.Cos(angle)*r,16+(float)Math.Sin(angle)*r);
+                        }
+                        gear.AddPolygon(points);gear.AddEllipse(10.5f,10.5f,11,11);
+                        using var fill=new LinearGradientBrush(new RectangleF(2,2,28,28),
+                            flat?Color.FromArgb(111,135,156):Color.FromArgb(233,242,249),
+                            era=="11"?Color.FromArgb(65,111,157):Color.FromArgb(78,100,122),90f);
+                        g.FillPath(fill,gear);if(!flat)g.DrawPath(outline,gear);
+                        break;
+                    }
+                case "defaults":
+                    Document();using(var tick=new Pen(Color.FromArgb(50,150,79),3f){LineJoin=LineJoin.Round})
+                        g.DrawLines(tick,new PointF[]{new(12,19),new(17,24),new(27,13)});break;
                 case "search":
                     using(var glass=new LinearGradientBrush(new RectangleF(3,3,19,19),light,Color.FromArgb(170,213,241),90f))g.FillEllipse(glass,3,3,19,19);
                     using(var rim=new Pen(edge,2))g.DrawEllipse(rim,3,3,19,19);

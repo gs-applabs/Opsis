@@ -2992,12 +2992,21 @@ try
             "Historical default body points: "+era);
         using var font=MotionDesk.UI.EraShellTypography.Create(era,9f);
         Check(font.SizeInPoints>0&&!string.IsNullOrWhiteSpace(font.Name),"Shell font resolves: "+era);
-        using var folder=MotionDesk.UI.EraShellIconArt.Render(era,"folder",32)!;
+        using var historicalFolderArt=MotionDesk.UI.EraShellIconArt.Render(era,"folder",32)!;
         bool upright=era is "Vista" or "7" or "8" or "10";
-        Check((folder.GetPixel(7,4).A>100)==upright,"Historically correct folder top silhouette: "+era);
+        Check((historicalFolderArt.GetPixel(7,4).A>100)==upright,"Historically correct folder top silhouette: "+era);
         using var opened=MotionDesk.UI.EraShellIconArt.Render(era,"folder-open",32)!;
         if(upright) Check(opened.GetPixel(7,4).A>100,"Open upright folder retains spine: "+era);
     }
+    var taskbarEraColors=new HashSet<int>();
+    foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        var taskbarPalette=MotionDesk.UI.EraTaskbarArt.For(taskbarEra)!;
+        taskbarEraColors.Add(taskbarPalette.Bar.ToArgb());
+        Check(taskbarPalette.Button!=taskbarPalette.Active,"Historical taskbar active distinction: "+taskbarEra);
+        Check(MotionDesk.UI.EraTaskbarArt.ClockText(taskbarEra,new DateTime(2026,1,2,12,30,0),false).Contains('\n')==(taskbarEra is "7" or "8" or "10" or "11"),"Historical clock layout: "+taskbarEra);
+    }
+    Check(taskbarEraColors.Count==6&&MotionDesk.UI.EraTaskbarArt.For("Opsis")==null,"Six separate historical taskbar palettes; preserve Spectrum");
     Check(MotionDesk.Services.ShellPicker.For("Windows 11").Button=="Era 11"&&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Win11 Fluent"),"Historical Windows 11 Start and existing custom variant remain distinct");
     foreach(string role in new[]{"folder","folder-open","file","file-text","computer","desktop","network","back","forward"})

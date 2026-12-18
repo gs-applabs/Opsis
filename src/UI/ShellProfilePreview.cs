@@ -149,6 +149,8 @@ internal sealed class ShellProfilePreview : Control
                     hc?SystemColors.ControlText:Color.FromArgb(32,54,78));
             }
             Text("Power",mx+mw-38,my+mh-13,35,ink);
+            var historicalBar=EraTaskbarArt.For(recipe.Chrome);
+            if(!hc&&historicalBar!=null)bar=historicalBar.Bar;
             Fill(new Rectangle(0,barTop,420,barHeight),bar);
             int buttonWidth=Math.Clamp(recipe.Width/3,23,48);
             int startWidth=recipe.Chrome=="XP"?44:34;
@@ -168,10 +170,13 @@ internal sealed class ShellProfilePreview : Control
             for(int n=0;n<4;n++)
             {
                 int ix=first+n*(buttonWidth+gap),iy=barTop+(barHeight-18)/2;
-                Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:Color.FromArgb(100,Color.White));
+                Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:historicalBar!=null?(n==1?historicalBar.Active:historicalBar.Button):Color.FromArgb(100,Color.White));
+                if(!hc&&historicalBar?.Raised==true)Border(new Rectangle(ix,iy,buttonWidth,18),historicalBar.Edge);
                 if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,ix+(buttonWidth-14)/2,iy+2,14,14);}
             }
-            Text("12:00",383,barTop+(barHeight-10)/2,35,hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
+            var trayInk=hc?SystemColors.ControlText:historicalBar?.Ink??Color.White;
+            if(historicalBar!=null)Text(EraTaskbarArt.TrayGlyph(recipe.Chrome),366,barTop+(barHeight-10)/2,15,trayInk);
+            Text("12:00",383,barTop+(barHeight-10)/2,35,trayInk);
         }
         finally {g.Restore(state);}
     }
