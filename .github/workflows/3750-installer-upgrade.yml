@@ -64,6 +64,10 @@ jobs:
       - name: Actual upgrade rollback interrupted copy settings and uninstall
         run: |
           $candidate = (Resolve-Path Output/OpsisSetup-3.6.0.3800.exe).Path
+          $signature = Get-AuthenticodeSignature -LiteralPath $candidate
+          if ($signature.Status -ne 'NotSigned') { throw "Expected unsigned development installer, found $($signature.Status)" }
+          $candidateHash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$candidateHash  OpsisSetup-3.6.0.3800.exe" | Set-Content -LiteralPath Output/upgrade-evidence/candidate.sha256 -Encoding ascii
           $baseline = (Resolve-Path _compat/prior3600/Output/OpsisSetup-3.0.0.3600.exe).Path
           # Use the same authored master and digest already enforced by the build.
           [xml]$intro = Get-Content -LiteralPath tools/intro/r5/IntroR5.targets -Raw
@@ -73,6 +77,7 @@ jobs:
           if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
           & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
           $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
+          if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne $candidateHash -or $r.candidateSetupSha256 -ne $candidateHash) { throw 'Candidate installer bytes changed or matrix identity differs' }
           if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }
           [ordered]@{
             schema=1; source=(git rev-parse HEAD).Trim(); baselineSource=(git -C _compat/prior3600 rev-parse HEAD).Trim()

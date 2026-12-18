@@ -1,0 +1,236 @@
+# Release gate for Opsis 3.0.0.3600. Runs only on an isolated, disposable Windows GitHub runner.
+# The .NET plugins are loaded inside the real Opsis.exe (not only compile-checked).
+# The Electron Media Suite is an independent application, not an IOpsisNewsCrawlerPlugin.
+name: Opsis RC plugin compatibility
+on:
+  push:
+    branches: [release/3.0.0.3200-rc2-r2, test/3.0.0.3600-ecosystem-r2, test/crawler-pass56-current-host, test/crawler-pass57-combined-host, test/crawler-pass58-ui061-diagnostic]
+  workflow_dispatch:
+    inputs:
+      crawler_ref:
+        description: 'News Crawler branch/ref for the staged plugin DLL'
+        required: false
+        default: 'cf06cfa3032745f557b33d39296bd304f0db2b9e'
+        type: string
+      chronikologio_ref:
+        description: 'Chronikologio branch/ref for the staged plugin DLL'
+        required: false
+        default: '1a2ef201e7fc2748e56379aa62973f3743c3bf96'
+        type: string
+  pull_request:
+    paths:
+      - 'src/Services/PluginHost.cs'
+      - 'src/Services/DesktopDiagnostics.cs'
+      - 'suite/apps.json'
+      - 'Opsis.csproj'
+      - 'lib/Opsis.UI.dll'
+      - 'lib/OpsisNewsCrawler.Plugin.Abstractions.dll'
+      - 'tests/**'
+      - '.github/workflows/plugin-compatibility.yml'
+permissions:
+  contents: read
+jobs:
+  plugins:
+    name: Crawler + Chronikologio in .NET 11 host
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisNewsCrawler
+          ref: ${{ inputs.crawler_ref || 'cf06cfa3032745f557b33d39296bd304f0db2b9e' }}
+          path: _compat/crawler
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/san-shmera
+          ref: ${{ inputs.chronikologio_ref || '1a2ef201e7fc2748e56379aa62973f3743c3bf96' }}
+          path: _compat/chronikologio
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Record actual host and provider source identities
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force compat-results | Out-Null
+          $refs = [ordered]@{
+            host = (git rev-parse HEAD).Trim()
+            crawler = (git -C _compat/crawler rev-parse HEAD).Trim()
+            chronikologio = (git -C _compat/chronikologio rev-parse HEAD).Trim()
+          }
+          $expected = '${{ github.event.pull_request.head.sha || github.sha }}'
+          if ($refs.host -ne $expected) { throw 'Unexpected host checkout SHA' }
+          $refs | ConvertTo-Json | Set-Content compat-results/source-identities.json
+          $refs | ConvertTo-Json
+      - name: Check source and test-suite consistency
+        shell: pwsh
+        run: |
+          node --test
+          if ($LASTEXITCODE -ne 0) { throw 'Node integration checks failed' }
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/Opsis.UI
+          ref: '115ea3bf9afed260831f751311b6dc3362486c7a'
+          path: _compat/ui
+          persist-credentials: false
+      - name: Validate exact shared UI source and stage only into isolated runner
+        shell: pwsh
+        working-directory: _compat/ui
+        run: |
+          $expected = '115ea3bf9afed260831f751311b6dc3362486c7a'
+          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Incorrect UI source' }
+          python tools/export-ui6-tokens.py --check
+          if ($LASTEXITCODE -ne 0) { throw 'UI design exports changed' }
+          $out = Join-Path (Resolve-Path ../..) 'compat-results/ui'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          dotnet --info | Out-File (Join-Path $out 'dotnet-info.txt')
+          dotnet test tests/Opsis.UI.Tests/Opsis.UI.Tests.csproj -c Release --nologo -m:1 --logger "trx;LogFileName=ui.trx" --results-directory $out 2>&1 | Tee-Object (Join-Path $out 'ui-test.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Canonical shared UI tests failed' }
+          $dll = (Resolve-Path src/Opsis.UI/bin/Release/net11.0-windows/Opsis.UI.dll).Path
+          if ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne '0.1.0.0' -or
+              [Diagnostics.FileVersionInfo]::GetVersionInfo($dll).FileVersion -ne '0.6.1.0') { throw 'Incorrect UI assembly identity' }
+          $hash = (Get-FileHash $dll -Algorithm SHA256).Hash
+          "UI source $expected; SHA256 $hash" | Tee-Object (Join-Path $out 'source-sha256.txt')
+          Copy-Item $dll (Join-Path $out 'Opsis.UI.dll')
+          Copy-Item $dll ../../lib/Opsis.UI.dll -Force
+      - name: Stage host UI for both plugin builds and check canonical contract
+        shell: pwsh
+        run: |
+          foreach ($file in @('_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll')) {
+            if (!(Test-Path -LiteralPath $file)) { throw "Missing plugin UI dependency: $file" }
+            Copy-Item lib/Opsis.UI.dll $file -Force
+          }
+          $expected = (Get-FileHash lib/OpsisNewsCrawler.Plugin.Abstractions.dll -Algorithm SHA256).Hash
+          foreach ($file in @('_compat/crawler/libs/OpsisNewsCrawler.Plugin.Abstractions.dll','_compat/chronikologio/libs/OpsisNewsCrawler.Plugin.Abstractions.dll')) {
+            if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
+              throw "Host shared ABI mismatch: $file"
+            }
+          }
+      - name: Build Opsis, both plugins, and run their tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'compat-results' | Out-Null
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Opsis build failed' }
+          if ((Get-Item publish/Opsis.exe).VersionInfo.FileVersion -ne '3.0.0.3600') { throw 'Incorrect host build' }
+          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Core.Tests/OpsisNewsCrawler.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-core" --logger "trx;LogFileName=crawler-core.trx"
+          if ($LASTEXITCODE -ne 0) { throw 'Crawler Core tests failed' }
+          dotnet test _compat/crawler/tests/OpsisNewsCrawler.Plugin.Tests/OpsisNewsCrawler.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/crawler-plugin" --logger "trx;LogFileName=crawler-plugin.trx"
+          if ($LASTEXITCODE -ne 0) { throw 'Crawler plugin tests failed' }
+          dotnet test _compat/chronikologio/tests/Chronikologio.Core.Tests/Chronikologio.Core.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-core" --logger "trx;LogFileName=chronikologio-core.trx"
+          if ($LASTEXITCODE -ne 0) { throw 'Chronikologio Core tests failed' }
+          dotnet test _compat/chronikologio/tests/Chronikologio.Plugin.Tests/Chronikologio.Plugin.Tests.csproj -c Release -m:1 --nologo --blame-hang --blame-hang-timeout 3m --blame-hang-dump-type none --results-directory "$PWD/compat-results/chronikologio-plugin" --logger "trx;LogFileName=chronikologio-plugin.trx"
+          if ($LASTEXITCODE -ne 0) { throw 'Chronikologio plugin tests failed' }
+          dotnet publish _compat/crawler/src/OpsisNewsCrawler.OpsisPlugin/OpsisNewsCrawler.OpsisPlugin.csproj -c Release -o plugin-crawler -m:1 --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Crawler plugin publish failed' }
+          dotnet publish _compat/chronikologio/src/Chronikologio.OpsisPlugin/Chronikologio.OpsisPlugin.csproj -c Release -o plugin-chronikologio -m:1 --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Chronikologio plugin publish failed' }
+      - name: Verify plugin 1.0.0.0 and host ABI identities
+        shell: pwsh
+        run: |
+          # The PowerShell script throws on any incompatible identity. No native command
+          # runs inside it: LASTEXITCODE can be null or stale even on success.
+          $ErrorActionPreference = 'Stop'
+          & ./tools/check-plugin-dll-versions.ps1 -CrawlerDir plugin-crawler -ChronikologioDir plugin-chronikologio -HostDir publish
+      - name: Verify exact shared assembly identities and bytes before loading
+        shell: pwsh
+        run: |
+          $groups = @(
+            @{ host='publish/Opsis.UI.dll'; copies=@('lib/Opsis.UI.dll','compat-results/ui/Opsis.UI.dll','_compat/crawler/libs/Opsis.UI.dll','_compat/chronikologio/libs/Opsis.UI.dll','plugin-crawler/Opsis.UI.dll','plugin-chronikologio/Opsis.UI.dll') },
+            @{ host='publish/OpsisNewsCrawler.Plugin.Abstractions.dll'; copies=@('_compat/crawler/libs/OpsisNewsCrawler.Plugin.Abstractions.dll','_compat/chronikologio/libs/OpsisNewsCrawler.Plugin.Abstractions.dll','plugin-crawler/OpsisNewsCrawler.Plugin.Abstractions.dll') }
+          )
+          foreach ($group in $groups) {
+            $expected = (Get-FileHash -LiteralPath $group.host -Algorithm SHA256).Hash
+            foreach ($file in $group.copies) {
+              if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
+                throw "Incompatible shared DLL: $file"
+              }
+            }
+          }
+          $uiVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path 'publish/Opsis.UI.dll').Path).FileVersion
+          if ($uiVersion -ne '0.6.1.0') { throw "Expected Opsis.UI 0.6.1.0, found $uiVersion" }
+      - name: Load both plugins inside Opsis and verify calendar + feeds
+        shell: pwsh
+        run: |
+          $ap = Join-Path $env:RUNNER_TEMP 'opsis-compat-appdata'
+          $env:OPSIS_APPDATA = $ap
+          $env:OPSIS_E2E = '1'
+          $c = Join-Path $ap 'plugins/Crawler'; $h = Join-Path $ap 'plugins/Chronikologio'
+          New-Item -ItemType Directory -Force $c,$h,'compat-results' | Out-Null
+          Copy-Item plugin-crawler/* $c -Force -Recurse
+          Copy-Item plugin-chronikologio/* $h -Force -Recurse
+          # Both assemblies implement the real host contract; no mocking of the loader.
+          $p = Start-Process (Resolve-Path 'publish/Opsis.exe').Path -ArgumentList '--test-plugin-widget',((Resolve-Path 'compat-results').Path) -PassThru
+          if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Real plugin smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Plugin host exited $($p.ExitCode)" }
+          $summary = Get-Content compat-results/plugin-widget.txt -Raw
+          Write-Host $summary
+          if ($summary -notmatch 'replaced=True') { throw 'Chronikologio did not replace the calendar widget' }
+          if ($summary -notmatch 'chronikologio') { throw 'Chronikologio plugin was not loaded' }
+          if ($summary -notmatch 'giorstergiopoulos.opsisnewscrawler') { throw 'Crawler plugin was not loaded' }
+          if ($summary -notmatch 'san-simera') { throw 'Chronikologio did not register the On this day feed' }
+          if ($summary -notmatch 'pluginDlls=.*giorstergiopoulos\.opsisnewscrawler@1\.0\.0\.0') { throw 'Crawler plugin did not load DLL version 1.0.0.0' }
+          if ($summary -notmatch 'pluginDlls=.*chronikologio@1\.0\.0\.0') { throw 'Chronikologio plugin did not load DLL version 1.0.0.0' }
+          $log = Join-Path $ap 'plugins.log'
+          if (Test-Path $log) {
+            Copy-Item $log compat-results/plugins.log
+            if (Select-String $log -Pattern 'Failed to load|failed to start|MissingMethodException|ReflectionTypeLoadException|FileLoadException' -Quiet) { throw 'Plugin log contains a host compatibility error' }
+          } else { throw 'No plugin trust/load log was produced' }
+      - name: Upload compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opsis-rc-real-plugin-compatibility
+          path: compat-results/
+          if-no-files-found: warn
+          retention-days: 14
+  media-suite:
+    name: Electron Media Suite integration
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: 'a1562d77c11021cd5f576814397a7e0c5cb9ce1f'
+          path: _compat/media-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assert Media Suite is catalogued as a separate application
+        shell: pwsh
+        run: |
+          $apps = Get-Content suite/apps.json -Raw | ConvertFrom-Json
+          $media = $apps.apps | Where-Object id -eq mediasuite
+          if (-not $media -or $media.repo -ne 'OpsisMediaSuite') { throw 'Opsis family catalogue lost Media Suite' }
+          if (-not ($media.paths -match 'Opsis Media Suite.exe')) { throw 'Missing Media Suite executable path' }
+          $chronikologio = $apps.apps | Where-Object id -eq chronikologio
+          if (-not $chronikologio -or $chronikologio.repo -ne 'san-shmera') { throw 'Chronikologio is absent from the family catalogue' }
+      - name: Install required FFmpeg and Media Suite test dependencies
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg install failed' }
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite dependency installation failed' }
+      - name: Execute Media Suite security, unit and renderer tests
+        shell: pwsh
+        working-directory: _compat/media-suite
+        run: |
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite tests failed' }
+          npm run selftest
+          if ($LASTEXITCODE -ne 0) { throw 'Electron integration self-test failed' }

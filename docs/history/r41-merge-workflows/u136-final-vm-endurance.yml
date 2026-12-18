@@ -1,0 +1,237 @@
+name: U136 final VM endurance
+on:
+  push:
+    branches: [qa/u136-final-amd-vm-endurance]
+    paths: ['.github/workflows/u136-final-vm-endurance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: u136-final-vm-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  endurance:
+    name: 4h host observation / ${{ matrix.os }} / ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        os: [windows-2022, windows-2025]
+        mode: [full, reduced, containers]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Fetch and verify exact published candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $out = Join-Path $env:RUNNER_TEMP 'exact-candidate.zip'
+          gh api repos/gs-applabs/Opsis/actions/artifacts/15847973528/zip > $out
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+          if ((Get-FileHash $out).Hash -ne 'efc76ad7af17b38174bf60c0659cc31ac74ed9a6fee3535c43ef348909f9c312') { throw 'Artifact digest mismatch' }
+          Expand-Archive $out -DestinationPath artifact
+          Expand-Archive artifact/Opsis-Integration-Preview-Windows.zip -DestinationPath candidate
+          $exe = Get-Item candidate/Opsis.exe
+          if ($exe.VersionInfo.FileVersion -ne '3.0.0.3600' -or (Get-FileHash $exe.FullName).Hash -ne '8a6e12edeeb8d3abd3e95ba581b5682bc3893eef568d01cd179bd30765ab039d') { throw 'EXE identity mismatch' }
+      - name: Four continuous hours of host in disposable VM
+        env:
+          QA_OS: ${{ matrix.os }}
+          QA_MODE: ${{ matrix.mode }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path candidate/Opsis.exe).Path
+          $expected = '8a6e12edeeb8d3abd3e95ba581b5682bc3893eef568d01cd179bd30765ab039d'
+          $report = [ordered]@{sourceCommit='dc7eed9b53b94b867b403d33ebe9fd1ee0a805c4';workflowCommit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;os=$env:QA_OS;mode=$env:QA_MODE;exeSHA256=$expected;requestedSeconds=14400;elapsedSeconds=0;result='FAIL';samples=0;cleanup='NOT_STARTED';scope='Host survival/resource observation in VM; no AMD or active feature certification'}
+          $json = 'evidence/endurance.json'
+          $p=$null
+          try {
+            if (Get-Process Opsis -ErrorAction SilentlyContinue) { throw 'Unexpected pre-existing Opsis on disposable VM' }
+            $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP ('soak-'+[guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory $env:OPSIS_APPDATA | Out-Null
+            @{schemaVersion=2; ContainersOnlyStartup=($env:QA_MODE -eq 'containers'); ReducedStartup=($env:QA_MODE -eq 'reduced'); UseNativeContainers=$true; PluginsEnabled=$false; StartWallpaperWithWindows=$false; ReplaceWindowsTaskbar=$false; DesktopMenuEnabled=$false; ThemeMode='Dark'} | ConvertTo-Json | Set-Content (Join-Path $env:OPSIS_APPDATA 'settings.json')
+            $p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList '--background' -PassThru
+            $null=$p.Handle
+            $clock=[Diagnostics.Stopwatch]::StartNew()
+            $start=$p.StartTime
+            $prevCpu=$p.TotalProcessorTime.TotalSeconds
+            $prevTime=0.0
+            $writer=[IO.StreamWriter]::new((Join-Path $PWD 'evidence/samples.csv'),$false)
+            try {
+              $writer.WriteLine('elapsedSeconds,cpuPercentOfMachine,workingSetMiB,privateMiB,handles,threads')
+              while($clock.Elapsed.TotalSeconds -lt 14400){
+                if($p.WaitForExit(30000)){throw "Host exited early: $($p.ExitCode)"}
+                $p.Refresh()
+                if($p.HasExited -or $p.StartTime -ne $start -or $p.Path -ne $exe){throw 'Host identity changed'}
+                $t=$clock.Elapsed.TotalSeconds;$cpu=$p.TotalProcessorTime.TotalSeconds
+                $pct=100*($cpu-$prevCpu)/([Math]::Max(.001,$t-$prevTime)*[Environment]::ProcessorCount)
+                $row=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'{0:F2},{1:F3},{2:F2},{3:F2},{4},{5}',$t,$pct,($p.WorkingSet64/1MB),($p.PrivateMemorySize64/1MB),$p.HandleCount,$p.Threads.Count)
+                $writer.WriteLine($row);$writer.Flush()
+                $report.samples++;$report.elapsedSeconds=$t;$prevTime=$t;$prevCpu=$cpu
+                if($report.samples % 10 -eq 0){Write-Host "Elapsed $([int]$t) seconds; samples $($report.samples)"}
+                $report | ConvertTo-Json -Depth 5 | Set-Content $json
+              }
+            } finally { $writer.Dispose() }
+            if($report.elapsedSeconds -lt 14400 -or $report.samples -lt 450 -or (Get-FileHash $exe).Hash -ne $expected){throw 'Incomplete endurance evidence'}
+            $report.result='PASS'
+          } catch { $report.error=$_.Exception.Message; throw }
+          finally {
+            if($null -ne $p){try {if(!$p.HasExited){$p.Kill();if(!$p.WaitForExit(15000)){throw 'Owned process not stopped'};$report.cleanup='TERMINATED_OWNED_VM_PROCESS'}else{$report.cleanup='EXITED'}}finally{$p.Dispose()}}
+            $report | ConvertTo-Json -Depth 5 | Set-Content $json
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: endurance-${{ matrix.os }}-${{ matrix.mode }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
+  active-regression:
+    runs-on: windows-2025
+    timeout-minutes: 220
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dc7eed9b53b94b867b403d33ebe9fd1ee0a805c4
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Fetch exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $out=Join-Path $env:RUNNER_TEMP 'exact-candidate.zip'
+          gh api repos/gs-applabs/Opsis/actions/artifacts/15847973528/zip > $out
+          if($LASTEXITCODE -ne 0 -or (Get-FileHash $out).Hash -ne 'efc76ad7af17b38174bf60c0659cc31ac74ed9a6fee3535c43ef348909f9c312'){throw 'Artifact download/digest failure'}
+          Expand-Archive $out -DestinationPath artifact
+          Expand-Archive artifact/Opsis-Integration-Preview-Windows.zip -DestinationPath candidate
+          if((Get-FileHash candidate/Opsis.exe).Hash -ne '8a6e12edeeb8d3abd3e95ba581b5682bc3893eef568d01cd179bd30765ab039d'){throw 'EXE identity mismatch'}
+      - name: Source-level Experience, Shell, Taskbar and RC UI smoke
+        id: smoke
+        continue-on-error: true
+        run: |
+          $results=@()
+          foreach($name in @('Opsis.ExperienceSmoke','Opsis.ShellSmoke','Opsis.TaskbarVmSmoke','Opsis.RcUiSmoke')){
+            $code=-1
+            try {
+              $a=@('run','--project',"tests/$name/$name.csproj",'-c','Release','-p:OpsisAppVersion=3.0.0.3600')
+              if($name -eq 'Opsis.TaskbarVmSmoke'){$a+=@('--','evidence/taskbar-vm-report.json')}
+              if($name -eq 'Opsis.RcUiSmoke'){$a+=@('--','evidence/ui')}
+              & dotnet @a 2>&1 | Tee-Object -FilePath "evidence/$name.txt" | Out-Host
+              $code=$LASTEXITCODE
+            } catch { Write-Warning $_.Exception.Message }
+            $results+=@{name=$name;exitCode=$code;result=$(if($code -eq 0){'PASS'}else{'FAIL'});scope='source-built smoke, not pinned EXE'}
+            ConvertTo-Json -InputObject @($results) -Depth 5 | Set-Content evidence/smoke.json
+          }
+          if(@($results|Where-Object result -ne 'PASS').Count){throw 'Smoke failure'}
+      - name: Exact binary native container functional matrix
+        id: native
+        continue-on-error: true
+        run: |
+          $env:OPSIS_E2E='1'
+          $exe=(Resolve-Path candidate/Opsis.exe).Path
+          $results=@()
+          foreach($case in @('host','window','dnd','zorder','budget','shell')){
+            $p=$null;$state='FAIL';$reason=''
+            try{
+              $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP ('native-'+$case+'-'+[guid]::NewGuid().ToString('N'))
+              $dir=Join-Path (Resolve-Path evidence).Path $case
+              New-Item -ItemType Directory -Force $dir,$env:OPSIS_APPDATA | Out-Null
+              $a=@("--test-container-$case",('"'+$dir+'"'));if($case -eq 'budget'){$a+='12'}
+              $p=Start-Process $exe -ArgumentList $a -PassThru
+              if(!$p.WaitForExit(180000)){throw 'timeout'}
+              $log=Join-Path $dir "container-$case.txt"
+              if($p.ExitCode -ne 0 -or !(Test-Path $log) -or (Select-String $log -Pattern '^SKIPPED|^FAIL|^EXCEPTION' -Quiet)){throw 'native diagnostic did not pass'}
+              $state='PASS'
+            }catch{$reason=$_.Exception.Message}
+            finally{if($null -ne $p){if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(15000)};$p.Dispose()}}
+            $results+=@{name=$case;result=$state;reason=$reason}
+            ConvertTo-Json -InputObject @($results) -Depth 5 | Set-Content evidence/native.json
+          }
+          if(@($results|Where-Object result -ne 'PASS').Count){throw 'Native diagnostic failure'}
+      - name: Existing one-hour G22 native container workload
+        id: active-hour
+        continue-on-error: true
+        timeout-minutes: 75
+        run: |
+          $env:OPSIS_E2E='1';$env:OPSIS_G22_SOAK='1'
+          $env:OPSIS_APPDATA=Join-Path $env:RUNNER_TEMP ('g22-'+[guid]::NewGuid().ToString('N'))
+          $dir=Join-Path (Resolve-Path evidence).Path 'one-hour'
+          New-Item -ItemType Directory -Force $dir,$env:OPSIS_APPDATA | Out-Null
+          $exe=(Resolve-Path candidate/Opsis.exe).Path
+          $p=Start-Process $exe -ArgumentList @('--test-container-budget',('"'+$dir+'"'),'12') -PassThru
+          $result=@{result='FAIL';samples=0;scope='actual G22 native container workload'}
+          try{
+            if(!$p.WaitForExit(3960000) -or $p.ExitCode -ne 0){throw 'G22 failed or timed out'}
+            $log=Join-Path $dir 'container-budget.txt';$csv=Join-Path $dir 'container-soak.csv'
+            if(!(Test-Path $log) -or !(Test-Path $csv) -or !(Select-String $log -Pattern '^PASS G22 one-hour native container resource soak' -Quiet) -or (Select-String $log -Pattern '^FAIL|^EXCEPTION|^SKIPPED' -Quiet)){throw 'G22 result missing or failed'}
+            $rows=@(Import-Csv $csv);$result.samples=$rows.Count
+            if($rows.Count -ne 60 -or ($rows.minute -join ',') -ne ((1..60) -join ',')){throw 'G22 evidence incomplete'}
+            $result.result='PASS'
+          }finally{if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(15000)};$p.Dispose();$result|ConvertTo-Json|Set-Content evidence/one-hour.json}
+      - name: Fail on any independent VM gate
+        if: always()
+        run: |
+          if ('${{ steps.smoke.outcome }}' -ne 'success' -or '${{ steps.native.outcome }}' -ne 'success' -or '${{ steps.active-hour.outcome }}' -ne 'success'){throw 'At least one VM regression gate did not pass'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: active-vm-regression
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
+  aggregate:
+    runs-on: ubuntu-latest
+    needs: [endurance, active-regression]
+    if: always()
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: evidence
+      - name: Consolidate results
+        env:
+          ENDURANCE_JOB: ${{ needs.endurance.result }}
+          ACTIVE_JOB: ${{ needs.active-regression.result }}
+        run: |
+          mkdir -p summary
+          python - <<'PY'
+          import json, pathlib, os
+          root=pathlib.Path('evidence')
+          expected={(o,m) for o in ('windows-2022','windows-2025') for m in ('full','reduced','containers')}
+          rows=[]
+          for p in root.glob('endurance-*/endurance.json'):
+              try: rows.append(json.loads(p.read_text(encoding='utf-8-sig')))
+              except Exception: pass
+          valid=[r for r in rows if r.get('result')=='PASS' and r.get('elapsedSeconds',0)>=14400 and r.get('samples',0)>=450 and r.get('exeSHA256')=='8a6e12edeeb8d3abd3e95ba581b5682bc3893eef568d01cd179bd30765ab039d' and r.get('sourceCommit')=='dc7eed9b53b94b867b403d33ebe9fd1ee0a805c4']
+          pairs={(r['os'],r['mode']) for r in valid}
+          active={}
+          for p in root.glob('active-vm-regression/*.json'):
+              try: active[p.name]=json.loads(p.read_text(encoding='utf-8-sig'))
+              except Exception: pass
+          good=len(valid)==6 and pairs==expected and os.environ['ENDURANCE_JOB']=='success'
+          result={'scope':'24 cumulative VM hours, not one 24h process; no physical AMD certification','result':'PASS' if good else 'INCOMPLETE','continuous24h':False,'acceptedHours':sum(r['elapsedSeconds'] for r in valid)/3600,'shards':rows,'activeVmJob':os.environ['ACTIVE_JOB'],'activeReports':active,'finalCertification':False}
+          pathlib.Path('summary/vm-qa-report.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps({k:v for k,v in result.items() if k not in ('shards','activeReports')},indent=2))
+          if not good or os.environ['ACTIVE_JOB']!='success': raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OPSIS-VM-QA-RESULTS
+          path: summary/
+          if-no-files-found: warn
+          retention-days: 30

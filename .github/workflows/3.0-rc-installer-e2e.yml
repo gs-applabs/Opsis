@@ -69,6 +69,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $installer = @(Get-ChildItem Output -Filter 'OpsisSetup-3.0.0.3600.exe')
           if ($installer.Count -ne 1) { throw 'Missing 3.0.0.3600 RC installer' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer[0].FullName
+          if ($signature.Status -ne 'NotSigned') { throw "Expected an unsigned installer: $($signature.Status)" }
+          $candidateHash = (Get-FileHash -LiteralPath $installer[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "OPSIS_RC_INSTALLER_SHA256=$candidateHash" >> $env:GITHUB_ENV
           "OPSIS_RC_INSTALLER=$($installer[0].FullName)" >> $env:GITHUB_ENV
           Get-FileHash $installer[0].FullName -Algorithm SHA256 |
             Format-List | Out-File Output/rc-installer-sha256.txt
@@ -454,6 +458,7 @@ jobs:
         run: |
           $exe = Get-Item $env:OPSIS_RC_INSTALLER
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:OPSIS_RC_INSTALLER_SHA256) { throw 'Installer bytes changed after compilation' }
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii ($exe.FullName + '.sha256')
           foreach ($baseline in @('2.8.0.2511','3.0.0.3200')) {
             $m = Get-Content -LiteralPath "Output/upgrade-evidence/matrix-$baseline.json" -Raw | ConvertFrom-Json
