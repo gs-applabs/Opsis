@@ -1,0 +1,21 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync(require.resolve('../src/Widgets/wallpaper/index.html'),'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+test('video recovery is wired without replacing the current wallpaper scene policy', () => {
+    assert.doesNotThrow(() => new Function(script));
+    assert.ok(html.includes('<script src="video-recovery.js"></script>'));
+    assert.doesNotMatch(script,/activeVideo\(|nextVideo\(|currentVideoUri|crossfadeTo\(/);
+    assert.match(script,/allowed: \(\) => cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion\(\)/);
+    assert.match(script,/GetCurrentVideoUri\(\)/);
+    assert.match(script,/AdvanceVideo\(\)/);
+    assert.match(script,/ensureVideoRecovery\(\)\.automaticAdvance\(\)/);
+    assert.match(script,/previousMode === 'Video' && cfg.mode !== 'Video'\) videoRecovery\?\.reset\(\)/);
+    assert.match(script,/videoRecovery\?\.pause\(\)/);
+    assert.match(script,/function startDesktop\(\) \{\s*videoRecovery\?\.reset\(\)/);
+    assert.match(script,/function startWaves\(\) \{\s*videoRecovery\?\.reset\(\)/);
+    assert.match(script,/function startMedia\(\) \{\s*videoRecovery\?\.reset\(\)/);
+    assert.match(script,/applyAudioConfig\(\)/);
+});

@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "priorCandidate": "ca40f730f9e5083a8fd17f4f19e7ca83ae1032ce",
+  "branchCount": 161,
+  "priorContained": 136,
+  "mergeParents": [
+    {
+      "name": "2.6.0-beta",
+      "sha": "21ffd696b16871788075567895c83b16b60deef2",
+      "ledger": "remaining/2.6.0-beta.json"
+    },
+    {
+      "name": "authoring/seasonal-source-recovery-r7",
+      "sha": "44255f8cc1f5b1e17ae19a320174c7e9c700abef",
+      "ledger": "remaining/authoring__seasonal-source-recovery-r7.json"
+    },
+    {
+      "name": "authoring/spectrum-intro-app-variants",
+      "sha": "d504ca934895864ebf3038ae00717dfdc5a919dd",
+      "ledger": "remaining/authoring__spectrum-intro-app-variants.json"
+    },
+    {
+      "name": "cinematic/r87-video-recovery",
+      "sha": "64a3f7bebab16e2672ad9257281e24507d5177ea",
+      "ledger": "remaining/cinematic__r87-video-recovery.json"
+    },
+    {
+      "name": "claude/3620-dark-installer",
+      "sha": "d2212b7f6981036c1c9a10d5cde0ae3b53debef1",
+      "ledger": "remaining/claude__3620-dark-installer.json"
+    },
+    {
+      "name": "claude/3620-splash",
+      "sha": "340465f088af108d43f6fa1c4c78e897d20a5083",
+      "ledger": "remaining/claude__3620-splash.json"
+    },
+    {
+      "name": "delivery/3645-certified-rc1",
+      "sha": "9526df8ee4d053b4e42ff6c0fc22eb62212ca2da",
+      "ledger": "remaining/delivery__3645-certified-rc1.json"
+    },
+    {
+      "name": "feat/athens-weather-europe-addon-split",
+      "sha": "c55e405ce30b2dbed6a0f51ead42ef0f04f2813c",
+      "ledger": "remaining/feat__athens-weather-europe-addon-split.json"
+    },
+    {
+      "name": "feat/europe-photo-acquisition-r17",
+      "sha": "5c1aefb4f587df83bb2b43a9a5ddd3ce1a76ca07",
+      "ledger": "remaining/feat__europe-photo-acquisition-r17.json"
+    },
+    {
+      "name": "feat/europe-photo-installer-r24",
+      "sha": "e72ee5877526c03ead97ce8bbdd098fe41b49838",
+      "ledger": "remaining/feat__europe-photo-installer-r24.json"
+    },
+    {
+      "name": "feat/3.0.0.3200-integration",
+      "sha": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+      "ledger": "remaining/feat__3.0.0.3200-integration.json"
+    },
+    {
+      "name": "feat/3600-claude-integration",
+      "sha": "8a403880d57c6197fe08cf9ce204927d1711068f",
+      "ledger": "remaining/feat__3600-claude-integration.json"
+    },
+    {
+      "name": "fix/rc3-user-acceptance",
+      "sha": "f4b62613f167a3f46315ca9dd25689f108dfa01c",
+      "ledger": "remaining/fix__rc3-user-acceptance.json"
+    },
+    {
+      "name": "fix/3.0.0.3630-crawler-current-only",
+      "sha": "c781e8db47a51131b1c9b89425425362e1a598b0",
+      "ledger": "remaining/fix__3.0.0.3630-crawler-current-only.json"
+    },
+    {
+      "name": "fix/3.0.1.3645-crawler-tray",
+      "sha": "e9a95ead9b0f088e4e20d019809abf9779fd1a02",
+      "ledger": "remaining/fix__3.0.1.3645-crawler-tray.json"
+    },
+    {
+      "name": "fix/3600-about-updates-20261209",
+      "sha": "84a653fecb8c6969f9c3f663876284edd5e8087d",
+      "ledger": "remaining/fix__3600-about-updates-20261209.json"
+    },
+    {
+      "name": "integration/r28-on-3.0-mine",
+      "sha": "cbec5b952f8e7f88124e9e66d5cc9ec7af3c3da1",
+      "ledger": "remaining/integration__r28-on-3.0-mine.json"
+    },
+    {
+      "name": "integration/3.0-claude-r2",
+      "sha": "bae598577d4f561352dec0974d4a99f274b1ae6d",
+      "ledger": "remaining/integration__3.0-claude-r2.json"
+    },
+    {
+      "name": "patch/3.0.0.3200-appearance",
+      "sha": "0173a75a766c055fed13fef684d4f1653f2450af",
+      "ledger": "remaining/patch__3.0.0.3200-appearance.json"
+    },
+    {
+      "name": "qa/intro-r5-spectrum-ending-only",
+      "sha": "3ce5eca1161926f49f3433e7ee7375b2b0d5af3f",
+      "ledger": "remaining/qa__intro-r5-spectrum-ending-only.json"
+    },
+    {
+      "name": "qa/3645-plugin-compatibility",
+      "sha": "d5d571e26d507a5ec9a51f8443064d09ff4e2c6c",
+      "ledger": "remaining/qa__3645-plugin-compatibility.json"
+    },
+    {
+      "name": "rc3.0-base",
+      "sha": "2a2b1317f6405eeda9aca721c52671d1e944d138",
+      "ledger": "remaining/rc3.0-base.json"
+    },
+    {
+      "name": "recovery/wallpapers-addon-1.3.0",
+      "sha": "194be61215aa558602e3a8db88c56e8031652400",
+      "ledger": "remaining/recovery__wallpapers-addon-1.3.0.json"
+    },
+    {
+      "name": "test/appearance-audit",
+      "sha": "5e0a0cbd85fdd9535692baf0175e2e7f35b65919",
+      "ledger": "remaining/test__appearance-audit.json"
+    },
+    {
+      "name": "test/3600-container-recovery-gate",
+      "sha": "2317e06e27ae80f2cf6365a9fee65d4ffb37ee64",
+      "ledger": "remaining/test__3600-container-recovery-gate.json"
+    }
+  ],
+  "status": "ancestry-merge-candidate-semantic-reconciliation-open",
+  "releaseApproved": false,
+  "mainPromotion": false,
+  "certificationCredit": 0
+}

@@ -1,0 +1,39 @@
+# R4.1 MERGE 03H — consolidated ancestry and unresolved semantic queue
+
+Scope: all 25 outstanding refs of the exact 161-branch inventory. Previous candidate ca40f730f9e5083a8fd17f4f19e7ca83ae1032ce. Complete ancestry enumeration returned 1,892 reachable commits and 136/161 refs, 25 outside. All named tips are retained as additional merge parents. This is a history consolidation candidate, NOT a declaration that all incoming features are semantically integrated. No release, no main promotion, no branch deletion. Every outstanding path remains tracked even after Git ancestry is merged; never use ahead=0 alone to close it.
+
+## Active source changes
+- Restore R87 bounded video recovery controller and original 14 Node tests; adapt the current WebView wallpaper host without reverting its newer weather, scene, audio or refresh policy. Stop overlapping transitions and automatic retry loops, cancel on pause/mode switch, preserve same URI position, bounded loading and playback. Added host source regression. Real Windows playback and desktop upgrade trial still pending; the old session-only trial API and probe are not enabled.
+- Recover exact approval manifest and README for ten Weather 061–070 videos (2026-12-08). The actual approved bytes and local updater were not uploaded to GitHub according to that manifest. Do not revive rejected prior media or publish without exact SHA256 and Windows acceptance. Other collections unchanged.
+- Recover three Cinematic historical evidence documents R108/R110/R114. No old rendering workflows or installers activated.
+
+## Exact inventories
+Each branch has a JSON ledger under docs/merge-r41/remaining. For 24 refs, compare exact recursive base and incoming blobs against the previous candidate; seasonal comparison returned 422, so its ledger is an exact incoming snapshot instead (not a three-way diff). Paths marked pending require semantic review, not necessarily a conflict or missing feature. Rows may overlap across ancestry groups; do not sum them as unique files. The incoming Git objects remain directly accessible by SHA. Later work must resolve pending rows before calling functional convergence complete. Historical deleted paths not replayed. Keep version 3800, current trust/ABI gates, signed/hash-checked artifacts, and approved visual assets.
+
+| Branch | Original tip | Ledger |
+|---|---|---|
+| 2.6.0-beta | 21ffd696b16871788075567895c83b16b60deef2 | [JSON](remaining/2.6.0-beta.json) |
+| authoring/seasonal-source-recovery-r7 | 44255f8cc1f5b1e17ae19a320174c7e9c700abef | [JSON](remaining/authoring__seasonal-source-recovery-r7.json) |
+| authoring/spectrum-intro-app-variants | d504ca934895864ebf3038ae00717dfdc5a919dd | [JSON](remaining/authoring__spectrum-intro-app-variants.json) |
+| cinematic/r87-video-recovery | 64a3f7bebab16e2672ad9257281e24507d5177ea | [JSON](remaining/cinematic__r87-video-recovery.json) |
+| claude/3620-dark-installer | d2212b7f6981036c1c9a10d5cde0ae3b53debef1 | [JSON](remaining/claude__3620-dark-installer.json) |
+| claude/3620-splash | 340465f088af108d43f6fa1c4c78e897d20a5083 | [JSON](remaining/claude__3620-splash.json) |
+| delivery/3645-certified-rc1 | 9526df8ee4d053b4e42ff6c0fc22eb62212ca2da | [JSON](remaining/delivery__3645-certified-rc1.json) |
+| feat/athens-weather-europe-addon-split | c55e405ce30b2dbed6a0f51ead42ef0f04f2813c | [JSON](remaining/feat__athens-weather-europe-addon-split.json) |
+| feat/europe-photo-acquisition-r17 | 5c1aefb4f587df83bb2b43a9a5ddd3ce1a76ca07 | [JSON](remaining/feat__europe-photo-acquisition-r17.json) |
+| feat/europe-photo-installer-r24 | e72ee5877526c03ead97ce8bbdd098fe41b49838 | [JSON](remaining/feat__europe-photo-installer-r24.json) |
+| feat/3.0.0.3200-integration | 25f90e7219743b80ee852a3ced9e1054b06f1c7f | [JSON](remaining/feat__3.0.0.3200-integration.json) |
+| feat/3600-claude-integration | 8a403880d57c6197fe08cf9ce204927d1711068f | [JSON](remaining/feat__3600-claude-integration.json) |
+| fix/rc3-user-acceptance | f4b62613f167a3f46315ca9dd25689f108dfa01c | [JSON](remaining/fix__rc3-user-acceptance.json) |
+| fix/3.0.0.3630-crawler-current-only | c781e8db47a51131b1c9b89425425362e1a598b0 | [JSON](remaining/fix__3.0.0.3630-crawler-current-only.json) |
+| fix/3.0.1.3645-crawler-tray | e9a95ead9b0f088e4e20d019809abf9779fd1a02 | [JSON](remaining/fix__3.0.1.3645-crawler-tray.json) |
+| fix/3600-about-updates-20261209 | 84a653fecb8c6969f9c3f663876284edd5e8087d | [JSON](remaining/fix__3600-about-updates-20261209.json) |
+| integration/r28-on-3.0-mine | cbec5b952f8e7f88124e9e66d5cc9ec7af3c3da1 | [JSON](remaining/integration__r28-on-3.0-mine.json) |
+| integration/3.0-claude-r2 | bae598577d4f561352dec0974d4a99f274b1ae6d | [JSON](remaining/integration__3.0-claude-r2.json) |
+| patch/3.0.0.3200-appearance | 0173a75a766c055fed13fef684d4f1653f2450af | [JSON](remaining/patch__3.0.0.3200-appearance.json) |
+| qa/intro-r5-spectrum-ending-only | 3ce5eca1161926f49f3433e7ee7375b2b0d5af3f | [JSON](remaining/qa__intro-r5-spectrum-ending-only.json) |
+| qa/3645-plugin-compatibility | d5d571e26d507a5ec9a51f8443064d09ff4e2c6c | [JSON](remaining/qa__3645-plugin-compatibility.json) |
+| rc3.0-base | 2a2b1317f6405eeda9aca721c52671d1e944d138 | [JSON](remaining/rc3.0-base.json) |
+| recovery/wallpapers-addon-1.3.0 | 194be61215aa558602e3a8db88c56e8031652400 | [JSON](remaining/recovery__wallpapers-addon-1.3.0.json) |
+| test/appearance-audit | 5e0a0cbd85fdd9535692baf0175e2e7f35b65919 | [JSON](remaining/test__appearance-audit.json) |
+| test/3600-container-recovery-gate | 2317e06e27ae80f2cf6365a9fee65d4ffb37ee64 | [JSON](remaining/test__3600-container-recovery-gate.json) |
