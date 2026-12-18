@@ -22,3 +22,6 @@ References: [Microsoft Windows 7 icon guidelines](https://learn.microsoft.com/en
 
 ## Per-control evidence
 See [historical control reference ledger](R41-HISTORICAL-CONTROL-REFERENCES.md). Distinguish shipping desktop Win32, modern app controls and genuine inherited design; incomplete visual surfaces must remain open.
+
+## Repository-wide design evidence
+All visual and interaction work, including original Spectrum design, is governed by [DESIGN-REFERENCE-STANDARD.md](DESIGN-REFERENCE-STANDARD.md). Historical references are a specialized part of the central design register, not an exception limited to this pass.

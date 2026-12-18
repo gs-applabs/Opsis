@@ -79,6 +79,50 @@ internal static class EraTaskbarArt
         }
         finally{g.Restore(state);}
     }
+    internal static void DrawUnavailable(Graphics g,Rectangle bounds,Color ink)
+    {
+        if(bounds.Width<12||bounds.Height<12)return;
+        using var pen=new Pen(ink,2f);
+        int x=bounds.Right-8,y=bounds.Bottom-8;
+        g.DrawLine(pen,x,y,x+5,y+5);g.DrawLine(pen,x+5,y,x,y+5);
+    }
+    // XP-style upright power meter; later desktop shells use a horizontal cell.
+    // Shapes are authored interpretations. Charge comes from the actual OS reading.
+    internal static void DrawBattery(Graphics g,Rectangle bounds,string era,Color ink,int? percent,bool charging,bool high)
+    {
+        if(bounds.Width<12||bounds.Height<12||percent is not int level)return;
+        var state=g.Save();
+        try
+        {
+            float side=Math.Min(20,Math.Min(bounds.Width-4,bounds.Height-4));
+            g.TranslateTransform(bounds.X+(bounds.Width-side)/2,bounds.Y+(bounds.Height-side)/2);
+            g.ScaleTransform(side/20f,side/20f);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            bool upright=era=="XP";
+            using var outline=new Pen(ink,1.3f);
+            using var terminal=new SolidBrush(ink);
+            Color fillColor=high?ink:era=="XP"||era=="Vista"?C(0x71B94F):era=="11"&&charging?C(0x228B38):ink;
+            using var fill=new SolidBrush(fillColor);
+            var cell=upright?new RectangleF(6,4,8,14):new RectangleF(1,6,16,9);
+            g.DrawRectangle(outline,cell.X,cell.Y,cell.Width,cell.Height);
+            if(upright)g.FillRectangle(terminal,8,2,4,2);else g.FillRectangle(terminal,18,8,1.5f,5);
+            var inside=cell;inside.Inflate(-1.6f,-1.6f);
+            float fraction=Math.Clamp(level,0,100)/100f;
+            if(fraction>0)
+            {
+                if(upright)g.FillRectangle(fill,inside.X,inside.Bottom-inside.Height*fraction,inside.Width,inside.Height*fraction);
+                else g.FillRectangle(fill,inside.X,inside.Y,inside.Width*fraction,inside.Height);
+            }
+            if(charging)
+            {
+                using var bolt=new SolidBrush(high?ink:era=="11"?C(0x228B38):C(0xF9D55E));
+                g.FillPolygon(bolt,new PointF[]{new(11,1),new(6,10),new(10,10),new(8,19),new(15,8),new(11,8)});
+                using var edge=new Pen(ink,.55f);
+                g.DrawPolygon(edge,new PointF[]{new(11,1),new(6,10),new(10,10),new(8,19),new(15,8),new(11,8)});
+            }
+        }
+        finally{g.Restore(state);}
+    }
     internal static string TrayGlyph(string era)=>era is "XP" or "Vista"?"‹":"⌃";
     internal static string ClockText(string era,DateTime time,bool vertical)
     {

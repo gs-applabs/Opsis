@@ -3007,6 +3007,19 @@ try
         Check(MotionDesk.UI.EraTaskbarArt.ClockText(taskbarEra,new DateTime(2026,1,2,12,30,0),false).Contains('\n')==(taskbarEra is "7" or "8" or "10" or "11"),"Historical clock layout: "+taskbarEra);
     }
     Check(taskbarEraColors.Count==6&&MotionDesk.UI.EraTaskbarArt.For("Opsis")==null,"Six separate historical taskbar palettes; preserve Spectrum");
+    Check(MotionDesk.UI.HistoricalTrayStatus.BatteryPercent(System.Windows.Forms.BatteryChargeStatus.Unknown,.8f)==null&&
+        MotionDesk.UI.HistoricalTrayStatus.BatteryPercent(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery,1f)==null&&
+        MotionDesk.UI.HistoricalTrayStatus.BatteryPercent(System.Windows.Forms.BatteryChargeStatus.High,float.NaN)==null&&
+        MotionDesk.UI.HistoricalTrayStatus.BatteryPercent(System.Windows.Forms.BatteryChargeStatus.Critical,0f)==0&&
+        MotionDesk.UI.HistoricalTrayStatus.BatteryPercent(System.Windows.Forms.BatteryChargeStatus.Charging,.75f)==75,
+        "Real battery state distinguishes unknown, absent, invalid, empty and charging");
+    foreach(string batteryEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var batteryArtBitmap=new System.Drawing.Bitmap(24,24);
+        using(var batteryArtGraphics=System.Drawing.Graphics.FromImage(batteryArtBitmap))
+            MotionDesk.UI.EraTaskbarArt.DrawBattery(batteryArtGraphics,new System.Drawing.Rectangle(0,0,24,24),batteryEra,System.Drawing.Color.White,75,true,false);
+        Check(Enumerable.Range(0,24).Any(y=>Enumerable.Range(0,24).Any(x=>batteryArtBitmap.GetPixel(x,y).A>0)),"Battery artwork renders: "+batteryEra);
+    }
     foreach(string commandEra in new[]{"XP","Vista","7"})
     {
         var commandStateHashes=new HashSet<string>();

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "R41-P20-TRAY-STATUS",
+      "kind": "design",
+      "target": "Historical companion taskbar XP/Vista/7/8/10/11; live battery and network status",
+      "paths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/UI/EraTaskbarArt.cs",
+        "src/UI/HistoricalTrayStatus.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/windows/win32/uxguide/winenv-notification",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft design guide",
+          "version": "2001 XP"
+        },
+        {
+          "url": "https://blogs.windows.com/windows-insider/2025/02/28/announcing-windows-11-insider-preview-build-27802-canary-channel/",
+          "type": "primary preview announcement",
+          "version": "2025 Windows 11 Canary; not all releases"
+        },
+        {
+          "url": "https://learn.microsoft.com/dotnet/api/system.windows.forms.powerstatus",
+          "type": "primary API reference",
+          "version": ".NET Windows Forms"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.net.networkinformation.networkinterface.getisnetworkavailable",
+          "type": "primary API reference",
+          "version": ".NET"
+        }
+      ],
+      "decisions": "Battery only when OS reports valid battery level; authored upright XP and horizontal later glyph approximations; network interface availability is not Internet reachability; no extra timer or external requests.",
+      "validation": "Unit/smoke checks authored for battery classification and glyph rendering; CI and historical screenshot comparison pending.",
+      "limitations": "Exact Vista/7/8/10 battery geometry and release-specific icon detail require per-era image comparison; audio and notification live states not yet implemented; no physical validation.",
+      "assetRights": "Original drawn geometry; no copied Windows assets or fonts."
+    }
+  ]
+}

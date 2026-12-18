@@ -47,7 +47,10 @@ internal sealed class ReplacementTaskbar : Form
     private readonly Button _clock = new();
     private readonly Button _tray = new();
     private readonly ToolTip _appTips=new(){ShowAlways=true};
-    private readonly Button _sound=new(), _network=new(), _notices=new();
+    private readonly Button _sound=new(), _network=new(), _notices=new(), _battery=new();
+    private HistoricalTrayStatus.Snapshot _trayStatus=HistoricalTrayStatus.Snapshot.Unknown;
+    private long _trayReadAt;
+    private bool _trayRoom;
     private string _textEra = "Opsis";
     private EraTaskbarArt.Palette? HistoricalPalette => EraTaskbarArt.For(_textEra);
     private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
@@ -360,10 +363,17 @@ internal sealed class ReplacementTaskbar : Form
         _sound.Click+=(_,_)=>RunGesture("Volume");
         _network.Click+=(_,_)=>{if(Admission&&!SafeModeService.IsSafeMode)OpenSettings("ms-settings:network");};
         _notices.Click+=(_,_)=>RunGesture("Notifications");
+        _battery.AccessibleName=MainWindow.StudioText("Power and battery","Ενέργεια και μπαταρία");
+        _battery.Click+=(_,_)=>{if(Admission&&!SafeModeService.IsSafeMode)OpenSettings("ms-settings:powersleep");};
+        _battery.Paint+=(_,e)=>EraTaskbarArt.DrawBattery(e.Graphics,_battery.ClientRectangle,_textEra,_battery.ForeColor,_trayStatus.BatteryPercent,_trayStatus.Charging,SystemInformation.HighContrast);
+ 
         foreach(var (button,role) in new[]{(_sound,"sound"),(_network,"network"),(_notices,"notifications")})
         {
             _appTips.SetToolTip(button,button.AccessibleName);
-            button.Paint+=(_,e)=>EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast);
+            button.Paint+=(_,e)=>{
+                EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast);
+                if(role=="network"&&_trayStatus.NetworkAvailable==false)EraTaskbarArt.DrawUnavailable(e.Graphics,button.ClientRectangle,button.ForeColor);
+            };
         }
         _desktop.Click+=(_,_)=>{
             try{if(!Admission||!Visible||!_desktopRequested)return;DesktopLauncher.CloseStart();TaskbarWindowPreview.CloseCurrent();VirtualWorkspaces.ToggleNativeDesktop();}
@@ -412,7 +422,7 @@ internal sealed class ReplacementTaskbar : Form
             if (!Visible) { ClearHover(); DesktopLauncher.CloseStartForDisplay(_displayId); }
             SyncPulse();
         };
-        _root.Controls.AddRange([_apps, _tray, _sound, _network, _notices, _clock, _desktop, _taskView, _start]);
+        _root.Controls.AddRange([_apps, _tray, _sound, _network, _notices, _battery, _clock, _desktop, _taskView, _start]);
         Controls.Add(_root);
     }
 
@@ -446,6 +456,30 @@ internal sealed class ReplacementTaskbar : Form
                 else OpsisVolumeFlyout.Open(Bounds, _visual.VolumeStyle);
                 break;
         }
+    }
+
+    private void RefreshHistoricalTray(bool force=false)
+    {
+        if(HistoricalPalette==null){_battery.Visible=false;return;}
+        long now=Environment.TickCount64;
+        if(!force&&_trayReadAt!=0&&now-_trayReadAt<5000)return;
+        _trayReadAt=now;
+        var next=HistoricalTrayStatus.Read();
+        bool changed=next!=_trayStatus;
+        _trayStatus=next;
+        _battery.Visible=_trayRoom&&next.BatteryPercent.HasValue;
+        string batteryText=next.BatteryPercent is int percent
+            ? $"Battery / Μπαταρία: {percent}%"+(next.Charging?" · Charging / Φόρτιση":"")
+            : "Battery unavailable / Μη διαθέσιμη μπαταρία";
+        _battery.AccessibleName=batteryText;
+        _appTips.SetToolTip(_battery,batteryText);
+        _appTips.SetToolTip(_network,next.NetworkAvailable switch
+        {
+            true=>"Network interface available (Internet not verified) / Διαθέσιμη διεπαφή δικτύου",
+            false=>"No active network interface / Χωρίς ενεργή διεπαφή δικτύου",
+            _=>"Network status unavailable / Άγνωστη κατάσταση δικτύου"
+        });
+        if(changed||force){_battery.Invalidate();_network.Invalidate();}
     }
 
     private void ApplyState(IReadOnlyList<string> pins, IEnumerable<WinApi.AppWindow> windows, IntPtr active, OpsisTaskbarDesigner.Profile profile)
@@ -484,6 +518,7 @@ internal sealed class ReplacementTaskbar : Form
             string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
         if (_content == key)
         {
+            RefreshHistoricalTray();
             UpdateActiveItem(active);
             SyncPulse();
             return;
@@ -496,8 +531,9 @@ internal sealed class ReplacementTaskbar : Form
         _start.Invalidate();
         _vertical = vertical;
         _start.Dock = _taskView.Dock = vertical ? DockStyle.Top : DockStyle.Left;
-        _sound.Dock=_network.Dock=_notices.Dock=_tray.Dock = _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
+        _battery.Dock=_sound.Dock=_network.Dock=_notices.Dock=_tray.Dock = _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
         bool room=vertical?Height>=320:Width>=420;
+        _trayRoom=room;
         _sound.Visible=_network.Visible=historical!=null&&room;
         _notices.Visible=historical!=null&&room&&textEra is "10" or "11";
         _tray.Visible=historical!=null;
@@ -513,12 +549,13 @@ internal sealed class ReplacementTaskbar : Form
         _clock.Size = new Size(historical!=null?Math.Max(68,DeviceDpi*82/96):104, _visual.Style == "Compact" ? 35 : 42);
         _tray.Size=vertical?new Size(32,Math.Max(23,DeviceDpi*24/96)):new Size(Math.Max(25,DeviceDpi*25/96),32);
         _desktop.Size=vertical?new Size(32,22):new Size(Math.Max(18,DeviceDpi/5),32);
-        foreach(var shortcut in new[]{_sound,_network,_notices})
+        foreach(var shortcut in new[]{_sound,_network,_notices,_battery})
         {
             shortcut.Size=vertical?new Size(32,Math.Max(24,DeviceDpi*24/96)):new Size(Math.Max(25,DeviceDpi*25/96),32);
             shortcut.Invalidate();
         }
-        foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray, _sound, _network, _notices }) StyleButton(fixedButton, false);
+        foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray, _sound, _network, _notices, _battery }) StyleButton(fixedButton, false);
+        RefreshHistoricalTray(true);
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
         _apps.SuspendLayout();
         try
@@ -658,7 +695,7 @@ internal sealed class ReplacementTaskbar : Form
         var historical=HistoricalPalette;
         if(!contrast && historical!=null)
         {
-            bool chrome=ReferenceEquals(button,_start)||ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_desktop)||ReferenceEquals(button,_taskView)||ReferenceEquals(button,_sound)||ReferenceEquals(button,_network)||ReferenceEquals(button,_notices);
+            bool chrome=ReferenceEquals(button,_start)||ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_desktop)||ReferenceEquals(button,_taskView)||ReferenceEquals(button,_sound)||ReferenceEquals(button,_network)||ReferenceEquals(button,_notices)||ReferenceEquals(button,_battery);
             button.BackColor=chrome?historical.Bar:active?historical.Active:historical.Button;
             button.ForeColor=historical.Ink;
             button.FlatAppearance.BorderSize=chrome?0:active?1:historical.Raised?1:0;

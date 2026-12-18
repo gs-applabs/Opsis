@@ -1,0 +1,6 @@
+# OPSIS Spectrum repository instructions
+
+## Mandatory design research — all releases, all design work
+Before any visual or interaction change, read docs/DESIGN-REFERENCE-STANDARD.md and update docs/design-reference-register.json with the actual sources, the target version/style, the implementation decisions, validation scope and outstanding limitations. This applies to every visual surface and every pass, including original design, redesign, previews, widgets, branding, wallpapers, icons, splash/intro, accessibility and motion, not only historical shells. Never retrofit Windows 11 as the template for earlier Windows. Use each era's actual shipping interface; document inherited designs where genuine. Use research as evidence, not permission to copy proprietary assets. No fabricated screenshots, test results, sources or completion percentages.
+
+Review existing implementations and parallel work before modifications. Preserve shared owner boundaries and merge safely. Record implementation separately from screenshot/physical certification. Use the existing historical ledgers for Windows-specific detail. If a candidate visual-path change is truly nonvisual, document the reason in the register; do not use that exemption to bypass research for design changes. The register gate is structural only; it cannot establish aesthetic quality.
