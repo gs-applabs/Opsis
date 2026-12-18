@@ -33,7 +33,9 @@ internal sealed class ClassicStartMenu : Form
     private readonly Dictionary<int, Bitmap> _faces = [];
     private Row[] _rows = [];
     private bool _closing, _allPrograms;
-    private Button? _elevenToggle;
+    private Button? _elevenToggle,_eightToggle;
+    private App[]? _tileSource;
+    private string? _tileSignature;
     private Label? _elevenHeading;
     private bool ElevenDark => _style == "11" && UiTheme.PageBackground.GetBrightness() < .5f;
 
@@ -49,7 +51,9 @@ internal sealed class ClassicStartMenu : Form
         menu.Show();
         menu.Activate();
         SetForegroundWindow(menu.Handle);
-        if (menu._search.Visible) menu._search.Focus(); else menu._list.Focus();
+        if (menu._search.Visible) menu._search.Focus();
+        else if(menu._list.Visible)menu._list.Focus();
+        else menu.FocusFirstTile();
     }
 
     // Classic presentation is reused by the admitted companion, without
@@ -420,9 +424,7 @@ internal sealed class ClassicStartMenu : Form
     {
         if (_cache is null) return;
         var chosen=_cache.Where(a=>pins.ContainsKey(a.Target)).OrderBy(a=>pins[a.Target]).Take(250).ToArray();
-        string signature=string.Join("|",chosen.Select(a=>a.Target))+";"+_cache.Length;
-        if (_tiles.Tag is string previous && previous==signature) return;
-        _tiles.Tag=signature;
+        if(!BeginTileRefresh(chosen,pins))return;
         foreach(Control old in _tiles.Controls.Cast<Control>().ToArray())
         { (old as Button)?.Image?.Dispose(); old.Dispose(); }
         if(chosen.Length==0)
@@ -446,6 +448,7 @@ internal sealed class ClassicStartMenu : Form
             if(handle!=IntPtr.Zero)
                 using(var icon=System.Drawing.Icon.FromHandle(handle)) tile.Image=icon.ToBitmap();
             tile.Click+=(_,_)=>Launch(app);
+            tile.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Apps&&e.Modifiers==Keys.None){e.Handled=true;e.SuppressKeyPress=true;PinMenu(app,tile,new Point(0,tile.Height));}};
             tile.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)PinMenu(app,tile,e.Location);};
             _tiles.Controls.Add(tile);
         }
@@ -471,10 +474,12 @@ internal sealed class ClassicStartMenu : Form
         all.FlatAppearance.BorderSize = 2;
         all.FlatAppearance.BorderColor = Color.White;
         all.AccessibleName = T("All apps", "Όλες οι εφαρμογές");
+        _eightToggle=all;
         all.Click += (_, _) =>
         {
-            _list.Visible = !_list.Visible; _tiles.Visible = !_list.Visible;
-            all.Text = _list.Visible ? "" : "";
+            _allPrograms=!_allPrograms;
+            _search.Clear();Filter();
+            if(_list.Visible)_list.Focus();else FocusFirstTile();
         };
         var user = Item(Environment.UserName, () => Open(Folder(Environment.SpecialFolder.UserProfile)), Color.White,
             new Rectangle(width - S(400), S(46), S(240), S(46)));
@@ -647,13 +652,28 @@ internal sealed class ClassicStartMenu : Form
             }
         }
         else rows.AddRange(FrontPage(apps));
+        string? selectedTarget=SelectedApp()?.Target;
         _rows = rows.ToArray();
         _list.BeginUpdate();
-        _list.Items.Clear();
-        _list.Items.AddRange(_rows.Select(r => (object)(r.App?.Name ?? r.Header ?? "-")).ToArray());
-        if (words.Length > 0) Select(0, 1);
-        _list.EndUpdate();
-        if (_style == "8" && words.Length > 0 && !_list.Visible) { _list.Visible = true; _tiles.Visible = false; }
+        try
+        {
+            _list.Items.Clear();
+            _list.Items.AddRange(_rows.Select(r => (object)(r.App?.Name ?? r.Header ?? "-")).ToArray());
+            int retained=selectedTarget==null?-1:Array.FindIndex(_rows,r=>string.Equals(r.App?.Target,selectedTarget,StringComparison.OrdinalIgnoreCase));
+            if(retained>=0)_list.SelectedIndex=retained;
+            else if(words.Length>0)Select(0,1);
+        }
+        finally{_list.EndUpdate();}
+        if(_style=="8")
+        {
+            bool showList=_allPrograms||words.Length>0;
+            _list.Visible=showList;_tiles.Visible=!showList;
+            if(_eightToggle!=null)
+            {
+                _eightToggle.Text=showList?"":"";
+                _eightToggle.AccessibleName=showList?T("Back to tiles","Επιστροφή στα πλακίδια"):T("All apps","Όλες οι εφαρμογές");
+            }
+        }
         if (_style is "10" or "8") FillTiles(pins);
         if (_style == "11")
         {
@@ -697,13 +717,12 @@ internal sealed class ClassicStartMenu : Form
 
     private void FillTiles(Dictionary<string, int> pins)
     {
-        if (_tiles.Tag is string shown && shown == string.Join("|", pins.Keys) + _cache!.Length) return;
-        _tiles.Tag = string.Join("|", pins.Keys) + _cache!.Length;
-        foreach (Control old in _tiles.Controls.Cast<Control>().ToArray()) { (old as Button)?.Image?.Dispose(); old.Dispose(); }
         bool eight = _style == "8";
         // Pinned programs first; a new user gets the first programs by name.
-        var chosen = _cache.OrderBy(a => pins.TryGetValue(a.Target, out int rank) ? rank : int.MaxValue)
+        var chosen = _cache!.OrderBy(a => pins.TryGetValue(a.Target, out int rank) ? rank : int.MaxValue)
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Take(eight ? 30 : 11).ToArray();
+        if(!BeginTileRefresh(chosen,pins))return;
+        foreach (Control old in _tiles.Controls.Cast<Control>().ToArray()) { (old as Button)?.Image?.Dispose(); old.Dispose(); }
         var tints = new[] { Color.FromArgb(0, 171, 169), Color.FromArgb(0, 138, 0), Color.FromArgb(218, 83, 44), Color.FromArgb(120, 60, 186),
             Color.FromArgb(45, 137, 239), Color.FromArgb(185, 29, 71), Color.FromArgb(214, 128, 0) };
         // A grid of square cells; some tiles are two cells wide. 8 fills columns of two cells, then moves right; 10 fills rows.
@@ -733,9 +752,32 @@ internal sealed class ClassicStartMenu : Form
             if (handle != IntPtr.Zero)
                 using (var icon = System.Drawing.Icon.FromHandle(handle)) tile.Image = icon.ToBitmap();
             tile.Click += (_, _) => Launch(app);
+            tile.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Apps&&e.Modifiers==Keys.None){e.Handled=true;e.SuppressKeyPress=true;PinMenu(app,tile,new Point(0,tile.Height));}};
             tile.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) PinMenu(app, tile, e.Location); };
             _tiles.Controls.Add(tile);
         }
+    }
+
+    private bool BeginTileRefresh(App[] chosen,Dictionary<string,int> pins)
+    {
+        // A cache refresh may have the same count, but different names or
+        // shortcut identities. Include actual order and geometry as well.
+        string signature=System.Text.Json.JsonSerializer.Serialize(new
+        {
+            _tiles.ClientSize.Width,_tiles.ClientSize.Height,DeviceDpi,
+            Apps=chosen.Select(a=>new {a.Target,a.Name,Rank=pins.TryGetValue(a.Target,out int rank)?rank:int.MaxValue})
+        });
+        if(ReferenceEquals(_tileSource,_cache)&&_tileSignature==signature)return false;
+        _tileSource=_cache;_tileSignature=signature;return true;
+    }
+
+    private App? SelectedApp()=>_list.SelectedIndex>=0&&_list.SelectedIndex<_rows.Length?_rows[_list.SelectedIndex].App:null;
+    private void FocusFirstTile()
+    {
+        if(_tiles.Visible&&_tiles.Controls.OfType<Button>().FirstOrDefault(b=>b.CanFocus) is { } first)first.Focus();
+        else if(_list.Visible)_list.Focus();
+        else if(_eightToggle is {CanFocus:true})_eightToggle.Focus();
+        else if(_search.Visible)_search.Focus();
     }
 
     private static Dictionary<string, int> Pins()
@@ -766,7 +808,9 @@ internal sealed class ClassicStartMenu : Form
     {
         if (!app.Target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return;   // Store apps cannot be pinned here yet
         var menu = new ContextMenuStrip();
-        bool pinned = app.PinRank != int.MaxValue || Pins().ContainsKey(app.Target);
+        // A tile may retain its initial record after an unpin. Read the
+        // current preference, never infer it from that cached rank.
+        bool pinned = Pins().ContainsKey(app.Target);
         menu.Items.Add(pinned ? T("Unpin", "Ξεκαρφίτσωμα") : T("Pin", "Καρφίτσωμα"), null, (_, _) =>
         {
             try { StartStudioPreferences.SetPinned(app.Target, !pinned); Filter(); }
@@ -788,15 +832,21 @@ internal sealed class ClassicStartMenu : Form
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if(e.Modifiers!=Keys.None||_ownedPopup!=null)return;
+        bool listInput=_list.Visible&&(_search.Focused||_list.Focused);
         switch (e.KeyCode)
         {
             case Keys.Escape: Close(); break;
-            case Keys.Down when _style != "11" || _list.Visible: Select(_list.SelectedIndex + 1, 1); break;
-            case Keys.Up when _style != "11" || _list.Visible: Select(_list.SelectedIndex - 1, -1); break;
-            case Keys.Enter when (_style != "11" || _list.Visible) && (_search.Focused || _list.Focused) && _list.SelectedIndex >= 0 && _rows[_list.SelectedIndex].App is { } app: Launch(app); break;
+            case Keys.Down when listInput:
+                Select(_list.SelectedIndex+1,1);if(SelectedApp()!=null)_list.Focus();break;
+            case Keys.Up when listInput:
+                Select(_list.SelectedIndex<0?_rows.Length-1:_list.SelectedIndex-1,-1);if(SelectedApp()!=null)_list.Focus();break;
+            case Keys.Enter when listInput&&SelectedApp() is { } app: Launch(app);break;
+            case Keys.Apps when _list.Focused&&SelectedApp() is { } selected:
+                var rect=_list.GetItemRectangle(_list.SelectedIndex);PinMenu(selected,_list,new Point(rect.Left,rect.Bottom));break;
             default: return;
         }
-        e.SuppressKeyPress = true;
+        e.Handled=true;e.SuppressKeyPress=true;
     }
 
     private void Launch(App app)
