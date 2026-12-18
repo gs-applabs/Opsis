@@ -3892,6 +3892,32 @@ try
             "G09 U111 malformed session preserves primary and backup for explicit recovery");
         File.WriteAllText(u111NamedPath,u111NamedOriginal,System.Text.Encoding.Unicode);
         Check(ExplorerSessionStore.ReadNamed("Work").SequenceEqual(new[]{localFolder}), "G09 U111 bounded session reader preserves legacy BOM");
+        string encodedSession = "{\"Εργασία\":[\"C:\\\\Δεδομένα\"]}";
+        foreach(var encoding in new System.Text.Encoding[]{
+            new System.Text.UTF8Encoding(false,true), new System.Text.UTF8Encoding(true,true),
+            new System.Text.UnicodeEncoding(false,true,true), new System.Text.UnicodeEncoding(true,true,true),
+            new System.Text.UTF32Encoding(false,true,true), new System.Text.UTF32Encoding(true,true,true)})
+        {
+            var bytes=encoding.GetPreamble().Concat(encoding.GetBytes(encodedSession)).ToArray();
+            Check(ExplorerSessionStore.DecodeSessionText(bytes)==encodedSession,
+                "Explorer session strict encoding preserves Unicode and legacy BOM: "+encoding.WebName);
+        }
+        foreach(var bytes in new[]{new byte[]{0xC3,0x28},new byte[]{0xFF,0xFE,0x00,0xD8},
+            new byte[]{0xFF,0xFE,0,0,0,0xD8,0,0}})
+        {
+            bool refused=false;
+            try { ExplorerSessionStore.DecodeSessionText(bytes); } catch(InvalidDataException){refused=true;}
+            Check(refused,"Explorer session rejects malformed code units");
+        }
+        var corrupt=System.Text.Encoding.UTF8.GetBytes(u111NamedOriginal.Replace("Work","W!rk"));
+        int marker=Array.IndexOf(corrupt,(byte)'!');
+        corrupt[marker]=0xFF;
+        File.WriteAllBytes(u111NamedPath,corrupt);
+        bool corruptRefused=false;
+        try { ExplorerSessionStore.ListNamed(); } catch(InvalidDataException){corruptRefused=true;}
+        Check(corruptRefused && File.ReadAllBytes(u111NamedPath).SequenceEqual(corrupt) &&
+            File.ReadAllText(u111NamedPath+".bak")==u111NamedOriginal,
+            "Explorer malformed encoding preserves primary and backup");
     }
     finally { File.WriteAllText(u111NamedPath,u111NamedOriginal); }
     bool namedOverwriteDenied = false;

@@ -56,9 +56,27 @@ public static class ExplorerSessionStore
         var bytes = new byte[maximum + 1];
         int count = stream.ReadAtLeast(bytes, bytes.Length, false);
         if (count > maximum) throw new InvalidDataException("Explorer session oversized.");
-        using var buffer = new MemoryStream(bytes, 0, count, writable: false);
-        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
+        return DecodeSessionText(bytes.AsSpan(0, count));
+    }
+
+    // Preserve BOM-marked legacy sessions without replacing damaged code units
+    // with U+FFFD, which could silently change a reviewed folder or session name.
+    internal static string DecodeSessionText(ReadOnlySpan<byte> bytes)
+    {
+        System.Text.Encoding encoding = new System.Text.UTF8Encoding(false, true);
+        int offset = 0;
+        if (bytes.StartsWith(new byte[]{0xFF,0xFE,0,0}))
+        { encoding = new System.Text.UTF32Encoding(false, false, true); offset = 4; }
+        else if (bytes.StartsWith(new byte[]{0,0,0xFE,0xFF}))
+        { encoding = new System.Text.UTF32Encoding(true, false, true); offset = 4; }
+        else if (bytes.StartsWith(new byte[]{0xEF,0xBB,0xBF})) offset = 3;
+        else if (bytes.StartsWith(new byte[]{0xFF,0xFE}))
+        { encoding = new System.Text.UnicodeEncoding(false, false, true); offset = 2; }
+        else if (bytes.StartsWith(new byte[]{0xFE,0xFF}))
+        { encoding = new System.Text.UnicodeEncoding(true, false, true); offset = 2; }
+        try { return encoding.GetString(bytes[offset..]); }
+        catch (System.Text.DecoderFallbackException ex)
+        { throw new InvalidDataException("Explorer session contains invalid encoded text.", ex); }
     }
 
     private static void WriteNamedCore(Dictionary<string, string[]> sessions)
