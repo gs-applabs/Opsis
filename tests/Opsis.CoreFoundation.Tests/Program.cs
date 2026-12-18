@@ -333,6 +333,11 @@ foreach(var fixture in edgeCases)
     Check(ContainerEdgeGeometry.Resize(edgeStart,new(20,30),fixture.Edge,edgeArea,minEdge)==fixture.Expected,"container opposite anchor "+fixture.Edge);
 }
 Check(ContainerEdgeGeometry.Hit(edgeStart.Size,new(150,120),7,15)==ContainerResizeEdge.None,"container interior remains interactive");
+var shiftedArea=new Rectangle(-1000,100,800,600);
+Check(ContainerEdgeGeometry.Resize(new Rectangle(-900,650,300,240),new Size(20,0),ContainerResizeEdge.Right,shiftedArea,minEdge)==new Rectangle(-900,460,320,240),"horizontal resize recovers inaccessible vertical axis");
+Check(ContainerEdgeGeometry.Resize(new Rectangle(-1100,200,300,240),new Size(0,30),ContainerResizeEdge.Bottom,shiftedArea,minEdge)==new Rectangle(-1000,200,300,270),"vertical resize recovers inaccessible horizontal axis");
+Check(ContainerEdgeGeometry.Resize(new Rectangle(-1100,200,1000,240),new Size(0,30),ContainerResizeEdge.Bottom,shiftedArea,minEdge)==new Rectangle(-1000,200,800,270),"perpendicular axis larger than work area is clamped");
+
 Check(ContainerEdgeGeometry.Resize(edgeStart,new(9999,9999),ContainerResizeEdge.Left|ContainerResizeEdge.Top,edgeArea,minEdge)==new Rectangle(-680,380,80,60),"container minimum size on top-left drag");
 Check(ContainerEdgeGeometry.Resize(edgeStart,new(9999,9999),ContainerResizeEdge.Right|ContainerResizeEdge.Bottom,edgeArea,minEdge)==new Rectangle(-900,200,900,700),"container monitor work area bounds");
 var bottomContainer = new Rectangle(-900,600,300,240);

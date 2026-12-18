@@ -87,6 +87,21 @@ internal static class ContainerEdgeGeometry
         else if (edge.HasFlag(ContainerResizeEdge.Right)) { l=Math.Clamp(l,area.Left,area.Right-mw); r=(int)Math.Clamp((long)r+delta.Width,l+mw,area.Right); }
         if (edge.HasFlag(ContainerResizeEdge.Top)) { b=Math.Clamp(b,area.Top+mh,area.Bottom); t=(int)Math.Clamp((long)t+delta.Height,area.Top,b-mh); }
         else if (edge.HasFlag(ContainerResizeEdge.Bottom)) { t=Math.Clamp(t,area.Top,area.Bottom-mh); b=(int)Math.Clamp((long)b+delta.Height,t+mh,area.Bottom); }
+        // When display/work-area changes leave a window partly outside its
+        // monitor, even a one-axis resize must keep the untouched axis reachable.
+        // Leave an already valid perpendicular axis exactly where it was.
+        if ((edge & (ContainerResizeEdge.Left | ContainerResizeEdge.Right)) == 0)
+        {
+            int width = Math.Clamp(start.Width, mw, area.Width);
+            l = Math.Clamp(start.Left, area.Left, area.Right - width);
+            r = l + width;
+        }
+        if ((edge & (ContainerResizeEdge.Top | ContainerResizeEdge.Bottom)) == 0)
+        {
+            int height = Math.Clamp(start.Height, mh, area.Height);
+            t = Math.Clamp(start.Top, area.Top, area.Bottom - height);
+            b = t + height;
+        }
         return Rectangle.FromLTRB(l,t,r,b);
     }
 }
