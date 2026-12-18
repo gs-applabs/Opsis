@@ -2916,6 +2916,40 @@ try
                 new System.Drawing.Rectangle(0, 0, 64, 64), design);
     }
     Check(true, "all registered Start button designs render on the Windows GDI+ runner");
+    // Exercise the real caption renderer, not just its source text.
+    var captionFingerprints=new HashSet<string>();
+    foreach(string era in new[]{"XP","Vista","7","8","10","11","Opsis"})
+    {
+        var min=MotionDesk.UI.EraChromeWindow.CaptionMetricsFor(era,MotionDesk.UI.EraChromeWindow.CaptionAction.Minimize);
+        var close=MotionDesk.UI.EraChromeWindow.CaptionMetricsFor(era,MotionDesk.UI.EraChromeWindow.CaptionAction.Close);
+        Check((era is "Vista" or "7" or "8")?close.Width>min.Width:close.Width==min.Width,
+            "Era caption width contract: "+era);
+        foreach(int dpi in new[]{96,144,192})
+        foreach(var action in Enum.GetValues<MotionDesk.UI.EraChromeWindow.CaptionAction>())
+        foreach(bool maximized in new[]{false,true})
+        foreach(var state in new[]{(Active:true,Hover:false,Pressed:false),(Active:false,Hover:false,Pressed:false),
+            (Active:true,Hover:true,Pressed:false),(Active:true,Hover:true,Pressed:true)})
+        {
+            var m=MotionDesk.UI.EraChromeWindow.CaptionMetricsFor(era,action);
+            using var bitmap=new System.Drawing.Bitmap(m.Width*dpi/96,m.Height*dpi/96);
+            var palette=MotionDesk.UI.EraChromeWindow.PreviewPalette(era,state.Active,null);
+            using(var g=System.Drawing.Graphics.FromImage(bitmap))
+                MotionDesk.UI.EraChromeWindow.DrawCaptionButton(g,new System.Drawing.Rectangle(System.Drawing.Point.Empty,bitmap.Size),
+                    palette,era,action,state.Active,state.Hover,state.Pressed,maximized);
+            Check(bitmap.GetPixel(0,0).A>0,"Era caption renders: "+era+"/"+action+"/"+dpi);
+            if(dpi==96&&action==MotionDesk.UI.EraChromeWindow.CaptionAction.Maximize&&state.Active&&!state.Hover&&!maximized)
+            {
+                using var buffer=new MemoryStream();
+                bitmap.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+                captionFingerprints.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(buffer.ToArray())));
+            }
+            if(!System.Windows.Forms.SystemInformation.HighContrast&&action==MotionDesk.UI.EraChromeWindow.CaptionAction.Close&&state.Active&&!state.Hover&&(era=="10"||era=="11"))
+                Check(bitmap.GetPixel(0,0).ToArgb()==palette.Bottom.ToArgb(),"Modern close is neutral at rest: "+era);
+        }
+    }
+    if(!System.Windows.Forms.SystemInformation.HighContrast)
+        Check(captionFingerprints.Count==7,"Distinct rendered maximize buttons across seven era profiles");
+
     using (var wideStart = new System.Drawing.Bitmap(94,38))
     using (var wideGraphics = System.Drawing.Graphics.FromImage(wideStart))
     {
