@@ -1317,19 +1317,23 @@ namespace MotionDesk.Widgets
             brightnessBtn.Click += (_, _) => OpenSettings("ms-settings:display");
             var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = Local("Φωτεινότητα", "Brightness"), TabStop = true };
             var brightnessLabel = Readout();
-            bool brightnessSupported = SystemControlService.IsBrightnessSupported();
-            brightnessSlider.Enabled = brightnessSupported;
-            brightnessLabel.Text = "—";
-            if (brightnessSupported)
+            bool updatingBrightness = false;
+            void RefreshBrightnessUi()
             {
-                brightnessSlider.Value = Math.Clamp(SystemControlService.GetBrightness(), 0, 100);
-                brightnessLabel.Text = $"{brightnessSlider.Value}%";
-                brightnessSlider.ValueChanged += (_, _) =>
-                {
-                    SystemControlService.SetBrightness(brightnessSlider.Value);
-                    brightnessLabel.Text = $"{SystemControlService.GetBrightness()}%";
-                };
+                var actual = SystemControlService.GetBrightnessSnapshot();
+                brightnessSlider.Enabled = actual.HasValue;
+                updatingBrightness = true;
+                try { if (actual.HasValue) brightnessSlider.Value = actual.Value; }
+                finally { updatingBrightness = false; }
+                brightnessLabel.Text = actual.HasValue ? $"{actual.Value}%" : "—";
             }
+            RefreshBrightnessUi();
+            brightnessSlider.ValueChanged += (_, _) =>
+            {
+                if (updatingBrightness || !brightnessSlider.Enabled) return;
+                SystemControlService.SetBrightness(brightnessSlider.Value);
+                RefreshBrightnessUi();
+            };
             // Even desktops without WMI brightness keep a usable Display action.
             AddRow(SliderRow(brightnessBtn, brightnessSlider, brightnessLabel), 38);
 
@@ -1380,7 +1384,7 @@ namespace MotionDesk.Widgets
                 (T("Widgets.Bluetooth"), "ms-settings:bluetooth"),
                 (T("DCM.Sounds"), "ms-settings:sound"),
                 (Local("Νυχτερινός φωτισμός", "Night light"), "ms-settings:nightlight"),
-                (Local("Ειδοποιήσεις", "Notifications"), "ms-settings:notifications"),
+                (T("Widgets.Notifications"), "ms-settings:notifications"),
                 (T("Nav.Personalization"), "ms-settings:personalization")
             };
             for (int i = 0; i < links.Length; i++)
@@ -1392,6 +1396,20 @@ namespace MotionDesk.Widgets
             }
             AddRow(shortcuts, 114);
             AddRow(status, 28);
+            var batteryLabel = Readout();
+            void RefreshBattery()
+            {
+                var power = SystemInformation.PowerStatus;
+                bool available = power.BatteryChargeStatus != BatteryChargeStatus.Unknown &&
+                    !power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery) &&
+                    power.BatteryLifePercent >= 0 && power.BatteryLifePercent <= 1;
+                batteryLabel.Text = available
+                    ? $"🔋 {power.BatteryLifePercent:P0}" + (power.PowerLineStatus == PowerLineStatus.Online ? " · ⚡" : "")
+                    : "⚡ " + (power.PowerLineStatus == PowerLineStatus.Online ? "AC" : "—");
+                batteryLabel.AccessibleName = batteryLabel.Text;
+            }
+            AddRow(batteryLabel, 28);
+            RefreshBattery();
 
             RefreshVolumeUi();
             RefreshPowerPlans();
@@ -1403,6 +1421,7 @@ namespace MotionDesk.Widgets
                 if (Environment.TickCount64 >= nextPlanRefresh)
                 {
                     RefreshPowerPlans();
+                    RefreshBattery();
                     nextPlanRefresh = Environment.TickCount64 + 10000;
                 }
             };
