@@ -129,9 +129,13 @@ public class EraChromeWindow : Form
             if(_customFrame)
             {
                 // Keep native thick resize frame/system commands and taskbar snap.
-                cp.Style|=0x00040000|0x00080000;
-                if(MinimizeBox) cp.Style|=0x00020000;
-                if(MaximizeBox) cp.Style|=0x00010000;
+                cp.Style|=0x00040000;
+                if(ControlBox)cp.Style|=0x00080000;
+                else cp.Style&=~0x00080000;
+                if(ControlBox&&MinimizeBox)cp.Style|=0x00020000;
+                else cp.Style&=~0x00020000;
+                if(ControlBox&&MaximizeBox)cp.Style|=0x00010000;
+                else cp.Style&=~0x00010000;
             }
             return cp;
         }
@@ -182,8 +186,8 @@ public class EraChromeWindow : Form
             b.Size=new Size(D(p.ButtonWidth+(b==_close && (_chromeEra is "Vista" or "7") ? 14 : 0)),D(p.Height-(_chromeEra=="XP"?6:2)));
             b.Margin=new Padding(_chromeEra=="XP"?D(1):0,_chromeEra=="XP"?D(3):0,0,0);
         }
-        _minimize.Visible=MinimizeBox;
-        _maximize.Visible=MaximizeBox;
+        _minimize.Visible=ControlBox&&MinimizeBox;
+        _maximize.Visible=ControlBox&&MaximizeBox;
         _close.Visible=ControlBox;
         _buttons.BackColor=p.Bottom;
         InvalidateCaption();
@@ -195,6 +199,7 @@ public class EraChromeWindow : Form
         if(_maximize!=null)
         {
             _maximize.AccessibleName=WindowState==FormWindowState.Maximized?"Restore / Επαναφορά":"Maximize / Μεγιστοποίηση";
+            _maximize.AccessibleDescription=_maximize.AccessibleName;
             _maximize.Invalidate();
         }
         if(_buttons!=null)
@@ -239,8 +244,8 @@ public class EraChromeWindow : Form
         if(IsDisposed||!IsHandleCreated) return;
         int cmd=action switch
         {
-            CaptionAction.Minimize when MinimizeBox=>0xF020,
-            CaptionAction.Maximize when MaximizeBox=>WindowState==FormWindowState.Maximized?0xF120:0xF030,
+            CaptionAction.Minimize when ControlBox&&MinimizeBox=>0xF020,
+            CaptionAction.Maximize when ControlBox&&MaximizeBox=>WindowState==FormWindowState.Maximized?0xF120:0xF030,
             CaptionAction.Close when ControlBox=>0xF060,
             _=>0
         };
@@ -276,7 +281,7 @@ public class EraChromeWindow : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if(_customFrame && keyData==(Keys.Alt|Keys.Space) && _caption!=null)
+        if(_customFrame && ControlBox && keyData==(Keys.Alt|Keys.Space) && _caption!=null)
         { ShowSystemMenu(_caption.PointToScreen(new Point(0,_caption.Height)));return true; }
         return base.ProcessCmdKey(ref msg,keyData);
     }

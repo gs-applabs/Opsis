@@ -45,7 +45,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify Quick Settings and guarded Windhawk editor source contracts
         run: |
-          node --test tests/QuickSettingsR41.test.cjs tests/WindhawkReviewR41.test.cjs
+          node --test tests/QuickSettingsR41.test.cjs tests/WindhawkReviewR41.test.cjs tests/ClassicStartR41.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate physical QA contract without running physical tests
         if: (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified')

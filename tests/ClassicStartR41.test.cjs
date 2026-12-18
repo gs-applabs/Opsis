@@ -18,3 +18,12 @@ test('tile cache refresh uses actual identities and current pin preference',()=>
  assert.match(s,/bool pinned = Pins\(\).ContainsKey\(app.Target\)/);
  assert.match(s,/selectedTarget==null\?-1:Array.FindIndex/);
 });
+
+test('era chrome respects disabled native system commands and hidden control box',()=>{
+ const chrome=fs.readFileSync(path.join(__dirname,'../src/UI/EraChromeWindow.cs'),'utf8');
+ assert.match(chrome,/_minimize.Visible=ControlBox&&MinimizeBox/);
+ assert.match(chrome,/_maximize.Visible=ControlBox&&MaximizeBox/);
+ assert.match(chrome,/CaptionAction.Minimize when ControlBox&&MinimizeBox/);
+ assert.match(chrome,/CaptionAction.Maximize when ControlBox&&MaximizeBox/);
+ assert.match(chrome,/_customFrame && ControlBox && keyData==/);
+});
