@@ -230,13 +230,15 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         e.DrawBackground();
         if(_places.Items[e.Index] is not Place place)return;
         var area=e.Bounds;
-        if(!SystemInformation.HighContrast&&_smallIcons.Images.ContainsKey(place.Role))
+        int iconIndex=SystemInformation.HighContrast?-1:_smallIcons.Images.IndexOfKey(place.Role);
+        if(iconIndex>=0)
         {
-            var image=_smallIcons.Images[place.Role];
-            if(image!=null)
+            int side=Math.Min(area.Height-2,_smallIcons.ImageSize.Width);
+            if(side>0)
             {
-                int side=Math.Min(area.Height-2,image.Width);
-                if(side>0)e.Graphics.DrawImage(image,area.X+3,area.Y+(area.Height-side)/2,side,side);
+                // Draw the existing image-list entry directly; the indexer
+                // would allocate a new bitmap on every owner-draw repaint.
+                _smallIcons.Draw(e.Graphics,area.X+3,area.Y+(area.Height-side)/2,side,side,iconIndex);
                 area.X+=side+8;area.Width-=side+8;
             }
         }

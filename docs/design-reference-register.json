@@ -185,6 +185,18 @@
       "validation": "Pure layout-order test added; CI, keyboard focus, reparenting and DPI screenshot tests pending.",
       "limitations": "This is header topology and icon wiring, not a fully reconstructed Ribbon, XP task pane, Vista breadcrumb control, native Windows 11 command bar or all release variants. Search remains local filter. Legacy tabs are an OPSIS extension; exact geometry and accessibility acceptance pending.",
       "assetRights": "Original layout and existing authored icons; no external binary resources."
+    },
+    {
+      "id": "R41-P23A-EXPLORER-IMAGE-OWNERSHIP",
+      "kind": "nonvisual",
+      "target": "Explorer Places repaint resource ownership",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs"
+      ],
+      "reason": "No design change: same icon key, location, dimensions and fallback; remove temporary bitmap allocation from every paint.",
+      "decisions": "Use ImageList.Draw directly, not the ImageCollection indexer which creates a caller-owned bitmap. See https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.imagelist.imagecollection.item and https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.imagelist.draw.",
+      "validation": "Code review and new commit CI pending; actual GDI handle counts not yet measured.",
+      "limitations": "No new visual certification or performance benchmark."
     }
   ]
 }
