@@ -204,19 +204,84 @@ internal static class EraShellIconArt
             }
             void Recycle(bool full)
             {
-                if (full)
+                // XP's opaque wastebasket, the Vista/7 glass lineage, and
+                // the later flat/front-facing design are not one recolored asset.
+                bool legacyGlass=era is "Vista" or "7" or "8";
+                bool front=size<=16||era=="11";
+                Color bodyTop=xp?Color.FromArgb(238,242,235):legacyGlass?Color.FromArgb(239,251,255):Color.FromArgb(248,250,252);
+                Color bodyBottom=xp?Color.FromArgb(148,173,165):legacyGlass?Color.FromArgb(145,198,217):Color.FromArgb(204,217,228);
+                if(legacyGlass&&!front)
                 {
-                    Poly(new PointF[] {new(7,8),new(10,2),new(17,5),new(15,12)},Color.White,Color.FromArgb(202,225,242));
-                    Poly(new PointF[] {new(16,6),new(23,3),new(27,8),new(24,13)},Color.White,Color.FromArgb(186,214,234));
+                    using var shadow=new SolidBrush(Color.FromArgb(38,30,53,63));
+                    g.FillEllipse(shadow,6,26,24,4);
                 }
-                Poly(new PointF[] {new(5,9),new(27,9),new(24,29),new(8,29)},
-                    Color.FromArgb(233,247,252),Color.FromArgb(158,194,214));
-                using var rim = new SolidBrush(Color.FromArgb(215,232,242));
-                g.FillEllipse(rim,4,6,24,7);g.DrawEllipse(outline,4,6,24,7);
-                using var recycle = new Pen(Color.FromArgb(45,133,66),2.1f) { LineJoin = LineJoin.Round };
-                g.DrawLines(recycle,new PointF[]{new(12,21),new(17,14),new(22,21),new(12,21)});
-                using var arrow = new SolidBrush(recycle.Color);
-                g.FillPolygon(arrow,new PointF[]{new(16,14),new(19,14),new(18,18)});
+                if(full)
+                {
+                    Poly(new PointF[]{new(6,10),new(9,3),new(15,4),new(18,10)},Color.White,Color.FromArgb(210,222,230));
+                    Poly(new PointF[]{new(15,8),new(22,2),new(27,6),new(25,11)},Color.White,Color.FromArgb(193,211,222));
+                    if(size>16)Poly(new PointF[]{new(12,9),new(18,5),new(23,9),new(18,13)},Color.White,Color.FromArgb(222,229,234));
+                }
+                var silhouette=front?new PointF[]{new(5,8),new(27,8),new(25,29),new(7,29)}:
+                    xp?new PointF[]{new(4,9),new(26,7),new(24,28),new(9,29)}:
+                    new PointF[]{new(4,8),new(27,10),new(23,29),new(9,27)};
+                using(var path=new GraphicsPath())
+                {
+                    path.AddPolygon(silhouette);
+                    using var face=new LinearGradientBrush(path.GetBounds(),bodyTop,bodyBottom,0f);
+                    g.FillPath(face,path);
+                    using var edgePen=new Pen(legacyGlass?Color.FromArgb(109,158,179):Color.FromArgb(126,149,162),1f);
+                    g.DrawPath(edgePen,path);
+                }
+                using(var rim=new SolidBrush(legacyGlass?Color.FromArgb(195,225,238):Color.FromArgb(232,239,243)))
+                {
+                    if(front){g.FillRectangle(rim,4,7,24,3);g.DrawRectangle(outline,4,7,24,3);}
+                    else {g.FillEllipse(rim,4,5,24,7);g.DrawEllipse(outline,4,5,24,7);}
+                }
+                if(legacyGlass&&size>16)
+                {
+                    using var gleam=new Pen(Color.FromArgb(180,Color.White),1.3f);
+                    g.DrawLine(gleam,7,12,11,25);g.DrawLine(gleam,25,13,22,25);
+                }
+                Color mark=xp?Color.FromArgb(51,143,65):legacyGlass?Color.FromArgb(56,143,87):Color.FromArgb(58,133,173);
+                using var arrows=new Pen(mark,size<=16?2.3f:1.75f){LineJoin=LineJoin.Round};
+                using var tip=new SolidBrush(mark);
+                var segments=new[]{new PointF[]{new(11,19),new(15,13),new(18,13)},new PointF[]{new(20,14),new(23,20),new(21,23)},new PointF[]{new(19,24),new(12,24),new(10,21)}};
+                foreach(var line in segments)g.DrawLines(arrows,line);
+                g.FillPolygon(tip,new PointF[]{new(18,11),new(21,13),new(18,16)});
+                g.FillPolygon(tip,new PointF[]{new(19,21),new(20,25),new(24,23)});
+                g.FillPolygon(tip,new PointF[]{new(8,21),new(10,17),new(13,20)});
+            }
+            void Drive()
+            {
+                bool front=size<=16||era=="11";
+                bool aero=era is "Vista" or "7" or "8" or "10";
+                Color top=xp?Color.FromArgb(231,233,226):Color.FromArgb(243,246,249);
+                Color side=xp?Color.FromArgb(132,144,139):Color.FromArgb(140,160,174);
+                if(front)
+                {
+                    using var face=new SolidBrush(era=="11"?Color.FromArgb(188,204,217):top);
+                    g.FillRectangle(face,3,11,26,13);
+                    g.DrawRectangle(outline,3,11,26,13);
+                    using var lip=new SolidBrush(side);g.FillRectangle(lip,4,20,24,4);
+                }
+                else
+                {
+                    // Angled case, with distinct front lip; Aero external-drive
+                    // metaphor survives into the pre-Fluent desktop generation.
+                    Poly(new PointF[]{new(3,13),new(8,5),new(24,5),new(29,13),new(29,23),new(3,23)},top,side);
+                    Panel(new RectangleF(3,18,26,6),Color.FromArgb(235,240,244),side);
+                    if(aero)
+                    {
+                        using var seam=new Pen(Color.FromArgb(175,Color.White),.8f);g.DrawLine(seam,8,7,23,7);
+                        g.DrawLine(seam,5,16,27,16);
+                    }
+                    else
+                    {
+                        using var plate=new SolidBrush(Color.FromArgb(197,201,192));g.FillEllipse(plate,11,7,10,5);
+                    }
+                }
+                using(var led=new SolidBrush(xp?Color.FromArgb(53,187,78):Color.FromArgb(70,174,225)))g.FillEllipse(led,23,20,3,3);
+                using var slot=new Pen(Color.FromArgb(74,89,101),1.15f);g.DrawLine(slot,7,21,17,21);
             }
             void Navigation(string direction)
             {
@@ -273,12 +338,7 @@ internal static class EraShellIconArt
                     }
                     else Poly(new PointF[]{new(4,17),new(30,14),new(25,28),new(3,28)},Color.FromArgb(255,245,191),gold);
                     break;
-                case "drive":
-                    Poly(new PointF[]{new(4,12),new(8,5),new(24,5),new(28,12),new(28,25),new(4,25)},
-                        Color.FromArgb(243,246,248),Color.FromArgb(154,174,185));
-                    Panel(new RectangleF(4,19,24,7),Color.White,Color.FromArgb(124,146,158));
-                    using(var led = new SolidBrush(Color.FromArgb(67,190,92)))g.FillEllipse(led,22,21,3,3);
-                    Line(8,22,16,22);break;
+                case "drive": Drive();break;
                 case "recycle-empty": Recycle(false);break;
                 case "recycle-full": Recycle(true);break;
                 case "desktop":

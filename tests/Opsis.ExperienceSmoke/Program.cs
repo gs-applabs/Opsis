@@ -3014,6 +3014,25 @@ try
             aeroBatchArt.GetPixel(90,10).G<=aeroBatchArt.GetPixel(90,10).R+10,
             "XP segmented versus Aero continuous progress, unfilled region remains neutral");
     }
+    foreach(string selectionEra in new[]{"XP","Vista","7"})
+    {
+        using var selectedRadioArt=new System.Drawing.Bitmap(16,16);
+        using var emptyRadioArt=new System.Drawing.Bitmap(16,16);
+        using(var selectedRadioGraphics=System.Drawing.Graphics.FromImage(selectedRadioArt))
+            MotionDesk.UI.EraRadioButton.DrawGlyph(selectedRadioGraphics,new System.Drawing.Rectangle(0,0,16,16),selectionEra,true,MotionDesk.UI.EraClassicControlArt.State.Normal);
+        using(var emptyRadioGraphics=System.Drawing.Graphics.FromImage(emptyRadioArt))
+            MotionDesk.UI.EraRadioButton.DrawGlyph(emptyRadioGraphics,new System.Drawing.Rectangle(0,0,16,16),selectionEra,false,MotionDesk.UI.EraClassicControlArt.State.Normal);
+        Check(selectedRadioArt.GetPixel(8,8).ToArgb()!=emptyRadioArt.GetPixel(8,8).ToArgb(),"Selected radio has actual distinct center: "+selectionEra);
+    }
+    foreach(string iconSizeEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var smallDriveArt=MotionDesk.UI.EraShellIconArt.Render(iconSizeEra,"drive",16)!;
+        using var largeDriveArt=MotionDesk.UI.EraShellIconArt.Render(iconSizeEra,"drive",32)!;
+        using var emptyBinArt=MotionDesk.UI.EraShellIconArt.Render(iconSizeEra,"recycle-empty",32)!;
+        using var fullBinArt=MotionDesk.UI.EraShellIconArt.Render(iconSizeEra,"recycle-full",32)!;
+        Check(smallDriveArt.Width==16&&largeDriveArt.Width==32&&
+            Enumerable.Range(0,32).Any(y=>Enumerable.Range(0,32).Any(x=>emptyBinArt.GetPixel(x,y).ToArgb()!=fullBinArt.GetPixel(x,y).ToArgb())),"Drive sizes and empty/full recycle artwork: "+iconSizeEra);
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

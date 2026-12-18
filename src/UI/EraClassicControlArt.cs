@@ -148,7 +148,8 @@ internal sealed class EraCheckBox : CheckBox
         bool hot=ClientRectangle.Contains(PointToClient(Cursor.Position));
         var state=!Enabled?EraClassicControlArt.State.Disabled:hot&&Capture&&(MouseButtons&MouseButtons.Left)!=0?EraClassicControlArt.State.Pressed:hot?EraClassicControlArt.State.Hover:EraClassicControlArt.State.Normal;
         e.Graphics.Clear(Parent?.BackColor??BackColor);
-        int side=Math.Min(Height-2,Math.Max(13,13*DeviceDpi/96));
+        int logicalSide=_era=="XP"?16:13;
+        int side=Math.Min(Height-2,Math.Max(logicalSide,logicalSide*DeviceDpi/96));
         if(side<=0)return;
         var glyph=new Rectangle(1,(Height-side)/2,side,side);
         EraClassicControlArt.DrawCheck(e.Graphics,glyph,_era,state,CheckState);

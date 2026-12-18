@@ -50,14 +50,15 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly EraBatchProgress _batchProgress=new(){Dock=DockStyle.Bottom,Height=20,Visible=false};
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
+    private readonly ImageList _smallIcons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly List<(Button Button, string Role)> _artButtons = new();
     private readonly List<Bitmap> _iconArtwork = new();
-    private readonly ComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
+    private readonly EraListComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
     private readonly Button _createFolder,_renameItem,_copyItem,_moveItem,_pasteItem;
     private readonly ContextMenuStrip _itemMenu=new();
     private readonly EraCheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
-    private readonly ComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
+    private readonly EraListComboBox _view = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 116, AccessibleName = "File view" };
     private sealed record Place(string Name, string Path) { public override string ToString() => Name; }
 
     internal OpsisFileBrowser()
@@ -130,7 +131,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         body.Resize += (_,_) => { body.ColumnStyles[2].Width = body.ClientSize.Width < 850 ? 0 : 205; };
         _list.Columns.Add("Name / Όνομα",290); _list.Columns.Add("Type / Τύπος",108);
         _list.Columns.Add("Size / Μέγεθος",92); _list.Columns.Add("Modified / Τροποποίηση",148);
-        _list.SmallImageList = _icons; _list.LargeImageList = _icons;
+        _list.SmallImageList = _smallIcons; _list.LargeImageList = _icons;
         _list.ColumnClick += (_,e) => { _descending = _sort == e.Column && !_descending; _sort = e.Column; DisplayRows(); };
         _list.SelectedIndexChanged += (_,_) => UpdateSelection();
         _list.DoubleClick += async (_,_) => {try{await OpenSelected();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}};
@@ -196,7 +197,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();_itemMenu.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
@@ -253,16 +254,30 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             item.Button.Image = high ? null : EraShellIconArt.Render(ArtEra,item.Role,24);
             old?.Dispose();
         }
-        _icons.Images.Clear();
+        _icons.Images.Clear();_smallIcons.Images.Clear();
         foreach (var art in _iconArtwork) art.Dispose();
         _iconArtwork.Clear();
-        _icons.ImageSize = new Size(32,32);
+        // Render the historically specified logical icon sizes independently.
+        // Keep 16px geometry at high DPI by rendering before resampling.
+        int smallSide=Math.Clamp(16*DeviceDpi/96,16,64),largeSide=Math.Clamp(32*DeviceDpi/96,32,128);
+        _smallIcons.ImageSize=new Size(smallSide,smallSide);
+        _icons.ImageSize=new Size(largeSide,largeSide);
         foreach (string role in new[]{"folder","documents","drive","file","file-image","file-audio","file-video","file-archive","file-app","file-text","file-link"})
         {
-            var art = high ? null : EraShellIconArt.Render(ArtEra,role,32);
+            var art = high ? null : EraShellIconArt.Render(ArtEra,role,largeSide);
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
+            using var small=high?null:EraShellIconArt.Render(ArtEra,role,16);
+            if(small!=null)
+            {
+                var scaled=new Bitmap(small,smallSide,smallSide);
+                _iconArtwork.Add(scaled);_smallIcons.Images.Add(role,scaled);
+            }
         }
-        foreach(var field in new[]{_profile,_view}) field.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
+        foreach(var field in new[]{_profile,_view})
+        {
+            field.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
+            field.SetProfile(_era,high);
+        }
         _hidden.FlatStyle=high?FlatStyle.System:_era is "XP" or "Vista" or "7"?FlatStyle.Standard:FlatStyle.Flat;
         _hidden.ForeColor=ink;
         _hidden.SetProfile(_era,high);
@@ -649,27 +664,41 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         if (_closed || _busy) return;
         using var picker = new Form { Text = "Saved Explorer folders / Αποθηκευμένοι φάκελοι", StartPosition = FormStartPosition.CenterParent,
-            ClientSize = new Size(640,380), MinimumSize = new Size(440,260), Font = UiTheme.FontBody };
-        var sessions = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Saved session" };
+            ClientSize = new Size(640,380), MinimumSize = new Size(440,260), Font = EraShellTypography.Body(_era) };
+        var sessions = new EraListComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Saved session" };
+        bool high=SystemInformation.HighContrast;
+        sessions.SetProfile(_era,high);
         var folders = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true, AccessibleName = "Saved local folders" };
-        var go = new Button { Dock = DockStyle.Bottom, Text = "Open folder / Άνοιγμα φακέλου", DialogResult = DialogResult.OK, Enabled = false, Height = 36 };
-        var all=new Button{Dock=DockStyle.Bottom,Text="Open all in tabs / Άνοιγμα όλων σε καρτέλες",Height=36,Enabled=false};
-        bool openAll=false;all.Click+=(_,_)=>{openAll=true;picker.DialogResult=DialogResult.OK;};
+        var go = new EraCommandButton { Dock = DockStyle.Bottom, Text = "Open folder / Άνοιγμα φακέλου", DialogResult = DialogResult.OK, Enabled = false, Height = 36 };
+        EraExplorerControls.Apply(go,_era,high);
+        var scope=new FlowLayoutPanel{Dock=DockStyle.Bottom,AutoSize=true,WrapContents=true,Padding=new Padding(5)};
+        var one=new EraRadioButton{AutoSize=true,Text="Selected folder / Επιλεγμένος φάκελος",Checked=true};
+        var all=new EraRadioButton{AutoSize=true,Text="All in tabs / Όλοι σε καρτέλες",Enabled=false};
+        foreach(var choice in new[]{one,all}){choice.SetProfile(_era,high);scope.Controls.Add(choice);}
+        void SyncScope()
+        {
+            bool eligible=folders.Items.Count>0&&folders.Items.Count<=TabLimit-_tabs.TabCount;
+            all.Enabled=eligible;
+            if(!eligible&&all.Checked)one.Checked=true;
+            go.Enabled=all.Checked?eligible:folders.SelectedItem is string;
+            go.Text=all.Checked?"Open all in tabs / Άνοιγμα όλων":"Open folder / Άνοιγμα φακέλου";
+        }
+        one.CheckedChanged+=(_,_)=>SyncScope();all.CheckedChanged+=(_,_)=>SyncScope();
         sessions.Items.AddRange(ExplorerSessionStore.ListNamed().Cast<object>().ToArray());
         sessions.SelectedIndexChanged += (_,_) =>
         {
             folders.Items.Clear();
             if (sessions.SelectedItem is string name) folders.Items.AddRange(ExplorerSessionStore.ReadNamed(name).Cast<object>().ToArray());
             if (folders.Items.Count > 0) folders.SelectedIndex = 0;
-            all.Enabled=folders.Items.Count>0&&folders.Items.Count<=TabLimit-_tabs.TabCount;
+            SyncScope();
         };
-        folders.SelectedIndexChanged += (_,_) => go.Enabled = folders.SelectedItem is string;
-        folders.DoubleClick += (_,_) => { if (go.Enabled) picker.DialogResult = DialogResult.OK; };
-        picker.Controls.Add(folders); picker.Controls.Add(all);picker.Controls.Add(go); picker.Controls.Add(sessions);
+        folders.SelectedIndexChanged += (_,_) => SyncScope();
+        folders.DoubleClick += (_,_) => { if (one.Checked&&go.Enabled) picker.DialogResult = DialogResult.OK; };
+        picker.Controls.Add(folders); picker.Controls.Add(scope);picker.Controls.Add(go); picker.Controls.Add(sessions);
         picker.AcceptButton = go;
         if (sessions.Items.Count > 0) sessions.SelectedIndex = 0;
         if(picker.ShowDialog(this)!=DialogResult.OK)return;
-        if(!openAll){if(folders.SelectedItem is string folder)await Navigate(folder);return;}
+        if(!all.Checked){if(folders.SelectedItem is string folder)await Navigate(folder);return;}
         var targets=folders.Items.Cast<string>().ToArray();
         if(targets.Length>TabLimit-_tabs.TabCount)return;
         foreach(var path in targets)RequireLocalFolder(path);

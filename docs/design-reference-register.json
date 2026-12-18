@@ -83,6 +83,58 @@
       "validation": "New smoke checks for bounded fraction and XP segment gaps versus smooth Aero fill; CI and visual/physical acceptance pending.",
       "limitations": "Authored colors and block dimensions approximate. Vista shares Aero grammar pending retail-specific screenshot comparison. Native slider, combo, radio and scrollbar reconstruction remains open; 8/10/11 progress uses host fallback. No real device or physical screenshot test yet.",
       "assetRights": "Original painted shapes; no redistributed Windows resources."
+    },
+    {
+      "id": "R41-P22-EXPLORER-SELECTION-AND-ICONS",
+      "kind": "design",
+      "target": "Historical Explorer selection controls and drive/recycle icon art, including small/large icon variants",
+      "paths": [
+        "src/UI/EraShellIconArt.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraClassicControlArt.cs",
+        "src/UI/EraSelectionControls.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft visual specifications",
+          "version": "2001 XP Luna Blue"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-radio-buttons",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/desktop/uxguide/ctrl-drop",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons",
+          "type": "primary icon guidelines",
+          "version": "Vista/Windows 7"
+        },
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/icons.htm",
+          "type": "archived Microsoft icon guidelines",
+          "version": "2001 XP"
+        },
+        {
+          "url": "https://www.osnews.com/story/22124/comparing-windows-7-snow-leopard-icons/",
+          "type": "contemporary comparative reference",
+          "version": "2009 Windows 7 / Vista inherited drive and glass bin"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/previous-versions/windows-insider/Active-Dev-Branch",
+          "type": "primary release history and before/after illustration",
+          "version": "Build 21343, 2021-03-24, preview not retail Windows 10"
+        }
+      ],
+      "decisions": "XP radio uses 16 logical pixels and green selection with orange hover; Aero round well. Native selection mechanics retained. XP combo text field, selection and disabled palette based on archived values; native outer border and arrow remain. Saved-session open mode is a mutually exclusive choice, with explicit confirmation and tab-limit checks retained. Independent logical 16px and large icon rendering; frontal small drive/legacy recycle artwork, perspective larger legacy versions, original simplified front-facing 11 design. Distinguish full from empty.",
+      "validation": "New smoke checks for radio selected center, size contracts and empty/full artwork; CI, keyboard/DPI/physical visual acceptance pending.",
+      "limitations": "Aero colors and icon geometry are authored approximations; Windows 8/10/11 control paint remains native fallback. Combo frame/arrow, sliders, scrollbars, exact historical artwork, Explorer layout and current live System Tray audio are not closed. No proprietary OS icons copied.",
+      "assetRights": "Original GDI+ geometry and host fonts; no Microsoft image or font redistributed."
     }
   ]
 }
