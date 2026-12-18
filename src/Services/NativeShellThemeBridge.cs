@@ -379,12 +379,16 @@ public static partial class NativeShellThemeBridge
         finally { Gate.Release(); }
     }
 
-    private static Dictionary<string, string> ReadBackups()
+    private static Dictionary<string, string> ReadBackups(string? path=null)
     {
-        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
-        if (!File.Exists(BackupFile)) return new();
-        using var stream = new FileStream(BackupFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-        MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
+        path ??= BackupFile;
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        FileStream input;
+        try { input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read); }
+        catch(FileNotFoundException){return new();}
+        catch(DirectoryNotFoundException){return new();}
+        using var stream=input;
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         if (stream.Length is <= 0 or > 8192) throw new InvalidDataException("Native shell theme backup oversized or empty.");
         var bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
@@ -406,60 +410,88 @@ public static partial class NativeShellThemeBridge
             throw new InvalidOperationException("Native shell setting changed; read it again before applying.");
     }
 
-    public static Task<string> Apply(string id, string theme) => Apply(id, theme, null);
-
-    public static async Task<string> Apply(string id, string theme, string? expected)
+    internal static async Task<(string Current,string? Original,string Profile)> ReadThemeReview(string id)
     {
-        if (!IsKnownTheme(id, theme)) throw new ArgumentOutOfRangeException(nameof(theme));
-        if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
+        if(!KnownId(id))throw new ArgumentOutOfRangeException(nameof(id));
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
-            await EnsureWritable(id);
-            var current = await ReadThemeCore(id);
-            RequireObservedTheme(expected, current);
-            if (current == theme) return current;
-            var backups = ReadBackups();
-            if (!backups.ContainsKey(id))
-            {
-                backups.Add(id, current);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(BackupFile + ".bak");
-                AtomicFile.WriteAllText(BackupFile, JsonSerializer.Serialize(backups));
-            }
-            await EnsureWritable(id);
-            RequireObservedTheme(current, await ReadThemeCore(id));
-            string receipt = await Run(id, theme);
-            var actual = await ReadThemeCore(id);
-            RequireWriteReceipt(receipt, id, current, theme);
-            if (actual != theme) throw new InvalidOperationException("Theme readback differs; restore the original if necessary.");
-            return actual;
+            string path=BackupFile;
+            var current=await ReadThemeCore(id);
+            if(!ReviewedSettingConsent.SameProfile(path,BackupFile))throw new IOException("Settings profile changed; read again.");
+            ReadBackups(path).TryGetValue(id,out var original);
+            if(!ReviewedSettingConsent.SameProfile(path,BackupFile))throw new IOException("Settings profile changed; read again.");
+            return(current,original,path);
         }
-        finally { Gate.Release(); }
+        finally{Gate.Release();}
+    }
+
+    public static Task<string> Apply(string id, string theme) => Apply(id, theme, null);
+    public static async Task<string> Apply(string id, string theme, string? expected)
+    {
+        var review=await ReadThemeReview(id);
+        RequireObservedTheme(expected,review.Current);
+        return await WriteReviewedTheme(id,theme,review.Current,review.Original,review.Profile,false);
     }
 
     public static Task<string> Restore(string id) => Restore(id, null);
-
     public static async Task<string> Restore(string id, string? expected)
     {
-        if (!await Gate.WaitAsync(0)) throw new InvalidOperationException("Another native shell operation is running.");
+        var review=await ReadThemeReview(id);
+        RequireObservedTheme(expected,review.Current);
+        return await WriteReviewedTheme(id,null,review.Current,review.Original,review.Profile,true);
+    }
+
+    internal static async Task<string> WriteReviewedTheme(string id,string? requested,string expected,string? expectedOriginal,string expectedProfile,bool restore)
+    {
+        if(!KnownId(id)||(!restore&&(requested==null||!IsKnownTheme(id,requested))))throw new ArgumentOutOfRangeException(nameof(requested));
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
-            await EnsureWritable(id);
-            if (!ReadBackups().TryGetValue(id, out var original)) throw new InvalidOperationException("No original theme backup for this mod.");
-            var current = await ReadThemeCore(id);
-            RequireObservedTheme(expected, current);
-            string? receipt = null;
-            if (current != original)
+            string path=BackupFile;
+            void RequireProfile()
             {
-                await EnsureWritable(id);
-                RequireObservedTheme(current, await ReadThemeCore(id));
-                receipt = await Run(id, original);
+                if(!ReviewedSettingConsent.SameProfile(expectedProfile,path)||!ReviewedSettingConsent.SameProfile(path,BackupFile))
+                    throw new IOException("Settings profile changed; read again.");
             }
-            var actual = await ReadThemeCore(id);
-            if (receipt != null) RequireWriteReceipt(receipt, id, current, original);
-            if (actual != original) throw new InvalidOperationException("Theme restore readback differs.");
+            RequireProfile();
+            await EnsureWritable(id);RequireProfile();
+            var current=await ReadThemeCore(id);RequireProfile();RequireObservedTheme(expected,current);
+            var before=ReadBackups(path);
+            before.TryGetValue(id,out var original);
+            if(!string.Equals(original,expectedOriginal,StringComparison.Ordinal))
+                throw new IOException("Original theme backup changed; read again.");
+            var backups=new Dictionary<string,string>(before,StringComparer.Ordinal);
+            void RequireBackup(IReadOnlyDictionary<string,string> reviewed)
+            {
+                RequireProfile();
+                if(!ReviewedSettingConsent.SameBackups(reviewed,ReadBackups(path)))
+                    throw new IOException("Original theme backup changed; read again.");
+            }
+            if(restore)
+            {
+                if(original==null)throw new InvalidOperationException("No original theme backup for this mod.");
+                requested=original;
+            }
+            if(!SafeStoredTheme(requested))throw new InvalidDataException("Invalid stored theme value.");
+            if(current==requested)return current;
+            if(!backups.ContainsKey(id))
+            {
+                backups.Add(id,current);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path+".bak");
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                AtomicFile.WriteRecoveryBytes(path,JsonSerializer.SerializeToUtf8Bytes(backups),()=>RequireBackup(before));
+                RequireBackup(backups);
+            }
+            await EnsureWritable(id);RequireProfile();
+            RequireObservedTheme(current,await ReadThemeCore(id));
+            RequireBackup(backups);
+            string receipt=await Run(id,requested,beforeLaunch:()=>RequireBackup(backups));
+            var actual=await ReadThemeCore(id);RequireBackup(backups);
+            RequireWriteReceipt(receipt,id,current,requested!);
+            if(actual!=requested)throw new InvalidOperationException("Theme readback differs; read again before changing any setting.");
             return actual;
         }
-        finally { Gate.Release(); }
+        finally{Gate.Release();}
     }
 }

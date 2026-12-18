@@ -32,8 +32,19 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         _key.Items.AddRange(_specs.Select(s=>(object)(s.Label+"  ["+s.Key+"]")).ToArray());
         panel.Controls.Add(_key);panel.Controls.Add(_choice);panel.Controls.Add(_number);
         panel.Controls.Add(_replaceUnsupported);panel.Controls.Add(_validation);
-        var actions=new FlowLayoutPanel{AutoSize=true};actions.Controls.Add(_read);actions.Controls.Add(_apply);actions.Controls.Add(_restore);
+        var actions=new FlowLayoutPanel{AutoSize=true,WrapContents=true};actions.Controls.Add(_read);actions.Controls.Add(_apply);actions.Controls.Add(_restore);
         panel.Controls.Add(actions);panel.Controls.Add(_activity);panel.Controls.Add(_status);Controls.Add(panel);
+        void FitRows()
+        {
+            int room=Math.Max(1,panel.ClientSize.Width-panel.Padding.Horizontal-SystemInformation.VerticalScrollBarWidth-10);
+            _key.Width=Math.Min(room,Math.Max(1,420*DeviceDpi/96));
+            _choice.Width=Math.Min(room,Math.Max(1,360*DeviceDpi/96));
+            _activity.Width=_key.Width;
+            actions.MaximumSize=new Size(room,0);
+            foreach(Control item in panel.Controls)
+                if(item is Label or CheckBox)item.MaximumSize=new Size(room,0);
+        }
+        panel.ClientSizeChanged+=(_,_)=>FitRows();DpiChanged+=(_,_)=>FitRows();FitRows();
         _key.SelectedIndexChanged+=(_,_)=>SelectKey();
         _choice.SelectedIndexChanged+=(_,_)=>UpdateButtons();
         _number.ValueChanged+=(_,_)=>UpdateButtons();
@@ -79,7 +90,9 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         bool animate=_busy&&SystemInformation.IsMenuAnimationEnabled&&!SystemInformation.HighContrast;
         _activity.Style=animate?ProgressBarStyle.Marquee:ProgressBarStyle.Blocks;
         _activity.MarqueeAnimationSpeed=animate?35:0;
-        _activity.Visible=animate;
+        _activity.Visible=_busy;
+        // Reduced motion still gets an explicit busy indicator without animation.
+        if(!animate)_activity.Value=_busy?100:0;
         _replaceUnsupported.Visible=_observed!=null&&!_supported;
         _replaceUnsupported.Enabled=!_busy&&_replaceUnsupported.Visible;
         _number.Enabled=_choice.Enabled=CanEdit;

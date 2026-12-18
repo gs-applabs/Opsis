@@ -15,7 +15,8 @@ internal sealed class NativeShellThemeForm : Form
     private readonly Button _read = new() { AutoSize = true, Text = "Read current / Ανάγνωση" };
     private readonly Button _apply = new() { AutoSize = true, Text = "Apply / Εφαρμογή" };
     private readonly Button _restore = new() { AutoSize = true, Text = "Restore original / Επαναφορά" };
-    private string? _observed;
+    private string? _observed,_original,_reviewedProfile;
+    private readonly CheckBox _replaceUnknown=new(){AutoSize=true,Text="Explicitly replace unlisted value / Ρητή αντικατάσταση άγνωστης τιμής"};
     private NativeShellThemeBridge.ProviderStatus? _provider;
     private readonly Label _providerStatus=new(){AutoSize=false,Width=480,Height=88};
     private readonly Button _inspect=new(){AutoSize=true,Text="Inspect provider / Έλεγχος παρόχου"};
@@ -29,7 +30,8 @@ internal sealed class NativeShellThemeForm : Form
     {
         Text = "Opsis — Native Shell settings (optional Windhawk provider)";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(580, 485);
+        ClientSize = new Size(640, 520);
+        AutoScaleMode=AutoScaleMode.Dpi;Font=UiTheme.FontBody;
         MinimumSize = new Size(500, 350);
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
@@ -37,46 +39,48 @@ internal sealed class NativeShellThemeForm : Form
         panel.Controls.Add(new Label { AutoSize = false, Width = 460, Height = 76,
             Text = "Experimental external-provider adapter. Requires compatible Windhawk CLI and the corresponding installed, enabled mod. No mod is installed or enabled automatically. Native appearance changes are performed by Windhawk, not an Opsis hook." });
         _target.Items.AddRange(NativeShellThemeBridge.Targets.Select(x => (object)x.Label).ToArray());
-        panel.Controls.Add(_target); panel.Controls.Add(_theme); panel.Controls.Add(_inspect);panel.Controls.Add(_providerStatus);
+        _target.AccessibleName="Reviewed mod / Ελεγμένο mod";_theme.AccessibleName="Replacement theme / Νέα εμφάνιση";
+        panel.Controls.Add(_target); panel.Controls.Add(_theme);panel.Controls.Add(_replaceUnknown);panel.Controls.Add(_inspect);panel.Controls.Add(_providerStatus);
         var buttons = new FlowLayoutPanel { AutoSize = true, Width = 460, WrapContents = true };
         buttons.Controls.Add(_read); buttons.Controls.Add(_apply); buttons.Controls.Add(_restore);buttons.Controls.Add(_review);buttons.Controls.Add(_options);buttons.Controls.Add(_typed); panel.Controls.Add(buttons);
         panel.Controls.Add(_status);
         _target.SelectedIndexChanged += async (_, _) =>
         {
-            _observed = null;_provider=null;
+            _observed=_original=_reviewedProfile=null;_provider=null;_replaceUnknown.Checked=false;
             _read.Enabled=_review.Enabled=_apply.Enabled = _restore.Enabled = false;
             _providerStatus.Text="Provider status not inspected. Setting key: "+Selected.Key;
             _theme.Items.Clear();
             foreach (var item in Selected.Themes) _theme.Items.Add(item == "" ? "(None)" : item);
-            _theme.SelectedIndex = 0;
+            _theme.SelectedIndex = -1;
             _status.Text = "Read the currently installed theme before applying.";
             if(Visible)await Inspect();
         };
-        _target.SelectedIndex = 0;
+        _theme.SelectedIndexChanged+=(_,_)=>{if(_target.SelectedIndex>=0)UpdateAdmission();};
+        _replaceUnknown.CheckedChanged+=(_,_)=>{if(_target.SelectedIndex>=0)UpdateAdmission();};
+        _target.SelectedIndex = 0;UpdateAdmission();
         _inspect.Click+=async (_,_)=>await Inspect();
         _review.Click+=async (_,_)=>await ReviewSettings();
         _options.Click+=async (_,_)=>await ReviewChoices();
-        _typed.Click+=(_,_)=>{using var f=new WindhawkReviewedSettingsForm(Selected.Id);f.ShowDialog(this);_observed=null;UpdateAdmission();};
+        _typed.Click+=(_,_)=>{using var f=new WindhawkReviewedSettingsForm(Selected.Id);f.ShowDialog(this);_observed=_original=_reviewedProfile=null;_replaceUnknown.Checked=false;UpdateAdmission();};
         Shown+=async (_,_)=>await Inspect();
         FormClosing += (_, e) => { if (!_target.Enabled && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
-        _read.Click += async (_, _) => await Run(() => NativeShellThemeBridge.ReadTheme(Selected.Id));
+        _read.Click += async (_, _) => await Run();
         _apply.Click += async (_, _) =>
         {
+            if(!_apply.Enabled||_theme.SelectedIndex<0||_observed==null||_reviewedProfile==null)return;
             var target = Selected; var theme = target.Themes[_theme.SelectedIndex];
-            var expected = _observed;
-            if (expected == null) return;
-            if (MessageBox.Show(this, "Change only the selected setting in the existing Windhawk mod? Its original value is backed up; all other settings are preserved.", Text,
+            var expected = _observed;var original=_original;var profile=_reviewedProfile;
+            if (MessageBox.Show(this, "Change only the selected setting in the existing Windhawk mod?"+Environment.NewLine+expected+" → "+theme+Environment.NewLine+"Its original value is backed up; all other settings are preserved.", Text,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            await Run(() => NativeShellThemeBridge.Apply(target.Id, theme, expected));
+            await Run(()=>NativeShellThemeBridge.WriteReviewedTheme(target.Id,theme,expected,original,profile,false));
         };
         _restore.Click += async (_, _) =>
         {
-            var target = Selected;
-            var expected = _observed;
-            if (expected == null) return;
-            if (MessageBox.Show(this, "Restore the original theme for this mod?", Text, MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
-                await Run(() => NativeShellThemeBridge.Restore(target.Id, expected));
+            if(!_restore.Enabled||_observed==null||_original==null||_reviewedProfile==null)return;
+            var target=Selected;var expected=_observed;var original=_original;var profile=_reviewedProfile;
+            if(MessageBox.Show(this,"Restore the reviewed original value?"+Environment.NewLine+expected+" → "+original,Text,MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                await Run(()=>NativeShellThemeBridge.WriteReviewedTheme(target.Id,null,expected,original,profile,true));
         };
         if (NativeShellThemeBridge.FindCli() == null)
         {
@@ -87,16 +91,22 @@ internal sealed class NativeShellThemeForm : Form
 
     private void UpdateAdmission()
     {
-        _inspect.Enabled=_target.Enabled=_theme.Enabled=!_working;
+        _inspect.Enabled=_target.Enabled=!_working;
+        bool reviewed=_observed!=null&&_reviewedProfile!=null;
+        bool unknown=reviewed&&!Selected.Themes.Contains(_observed!,StringComparer.Ordinal);
+        _replaceUnknown.Visible=unknown;
+        _replaceUnknown.Enabled=unknown&&!_working&&_provider?.CanWrite==true;
+        _theme.Enabled=!_working&&reviewed&&_provider?.CanWrite==true&&(!unknown||_replaceUnknown.Checked);
         _read.Enabled=_review.Enabled=_options.Enabled=!_working&&_provider?.CanRead==true;
         _typed.Enabled=!_working&&_provider?.CanRead==true&&NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==Selected.Id);
-        _apply.Enabled=_restore.Enabled=!_working&&_provider?.CanWrite==true&&_observed!=null;
+        _apply.Enabled=_theme.Enabled&&_theme.SelectedIndex>=0&&Selected.Themes[_theme.SelectedIndex]!=_observed;
+        _restore.Enabled=!_working&&_provider?.CanWrite==true&&reviewed&&_original!=null&&_original!=_observed;
     }
 
     private async Task Inspect()
     {
         if(_working||IsDisposed)return;
-        _working=true;_provider=null;_observed=null;UpdateAdmission();
+        _working=true;_provider=null;_observed=_original=_reviewedProfile=null;_replaceUnknown.Checked=false;UpdateAdmission();
         string id=Selected.Id;
         try
         {
@@ -169,7 +179,7 @@ internal sealed class NativeShellThemeForm : Form
             dialog.Controls.Add(grid);dialog.Controls.Add(info);dialog.Controls.Add(close);dialog.AcceptButton=close;
             if(dialog.ShowDialog(this)==DialogResult.Retry)
             {
-                _observed=null;
+                _observed=_original=_reviewedProfile=null;_replaceUnknown.Checked=false;
                 _status.Text="Settings comparison may have changed. Read again before editing.";
             }
         }
@@ -177,20 +187,23 @@ internal sealed class NativeShellThemeForm : Form
         finally{_working=false;if(!IsDisposed)UpdateAdmission();}
     }
 
-    private async Task Run(Func<Task<string>> operation)
+    private async Task Run(Func<Task<string>>? operation=null)
     {
-        if(_working)return;
+        if(_working||IsDisposed)return;
         _working=true;UpdateAdmission();
         try
         {
-            var result = await operation();
-            if (IsDisposed) return;
-            _observed = result;
-            _status.Text = "Theme setting read back: " + (result == "" ? "(None)" : result) + ". Verify the native Windows UI.";
-            int index = Array.IndexOf(Selected.Themes, result);
-            if (index >= 0) _theme.SelectedIndex = index;
+            if(operation!=null)await operation();
+            var review=await NativeShellThemeBridge.ReadThemeReview(Selected.Id);
+            if(IsDisposed)return;
+            _observed=review.Current;_original=review.Original;_reviewedProfile=review.Profile;
+            _replaceUnknown.Checked=false;
+            _theme.SelectedIndex=Array.IndexOf(Selected.Themes,review.Current);
+            _status.Text="Current / Τρέχουσα: "+(review.Current==""?"(None)":review.Current)+Environment.NewLine+
+                "Original backup / Αντίγραφο: "+(review.Original==null?"not yet saved":review.Original==""?"(None)":review.Original)+
+                (_theme.SelectedIndex<0?Environment.NewLine+"Unlisted value preserved; explicit replacement required.":"");
         }
-        catch (Exception ex) { _observed = null; if (!IsDisposed) _status.Text = ex.Message; }
+        catch(Exception ex){_observed=_original=_reviewedProfile=null;if(!IsDisposed){_replaceUnknown.Checked=false;_status.Text=ex.Message;}}
         finally
         {
             if (!IsDisposed)
