@@ -3,6 +3,8 @@ internal static class ReviewedSettingConsent
 {
     internal static bool SameBackups(IReadOnlyDictionary<string,string> expected,IReadOnlyDictionary<string,string> current)=>
         expected.Count==current.Count&&expected.All(x=>current.TryGetValue(x.Key,out var value)&&string.Equals(x.Value,value,StringComparison.Ordinal));
+    internal static bool SameProfile(string? reviewed,string? actual)=>
+        !string.IsNullOrEmpty(reviewed)&&string.Equals(reviewed,actual,StringComparison.Ordinal);
     internal static bool RestoreMatches(string? reviewed,string? actual)=>
         reviewed!=null&&actual!=null&&string.Equals(reviewed,actual,StringComparison.Ordinal);
 }
@@ -10,6 +12,7 @@ internal static class ShellTransitionAdmission
 {
     internal static bool AllowsActive(string activePath,int activeThread,string currentPath,int currentThread)=>
         activeThread!=0&&activeThread==currentThread&&string.Equals(activePath,currentPath,StringComparison.Ordinal);
+    internal static bool CanSelect(bool native,bool journalClear,bool active)=>!active&&(native||journalClear);
     internal static string? Next(string phase)=>phase switch
     {
         "Preparing"=>"ApplyingFiles",

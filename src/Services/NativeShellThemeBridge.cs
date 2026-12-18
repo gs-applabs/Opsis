@@ -214,7 +214,7 @@ public static partial class NativeShellThemeBridge
     }
 
     private enum QueryKind { Selected, All, Defaults, Options }
-    private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected,string? reviewedKey=null)
+    private static async Task<string> Run(string id, string? theme = null,QueryKind query=QueryKind.Selected,string? reviewedKey=null,Action? beforeLaunch=null)
     {
         if (!KnownId(id) || (theme != null && (!SafeStoredTheme(theme)||query!=QueryKind.Selected)) ||
             (reviewedKey!=null&&(query!=QueryKind.Selected||!ReviewedSettings.Any(x=>x.Id==id&&x.Key==reviewedKey)))) throw new ArgumentException("Invalid reviewed setting request.");
@@ -244,6 +244,11 @@ public static partial class NativeShellThemeBridge
         {
             var key=reviewedKey??KeyFor(id);info.ArgumentList.Add(theme==null?key:key+"="+theme);
         }
+        // A reviewed editor can bind its profile and backup right at the
+        // process-launch boundary, after signature and native admission checks.
+        beforeLaunch?.Invoke();
+        if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
+            throw new InvalidOperationException("External provider is unavailable in this session.");
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Windhawk CLI could not start.");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try

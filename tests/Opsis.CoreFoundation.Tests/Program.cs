@@ -452,6 +452,15 @@ Check(!ExplorerBatchBudget.Fits(9999,0,2,0),"Explorer aggregate entry cap");
 Check(!ExplorerBatchBudget.Fits(0,ExplorerBatchBudget.MaximumBytes,1,1),"Explorer aggregate byte cap");
 Check(!ExplorerBatchBudget.Fits(0,0,1,long.MaxValue),"Explorer huge batch rejected without overflow");
 Check(!ExplorerBatchBudget.Fits(-1,0,1,0)&&!ExplorerBatchBudget.Fits(0,0,1,-1),"Explorer negative budget refused");
+Check(ReviewedSettingConsent.SameProfile("profile-A","profile-A"),"Windhawk reviewed profile retained");
+Check(!ReviewedSettingConsent.SameProfile("profile-A","profile-B"),"Windhawk cross-profile write refused");
+Check(!ReviewedSettingConsent.SameProfile(null,null)&&!ReviewedSettingConsent.SameProfile("",""),"Windhawk missing profile refused");
+Check(!ReviewedSettingConsent.SameProfile("profile-A","PROFILE-A"),"Windhawk profile comparison exact");
+Check(ShellTransitionAdmission.CanSelect(false,true,false),"shell clear companion admitted to review");
+Check(!ShellTransitionAdmission.CanSelect(false,false,false),"shell pending/corrupt journal blocks companion");
+Check(ShellTransitionAdmission.CanSelect(true,false,false),"shell native fallback available during recovery");
+Check(!ShellTransitionAdmission.CanSelect(true,true,true),"shell active transition blocks even native picker");
+Check(!ShellTransitionAdmission.CanSelect(false,true,true),"shell active transition blocks companion picker");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

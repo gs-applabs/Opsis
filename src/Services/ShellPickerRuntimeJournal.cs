@@ -150,15 +150,22 @@ internal static class ShellPickerRuntimeJournal
         }
     }
 
-    internal static string Describe()
+    internal sealed record Review(bool Clear,bool Active,string Detail);
+    internal static Review Inspect()
     {
-        try
+        lock(Gate)
         {
-            var current=Read();
-            return current!=null&&!Terminal(current.Phase)
-                ?"Interrupted / Διακοπή: "+current.Phase+" · Snapshot: "+current.SnapshotId+" · Select Windows (native) first."
-                :"";
+            if(_activePath!=null)return new(false,true,"Shell transition active / Μετάβαση σε εξέλιξη.");
+            try
+            {
+                string path=PathName;
+                var current=Read(path);
+                if(PathName!=path)return new(false,false,"Shell profile changed; refresh / Ανανέωση προφίλ.");
+                if(current==null||Terminal(current.Phase))return new(true,false,"");
+                return new(false,false,"Interrupted / Διακοπή: "+current.Phase+" · Snapshot: "+current.SnapshotId+" · Select Windows (native) first.");
+            }
+            catch(Exception ex){return new(false,false,"Runtime recovery journal unavailable / Μη διαθέσιμο: "+ex.Message+" · Native fallback remains available; companion activation is blocked. Review Recovery Hub before retrying.");}
         }
-        catch(Exception ex){return "Runtime recovery journal unavailable / Μη διαθέσιμο: "+ex.Message;}
     }
+    internal static string Describe()=>Inspect().Detail;
 }

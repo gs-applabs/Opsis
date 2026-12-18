@@ -55,6 +55,7 @@ internal sealed class ShellPickerForm : Form
         choices.Controls.Add(list,0,0); choices.Controls.Add(picture,1,0);
         var apply=new Button { AutoSize=true, Text="Apply shell / Εφαρμογή Shell", Enabled=false };
         var dependencies=new Button {AutoSize=true,Text="Review dependencies / Έλεγχος εξαρτήσεων"};
+        var refreshRecovery=new Button{AutoSize=true,Text="Refresh recovery / Ανανέωση ανάκτησης",AccessibleName="Refresh shell recovery status"};
         dependencies.Click+=(_,_)=>{
             if(list.SelectedItem is not string name)return;
             try
@@ -80,10 +81,12 @@ internal sealed class ShellPickerForm : Form
         };
         var cancel=new Button { AutoSize=true, Text="Cancel / Άκυρο", DialogResult=DialogResult.Cancel };
         var actions=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
-        actions.Controls.Add(apply);actions.Controls.Add(dependencies); actions.Controls.Add(cancel);
+        actions.Controls.Add(apply);actions.Controls.Add(dependencies);actions.Controls.Add(refreshRecovery);actions.Controls.Add(cancel);
         void Describe()
         {
-            apply.Enabled=dependencies.Enabled=list.SelectedItem is string;
+            var recovery=ShellPickerRuntimeJournal.Inspect();
+            dependencies.Enabled=list.SelectedItem is string;
+            apply.Enabled=list.SelectedItem is string selected&&ShellTransitionAdmission.CanSelect(selected==ShellPicker.Names[0],recovery.Clear,recovery.Active);
             picture.Selection=list.SelectedItem as string;
             picture.AccessibleDescription=list.SelectedItem is string chosen
                 ?"Schematic, not a live desktop / Σχηματική προεπισκόπηση: "+chosen
@@ -91,11 +94,16 @@ internal sealed class ShellPickerForm : Form
             preview.Text=list.SelectedItem is not string name ? "Choose a profile / Επίλεξε προφίλ" :
                 name==ShellPicker.Names[0] ? "Disable OPSIS companion taskbar; keep saved native settings and acknowledge an interrupted picker transition. / Επιστροφή στην εγγενή γραμμή Windows χωρίς αυτόματη επαναφορά αντιγράφων." :
                 DescribeRecipe(ShellPicker.For(name));
+            if(recovery.Detail.Length>0)preview.Text+=Environment.NewLine+recovery.Detail;
         }
         list.SelectedIndexChanged+=(_,_)=>Describe();
+        refreshRecovery.Click+=(_,_)=>{UpdateStatus();Describe();};
         apply.Click+=(_,_) =>
         {
             if(list.SelectedItem is not string name) return;
+            var recovery=ShellPickerRuntimeJournal.Inspect();
+            if(!ShellTransitionAdmission.CanSelect(name==ShellPicker.Names[0],recovery.Clear,recovery.Active))
+            {UpdateStatus();Describe();return;}
             if(MessageBox.Show(this,"Apply "+name+" to the shared shell settings? / Εφαρμογή του προφίλ σε όλες τις κοινές ρυθμίσεις Shell;",Text,
                 MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             apply.Enabled=false;

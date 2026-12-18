@@ -80,25 +80,30 @@ public static partial class NativeShellThemeBridge
         }
         return map;
     }
-    internal static async Task<(string Current,string? Original)> ReadReviewedSetting(string id,string key)
-    {
-        var spec=RequireSpec(id,key);
-        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
-        try
-        {
-            var current=await ReadTypedCore(spec);ReadTypedBackups().TryGetValue(BackupKey(spec),out var original);
-            return(current,original);
-        }
-        finally{Gate.Release();}
-    }
-    internal static async Task<string> WriteReviewedSetting(string id,string key,string expected,string? requested,bool restore,string? expectedOriginal=null)
+    internal static async Task<(string Current,string? Original,string Profile)> ReadReviewedSetting(string id,string key)
     {
         var spec=RequireSpec(id,key);
         if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
         try
         {
             string path=TypedBackupFile;
-            void RequireProfile(){if(TypedBackupFile!=path)throw new IOException("Settings profile changed; read again.");}
+            var current=await ReadTypedCore(spec);
+            if(!ReviewedSettingConsent.SameProfile(path,TypedBackupFile))throw new IOException("Settings profile changed; read again.");
+            ReadTypedBackups(path).TryGetValue(BackupKey(spec),out var original);
+            if(!ReviewedSettingConsent.SameProfile(path,TypedBackupFile))throw new IOException("Settings profile changed; read again.");
+            return(current,original,path);
+        }
+        finally{Gate.Release();}
+    }
+    internal static async Task<string> WriteReviewedSetting(string id,string key,string expected,string? requested,bool restore,string? expectedOriginal,string? expectedProfile)
+    {
+        var spec=RequireSpec(id,key);
+        if(!await Gate.WaitAsync(0))throw new InvalidOperationException("Another native shell operation is running.");
+        try
+        {
+            string path=TypedBackupFile;
+            void RequireProfile(){if(!ReviewedSettingConsent.SameProfile(expectedProfile,path)||!ReviewedSettingConsent.SameProfile(path,TypedBackupFile))throw new IOException("Settings profile changed; read again.");}
+            RequireProfile();
             await EnsureWritable(id);RequireProfile();
             var current=await ReadTypedCore(spec);RequireProfile();RequireObservedTheme(expected,current);
             var before=ReadTypedBackups(path);
@@ -127,7 +132,7 @@ public static partial class NativeShellThemeBridge
             }
             await EnsureWritable(id);RequireObservedTheme(current,await ReadTypedCore(spec));
             RequireBackup(backup);
-            string receipt=await Run(id,requested,reviewedKey:key);
+            string receipt=await Run(id,requested,reviewedKey:key,beforeLaunch:()=>RequireBackup(backup));
             var actual=await ReadTypedCore(spec);RequireBackup(backup);
             using var doc=JsonDocument.Parse(receipt);var data=ReadTypedData(doc,id);var changes=data.GetProperty("changes");
             if(changes.ValueKind!=JsonValueKind.Array||changes.GetArrayLength()!=1)throw new InvalidDataException("Unexpected write receipt.");

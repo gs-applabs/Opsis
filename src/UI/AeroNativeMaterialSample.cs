@@ -10,6 +10,7 @@ internal sealed class AeroNativeMaterialSample : Form
     private readonly ComboBox _material=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=145};
     private readonly NumericUpDown _extent=new(){Minimum=24,Maximum=120,Value=68,Width=70};
     private readonly Panel _body;
+    private bool _refreshing;
     internal AeroNativeMaterialSample()
     {
         Text=WindowsAeroEffects.Brand+" — DWM material";
@@ -30,17 +31,22 @@ internal sealed class AeroNativeMaterialSample : Form
         _extent.ValueChanged+=(_,_)=>RequestMaterial();
         DpiChanged+=(_,_)=>RequestMaterial();
         Shown+=(_,_)=>RequestMaterial();
+        Activated+=(_,_)=>RequestMaterial();
     }
     protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);if(Visible&&_status!=null)RequestMaterial();}
     protected override void OnSystemColorsChanged(EventArgs e){base.OnSystemColorsChanged(e);if(IsHandleCreated&&_status!=null)RequestMaterial();}
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
-        if(m.Msg==0x031E&&_status!=null&&IsHandleCreated&&!IsDisposed&&!Disposing)RequestMaterial();
+        // Composition, theme and user policy can change while the sample is open.
+        if(m.Msg is 0x031E or 0x031A or 0x001A && _status!=null&&IsHandleCreated&&!IsDisposed&&!Disposing)RequestMaterial();
     }
     private void RequestMaterial()
     {
-        if(!IsHandleCreated||IsDisposed||Disposing)return;
+        if(!IsHandleCreated||IsDisposed||Disposing||_refreshing||_status==null)return;
+        _refreshing=true;
+        try
+        {
         int top=Math.Max(1,(int)Math.Round((double)_extent.Value*DeviceDpi/96));
         Padding=new Padding(0,top,0,0);
         WindowsAeroEffects.FrameResult result;
@@ -57,5 +63,7 @@ internal sealed class AeroNativeMaterialSample : Form
             "Compare the exposed top frame against the actual desktop. DWM readback is not proof of visual translucency. / Συγκρίνετε το πραγματικό πλαίσιο· η ανάγνωση DWM δεν πιστοποιεί τη διαφάνεια.":
             "Solid fallback; no original Vista/7 compositor is emulated. / Συμπαγής εναλλακτική εμφάνιση.");
         Invalidate(true);
+        }
+        finally{_refreshing=false;}
     }
 }

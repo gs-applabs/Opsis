@@ -16,7 +16,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private readonly Button _read=new(){AutoSize=true,Text="Read / Ανάγνωση"};
     private readonly Button _apply=new(){AutoSize=true,Text="Apply / Εφαρμογή"};
     private readonly Button _restore=new(){AutoSize=true,Text="Restore original / Επαναφορά"};
-    private string? _observed,_original;
+    private string? _observed,_original,_reviewedProfile;
     private bool _busy,_initializing,_supported;
     private NativeShellThemeBridge.ReviewedSetting Spec=>_specs[_key.SelectedIndex];
 
@@ -49,7 +49,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         _initializing=true;
         try
         {
-            _observed=_original=null;_supported=false;_replaceUnsupported.Checked=false;
+            _observed=_original=_reviewedProfile=null;_supported=false;_replaceUnsupported.Checked=false;
             _status.Text="Read current setting / Ανάγνωση ρύθμισης";
             var s=Spec;_number.Visible=s.Kind=="Integer";_choice.Visible=!_number.Visible;
             if(_number.Visible)
@@ -97,7 +97,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private async Task Read()
     {
         if(_busy||IsDisposed)return;
-        _busy=true;_observed=_original=null;_supported=false;_replaceUnsupported.Checked=false;
+        _busy=true;_observed=_original=_reviewedProfile=null;_supported=false;_replaceUnsupported.Checked=false;
         _status.Text="Reading provider / Ανάγνωση παρόχου…";UpdateButtons();
         try
         {
@@ -106,7 +106,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
             _initializing=true;
             try
             {
-                _observed=v.Current;_original=v.Original;
+                _observed=v.Current;_original=v.Original;_reviewedProfile=v.Profile;
                 _supported=NativeShellThemeBridge.IsReviewedReplacement(s.Id,s.Key,v.Current);
                 if(s.Kind=="Integer")
                     _number.Value=_supported?int.Parse(v.Current,CultureInfo.InvariantCulture):s.Min;
@@ -116,13 +116,13 @@ internal sealed class WindhawkReviewedSettingsForm:Form
             _status.Text="Current / Τρέχουσα: "+v.Current+" · Original backup / Αντίγραφο: "+(v.Original??"not yet saved");
             if(!_supported)_status.Text+=Environment.NewLine+"Outside the reviewed editing range; the provider value is preserved.";
         }
-        catch(Exception ex){if(!IsDisposed){_observed=_original=null;_supported=false;_status.Text=ex.Message;}}
+        catch(Exception ex){if(!IsDisposed){_observed=_original=_reviewedProfile=null;_supported=false;_status.Text=ex.Message;}}
         finally{_busy=false;if(!IsDisposed)UpdateButtons();}
     }
 
     private async Task Write(bool restore)
     {
-        if(_busy||_observed==null||IsDisposed)return;
+        if(_busy||_observed==null||_reviewedProfile==null||IsDisposed)return;
         var s=Spec;string? requested=restore?null:RequestedValue();
         if(restore)
         {
@@ -131,17 +131,17 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         else if(!CanEdit||requested==null||requested==_observed||
             !NativeShellThemeBridge.IsReviewedReplacement(s.Id,s.Key,requested))return;
         string expected=_observed,target=restore?_original!:requested!;
-        string? original=_original;
+        string? original=_original,profile=_reviewedProfile;
         if(MessageBox.Show(this,(restore?"Restore backed-up original / Επαναφορά: ":"Change / Αλλαγή: ")+
             s.Key+Environment.NewLine+_observed+" → "+target,Text,MessageBoxButtons.YesNo,
             MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         _busy=true;_status.Text=restore?"Restoring backup / Επαναφορά αντιγράφου…":"Applying reviewed value / Εφαρμογή ελεγμένης τιμής…";UpdateButtons();
         try
         {
-            await NativeShellThemeBridge.WriteReviewedSetting(s.Id,s.Key,expected,requested,restore,original);
+            await NativeShellThemeBridge.WriteReviewedSetting(s.Id,s.Key,expected,requested,restore,original,profile);
             _busy=false;await Read();
         }
-        catch(Exception ex){_observed=_original=null;_supported=false;if(!IsDisposed){_replaceUnsupported.Checked=false;_status.Text=ex.Message+Environment.NewLine+"Read again before changing any value.";}}
+        catch(Exception ex){_observed=_original=_reviewedProfile=null;_supported=false;if(!IsDisposed){_replaceUnsupported.Checked=false;_status.Text=ex.Message+Environment.NewLine+"Read again before changing any value.";}}
         finally{_busy=false;if(!IsDisposed)UpdateButtons();}
     }
 }

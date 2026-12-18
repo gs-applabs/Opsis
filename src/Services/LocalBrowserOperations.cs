@@ -269,19 +269,8 @@ internal static class LocalBrowserOperations
             foreach(var item in plan)
             {
                 token.ThrowIfCancellationRequested();
-                if(move)
-                {
-                    RequireNativeSession();
-                    if(item.Folder&&!Inventory(item.Path,token).SequenceEqual(inventories[item.Path]))
-                        throw new IOException("Reviewed folder contents changed; refresh and try again.");
-                }
-                if(!move&&item.Folder)
-                {
-                    Source(item.Parent,item.Path,true,null,item.Modified);
-                    LocalFolder(destination);RequireMissing(item.Target);
-                    CopyFolder(item.Path,destination,item.Target,token,inventories[item.Path]);
-                }
-                else Transfer(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token);
+                TransferReviewed(item.Parent,item.Path,item.Folder,item.Length,item.Modified,destination,move,token,
+                    item.Folder?inventories[item.Path]:null);
                 completed++;
             }
         }
@@ -294,6 +283,8 @@ internal static class LocalBrowserOperations
     }
 
     internal static void Transfer(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token)
+        =>TransferReviewed(parent,path,folder,bytes,modified,destination,move,token,null);
+    private static void TransferReviewed(string parent,string path,bool folder,long? bytes,DateTime modified,string destination,bool move,CancellationToken token,CopyEntry[]? reviewed)
     {
         token.ThrowIfCancellationRequested();
         parent=LocalFolder(parent);destination=LocalFolder(destination);
@@ -304,13 +295,22 @@ internal static class LocalBrowserOperations
         RequireMissing(target);
         if(move)
         {
-            if(!string.Equals(Path.GetPathRoot(source),Path.GetPathRoot(target),StringComparison.OrdinalIgnoreCase))
+            RequireNativeSession();
+            if(!ExplorerClipboardPolicy.SameVolume(Path.GetPathRoot(source),Path.GetPathRoot(target)))
                 throw new IOException("Use native Explorer for cross-volume moves.");
-            token.ThrowIfCancellationRequested();Source(parent,source,folder,bytes,modified);LocalFolder(destination);
+            // Direct Move and clipboard Move now use the same bounded folder
+            // preflight; reject nested links even for a same-volume rename.
+            if(folder)
+            {
+                var actual=Inventory(source,token);
+                if(reviewed!=null&&!actual.SequenceEqual(reviewed))throw new IOException("Reviewed folder contents changed; refresh and try again.");
+            }
+            token.ThrowIfCancellationRequested();RequireNativeSession();
+            Source(parent,source,folder,bytes,modified);LocalFolder(destination);RequireMissing(target);
             if(folder)Directory.Move(source,target);else File.Move(source,target,false);
             return;
         }
-        if(folder){CopyFolder(source,destination,target,token);return;}
+        if(folder){CopyFolder(source,destination,target,token,reviewed);return;}
         // Stage a native single-file copy and publish without overwrite. Cleanup
         // only the staging file created by this invocation.
         string temp=Child(destination,".opsis-copy-"+Guid.NewGuid().ToString("N")+".tmp");
