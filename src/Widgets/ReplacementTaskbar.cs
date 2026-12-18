@@ -440,17 +440,21 @@ internal sealed class ReplacementTaskbar : Form
         BackColor = _root.BackColor = _apps.BackColor = background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
         _desktopRequested=false;
+        string textEra="Opsis";
         try
         {
             var start=StartStudioPreferences.Read();
             _desktopRequested=start.WindowsAeroDesktopButton;
             _startArtStyle=start.StartButtonStyle;
+            textEra=start.CompanionMenuStyle;
             _visual=OpsisTaskbarDesigner.WithAeroThumbnailMode(profile,start.WindowsAeroThumbnailMode);
         }
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = OpsisStartButtonArt.DefaultStyle; }
+        var shellFont=EraShellTypography.Body(textEra);
+        if (!ReferenceEquals(Font,shellFont)) Font=shellFont;
         var clockText = DateTime.Now.ToString(vertical ? "HH:mm" : "ddd  HH:mm");
         if (_clock.Text != clockText) _clock.Text = clockText;
-        string key = $"{_startArtStyle}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
+        string key = $"{_startArtStyle}|{textEra}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
             string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
         if (_content == key)
         {

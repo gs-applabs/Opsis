@@ -119,7 +119,7 @@ internal sealed class ClassicStartMenu : Form
         KeyPreview = true;
         DoubleBuffered = true;
         StartPosition = FormStartPosition.Manual;
-        Font = new Font(style == "XP" ? "Tahoma" : "Segoe UI", style == "XP" ? 8.25f : 9f);
+        Font = EraShellTypography.Body(style);
 
         var area = Screen.FromRectangle(anchor).WorkingArea;
         if (style == "8") Bounds = area;
@@ -492,7 +492,7 @@ internal sealed class ClassicStartMenu : Form
         user.Image = Avatar(S(40));
         user.TextImageRelation = TextImageRelation.TextBeforeImage;
         user.TextAlign = user.ImageAlign = ContentAlignment.MiddleRight;
-        user.Font = new Font("Segoe UI", 12f);
+        user.Font = EraShellTypography.Create(_style,12f);
         int x = width - S(150);
         foreach (var (glyph, name, action) in new (string, string, Action<Control>)[]
         {

@@ -56,7 +56,7 @@ internal static class EraShellIconArt
                 g.FillPath(fill,path); g.DrawPath(outline,path);
             }
             void Line(float x,float y,float a,float b) => g.DrawLine(outline,x,y,a,b);
-            void Folder()
+            void Folder(bool open=false)
             {
                 // Separate silhouettes, not merely one recoloured folder.
                 if(era=="11")
@@ -71,13 +71,50 @@ internal static class EraShellIconArt
                     using var fill=new LinearGradientBrush(new RectangleF(2,12,28,16),Color.FromArgb(255,222,135),gold,90f);
                     g.FillPath(fill,front);return;
                 }
-                if(era is "8" or "10")
+                // Retail Vista through Windows 10 use upright folders.
+                if(era is "Vista" or "7" or "8" or "10")
                 {
-                    using var back=new SolidBrush(Color.FromArgb(210,150,44));
-                    g.FillPolygon(back,new PointF[]{new(3,7),new(13,7),new(16,10),new(29,10),new(29,27),new(3,27)});
-                    using var front=new SolidBrush(gold);
-                    g.FillRectangle(front,2,13,28,15);
-                    if(era=="10"){using var seam=new Pen(Color.FromArgb(255,219,131));g.DrawLine(seam,3,14,28,14);}
+                    bool vista=era=="Vista", seven=era=="7", eight=era=="8";
+                    bool personal=role is "documents" or "pictures" or "music" or "downloads";
+                    Color top=vista&&personal?Color.FromArgb(184,221,213):
+                        vista?Color.FromArgb(255,244,184):seven?Color.FromArgb(255,247,197):
+                        eight?Color.FromArgb(255,239,164):Color.FromArgb(255,235,153);
+                    Color shade=vista&&personal?Color.FromArgb(62,133,132):
+                        vista?Color.FromArgb(197,152,55):seven?Color.FromArgb(222,181,70):
+                        eight?Color.FromArgb(218,169,48):Color.FromArgb(220,158,43);
+                    Color faceColor=vista&&personal?Color.FromArgb(121,185,173):
+                        vista?Color.FromArgb(247,220,117):seven?Color.FromArgb(255,226,123):
+                        eight?Color.FromArgb(253,219,114):Color.FromArgb(252,207,96);
+                    float spine=vista?5:seven?4:eight?4.5f:5.5f;
+                    float lip=vista?12:seven?11:eight?10:12;
+                    float right=vista?24:seven?25:eight?26:27;
+                    void Plane(PointF[] points,Color a,Color b,float angle)
+                    {
+                        using var path=new GraphicsPath();path.AddPolygon(points);
+                        using var brush=new LinearGradientBrush(path.GetBounds(),a,b,angle);
+                        using var pen=new Pen(Color.FromArgb(175,shade),.65f){LineJoin=LineJoin.Round};
+                        g.FillPath(brush,path);g.DrawPath(pen,path);
+                    }
+                    if(vista||seven)
+                    {
+                        using var shadow=new SolidBrush(Color.FromArgb(vista?42:30,66,55,33));
+                        g.FillEllipse(shadow,8,26,23,4);
+                    }
+                    Plane(new PointF[]{new(spine,2),new(lip,2.7f),new(lip+2,4.7f),new(right,5.5f),
+                        new(right,26),new(spine,24)},top,shade,8f);
+                    if(open||personal)
+                    {
+                        Plane(new PointF[]{new(10,6),new(right+3,8.5f),new(right+3,27),new(10,24.5f)},
+                            Color.White,Color.FromArgb(218,224,220),90f);
+                        using var rule=new Pen(Color.FromArgb(164,173,170),.55f);
+                        for(int y=12;y<=21;y+=3)g.DrawLine(rule,18,y,right+1,y+1);
+                    }
+                    float face=open||personal?(vista?13:14):right-2;
+                    Plane(new PointF[]{new(spine,2),new(face,7),new(face,30),new(spine,24)},
+                        top,faceColor,5f);
+                    using var highlight=new Pen(Color.FromArgb(210,255,255,239),.8f);
+                    g.DrawLine(highlight,spine+.8f,3.8f,face-.6f,7.8f);
+                    g.DrawLine(highlight,spine+.8f,4,spine+.8f,23.5f);
                     return;
                 }
                 if(era=="XP")
@@ -86,11 +123,7 @@ internal static class EraShellIconArt
                     Poly(new PointF[]{new(2,14),new(30,14),new(26,28),new(5,28)},Color.FromArgb(255,244,183),gold);
                     return;
                 }
-                bool vista=era=="Vista";
-                Poly(new PointF[]{new(5,5),new(13,5),new(17,9),new(27,9),new(27,27),new(5,27)},
-                    Color.FromArgb(255,239,154),gold);
-                Poly(vista?new PointF[]{new(4,13),new(30,9),new(26,28),new(5,28)}:
-                    new PointF[]{new(3,13),new(29,11),new(27,28),new(4,28)},Color.FromArgb(255,244,183),gold);
+                // Validated era list exhausted above.
             }
             void Document(bool text=false)
             {
@@ -230,7 +263,8 @@ internal static class EraShellIconArt
                 case "move":
                     Folder();Poly(new PointF[]{new(9,8),new(20,8),new(20,3),new(30,12),new(20,21),new(20,16),new(9,16)},light,blue);break;
                 case "folder-open":
-                    Folder();
+                    Folder(true);
+                    if(era is "Vista" or "7" or "8" or "10") break;
                     if(flat)
                     {
                         using var front=new SolidBrush(era=="11"?Color.FromArgb(255,220,128):Color.FromArgb(255,226,145));
@@ -268,7 +302,15 @@ internal static class EraShellIconArt
                     Document();Panel(new RectangleF(10,11,15,12),Color.White,light);using(var title=new SolidBrush(blue))g.FillRectangle(title,10,11,15,3);break;
                 case "file-link":
                     Document();Panel(new RectangleF(4,20,13,11),Color.White,light);using(var arrow=new Pen(blue,2)){g.DrawLine(arrow,7,28,14,22);g.DrawLines(arrow,new PointF[]{new(8,22),new(14,22),new(14,28)});}break;
-                case "documents": Folder(); Document(true); break;
+                case "documents":
+                    Folder();
+                    if(era is "Vista" or "7" or "8" or "10")
+                    {
+                        var saved=g.Save();g.TranslateTransform(9,8);g.ScaleTransform(.67f,.67f);
+                        Document(true);g.Restore(saved);
+                    }
+                    else Document(true);
+                    break;
                 case "pictures":
                     Folder(); Panel(new RectangleF(11,5,18,16),Color.White,Color.FromArgb(195,225,246));
                     Poly(new PointF[] { new(13,19),new(19,10),new(23,16),new(26,13),new(28,19) },Color.FromArgb(150,205,98),Color.FromArgb(59,136,68)); break;

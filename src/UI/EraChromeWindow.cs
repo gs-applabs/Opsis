@@ -29,6 +29,18 @@ public class EraChromeWindow : Form
     internal bool ChromeInstalled => _caption != null;
     internal static bool IsChromePart(Control c) => c is CaptionSurface or CaptionButton || c.Parent is CaptionSurface;
     private bool _followsSavedChrome;
+    private Font? _originalShellFont;
+    private void ApplyShellTypography()
+    {
+        if (_chromeEra=="Opsis")
+        {
+            if (_originalShellFont!=null) { Font=_originalShellFont; _originalShellFont=null; }
+            return;
+        }
+        _originalShellFont??=Font;
+        var font=EraShellTypography.Body(_chromeEra);
+        if (!ReferenceEquals(Font,font)) Font=font;
+    }
     internal static string SavedChromeStyle()
     {
         try { return Services.StartStudioPreferences.ResolveWindowChrome(Services.StartStudioPreferences.Read()); }
@@ -100,6 +112,7 @@ public class EraChromeWindow : Form
             Resize += (_,_) => InvalidateCaption();
             DpiChanged += (_,_) => {LayoutCaption();ApplyMaterial();};
         }
+        ApplyShellTypography();
         ApplyFrameMode();
         LayoutCaption();
     }
@@ -157,7 +170,7 @@ public class EraChromeWindow : Form
     protected override void OnSystemColorsChanged(EventArgs e)
     {
         base.OnSystemColorsChanged(e);
-        ApplyFrameMode(); LayoutCaption();
+        ApplyShellTypography(); ApplyFrameMode(); LayoutCaption();
     }
 
     private int D(int value)=>Math.Max(1,(int)Math.Round(value*DeviceDpi/96.0));
@@ -338,7 +351,8 @@ public class EraChromeWindow : Form
             else if(_owner.Icon!=null)e.Graphics.DrawIcon(_owner.Icon,mark);
             int right=_owner._buttons?.Left??Width;
             var text=new Rectangle(mark.Right+_owner.D(6),0,Math.Max(1,right-mark.Right-_owner.D(10)),Height);
-            using var font=new Font(_owner._chromeEra=="XP"?"Tahoma":"Segoe UI",9.25f,
+            using var font=EraShellTypography.Create(_owner._chromeEra,
+                _owner._chromeEra=="XP"?8f:9f,
                 _owner._chromeEra=="XP"?FontStyle.Bold:FontStyle.Regular);
             TextRenderer.DrawText(e.Graphics,_owner.Text,font,text,p.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
         }

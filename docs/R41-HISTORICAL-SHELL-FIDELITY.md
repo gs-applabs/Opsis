@@ -1,0 +1,21 @@
+# R4.1 historical shell fidelity reference baseline
+
+The six profiles are reconstructions of retail default shells, not copies of Microsoft resource files. The native Windows owner remains separate.
+
+| Era | Typical UI type | Folder at large size | Reference shell |
+|---|---|---|---|
+| XP | Tahoma 8 pt (Luna) | horizontal yellow | Luna, two-column Start |
+| Vista | Segoe UI 9 pt | upright, perspective, yellow; teal personal folders | Aero, orb, dark glass Start |
+| 7 | Segoe UI 9 pt | upright, perspective, yellow; libraries distinct | Aero, superbar and orb |
+| 8 | Segoe UI 9 pt | upright inherited desktop folders, separate flat UI glyphs | Start screen, flat desktop chrome, ribbon |
+| 10 | Segoe UI 9 pt | upright retail folder, ribbon and flat controls | Start list/tiles, square chrome |
+| 11 | Segoe UI Variable for modern surfaces; Segoe UI for legacy GDI fallback | horizontal Fluent folders | centered taskbar, modern Start/command bar |
+
+References: [Microsoft Windows 7 icon guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons), [Microsoft UI fonts](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-fonts), [Windows 11 typography](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography), [Microsoft Windows 10 Insider 21343 folder orientation transition](https://blogs.windows.com/windows-insider/2021/03/24/announcing-windows-10-insider-preview-build-21343/), [Microsoft Vista Explorer reference screenshot](https://learn.microsoft.com/en-us/windows/win32/uxguide/images/vis-icons-image22.png), [historical screenshots](https://www.versionmuseum.com/history-of/microsoft-windows), [Explorer timeline](https://gekk.info/articles/explorer.html).
+
+## Acceptance (distinct hashes alone are insufficient)
+- Compare all 37 role IDs against contemporaneous UI references for each era. Historical shared assets may legitimately be similar; recoloring is not evidence of fidelity.
+- Verify representative small and large icon versions (16, 24, 32, 48, 96, 256 px); compare silhouette, orientation, shadow, composition, alpha, legibility, and actual render in Start and Explorer.
+- Verify taskbar, tray, chrome, Start, menus, toolbars, file views and typography at 100/125/150/200% DPI, Greek/English, active/inactive/hover/pressed/disabled and high contrast. Exercise shell switching and restoration; no OS-wide font replacement.
+- Store only original authored assets, licensed assets or local user-owned resources under the established asset owner. Record provenance. No Microsoft font files in installers or repository.
+- Current change covers upright folder geometry and shared typography in OPSIS-owned shell components; the full reference matrix, native system icon integration and screenshot comparison remain open until evidenced.

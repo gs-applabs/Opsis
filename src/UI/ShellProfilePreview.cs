@@ -65,8 +65,8 @@ internal sealed class ShellProfilePreview : Control
             Color ink=hc?SystemColors.WindowText:dark?Color.White:Color.FromArgb(25,34,48);
             Color edge=hc?SystemColors.WindowText:Color.FromArgb(115,155,190);
             if(hc){desk=SystemColors.Desktop;bar=SystemColors.Control;}
-            using var font=new Font("Segoe UI",8,GraphicsUnit.Pixel);
-            using var strong=new Font("Segoe UI",9,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var font=EraShellTypography.Create(recipe.Chrome,recipe.Chrome=="XP"?7.5f:8f,FontStyle.Regular,GraphicsUnit.Pixel);
+            using var strong=EraShellTypography.Create(recipe.Chrome,9f,FontStyle.Bold,GraphicsUnit.Pixel);
             void Fill(Rectangle rect,Color color){using var brush=new SolidBrush(color);g.FillRectangle(brush,rect);}
             void Border(Rectangle rect,Color color){using var pen=new Pen(color);g.DrawRectangle(pen,rect);}
             void Text(string text,int x,int y,int w,Color color,bool bold=false)

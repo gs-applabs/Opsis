@@ -117,7 +117,8 @@ public sealed class OpsisExplorerStudioForm : EraChromeWindow
         try
         {
             var selected = StartStudioPreferences.Read().CompanionMenuStyle;
-            if (selected is "XP" or "Vista" or "7" or "8" or "10") era = selected;
+            if (selected is "XP" or "Vista" or "7" or "8" or "10" or "11") era = selected;
+            else if (selected=="Opsis") era="11";
         }
         catch (Exception ex) { RotatingLogger.Write("Explorer icon presentation: " + ex.Message); }
         foreach (var target in new[] { ("This PC", "shell:MyComputerFolder", "computer"), ("Home", "shell:HomeFolder", "folder"),
