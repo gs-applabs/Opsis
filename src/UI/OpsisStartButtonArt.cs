@@ -203,7 +203,8 @@ public static class OpsisStartButtonArt
         {
             using var font = new Font("Tahoma", Math.Max(6, faceRect.Height * .32f), FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel);
             var label = new Rectangle(mark.Right + 3, faceRect.Top, Math.Max(1, faceRect.Right - mark.Right - 5), faceRect.Height);
-            TextRenderer.DrawText(g, "start", font, label, Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, MainWindow.StudioText("start","έναρξη"), font, label, Color.White,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -282,19 +283,45 @@ public static class OpsisStartButtonArt
         if (bounds.Width < 8 || bounds.Height < 8) return;
         if (SystemInformation.HighContrast)
         {
-            TextRenderer.DrawText(e.Graphics, "Start", control.Font, bounds,
-                control.ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            bool hover=bounds.Contains(control.PointToClient(Control.MousePosition));
+            e.Graphics.Clear(hover?SystemColors.Highlight:SystemColors.Control);
+            TextRenderer.DrawText(e.Graphics, MainWindow.StudioText("Start","Έναρξη"), control.Font, bounds,
+                hover?SystemColors.HighlightText:SystemColors.ControlText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
         else
         {
             bool hover = bounds.Contains(control.PointToClient(Control.MousePosition));
             bool pressed = hover && control.Capture && (Control.MouseButtons & MouseButtons.Left) != 0;
-            if (hover)
+            bool historic=style is "Era XP" or "Era Vista" or "Era 7";
+            bool flat=style is "Era 8" or "Era 10" or "Era 11";
+            if(hover&&!historic)
             {
-                using var background = new SolidBrush(pressed ? UiTheme.Surface : UiTheme.SurfaceHover);
-                e.Graphics.FillRectangle(background, bounds);
+                Color back=flat?WindowsAeroEffects.Blend(control.BackColor,control.ForeColor,pressed?18:9):
+                    pressed?UiTheme.Surface:UiTheme.SurfaceHover;
+                using var background=new SolidBrush(back);
+                e.Graphics.FillRectangle(background,bounds);
             }
-            Draw(e.Graphics, pressed ? Rectangle.Inflate(bounds, -1, -1) : bounds, style, icon);
+            // Flat taskbar emblems keep their geometry on press; classic
+            // buttons get a face-local highlight rather than a modern tile.
+            var art=pressed&&!flat?Rectangle.Inflate(bounds,-1,-1):bounds;
+            Draw(e.Graphics,art,style,icon);
+            if(hover&&historic)
+            {
+                int side=Math.Min(art.Width-4,art.Height-4);
+                if(side>4)
+                {
+                    bool xp=style=="Era XP",wide=xp&&art.Width>=art.Height*1.55;
+                    var face=wide?Rectangle.Inflate(art,-2,-3):
+                        new Rectangle(art.X+(art.Width-side)/2+1,art.Y+(art.Height-side)/2+1,side-2,side-2);
+                    if(face.Width>2&&face.Height>2)
+                    {
+                        using var tint=new SolidBrush(Color.FromArgb(pressed?52:42,pressed?Color.Black:Color.White));
+                        if(xp){using var shape=RoundedSquare(face,Math.Max(2,face.Height/4f));e.Graphics.FillPath(tint,shape);}
+                        else e.Graphics.FillEllipse(tint,face);
+                    }
+                }
+            }
         }
         if (control.Focused)
             ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(bounds, -2, -2), control.ForeColor, control.BackColor);

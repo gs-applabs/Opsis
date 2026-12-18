@@ -2916,6 +2916,23 @@ try
                 new System.Drawing.Rectangle(0, 0, 64, 64), design);
     }
     Check(true, "all registered Start button designs render on the Windows GDI+ runner");
+    var startEraFingerprints=new HashSet<string>();
+    foreach(string era in new[]{"XP","Vista","7","8","10","11"})
+    foreach(int dpi in new[]{96,144,192})
+    {
+        using var bitmap=new System.Drawing.Bitmap((era=="XP"?94:48)*dpi/96,38*dpi/96);
+        using(var g=System.Drawing.Graphics.FromImage(bitmap))
+            MotionDesk.UI.OpsisStartButtonArt.Draw(g,new System.Drawing.Rectangle(System.Drawing.Point.Empty,bitmap.Size),"Era "+era);
+        Check(bitmap.GetPixel(bitmap.Width/2,bitmap.Height/2-3).A>0||
+            bitmap.GetPixel(bitmap.Width/2-5,bitmap.Height/2-5).A>0,"Era Start glyph renders: "+era+"/"+dpi);
+        if(dpi==96)
+        {
+            using var png=new MemoryStream();bitmap.Save(png,System.Drawing.Imaging.ImageFormat.Png);
+            startEraFingerprints.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png.ToArray())));
+        }
+    }
+    Check(startEraFingerprints.Count==6,"Distinct historical Start button artwork");
+
     // Exercise the real caption renderer, not just its source text.
     var captionFingerprints=new HashSet<string>();
     foreach(string era in new[]{"XP","Vista","7","8","10","11","Opsis"})
