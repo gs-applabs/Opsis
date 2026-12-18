@@ -18,17 +18,30 @@ public sealed partial class MainWindow
         bool updating=false;
         var appearance=WindowsAeroEffects.ReadAppearance();
         Color tint=appearance.Tint;
-        var preview=new AeroWindowPreview { Width=480,Height=232,AccessibleName="Aero window appearance preview" };
-        var strength=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Strength,Width=75 };
-        var shine=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Shine,Width=75 };
+        var preview=new AeroWindowPreview { Width=480,Height=232,AccessibleName=StudioText("Aero window appearance preview","Προεπισκόπηση εμφάνισης Aero") };
+        // The shared card fitter wraps rows but does not scale a custom preview.
+        // Preserve the authored scene ratio and input mapping at narrow widths.
+        void FitAeroPreview()
+        {
+            if(preview.IsDisposed||card.IsDisposed)return;
+            int room=card.ClientSize.Width-card.Padding.Horizontal-preview.Margin.Horizontal;
+            if(room<=0)return;
+            int width=Math.Min(room,Math.Max(1,480*preview.DeviceDpi/96));
+            var size=new Size(width,Math.Max(1,(int)Math.Round(width*232d/480)));
+            if(preview.Size!=size)preview.Size=size;
+        }
+        card.ClientSizeChanged+=(_,_)=>FitAeroPreview();
+        preview.DpiChangedAfterParent+=(_,_)=>FitAeroPreview();
+        var strength=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Strength,Width=75,AccessibleName=StudioText("Tint percentage","Ποσοστό χρώματος") };
+        var shine=new NumericUpDown { Minimum=0,Maximum=100,Value=appearance.Shine,Width=75,AccessibleName=StudioText("Reflection percentage","Ποσοστό αντανάκλασης") };
         var tintButton=new Button { AutoSize=true,Text=StudioText("Glass tint","Χρώμα γυαλιού") };
         var save=new Button { AutoSize=true,Text=StudioText("Apply appearance","Εφαρμογή εμφάνισης") };
         var reset=new Button { AutoSize=true,Text=StudioText("Default","Προεπιλογή") };
-        var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName="Illustrated optical effect"};
+        var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName=StudioText("Illustrated optical effect","Ενδεικτικό οπτικό εφέ")};
         var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
         preview.RearActivated+=value=>rear.Checked=value;
         var nativeSample=new Button{AutoSize=true,Text=StudioText("Live Acrylic / Mica comparison","Ζωντανή σύγκριση Acrylic / Mica")};
-        var eraPicker=new ComboBox{Width=120,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Preview window era"};
+        var eraPicker=new ComboBox{Width=120,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=StudioText("Preview window era","Εποχή παραθύρου προεπισκόπησης")};
         eraPicker.Items.AddRange(new object[]{"Opsis","XP","Vista","7","8","10","11"});
         eraPicker.SelectedItem=EraChromeWindow.SavedChromeStyle();
         if(eraPicker.SelectedIndex<0)eraPicker.SelectedItem="7";
@@ -69,11 +82,30 @@ public sealed partial class MainWindow
             }
             Status();
         };
+        var appearanceStatus=new Label{AutoSize=true,AccessibleName=StudioText("Appearance save status","Κατάσταση αποθήκευσης εμφάνισης")};
+        void MarkUnsaved()=>appearanceStatus.Text=StudioText("Preview changes — apply to save.","Αλλαγές προεπισκόπησης — εφαρμογή για αποθήκευση.");
+        strength.ValueChanged+=(_,_)=>MarkUnsaved();shine.ValueChanged+=(_,_)=>MarkUnsaved();
+        // These buttons only change preview values until Apply is pressed.
+        tintButton.Click+=(_,_)=>{var saved=WindowsAeroEffects.ReadAppearance();if(tint.ToArgb()!=saved.Tint.ToArgb())MarkUnsaved();};
+        reset.Click+=(_,_)=>MarkUnsaved();
         save.Click+=(_,_)=>{
-            try { StartStudioPreferences.SetWindowsAeroAppearance(tint.ToArgb()&0xFFFFFF,(int)strength.Value,(int)shine.Value); RefreshAero(); }
-            catch(Exception ex) { MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand); }
+            try
+            {
+                StartStudioPreferences.SetWindowsAeroAppearance(tint.ToArgb()&0xFFFFFF,(int)strength.Value,(int)shine.Value);
+                var actual=WindowsAeroEffects.ReadAppearance();
+                if(actual.Tint.ToArgb()!=tint.ToArgb()||actual.Strength!=(int)strength.Value||actual.Shine!=(int)shine.Value)
+                    throw new InvalidOperationException("Saved Aero appearance could not be verified.");
+                RefreshAero();
+                appearanceStatus.Text=StudioText("Appearance saved. Native material remains subject to DWM and system policy.","Η εμφάνιση αποθηκεύτηκε. Το εγγενές εφέ υπόκειται στο DWM και στις ρυθμίσεις συστήματος.");
+            }
+            catch(Exception ex)
+            {
+                appearanceStatus.Text=StudioText("Appearance application not confirmed.","Η εφαρμογή της εμφάνισης δεν επιβεβαιώθηκε.");
+                MessageBox.Show(this,ex.Message,WindowsAeroEffects.Brand);
+            }
         };
-        card.Controls.Add(toggle); card.Controls.Add(status); card.Controls.Add(preview); card.Controls.Add(controls); Status();
+        card.Controls.Add(toggle); card.Controls.Add(status); card.Controls.Add(preview); card.Controls.Add(controls);
+        card.Controls.Add(appearanceStatus);FitAeroPreview();Status();
         AddText(card,StudioText("Tint and reflection adjust the painted OPSIS caption. Optical preview is illustrative only; the live sample requests native DWM Acrylic without desktop capture.",
             "Το χρώμα και η αντανάκλαση αφορούν τη σχεδιασμένη γραμμή τίτλου OPSIS. Η οπτική προεπισκόπηση είναι ενδεικτική· το ζωντανό δείγμα ζητά εγγενές DWM Acrylic χωρίς καταγραφή επιφάνειας εργασίας."));
         var svc=AppearanceService.Instance;
