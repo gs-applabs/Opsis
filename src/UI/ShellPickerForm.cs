@@ -80,7 +80,7 @@ internal sealed class ShellPickerForm : Form
             catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}
         };
         var cancel=new Button { AutoSize=true, Text="Cancel / Άκυρο", DialogResult=DialogResult.Cancel };
-        var actions=new FlowLayoutPanel { AutoSize=true, Dock=DockStyle.Fill };
+        var actions=new FlowLayoutPanel { AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink, WrapContents=true, Dock=DockStyle.Fill };
         actions.Controls.Add(apply);actions.Controls.Add(dependencies);actions.Controls.Add(refreshRecovery);actions.Controls.Add(cancel);
         void Describe()
         {
@@ -119,6 +119,16 @@ internal sealed class ShellPickerForm : Form
         };
         layout.Controls.Add(current,0,0); layout.Controls.Add(detail,0,1); layout.Controls.Add(choices,0,2);
         layout.Controls.Add(preview,0,3); layout.Controls.Add(actions,0,4); Controls.Add(layout);
+        // Use the real DPI-adjusted client width, not fixed 820px label limits.
+        void FitText()
+        {
+            var width=Math.Max(1,layout.ClientSize.Width-layout.Padding.Horizontal-12);
+            foreach(var label in new[]{current,detail,preview})
+                if(label.MaximumSize.Width!=width)label.MaximumSize=new Size(width,0);
+        }
+        layout.SizeChanged+=(_,_)=>FitText();
+        DpiChanged+=(_,_)=>FitText();
+        FitText();
         AcceptButton=apply; CancelButton=cancel; Describe();
     }
     private static string DescribeRecipe(ShellPicker.Recipe r) =>
