@@ -188,3 +188,12 @@ test('retired Appearance is absent from active catalogs but its exact negative f
   assert.ok(workflow.includes('$lock.legacyProviders | Where-Object id -eq $spec.id'));
   assert.ok(workflow.includes("Legacy Appearance exclusion not evidenced"));
 });
+
+
+test('compatibility workflow scopes Node discovery to active tests, never archived QA', () => {
+  const workflow = source('.github/workflows/plugin-compatibility.yml');
+  assert.ok(workflow.includes('Get-ChildItem -LiteralPath tests -Recurse -File'));
+  assert.ok(workflow.includes('node --test @testFiles'));
+  assert.ok(workflow.includes("throw 'No active Node tests found'"));
+  assert.doesNotMatch(workflow, /^\s*node --test\s*$/m);
+});

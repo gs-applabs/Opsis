@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "recorded": "2026-12-09",
+  "ownerStatement": "The owner confirmed in chat that the approved seasonal wallpapers are the R5 set in Downloads.",
+  "nature": "reconstructions (their manifests say Reconstruction); not the historical original bytes",
+  "archive": "OPSIS-Spectrum-Six-Seasonal-R5-REVIEW.zip",
+  "archiveSha256": "34b22ab0417215b26d32986467f66bdb9ff13d63a9fb474d214d614432cd9b69",
+  "localBackup": "C:/w/_incoming/approved-wallpapers/seasonal-r5",
+  "notDone": ["repository binary persistence", "add-on packaging", "Windows install and playback check", "publication"],
+  "videos": [
+    {"scene": "autumn", "sha256": "4ebdb726c0cb6bfe952650d280071bf1643e91868297f39c3a59d14fae858f11", "video": "vp9 1920x1080 60fps 60s"},
+    {"scene": "carnival", "sha256": "4b4ab4672745c20c5333c1fb0a45dff909e3dfb1d6b0f23c9c71c5e2c27d476d", "video": "vp9 1920x1080 60fps 60s"},
+    {"scene": "easter", "sha256": "c9736273a76c2b262769353dcd9d490902abb516d16c470982315ee71d171699", "video": "vp9 1920x1080 60fps 60s"},
+    {"scene": "spring", "sha256": "4dd0f567ed5c9e97eba13609648de7a8e0e64175910c09323025ff7d0d255434", "video": "vp9 1920x1080 60fps 60s"},
+    {"scene": "summer", "sha256": "15e4994b06661a7d3b05d1201118085931b02469b7fa65537ccc0039628fa2ac", "video": "vp9 1920x1080 60fps 60s"},
+    {"scene": "winter", "sha256": "9d36035625276aaf67b39cfbbe02325f701340952a1e050c6607133842a81529", "video": "vp9 1920x1080 60fps 60s"}
+  ]
+}
