@@ -1008,13 +1008,10 @@ namespace MotionDesk.Services
                 bool shellHold = safeMode;
                 try { shellHold |= DeskStripHostEngine.SessionPermitted && DeskStripHostEngine.Instance.GetSettings().StartEnabled; }
                 catch (Exception) { shellHold = true; }
-                // P3/P5 hosts may provide the extra post-Windows-Update hold.
-                // It is deliberately optional for the stable 2.8.0 host.
-                var guard = typeof(PluginHost).Assembly.GetType(
-                    "MotionDesk.Services.WindowsUpdateGuard");
-                var prop = guard?.GetProperty("RequiresReview",
-                    BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (prop?.GetValue(null) is true) shellHold = true;
+                // The 3800 host owns the guard directly. Keep the optional provider
+                // ABI, but include runtime holds and restart requirements in the shell decision.
+                shellHold |= WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+                    WindowsUpdateGuard.RestartRequired;
                 setter.Invoke(plugin, new object[] { safeMode, shellHold, SharedCrawlerWeather });
             }
             catch (Exception ex)

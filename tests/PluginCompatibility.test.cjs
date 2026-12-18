@@ -197,3 +197,13 @@ test('compatibility workflow scopes Node discovery to active tests, never archiv
   assert.ok(workflow.includes("throw 'No active Node tests found'"));
   assert.doesNotMatch(workflow, /^\s*node --test\s*$/m);
 });
+
+
+test('Crawler P0 environment preserves dispatch admission and all Windows shell holds', () => {
+  const host = source('src/Services/PluginHost.cs');
+  assert.match(host, /NotifyCrawlerP0EnvironmentChanged\(\)[\s\S]*?Snap\(\)\.Where\(CanDispatch\)/);
+  assert.match(host, /shellHold \|= WindowsUpdateGuard\.RequiresReview \|\| WindowsUpdateGuard\.RuntimeHold \|\|\s*WindowsUpdateGuard\.RestartRequired/);
+  assert.match(host, /DeskStripHostEngine\.SessionPermitted && DeskStripHostEngine\.Instance\.GetSettings\(\)\.StartEnabled/);
+  assert.match(host, /GetMethod\("SetOpsisP0Environment"/);
+  assert.match(host, /WeatherService\.GetWallpaperWeatherJsonAsync\(latitude, longitude\)/);
+});
