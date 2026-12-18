@@ -92,18 +92,82 @@ internal static class EraShellIconArt
                 Poly(vista?new PointF[]{new(4,13),new(30,9),new(26,28),new(5,28)}:
                     new PointF[]{new(3,13),new(29,11),new(27,28),new(4,28)},Color.FromArgb(255,244,183),gold);
             }
-            void Document()
+            void Document(bool text=false)
             {
-                Poly(new PointF[] { new(8,3),new(21,3),new(27,9),new(27,28),new(8,28) },Color.White,Color.FromArgb(221,235,246));
-                Poly(new PointF[] { new(21,3),new(21,9),new(27,9) },Color.White,Color.FromArgb(170,199,220));
-                Line(12,14,23,14); Line(12,18,23,18); Line(12,22,20,22);
+                // Authored paper forms: folded XP sheet, dimensional
+                // Vista/7 sheets, flat 8/10 and rounded Fluent 11.
+                if(era=="11")
+                {
+                    using var shape=new GraphicsPath();
+                    shape.AddArc(6,3,5,5,180,90);shape.AddLine(8.5f,3,21,3);
+                    shape.AddLine(21,3,27,9);shape.AddLine(27,9,27,26);
+                    shape.AddArc(22,24,5,5,0,90);shape.AddArc(6,24,5,5,90,90);shape.CloseFigure();
+                    using var fill=new LinearGradientBrush(new RectangleF(6,3,21,26),Color.White,Color.FromArgb(218,231,247),90f);
+                    g.FillPath(fill,shape);
+                    using var fold=new SolidBrush(Color.FromArgb(172,201,232));
+                    g.FillPolygon(fold,new PointF[]{new(21,3),new(21,9),new(27,9)});
+                }
+                else if(era is "8" or "10")
+                {
+                    using var paper=new SolidBrush(era=="8"?Color.FromArgb(247,248,249):Color.FromArgb(239,244,249));
+                    using var fold=new SolidBrush(era=="8"?Color.FromArgb(175,184,192):Color.FromArgb(181,200,222));
+                    float left=era=="8"?7:5,corner=era=="8"?20:21;
+                    g.FillPolygon(paper,new PointF[]{new(left,3),new(corner,3),new(27,10),new(27,29),new(left,29)});
+                    g.FillPolygon(fold,new PointF[]{new(corner,3),new(corner,10),new(27,10)});
+                    using var edgePen=new Pen(era=="8"?Color.FromArgb(115,125,133):Color.FromArgb(130,152,174));
+                    g.DrawLines(edgePen,new PointF[]{new(left,3),new(corner,3),new(27,10),new(27,29),new(left,29),new(left,3)});
+                }
+                else
+                {
+                    if(era!="XP")
+                    {
+                        using var shadow=new SolidBrush(Color.FromArgb(65,35,59,80));
+                        g.FillRectangle(shadow,8,6,20,24);
+                    }
+                    float left=era=="XP"?8:era=="Vista"?6:7,foldX=era=="XP"?20:era=="Vista"?19:21;
+                    Poly(new PointF[]{new(left,3),new(foldX,3),new(27,10),new(27,28),new(left,28)},Color.White,Color.FromArgb(221,235,246));
+                    Poly(new PointF[]{new(foldX,3),new(foldX,10),new(27,10)},Color.White,Color.FromArgb(170,199,220));
+                }
+                if(text)
+                {
+                    using var strokes=new Pen(flat?Color.FromArgb(105,126,150):edge,era=="11"?1.1f:1.35f);
+                    for(int y=13;y<=24;y+=4)g.DrawLine(strokes,10,y,y==21?20:23,y);
+                }
             }
             void Monitor(RectangleF r)
             {
-                Panel(r,Color.FromArgb(222,229,234),Color.FromArgb(127,149,164));
-                Panel(RectangleF.Inflate(r,-2,-2),light,blue);
-                Line(r.X+r.Width/2,r.Bottom,r.X+r.Width/2,r.Bottom+3);
-                Line(r.X+r.Width/4,r.Bottom+3,r.X+r.Width*3/4,r.Bottom+3);
+                bool crt=era=="XP",glass=era is "Vista" or "7";
+                float unit=Math.Min(r.Width,r.Height)/20f;
+                if(crt)
+                {
+                    Panel(r,Color.FromArgb(241,237,221),Color.FromArgb(153,154,144));
+                    Panel(RectangleF.Inflate(r,-3*unit,-3*unit),light,blue);
+                }
+                else if(glass)
+                {
+                    Panel(r,era=="Vista"?Color.FromArgb(99,111,118):Color.FromArgb(214,225,237),Color.FromArgb(35,51,67));
+                    Panel(RectangleF.Inflate(r,-2*unit,-2*unit),light,blue);
+                }
+                else
+                {
+                    using var bezel=new SolidBrush(era=="11"?Color.FromArgb(79,98,124):Color.FromArgb(47,64,80));
+                    if(era=="11")
+                    {
+                        using var path=new GraphicsPath();
+                        float d=Math.Max(1,unit*3);
+                        path.AddArc(r.X,r.Y,d,d,180,90);path.AddArc(r.Right-d,r.Y,d,d,270,90);
+                        path.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);path.AddArc(r.X,r.Bottom-d,d,d,90,90);path.CloseFigure();
+                        g.FillPath(bezel,path);
+                    }
+                    else g.FillRectangle(bezel,r);
+                    var screen=RectangleF.Inflate(r,-unit*1.6f,-unit*1.6f);
+                    using var display=new LinearGradientBrush(screen,era=="11"?Color.FromArgb(125,194,249):blue,blue,90f);
+                    g.FillRectangle(display,screen);
+                }
+                float middle=r.X+r.Width/2;
+                using var stand=new Pen(crt?Color.FromArgb(139,139,125):edge,Math.Max(1,unit*1.8f));
+                g.DrawLine(stand,middle,r.Bottom,middle,r.Bottom+2*unit);
+                g.DrawLine(stand,r.X+r.Width/4,r.Bottom+3*unit,r.X+r.Width*3/4,r.Bottom+3*unit);
             }
             void Recycle(bool full)
             {
@@ -167,7 +231,14 @@ internal static class EraShellIconArt
                     Folder();Poly(new PointF[]{new(9,8),new(20,8),new(20,3),new(30,12),new(20,21),new(20,16),new(9,16)},light,blue);break;
                 case "folder-open":
                     Folder();
-                    Poly(new PointF[]{new(4,17),new(30,14),new(25,28),new(3,28)},Color.FromArgb(255,245,191),gold);break;
+                    if(flat)
+                    {
+                        using var front=new SolidBrush(era=="11"?Color.FromArgb(255,220,128):Color.FromArgb(255,226,145));
+                        g.FillPolygon(front,era=="11"?new PointF[]{new(2,15),new(30,13),new(27,27),new(4,28)}:
+                            new PointF[]{new(2,16),new(30,16),new(26,28),new(4,28)});
+                    }
+                    else Poly(new PointF[]{new(4,17),new(30,14),new(25,28),new(3,28)},Color.FromArgb(255,245,191),gold);
+                    break;
                 case "drive":
                     Poly(new PointF[]{new(4,12),new(8,5),new(24,5),new(28,12),new(28,25),new(4,25)},
                         Color.FromArgb(243,246,248),Color.FromArgb(154,174,185));
@@ -182,7 +253,7 @@ internal static class EraShellIconArt
                     Poly(new PointF[]{new(5,23),new(13,13),new(20,20),new(27,16),new(27,23)},Color.FromArgb(164,217,117),Color.FromArgb(53,139,65));break;
                 case "back": case "forward": case "up": case "refresh": Navigation(role);break;
                 case "file": Document();break;
-                case "file-text": Document();break;
+                case "file-text": Document(true);break;
                 case "file-image":
                     Document();Panel(new RectangleF(10,12,15,12),Color.White,light);
                     Poly(new PointF[]{new(11,23),new(16,16),new(20,21),new(24,17),new(24,23)},Color.FromArgb(153,213,94),Color.FromArgb(54,128,64));break;
@@ -197,7 +268,7 @@ internal static class EraShellIconArt
                     Document();Panel(new RectangleF(10,11,15,12),Color.White,light);using(var title=new SolidBrush(blue))g.FillRectangle(title,10,11,15,3);break;
                 case "file-link":
                     Document();Panel(new RectangleF(4,20,13,11),Color.White,light);using(var arrow=new Pen(blue,2)){g.DrawLine(arrow,7,28,14,22);g.DrawLines(arrow,new PointF[]{new(8,22),new(14,22),new(14,28)});}break;
-                case "documents": Folder(); Document(); break;
+                case "documents": Folder(); Document(true); break;
                 case "pictures":
                     Folder(); Panel(new RectangleF(11,5,18,16),Color.White,Color.FromArgb(195,225,246));
                     Poly(new PointF[] { new(13,19),new(19,10),new(23,16),new(26,13),new(28,19) },Color.FromArgb(150,205,98),Color.FromArgb(59,136,68)); break;

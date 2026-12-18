@@ -2985,7 +2985,7 @@ try
     }
     Check(MotionDesk.Services.ShellPicker.For("Windows 11").Button=="Era 11"&&
         MotionDesk.UI.OpsisStartButtonArt.IsValid("Win11 Fluent"),"Historical Windows 11 Start and existing custom variant remain distinct");
-    foreach(string role in new[]{"folder","back","forward"})
+    foreach(string role in new[]{"folder","folder-open","file","file-text","computer","desktop","network","back","forward"})
     {
         var fingerprints=new HashSet<string>();
         foreach(string era in new[]{"XP","Vista","7","8","10","11"})
@@ -2996,6 +2996,15 @@ try
         }
         Check(fingerprints.Count==6,"Distinct era role artwork: "+role);
     }
+    foreach(string era in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var generic=MotionDesk.UI.EraShellIconArt.Render(era,"file",48)!;
+        using var textFile=MotionDesk.UI.EraShellIconArt.Render(era,"file-text",48)!;
+        using var a=new MemoryStream();using var b=new MemoryStream();
+        generic.Save(a,System.Drawing.Imaging.ImageFormat.Png);textFile.Save(b,System.Drawing.Imaging.ImageFormat.Png);
+        Check(!a.ToArray().SequenceEqual(b.ToArray()),"Text file has distinct artwork: "+era);
+    }
+
     StartStudioPreferences.SetStartButton("Win11 Glass");
     Check(StartStudioPreferences.Read().StartButtonStyle == "Win11 Glass",
         "P2 rounded-square Windows 11 Start button persists");
