@@ -65,6 +65,19 @@ internal static class ContainerEdgeGeometry
             h = point.X < cx ? ContainerResizeEdge.Left : point.X >= size.Width-cx ? ContainerResizeEdge.Right : ContainerResizeEdge.None;
         return h|v;
     }
+    // Drag scrolling is confined to the actual content viewport. The centre
+    // stays stationary, even when title bars or tabs are under the pointer.
+    internal static int DragScrollDelta(Rectangle viewport, Point point, int edgeBand, int maxStep, int offset, int maximum)
+    {
+        if (viewport.Width <= 0 || viewport.Height < 3 || !viewport.Contains(point) || maximum <= 0 || maxStep <= 0) return 0;
+        int band = Math.Clamp(edgeBand, 1, (viewport.Height - 1) / 2);
+        int y = point.Y - viewport.Top;
+        int distance = y < band ? band - y : y >= viewport.Height - band ? y - (viewport.Height - band) + 1 : 0;
+        if (distance == 0) return 0;
+        int step = (int)Math.Max(1L, ((long)maxStep * distance + band - 1) / band);
+        int current = Math.Clamp(offset, 0, maximum);
+        return y < band ? -Math.Min(step, current) : Math.Min(step, maximum - current);
+    }
     internal static Rectangle Resize(Rectangle start, Size delta, ContainerResizeEdge edge, Rectangle area, Size minimum)
     {
         if (area.Width <= 0 || area.Height <= 0 || edge == ContainerResizeEdge.None) return start;

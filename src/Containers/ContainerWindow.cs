@@ -655,6 +655,7 @@ namespace MotionDesk.Containers
         public void SelectTab(int i)
         {
             if (!TabsOn || i < 0 || i >= Model.Tabs.Count || i == Model.CurrentTab) return;
+            StopScroll();
             _tabScroll[Model.Tabs[Math.Clamp(Model.CurrentTab, 0, Model.Tabs.Count - 1)]] = _scroll;
             Model.CurrentTab = i;
             _scroll = ItemLayout.ClampScroll(_tabScroll.GetValueOrDefault(Model.Tabs[i]), Items.Count);
@@ -668,6 +669,7 @@ namespace MotionDesk.Containers
             if (Model.Tabs.Count == 0) { Model.Tabs.Add(new ContainerTab { Name = "Tab 1", Items = new List<ContainerItem>(Model.Items) }); Model.Items.Clear(); }     // enabling tabs moves the icons into the first tab
             Model.Tabs.Add(new ContainerTab { Name = string.IsNullOrWhiteSpace(name) ? "Tab " + (Model.Tabs.Count + 1) : name });
             ContainerHost.EnsureTabTargets(Model);
+            StopScroll();
             Model.TabsEnabled = true; Model.CurrentTab = Model.Tabs.Count - 1; _scroll = 0; ClearSelection(); Dirty(); Changed?.Invoke(Model);
         }
         public void RemoveTab(int i)
@@ -706,7 +708,7 @@ namespace MotionDesk.Containers
                 if (Visible) RefreshPortal();
                 else { _portalRefreshRevision++; _portalTimer.Stop(); }
             }
-            if (Visible) Dirty(); else _repaint.Stop();
+            if (Visible) Dirty(); else { StopScroll(); _dropActive = false; _repaint.Stop(); }
         }
         protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (!IsCollapsed) _scroll = ItemLayout.ClampScroll(_scroll, Items.Count); Dirty(); }
         protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Dirty(); }
@@ -972,7 +974,7 @@ namespace MotionDesk.Containers
             var edge = ContainerEdgeGeometry.ResolveReveal(RevealEdgeOf(Model), expanded, area);
             bool edgeChanged = _displayRevealEdge != edge;
             _displayRevealEdge = edge;
-            if (IsCollapsed) { _scrollGliding = false; _scrollTimer?.Stop(); _scrollTarget = _scroll; }
+            if (IsCollapsed) StopScroll();
             var target = IsCollapsed ? ContainerEdgeGeometry.TitleBounds(expanded, Metrics.TitleBarHeight, edge) : expanded;
             SetFrameBounds(target);
             if (edgeChanged) Dirty();
@@ -1105,6 +1107,7 @@ namespace MotionDesk.Containers
                 int index = ContainerNavigation.Move(_selected, nav.Value, cols, Items.Count, Math.Max(1, ItemLayout.Viewport.Height / Math.Max(1, ItemLayout.RowHeight)));
                 if ((key & Keys.Control) != 0 && (key & Keys.Shift) == 0) _selected = index;
                 else UpdateSelection(index, (key & Keys.Shift) != 0, false);
+                StopScroll();
                 if (_selected >= 0) _scroll = ItemLayout.ScrollIntoView(_selected, Items.Count, _scroll);
                 Dirty(); return true;
             }
@@ -1166,7 +1169,7 @@ namespace MotionDesk.Containers
             public override AccessibleStates State => _w.IsCollapsed ? AccessibleStates.Invisible | AccessibleStates.Offscreen : AccessibleStates.Selectable | AccessibleStates.Focusable |
                 (Item is { } item && _w._selection.Contains(item.Path) ? AccessibleStates.Selected : 0) | (_w._selected == _i ? AccessibleStates.Focused : 0);
             public override Rectangle Bounds => _w.IsCollapsed ? Rectangle.Empty : _w.RectangleToScreen(_w.ItemLayout.CellRect(_i, _w._scroll));
-            public override void Select(AccessibleSelection flags) { if (!_w.IsCollapsed && (flags & AccessibleSelection.TakeSelection) != 0) { _w.UpdateSelection(_i, false, false); _w._scroll = _w.ItemLayout.ScrollIntoView(_i, _w.Items.Count, _w._scroll); _w.Dirty(); } }
+            public override void Select(AccessibleSelection flags) { if (!_w.IsCollapsed && (flags & AccessibleSelection.TakeSelection) != 0) { _w.StopScroll(); _w.UpdateSelection(_i, false, false); _w._scroll = _w.ItemLayout.ScrollIntoView(_i, _w.Items.Count, _w._scroll); _w.Dirty(); } }
         }
 
         // ---- context menu: the container's OWN small menu (no shell extensions loaded into our process); every action is isolated by try/catch ----
@@ -1370,11 +1373,13 @@ namespace MotionDesk.Containers
             if (DragLog.Count < 400) DragLog.Add("enter allowed=" + e.AllowedEffect + " formats=" + string.Join(",", e.Data?.GetFormats() ?? Array.Empty<string>()));
             DropEffectFor(e);
             if (e.Effect != DragDropEffects.None) { ExpandForDrop(); ShowTransferPathPreview(e); }
+            UpdateDragScroll(e);
         }
-        protected override void OnDragOver(DragEventArgs e) { base.OnDragOver(e); DropEffectFor(e); }
+        protected override void OnDragOver(DragEventArgs e) { base.OnDragOver(e); DropEffectFor(e); UpdateDragScroll(e); }
         protected override void OnDragLeave(EventArgs e)
         {
             base.OnDragLeave(e);
+            StopScroll();
             HideTransferPathPreview();
             _dropActive = false;
             EndDropExpansion();
@@ -1383,6 +1388,7 @@ namespace MotionDesk.Containers
         protected override void OnDragDrop(DragEventArgs e)
         {
             base.OnDragDrop(e);
+            StopScroll();
             HideTransferPathPreview();
             _dropActive = false;
             // End on the next message turn, after the drag/drop operation has finished.
@@ -1413,25 +1419,80 @@ namespace MotionDesk.Containers
 
         /// <summary>Scroll by wheel notches (positive = down).</summary>
         // 2.8.0.2510: smooth scrolling. The wheel / keys set a TARGET and the position glides to it (ease-out, about 150 ms) instead of jumping a whole step; with animations off it jumps as before.
-        private int _scrollTarget; private bool _scrollGliding; private System.Windows.Forms.Timer? _scrollTimer;
+        private int _scrollTarget;
+        private bool _scrollGliding, _dragScrolling;
+        private System.Windows.Forms.Timer? _scrollTimer;
+        private void StopScroll()
+        {
+            _scrollGliding = _dragScrolling = false;
+            _scrollTimer?.Stop();
+            _scrollTarget = _scroll;
+        }
+        private void StartScrollTimer(int interval)
+        {
+            if (_scrollTimer == null)
+            {
+                _scrollTimer = new System.Windows.Forms.Timer();
+                _scrollTimer.Tick += GlideTick;
+            }
+            if (_scrollTimer.Interval != interval) _scrollTimer.Interval = interval;
+            if (!_scrollTimer.Enabled) _scrollTimer.Start();
+        }
+        private int DragScrollStep(Point point)
+        {
+            if (!_dropActive || !Visible || IsCollapsed || IsDisposed) return 0;
+            var layout = ItemLayout;
+            return ContainerEdgeGeometry.DragScrollDelta(layout.Viewport, point,
+                Math.Max(1, (int)Math.Round(28 * DpiScale)),
+                Math.Max(1, (int)Math.Round(18 * DpiScale)), _scroll, layout.MaxScroll(Items.Count));
+        }
+        private void UpdateDragScroll(DragEventArgs e)
+        {
+            if (e.Effect == DragDropEffects.None || DragScrollStep(PointToClient(new Point(e.X, e.Y))) == 0)
+            {
+                StopScroll();
+                return;
+            }
+            _scrollGliding = false;
+            _dragScrolling = true;
+            _scrollTarget = _scroll;
+            StartScrollTimer(35);
+        }
         public void ScrollBy(int pixels)
         {
-            if (IsCollapsed) return;
-            if (!MotionDesk.Services.AppSettings.Peek().EnableAnimations) { _scroll = ItemLayout.ClampScroll(_scroll + pixels, Items.Count); _scrollGliding = false; Dirty(); return; }
+            if (IsCollapsed || _dropActive || IsDisposed) return;
+            if (!MotionDesk.Services.AppSettings.Peek().EnableAnimations)
+            {
+                StopScroll();
+                _scroll = ItemLayout.ClampScroll(_scroll + pixels, Items.Count);
+                _scrollTarget = _scroll;
+                Dirty();
+                return;
+            }
             _scrollTarget = ItemLayout.ClampScroll((_scrollGliding ? _scrollTarget : _scroll) + pixels, Items.Count);
-            _scrollGliding = true;
-            _scrollTimer ??= new System.Windows.Forms.Timer { Interval = 8 };
-            _scrollTimer.Tick -= GlideTick; _scrollTimer.Tick += GlideTick;
-            _scrollTimer.Start();
+            _dragScrolling = false;
+            _scrollGliding = _scrollTarget != _scroll;
+            if (_scrollGliding) StartScrollTimer(8); else StopScroll();
         }
 
         private void GlideTick(object? sender, EventArgs e)
         {
-            if (IsCollapsed) { _scrollGliding = false; _scrollTimer?.Stop(); _scrollTarget = _scroll; return; }
+            if (IsDisposed || !Visible || IsCollapsed) { StopScroll(); return; }
+            if (_dragScrolling)
+            {
+                int step = DragScrollStep(PointToClient(Cursor.Position));
+                if (step == 0) { StopScroll(); return; }
+                _scroll = ItemLayout.ClampScroll(_scroll + step, Items.Count);
+                _scrollTarget = _scroll;
+                Dirty();
+                return;
+            }
+            if (!_scrollGliding) { StopScroll(); return; }
+            _scrollTarget = ItemLayout.ClampScroll(_scrollTarget, Items.Count);
             int diff = _scrollTarget - _scroll;
-            if (!_scrollGliding || IsDisposed || Math.Abs(diff) <= 1) { _scroll = ItemLayout.ClampScroll(_scrollTarget, Items.Count); _scrollGliding = false; _scrollTimer?.Stop(); Dirty(); return; }
-            int step = (int)Math.Round(diff * 0.26); if (step == 0) step = Math.Sign(diff);
-            _scroll = ItemLayout.ClampScroll(_scroll + step, Items.Count);
+            if (Math.Abs(diff) <= 1) { _scroll = _scrollTarget; StopScroll(); Dirty(); return; }
+            int glideStep = (int)Math.Round(diff * 0.26); if (glideStep == 0) glideStep = Math.Sign(diff);
+            _scroll = ItemLayout.ClampScroll(_scroll + glideStep, Items.Count);
             Dirty();
         }
 

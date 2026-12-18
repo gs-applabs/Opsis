@@ -228,6 +228,7 @@ internal sealed partial class ContainerWindow
         if (Model.Kind != ContainerKind.Portal || !Directory.Exists(folder)) return;
         _portalDirectory = folder;
         ClearSelection();
+        StopScroll();
         _scroll = 0;
         RefreshPortal();
     }
@@ -349,6 +350,7 @@ internal sealed partial class ContainerWindow
         else (Model.Extra ??= new())[FilterKey] = value;
         _filteredInput = _filteredItems = null;
         _filterCount = 0;
+        StopScroll();
         _scroll = 0;
         ClearSelection(); Dirty(); Changed?.Invoke(Model);
     }

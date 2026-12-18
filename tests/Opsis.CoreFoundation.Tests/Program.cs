@@ -362,6 +362,18 @@ foreach(var edge in new[]{ContainerRevealEdge.Left,ContainerRevealEdge.Right})
     Check(ContainerEdgeGeometry.ExpandFromTitle(title,portraitLeft.Size,edge)==moved,"moving side strip preserves full geometry "+edge);
     Check(ContainerEdgeGeometry.ParseReveal(ContainerEdgeGeometry.RevealKey(edge))==edge,"persist side mode "+edge);
 }
+var scrollViewport = new Rectangle(8,40,180,200);
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,40),28,18,100,500)==-18,"drag scroll top edge full speed");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,239),28,18,100,500)==18,"drag scroll bottom edge full speed");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,67),28,18,100,500)==-1,"drag scroll graded speed");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,140),28,18,100,500)==0,"drag scroll centre stationary");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,39),28,18,100,500)==0,"drag scroll ignores title and tabs");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(188,239),28,18,100,500)==0,"drag scroll ignores outside");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,40),28,18,3,500)==-3,"drag scroll clamps top");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,239),28,18,498,500)==2,"drag scroll clamps bottom");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,239),28,18,500,500)==0,"drag scroll stops at end");
+Check(ContainerEdgeGeometry.DragScrollDelta(scrollViewport,new Point(20,40),28,18,0,0)==0,"no drag scroll for fitting content");
+Check(ContainerEdgeGeometry.DragScrollDelta(new Rectangle(0,0,1,2),new Point(0,0),28,18,100,500)==0,"no drag scroll for tiny viewport");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider
