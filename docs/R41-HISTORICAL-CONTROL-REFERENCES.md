@@ -30,3 +30,6 @@ Each era is referenced against its own shipping desktop interface; Windows 11 Fl
 ## PASS 22: selection and icon-size evidence
 - XP 2001 controls guide specifies the 16px radio glyph, disabled text RGB 161/161/146, white combo field and disabled RGB 201/199/186. The native combo outer frame is still a fallback. Radio buttons are used only for mutually exclusive saved-session opening scopes, following the Windows 7 radio guide.
 - Microsoft Vista/7 icon guidelines require front-facing artwork at 16px and smaller, rather than a scaled perspective view. Windows 11 lineage is distinguished from retail Windows 10 using Microsoft's March 24, 2021 preview changelog and its drive/bin before/after reference. Current artwork is approximate; exact silhouettes and DPI screenshots remain open.
+
+## PASS 24 — slider and context menu
+XP 2001 controls guide differentiates pointed horizontal and square vertical slider thumbs, and defines blue menu selection RGB 49/106/197, white background and gray separators. Windows 7 slider/menu guides are independent references for the Aero-era interpretation. Native NM_CUSTOMDRAW is used for the horizontal trackbar only; routing and appearance require runtime evidence. Scrollbar and combo frame remain open.

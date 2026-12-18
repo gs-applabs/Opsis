@@ -348,6 +348,9 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _hidden.SetProfile(_era,high);
         _batchProgress.SetProfile(_era,high);
         _itemMenu.Font=EraShellTypography.Body(_era);
+        if(!high&&EraClassicControlArt.Supports(_era))
+            _itemMenu.Renderer=new EraExplorerMenuRenderer(_era);
+        else _itemMenu.RenderMode=ToolStripRenderMode.System;
         foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;

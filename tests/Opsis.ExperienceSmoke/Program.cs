@@ -3040,6 +3040,18 @@ try
         MotionDesk.UI.EraExplorerLayout.For("10").UpAtAddress&&
         MotionDesk.UI.EraExplorerLayout.For("11").Rows.SequenceEqual(new[]{"tabs","address","commands"}),
         "Explorer layout follows shipping-era command/address order; legacy tabs are OPSIS extensions");
+    foreach(string sliderEra in new[]{"XP","Vista","7"})
+    {
+        using var sliderNormal=new System.Drawing.Bitmap(18,24);
+        using var sliderHot=new System.Drawing.Bitmap(18,24);
+        using(var gNormal=System.Drawing.Graphics.FromImage(sliderNormal))
+            MotionDesk.UI.EraVolumeTrackBar.DrawThumb(gNormal,new System.Drawing.Rectangle(0,0,18,24),sliderEra,false,false,false);
+        using(var gHot=System.Drawing.Graphics.FromImage(sliderHot))
+            MotionDesk.UI.EraVolumeTrackBar.DrawThumb(gHot,new System.Drawing.Rectangle(0,0,18,24),sliderEra,false,false,true);
+        Check(sliderNormal.GetPixel(9,20).A>0&&sliderNormal.GetPixel(1,22).A==0&&
+            Enumerable.Range(0,18).Any(x=>Enumerable.Range(0,24).Any(y=>sliderNormal.GetPixel(x,y).ToArgb()!=sliderHot.GetPixel(x,y).ToArgb())),
+            "Historical horizontal pointed slider with hover: "+sliderEra);
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

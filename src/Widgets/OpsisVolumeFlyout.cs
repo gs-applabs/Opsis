@@ -12,7 +12,7 @@ namespace MotionDesk.Widgets;
 internal sealed class OpsisVolumeFlyout : Form
 {
     private static OpsisVolumeFlyout? _current;
-    private readonly TrackBar _volume = new() { Minimum = 0, Maximum = 100, TickStyle = TickStyle.None, Dock = DockStyle.Top };
+    private readonly EraVolumeTrackBar _volume = new() { Minimum = 0, Maximum = 100, TickStyle = TickStyle.None, Dock = DockStyle.Top };
     private readonly EraCheckBox _mute = new() { Text = "Mute / Σίγαση", Dock = DockStyle.Top };
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 48, AutoEllipsis = true };
     private bool _loading;
@@ -49,6 +49,7 @@ internal sealed class OpsisVolumeFlyout : Form
             try{era=StartStudioPreferences.Read().CompanionMenuStyle;}catch(Exception){}
         }
         bool historical=EraClassicControlArt.Supports(era)&&!SystemInformation.HighContrast;
+        _volume.SetProfile(era);
         var reload = new EraCommandButton { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
         if(historical)
         {
@@ -114,6 +115,7 @@ internal sealed class OpsisVolumeFlyout : Form
             reload.Click += (_, _) => RefreshPower();
         }
         Controls.Add(_apply); Controls.Add(reload); Controls.Add(_mute); Controls.Add(_volume); Controls.Add(_status);
+        _volume.AccessibleName="Volume / Ένταση";
         _volume.ValueChanged += (_, _) => UpdateApply();
         _mute.CheckedChanged += (_, _) => UpdateApply();
         _apply.Click += (_, _) => ApplyVolume();
