@@ -1007,5 +1007,15 @@
   "Guide.Theme": "Tema",
   "Guide.Dark": "Koyu",
   "Guide.Light": "Açık",
-  "Guide.Family": "Aileyi tanıyın"
+  "Guide.Family": "Aileyi tanıyın",
+  "QuickSettings.Display": "Ekran",
+  "QuickSettings.Brightness": "Parlaklık",
+  "QuickSettings.NightLight": "Gece ışığı",
+  "QuickSettings.NetworkConnected": "Ağ bağlı",
+  "QuickSettings.NetworkDisconnected": "Ağ bağlantısı yok",
+  "QuickSettings.Battery": "Pil",
+  "QuickSettings.AcPower": "AC güç",
+  "QuickSettings.Mute": "Sesi kapat",
+  "QuickSettings.Unmute": "Sesi aç",
+  "QuickSettings.OpenFailed": "Ayarlar açılamadı"
 }

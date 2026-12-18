@@ -1007,5 +1007,15 @@
   "Guide.Theme": "Design",
   "Guide.Dark": "Dunkel",
   "Guide.Light": "Hell",
-  "Guide.Family": "Die Familie kennenlernen"
+  "Guide.Family": "Die Familie kennenlernen",
+  "QuickSettings.Display": "Anzeige",
+  "QuickSettings.Brightness": "Helligkeit",
+  "QuickSettings.NightLight": "Nachtmodus",
+  "QuickSettings.NetworkConnected": "Netzwerk verbunden",
+  "QuickSettings.NetworkDisconnected": "Keine Netzwerkverbindung",
+  "QuickSettings.Battery": "Akku",
+  "QuickSettings.AcPower": "Netzbetrieb",
+  "QuickSettings.Mute": "Stummschalten",
+  "QuickSettings.Unmute": "Ton einschalten",
+  "QuickSettings.OpenFailed": "Einstellungen konnten nicht geöffnet werden"
 }

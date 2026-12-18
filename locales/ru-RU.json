@@ -1007,5 +1007,15 @@
   "Guide.Theme": "Тема",
   "Guide.Dark": "Тёмная",
   "Guide.Light": "Светлая",
-  "Guide.Family": "Познакомиться с семейством"
+  "Guide.Family": "Познакомиться с семейством",
+  "QuickSettings.Display": "Дисплей",
+  "QuickSettings.Brightness": "Яркость",
+  "QuickSettings.NightLight": "Ночной свет",
+  "QuickSettings.NetworkConnected": "Сеть подключена",
+  "QuickSettings.NetworkDisconnected": "Нет подключения к сети",
+  "QuickSettings.Battery": "Батарея",
+  "QuickSettings.AcPower": "Питание от сети",
+  "QuickSettings.Mute": "Выключить звук",
+  "QuickSettings.Unmute": "Включить звук",
+  "QuickSettings.OpenFailed": "Не удалось открыть параметры"
 }

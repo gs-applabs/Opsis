@@ -1235,7 +1235,6 @@ namespace MotionDesk.Widgets
             scroll.BringToFront();
 
             string T(string key) => LocalizationManager.T(key);
-            string Local(string el, string en) => LocalizationManager.CurrentLanguage == "el" ? el : en;
             string unavailable = T("WidgetText.BluetoothUnsupported");
             void AddRow(Control row, int height)
             {
@@ -1284,7 +1283,7 @@ namespace MotionDesk.Widgets
                     using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
                     status.Text = T("Nav.Settings");
                 }
-                catch (Exception) { status.Text = unavailable; }
+                catch (Exception) { status.Text = T("QuickSettings.OpenFailed"); }
             }
 
             var muteBtn = ActionButton(T("Wallpaper.AudioVolume"));
@@ -1297,7 +1296,7 @@ namespace MotionDesk.Widgets
                 var volume = SystemControlService.GetVolumeSnapshot();
                 muteBtn.Enabled = volumeSlider.Enabled = volume.Available;
                 muteBtn.Text = volume.Muted ? "🔇" : "🔊";
-                muteBtn.AccessibleName = T("Wallpaper.AudioVolume") + (volume.Muted ? " · " + T("WidgetText.Muted") : "");
+                muteBtn.AccessibleName = T(volume.Muted ? "QuickSettings.Unmute" : "QuickSettings.Mute");
                 int pct = (int)Math.Round(volume.Volume * 100);
                 updatingVolume = true;
                 try { volumeSlider.Value = Math.Clamp(pct, 0, 100); }
@@ -1312,10 +1311,10 @@ namespace MotionDesk.Widgets
                 RefreshVolumeUi();
             };
 
-            string displayName = Local("Οθόνη", "Display");
+            string displayName = T("QuickSettings.Display");
             var brightnessBtn = ActionButton(displayName);
             brightnessBtn.Click += (_, _) => OpenSettings("ms-settings:display");
-            var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = Local("Φωτεινότητα", "Brightness"), TabStop = true };
+            var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = T("QuickSettings.Brightness"), TabStop = true };
             var brightnessLabel = Readout();
             bool updatingBrightness = false;
             void RefreshBrightnessUi()
@@ -1349,6 +1348,7 @@ namespace MotionDesk.Widgets
             PowerPlanInfo[] displayedPlans = [];
             void RefreshPowerPlans()
             {
+                if (plansBox.DroppedDown) return;
                 var plans = SystemControlService.GetPowerPlans().ToArray();
                 if (displayedPlans.Select(p => (p.Guid, p.Name, p.IsActive))
                     .SequenceEqual(plans.Select(p => (p.Guid, p.Name, p.IsActive))) && plansBox.Items.Count > 0) return;
@@ -1383,7 +1383,7 @@ namespace MotionDesk.Widgets
                 (T("Widgets.Network"), "ms-settings:network"),
                 (T("Widgets.Bluetooth"), "ms-settings:bluetooth"),
                 (T("DCM.Sounds"), "ms-settings:sound"),
-                (Local("Νυχτερινός φωτισμός", "Night light"), "ms-settings:nightlight"),
+                (T("QuickSettings.NightLight"), "ms-settings:nightlight"),
                 (T("Widgets.Notifications"), "ms-settings:notifications"),
                 (T("Nav.Personalization"), "ms-settings:personalization")
             };
@@ -1396,6 +1396,14 @@ namespace MotionDesk.Widgets
             }
             AddRow(shortcuts, 114);
             AddRow(status, 28);
+            var networkLabel = Readout();
+            void RefreshNetwork()
+            {
+                try { networkLabel.Text = T(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() ? "QuickSettings.NetworkConnected" : "QuickSettings.NetworkDisconnected"); }
+                catch (Exception) { networkLabel.Text = unavailable; }
+            }
+            AddRow(networkLabel, 28);
+            RefreshNetwork();
             var batteryLabel = Readout();
             void RefreshBattery()
             {
@@ -1406,7 +1414,7 @@ namespace MotionDesk.Widgets
                 batteryLabel.Text = available
                     ? $"🔋 {power.BatteryLifePercent:P0}" + (power.PowerLineStatus == PowerLineStatus.Online ? " · ⚡" : "")
                     : "⚡ " + (power.PowerLineStatus == PowerLineStatus.Online ? "AC" : "—");
-                batteryLabel.AccessibleName = batteryLabel.Text;
+                batteryLabel.AccessibleName = T(available ? "QuickSettings.Battery" : "QuickSettings.AcPower") + " " + batteryLabel.Text;
             }
             AddRow(batteryLabel, 28);
             RefreshBattery();
@@ -1422,6 +1430,8 @@ namespace MotionDesk.Widgets
                 {
                     RefreshPowerPlans();
                     RefreshBattery();
+                    RefreshNetwork();
+                    RefreshBrightnessUi();
                     nextPlanRefresh = Environment.TickCount64 + 10000;
                 }
             };

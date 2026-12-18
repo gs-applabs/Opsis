@@ -1055,5 +1055,15 @@
   "Guide.Theme": "Theme",
   "Guide.Dark": "Dark",
   "Guide.Light": "Light",
-  "Guide.Family": "Meet the family"
+  "Guide.Family": "Meet the family",
+  "QuickSettings.Display": "Display",
+  "QuickSettings.Brightness": "Brightness",
+  "QuickSettings.NightLight": "Night light",
+  "QuickSettings.NetworkConnected": "Network connected",
+  "QuickSettings.NetworkDisconnected": "No network connection",
+  "QuickSettings.Battery": "Battery",
+  "QuickSettings.AcPower": "AC power",
+  "QuickSettings.Mute": "Mute",
+  "QuickSettings.Unmute": "Unmute",
+  "QuickSettings.OpenFailed": "Unable to open settings"
 }

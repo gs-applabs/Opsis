@@ -1055,5 +1055,15 @@
   "Guide.Theme": "Θέμα",
   "Guide.Dark": "Σκούρο",
   "Guide.Light": "Φωτεινό",
-  "Guide.Family": "Γνωρίστε την οικογένεια"
+  "Guide.Family": "Γνωρίστε την οικογένεια",
+  "QuickSettings.Display": "Οθόνη",
+  "QuickSettings.Brightness": "Φωτεινότητα",
+  "QuickSettings.NightLight": "Νυχτερινός φωτισμός",
+  "QuickSettings.NetworkConnected": "Συνδεδεμένο δίκτυο",
+  "QuickSettings.NetworkDisconnected": "Χωρίς σύνδεση δικτύου",
+  "QuickSettings.Battery": "Μπαταρία",
+  "QuickSettings.AcPower": "Τροφοδοσία ρεύματος",
+  "QuickSettings.Mute": "Σίγαση",
+  "QuickSettings.Unmute": "Ενεργοποίηση ήχου",
+  "QuickSettings.OpenFailed": "Δεν ήταν δυνατό το άνοιγμα των ρυθμίσεων"
 }

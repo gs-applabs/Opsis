@@ -1007,5 +1007,15 @@
   "Guide.Theme": "Tema",
   "Guide.Dark": "Scuro",
   "Guide.Light": "Chiaro",
-  "Guide.Family": "Scopri la famiglia"
+  "Guide.Family": "Scopri la famiglia",
+  "QuickSettings.Display": "Schermo",
+  "QuickSettings.Brightness": "Luminosità",
+  "QuickSettings.NightLight": "Luce notturna",
+  "QuickSettings.NetworkConnected": "Rete connessa",
+  "QuickSettings.NetworkDisconnected": "Nessuna connessione di rete",
+  "QuickSettings.Battery": "Batteria",
+  "QuickSettings.AcPower": "Alimentazione CA",
+  "QuickSettings.Mute": "Disattiva audio",
+  "QuickSettings.Unmute": "Attiva audio",
+  "QuickSettings.OpenFailed": "Impossibile aprire le impostazioni"
 }

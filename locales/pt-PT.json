@@ -1007,5 +1007,15 @@
   "Guide.Theme": "Tema",
   "Guide.Dark": "Escuro",
   "Guide.Light": "Claro",
-  "Guide.Family": "Conheça a família"
+  "Guide.Family": "Conheça a família",
+  "QuickSettings.Display": "Ecrã",
+  "QuickSettings.Brightness": "Brilho",
+  "QuickSettings.NightLight": "Luz noturna",
+  "QuickSettings.NetworkConnected": "Rede ligada",
+  "QuickSettings.NetworkDisconnected": "Sem ligação de rede",
+  "QuickSettings.Battery": "Bateria",
+  "QuickSettings.AcPower": "Alimentação CA",
+  "QuickSettings.Mute": "Silenciar",
+  "QuickSettings.Unmute": "Ativar som",
+  "QuickSettings.OpenFailed": "Não foi possível abrir as definições"
 }

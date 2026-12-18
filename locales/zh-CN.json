@@ -1007,5 +1007,15 @@
   "Guide.Theme": "主题",
   "Guide.Dark": "深色",
   "Guide.Light": "浅色",
-  "Guide.Family": "认识产品系列"
+  "Guide.Family": "认识产品系列",
+  "QuickSettings.Display": "显示",
+  "QuickSettings.Brightness": "亮度",
+  "QuickSettings.NightLight": "夜间模式",
+  "QuickSettings.NetworkConnected": "网络已连接",
+  "QuickSettings.NetworkDisconnected": "无网络连接",
+  "QuickSettings.Battery": "电池",
+  "QuickSettings.AcPower": "交流电源",
+  "QuickSettings.Mute": "静音",
+  "QuickSettings.Unmute": "取消静音",
+  "QuickSettings.OpenFailed": "无法打开设置"
 }

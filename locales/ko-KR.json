@@ -1007,5 +1007,15 @@
   "Guide.Theme": "테마",
   "Guide.Dark": "어둡게",
   "Guide.Light": "밝게",
-  "Guide.Family": "제품군 둘러보기"
+  "Guide.Family": "제품군 둘러보기",
+  "QuickSettings.Display": "디스플레이",
+  "QuickSettings.Brightness": "밝기",
+  "QuickSettings.NightLight": "야간 모드",
+  "QuickSettings.NetworkConnected": "네트워크 연결됨",
+  "QuickSettings.NetworkDisconnected": "네트워크 연결 없음",
+  "QuickSettings.Battery": "배터리",
+  "QuickSettings.AcPower": "AC 전원",
+  "QuickSettings.Mute": "음소거",
+  "QuickSettings.Unmute": "음소거 해제",
+  "QuickSettings.OpenFailed": "설정을 열 수 없습니다"
 }

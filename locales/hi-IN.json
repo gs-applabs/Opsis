@@ -1007,5 +1007,15 @@
   "Guide.Theme": "थीम",
   "Guide.Dark": "गहरा",
   "Guide.Light": "हल्का",
-  "Guide.Family": "परिवार से मिलें"
+  "Guide.Family": "परिवार से मिलें",
+  "QuickSettings.Display": "डिस्प्ले",
+  "QuickSettings.Brightness": "चमक",
+  "QuickSettings.NightLight": "रात्रि प्रकाश",
+  "QuickSettings.NetworkConnected": "नेटवर्क कनेक्ट है",
+  "QuickSettings.NetworkDisconnected": "नेटवर्क कनेक्शन नहीं है",
+  "QuickSettings.Battery": "बैटरी",
+  "QuickSettings.AcPower": "AC पावर",
+  "QuickSettings.Mute": "ध्वनि बंद करें",
+  "QuickSettings.Unmute": "ध्वनि चालू करें",
+  "QuickSettings.OpenFailed": "सेटिंग्स नहीं खुल सकीं"
 }

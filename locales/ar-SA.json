@@ -1007,5 +1007,15 @@
   "Guide.Theme": "السمة",
   "Guide.Dark": "داكن",
   "Guide.Light": "فاتح",
-  "Guide.Family": "تعرّف على العائلة"
+  "Guide.Family": "تعرّف على العائلة",
+  "QuickSettings.Display": "العرض",
+  "QuickSettings.Brightness": "السطوع",
+  "QuickSettings.NightLight": "الإضاءة الليلية",
+  "QuickSettings.NetworkConnected": "الشبكة متصلة",
+  "QuickSettings.NetworkDisconnected": "لا يوجد اتصال بالشبكة",
+  "QuickSettings.Battery": "البطارية",
+  "QuickSettings.AcPower": "طاقة التيار المتردد",
+  "QuickSettings.Mute": "كتم الصوت",
+  "QuickSettings.Unmute": "تشغيل الصوت",
+  "QuickSettings.OpenFailed": "تعذر فتح الإعدادات"
 }

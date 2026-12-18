@@ -1007,5 +1007,15 @@
   "Guide.Theme": "テーマ",
   "Guide.Dark": "ダーク",
   "Guide.Light": "ライト",
-  "Guide.Family": "ファミリーを見る"
+  "Guide.Family": "ファミリーを見る",
+  "QuickSettings.Display": "ディスプレイ",
+  "QuickSettings.Brightness": "明るさ",
+  "QuickSettings.NightLight": "夜間モード",
+  "QuickSettings.NetworkConnected": "ネットワーク接続済み",
+  "QuickSettings.NetworkDisconnected": "ネットワーク未接続",
+  "QuickSettings.Battery": "バッテリー",
+  "QuickSettings.AcPower": "AC 電源",
+  "QuickSettings.Mute": "ミュート",
+  "QuickSettings.Unmute": "ミュート解除",
+  "QuickSettings.OpenFailed": "設定を開けませんでした"
 }
