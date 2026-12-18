@@ -28,3 +28,6 @@ All visual and interaction work, including original Spectrum design, is governed
 
 ## PASS 23 — Explorer header topology
 XP standard buttons above address; Vista/7 address/search above command row, Up retained as an OPSIS extension outside the location row; 8/10 command row above navigation/address; 11 targets the 23H2-style tabs/address/command order, not the initial 2021 release. Sources and limitations in design-reference-register.json. This does not certify native Ribbon, breadcrumb, task-pane or command-bar fidelity. All original companion commands remain available.
+
+## PASS 25 — navigation and task pane
+The XP left-hand file task links use existing commands. Vista and later companion profiles now expose local ancestor breadcrumbs with editable text retained; this reflects the historical change from XP path address to Vista hierarchy. Scope and actual sources in the design register; the task pane and address control remain authored approximations, not a fully certified replica.

@@ -235,6 +235,41 @@
       "validation": "Smoke glyph shape and hover differences added; CI and runtime custom-draw routing, keyboard, DPI, high contrast and reference screenshot acceptance pending.",
       "limitations": "Custom draw may fall back on host controls; not yet physically verified. Vertical sliders, scrollbar and combo chrome not implemented; 8/10/11 host fallback remains. Aero color exactness provisional.",
       "assetRights": "Original painted shapes; no redistributed Windows resources."
+    },
+    {
+      "id": "R41-P25-BREADCRUMBS-XP-TASKS",
+      "kind": "design",
+      "target": "Vista and later Explorer breadcrumb navigation, XP left task pane",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraExplorerBreadcrumbs.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/archive/msdn-magazine/2001/november/new-graphical-interface-enhance-your-programs-with-new-windows-xp-shell-features",
+          "type": "period Microsoft article",
+          "version": "2001 XP"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Features_new_to_Windows_Vista",
+          "type": "historical feature reference",
+          "version": "Vista shipping Explorer, breadcrumb and relocated tasks"
+        },
+        {
+          "url": "https://techcommunity.microsoft.com/blog/AskPerf/windows-8--windows-server-2012-file-explorer/375135",
+          "type": "Microsoft support blog",
+          "version": "Windows 8/Server 2012"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
+          "type": "primary support reference",
+          "version": "Windows 10/11"
+        }
+      ],
+      "decisions": "XP task links invoke existing commands and reuse enabled state; other shells use address ancestor segments after successful local folder read, all ancestors in menu, four visible recent segments plus text edit with existing Ctrl+L. No new native mutation or filesystem authorization path.",
+      "validation": "Pure ancestor/root/reparse syntax tests added; actual navigation and focus on Windows still pending.",
+      "limitations": "Task pane and breadcrumb rendering are original approximations of historical placement, not pixel exact. No folder child dropdowns, native Ribbon reconstruction, full context menu grouping, scrollbar skinning or physical certification. XP sidebar subset only.",
+      "assetRights": "Original controls, no redistributed external assets."
     }
   ]
 }

@@ -3052,6 +3052,13 @@ try
             Enumerable.Range(0,18).Any(x=>Enumerable.Range(0,24).Any(y=>sliderNormal.GetPixel(x,y).ToArgb()!=sliderHot.GetPixel(x,y).ToArgb())),
             "Historical horizontal pointed slider with hover: "+sliderEra);
     }
+    var crumbRoot=MotionDesk.UI.EraExplorerBreadcrumbs.Split(@"C:\");
+    var crumbNested=MotionDesk.UI.EraExplorerBreadcrumbs.Split(@"C:\Users\Example\Documents");
+    Check(crumbRoot.Length==1&&crumbNested.Length==4&&crumbNested[2].Path==@"C:\Users\Example"&&
+        crumbNested[3].Label=="Documents"&&MotionDesk.UI.EraExplorerBreadcrumbs.Split(@"\\server\share").Length==0&&
+        MotionDesk.UI.EraExplorerBreadcrumbs.Split(@"C:\folder\..\other").Length==0&&
+        !MotionDesk.UI.EraExplorerBreadcrumbs.Supports("XP")&&MotionDesk.UI.EraExplorerBreadcrumbs.Supports("Vista"),
+        "Explorer breadcrumbs use validated local ancestor paths and historical profile scope");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

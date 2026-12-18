@@ -41,6 +41,12 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private int _sort;
     private string _era = "Opsis";
     private readonly TextBox _address = new() { Dock = DockStyle.Fill, AccessibleName = "Folder path / Διαδρομή" };
+    private readonly Panel _addressHost=new(){Dock=DockStyle.Fill,MinimumSize=new Size(90,26)};
+    private readonly ToolStrip _crumbs=new(){Dock=DockStyle.Fill,GripStyle=ToolStripGripStyle.Hidden,CanOverflow=true,AutoSize=false,AccessibleName="Folder hierarchy / Ιεραρχία φακέλων"};
+    private bool _editingAddress=true;
+    private readonly TableLayoutPanel _placesHost=new(){Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty};
+    private readonly FlowLayoutPanel _xpTasks=new(){Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=Padding.Empty};
+    private readonly List<(Button Shortcut,Button Owner)> _xpTaskLinks=new();
     private readonly TextBox _search = new() { Dock = DockStyle.Fill, PlaceholderText = "Filter this folder / Φίλτρο φακέλου", AccessibleName = "Filter visible files" };
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
         HideSelection = false, MultiSelect = true, ShowItemToolTips = true };
@@ -121,14 +127,32 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _go = new EraCommandButton { ToolbarCommand=true, AutoSize = true, Text = "Go / Μετάβαση", AccessibleName = "Navigate to folder" };
         _go.Click += async (_,_) => await Navigate(_address.Text);
         _address.KeyDown += async (_,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_address.Text); } };
-        _locationRow.Controls.Add(_address,1,0);_locationRow.Controls.Add(_go,2,0);
+        _addressHost.Controls.Add(_crumbs);_addressHost.Controls.Add(_address);
+        _crumbs.Visible=false;
+        _locationRow.Controls.Add(_addressHost,1,0);_locationRow.Controls.Add(_go,2,0);
         _locationRow.Controls.Add(_navigationRow,0,0);
         _search.TextChanged += (_,_) => DisplayRows();
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(8,0,8,0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,155));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,205));
-        body.Controls.Add(_places,0,0); body.Controls.Add(_list,1,0); body.Controls.Add(_detail,2,0);
+        _placesHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        _placesHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _placesHost.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        _placesHost.Controls.Add(_xpTasks,0,0);_placesHost.Controls.Add(_places,0,1);
+        _xpTasks.Visible=false;
+        body.Controls.Add(_placesHost,0,0); body.Controls.Add(_list,1,0); body.Controls.Add(_detail,2,0);
+        foreach(var pair in new[]{("New folder / Νέος φάκελος",_createFolder),("Rename / Μετονομασία",_renameItem),("Copy to… / Αντιγραφή…",_copyItem),("Move to… / Μετακίνηση…",_moveItem)})
+        {
+            var shortcut=new Button{Text=pair.Item1,AutoSize=true,MaximumSize=new Size(145,0),FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(0,70,213),BackColor=Color.FromArgb(218,231,250)};
+            shortcut.FlatAppearance.BorderSize=0;
+            shortcut.Click+=(_,_)=>{if(pair.Item2.Enabled)pair.Item2.PerformClick();};
+            _xpTaskLinks.Add((shortcut,pair.Item2));
+        }
+        var taskHeading=new Label{Text="File and Folder Tasks / Εργασίες",AutoSize=true,MaximumSize=new Size(145,0),ForeColor=Color.White,BackColor=Color.FromArgb(58,103,183),Padding=new Padding(4)};
+        _xpTasks.Controls.Add(taskHeading);
+        foreach(var pair in _xpTaskLinks)_xpTasks.Controls.Add(pair.Shortcut);
+        _xpTasks.BackColor=Color.FromArgb(218,231,250);
         body.Resize += (_,_) => { body.ColumnStyles[2].Width = body.ClientSize.Width < 850 ? 0 : 205; };
         _list.Columns.Add("Name / Όνομα",290); _list.Columns.Add("Type / Τύπος",108);
         _list.Columns.Add("Size / Μέγεθος",92); _list.Columns.Add("Modified / Τροποποίηση",148);
@@ -187,7 +211,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         {
             if (e.Alt && e.KeyCode == Keys.Left) { e.SuppressKeyPress = true; await Travel(-1); }
             else if (e.Alt && e.KeyCode == Keys.Right) { e.SuppressKeyPress = true; await Travel(1); }
-            else if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; _address.Focus(); _address.SelectAll(); }
+            else if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; EditAddress(); }
             else if(e.Control&&e.KeyCode==Keys.T){e.SuppressKeyPress=true;await NewTab();}
             else if(e.Control&&e.KeyCode==Keys.W){e.SuppressKeyPress=true;CloseTab();}
             else if(e.Control&&e.KeyCode==Keys.Tab&&!_busy){e.SuppressKeyPress=true;_tabs.SelectedIndex=(_tabs.SelectedIndex+(e.Shift?_tabs.TabCount-1:1))%_tabs.TabCount;}
@@ -244,6 +268,44 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         }
         if(area.Width>0)TextRenderer.DrawText(e.Graphics,place.Name,_places.Font,area,e.ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
         e.DrawFocusRectangle();
+    }
+
+    private void EditAddress()
+    {
+        _editingAddress=true;
+        _crumbs.Visible=false;_address.Visible=true;_address.BringToFront();
+        _address.Focus();_address.SelectAll();
+    }
+    private void RefreshBreadcrumbs()
+    {
+        // Only a successfully opened local folder supplies breadcrumb targets.
+        bool historical=EraExplorerBreadcrumbs.Supports(_era)&&_listing!=null;
+        if(!historical){_editingAddress=true;_crumbs.Visible=false;_address.Visible=true;return;}
+        _crumbs.SuspendLayout();
+        try
+        {
+            foreach(var item in _crumbs.Items.Cast<ToolStripItem>().ToArray()){_crumbs.Items.Remove(item);item.Dispose();}
+            var segments=EraExplorerBreadcrumbs.Split(_listing!.Path);
+            var menu=new ToolStripDropDownButton("…"){AccessibleName="All parent folders / Όλοι οι γονικοί φάκελοι",DisplayStyle=ToolStripItemDisplayStyle.Text};
+            foreach(var segment in segments)
+            {
+                var item=new ToolStripMenuItem(segment.Label){ToolTipText=segment.Path};
+                item.Click+=async (_,_)=>{if(!_closed&&!_busy)await Navigate(segment.Path);};
+                menu.DropDownItems.Add(item);
+            }
+            _crumbs.Items.Add(menu);
+            foreach(var segment in segments.TakeLast(4))
+            {
+                var item=new ToolStripButton(segment.Label){DisplayStyle=ToolStripItemDisplayStyle.Text,ToolTipText=segment.Path,AccessibleName=segment.Path};
+                item.Click+=async (_,_)=>{if(!_closed&&!_busy)await Navigate(segment.Path);};
+                _crumbs.Items.Add(item);
+            }
+            var edit=new ToolStripButton("✎"){AccessibleName="Edit folder path / Επεξεργασία διαδρομής",ToolTipText="Edit path (Ctrl+L)",DisplayStyle=ToolStripItemDisplayStyle.Text};
+            edit.Click+=(_,_)=>EditAddress();_crumbs.Items.Add(edit);
+            _crumbs.Enabled=!_busy;
+            _editingAddress=false;_address.Visible=false;_crumbs.Visible=true;_crumbs.BringToFront();
+        }
+        finally{_crumbs.ResumeLayout(true);}
     }
 
     private void ApplyHeaderLayout()
@@ -357,6 +419,11 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         SetEraChrome(_era);
         ApplyHeaderLayout();
         _navigationRow.BackColor=chrome;_navigationRow.ForeColor=ink;
+        _xpTasks.Visible=_era=="XP"&&!high;
+        _crumbs.Font=EraShellTypography.Body(_era);_crumbs.BackColor=surface;_crumbs.ForeColor=ink;
+        if(!high&&EraClassicControlArt.Supports(_era))_crumbs.Renderer=new EraExplorerMenuRenderer(_era);
+        else _crumbs.RenderMode=ToolStripRenderMode.System;
+        if(!_editingAddress||!_address.Focused)RefreshBreadcrumbs();
         _places.ItemHeight=Math.Max(smallSide+4,_places.Font.Height+4);
         _places.Invalidate();
     }
@@ -399,7 +466,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             var data = await Task.Run(() => ReadFolder(path,token),token);
             if (_closed || IsDisposed || token.IsCancellationRequested) return;
             bool sameFolder=string.Equals(_listing?.Path,data.Path,StringComparison.OrdinalIgnoreCase);
-            _listing = data; _address.Text = data.Path; if(!sameFolder)_search.Clear();
+            _listing = data; _address.Text = data.Path; RefreshBreadcrumbs(); if(!sameFolder)_search.Clear();
             if (record && (_position < 0 || !string.Equals(_history[_position],data.Path,StringComparison.OrdinalIgnoreCase)))
             {
                 _history.RemoveRange(_position+1,_history.Count-_position-1);
@@ -490,6 +557,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _newTab.Enabled=!_busy&&_tabs.TabCount<TabLimit;
         _closeTab.Enabled=!_busy&&_tabs.TabCount>1;
         _saveTabs.Enabled=!_busy&&(_listing!=null||_tabs.TabPages.Cast<TabPage>().Any(p=>p.Tag is BrowserTab t&&t.Listing!=null));
+        _crumbs.Enabled=!_busy;
+        foreach(var pair in _xpTaskLinks)pair.Shortcut.Enabled=pair.Owner.Enabled;
     }
     private string? AskName(string title,string initial)
     {
@@ -689,7 +758,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         CaptureTab();_activeTab=tab;
         _listing=null;_history.Clear();_history.AddRange(tab.History);_position=tab.Position;
         _sort=tab.Sort;_descending=tab.Descending;_hidden.Checked=tab.Hidden;_view.SelectedIndex=Math.Clamp(tab.View,0,2);
-        _search.Text=tab.Filter;_address.Text=tab.Listing?.Path??"";
+        _search.Text=tab.Filter;_address.Text=tab.Listing?.Path??"";RefreshBreadcrumbs();
         _listing=tab.Listing;_list.Items.Clear();
         if(_listing!=null)DisplayRows();else{_status.Text="Choose a local folder / Επιλέξτε τοπικό φάκελο";UpdateSelection();}
         EnableCommands();
