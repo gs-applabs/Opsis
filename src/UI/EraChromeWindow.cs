@@ -509,7 +509,7 @@ public class EraChromeWindow : Form
                 {
                     if(rounded&&side>=4)
                     {
-                        using var outline=UiTheme.RoundedPath(Rectangle.Round(new RectangleF(x,y,side,side)),Math.Max(1f,scale));
+                        using var outline=UiTheme.RoundedPath(Rectangle.Round(new RectangleF(x,y,side,side)),Math.Max(1,(int)Math.Round(scale)));
                         g.DrawPath(pen,outline);
                     }
                     else g.DrawRectangle(pen,x,y,side,side);
