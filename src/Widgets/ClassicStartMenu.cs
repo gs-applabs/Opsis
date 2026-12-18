@@ -314,26 +314,32 @@ internal sealed class ClassicStartMenu : Form
     private void LayoutSeven()
     {
         int width = ClientSize.Width, height = ClientSize.Height;
-        int column = S(248), bottom = height - S(46);
-        _list.Bounds = new Rectangle(S(10), S(12), column, bottom - S(12) - S(34));
-        AllPrograms(new Rectangle(S(10), _list.Bottom, column, S(32)), Color.FromArgb(24, 24, 24), bold: false).BackColor = Color.White;
-        _search.Bounds = new Rectangle(S(10), height - S(34), column, S(24));
+        bool seven=_style=="7";
+        int column=S(seven?248:236),left=S(seven?10:9),top=S(seven?12:10),bottom=height-S(46);
+        _list.Bounds=new Rectangle(left,top,column,bottom-top-S(34));
+        AllPrograms(new Rectangle(left,_list.Bottom,column,S(32)),Color.FromArgb(24,24,24),bold:!seven).BackColor=Color.White;
+        _search.Bounds=new Rectangle(left,height-S(34),column,S(24));
 
-        int x = column + S(18), w = width - x - S(8);
-        var user = Item(Environment.UserName, () => Open(Folder(Environment.SpecialFolder.UserProfile)), Color.White, new Rectangle(x, S(82), w, S(30)));
+        int x=column+S(18),w=width-x-S(8);
+        var user = Item(Environment.UserName, () => Open(Folder(Environment.SpecialFolder.UserProfile)), Color.White, new Rectangle(x, S(seven?82:78), w, S(30)));
         user.Font = new Font(Font.FontFamily, 10.5f, _style == "Vista" ? FontStyle.Bold : FontStyle.Regular);
         string[] keys = _style == "7"
             ? ["documents", "pictures", "music", "downloads", "", "computer", "", "control", "devices", "defaults", "opsis"]
             : ["documents", "pictures", "music", "", "search", "recent", "computer", "network", "", "control", "defaults", "opsis"];
-        Column(keys, x, S(114), w, S(29), Color.White, icons: false);
+        // Vista has one additional place and three separate power controls.
+        // Fit its place rows independently so the last link never overlaps power.
+        int placesTop=S(seven?114:108),powerTop=height-S(42);
+        int gaps=keys.Count(k=>string.IsNullOrEmpty(k)),places=keys.Length-gaps;
+        int rowHeight=Math.Max(S(20),Math.Min(S(seven?29:27),(powerTop-placesTop-gaps*S(9))/Math.Max(1,places)));
+        Column(keys,x,placesTop,w,rowHeight,Color.White,icons:false);
 
-        if (_style == "7")
+        if (seven)
         {
-            var shut = Item(T("Shut down", "Τερματισμός"), null, Color.White, new Rectangle(x, height - S(37), S(96), S(28)));
+            var shut = Item(T("Shut down", "Τερματισμός"), null, Color.White, new Rectangle(x, height - S(37), Math.Max(S(55),Math.Min(S(96),w-S(26))), S(28)));
             shut.TextAlign = ContentAlignment.MiddleCenter;
             shut.BackColor = Color.FromArgb(120, 190, 215, 245);
             shut.Click += (_, _) => Power("Shut down");
-            var more = Item("▸", null, Color.White, new Rectangle(x + S(97), height - S(37), S(24), S(28)));
+            var more = Item("▸", null, Color.White, new Rectangle(shut.Right+S(1),height-S(37),S(24),S(28)));
             more.BackColor = shut.BackColor;
             more.AccessibleName = T("More power options", "Άλλες επιλογές τροφοδοσίας");
             more.Click += (_, _) => PowerMenu(more);
@@ -552,13 +558,16 @@ internal sealed class ClassicStartMenu : Form
                 bool seven = _style == "7";
                 Fill(ClientRectangle, seven ? Color.FromArgb(82, 122, 172) : Color.FromArgb(52, 60, 70), seven ? Color.FromArgb(30, 56, 96) : Color.FromArgb(4, 6, 10));
                 Fill(new Rectangle(0, 0, width, height / 4), Color.FromArgb(seven ? 110 : 70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255));
-                Solid(new Rectangle(S(7), S(9), S(254), height - S(52)), Color.White);
-                Frame(new Rectangle(S(7), S(9), S(254), height - S(52)), Color.FromArgb(120, 0, 0, 0));
-                Solid(new Rectangle(S(18), _list.Bottom - 1, S(230), 1), Color.FromArgb(214, 214, 214));
-                var face = new Rectangle(S(258) + (width - S(258) - S(62)) / 2, S(12), S(62), S(62));
-                Solid(face, Color.FromArgb(235, 244, 252));
-                g.DrawImage(Avatar(S(54)), face.X + S(4), face.Y + S(4));
-                Frame(face, Color.FromArgb(150, 20, 40, 70));
+                int panelRight=_list.Right+S(4);
+                var whitePanel=new Rectangle(S(6),S(7),Math.Max(1,panelRight-S(6)),Math.Max(1,height-S(52)));
+                Solid(whitePanel,Color.White);
+                Frame(whitePanel,Color.FromArgb(120,0,0,0));
+                Solid(new Rectangle(_list.Left+S(8),_list.Bottom-1,Math.Max(1,_list.Width-S(16)),1),Color.FromArgb(214,214,214));
+                int portrait=S(seven?62:68);
+                var face=new Rectangle(panelRight+(width-panelRight-portrait)/2,S(seven?12:5),portrait,portrait);
+                Fill(face,seven?Color.FromArgb(235,244,252):Color.FromArgb(201,222,238),seven?Color.FromArgb(136,181,218):Color.FromArgb(55,83,104));
+                g.DrawImage(Avatar(portrait-S(8)),face.X+S(4),face.Y+S(4));
+                Frame(face,Color.FromArgb(150,20,40,70),seven?1:2);
                 Frame(new Rectangle(0, 0, width - 1, height - 1), Color.FromArgb(150, 200, 225, 255));
                 break;
             case "11":
