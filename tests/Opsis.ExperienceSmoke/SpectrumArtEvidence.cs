@@ -44,7 +44,49 @@ internal static class SpectrumArtEvidence
             }
             sheet.Save(Path.Combine(root,$"spectrum-{size}.png"),ImageFormat.Png);
         }
-        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
+        int states=ExportSurfaces(root);
+        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine($"Spectrum component art: {samples.Count} checked samples; visual review pending");
+    }
+    private static int ExportSurfaces(string root)
+    {
+        int samples=0;
+        foreach(bool dark in new[]{false,true})
+        {
+            var p=SpectrumShellStyle.For(dark);
+            foreach(var bg in new[]{p.Base,p.Surface,p.Hover,p.Selected})
+                if(MotionDesk.Services.TextContrast.Ratio(p.Ink,bg)<4.5)
+                    throw new InvalidOperationException("Spectrum text contrast");
+            if(MotionDesk.Services.TextContrast.Ratio(p.Cyan,p.Selected)<3)
+                throw new InvalidOperationException("Spectrum active marker contrast");
+            foreach(int dpi in new[]{96,144,192})
+            {
+                if(SpectrumShellStyle.RailWidth(300,dpi)<110)throw new InvalidOperationException("Rail width");
+                int unit=dpi/96;
+                using var image=new Bitmap(360*dpi/96,140*dpi/96);
+                using var g=Graphics.FromImage(image);g.Clear(p.Base);g.ScaleTransform(dpi/96f,dpi/96f);
+                SpectrumShellStyle.Ribbon(g,new Rectangle(8,8,344,4),p);
+                using var font=new Font("Segoe UI",10f);
+                using var ink=new SolidBrush(p.Ink);
+                for(int i=0;i<3;i++)
+                {
+                    var r=new Rectangle(8+i*116,24,106,38);
+                    using var brush=new SolidBrush(i==0?p.Surface:i==1?p.Hover:p.Selected);
+                    g.FillRectangle(brush,r);
+                    if(i==2)SpectrumShellStyle.ActiveMark(g,r,p,false);
+                    g.DrawString(new[]{"Normal","Hover","Active"}[i],font,ink,r.X+8,r.Y+8);
+                }
+                var palette=EraChromeWindow.PreviewPalette("Opsis",true,null);
+                for(int i=0;i<3;i++)
+                for(int state=0;state<3;state++)
+                {
+                    var action=(EraChromeWindow.CaptionAction)i;
+                    EraChromeWindow.DrawCaptionButton(g,new Rectangle(8+state*116+i*35,78,32,28),palette,"Opsis",action,true,hover:state==1,pressed:state==2);
+                }
+                image.Save(Path.Combine(root,$"surfaces-{(dark?"dark":"light")}-{dpi}.png"),ImageFormat.Png);
+                samples++;
+            }
+        }
+        return samples;
     }
 }

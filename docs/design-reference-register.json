@@ -962,6 +962,49 @@
       "validation": "Separate component artwork export exercises all 37 roles at six sizes, checks dimensions, nonempty alpha and rejects Windows 11 byte-identical output except the canonical brand mark. CI and human review pending.",
       "limitations": "Not a screenshot of installed Shell; taskbar and window chrome refinements, dynamic DPI and physical accessibility, Start layout and reference comparison pending. Original geometric design choices require visual acceptance.",
       "assetRights": "Original GDI+ geometry and existing repository canonical Spectrum brand; no third-party icon assets copied."
+    },
+    {
+      "id": "R41-P36-SPECTRUM-SURFACES",
+      "kind": "design",
+      "target": "Spectrum Start action rail and header, taskbar application imagery and active mark, independent caption faces and shared schematic",
+      "paths": [
+        "src/UI/SpectrumShellStyle.cs",
+        "src/Widgets/DesktopLauncher.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/UI/EraChromeWindow.cs",
+        "src/UI/ShellProfilePreview.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://developer.gnome.org/hig/guidelines/adaptive.html",
+          "type": "primary design guide",
+          "version": "GNOME HIG online consulted 2026-12-19"
+        },
+        {
+          "url": "https://develop.kde.org/hig/layout_and_nav/",
+          "type": "primary design guide",
+          "version": "KDE HIG online consulted 2026-12-19"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/controls/title-bar",
+          "type": "primary platform design guide",
+          "version": "Windows app design online consulted 2026-12-19"
+        },
+        {
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast",
+          "type": "primary accessibility guidance",
+          "version": "WCAG 2.2"
+        },
+        {
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum",
+          "type": "primary accessibility guidance",
+          "version": "WCAG 2.2"
+        }
+      ],
+      "decisions": "Shared opaque light/dark palette, cyan/violet ribbon, visible foreground task marker with geometry not color alone, distinct inset caption faces, canonical Start mark, separated quick actions and power. Preserve native commands, existing taskbar owner, existing high contrast branches and user preferences. No second compositor or timer.",
+      "validation": "Existing full caption state smoke and Spectrum exporter extended with palette contrast checks and six component sheets at 96/144/192 DPI. Fresh CI and review pending.",
+      "limitations": "Component sheets are not physical screenshots; caption samples use current host theme, even on alternate palette sheet. Real mixed-DPI layout, keyboard focus, tray functionality, Linux and visual acceptance remain open. No claim of WCAG certification.",
+      "assetRights": "Original geometry and canonical repository mark; application icons obtained through existing runtime loader, no redistributed third-party assets."
     }
   ]
 }

@@ -3,3 +3,7 @@
 Baseline: 2864c4e. Existing ShellPicker, DesktopLauncher, OpsisFileBrowser and canonical Spectrum Start mark remain the owners. The Explorer and preview formerly redirected Opsis to 11; this is removed. 37 role entries, six sizes, separate evidence from historical artwork (which retains its exact catalog). Start quick-access icons cover OPSIS Explorer, Windows Explorer, Settings, Task View; action semantics unchanged. No native hooks, new renderer timer, copied historical assets, or settings migration.
 
 Roadmap scope: O06, O07, O24, O26. Structural design sources registered; physical visual evaluation, CI, taskbar/window chrome and full branch reconciliation are pending. No new criterion credit. The authored palette is a proposed Spectrum signature, not a change to the canonical mark.
+
+## PASS 36 — signature surfaces (35B–35D partial)
+
+Shared palette and ribbon applied to the existing Start launcher and taskbar, with explicit task active marker and application icons via existing bounded loader. Separate power heading and adaptive action rail. Existing custom caption owner draws inset Spectrum button faces with hover, pressed and close states. Shell picker schematic follows the two-column layout. Six planned light/dark palette component sheets (96/144/192 DPI); caption swatches use current host theme, not a forced alternate theme. No new native hooks or settings migrations. Physical mixed-DPI, focus, tray, compositor and Linux validation remain pending. No new roadmap criterion credit.

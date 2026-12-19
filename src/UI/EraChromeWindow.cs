@@ -82,6 +82,11 @@ public class EraChromeWindow : Form
 
     private static Palette ColorsFor(string era, bool active)
     {
+        if(era=="Opsis")
+        {
+            var s=SpectrumShellStyle.Current;
+            return new(active?s.Surface:s.Base,s.Base,active?s.Cyan:s.Edge,s.Ink,false,true,38,44);
+        }
         Palette p = era switch
         {
             "XP" => new(Color.FromArgb(65,145,250),Color.FromArgb(10,65,191),Color.FromArgb(12,65,174),Color.White,true,true,30,26),
@@ -403,7 +408,7 @@ public class EraChromeWindow : Form
             "8"=>new(close?45:30,24,0,0,10,1.5f,3,3,false,false),
             "10"=>new(46,30,0,0,10,1f,2,0,false,false),
             "11"=>new(46,32,0,0,10,1f,2,0,false,true),
-            _=>new(42,34,0,0,12,1.5f,3,1,false,true)
+            _=>new(44,34,3,2,12,1.7f,3,1,false,true)
         };
     }
 
@@ -419,7 +424,7 @@ public class EraChromeWindow : Form
             bool close=action==CaptionAction.Close;
             bool high=SystemInformation.HighContrast;
             bool xp=!high&&era=="XP",aero=!high&&era is ("Vista" or "7");
-            bool eight=!high&&era=="8",modern=!high&&era is ("10" or "11");
+            bool eight=!high&&era=="8",modern=!high&&era is ("10" or "11"),spectrum=!high&&era=="Opsis";
             var metrics=CaptionMetricsFor(era,action);
             using(var bg=new SolidBrush(p.Bottom))g.FillRectangle(bg,r);
             Color top=p.Top,bottom=p.Bottom,ink=p.Ink;
@@ -479,7 +484,20 @@ public class EraChromeWindow : Form
                     bottom=Color.FromArgb((bottom.R+140)/2,(bottom.G+140)/2,(bottom.B+140)/2);
                 }
             }
-            if(high)
+            if(spectrum)
+            {
+                var s=SpectrumShellStyle.Current;
+                var face=Rectangle.Inflate(r,-2,-2);
+                if(face.Width>2&&face.Height>2)
+                {
+                    Color color=close&&(hover||pressed)?Color.FromArgb(166,28,63):pressed?s.Selected:hover?s.Hover:active?s.Surface:s.Base;
+                    ink=close&&(hover||pressed)?Color.White:s.Ink;bottom=color;
+                    using var shape=UiTheme.RoundedPath(face,Math.Max(1,Math.Min(radius,Math.Min(face.Width,face.Height)/3)));
+                    using var fill=new SolidBrush(color);using var border=new Pen(hover||focused?s.Cyan:s.Edge);
+                    g.SmoothingMode=SmoothingMode.AntiAlias;g.FillPath(fill,shape);g.DrawPath(border,shape);
+                }
+            }
+            else if(high)
             {
                 using var fill=new SolidBrush(bottom);
                 g.FillRectangle(fill,r);

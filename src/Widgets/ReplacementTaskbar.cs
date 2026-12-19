@@ -428,7 +428,7 @@ internal sealed class ReplacementTaskbar : Form
             _pulseBright = !_pulseBright;
             active.FlatAppearance.BorderSize = _pulseBright ? 2 : 1;
             active.FlatAppearance.BorderColor = _pulseBright
-                ? UiTheme.AccentCyan : UiTheme.TextSecondary;
+                ? (_textEra=="Opsis"?SpectrumShellStyle.Current.Cyan:UiTheme.AccentCyan) : (_textEra=="Opsis"?SpectrumShellStyle.Current.Edge:UiTheme.TextSecondary);
         };
         VisibleChanged += (_, _) =>
         {
@@ -553,7 +553,7 @@ internal sealed class ReplacementTaskbar : Form
         bool combine=HistoricalTaskGroups.Supports(textEra);
         var observed=combine?HistoricalTaskGroups.ReadOrRequest(targets):new Dictionary<HistoricalTaskGroups.Identity,string>();
         var groups=HistoricalTaskGroups.Arrange(targets,observed,combine);
-        var background=contrast?SystemColors.Window:segmented?gapColor:historical?.Bar??UiTheme.NavBackground;
+        var background=contrast?SystemColors.Window:segmented?gapColor:historical?.Bar??(textEra=="Opsis"?SpectrumShellStyle.Current.Base:UiTheme.NavBackground);
         BackColor=_root.BackColor=_apps.BackColor=background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
         var shellFont=EraShellTypography.Body(textEra);
@@ -664,9 +664,9 @@ internal sealed class ReplacementTaskbar : Form
             Margin = new Padding(_visual.Segmented ? Math.Max(3, _visual.ButtonGap) : _visual.ButtonGap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
         item.Tag = groupMembers is {Length:>1}?groupMembers:(object)window;
-        if(HistoricalPalette!=null&&!SystemInformation.HighContrast)
+        if((HistoricalPalette!=null||_textEra=="Opsis")&&!SystemInformation.HighContrast)
         {
-            int side=Math.Clamp(DeviceDpi*EraTaskbarArt.IconSize(_textEra)/96,16,64);
+            int side=Math.Clamp(DeviceDpi*(_textEra=="Opsis"?20:EraTaskbarArt.IconSize(_textEra))/96,16,64);
             var artwork=HistoricalTaskIcon.TryLoad(iconPath,window,pid,thread,side);
             if(artwork!=null)
             {
@@ -687,6 +687,8 @@ internal sealed class ReplacementTaskbar : Form
             }
             _appTips.SetToolTip(item,label);
             item.Disposed+=(_,_)=>{if(!IsDisposed&&!Disposing)_appTips.SetToolTip(item,null);};
+            if(_textEra=="Opsis")
+                item.Paint+=(_,e)=>{if(ReferenceEquals(item,_activeItem)&&!SystemInformation.HighContrast)SpectrumShellStyle.ActiveMark(e.Graphics,item.ClientRectangle,SpectrumShellStyle.Current,_vertical);};
             if(EraTaskbarArt.IconOnly(_textEra))
                 item.Paint+=(_,e)=>{
                     if(ReferenceEquals(item,_activeItem)&&!SystemInformation.HighContrast)
@@ -813,6 +815,11 @@ internal sealed class ReplacementTaskbar : Form
             button.FlatAppearance.BorderColor=historical.Edge;
             button.FlatAppearance.MouseOverBackColor=historical.Hover;
             button.FlatAppearance.MouseDownBackColor=historical.Active;
+            return;
+        }
+        if(!contrast&&_textEra=="Opsis")
+        {
+            SpectrumShellStyle.ApplyButton(button,SpectrumShellStyle.Current,active);
             return;
         }
         button.BackColor = contrast ? (active ? SystemColors.Highlight : SystemColors.Control) : active ? UiTheme.SurfaceHover : UiTheme.Surface;

@@ -155,13 +155,15 @@ internal sealed class DesktopLauncher : Form
         KeyPreview = true;
         ClientSize = startMenu ? new Size(690, 510) : new Size(575, 390);
         MinimumSize = new Size(430, 320);
-        BackColor = UiTheme.PageBackground;
-        ForeColor = UiTheme.TextPrimary;
+        var spectrum=SpectrumShellStyle.Current;
+        bool spectrumStart=startMenu&&!SystemInformation.HighContrast;
+        BackColor = SystemInformation.HighContrast?SystemColors.Window:spectrumStart?spectrum.Base:UiTheme.PageBackground;
+        ForeColor = SystemInformation.HighContrast?SystemColors.WindowText:spectrumStart?spectrum.Ink:UiTheme.TextPrimary;
         _query.AccessibleName = Text;
         _query.MaxLength = 1024;
         _query.PlaceholderText = MainWindow.StudioText("Search apps, open windows or desktop files", "Αναζήτηση εφαρμογών, παραθύρων ή αρχείων επιφάνειας");
-        _query.BackColor = SystemInformation.HighContrast ? SystemColors.Window : UiTheme.Surface;
-        _query.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : UiTheme.TextPrimary;
+        _query.BackColor = SystemInformation.HighContrast ? SystemColors.Window : spectrumStart?spectrum.Surface:UiTheme.Surface;
+        _query.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : spectrumStart?spectrum.Ink:UiTheme.TextPrimary;
         _results.BackColor = _query.BackColor;
         _results.ForeColor = _query.ForeColor;
         _results.AccessibleName = MainWindow.StudioText("Launcher results", "Αποτελέσματα εκκινητή");
@@ -178,7 +180,7 @@ internal sealed class DesktopLauncher : Form
                 _results.TileSize = new Size(230 * dpi / 96, 64 * dpi / 96);
             }
         }
-        if (_signature) _results.BorderStyle = BorderStyle.FixedSingle;
+        if (_signature || spectrumStart) _results.BorderStyle = BorderStyle.FixedSingle;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Padding = new Padding(14) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -192,7 +194,10 @@ internal sealed class DesktopLauncher : Form
             layout.RowCount = 3;
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var shortcuts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
+                Padding = new Padding(6), BackColor=spectrumStart?spectrum.Surface:BackColor, ForeColor=ForeColor };
+            shortcuts.Padding=new Padding(0,6,0,0);
+            _results.Margin=new Padding(0,8,8,0);
             var heading = new Label { AutoSize = true, Font = UiTheme.FontSubheading, Text = MainWindow.StudioText("Quick access", "Γρήγορη πρόσβαση"), Margin = new Padding(3, 8, 3, 8) };
             actions.Controls.Add(heading);
             void Add(string label, Action action, string? role = null)
@@ -251,6 +256,8 @@ internal sealed class DesktopLauncher : Form
             Add(MainWindow.StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView, "desktop");
             try
             {
+                var power=new Label{AutoSize=true,Font=UiTheme.FontSubheading,Text=MainWindow.StudioText("Session and power","Συνεδρία και τροφοδοσία"),Margin=new Padding(3,12,3,4)};
+                actions.Controls.Add(power);
                 foreach (var action in StartStudioPreferences.Read().PowerActions)
                     Add(action, () => RunPowerAction(action));
             }
@@ -266,10 +273,10 @@ internal sealed class DesktopLauncher : Form
             layout.Controls.Add(shortcuts, 0, 2);
             void AdaptRail()
             {
-                int rail = Math.Clamp(layout.ClientSize.Width / 3, 110, 184 * DeviceDpi / 96);
+                int rail = SpectrumShellStyle.RailWidth(layout.ClientSize.Width,DeviceDpi);
                 layout.ColumnStyles[1].Width = rail;
                 foreach (Button button in actions.Controls.OfType<Button>())
-                    button.Width = Math.Max(80, rail - SystemInformation.VerticalScrollBarWidth - 14);
+                    button.Width = Math.Max(80, rail - SystemInformation.VerticalScrollBarWidth - actions.Padding.Horizontal - 12);
             }
             layout.Resize += (_, _) => AdaptRail();
             AdaptRail();
@@ -277,17 +284,17 @@ internal sealed class DesktopLauncher : Form
         Controls.Add(layout);
         if (startMenu)
         {
-            var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = UiTheme.Sidebar };
+            var header = new Panel { Dock = DockStyle.Top, Height = 68, BackColor = spectrumStart?spectrum.Base:BackColor };
             header.Paint += (_, e) =>
             {
                 int size = Math.Min(header.Height - 12, 48);
                 if (size < 12) return;
-                OpsisBrandMark.Draw(e.Graphics, new RectangleF(14, (header.Height-size)/2f, size, size));
+                if(spectrumStart)OpsisStartButtonArt.Draw(e.Graphics,new Rectangle(14,(header.Height-size)/2,size,size),OpsisStartButtonArt.DefaultStyle);
                 using var font = new Font("Segoe UI", 17, FontStyle.Bold);
                 TextRenderer.DrawText(e.Graphics, Text, font, new Rectangle(size+25, 0, Math.Max(1, header.Width-size-40), header.Height),
-                    UiTheme.TextPrimary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                using var rim = new Pen(UiTheme.Border);
-                e.Graphics.DrawLine(rim, 0, header.Height-1, header.Width, header.Height-1);
+                    ForeColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                if(spectrumStart)SpectrumShellStyle.Ribbon(e.Graphics,new Rectangle(0,header.Height-3,header.Width,3),spectrum);
+                else {using var rim=new Pen(SystemColors.WindowText);e.Graphics.DrawLine(rim,0,header.Height-1,header.Width,header.Height-1);}
             };
             Controls.Add(header);
         }
@@ -408,6 +415,7 @@ internal sealed class DesktopLauncher : Form
     private void StyleShortcut(Button button)
     {
         if (!_signature && !_startMenu || SystemInformation.HighContrast) return;
+        if(_startMenu){SpectrumShellStyle.ApplyButton(button,SpectrumShellStyle.Current,false);return;}
         button.FlatStyle = FlatStyle.Flat;
         button.UseVisualStyleBackColor = false;
         button.BackColor = UiTheme.Surface;

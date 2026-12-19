@@ -60,10 +60,13 @@ internal sealed class ShellProfilePreview : Control
                 "10"=>Color.FromArgb(25,25,29),"11"=>Color.FromArgb(225,234,244),
                 _=>Color.FromArgb(39,53,81)
             };
+            bool signature=recipe.Menu=="Opsis"&&!hc;
+            var spectrum=SpectrumShellStyle.Current;
             bool dark=recipe.Menu is "8" or "10" or "Opsis";
             Color paper=hc?SystemColors.Window:dark?Color.FromArgb(40,44,51):Color.FromArgb(245,248,252);
             Color ink=hc?SystemColors.WindowText:dark?Color.White:Color.FromArgb(25,34,48);
             Color edge=hc?SystemColors.WindowText:Color.FromArgb(115,155,190);
+            if(signature){paper=spectrum.Base;ink=spectrum.Ink;edge=spectrum.Edge;bar=spectrum.Base;}
             if(hc){desk=SystemColors.Desktop;bar=SystemColors.Control;}
             using var font=EraShellTypography.Create(recipe.Chrome,recipe.Chrome=="XP"?7.5f:8f,FontStyle.Regular,GraphicsUnit.Pixel);
             using var strong=EraShellTypography.Create(recipe.Chrome,9f,FontStyle.Bold,GraphicsUnit.Pixel);
@@ -120,7 +123,25 @@ internal sealed class ShellProfilePreview : Control
             if(recipe.Menu=="XP"&&!hc)Fill(new Rectangle(mx+1,my+1,mw-2,19),Color.FromArgb(38,99,198));
             Text(recipe.Menu=="11"?"Pinned / All apps":recipe.Menu=="Opsis"?"Spectrum": "Start · "+recipe.Menu,mx+8,my+6,mw-16,
                 recipe.Menu=="XP"&&!hc?Color.White:ink,true);
-            if(modern)
+            if(signature)
+            {
+                SpectrumShellStyle.Ribbon(g,new Rectangle(mx+1,my+18,mw-2,2),spectrum);
+                Fill(new Rectangle(mx+8,my+26,mw-16,14),spectrum.Surface);
+                Text("Search",mx+12,my+27,mw-24,ink);
+                int rail=60;
+                Fill(new Rectangle(mx+mw-rail-5,my+45,rail,mh-64),spectrum.Surface);
+                Text("Quick access",mx+mw-rail-2,my+48,rail-3,ink,true);
+                for(int n=0;n<4;n++)
+                {
+                    int y=my+62+n*20;
+                    using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","settings","desktop"}[n],13);
+                    if(icon!=null)g.DrawImage(icon,mx+mw-rail-2,y,13,13);
+                    Text(new[]{"Explorer","Computer","Settings","Tasks"}[n],mx+mw-rail+13,y,rail-15,ink);
+                    Fill(new Rectangle(mx+8,y,mw-rail-22,16),spectrum.Surface);
+                    Text(new[]{"Pinned app","Files","Media","All apps"}[n],mx+12,y+1,mw-rail-26,ink);
+                }
+            }
+            else if(modern)
             {
                 Fill(new Rectangle(mx+8,my+22,mw-16,12),hc?SystemColors.Control:dark?Color.FromArgb(68,76,88):Color.FromArgb(226,233,242));
                 Text("Search",mx+12,my+24,mw-24,ink);
@@ -172,13 +193,14 @@ internal sealed class ShellProfilePreview : Control
             for(int n=0;n<taskCount;n++)
             {
                 int ix=first+n*(buttonWidth+gap),iy=barTop+(barHeight-18)/2;
-                Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:historicalBar!=null?(n==1?historicalBar.Active:historicalBar.Button):Color.FromArgb(100,Color.White));
+                Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:signature?(n==1?spectrum.Selected:spectrum.Surface):historicalBar!=null?(n==1?historicalBar.Active:historicalBar.Button):Color.FromArgb(100,Color.White));
+                if(signature&&n==1)SpectrumShellStyle.ActiveMark(g,new Rectangle(ix,iy,buttonWidth,18),spectrum,false);
                 if(!hc&&historicalBar?.Raised==true)Border(new Rectangle(ix,iy,buttonWidth,18),historicalBar.Edge);
                 if(!hc&&n==1&&EraTaskbarArt.IconOnly(recipe.Chrome))EraTaskbarArt.DrawActiveIndicator(g,new Rectangle(ix,iy,buttonWidth,18),recipe.Chrome);
                 if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,labeled?ix+4:ix+(buttonWidth-14)/2,iy+2,14,14);}
                 if(labeled)Text(n==0?"Documents":"Computer",ix+21,iy+4,buttonWidth-24,hc?SystemColors.ControlText:historicalBar?.Ink??Color.White);
             }
-            var trayInk=hc?SystemColors.ControlText:historicalBar?.Ink??Color.White;
+            var trayInk=hc?SystemColors.ControlText:signature?spectrum.Ink:historicalBar?.Ink??Color.White;
             if(historicalBar!=null)
             {
                 if(!hc&&recipe.Chrome=="XP")Fill(new Rectangle(318,barTop,102,barHeight),EraTaskbarArt.TrayBackground("XP"));
