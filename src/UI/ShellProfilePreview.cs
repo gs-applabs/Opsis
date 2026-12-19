@@ -223,21 +223,43 @@ internal sealed class ShellProfilePreview : Control
             }
             else
             {
-                // The classic previews retain a separate places column;
-                // use the era art already shared by the real shell controls.
+                // XP Luna and the two Aero releases use separate program and
+                // places columns, but only Aero has a dark glass places area.
+                bool xp=recipe.Menu=="XP",seven=recipe.Menu=="7";
                 int side=mx+mw*58/100;
-                Fill(new Rectangle(side,my+22,mx+mw-side-1,mh-38),hc?SystemColors.Control:
-                    recipe.Menu=="XP"?Color.FromArgb(211,228,250):Color.FromArgb(225,234,244));
-                for(int n=0;n<4;n++)
+                Color sideInk=hc?SystemColors.ControlText:xp?Color.FromArgb(32,54,78):Color.White;
+                Color sideColor=hc?SystemColors.Control:xp?Color.FromArgb(211,228,250):
+                    seven?Color.FromArgb(48,85,130):Color.FromArgb(30,39,47);
+                Fill(new Rectangle(mx+1,my+22,side-mx-1,mh-38),hc?SystemColors.Window:Color.White);
+                Fill(new Rectangle(side,my+22,mx+mw-side-1,mh-38),sideColor);
+                for(int n=0;n<3;n++)
                 {
-                    int y=my+26+n*22;
-                    if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","documents","music","settings"}[n],13);if(icon!=null)g.DrawImage(icon,mx+7,y,13,13);}
-                    Text(new[]{"Programs","Documents","Music","Settings"}[n],mx+24,y+3,side-mx-25,ink);
+                    int y=my+26+n*21;
+                    if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","documents","music"}[n],13);if(icon!=null)g.DrawImage(icon,mx+7,y,13,13);}
+                    Text(new[]{"Programs","Documents","Music"}[n],mx+24,y+3,side-mx-25,ink);
                 }
-                for(int n=0;n<3;n++)Text(new[]{"Pictures","Computer","Control panel"}[n],side+5,my+30+n*22,mx+mw-side-7,
-                    hc?SystemColors.ControlText:Color.FromArgb(32,54,78));
+                Text("All programs",mx+7,my+90,side-mx-9,ink,true);
+                if(!xp)
+                {
+                    Fill(new Rectangle(mx+5,my+mh-29,side-mx-10,11),field);
+                    Text(seven?"Search programs":"Start Search",mx+8,my+mh-29,side-mx-14,explorerInk);
+                    Fill(new Rectangle(side+22,my+26,22,22),hc?SystemColors.Window:Color.FromArgb(170,195,222));
+                    Text("User",side+7,my+49,mx+mw-side-10,sideInk);
+                }
+                int placesY=xp?my+30:my+63;
+                for(int n=0;n<3;n++)Text(new[]{"Pictures","Computer","Control panel"}[n],side+5,placesY+n*14,mx+mw-side-7,sideInk);
+                if(xp)
+                {
+                    Fill(new Rectangle(mx+1,my+mh-16,mw-2,15),hc?SystemColors.Control:Color.FromArgb(38,99,198));
+                    Text("Log off     Turn off",mx+mw-100,my+mh-15,97,hc?SystemColors.ControlText:Color.White);
+                }
+                else
+                {
+                    Fill(new Rectangle(side+3,my+mh-17,mx+mw-side-6,14),sideColor);
+                    Text(seven?"Shut down ›":"Power  Lock ›",side+5,my+mh-15,mx+mw-side-8,sideInk);
+                }
             }
-            Text("Power",mx+mw-38,my+mh-13,35,ink);
+            if(modern)Text("Power",mx+mw-38,my+mh-13,35,ink);
             var historicalBar=EraTaskbarArt.For(recipe.Chrome);
             if(!hc&&historicalBar!=null)bar=historicalBar.Bar;
             Fill(new Rectangle(0,barTop,420,barHeight),bar);

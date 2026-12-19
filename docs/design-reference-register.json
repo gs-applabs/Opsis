@@ -1622,6 +1622,30 @@
       "validation": "Source review only; compare real Shell Picker and live Start at mixed DPI, all theme states and small monitor fallback. No new runtime tests executed in this pass.",
       "limitations": "Schematic remains illustrative, not native screenshots or pixel-level reproduction. 8.1 companion preserves taskbar and work-area semantics; native full-screen behavior not claimed. No new Aero compositor or native shell mutation.",
       "assetRights": "Original authored shapes using existing OPSIS art; no Windows binaries or font redistribution."
+    },
+    {
+      "id": "R41-P50B-CLASSIC-START-PREVIEW",
+      "kind": "design",
+      "target": "XP Luna vs Vista and Windows 7 Start schematic",
+      "paths": [
+        "src/UI/ShellProfilePreview.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/whatsnew.htm",
+          "type": "archived Microsoft XP visual guide",
+          "version": "2001 Luna Blue"
+        },
+        {
+          "url": "https://arstechnica.com/gadgets/2015/08/the-windows-start-menu-saga-from-1993-to-today/",
+          "type": "historical Start screenshots",
+          "version": "Vista 2007 and Windows 7 2009"
+        }
+      ],
+      "decisions": "XP pale places pane and separate blue logoff/shutdown band; Vista dark places pane with bottom integrated search and power/lock affordances; 7 tinted places pane and labelled shutdown. Shared role art, no real user identity or fake recommendations. This aligns schematic with existing live ClassicStartMenu layouts; no change to live power actions.",
+      "validation": "Source comparison against existing LayoutXp and LayoutSeven; screenshot validation pending.",
+      "limitations": "Authored small-scale illustration, not original Microsoft screenshots or exact color measurements. High contrast uses system colors.",
+      "assetRights": "Original vector/GDI geometry, no extracted Windows resources."
     }
   ]
 }
