@@ -182,7 +182,7 @@ internal static class HistoricalArtEvidence
         if(samples.Count!=expected||samples.Select(s=>s.Path).Distinct(StringComparer.Ordinal).Count()!=expected)
             throw new InvalidOperationException("Incomplete historical art matrix");
         File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{
-            schema=2,sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),run=Environment.GetEnvironmentVariable("GITHUB_RUN_ID"),
+            schema=3,commandSheets=new[]{"win11-command-glyphs.png","win8-win10-ribbon-tabs.png"}.OrderBy(x=>x,StringComparer.Ordinal).ToArray(),sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),run=Environment.GetEnvironmentVariable("GITHUB_RUN_ID"),
             scope="Production component art on hosted Windows; not reference matching, full window screenshots or physical acceptance",
             count=samples.Count,eras=Eras,sizes=Sizes,roles=EraShellIconArt.Roles,controlSheets=Eras.Select(e=>$"controls-{e}.png"),
             roleSheets,sameArt,visualAcceptance="Not reviewed",samples

@@ -46,7 +46,7 @@ def png_size(data):
 def audit(read, names, expected_commit):
     require(len(names) == len(set(names)), 'Duplicate artifact paths')
     manifest = json.loads(read('manifest.json'))
-    require(manifest.get('schema') == 2, 'Expected schema 2')
+    require(manifest.get('schema') in (2, 3), 'Expected schema 2 or 3')
     require(manifest.get('sourceCommit') == expected_commit, 'Wrong source commit')
     require(manifest.get('visualAcceptance') == 'Not reviewed', 'Unexpected visual certification claim')
     require(tuple(manifest['eras']) == ERAS and tuple(manifest['sizes']) == SIZES and tuple(manifest['roles']) == ROLES, 'Unexpected icon catalog')
@@ -74,6 +74,12 @@ def audit(read, names, expected_commit):
     require(set(manifest['roleSheets']) == roles and len(manifest['roleSheets']) == len(roles), 'Role sheet inventory mismatch')
     require(set(manifest['controlSheets']) == controls and len(manifest['controlSheets']) == len(controls), 'Control sheet inventory mismatch')
     sheets = roles | controls | {f'icons-{era}-{side}.png' for era in ERAS for side in SIZES} | {'aero-reflection-swatches.png'}
+    if manifest['schema'] == 3:
+        extra = {'win8-win10-ribbon-tabs.png': (360, 108), 'win11-command-glyphs.png': (810, 80)}
+        require(manifest.get('commandSheets') == sorted(extra), 'Command sheet inventory mismatch')
+        for sheet, dimensions in extra.items():
+            require(png_size(read(sheet)) == dimensions, 'Command sheet dimensions: ' + sheet)
+        sheets |= set(extra)
     for sheet in sorted(sheets):
         png_size(read(sheet))
     pngs = {name for name in names if name.lower().endswith('.png')}
