@@ -455,13 +455,20 @@ internal static class EraShellIconArt
                 bool roundButton=!flat&&direction is "back" or "forward";
                 if(roundButton)
                 {
-                    Color nav=xp?Color.FromArgb(61,155,56):blue;
-                    using var fill=new LinearGradientBrush(new RectangleF(2,2,28,28),xp?Color.FromArgb(180,232,140):light,nav,90f);
-                    g.FillEllipse(fill,2,2,28,28);g.DrawEllipse(outline,2,2,28,28);
+                    bool vista=era=="Vista";
+                    var face=new RectangleF(2,2,28,28);
+                    Color nav=xp?Color.FromArgb(61,155,56):vista?Color.FromArgb(17,91,157):Color.FromArgb(48,137,202);
+                    Color top=xp?Color.FromArgb(180,232,140):vista?Color.FromArgb(167,218,247):Color.FromArgb(218,242,252);
+                    using var fill=new LinearGradientBrush(face,top,nav,90f);
+                    if(!xp)fill.InterpolationColors=new ColorBlend{Positions=new[]{0f,.43f,.50f,1f},Colors=new[]{top,vista?Color.FromArgb(66,155,218):Color.FromArgb(127,199,237),nav,vista?Color.FromArgb(36,123,181):Color.FromArgb(111,194,235)}};
+                    g.FillEllipse(fill,face);
+                    using var rim=new Pen(xp?Color.FromArgb(40,113,36):vista?Color.FromArgb(42,78,111):Color.FromArgb(79,125,160),detail<=16?1.6f:.9f);
+                    g.DrawEllipse(rim,face);
                     if(detail>16)
                     {
-                        using var gleam=new Pen(Color.FromArgb(180,Color.White),.8f);
+                        using var gleam=new Pen(Color.FromArgb(vista?205:150,Color.White),.9f);
                         g.DrawArc(gleam,4,4,24,24,200,125);
+                        if(!xp){using var lower=new Pen(Color.FromArgb(105,Color.White),.8f);g.DrawArc(lower,4,4,24,24,30,115);}
                     }
                 }
                 // 8/10 desktop navigation uses the same neutral glyph
@@ -485,8 +492,17 @@ internal static class EraShellIconArt
                 {
                     bool back=direction=="back";
                     float tip=back?8:24,tail=back?24:8;
-                    g.DrawLine(stroke,tail,16,tip,16);
-                    g.DrawLines(stroke,new PointF[]{new(16,8),new(tip,16),new(16,24)});
+                    if(roundButton)
+                    {
+                        float shoulder=back?16:16, end=back?24:8;
+                        PointF[] arrow={new(tip,16),new(shoulder,9),new(shoulder,13),new(end,13),new(end,19),new(shoulder,19),new(shoulder,23)};
+                        using var white=new SolidBrush(Color.White);g.FillPolygon(white,arrow);
+                    }
+                    else
+                    {
+                        g.DrawLine(stroke,tail,16,tip,16);
+                        g.DrawLines(stroke,new PointF[]{new(16,8),new(tip,16),new(16,24)});
+                    }
                 }
             }
             void Personal()

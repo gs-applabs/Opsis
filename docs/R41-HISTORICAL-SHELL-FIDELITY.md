@@ -76,3 +76,7 @@ Downloaded artifact 17297078010 for 1848975; verified 1,332 PNG dimensions, none
 
 ## PASS 34B — independent artifact integrity gate
 The exact PASS 33B ZIP (SHA-256 ecacf9b5c87e13d17a845e5b64fa7f265c9e4cfe55652ef1dcbe4197abefaea8) was downloaded and independently verified: 1332 icons, all declared dimensions and hashes, PNG chunk CRC, 37 role sheets, 36 era/size sheets, six control sheets, 104 shared-art groups. A separate local alpha check found no empty icon. The same structural audit now runs in CI, retaining an integrity JSON explicitly marked NOT_REVIEWED for historical fidelity. The design evidence gate fails on a missing Git ref and uses the merge base for PR changes. No aesthetic certification.
+
+## PASS 42 — XP, Vista and 7 navigation
+
+PASS41A/B exact opt-in Composition host jobs passed; PASS41B design gate failed on missing nonvisual reason, PASS41C immediate gate passed, aggregate register repair remains open. XP Standard Buttons and Vista/7 address navigation now expose existing per-tab location history via a bounded 17-entry dropdown with checked current entry and guarded cursor travel; XP combined dropdown is an OPSIS adaptation. Tab switch rebuilds breadcrumbs after restoring listing. XP green solid arrow, Vista darker blue glossy and 7 lighter glossy authored arrow artwork; existing 8/10/11/Spectrum geometry unchanged. Sources recorded. Headless checks pending; no claim of pixel fidelity, physical shell acceptance or release.

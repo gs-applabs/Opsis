@@ -70,6 +70,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly List<Bitmap> _iconArtwork = new();
     private readonly EraListComboBox _profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 108, AccessibleName = "Explorer visual profile" };
     private readonly Button _back, _forward, _up, _refresh, _go, _open, _native;
+    private readonly EraCommandButton _locationHistory=new(){ToolbarCommand=true,AutoSize=true,Text="▾",AccessibleName="Location history / Ιστορικό διαδρομών",Visible=false};
+    private readonly ContextMenuStrip _historyMenu=new(){ShowCheckMargin=true,ShowImageMargin=false};
     private readonly Button _createFolder,_renameItem,_copyItem,_moveItem,_pasteItem;
     private readonly ContextMenuStrip _itemMenu=new();
     private readonly EraCheckBox _hidden = new() { AutoSize = true, Text = "Hidden / Κρυφά" };
@@ -92,6 +94,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _tabs.SelectedIndexChanged+=(_,_)=>{if(!_tabSync&&!_busy&&_tabs.SelectedTab?.Tag is BrowserTab tab)SwitchTab(tab);};
         _back = Command("Back / Πίσω", "back", async () => await Travel(-1));
         _forward = Command("Forward / Εμπρός", "forward", async () => await Travel(1));
+        _locationHistory.Click+=(_,_)=>ShowLocationHistory();
+        _historyMenu.Closed+=(_,_)=>ClearHistoryMenu();
         _up = Command("Up / Πάνω", "up", async () => { if (_listing != null && Directory.GetParent(_listing.Path) is DirectoryInfo parent) await Navigate(parent.FullName); });
         _refresh = Command("Refresh / Ανανέωση", "refresh", async () => { if (_listing != null) await Navigate(_listing.Path, false); });
         _open = Command("Open / Reveal", "folder-open", OpenSelected);
@@ -229,7 +233,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_ribbon.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_historyMenu.Dispose();_ribbon.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
@@ -358,6 +362,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void ApplyHeaderLayout()
     {
         if(_layoutEra==_era)return;
+        _historyMenu.Close();
+        _locationHistory.Parent?.Controls.Remove(_locationHistory);
         _layoutEra=_era;
         var layout=EraExplorerLayout.For(_era);
         _header.SuspendLayout();_toolbar.SuspendLayout();_locationRow.SuspendLayout();
@@ -371,9 +377,16 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             if(layout.NavigationAtAddress)
             {
                 _navigationRow.Controls.Add(_back);_navigationRow.Controls.Add(_forward);
+                if(_era is "Vista" or "7")_navigationRow.Controls.Add(_locationHistory);
                 if(layout.UpAtAddress)_navigationRow.Controls.Add(_up);
                 _navigationRow.Controls.Add(_refresh);
             }
+            if(_era=="XP")
+            {
+                _toolbar.Controls.Add(_locationHistory);
+                _toolbar.Controls.SetChildIndex(_locationHistory,_toolbar.Controls.GetChildIndex(_forward)+1);
+            }
+            _locationHistory.Visible=_era is "XP" or "Vista" or "7";
             bool ribbon=EraExplorerRibbon.Supports(_era);
             if(ribbon)AttachRibbonCommands();
             _navigationRow.Visible=layout.NavigationAtAddress;
@@ -462,6 +475,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _hidden.SetProfile(_era,high);
         _batchProgress.SetProfile(_era,high);
         _itemMenu.Font=EraShellTypography.Body(_era);
+        _historyMenu.Font=_itemMenu.Font;
+        EraExplorerControls.Apply(_locationHistory,_era,high);
+        if(!high&&EraClassicControlArt.Supports(_era))_historyMenu.Renderer=new EraExplorerMenuRenderer(_era);
+        else _historyMenu.RenderMode=ToolStripRenderMode.System;
         if(!high&&EraClassicControlArt.Supports(_era))
             _itemMenu.Renderer=new EraExplorerMenuRenderer(_era);
         else _itemMenu.RenderMode=ToolStripRenderMode.System;
@@ -517,6 +534,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private async Task Navigate(string path, bool record = true, int? newPosition = null)
     {
         if (_closed || _busy) return;
+        _historyMenu.Close();
         _busy = true; EnableCommands(); _status.Text = "Reading folder / Ανάγνωση φακέλου…";
         try
         {
@@ -538,6 +556,37 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!_closed) _status.Text = "Folder not opened: " + ex.Message; }
         finally { _busy = false; if (!_closed && !IsDisposed) EnableCommands(); }
+    }
+    // Bounded per-tab history. Selecting an older entry moves the existing cursor;
+    // it does not append another history entry or open an external process.
+    internal static int[] HistoryMenuIndices(int count,int position)
+        =>count is <1 or >HistoryLimit||position<0||position>=count?Array.Empty<int>():
+            Enumerable.Range(Math.Max(0,position-8),Math.Min(count-1,position+8)-Math.Max(0,position-8)+1).Reverse().ToArray();
+
+    private void ClearHistoryMenu()
+    {
+        while(_historyMenu.Items.Count>0)
+        {
+            var item=_historyMenu.Items[0];_historyMenu.Items.RemoveAt(0);item.Dispose();
+        }
+    }
+    private void ShowLocationHistory()
+    {
+        if(_busy||_closed||!_locationHistory.Visible)return;
+        _historyMenu.Close();ClearHistoryMenu();
+        var owner=_activeTab;int position=_position;var snapshot=_history.ToArray();
+        foreach(int i in HistoryMenuIndices(snapshot.Length,position))
+        {
+            string path=snapshot[i];
+            var item=new ToolStripMenuItem(path.Replace("&","&&")){Checked=i==position,Enabled=i!=position,ToolTipText=path};
+            item.Click+=async (_,_)=>
+            {
+                if(_closed||_busy||!ReferenceEquals(owner,_activeTab)||_position!=position||!_history.SequenceEqual(snapshot,StringComparer.OrdinalIgnoreCase))return;
+                await Navigate(path,false,i);
+            };
+            _historyMenu.Items.Add(item);
+        }
+        if(_historyMenu.Items.Count>0)_historyMenu.Show(_locationHistory,new Point(0,_locationHistory.Height));
     }
     private Task Travel(int direction)
     {
@@ -603,6 +652,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _go.Enabled = _places.Enabled = !_busy;
         _back.Enabled = !_busy && _position > 0;
         _forward.Enabled = !_busy && _position >= 0 && _position < _history.Count-1;
+        _locationHistory.Enabled=!_busy&&_history.Count>1&&_position>=0;
         _up.Enabled = !_busy && _listing != null && Path.GetPathRoot(_listing.Path) != _listing.Path;
         _refresh.Enabled = _native.Enabled = !_busy && _listing != null;
         _open.Enabled = !_busy && Selected is { Linked: false };
@@ -816,11 +866,12 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void SwitchTab(BrowserTab tab)
     {
         if(ReferenceEquals(tab,_activeTab))return;
+        _historyMenu.Close();
         CaptureTab();_activeTab=tab;
         _listing=null;_history.Clear();_history.AddRange(tab.History);_position=tab.Position;
         _sort=tab.Sort;_descending=tab.Descending;_hidden.Checked=tab.Hidden;_view.SelectedIndex=Math.Clamp(tab.View,0,2);
-        _search.Text=tab.Filter;_address.Text=tab.Listing?.Path??"";RefreshBreadcrumbs();
-        _listing=tab.Listing;_list.Items.Clear();
+        _search.Text=tab.Filter;_address.Text=tab.Listing?.Path??"";
+        _listing=tab.Listing;RefreshBreadcrumbs();_list.Items.Clear();
         if(_listing!=null)DisplayRows();else{_status.Text="Choose a local folder / Επιλέξτε τοπικό φάκελο";UpdateSelection();}
         EnableCommands();
     }

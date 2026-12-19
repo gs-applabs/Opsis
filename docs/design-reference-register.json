@@ -1171,6 +1171,52 @@
       "decisions": "No artwork, geometry, material or user interaction changes; cache misses do not invalidate in-flight captures and retired WebView events are ignored.",
       "validation": "Current exact preview CI and new design gate; historical malformed entry remains documented.",
       "limitations": "A comparison spanning the malformed entry may fail the structural gate; resolve with maintainer-reviewed correction before branch promotion."
+    },
+    {
+      "id": "R41-P42-XP-VISTA-7-NAVIGATION",
+      "kind": "design",
+      "target": "XP Standard Buttons and Vista/7 Explorer navigation history and glyphs",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraShellIconArt.cs",
+        "tests/Opsis.ExperienceSmoke/HistoricalArtEvidence.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft primary visual specification",
+          "version": "2001 XP Luna"
+        },
+        {
+          "url": "https://flylib.com/books/en/4.306.1.39/1/",
+          "type": "period XP toolbar reference",
+          "version": "XP Pro Missing Manual 2002"
+        },
+        {
+          "url": "https://www.computerworld.com/article/1642857/visual-tour-vista-s-new-ui.html",
+          "type": "period Vista visual tour",
+          "version": "2006"
+        },
+        {
+          "url": "https://flylib.com/books/en/3.198.1.24/1/",
+          "type": "period Vista location history reference",
+          "version": "2005/2006"
+        },
+        {
+          "url": "https://signalvnoise.com/posts/1522-1-windows-7-explorer-vs-2-dance-dance-revolution",
+          "type": "period Windows 7 Explorer screenshot",
+          "version": "2009"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons",
+          "type": "Microsoft primary icon design guide",
+          "version": "Windows 7 legacy guidance"
+        }
+      ],
+      "decisions": "XP green solid arrow geometry, Vista deeper blue split-gloss, Windows 7 lighter blue split-gloss. Authored approximations, not measured resource copies. Add one bounded per-tab history dropdown in XP command row (combined OPSIS adaptation rather than two individual arrows), Vista/7 beside navigation arrows; retain existing local Navigate guard, current position and forward list. Fix stale breadcrumbs after tab switch; no global hotkeys or native shell mutation.",
+      "validation": "Existing 1332-image export and new bounded history-index checks; compare exact generated navigation artwork and physical menus later.",
+      "limitations": "No exact native glyph pixel match, full Explorer recreation, separate XP arrow dropdowns, native Libraries, mixed-DPI or physical acceptance. Vista and 7 share historical grammar.",
+      "assetRights": "Original procedural art; no Windows resource binaries or screenshots redistributed."
     }
   ]
 }

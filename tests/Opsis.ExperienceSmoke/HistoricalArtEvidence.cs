@@ -25,6 +25,10 @@ internal static class HistoricalArtEvidence
         if(Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any())
             throw new InvalidOperationException("Historical art evidence requires an empty output directory.");
         Directory.CreateDirectory(root);
+        if(!OpsisFileBrowser.HistoryMenuIndices(5,2).SequenceEqual(new[]{4,3,2,1,0})||
+            OpsisFileBrowser.HistoryMenuIndices(64,32).Length!=17||
+            OpsisFileBrowser.HistoryMenuIndices(65,32).Length!=0||OpsisFileBrowser.HistoryMenuIndices(5,-1).Length!=0)
+            throw new InvalidOperationException("Historical location history bounds");
         var samples=new List<Sample>();
         using var font=new Font("Segoe UI",10f);
         using var ink=new SolidBrush(Color.FromArgb(32,32,32));
