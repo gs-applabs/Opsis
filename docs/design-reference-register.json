@@ -1464,6 +1464,37 @@
       "validation": "Updated existing JS formatting tests and source-contract checks; actual CI pending. No claim of provider observation freshness when timestamp unavailable.",
       "limitations": "No new city imagery, physical rendering or complete provider terms audit. Existing MET per-provider expiry logic and cache eviction policies remain; stale payload can still support offline visuals.",
       "assetRights": "No new external artwork or assets."
+    },
+    {
+      "id": "R41-P46B-STUDIO-GALLERY-LIFECYCLE",
+      "kind": "design",
+      "target": "Existing Studio cinematic renderer and honest gallery preview presentation",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/Widgets/wallpaper/index.html",
+        "src/UI/MainWindow.WallpaperGallery.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices",
+          "type": "platform engineering guidance",
+          "version": "consulted 2026-12-19"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/webglcontextrestored_event",
+          "type": "platform lifecycle reference",
+          "version": "consulted 2026-12-19"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion",
+          "type": "accessibility guidance",
+          "version": "consulted 2026-12-19"
+        }
+      ],
+      "decisions": "Use existing Studio renderer, explicit resource cleanup when leaving/pause/pagehide, retain frozen displayed frame and poster fallback. Validate texture dimensions once before upload; failed upload leaves procedural scene. Respect OPSIS reduced effects in gallery, distinguish illustrative miniatures and unavailable previews from real assets; no new renderer or timers.",
+      "validation": "Headless fallback lifecycle and source checks, existing scene matrix; fresh CI pending.",
+      "limitations": "No new authored 4K images or visual shader quality certification; actual GPU/context-loss, mixed-DPI gallery, and all 30 scenes require physical acceptance.",
+      "assetRights": "Existing procedural renderer and approved local assets only; no external artwork copied."
     }
   ]
 }

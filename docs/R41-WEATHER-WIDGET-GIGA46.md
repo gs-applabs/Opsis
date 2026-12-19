@@ -1,3 +1,7 @@
 # R4.1 GIGA 46A — Weather and widget data truth
 
 PASS45D exact standard CI 4/4 passed; previous design failures remain historical. Existing WeatherHub and WebView/native widget weather cache are retained. The former direct async call could bypass the WebView single-flight guard; both now share one bounded task per rounded point, max four in flight, max eight retry keys, one-minute failure cooldown, no new timers. Coordinates are validated and rounded on legacy paths as on canonical providers. Fallback observation timestamps are not invented. The native and web overlay freshness labels distinguish fetch time and unknown observation, mark invalid future timestamps and retain explicit stale labels. Legacy numerical observations checked for plausible bounds. Existing provider cache policy remains; no assertion of full provider compliance or physical visual acceptance. References in the design register. New exact CI pending.
+
+## GIGA 46B — Studio scene lifecycle and honest preview
+
+Existing 30 Studio scenes share the same GPU owner. Release shader/program, buffer, texture and pending image on mode switch, pause and pagehide, then shrink offscreen canvas. Reinitialize on demand; keep poster fallback. Texture dimensions checked against GPU limit and 40MP, failed upload uses existing procedural scene. Gallery respects OPSIS reduced effects, distinguishes illustrative native thumbnails and unavailable artwork. No new visual assets, shader redesign or physical certification. Headless regression and CI pending.
