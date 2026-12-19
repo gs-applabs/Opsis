@@ -16,4 +16,10 @@ jobs:
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
           AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/audit-design-references.py "$BEFORE" "$AFTER"
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 tools/audit-design-references.py "$BEFORE" "$AFTER" --merge-base
+          else
+            python3 tools/audit-design-references.py "$BEFORE" "$AFTER"
+          fi

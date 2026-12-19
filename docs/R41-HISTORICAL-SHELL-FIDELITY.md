@@ -73,3 +73,6 @@ Control Panel, Run, Search and shortcut overlay receive separate historical-fami
 
 ## PASS 34A — actual artifact inspection and correction
 Downloaded artifact 17297078010 for 1848975; verified 1,332 PNG dimensions, nonempty alpha and SHA-256, 37 role sheets, 104 shared-art groups. The documents and desktop sheets showed overly heavy large Aero contours, obscured XP folder face and generic monitor/landscape repetition. Corrected the production artist with fine large Aero outlines, feathered folder shadows, visible XP Documents lip and separate Desktop composition. Historical reference matching remains pending; no fidelity credit from hashes.
+
+## PASS 34B — independent artifact integrity gate
+The exact PASS 33B ZIP (SHA-256 ecacf9b5c87e13d17a845e5b64fa7f265c9e4cfe55652ef1dcbe4197abefaea8) was downloaded and independently verified: 1332 icons, all declared dimensions and hashes, PNG chunk CRC, 37 role sheets, 36 era/size sheets, six control sheets, 104 shared-art groups. A separate local alpha check found no empty icon. The same structural audit now runs in CI, retaining an integrity JSON explicitly marked NOT_REVIEWED for historical fidelity. The design evidence gate fails on a missing Git ref and uses the merge base for PR changes. No aesthetic certification.

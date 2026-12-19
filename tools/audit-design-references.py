@@ -10,19 +10,25 @@ def candidate(path):
             or bool(re.search(r"(^|/)(assets|branding|themes|wallpapers|icons|visuals|design|splash|intro)(/|$)",p))
             or p.endswith((".xaml",".svg",".ico",".png",".jpg",".jpeg",".webp",".gif",".avif",".mp4",".webm",".css",".scss",".ttf",".otf"))
             or (p.startswith("src/") and bool(re.search(r"(shellpicker|startstudio|taskbar|wallpaper|theme|appearance|visual|brand|intro|splash|iconatlas)",p))))
-def load_at(ref):
-    try:
-        return json.loads(git("show",f"{ref}:{REGISTER}"))
-    except subprocess.CalledProcessError:
-        return {"entries":[]}
+def load_at(ref, allow_absent=False):
+    # A missing ref or malformed object is an error, never a new register.
+    git("rev-parse","--verify",ref+"^{commit}")
+    paths=git("ls-tree","--name-only",ref,"--",REGISTER).decode().splitlines()
+    if REGISTER not in paths:
+        if allow_absent:
+            return {"entries":[]}
+        raise ValueError("Missing design register at "+ref)
+    return json.loads(git("show",f"{ref}:{REGISTER}"))
 def main():
     before, after=sys.argv[1:3]
     if not before or set(before)=={"0"}:
         before=git("rev-parse",after+"^").decode().strip()
+    if len(sys.argv)>3 and sys.argv[3]=="--merge-base":
+        before=git("merge-base",before,after).decode().strip()
     current=load_at(after)
     if current.get("schema")!=1:
         raise ValueError("Missing or invalid design register schema")
-    previous={e["id"]:e for e in load_at(before).get("entries",[])}
+    previous={e["id"]:e for e in load_at(before,allow_absent=True).get("entries",[])}
     entries=current.get("entries",[])
     ids=[e["id"] for e in entries]
     if len(set(ids))!=len(ids):
