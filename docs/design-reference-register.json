@@ -1561,6 +1561,26 @@
       "decisions": "Replace obsolete requirement for non-null container hotkey object with explicit policy and zero native HWND plus no container or optional keyboard owner. Preserve actual container host and existing startup restrictions. Assert absence during all widget-mode runs.",
       "validation": "PASS47B core run 50533823191 failed obsolete native-only assertion at pass 1; fresh exact published executable trial required, all original 20+5 passes retained.",
       "limitations": "This is actual process startup evidence when CI passes, not a physical Office interaction test."
+    },
+    {
+      "id": "mediasuite-family-icon-2026-12",
+      "kind": "design",
+      "target": "Opsis Media Suite tile icon in the family list",
+      "paths": [
+        "suite/icons/SOURCES.json",
+        "suite/icons/mediasuite.ico"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/0bfd0d8af337fc0d4a7a79e0b99da0939fd07285/icon.ico",
+          "type": "official application icon of the product",
+          "version": "3.0.0"
+        }
+      ],
+      "decisions": "Replace the former purple waveform with the current official Opsis Media Suite icon, byte for byte.",
+      "validation": "Exact producer master icon and PR81 asset Git blob fc93d91e2a35d9290019461106875e1c95c50215 independently verified; built UI not yet visually inspected.",
+      "limitations": "Intro videos still show the former icon until re-rendered.",
+      "assetRights": "Own product icon from the same publisher (gs-applabs)."
     }
   ]
 }

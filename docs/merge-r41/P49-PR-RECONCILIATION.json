@@ -1,0 +1,737 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "kind": "P49 scoped parallel-work reconciliation evidence, not a second roadmap",
+  "base": "7390e33f3bda96496366384fb22b2ecc4f5970b1",
+  "tree": "7390e33f3bda96496366384fb22b2ecc4f5970b1",
+  "scope": "All returned open PR metadata; six exact changed-file inventories and twelve targeted source-scope observations. No full semantic reconciliation or branch closure.",
+  "openPullRequests": [
+    {
+      "number": 81,
+      "title": "Show the current Opsis Media Suite icon in the family list",
+      "head": "acad89e91fe71b2fe6cfe6ac7c5ce66e2a91763b",
+      "branch": "fix/media-suite-icon",
+      "base": "develop/3.6.0.3800",
+      "disposition": "selected-file-inventory",
+      "assessment": "Recover current official family icon and source record; rebase design entry onto current ledger."
+    },
+    {
+      "number": 79,
+      "title": "Setup: uninstall removes autostart task and Run value",
+      "head": "017f415efae77ec54a88ec7c7b62547628605911",
+      "branch": "claude/uninstall-autostart",
+      "base": "main",
+      "disposition": "selected-file-inventory",
+      "assessment": "Requested Run-value cleanup and named scheduled-task uninstall already present."
+    },
+    {
+      "number": 77,
+      "title": "OPSIS 3.0.0.3620 — corrective update and unified release identity",
+      "head": "84a653fecb8c6969f9c3f663876284edd5e8087d",
+      "branch": "fix/3600-about-updates-20261209",
+      "base": "feat/3600-claude-integration",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 75,
+      "title": "3750-27: exact-version physical AMD QA and read-only USER/GDI evidence",
+      "head": "d69fc3872d338df5632212f63c5caef012ed279c",
+      "branch": "codex/3750-27-physical-qa",
+      "base": "codex/3750-spectrum-only-intro",
+      "disposition": "targeted-source-observation",
+      "assessment": "3800-specific physical QA scripts exist; exact 3750 workflow and matrix not blindly restored. Physical QA remains open."
+    },
+    {
+      "number": 74,
+      "title": "Show only Spectrum artwork in the OPSIS installer intro",
+      "head": "1a5b394b4f201ab707943513b67af72f32e2e570",
+      "branch": "codex/3750-spectrum-only-intro",
+      "base": "codex/3750-25-installer-acceptance",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 73,
+      "title": "3750-25: actual 3600 to 3750 installer upgrade gate",
+      "head": "e21fe981dce000d991924140637a55ad41b4a40c",
+      "branch": "codex/3750-25-installer-acceptance",
+      "base": "codex/3750-24-live-media-matrix",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 65,
+      "title": "Verify exact unsigned OPSIS 3.0 installer across Windows VM tests",
+      "head": "7afbb2a2a7a462d5530b6cb2bcdd1198f4aee6e1",
+      "branch": "codex/3600-installer-integrity",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 64,
+      "title": "Record unsigned OPSIS installer integrity and build environment",
+      "head": "78fa45514651ded94206cfed00d3b4595297d8bc",
+      "branch": "codex/3750-installer-integrity",
+      "base": "develop/3.6.0.3750",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 63,
+      "title": "Play the installer intro automatically after interactive setup",
+      "head": "92f161cca5353b1ed30380ba09d485424565ff8e",
+      "branch": "installer-automatic-intro",
+      "base": "develop/3.6.0.3750",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 61,
+      "title": "Wallpaper production: reference-guided water-wheel discharge",
+      "head": "266641fe97fb98c1669ae7cc7c5b4737668857f4",
+      "branch": "fix/wallpaper-water-discharge-reference-20261208",
+      "base": "develop/3.6.0.3750",
+      "disposition": "selected-file-inventory",
+      "assessment": "All three exact incoming blobs present: offline water discharge prototype, test and reference; no visual acceptance."
+    },
+    {
+      "number": 60,
+      "title": "3600: bounded read-only Explorer readiness (3750-01 baseline)",
+      "head": "a746debb8f269860ca75633e8e30a9ccb926f581",
+      "branch": "fix/3600-3750-baseline",
+      "base": "feat/3600-claude-integration",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 59,
+      "title": "Record the loaded shared UI assembly in OPSIS plugin smoke",
+      "head": "7442a545f13f219c19ba58da0b0f02859d894b48",
+      "branch": "test/loaded-opsis-ui-evidence",
+      "base": "test/crawler-pass58-network-host",
+      "disposition": "selected-file-inventory",
+      "assessment": "Loaded shared assembly diagnostics retained and extended in current source."
+    },
+    {
+      "number": 58,
+      "title": "Keep command palette actions bound to the selected command",
+      "head": "cc87a1641a8f1e3f63b96870fc0c9563e771fd23",
+      "branch": "fix/command-palette-selection-identity",
+      "base": "qa/u91-wallpaper-addon-inventory",
+      "disposition": "selected-file-inventory",
+      "assessment": "Stable PaletteCommand selected-row identity and history routing present, extended asynchronous search; old test differs."
+    },
+    {
+      "number": 57,
+      "title": "Support hexadecimal Rainmeter meter colors",
+      "head": "2b3dc47098fc5c1d312d60751c58b1e089810a8a",
+      "branch": "fix/rainmeter-hex-colors",
+      "base": "qa/u91-wallpaper-addon-inventory",
+      "disposition": "selected-file-inventory",
+      "assessment": "Hex RGB/RGBA parser, alpha refusal for accents, ARGB Shape conversion present; retain newer importer."
+    },
+    {
+      "number": 56,
+      "title": "U87: physical U85 findings, resource teardown diagnostics and Theme localization",
+      "head": "79c16c37191aa8aee0e37c3cb1dbba2bb260053d",
+      "branch": "qa/u85-physical-priority",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 55,
+      "title": "U85: cumulative wallpaper aspect ratio, Rainmeter literals and DeskFlip activation",
+      "head": "dfbbc0aef7768317bbcbf3181dda775c5636f2fc",
+      "branch": "fix/u84-wallpaper-preview",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 54,
+      "title": "U83: cumulative DeskFlip memory, installer and update metadata safety",
+      "head": "5a025423c24a09643dca2b2befd169f619913998",
+      "branch": "fix/u82-family-deskflip-budget",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 53,
+      "title": "U81: cumulative U79–U81 intro authoring and Windows validation",
+      "head": "06a8dbd7fcf8ae9593cca0b1fac1549eb858c99b",
+      "branch": "fix/u80-intro-authoring-bounds",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 52,
+      "title": "U67: Media Suite 3.0.0 preset interoperability and scheduler evidence",
+      "head": "869a3b08f68f0a23bf65e0fc9ca314fe39971fed",
+      "branch": "fix/u67-media-suite-3-audio-profile",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 51,
+      "title": "U66: cumulative automation quota evidence and DeskFlip capture admission",
+      "head": "fff27dd522902298735c8be03747f118a5ba5ba6",
+      "branch": "fix/u66-deskflip-capture-admission",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 50,
+      "title": "U65: cumulative scheduler core with deterministic execution tests",
+      "head": "7ed1ba3abbf614d41dcef1db6e89309358453ffa",
+      "branch": "fix/u65-automation-execution-tests",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 49,
+      "title": "U64: cumulative G12 evidence and bounded automation scheduler",
+      "head": "c5c3c3031ee80cb3b8f910288bb65cadb66ff98b",
+      "branch": "fix/u64-automation-bounded-scheduler",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 48,
+      "title": "U63: cumulative installer evidence and live scheduled theme action",
+      "head": "fdc84f80ddf8bed578cdb5cade3c46ca3ed76b90",
+      "branch": "fix/u63-automation-live-theme",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 47,
+      "title": "U62: cumulative certified Shape import and installer ancestor path preflight",
+      "head": "64cf64c04c8af062a560b62b8cdc6da15e752325",
+      "branch": "fix/u62-verified-installer-path",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 46,
+      "title": "U61: cumulative U60 candidate plus bounded Rainmeter Shape variables",
+      "head": "f280287a344008c7930dceb9029cc15d2ec04183",
+      "branch": "fix/u61-rainmeter-shape-variables",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 45,
+      "title": "U60: consolidate U57–U59 certified scope and preserve canonical roadmap",
+      "head": "1269c1d0b9622004aaf38ae521ab5e87160a7862",
+      "branch": "fix/u60-consolidated-qa",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 44,
+      "title": "U59: contextual F1 fallback for composite editors",
+      "head": "28cd11bfe2456c417a30dd37aabc27e8dc5157ef",
+      "branch": "fix/u59-context-help",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "targeted-source-observation",
+      "assessment": "Context help uses authored ancestor accessibility metadata, no input values."
+    },
+    {
+      "number": 43,
+      "title": "U58: hardened family installer release metadata and >90% milestone",
+      "head": "398eb4f58e5ad1e287c337929846fe7391ec11ac",
+      "branch": "fix/u58-installer-metadata",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 42,
+      "title": "U57: Gallery Windows path admission and Rainmeter evidence",
+      "head": "d10b724857199f1a3c7c392c3c019ec90de71eff",
+      "branch": "fix/u57-gallery-admission",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 40,
+      "title": "U51: exact U50 CI evidence and 90%+ closure gates",
+      "head": "37f636e1c30d66912e7da086f0b9110fb4221037",
+      "branch": "fix/u51-evidence-gates-90plus",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 39,
+      "title": "Pass 56: exact Crawler candidate on current unified OPSIS host",
+      "head": "8cfb2163ae5fa7d15d197d78b6c93972fc16abf0",
+      "branch": "test/crawler-pass56-current-host",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 38,
+      "title": "Test development OPSIS 3600 with consolidated Crawler and Chronikologio",
+      "head": "030f075702d156fc7d99c9467ef141bc2bb994fa",
+      "branch": "test/3600-crawler-pass32-dev-compat",
+      "base": "integration/opsis-3600-unified-candidate",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 37,
+      "title": "P0 Windows build and native Containers recovery gate",
+      "head": "2317e06e27ae80f2cf6365a9fee65d4ffb37ee64",
+      "branch": "test/3600-container-recovery-gate",
+      "base": "fix/3600-p0-container-recovery",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 36,
+      "title": "P0: atomic container backup and profile navigation recovery",
+      "head": "86990b289fe9f71f1cdf72d5c761233a6dbaafe0",
+      "branch": "fix/3600-p0-container-recovery",
+      "base": "fix/3600-p0-core-activity",
+      "disposition": "targeted-source-observation",
+      "assessment": "Unique forced backup names, validated JSON and atomic publish, snapshot index after successful load present."
+    },
+    {
+      "number": 35,
+      "title": "P0: core activity fault containment and Explorer restart ownership",
+      "head": "a254a536e9522d59f95608eb7ca77beb085cb5f6",
+      "branch": "fix/3600-p0-core-activity",
+      "base": "fix/3600-p0-start-controls",
+      "disposition": "targeted-source-observation",
+      "assessment": "Subscriber fault isolation, successful execution-state caching and Explorer PID revalidation present."
+    },
+    {
+      "number": 34,
+      "title": "P0: Start menu mode and keyboard control fixes",
+      "head": "355fa95df3bb59e9b59cba8ad6bec8db44a6eddc",
+      "branch": "fix/3600-p0-start-controls",
+      "base": "fix/3600-p0-taskbar-hover-dwell",
+      "disposition": "targeted-source-observation",
+      "assessment": "Current launcher includes accessibility, local Enter routing, transient launch-error handling; full mode transition review remains open."
+    },
+    {
+      "number": 33,
+      "title": "P0: reset stale taskbar preview hover state",
+      "head": "0b0584f8aa285cd6f000ee1614ed81cc0aeac20b",
+      "branch": "fix/3600-p0-taskbar-hover-dwell",
+      "base": "feat/3600-tray-icon-studio",
+      "disposition": "targeted-source-observation",
+      "assessment": "Hover exit clears dwell timestamp and item."
+    },
+    {
+      "number": 32,
+      "title": "Tray Icon Studio — local ICO and native icon selection",
+      "head": "c06d45f8c8650fc2170da606d01caba76bdc6dc3",
+      "branch": "feat/3600-tray-icon-studio",
+      "base": "feat/3600-shell-preview-cursor-polish",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 30,
+      "title": "SDK2 same-session host round trip and read-only feed preview",
+      "head": "c1a266b71d271dc3f3de107c9c6708526598d259",
+      "branch": "feat/3600-sdk2-feed-host-validation",
+      "base": "feat/3600-sdk2-return-events",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 29,
+      "title": "SDK2 bidirectional data feeds — Windows VM certification",
+      "head": "f97a1529dd8b6667785d7ce719eaaab7121061a4",
+      "branch": "feat/3600-sdk2-return-events",
+      "base": "feat/3600-sdk2-host-events",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 28,
+      "title": "SDK2 typed host events — independent Windows VM tests",
+      "head": "7f713f777d4b7005eb99974cb31af6429160bb0c",
+      "branch": "feat/3600-sdk2-host-events",
+      "base": "feat/3600-sdk2-async-ipc",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 27,
+      "title": "SDK2 bounded asynchronous IPC — Windows VM certification",
+      "head": "690bc626552fa7b513b6890a64f6297306679280",
+      "branch": "feat/3600-sdk2-async-ipc",
+      "base": "feat/3600-sdk2-async-lifecycle",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 26,
+      "title": "SDK2 nonblocking lifecycle — separate VM validation",
+      "head": "79f5b14aad69560922137957686358ff127f6c69",
+      "branch": "feat/3600-sdk2-async-lifecycle",
+      "base": "test/3600-sdk2-worker-vm",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 23,
+      "title": "RC3: user acceptance fixes and complete 16-item corrective roadmap",
+      "head": "f4b62613f167a3f46315ca9dd25689f108dfa01c",
+      "branch": "fix/rc3-user-acceptance",
+      "base": "release/3.0.0.3200-rc2-r2",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 22,
+      "title": "Consolidate Spectrum R5 assets and archive generation methods",
+      "head": "2e47dbdbfa82fe1ed072d25542c643d420039c85",
+      "branch": "chore/spectrum-r5-asset-consolidation",
+      "base": "main",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 21,
+      "title": "CI only: exact Crawler Pass 23 / Opsis R81 host compatibility",
+      "head": "bea52a8ba9c124df6299dbbd76ffd89f4805ed81",
+      "branch": "ci/crawler-pass23-exact-host-r81",
+      "base": "integration/opsis-unified-source-r27",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 20,
+      "title": "CI only: validate unified OPSIS 3.0 RC — DO NOT MERGE",
+      "head": "cae751ab4b21d69996bbacd11bed9a3ae715b3ec",
+      "branch": "integration/opsis-unified-source-r27",
+      "base": "ci/rc-validation-base",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 19,
+      "title": "R28 build blocker: qualify WinForms Appearance.Button",
+      "head": "69defc1d500a547124e7edda2e727b605e3cbbb7",
+      "branch": "fix/r28-winforms-radio-appearance-crawler-gate",
+      "base": "integration/opsis-unified-source-r27",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 18,
+      "title": "OPSIS 3.0.0.3200 — unified RC review and Windows CI (not a release)",
+      "head": "cae751ab4b21d69996bbacd11bed9a3ae715b3ec",
+      "branch": "integration/opsis-unified-source-r27",
+      "base": "main",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 17,
+      "title": "P0: WebM output and Videos/Opsis default folder",
+      "head": "4aba6194c09eaeadaf90487d49847339d3b54ec4",
+      "branch": "feat/3.0-wallpaper-webm-output",
+      "base": "feat/3.0.0.3200-integration",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 16,
+      "title": "P0/P1 — unified module identity and DeskFlip visual modes",
+      "head": "96bd979a03b736c8d879add9e8af888295196e2f",
+      "branch": "feat/p0-p1-unified-capability-switcher",
+      "base": "test/3.0.0.3200-rc-vm-audit",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 15,
+      "title": "Opsis 3.0.0.3200 RC — Windows VM UI, sidebar, performance and installer audit",
+      "head": "ec979ce91131ec84501046878d27d685a75dde4b",
+      "branch": "test/3.0.0.3200-rc-vm-audit",
+      "base": "feat/p2-win11-square-start-presets",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 14,
+      "title": "P2 — Flat Windows 11 Start buttons and portable rollback-aware appearance presets",
+      "head": "2a1fb13a9606ad7f52387c6ddc8417f7f10a7c13",
+      "branch": "feat/p2-win11-square-start-presets",
+      "base": "feat/p1-start-button-gallery",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 13,
+      "title": "P1 — Opsis Glass Start Button and six-style Start Studio gallery",
+      "head": "3f31f82376917b46a66c6e3782d6181d602df7c2",
+      "branch": "feat/p1-start-button-gallery",
+      "base": "feat/3.0.0.3200-integration",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 12,
+      "title": "Ancient Athens built into Opsis: weather/day-night/Acropolis mask + Europe/Rome add-on scope",
+      "head": "c55e405ce30b2dbed6a0f51ead42ef0f04f2813c",
+      "branch": "feat/athens-weather-europe-addon-split",
+      "base": "feat/3.0.0.3200-integration",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 11,
+      "title": "P0: ασφαλής γέφυρα News Crawler για κοινό καιρό, Taskbar και Safe Mode (2.8.x)",
+      "head": "9fa970b8a2f046fa6b8dcddc6acfa7ca62bd4f69",
+      "branch": "feat/p0-crawler-28-bridge-20261124",
+      "base": "release/2.8.0.2510",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 10,
+      "title": "OPSIS 3.0.0.3200 integration — 2.8 feature inventory, Weather PR #8, plugin/shell conflict guard (NOT A RELEASE)",
+      "head": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+      "branch": "feat/3.0.0.3200-integration",
+      "base": "feat/p3-p5-unified-experience",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 9,
+      "title": "Opsis unified P3–P5 — Shell Studio, native mods, widgets, screensaver and hard VM suite",
+      "head": "98f055026d37cff4b801e33e2b0b99b9d81076e4",
+      "branch": "feat/p3-p5-unified-experience",
+      "base": "feat/unified-mod-core-update-guard",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 8,
+      "title": "Weather Wallpaper — standalone 2.5D depth and WebGL2 3D atmospheric renderer",
+      "head": "e883bf6ea3f53c37bfccb76a6b152d0f25ca8c23",
+      "branch": "feat/weather-wallpaper-25d-3d",
+      "base": "feat/p1-shell-customization-2.8.0.2510",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 7,
+      "title": "Opsis 2.8.0.2510 — P1 + P2 implementation, Windows matrix and installer validation",
+      "head": "92f87bc148321d5316ffdbeec49ab8e09ce21a24",
+      "branch": "feat/p1-shell-customization-2.8.0.2510",
+      "base": "feat/p0-from-2.8.0.2510",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 6,
+      "title": "P0 implementation on Opsis 2.8.0.2510 — Weather, Explorer, Taskbar, Hot Corners, Mouse & Screen Saver",
+      "head": "a38631f50fddf25945faf781773a8a1e7adf81a1",
+      "branch": "feat/p0-from-2.8.0.2510",
+      "base": "release/2.8.0.2510",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 5,
+      "title": "Fix: white text for Weather Wallpaper city and labels",
+      "head": "869b752efc67d4c94b0d32a0651d1ef499e3c142",
+      "branch": "fix/weather-overlay-white-text",
+      "base": "main",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 4,
+      "title": "Docs (review only): OPSIS R19 100-wallpaper add-on + Weather/Gallery integration",
+      "head": "3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e",
+      "branch": "review/wallpapers-100-addon-r19-handoff-20261124",
+      "base": "main",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    },
+    {
+      "number": 3,
+      "title": "Opsis: opt-in additional desktop widgets from compatible plugins",
+      "head": "182a62a05b20a39cbdcf989c34963578ec9fcc92",
+      "branch": "integration/p1-crawler-opsis-widgets",
+      "base": "main",
+      "disposition": "retained-open-needs-review",
+      "assessment": null
+    }
+  ],
+  "selected": [
+    {
+      "number": 81,
+      "head": "acad89e91fe71b2fe6cfe6ac7c5ce66e2a91763b",
+      "branch": "fix/media-suite-icon",
+      "returnedFiles": 3,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Recover current official family icon and source record; rebase design entry onto current ledger.",
+      "files": [
+        {
+          "path": "docs/design-reference-register.json",
+          "status": "modified",
+          "incomingBlob": "73a1da9ce8a447cdda12775412bb5231aa261bb2",
+          "candidateBlob": "681f5d0a6f68bcf9d257105214273dde1d475074",
+          "comparison": "different"
+        },
+        {
+          "path": "suite/icons/SOURCES.json",
+          "status": "modified",
+          "incomingBlob": "fc0f6b1c6b285a43d1d1755fc211e35bbf806ba2",
+          "candidateBlob": "157ae3c6bded430211e1d019d087c25215080879",
+          "comparison": "different"
+        },
+        {
+          "path": "suite/icons/mediasuite.ico",
+          "status": "modified",
+          "incomingBlob": "fc93d91e2a35d9290019461106875e1c95c50215",
+          "candidateBlob": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7",
+          "comparison": "different"
+        }
+      ]
+    },
+    {
+      "number": 79,
+      "head": "017f415efae77ec54a88ec7c7b62547628605911",
+      "branch": "claude/uninstall-autostart",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Requested Run-value cleanup and named scheduled-task uninstall already present.",
+      "files": [
+        {
+          "path": "installer.iss",
+          "status": "modified",
+          "incomingBlob": "898fc629baa60295dbf4aa2c3c5ad5e5a055e4e9",
+          "candidateBlob": "3743a1ae908fb110d34200f94f24a665aed5095a",
+          "comparison": "different"
+        }
+      ]
+    },
+    {
+      "number": 61,
+      "head": "266641fe97fb98c1669ae7cc7c5b4737668857f4",
+      "branch": "fix/wallpaper-water-discharge-reference-20261208",
+      "returnedFiles": 3,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "All three exact incoming blobs present: offline water discharge prototype, test and reference; no visual acceptance.",
+      "files": [
+        {
+          "path": "docs/wallpaper-water-discharge-reference.md",
+          "status": "added",
+          "incomingBlob": "128718ba84de30f562166b7257ba16fc4b18313c",
+          "candidateBlob": "128718ba84de30f562166b7257ba16fc4b18313c",
+          "comparison": "identical"
+        },
+        {
+          "path": "tools/wallpaper/test_water_flow.py",
+          "status": "added",
+          "incomingBlob": "b36775d28404f1373c8d19fbb50707629a3c907a",
+          "candidateBlob": "b36775d28404f1373c8d19fbb50707629a3c907a",
+          "comparison": "identical"
+        },
+        {
+          "path": "tools/wallpaper/water_flow.py",
+          "status": "added",
+          "incomingBlob": "d8f12a1f58b8b8a0d29b1ec51e6039cc5bbcbe0a",
+          "candidateBlob": "d8f12a1f58b8b8a0d29b1ec51e6039cc5bbcbe0a",
+          "comparison": "identical"
+        }
+      ]
+    },
+    {
+      "number": 59,
+      "head": "7442a545f13f219c19ba58da0b0f02859d894b48",
+      "branch": "test/loaded-opsis-ui-evidence",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Loaded shared assembly diagnostics retained and extended in current source.",
+      "files": [
+        {
+          "path": "src/Services/DesktopDiagnostics.cs",
+          "status": "modified",
+          "incomingBlob": "ab1daf668ca01d18518a1405de4398522d794afc",
+          "candidateBlob": "4d1fff32aefcd81d32df37174b1a095bd52d2d86",
+          "comparison": "different"
+        }
+      ]
+    },
+    {
+      "number": 58,
+      "head": "cc87a1641a8f1e3f63b96870fc0c9563e771fd23",
+      "branch": "fix/command-palette-selection-identity",
+      "returnedFiles": 2,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Stable PaletteCommand selected-row identity and history routing present, extended asynchronous search; old test differs.",
+      "files": [
+        {
+          "path": "src/UI/MainWindow.cs",
+          "status": "modified",
+          "incomingBlob": "f4416c7bc211526c7e79d6bab6180c1b5000b154",
+          "candidateBlob": "391568d0456e04306d17654ad7f6ff51160fc640",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/Opsis.RcUiSmoke/Program.cs",
+          "status": "modified",
+          "incomingBlob": "94a07596c6e7afde85a88f58fb7a0ba294ceffa1",
+          "candidateBlob": "64b60aab83cacd928095485bcbe454d0a4fe096d",
+          "comparison": "different"
+        }
+      ]
+    },
+    {
+      "number": 57,
+      "head": "2b3dc47098fc5c1d312d60751c58b1e089810a8a",
+      "branch": "fix/rainmeter-hex-colors",
+      "returnedFiles": 2,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Hex RGB/RGBA parser, alpha refusal for accents, ARGB Shape conversion present; retain newer importer.",
+      "files": [
+        {
+          "path": "src/Services/OpsisRainmeterSkinImporter.cs",
+          "status": "modified",
+          "incomingBlob": "26a3f11a09f0c29e14c6fb1d238f652e68c10fc1",
+          "candidateBlob": "3aa340ee3af553a9fbc7fb2d3faa33b9846b7427",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/Opsis.ExperienceSmoke/Program.cs",
+          "status": "modified",
+          "incomingBlob": "730ef046bd1ccf3c0a93dfa934b252379c3a5d6c",
+          "candidateBlob": "e5ac2e5cd654537b761354939c1da810ed4e76f4",
+          "comparison": "different"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Different Git blobs do not establish missing features.",
+    "Historical tests not overwritten; exact acceptance belongs to Claude.",
+    "No PR closed, no branch deleted, no forced merges. PR81 scope recovered by targeted tree change."
+  ]
+}
