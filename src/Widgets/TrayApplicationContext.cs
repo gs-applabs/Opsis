@@ -21,7 +21,7 @@ namespace MotionDesk.Widgets
         internal static bool ValidTrayStyle(string? style) => TrayStyles.Contains(style) ||
             style is { Length:71 } && style.StartsWith("Custom:",StringComparison.Ordinal) && style.AsSpan(7).ToString().All(char.IsAsciiHexDigit);
         private MainWindow? _mainWindow;
-        private readonly HotkeyManager _hotkeys = new(); // mandatory recovery/show-window shortcut
+        private readonly HotkeyManager _hotkeys = new(); // inert legacy compatibility object; tray is recovery entry
         private HotkeyManager? _optionalHotkeys;
         private bool _desktopServicesReady;
         private readonly bool _containersOnly;
@@ -739,6 +739,7 @@ namespace MotionDesk.Widgets
                         : MainWindow.StudioText("Container save and recovery export failed. Check disk access and the log.",
                             "Απέτυχε η αποθήκευση και η εξαγωγή ανάκτησης Containers. Ελέγξτε τον δίσκο και το log."),
                     ToolTipIcon.Warning);
+                if(!HotkeyManager.GlobalKeyboardEnabled)return;
                 var containerKeys = _containerHotkeys = new HotkeyManager();
                 // global hotkeys of the native containers: Ctrl+Alt+Shift+H = hide / show all, Ctrl+Alt+Shift+N = new container at the cursor (neither is a Windows default)
                 containerKeys.RegisterCtrlAltShift(Keys.H, () => host.ToggleAll());

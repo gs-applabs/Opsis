@@ -1520,6 +1520,22 @@
       "validation": "Existing native and web weather regression suite plus new source review. Exact CI pending.",
       "limitations": "No new city assets, complete provider live certification or physical display/assistive technology test.",
       "assetRights": "No new external artwork."
+    },
+    {
+      "id": "R41-P47B-KEYBOARD-COMPATIBILITY",
+      "kind": "nonvisual",
+      "target": "Remove native global keyboard registration and reserved remap implementations",
+      "paths": [
+        "src/Widgets/HotkeyManager.cs",
+        "src/Widgets/DeskFlipReservedShortcuts.cs",
+        "src/Services/StartMenuKey.cs",
+        "src/Widgets/TrayApplicationContext.cs"
+      ],
+      "reason": "The existing compatibility policy already disabled every global keyboard registration. Remove dormant native registration, probe, HWND and hook paths instead of relying on a runtime switch; no visual design or new interaction added.",
+      "decisions": "Keep legacy source-compatible methods returning policy denial, preserve mouse-only classic Start and explicit existing user-triggered native action helpers. No new chords. Skip inert container hotkey setup. Existing local commands remain.",
+      "validation": "New source contract tests and standard CI. Actual Windows/Microsoft 365 focus trials remain required.",
+      "limitations": "This closes the three known OPSIS keyboard owners, not third-party plugins or all external input providers. Explicit user-triggered SendInput helpers and mouse customization remain.",
+      "assetRights": "No new assets."
     }
   ]
 }

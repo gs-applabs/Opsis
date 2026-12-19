@@ -16,14 +16,14 @@ internal static class StartMenuKey
     private static readonly object Gate = new();
     private const uint Tapped = 0x8000;   // WM_APP
     private static readonly IntPtr Own = 0x4F50;   // marks the keys Opsis itself sends
-    private static readonly HookProc Keyboard = OnKey, Mouse = OnMouse;   // kept alive for the native hooks
+    private static readonly HookProc Mouse = OnMouse; // mouse-only classic Start customization
     private static Thread? _thread;
     private static uint _threadId;
     private static Control? _ui;                    // a handle on the UI thread, where the menu must be built
     private static System.Threading.Timer? _locate;
     private static int _locating;
     private static RECT _button;                    // the taskbar's Start button, in screen pixels
-    private static bool _winDown, _alone, _swallowUp;
+    private static bool _swallowUp;
 
     /// <summary>"Opsis" keeps the Opsis launcher on the Opsis bar and leaves Windows Start alone.</summary>
     internal static string Style
@@ -66,22 +66,19 @@ internal static class StartMenuKey
         {
             if (_ui is null) { _ui = new Control(); _ = _ui.Handle; }   // called from the UI thread
             if (_thread is { IsAlive: true }) return;
-            _winDown = _swallowUp = false;
+            _swallowUp = false;
             var ready = new ManualResetEventSlim();
             // Their own thread: a busy Opsis window must never delay the mouse or keyboard of the whole system.
             _thread = new Thread(() =>
             {
                 _threadId = GetCurrentThreadId();
-                // Preserve mouse-only classic Start customization, never capture the Windows key in compatibility mode.
-                var keyboard = HotkeyManager.GlobalKeyboardEnabled ? SetWindowsHookEx(13, Keyboard, GetModuleHandle(null), 0) : IntPtr.Zero;
+                // WH_MOUSE_LL only. There is no keyboard hook or key suppression path.
                 var mouse = SetWindowsHookEx(14, Mouse, GetModuleHandle(null), 0);
-                if ((HotkeyManager.GlobalKeyboardEnabled && keyboard == IntPtr.Zero) || mouse == IntPtr.Zero) RotatingLogger.Write("Start menu key: hooks not installed.");
+                if (mouse == IntPtr.Zero) RotatingLogger.Write("Start menu: mouse hook not installed.");
                 PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
                 ready.Set();
-                // Keys are sent from here, not from inside a hook: there they would be queued behind the swallowed key.
                 while (GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
-                    if (message.Message == Tapped) Toggle((ushort)message.W);
-                if (keyboard != IntPtr.Zero) UnhookWindowsHookEx(keyboard);
+                    if (message.Message == Tapped && message.W == IntPtr.Zero) Toggle();
                 if (mouse != IntPtr.Zero) UnhookWindowsHookEx(mouse);
             }) { IsBackground = true, Name = "Opsis Start key" };
             _thread.Start();
@@ -108,18 +105,8 @@ internal static class StartMenuKey
         finally { Volatile.Write(ref _locating, 0); }
     }
 
-    // winKey: the Windows key whose release was held back, or 0 for a click on the Start button.
-    private static void Toggle(ushort winKey)
+    private static void Toggle()
     {
-        // An unused key before the Windows key goes up, so that Windows does not open its own menu. The key events
-        // also let the menu take the foreground.
-        if (winKey != 0 && !HotkeyManager.GlobalKeyboardEnabled) return;
-        if (winKey == 0) { /* Mouse action needs no synthetic keystroke. */ }
-        else if (!Send(Key(0xE8, false), Key(0xE8, true), Key(winKey, true, extended: true)))
-        {
-            RotatingLogger.Write("Start menu key: SendInput failed, error " + Marshal.GetLastWin32Error());
-            keybd_event((byte)winKey, 0, 3 /* extended, up */, Own);   // the Windows key must never stay held
-        }
         var r = _button;
         _ui?.BeginInvoke(() =>
         {
@@ -130,34 +117,10 @@ internal static class StartMenuKey
         });
     }
 
-    private static IntPtr OnKey(int code, IntPtr message, IntPtr data)
-    {
-        if (!HotkeyManager.GlobalKeyboardEnabled) return CallNextHookEx(IntPtr.Zero, code, message, data);
-        if (code == 0)
-        {
-            var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data);
-            if (key.Extra != Own)   // on-screen keyboards and remote desktop inject keys too: those count
-            {
-                bool down = message == 0x100 || message == 0x104, win = key.Code is 0x5B or 0x5C;
-                if (down && win) { if (!_winDown) { _winDown = true; _alone = !OtherKeyHeld(); } }
-                else if (down) _alone = false;
-                else if (win && _winDown)
-                {
-                    _winDown = false;
-                    if (_alone && PostThreadMessage(_threadId, Tapped, (IntPtr)key.Code, IntPtr.Zero)) return 1;
-                }
-            }
-        }
-        return CallNextHookEx(IntPtr.Zero, code, message, data);
-    }
-
-    private static bool OtherKeyHeld() => new[] { 0x10, 0x11, 0x12 }.Any(k => (GetAsyncKeyState(k) & 0x8000) != 0);
-
     private static IntPtr OnMouse(int code, IntPtr message, IntPtr data)
     {
         if (code == 0 && message != 0x200 /* move */)
         {
-            _alone = false;   // Win+click is not a tap
             if (message == 0x201)
             {
                 var point = Marshal.PtrToStructure<POINT>(data);
@@ -185,7 +148,6 @@ internal static class StartMenuKey
     private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] private struct KBDLLHOOKSTRUCT { public uint Code, Scan, Flags, Time; public IntPtr Extra; }
     [StructLayout(LayoutKind.Sequential)] private struct MSG { public IntPtr Window; public uint Message; public IntPtr W, L; public uint Time; public POINT Point; }
     // The union must start where Windows expects it, and be as large as its largest member (the mouse one).
     [StructLayout(LayoutKind.Sequential)] internal struct INPUT { public uint Type; public INPUTDATA Data; }
@@ -200,9 +162,7 @@ internal static class StartMenuKey
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int id, HookProc callback, IntPtr module, uint thread);
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
-    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] input, int size);
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string? title);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT point);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
