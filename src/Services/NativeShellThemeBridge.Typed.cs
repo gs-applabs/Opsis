@@ -93,7 +93,10 @@ public static partial class NativeShellThemeBridge
         try
         {
             string path=TypedBackupFile;
+            var host=FindInstalledHost()??throw new IOException("Provider installation changed.");
+            OpsisModCompatibility.RequireGlobalWindhawkScope(id,host);
             var current=await ReadTypedCore(spec);
+            OpsisModCompatibility.RequireGlobalWindhawkScope(id,host);
             if(!ReviewedSettingConsent.SameProfile(path,TypedBackupFile))throw new IOException("Settings profile changed; read again.");
             ReadTypedBackups(path).TryGetValue(BackupKey(spec),out var original);
             if(!ReviewedSettingConsent.SameProfile(path,TypedBackupFile))throw new IOException("Settings profile changed; read again.");
@@ -114,6 +117,9 @@ public static partial class NativeShellThemeBridge
             var current=await ReadTypedCore(spec);RequireProfile();RequireObservedTheme(expected,current);
             var before=ReadTypedBackups(path);
             var backup=new Dictionary<string,string>(before,StringComparer.Ordinal);string backupKey=BackupKey(spec);
+            before.TryGetValue(backupKey,out var original);
+            if(!string.Equals(original,expectedOriginal,StringComparison.Ordinal))
+                throw new IOException("Original typed setting backup changed; read again.");
             void RequireBackup(IReadOnlyDictionary<string,string> reviewed)
             {
                 RequireProfile();

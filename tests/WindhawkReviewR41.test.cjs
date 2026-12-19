@@ -48,3 +48,15 @@ test('shell schematic derives relative taskbar geometry from the selected recipe
  assert.match(s,/recipe.Menu=="8"\?278/);
  assert.match(s,/OpsisStartButtonArt.Draw/);
 });
+
+test('provider scope and version must be reviewed before a scalar write',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.cs');
+ const t=read('src/Services/NativeShellThemeBridge.Typed.cs');
+ const inv=read('src/Services/OpsisModCompatibility.cs');
+ assert.match(s,/major==2&&minor==0/);
+ assert.match(s,/candidates.Count==1/);
+ assert.match(s,/if\(theme!=null\)OpsisModCompatibility.RequireGlobalWindhawkScope\(id,host\)/);
+ assert.match(inv,/portable==0&&\(userScoped==null\|\|userScoped is int flag&&flag==0\)/);
+ assert.match(inv,/if\(matches!=1\)/);
+ assert.match(t,/string.Equals\(original,expectedOriginal,StringComparison.Ordinal\)/);
+});
