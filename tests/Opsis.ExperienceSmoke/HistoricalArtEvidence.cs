@@ -91,6 +91,24 @@ internal static class HistoricalArtEvidence
             g.DrawString("Component art only. Native host and physical DPI screenshots are separate.",font,ink,8,333);
             sheet.Save(Path.Combine(root,$"controls-{era}.png"),ImageFormat.Png);
         }
+        // Render shared production reflection art on a fixed authored
+        // swatch. This is not a DWM desktop photograph.
+        using(var reflection=new Bitmap(620,220))
+        {
+            using var g=Graphics.FromImage(reflection);g.Clear(Color.White);
+            for(int i=0;i<2;i++)
+            for(int j=0;j<3;j++)
+            {
+                string era=i==0?"Vista":"7";
+                var r=new Rectangle(8+j*202,30+i*92,194,44);
+                var palette=EraChromeWindow.PreviewPalette(era,true,new WindowsAeroEffects.Appearance(Color.FromArgb(124,181,222),35,j*50));
+                using var fill=new System.Drawing.Drawing2D.LinearGradientBrush(r,palette.Top,palette.Bottom,90f);
+                g.FillRectangle(fill,r);
+                AeroReflectionArt.Draw(g,r,era,j*50,true,true,false);
+                g.DrawString(era+" / "+j*50+"%",font,ink,r.X,r.Bottom+3);
+            }
+            reflection.Save(Path.Combine(root,"aero-reflection-swatches.png"),ImageFormat.Png);
+        }
         int expected=Eras.Length*EraShellIconArt.Roles.Length*Sizes.Length;
         if(samples.Count!=expected||samples.Select(s=>s.Path).Distinct(StringComparer.Ordinal).Count()!=expected)
             throw new InvalidOperationException("Incomplete historical art matrix");

@@ -42,6 +42,23 @@ internal static class WindowsAeroEffects
     }
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     private static extern int DwmIsCompositionEnabled([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]out bool enabled);
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmGetColorizationColor(out uint color,[System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]out bool opaque);
+    internal sealed record HostObservation(int Build,bool? Composition,Color? Colorization,bool? OpaqueBlend,bool BackdropSupported,bool Permitted);
+    internal static bool SupportsBackdrop(int build)=>build>=22621;
+    internal static Color DecodeColorization(uint value)=>Color.FromArgb(unchecked((int)value));
+    internal static HostObservation ObserveHost()
+    {
+        int build=Environment.OSVersion.Version.Build;
+        bool? composition=null,opaque=null;Color? tint=null;
+        try
+        {
+            if(DwmIsCompositionEnabled(out bool composed)>=0)composition=composed;
+            if(DwmGetColorizationColor(out uint color,out bool blend)>=0){tint=DecodeColorization(color);opaque=blend;}
+        }
+        catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+        return new(build,composition,tint,opaque,SupportsBackdrop(build),MaterialPermitted);
+    }
     internal sealed record FrameResult(bool Accepted,string Detail);
     // Shared own-window frame contract, used by production caption and live
     // material sample. Successful API readback is not a pixel/blur guarantee.
@@ -52,6 +69,7 @@ internal static class WindowsAeroEffects
         try
         {
             if(!MaterialPermitted){Fallback();return new(false,"Material suspended by system or session policy");}
+            if(!SupportsBackdrop(Environment.OSVersion.Version.Build)){Fallback();return new(false,"System backdrop type requires Windows 11 build 22621 or later");}
             if(DwmIsCompositionEnabled(out bool composed)<0||!composed){Fallback();return new(false,"DWM composition unavailable");}
             if(material is not (2 or 3)||top<0||top>1024){Fallback();return new(false,"Unsupported material or extent");}
             if(!GlassBlur.TryApplySystemBackdrop(hwnd,material)){Fallback();return new(false,"DWM backdrop rejected");}

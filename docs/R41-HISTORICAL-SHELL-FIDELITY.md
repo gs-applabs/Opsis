@@ -61,3 +61,6 @@ Existing single preview follows era typography and palette. Group handles are re
 
 ## PASS 32C — automatic destination lists
 Explicit AppUserModelID task buttons offer demand-only Recent/Frequent categories, using Windows IApplicationDocumentLists with conservative privacy and safe local destination admission. No synthetic history, shell link execution, automatic launching, or native list mutation. Full native Jump Lists, custom tasks/pinning and interactive API acceptance remain open.
+
+## PASS 32D — independent EPIFANEIA effects
+Shared static reflection renderer for real custom caption and schematic preview; active/inactive intensity, Vista/7 reflective streaks, no backport to modern profiles. Read-only DWM composition and colorization observations, explicit build 22621 documented backdrop threshold, preview-only use of observed tint. Legacy blur is unavailable through the original API from Windows 8. No original compositor or desktop isolation claimed. Export includes reflection swatches; live appearance comparison remains open.

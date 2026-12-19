@@ -124,10 +124,8 @@ internal sealed class AeroWindowPreview : Panel
         using var border=new Pen(p.Edge);g.DrawRectangle(border,bounds);
         if(p.Gloss&&!high&&(!_enabled||_shine>0))
         {
-            var band=new Rectangle(bounds.X+1,bounds.Y+1,bounds.Width-2,Math.Max(1,titleHeight/2));
-            int shine=_enabled?_shine*2:115;
-            using var reflection=new LinearGradientBrush(band,Color.FromArgb(shine,Color.White),Color.FromArgb(shine/12,Color.White),90f);
-            g.FillRectangle(reflection,band);
+            AeroReflectionArt.Draw(g,new Rectangle(bounds.X+1,bounds.Y+1,bounds.Width-2,Math.Max(1,titleHeight-1)),
+                _era,_shine,active,_enabled,high);
         }
         var content=new Rectangle(bounds.X+6,bounds.Y+titleHeight,bounds.Width-12,bounds.Height-titleHeight-6);
         using var white=new SolidBrush(high?SystemColors.Window:Color.FromArgb(250,252,254));g.FillRectangle(white,content);

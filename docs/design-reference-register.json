@@ -713,6 +713,50 @@
       "validation": "Pure policy and path/extension tests added; compile and controlled actual Shell API fixture remain pending.",
       "limitations": "This is a restricted companion subset, not native custom tasks, pin/unpin, shell link verbs or full native Jump List styling. Registry policy checks are conservative and incomplete for every possible enterprise policy; no value means disabled. Only explicit app IDs. COM read may block the single worker; no concurrent workers spawned. Actual document handler may differ from originating app. No private history collected by CI.",
       "assetRights": "Original menu integration and documented Windows APIs."
+    },
+    {
+      "id": "R41-P32D-EPIFANEIA-REFLECTION-DIAGNOSTICS",
+      "kind": "design",
+      "target": "Independent EPIFANEIA appearance: shared authored glass reflection and honest DWM host observation",
+      "paths": [
+        "src/UI/WindowsAeroEffects.cs",
+        "src/UI/EraChromeWindow.cs",
+        "src/UI/AeroWindowPreview.cs",
+        "src/UI/AeroNativeMaterialSample.cs",
+        "src/UI/MainWindow.WindowsAero.cs",
+        "src/UI/AeroReflectionArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/archive/msdn-magazine/2007/april/aero-glass-create-special-effects-with-the-desktop-window-manager",
+          "type": "period Microsoft technical article",
+          "version": "Vista 2007"
+        },
+        {
+          "url": "https://istartedsomething.com/20070602/aero-glass-time-of-day/",
+          "type": "period analysis of reflection design",
+          "version": "Vista June 2007"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmenableblurbehindwindow",
+          "type": "primary API reference",
+          "version": "Windows 8 changed rendering; blur no longer produced"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type",
+          "type": "primary API reference",
+          "version": "Windows 11 build 22621"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcolorizationcolor",
+          "type": "primary API reference",
+          "version": "ARGB and opaque blend"
+        }
+      ],
+      "decisions": "Share static authored reflection renderer between production caption and synthetic preview. Keep XP horizontal gloss and apply diagonal reflection only to enabled Vista/7 profiles; active/inactive intensity and zero setting. Add read-only host observation of composition, ARGB, opaque blend, supported build and policy; system tint read goes to unsaved preview only. Explicit modern backdrop build threshold. Retain native sample and own-window Peek policy; do not simulate desktop isolation or modify foreign windows.",
+      "validation": "Pure strength, color and build threshold tests, added production reflection swatch export; CI and visual comparison pending.",
+      "limitations": "Authored reflection, not original texture or dynamic screen-relative DWM reflection. No restored original Vista/7 blur compositor; Acrylic/Mica supported build is not proof of actual material visibility. No new native desktop Peek behavior; current host policy remains authoritative.",
+      "assetRights": "Original GDI+ geometry and documented native API. No copied reflection assets."
     }
   ]
 }

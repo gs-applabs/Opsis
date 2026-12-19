@@ -59,7 +59,10 @@ internal sealed class AeroNativeMaterialSample : Form
         BackColor=result.Accepted?Color.Black:SystemInformation.HighContrast?SystemColors.Control:UiTheme.Surface;
         _body.BackColor=SystemInformation.HighContrast?SystemColors.Window:UiTheme.Surface;
         _status.ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:UiTheme.TextPrimary;
-        _status.Text=result.Detail+"\n\n"+(result.Accepted?
+        var host=WindowsAeroEffects.ObserveHost();
+        string composition=host.Composition switch{true=>"On",false=>"Off",_=>"Unknown"};
+        string color=host.Colorization is Color observed?$"#{observed.ToArgb():X8}":"Unknown";
+        _status.Text=result.Detail+"\nWindows build "+host.Build+" · DWM "+composition+" · Color "+color+"\n\n"+(result.Accepted?
             "Compare the exposed top frame against the actual desktop. DWM readback is not proof of visual translucency. / Συγκρίνετε το πραγματικό πλαίσιο· η ανάγνωση DWM δεν πιστοποιεί τη διαφάνεια.":
             "Solid fallback; no original Vista/7 compositor is emulated. / Συμπαγής εναλλακτική εμφάνιση.");
         Invalidate(true);

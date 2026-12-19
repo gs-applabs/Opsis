@@ -15,6 +15,7 @@ public sealed partial class MainWindow
         var toggle=new CheckBox { AutoSize=true,Text=StudioText("Restore Aero glass effects","Ενεργοποίηση εφέ Aero Glass"),
             Checked=WindowsAeroEffects.Requested,Name="RestoreWindowsAero" };
         var status=new Label { AutoSize=true };
+        var hostStatus=new Label{AutoSize=true,MaximumSize=new Size(550,0),AccessibleName=StudioText("DWM host observation","Κατάσταση DWM")};
         bool updating=false;
         var appearance=WindowsAeroEffects.ReadAppearance();
         Color tint=appearance.Tint;
@@ -37,6 +38,8 @@ public sealed partial class MainWindow
         var tintButton=new Button { AutoSize=true,Text=StudioText("Glass tint","Χρώμα γυαλιού") };
         var save=new Button { AutoSize=true,Text=StudioText("Apply appearance","Εφαρμογή εμφάνισης") };
         var reset=new Button { AutoSize=true,Text=StudioText("Default","Προεπιλογή") };
+        var systemTint=new Button{AutoSize=true,Text=StudioText("Read Windows color","Ανάγνωση χρώματος Windows")};
+        var recheckHost=new Button{AutoSize=true,Text=StudioText("Recheck DWM","Επανέλεγχος DWM")};
         var optics=new NumericUpDown{Minimum=0,Maximum=100,Value=55,Width=75,AccessibleName=StudioText("Illustrated optical effect","Ενδεικτικό οπτικό εφέ")};
         var rear=new CheckBox{AutoSize=true,Text=StudioText("Activate rear window","Ενεργό πίσω παράθυρο")};
         preview.RearActivated+=value=>rear.Checked=value;
@@ -46,7 +49,7 @@ public sealed partial class MainWindow
         eraPicker.SelectedItem=EraChromeWindow.SavedChromeStyle();
         if(eraPicker.SelectedIndex<0)eraPicker.SelectedItem="7";
         var controls=new FlowLayoutPanel { AutoSize=true,WrapContents=true,Width=580 };
-        controls.Controls.Add(tintButton);
+        controls.Controls.Add(tintButton);controls.Controls.Add(systemTint);controls.Controls.Add(recheckHost);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Tint %","Χρώμα %"),Margin=new Padding(8,7,0,0) });
         controls.Controls.Add(strength);
         controls.Controls.Add(new Label { AutoSize=true,Text=StudioText("Reflection %","Αντανάκλαση %"),Margin=new Padding(8,7,0,0) });
@@ -67,6 +70,19 @@ public sealed partial class MainWindow
         tintButton.Click+=(_,_)=>{using var picker=new ColorDialog { Color=tint,FullOpen=true };if(picker.ShowDialog(this)==DialogResult.OK){tint=picker.Color;UpdatePreview();}};
         reset.Click+=(_,_)=>{tint=Color.FromArgb(124,181,222);strength.Value=35;shine.Value=55;optics.Value=55;rear.Checked=false;UpdatePreview();};
         void RefreshAero() { RefreshMainWindowBackdrop(); EraChromeWindow.RefreshSavedChrome(); AppearanceService.Instance.ApplyEffects(); }
+        void ObserveHost()
+        {
+            var host=WindowsAeroEffects.ObserveHost();
+            string composition=host.Composition switch{true=>StudioText("on","ενεργό"),false=>StudioText("off","ανενεργό"),_=>StudioText("unknown","άγνωστο")};
+            string color=host.Colorization is Color observed?$"#{observed.ToArgb():X8}":StudioText("unknown","άγνωστο");
+            string opaque=host.OpaqueBlend switch{true=>StudioText("opaque blend","αδιαφανής σύνθεση"),false=>StudioText("non-opaque blend","μη αδιαφανής σύνθεση"),_=>StudioText("unknown blend","άγνωστη σύνθεση")};
+            hostStatus.Text=$"Windows build {host.Build} · DWM {composition}\n"+
+                StudioText("System color: ","Χρώμα συστήματος: ")+color+" · "+opaque+"\n"+
+                (host.BackdropSupported?StudioText("Documented Acrylic/Mica API supported by build; actual composition still unverified.","Το build υποστηρίζει το τεκμηριωμένο API Acrylic/Mica· η οπτική σύνθεση δεν έχει πιστοποιηθεί."):
+                    StudioText("Documented backdrop API unavailable; painted fallback.","Μη διαθέσιμο API backdrop· σχεδιασμένη εναλλακτική."))+
+                (!host.Permitted?" · "+StudioText("Suspended by policy","Αναστολή βάσει πολιτικής"):"");
+        }
+        recheckHost.Click+=(_,_)=>ObserveHost();
         void Status() => status.Text=WindowsAeroEffects.Requested ?
             (WindowsAeroEffects.MaterialPermitted ? StudioText("Requested — actual visibility depends on the window and DWM.","Ενεργό αίτημα — η εμφάνιση εξαρτάται από το παράθυρο και το DWM.") :
              StudioText("Saved; suspended by system policy.","Αποθηκεύτηκε· προσωρινά ανενεργό λόγω ρυθμίσεων συστήματος.")) :
@@ -85,6 +101,11 @@ public sealed partial class MainWindow
         var appearanceStatus=new Label{AutoSize=true,AccessibleName=StudioText("Appearance save status","Κατάσταση αποθήκευσης εμφάνισης")};
         void MarkUnsaved()=>appearanceStatus.Text=StudioText("Preview changes — apply to save.","Αλλαγές προεπισκόπησης — εφαρμογή για αποθήκευση.");
         strength.ValueChanged+=(_,_)=>MarkUnsaved();shine.ValueChanged+=(_,_)=>MarkUnsaved();
+        systemTint.Click+=(_,_)=>{
+            var observed=WindowsAeroEffects.ObserveHost().Colorization;
+            if(observed is not Color color){appearanceStatus.Text=StudioText("Windows color unavailable.","Το χρώμα Windows δεν είναι διαθέσιμο.");return;}
+            tint=Color.FromArgb(color.R,color.G,color.B);UpdatePreview();MarkUnsaved();ObserveHost();
+        };
         // These buttons only change preview values until Apply is pressed.
         tintButton.Click+=(_,_)=>{var saved=WindowsAeroEffects.ReadAppearance();if(tint.ToArgb()!=saved.Tint.ToArgb())MarkUnsaved();};
         reset.Click+=(_,_)=>MarkUnsaved();
@@ -105,7 +126,9 @@ public sealed partial class MainWindow
             }
         };
         card.Controls.Add(toggle); card.Controls.Add(status); card.Controls.Add(preview); card.Controls.Add(controls);
-        card.Controls.Add(appearanceStatus);FitAeroPreview();Status();
+        card.Controls.Add(appearanceStatus);card.Controls.Add(hostStatus);FitAeroPreview();Status();ObserveHost();
+        AddText(card,StudioText("Original Vista/7 blur-behind is no longer provided by that API from Windows 8 onward. Native Peek policy and live thumbnails are separate from desktop isolation. No foreign window hiding.",
+            "Το αρχικό blur-behind Vista/7 δεν παρέχεται από το ίδιο API από τα Windows 8 και μετά. Η πολιτική Peek και τα ζωντανά thumbnails διαφέρουν από την απομόνωση επιφάνειας εργασίας. Δεν αποκρύπτονται ξένα παράθυρα."));
         AddText(card,StudioText("Tint and reflection adjust the painted OPSIS caption. Optical preview is illustrative only; the live sample requests native DWM Acrylic without desktop capture.",
             "Το χρώμα και η αντανάκλαση αφορούν τη σχεδιασμένη γραμμή τίτλου OPSIS. Η οπτική προεπισκόπηση είναι ενδεικτική· το ζωντανό δείγμα ζητά εγγενές DWM Acrylic χωρίς καταγραφή επιφάνειας εργασίας."));
         var svc=AppearanceService.Instance;

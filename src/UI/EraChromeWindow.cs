@@ -331,10 +331,8 @@ public class EraChromeWindow : Form
             e.Graphics.FillRectangle(fill,r);
             if(p.Gloss)
             {
-                var gloss=new Rectangle(0,0,r.Width,Math.Max(1,r.Height/2));
-                int strength=_owner._aeroAppearance is { } a ? a.Shine*2 : 115;
-                using var shine=new LinearGradientBrush(gloss,Color.FromArgb(strength,Color.White),Color.FromArgb(strength/12,Color.White),90f);
-                e.Graphics.FillRectangle(shine,gloss);
+                AeroReflectionArt.Draw(e.Graphics,r,_owner._chromeEra,_owner._aeroAppearance?.Shine??55,
+                    _owner.ActiveCaption,_owner._aeroAppearance!=null,SystemInformation.HighContrast);
             }
             using var edge=new Pen(p.Edge);
             e.Graphics.DrawLine(edge,0,r.Height-1,r.Width,r.Height-1);

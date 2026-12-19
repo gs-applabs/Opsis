@@ -3213,6 +3213,21 @@ try
         MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("report.PDF")&&
         !MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("run.cmd")&&
         !MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("link.lnk"),"Jump List local destination contract");
+    Check(MotionDesk.UI.WindowsAeroEffects.SupportsBackdrop(22621)&&
+        !MotionDesk.UI.WindowsAeroEffects.SupportsBackdrop(22000)&&
+        MotionDesk.UI.WindowsAeroEffects.DecodeColorization(0x80402010).ToArgb()==unchecked((int)0x80402010),
+        "Documented backdrop build threshold and ARGB observation");
+    Check(MotionDesk.UI.AeroReflectionArt.Strength(100,true)==200&&MotionDesk.UI.AeroReflectionArt.Strength(100,false)==100&&
+        MotionDesk.UI.AeroReflectionArt.Strength(-2,true)==0,"Reflection strength bounded and active-dependent");
+    using(var reflectionOff=new System.Drawing.Bitmap(300,30))
+    using(var reflectionOn=new System.Drawing.Bitmap(300,30))
+    {
+        using(var g=System.Drawing.Graphics.FromImage(reflectionOff))
+            MotionDesk.UI.AeroReflectionArt.Draw(g,new System.Drawing.Rectangle(0,0,300,30),"7",0,true,true,false);
+        using(var g=System.Drawing.Graphics.FromImage(reflectionOn))
+            MotionDesk.UI.AeroReflectionArt.Draw(g,new System.Drawing.Rectangle(0,0,300,30),"7",80,true,true,false);
+        Check(reflectionOff.GetPixel(10,4).A==0&&reflectionOn.GetPixel(10,4).A>0,"Aero reflection setting has actual paint effect");
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {
