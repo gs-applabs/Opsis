@@ -377,9 +377,11 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Add("view","View / Προβολή",()=>_listing!=null,b=>Do(()=>ShowModernMenu(b,"view")));
         Add("more","More / Περισσότερα",()=>true,b=>Do(()=>ShowModernMenu(b,"more")));
     }
+    private bool UsesCompactCommands=>_era is "11" or "Opsis";
     private void ShowModernMenu(Button anchor,string group)
     {
-        if(_busy||_closed||_era!="11")return;
+        if(_busy||_closed||!UsesCompactCommands)return;
+        string profile=_era;
         _modernMenu.Close();
         while(_modernMenu.Items.Count>0){var old=_modernMenu.Items[0];_modernMenu.Items.RemoveAt(0);old.Dispose();}
         var owner=_activeTab;var listing=_listing;
@@ -387,7 +389,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         {
             var item=new ToolStripMenuItem(label){Enabled=enabled,Checked=check};
             item.Click+=async (_,_)=>{
-                if(_busy||_closed||_era!="11"||!ReferenceEquals(owner,_activeTab)||!ReferenceEquals(listing,_listing))return;
+                if(_busy||_closed||_era!=profile||!ReferenceEquals(owner,_activeTab)||!ReferenceEquals(listing,_listing))return;
                 try{await run();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
             };
             _modernMenu.Items.Add(item);
@@ -424,17 +426,23 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     }
     private void ApplyModernAppearance(bool high)
     {
-        _modernBar.BackColor=high?SystemColors.Control:Color.FromArgb(249,250,252);
-        _modernBar.ForeColor=high?SystemColors.ControlText:Color.FromArgb(32,32,32);
-        _modernMenu.Font=EraShellTypography.Body("11");
+        bool spectrum=_era=="Opsis";var palette=SpectrumShellStyle.Current;
+        _modernBar.AccessibleName=spectrum?"Spectrum commands / Εντολές Spectrum":"Windows 11 command bar";
+        _modernBar.BackColor=high?SystemColors.Control:spectrum?palette.Base:Color.FromArgb(249,250,252);
+        _modernBar.ForeColor=high?SystemColors.ControlText:spectrum?palette.Ink:Color.FromArgb(32,32,32);
+        _modernMenu.Font=EraShellTypography.Body(_era);
         _modernMenu.RenderMode=ToolStripRenderMode.System;
         foreach(var item in _modernActions)
         {
-            EraExplorerControls.Apply(item.Button,"11",high);
+            EraExplorerControls.Apply(item.Button,_era,high);
+            if(spectrum&&!high)SpectrumShellStyle.ApplyButton(item.Button,palette,false);
             var old=item.Button.Image;
             bool primary=item.Role is "new-folder" or "sort" or "view" or "more";
-            item.Button.Text=high||primary?item.Label:"";
-            item.Button.Image=high?null:EraModernCommandArt.Render(item.Role,Math.Clamp(20*DeviceDpi/96,16,80));
+            item.Button.Text=high||primary||spectrum?item.Label:"";
+            int side=Math.Clamp(20*DeviceDpi/96,16,80);
+            item.Button.Image=high?null:spectrum?SpectrumCommandArt.Render(item.Role,side,palette):EraModernCommandArt.Render(item.Role,side);
+            item.Button.Margin=spectrum?new Padding(3,3,3,3):new Padding(3);
+            item.Button.Padding=spectrum?new Padding(6,2,6,2):Padding.Empty;
             old?.Dispose();
             item.Button.MinimumSize=new Size(Math.Max(36,36*DeviceDpi/96),Math.Max(32,32*DeviceDpi/96));
         }
@@ -470,7 +478,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             if(layout.NavigationAtAddress)
             {
                 _navigationRow.Controls.Add(_back);_navigationRow.Controls.Add(_forward);
-                if(_era is "Vista" or "7")_navigationRow.Controls.Add(_locationHistory);
+                if(_era is "Vista" or "7" or "Opsis")_navigationRow.Controls.Add(_locationHistory);
                 if(layout.UpAtAddress)_navigationRow.Controls.Add(_up);
                 _navigationRow.Controls.Add(_refresh);
             }
@@ -479,10 +487,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
                 _toolbar.Controls.Add(_locationHistory);
                 _toolbar.Controls.SetChildIndex(_locationHistory,_toolbar.Controls.GetChildIndex(_forward)+1);
             }
-            _locationHistory.Visible=_era is "XP" or "Vista" or "7";
+            _locationHistory.Visible=_era is "XP" or "Vista" or "7" or "Opsis";
             bool ribbon=EraExplorerRibbon.Supports(_era);
             if(ribbon)AttachRibbonCommands();
-            if(_era=="11")
+            if(UsesCompactCommands)
             {
                 // Keep the existing profile selector and cancellation control accessible.
                 _modernBar.Controls.Add(_profile);_modernBar.Controls.Add(_cancelMutation);
@@ -499,7 +507,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             {
                 Control row=rows[i] switch
                 {
-                    "commands"=>ribbon?_ribbon:_era=="11"?_modernBar:_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
+                    "commands"=>ribbon?_ribbon:UsesCompactCommands?_modernBar:_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
                     _=>throw new InvalidOperationException("Unknown Explorer row")
                 };
                 _header.RowStyles.Add(rows[i]=="tabs"?new RowStyle(SizeType.Absolute,35):new RowStyle(SizeType.AutoSize));
@@ -586,12 +594,13 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             if(opsis&&!high)SpectrumShellStyle.ApplyButton(button,spectrum,false);
         }
         _list.SetProfile(_era,high);_places.SetProfile(_era,high);
+        if(opsis&&!high)SpectrumShellStyle.ApplyButton(_locationHistory,spectrum,false);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
         ApplyHeaderLayout();
         _ribbon.SetProfile(_era,high);
-        if(_era=="11")ApplyModernAppearance(high);
+        if(UsesCompactCommands)ApplyModernAppearance(high);
         _navigationRow.BackColor=chrome;_navigationRow.ForeColor=ink;
         _xpTasks.Visible=_era=="XP"&&!high;
         _crumbs.Font=EraShellTypography.Body(_era);_crumbs.BackColor=surface;_crumbs.ForeColor=ink;

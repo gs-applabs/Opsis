@@ -12,6 +12,7 @@ internal static class EraExplorerLayout
         "8" or "10"=>new(true,true,true,new[]{"commands","address","tabs"}),
         // Windows 11 23H2 layout: tabs, address/search, command bar.
         "11"=>new(true,true,true,new[]{"tabs","address","commands"}),
+        "Opsis"=>new(true,true,true,new[]{"address","commands","tabs"}),
         _=>new(false,false,false,new[]{"commands","address","search","tabs"})
     };
 }

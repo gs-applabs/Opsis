@@ -353,7 +353,7 @@ void main(){
     const vertex = 'attribute vec2 point; void main(){gl_Position=vec4(point,0.,1.);}';
     let target, gl, program, locations, active, buffer, lastPoster, poster, unavailable = false;
     const failedScenes = new Set();
-    let plateTexture, activePlate, plateImage, plateAspect = 0;
+    let plateTexture, activePlate, plateImage, plateAspect = 0, maxTextureSize = 0;
 
     function selectPlate(id) {
         const file = plates[id]?.file;
@@ -364,8 +364,11 @@ void main(){
         if (!file) return;
         const image = new Image();
         image.onload = () => {
-            if (image === plateImage) plateAspect = -1;
+            if (image === plateImage && image.naturalWidth > 0 && image.naturalHeight > 0 &&
+                image.naturalWidth <= maxTextureSize && image.naturalHeight <= maxTextureSize &&
+                image.naturalWidth * image.naturalHeight <= 40000000) plateAspect = -1;
         };
+        image.onerror = () => { if (image === plateImage) { plateAspect = 0; plateImage = null; } };
         plateImage = image;
         image.src = 'gallery/plates/' + file + '.webp';
     }
@@ -378,8 +381,10 @@ void main(){
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
             try {
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plateImage);
-                plateAspect = plateImage.naturalWidth / plateImage.naturalHeight;
-            } finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }
+                // Only query error on the one-time upload, not every frame.
+                plateAspect = gl.getError() === gl.NO_ERROR ? plateImage.naturalWidth / plateImage.naturalHeight : 0;
+            } catch (_) { plateAspect = 0; }
+            finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); plateImage = null; }
         }
         gl.uniform1i(locations[2], 0);
         gl.uniform1f(locations[3], plateAspect || 1);
@@ -459,6 +464,7 @@ void main(){
         }
         if (!gl || gl.isContextLost() || buffer) return;
 
+        maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
         buffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
@@ -471,6 +477,23 @@ void main(){
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
     }
 
+    function release() {
+        // Explicitly retire GPU handles when leaving a scene or pausing. The
+        // existing canvas context can be reused; no second renderer.
+        if (gl && !gl.isContextLost()) {
+            gl.useProgram(null);
+            gl.bindBuffer(gl.ARRAY_BUFFER, null);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            if (program) gl.deleteProgram(program);
+            if (buffer) gl.deleteBuffer(buffer);
+            if (plateTexture) gl.deleteTexture(plateTexture);
+        }
+        if (plateImage) { plateImage.onload = plateImage.onerror = null; }
+        program = locations = active = buffer = plateTexture = plateImage = null;
+        activePlate = undefined; plateAspect = maxTextureSize = 0;
+        if (target) { target.width = 1; target.height = 1; }
+        poster = lastPoster = null;
+    }
     function draw(ctx, id, w, h, seconds) {
         if (w <= 0 || h <= 0) return;
         ctx.save();
@@ -495,5 +518,5 @@ void main(){
             fallback(ctx, id, w, h);
         } finally { ctx.restore(); }
     }
-    root.OpsisStudioScenes = { has: id => Object.hasOwn(shaders, id), draw };
+    root.OpsisStudioScenes = { has: id => Object.hasOwn(shaders, id), draw, release };
 })(globalThis);

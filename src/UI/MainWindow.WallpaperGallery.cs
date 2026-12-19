@@ -351,7 +351,9 @@ public sealed partial class MainWindow
         private readonly System.Windows.Forms.Timer _timer = new();
         private Image? _preview;
         private bool _pointer, _active, _previewAttempted;
-        private bool MotionAllowed => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast;
+        private bool _previewMissing;
+        private bool MotionAllowed => SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast &&
+            AppSettings.Peek().Glass?.ReducedEffects != true;
         private int _frame;
 
         internal string Mode { get; }
@@ -379,6 +381,7 @@ public sealed partial class MainWindow
             }
             if (externalPoster != null) _posterPath = externalPoster;
             _builtIn = allowBuiltIn && externalPoster == null ? BuiltInWallpaperPreview.Create(mode) : null;
+            UpdatePreviewDescription();
             _timer.Interval = _builtIn?.Animated == true ? 50 : 100;
             _timer.Tick += (_, _) =>
             {
@@ -388,11 +391,17 @@ public sealed partial class MainWindow
             };
         }
 
+        private void UpdatePreviewDescription()
+        {
+            string availability=_previewMissing?" · Preview unavailable / Μη διαθέσιμη προεπισκόπηση":
+                _builtIn!=null?" · Illustrative preview / Ενδεικτική προεπισκόπηση":"";
+            AccessibleDescription=_subtitle+availability+(_active?" · Active / Ενεργό":"");
+        }
         internal void SetActive(bool active)
         {
             if (_active == active) return;
             _active = active;
-            AccessibleDescription = _subtitle + (active ? " · Active / Ενεργό" : "");
+            UpdatePreviewDescription();
             Invalidate();
         }
 
@@ -466,7 +475,9 @@ public sealed partial class MainWindow
             {
                 _posterLoaded = true;
                 _poster = ReadImage(_posterPath, 480);
+                if(_poster==null&&_builtIn==null){_previewMissing=true;UpdatePreviewDescription();}
             }
+            if(_posterPath==null&&_builtIn==null&&!_previewMissing){_previewMissing=true;UpdatePreviewDescription();}
             if (_preview != null && MotionAllowed)
             {
                 int index = Math.Min(_frame, Frames * 2 - 2 - _frame);
@@ -491,10 +502,18 @@ public sealed partial class MainWindow
                 using var ring = new Pen(Color.FromArgb(95, 177, 198, 233), 2);
                 int size = Math.Min(photograph.Height / 2, 56);
                 e.Graphics.DrawEllipse(ring, photograph.X + (photograph.Width - size) / 2, photograph.Y + (photograph.Height - size) / 2, size, size);
-                TextRenderer.DrawText(e.Graphics, Text, UiTheme.FontBody, photograph, Color.White,
+                TextRenderer.DrawText(e.Graphics, StudioText("Preview unavailable", "Μη διαθέσιμη προεπισκόπηση"), UiTheme.FontBody, photograph, Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
             e.Graphics.Restore(state);
+            if (_builtIn!=null&&_poster==null)
+            {
+                // The native miniature is not a screenshot of the live shader.
+                var label=new Rectangle(photograph.Left+5,photograph.Bottom-22,Math.Max(1,photograph.Width-10),17);
+                using var veil=new SolidBrush(Color.FromArgb(210,16,24,39));e.Graphics.FillRectangle(veil,label);
+                TextRenderer.DrawText(e.Graphics,StudioText("Illustrative preview","Ενδεικτική προεπισκόπηση"),UiTheme.FontBody,label,Color.White,
+                    TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            }
             if (_active)
             {
                 using var badge = new SolidBrush(highContrast ? SystemColors.Highlight : UiTheme.AccentCyan);

@@ -1075,6 +1075,7 @@ async function doRefresh() {
     if (previousMode !== cfg.mode || scaleReset) { adaptiveScale = 1; resetFrameStats(); }
     if (previousMode !== cfg.mode || previousScale !== cfg.perf?.renderScale || scaleReset) {
         if (wasAthens && cfg.mode !== 'Ancient Athens') OpsisAncientAthens.release();
+        if (OpsisStudioScenes.has(previousMode) && previousMode !== cfg.mode) OpsisStudioScenes.release?.();
         if (usesAtmosphere(previousMode) && !usesAtmosphere(cfg.mode)) WeatherWallpaper.release();
         resizeCanvas();
     }
@@ -1168,6 +1169,7 @@ window.motionDeskSetPaused = (paused) => {
     if (window.opsisPauseElements) window.opsisPauseElements(isPaused);
     if (paused) {
         cancelWaveLoop();
+        if (OpsisStudioScenes.has(cfg.mode)) OpsisStudioScenes.release?.();
         videoRecovery?.pause();
         if (cfg.mode === 'Page' && !pauseSignatureFrame()) hideMedia();
         stopPolling();
@@ -1182,6 +1184,7 @@ window.motionDeskSetPaused = (paused) => {
     }
 };
 
+window.addEventListener("pagehide", () => { cancelWaveLoop(); OpsisStudioScenes.release?.(); });
 window.motionDeskRefresh();
 </script>
 </body>

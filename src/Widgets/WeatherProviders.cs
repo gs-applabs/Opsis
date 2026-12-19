@@ -87,12 +87,15 @@ namespace MotionDesk.Services
                 var temp = Num("temperature_2m");
                 if (temp == null) return null;
                 int offset = root.TryGetProperty("utc_offset_seconds", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetInt32() : 0;
-                DateTime observed = DateTime.UtcNow;
-                if (cur.TryGetProperty("time", out var t) && t.ValueKind == JsonValueKind.String &&
-                    DateTime.TryParse(t.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var local))
-                    observed = local.AddSeconds(-offset);   // "time" is local wall clock because timezone=auto
-                return new WeatherObservation("Open-Meteo", observed, temp.Value, Num("wind_speed_10m") ?? 0, Num("wind_direction_10m") ?? 270, Num("wind_gusts_10m"),
-                    Num("relative_humidity_2m"), Num("cloud_cover"), Num("precipitation") ?? 0, Num("visibility"), (int)(Num("weather_code") ?? 0), offset, IsModel: true);
+                if(offset is < -43200 or > 50400 ||
+                    !cur.TryGetProperty("time",out var t)||t.ValueKind!=JsonValueKind.String||
+                    !DateTime.TryParse(t.GetString(),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out var local))
+                    return null;
+                DateTime observed=local.AddSeconds(-offset); // timezone=auto local wall clock
+                var wind=Num("wind_speed_10m");var code=Num("weather_code");
+                if(wind==null||code==null||code is <0 or >99||code.Value!=Math.Truncate(code.Value))return null;
+                return new WeatherObservation("Open-Meteo", observed, temp.Value, wind.Value, Num("wind_direction_10m") ?? 270, Num("wind_gusts_10m"),
+                    Num("relative_humidity_2m"), Num("cloud_cover"), Num("precipitation") ?? 0, Num("visibility"), (int)code.Value, offset, IsModel: true);
             }
             catch (Exception) { return null; }
         }
@@ -334,20 +337,20 @@ namespace MotionDesk.Services
             _perProviderTimeout = perProviderTimeout ?? TimeSpan.FromSeconds(8);
         }
 
-        private static WeatherHub? _default;
-        /// <summary>Order: NWS (real stations, US only) -> Open-Meteo (best regional model) -> MET Norway (independent global model).</summary>
-        public static WeatherHub Default
-        {
-            get
-            {
-                if (_default != null) return _default;
-                var http = WeatherHttp.CreateClient();
-                return _default = new WeatherHub(new IWeatherProvider[] { new NwsProvider(http), new OpenMeteoProvider(http), new MetNoProvider(http) });
-            }
-        }
+        private static readonly Lazy<WeatherHub> DefaultHub=new(()=>{
+            var http=WeatherHttp.CreateClient();
+            return new WeatherHub(new IWeatherProvider[]{new NwsProvider(http),new OpenMeteoProvider(http),new MetNoProvider(http)});
+        });
+        /// <summary>One provider owner, even when different monitors request the first observation concurrently.</summary>
+        public static WeatherHub Default=>DefaultHub.Value;
 
         public static bool Plausible(WeatherObservation o) =>
-            o.TempC is > -90 and < 60 && o.WindKmh is >= 0 and < 400 && o.WmoCode is >= 0 and <= 99;
+            o.TempC is > -90 and < 60 && o.WindKmh is >= 0 and < 400 && o.WmoCode is >= 0 and <= 99 &&
+            o.WindDirDeg is >=0 and <=360 && double.IsFinite(o.PrecipMmPerHour)&&o.PrecipMmPerHour>=0 &&
+            (o.HumidityPct==null||o.HumidityPct is >=0 and <=100) &&
+            (o.CloudPct==null||o.CloudPct is >=0 and <=100) &&
+            (o.GustKmh==null||o.GustKmh is >=0 and <400) &&
+            (o.VisibilityM==null||double.IsFinite(o.VisibilityM.Value)&&o.VisibilityM>=0);
 
         public async Task<WeatherFetch> GetAsync(double lat, double lon, CancellationToken ct = default)
         {
@@ -441,14 +444,19 @@ namespace MotionDesk.Services
                 row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             var source = Read(observation, "source");
             if (string.IsNullOrWhiteSpace(source)) return string.Empty;
-            if (!DateTimeOffset.TryParse(Read(observation, "observedAt") ?? Read(observation, "fetchedAt"),
-                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var observed))
-                return (greek ? "Πηγή: " : "Source: ") + source;
+            bool hasObservation=DateTimeOffset.TryParse(Read(observation,"observedAt"),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var observed);
+            bool flagged=observation.TryGetProperty("stale",out var flag)&&flag.ValueKind==JsonValueKind.True;
+            if(!hasObservation&&!DateTimeOffset.TryParse(Read(observation,"fetchedAt"),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out observed))
+                return (greek?"Πηγή: ":"Source: ")+source+(flagged?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
+            if(observed>now.AddMinutes(5))
+                return source+(greek?" · Μη έγκυρη ώρα δεδομένων":" · Invalid data time")+(flagged?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
             var minutes = Math.Max(0, (long)(now - observed).TotalMinutes);
             string age = minutes < 60 ? (greek ? $"{minutes} λ. πριν" : $"{minutes} min ago")
                 : (greek ? $"{minutes / 60} ώ. πριν" : $"{minutes / 60} h ago");
-            bool stale = minutes >= 30 || observation.TryGetProperty("stale", out var flag) && flag.ValueKind == JsonValueKind.True;
-            return source + " · " + age + (stale ? (greek ? " · Παλαιά δεδομένα" : " · Outdated data") : "");
+            bool stale=minutes>=30||flagged;
+            return source+" · "+(hasObservation?"":greek?"Λήψη: ":"Fetched: ")+age+
+                (hasObservation?"":greek?" · Άγνωστη ώρα παρατήρησης":" · Observation time unknown")+
+                (stale?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
         }
 
         public static string Build(WeatherObservation o, double lat, double lon, DateTime nowUtc, bool stale)

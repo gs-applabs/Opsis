@@ -376,15 +376,24 @@ internal sealed class ReplacementTaskbar : Form
         _notices.Click+=(_,_)=>RunGesture("Notifications");
         _battery.AccessibleName=MainWindow.StudioText("Power and battery","Ενέργεια και μπαταρία");
         _battery.Click+=(_,_)=>OpenTrayAction("battery");
-        _battery.Paint+=(_,e)=>EraTaskbarArt.DrawBattery(e.Graphics,_battery.ClientRectangle,_textEra,_battery.ForeColor,_trayStatus.BatteryPercent,_trayStatus.Charging,SystemInformation.HighContrast);
+        _battery.Paint+=(_,e)=>{
+            if(_textEra=="Opsis"&&!SystemInformation.HighContrast)
+                SpectrumCommandArt.DrawStatus(e.Graphics,_battery.ClientRectangle,"battery",SpectrumShellStyle.Current,battery:_trayStatus.BatteryPercent,charging:_trayStatus.Charging);
+            else EraTaskbarArt.DrawBattery(e.Graphics,_battery.ClientRectangle,_textEra,_battery.ForeColor,_trayStatus.BatteryPercent,_trayStatus.Charging,SystemInformation.HighContrast);
+        };
  
         foreach(var (button,role) in new[]{(_sound,"sound"),(_network,"network"),(_notices,"notifications")})
         {
             _appTips.SetToolTip(button,button.AccessibleName);
             button.Paint+=(_,e)=>{
-                EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast,
-                    _trayStatus.VolumePercent,_trayStatus.Muted,_trayStatus.Link);
-                if(role=="network"&&_trayStatus.NetworkAvailable==false)EraTaskbarArt.DrawUnavailable(e.Graphics,button.ClientRectangle,button.ForeColor);
+                if(_textEra=="Opsis"&&!SystemInformation.HighContrast)
+                    SpectrumCommandArt.DrawStatus(e.Graphics,button.ClientRectangle,role,SpectrumShellStyle.Current,_trayStatus.VolumePercent,_trayStatus.Muted,_trayStatus.Link,_trayStatus.NetworkAvailable);
+                else
+                {
+                    EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast,
+                        _trayStatus.VolumePercent,_trayStatus.Muted,_trayStatus.Link);
+                    if(role=="network"&&_trayStatus.NetworkAvailable==false)EraTaskbarArt.DrawUnavailable(e.Graphics,button.ClientRectangle,button.ForeColor);
+                }
             };
         }
         _desktop.Click+=(_,_)=>{

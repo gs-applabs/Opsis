@@ -48,3 +48,35 @@ test('shell schematic derives relative taskbar geometry from the selected recipe
  assert.match(s,/recipe.Menu=="8"\?278/);
  assert.match(s,/OpsisStartButtonArt.Draw/);
 });
+
+test('provider scope and version must be reviewed before a scalar write',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.cs');
+ const t=read('src/Services/NativeShellThemeBridge.Typed.cs');
+ const inv=read('src/Services/OpsisModCompatibility.cs');
+ assert.match(s,/major==2&&minor==0/);
+ assert.match(s,/candidates.Count==1/);
+ assert.match(s,/if\(theme!=null\)OpsisModCompatibility.RequireGlobalWindhawkScope\(id,host\)/);
+ assert.match(inv,/portable==0&&\(userScoped==null\|\|userScoped is int flag&&flag==0\)/);
+ assert.match(inv,/if\(matches!=1\)/);
+ assert.match(t,/string.Equals\(original,expectedOriginal,StringComparison.Ordinal\)/);
+});
+
+test('read-only provider review cannot enter an unbound original-value editor',()=>{
+ const s=read('src/UI/NativeShellThemeForm.cs');
+ const t=read('src/UI/WindhawkReviewedSettingsForm.cs');
+ assert.match(s,/_read.Enabled=!_working&&_provider\?\.CanReviewOriginal==true/);
+ assert.match(s,/_provider\?\.CanReviewOriginal!=true\|\|entry==null/);
+ assert.match(t,/_restore.Enabled=!_busy&&_canWrite/);
+ assert.match(t,/if\(_busy\|\|!_canWrite\|\|_observed==null/);
+});
+
+test('expanded typed catalog only contains reviewed presentation controls',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.Typed.cs');
+ assert.match(s,/"grayscaleBatteryIcon","Grayscale battery icon","Boolean"/);
+ assert.match(s,/"showDesktopButtonWidth"[^\n]+Array.Empty<string>\(\),8,40/);
+ assert.match(s,/"settingsItemOrder"[^\n]+Array.Empty<string>\(\),-1,20/);
+ assert.match(s,/"menuHoverDelay"[^\n]+Array.Empty<string>\(\),200,1500/);
+ for(const key of ['placeOnSecondaryBar','disabledInsteadOfHidden','showMenuChevrons'])assert.ok(s.includes('"'+key+'"'));
+ assert.doesNotMatch(s,/new\("explorer-command-bar","(?:command|parameters|shortcut|runAsAdmin|items)"/);
+ assert.doesNotMatch(s,/new\("taskbar-tray-system-icon-tweaks","(?:hideMicrophoneIcon|hideGeolocationIcon)"/);
+});

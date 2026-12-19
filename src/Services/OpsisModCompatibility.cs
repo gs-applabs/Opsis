@@ -300,6 +300,33 @@ public static class OpsisModCompatibility
         return entries.Length>0&&entries.All(x=>x.Disabled==false);
     }
 
+    // Existing backups are keyed by mod/setting, not by external provider scope.
+    // Until scope-bound migration is implemented, portable and user-scoped
+    // configurations remain diagnostic-only in the optional adapter.
+    internal static bool IsGlobalScope(int? portable,object? userScoped)
+        =>portable==0&&(userScoped==null||userScoped is int flag&&flag==0);
+    internal static void RequireGlobalWindhawkScope(string id,string hostPath)
+    {
+        string directory=Path.GetDirectoryName(hostPath)??throw new IOException("Provider folder unavailable.");
+        var storage=ReadIniSection(Path.Combine(directory,"windhawk.ini"),"Storage");
+        int? portable=Number(storage,"Portable");
+        if(portable!=0)throw new NotSupportedException("Portable or unknown Windhawk storage scope: use Windhawk directly.");
+        using var identity=WindowsIdentity.GetCurrent();
+        var sid=identity.User?.Value??throw new IOException("Current Windows user scope unavailable.");
+        int matches=0;
+        foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32})
+        {
+            using var machine=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
+            using var mod=machine.OpenSubKey(@"SOFTWARE\Windhawk\Engine\Mods\"+id,false);
+            if(mod==null||!HasWindhawkLibrary(mod.GetValue("LibraryFileName")))continue;
+            matches++;
+            using var user=mod.OpenSubKey(@"Users\"+sid,false);
+            if(!IsGlobalScope(portable,user?.GetValue("UserScoped")))
+                throw new NotSupportedException("Per-user or unknown Windhawk scope: use Windhawk directly; existing OPSIS backups are global-only.");
+        }
+        if(matches!=1)throw new IOException("Global Windhawk scope is absent or ambiguous.");
+    }
+
     private static IReadOnlyList<(string Id, bool? Disabled)> ReadWindhawkCandidates()
     {
         var candidates = new List<(string Id, bool? Disabled)>();
