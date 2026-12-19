@@ -20,6 +20,7 @@ internal sealed class DesktopLauncher : Form
     private Entry? SelectedEntry => _results.SelectedItems.Count == 1 ? _results.SelectedItems[0].Tag as Entry : null;
     private readonly CancellationTokenSource _closing = new();
     private bool _closingDisposed;
+    private readonly List<Image> _shortcutArt = new();
     private Entry[] _index = [];
     private readonly CheckBox _pinnedOnly = new() { AutoSize = true };
     private readonly ComboBox _startFolder = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
@@ -194,7 +195,7 @@ internal sealed class DesktopLauncher : Form
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             var heading = new Label { AutoSize = true, Font = UiTheme.FontSubheading, Text = MainWindow.StudioText("Quick access", "Γρήγορη πρόσβαση"), Margin = new Padding(3, 8, 3, 8) };
             actions.Controls.Add(heading);
-            void Add(string label, Action action)
+            void Add(string label, Action action, string? role = null)
             {
                 var button = new Button { Text = label, AutoSize = true };
                 button.Click += (_, _) =>
@@ -207,6 +208,15 @@ internal sealed class DesktopLauncher : Form
                 button.Width = 154;
                 button.AutoSize = false;
                 button.Height = 36;
+                if (role != null && !SystemInformation.HighContrast)
+                {
+                    var picture = EraShellIconArt.Render("Opsis",role,Math.Clamp(20*DeviceDpi/96,16,64),20);
+                    if (picture != null)
+                    {
+                        _shortcutArt.Add(picture);button.Image=picture;
+                        button.ImageAlign=ContentAlignment.MiddleLeft;button.TextImageRelation=TextImageRelation.ImageBeforeText;
+                    }
+                }
                 actions.Controls.Add(button);
             }
             _pinnedOnly.Text = MainWindow.StudioText("Pinned only", "Μόνο καρφιτσωμένα");
@@ -235,10 +245,10 @@ internal sealed class DesktopLauncher : Form
             shortcuts.Controls.Add(_pinUp); shortcuts.Controls.Add(_pinDown);
             _results.SelectedIndexChanged += (_, _) => UpdatePinButton();
             Add(MainWindow.StudioText("Windows Start", "Έναρξη Windows"), VirtualWorkspaces.OpenNativeStart);
-            Add(MainWindow.StudioText("OPSIS Explorer", "Εξερεύνηση OPSIS"), () => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(); });
-            Add(MainWindow.StudioText("Windows Explorer", "Εξερεύνηση Windows"), () => Process.Start("explorer.exe"));
-            Add(MainWindow.StudioText("Opsis settings", "Ρυθμίσεις Opsis"), () => TrayApplicationContext.OpenPage?.Invoke("Settings"));
-            Add(MainWindow.StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView);
+            Add(MainWindow.StudioText("OPSIS Explorer", "Εξερεύνηση OPSIS"), () => { using var browser = new OpsisFileBrowser(); browser.ShowDialog(); }, "folder");
+            Add(MainWindow.StudioText("Windows Explorer", "Εξερεύνηση Windows"), () => Process.Start("explorer.exe"), "computer");
+            Add(MainWindow.StudioText("Opsis settings", "Ρυθμίσεις Opsis"), () => TrayApplicationContext.OpenPage?.Invoke("Settings"), "settings");
+            Add(MainWindow.StudioText("Task View", "Προβολή εργασιών"), VirtualWorkspaces.OpenTaskView, "desktop");
             try
             {
                 foreach (var action in StartStudioPreferences.Read().PowerActions)
@@ -361,6 +371,8 @@ internal sealed class DesktopLauncher : Form
             if (_closingDisposed) return;
             _closingDisposed = true;
             _closing.Cancel(); _closing.Dispose();
+            foreach(var picture in _shortcutArt) picture.Dispose();
+            _shortcutArt.Clear();
         };
     }
 

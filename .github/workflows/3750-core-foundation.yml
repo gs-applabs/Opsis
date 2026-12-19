@@ -115,6 +115,14 @@ jobs:
           path: evidence/historical-art/
           if-no-files-found: warn
           retention-days: 14
+      - name: Retain Spectrum component artwork (not physical certification)
+        if: always() && github.ref_name == 'develop/3.6.0.3800'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opsis-spectrum-art-${{ matrix.os }}
+          path: evidence/spectrum-art/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Verify reconciled 3625 help, locales, registry UI and visualizer
         if: matrix.os == 'windows-2025' && github.ref_name == 'develop/3.6.0.3750'
         run: |

@@ -21,6 +21,7 @@ internal static class HistoricalArtEvidence
     internal static void Export(string path)
     {
         string root=Path.GetFullPath(path);
+        SpectrumArtEvidence.Export(Path.Combine(Path.GetDirectoryName(root)!, "spectrum-art"));
         if(Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any())
             throw new InvalidOperationException("Historical art evidence requires an empty output directory.");
         Directory.CreateDirectory(root);

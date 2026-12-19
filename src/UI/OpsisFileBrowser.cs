@@ -397,7 +397,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         }
         finally{_locationRow.ResumeLayout(true);_toolbar.ResumeLayout(true);_header.ResumeLayout(true);}
     }
-    private string ArtEra => _era=="Opsis"?"11":_era;
+    private string ArtEra => _era;
     protected override void OnSavedShellVisualsChanged(string era)
     {
         if(_profile.SelectedItem as string!="Follow"||_era==era)return;

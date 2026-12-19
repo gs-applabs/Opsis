@@ -89,7 +89,7 @@ internal sealed class ShellProfilePreview : Control
                 right-=w+(int)Math.Round(m.Gap*.5);
             }
             Color explorerInk=hc?SystemColors.WindowText:Color.FromArgb(45,54,67);
-            string era=recipe.Chrome=="Opsis"?"11":recipe.Chrome;
+            string era=recipe.Chrome;
             int x=window.X+8;
             foreach(string role in new[]{"back","forward","up","refresh"})
             {

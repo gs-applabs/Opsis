@@ -929,6 +929,39 @@
       "decisions": "Validate exact 6×37×6 catalog, unique canonical paths, exact SHA256, PNG signature/IHDR/CRC/IEND, exact role/control and era-size sheets and independently recomputed shared-art groups. Accept ZIP or directory. Reject visual-certification claim in generated manifest. Design gate distinguishes missing ref from absent historical register and uses merge-base for PRs.",
       "validation": "Audit script executed locally against downloaded exact PASS 33B artifact 17297078010: 1332/1332 hashes and dimensions, 37 role sheets, 36 era-size sheets, 6 control sheets, 104 shared-art groups, PASS integrity. Prior Pillow independent alpha check also passed. New workflow execution pending.",
       "limitations": "PNG structural checks are not pixel decoding, historical reference matching or authenticity. Historical source quality, all 161 branches' semantic integration and physical UI remain open. No criterion credit."
+    },
+    {
+      "id": "R41-P35A-SPECTRUM-ICONOGRAPHY",
+      "kind": "design",
+      "target": "Original OPSIS Spectrum shell icon family and live Start quick access / Explorer / Shell Picker schematic",
+      "paths": [
+        "src/UI/SpectrumShellIconArt.cs",
+        "src/UI/EraShellIconArt.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/ShellProfilePreview.cs",
+        "src/Widgets/DesktopLauncher.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://developer.gnome.org/hig/guidelines/ui-icons.html",
+          "type": "primary design guide",
+          "version": "GNOME HIG online; consulted 2026-12-19"
+        },
+        {
+          "url": "https://develop.kde.org/hig/icons/colorful/",
+          "type": "primary design guide",
+          "version": "KDE HIG online; consulted 2026-12-19"
+        },
+        {
+          "url": "https://developer.apple.com/design/human-interface-guidelines/icons",
+          "type": "primary design guide",
+          "version": "Apple HIG online; consulted 2026-12-19"
+        }
+      ],
+      "decisions": "Separate geometric 32-unit Spectrum art with cyan/violet facets, semantic colors and heavier small-size stroke; recognizable metaphors from general guidelines, no borrowed assets. Reuse existing Spectrum mark and real launcher, Explorer and schematic paths. Historical families unchanged; system high-contrast fallback retained in these paths.",
+      "validation": "Separate component artwork export exercises all 37 roles at six sizes, checks dimensions, nonempty alpha and rejects Windows 11 byte-identical output except the canonical brand mark. CI and human review pending.",
+      "limitations": "Not a screenshot of installed Shell; taskbar and window chrome refinements, dynamic DPI and physical accessibility, Start layout and reference comparison pending. Original geometric design choices require visual acceptance.",
+      "assetRights": "Original GDI+ geometry and existing repository canonical Spectrum brand; no third-party icon assets copied."
     }
   ]
 }

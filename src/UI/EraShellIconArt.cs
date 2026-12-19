@@ -22,7 +22,8 @@ internal static class EraShellIconArt
         int detail=logicalSize??size;
         if(detail<8||detail>256)return null;
         if (size < 8 || size > 256 || Array.IndexOf(Roles, role) < 0 ||
-            era is not ("XP" or "Vista" or "7" or "8" or "10" or "11")) return null;
+            era is not ("XP" or "Vista" or "7" or "8" or "10" or "11" or "Opsis")) return null;
+        if (era == "Opsis") return SpectrumShellIconArt.Render(role,size,detail);
         var image = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         try
         {
