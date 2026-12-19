@@ -1159,6 +1159,18 @@
       "decisions": "A second reader with no cache or expired cache returns tint fallback without invalidating the first in-flight capture. Ignore navigation events from a retired WebView. No visual geometry or material parameter changes.",
       "validation": "Exact opt-in host workflow pending.",
       "limitations": "Physical multi-pane concurrency test remains pending."
+    },
+    {
+      "id": "R41-P41C-CORRECTION",
+      "kind": "nonvisual",
+      "target": "Correction to R41-P41B-SIGNATURE-CONCURRENT-READERS design record",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "reason": "PASS41B was a concurrency-only correction; required nonvisual reason metadata was omitted. This append-only entry records it explicitly without rewriting historical entries.",
+      "decisions": "No artwork, geometry, material or user interaction changes; cache misses do not invalidate in-flight captures and retired WebView events are ignored.",
+      "validation": "Current exact preview CI and new design gate; historical malformed entry remains documented.",
+      "limitations": "A comparison spanning the malformed entry may fail the structural gate; resolve with maintainer-reviewed correction before branch promotion."
     }
   ]
 }
