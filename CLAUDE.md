@@ -1,3 +1,3 @@
-# OPSIS 3.0.0.3600 FINAL — μοναδικό μητρώο
+# OPSIS Spectrum 3.6.0.3800 — development / Claude handoff
 
-Διάβασε αποκλειστικά το [SOURCE-CONSOLIDATION.json](docs/SOURCE-CONSOLIDATION.json) για τους ενεργούς στόχους, τις εκκρεμότητες, την πρόοδο, την επόμενη εργασία και τα κριτήρια αποδοχής. Το παρόν είναι μόνο σημείο εισόδου, όχι δεύτερο roadmap. Οι προηγούμενες οδηγίες διατηρούνται αυτούσιες στο historical_evidence_archive του μητρώου και στο Git history, αλλά δεν είναι ενεργές.
+Active authority: [MASTER ROADMAP 4.1](https://github.com/gs-applabs/gs-applabs/blob/main/docs/roadmap/R4.1/MASTER-ROADMAP.md) and its TASKS.json. Read [PASS 48 handoff](CLAUDE_CODE_HANDOFF/P48-HANDOFF-EL.md) and its pinned evidence before modifying any source. The old 3600 [SOURCE-CONSOLIDATION.json](docs/SOURCE-CONSOLIDATION.json) remains historical evidence and must not supersede R4.1. No release authorization. No additional global keyboard capture. Claude owns final acceptance; ChatGPT owns source and visual production. Preserve existing source owners, exact UI pin, and branch history.

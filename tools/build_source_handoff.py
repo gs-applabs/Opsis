@@ -11,6 +11,8 @@ import pathlib
 import subprocess
 import tarfile
 import zipfile
+import re
+import xml.etree.ElementTree as ET
 
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".tiff",
          ".mp4", ".webm", ".mov", ".mkv", ".avi", ".wmv", ".m4v", ".hdr", ".exr"}
@@ -26,6 +28,12 @@ def main():
     parser.add_argument("--ref", default="HEAD")
     args = parser.parse_args()
     commit = subprocess.check_output(["git", "rev-parse", "--verify", args.ref + "^{commit}"], text=True).strip()
+    # Derive identity from the frozen source, never the caller's working tree.
+    version_xml = subprocess.check_output(["git", "show", commit + ":Version.props"])
+    versions = {n.text.strip() for n in ET.fromstring(version_xml).iter("OpsisAppVersion") if n.text}
+    if len(versions) != 1 or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", next(iter(versions))):
+        raise ValueError("Missing or ambiguous source version.")
+    version = next(iter(versions))
     raw = subprocess.check_output(["git", "archive", "--format=tar", commit])
     output = pathlib.Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -60,10 +68,10 @@ def main():
                     "src/Widgets/wallpaper/scenes/capitals.json", "src/Widgets/wallpaper/scenes/islands.json"}
         if not required.issubset({x["path"] for x in included}):
             raise ValueError("Required source files missing.")
-        manifest = {"schema": 1, "commit": commit, "targetVersion": "3.0.0.3600",
+        manifest = {"schema": 1, "commit": commit, "targetVersion": version,
                     "release": False, "included": included, "omittedWallpaperMedia": excluded}
         result.writestr("SOURCE-MANIFEST.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        result.writestr("SOURCE-ONLY-README.txt", "OPSIS 3.0.0.3600 RC source review only.\n"
+        result.writestr("SOURCE-ONLY-README.txt", f"OPSIS {version} source review only.\n"
             "Commit: " + commit + "\nWallpaper media intentionally omitted; restore them from the exact Git commit before visual testing or installer production.\n"
             "No .git history, compiled installer or claim of production readiness.\n"
             "See CLAUDE.md and the current readiness manifest.\n")

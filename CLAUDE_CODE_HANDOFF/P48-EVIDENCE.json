@@ -1,0 +1,2857 @@
+{
+  "schema": 1,
+  "date": "2026-12-19",
+  "kind": "handoff evidence snapshot; not separate execution registry",
+  "base": "48b058a67b4c2b1f77818425228d6c075e757734",
+  "tree": "48b058a67b4c2b1f77818425228d6c075e757734",
+  "branch": "develop/3.6.0.3800",
+  "centralRegistry": {
+    "repository": "gs-applabs/gs-applabs",
+    "commit": "38cf0d1f043c39c559db973f71fcd3c29290afc2",
+    "path": "docs/roadmap/R4.1/TASKS.json"
+  },
+  "releaseAuthorized": false,
+  "trackedBlobs": 1246,
+  "visualAssetInventory": {
+    "scope": "tracked paths with selected visual extensions; Git blob identifiers and sizes, not decoded pixels or approval; excludes generated art, archives, shaders and external assets",
+    "count": 356,
+    "bytes": 105530614,
+    "assets": [
+      {
+        "path": "assets/Opsis-3.svg",
+        "gitBlob": "8532d15986b287cfcc79d06eb2c6f0c6521bb78d",
+        "bytes": 3957
+      },
+      {
+        "path": "assets/Opsis.ico",
+        "gitBlob": "d3a9d59db71cc931aac7e4fdacec8722e72c95b0",
+        "bytes": 411222
+      },
+      {
+        "path": "assets/intro/poster-clean.png",
+        "gitBlob": "fc741297ebbf4ada25b2246a910ab766dfe23d79",
+        "bytes": 275693
+      },
+      {
+        "path": "assets/start-buttons/Opsis-3-Glass-24.png",
+        "gitBlob": "ffe2881fdf4cb1c067772dea11e6bb57265b321d",
+        "bytes": 2396
+      },
+      {
+        "path": "assets/start-buttons/Opsis-3-Glass-32.png",
+        "gitBlob": "8b3b686a2c372de6e5432528a12acfdb7acdd678",
+        "bytes": 4196
+      },
+      {
+        "path": "assets/start-buttons/Opsis-3-Glass-48.png",
+        "gitBlob": "ea60d605a5777dd4c60c2f01bbf3f3dcf4b35db1",
+        "bytes": 9332
+      },
+      {
+        "path": "assets/start-buttons/Opsis-3-Glass-64.png",
+        "gitBlob": "b8e7ab25c583a811de733d05d80b62f4c6c3cc37",
+        "bytes": 16516
+      },
+      {
+        "path": "assets/tray/frame0.ico",
+        "gitBlob": "6d39e6fb28b4a3864709fc643fd772422c650aed",
+        "bytes": 1223
+      },
+      {
+        "path": "assets/tray/frame1.ico",
+        "gitBlob": "5a2c2adc9d1665fbd0b3ac6810c5c9a5d4132cfd",
+        "bytes": 1183
+      },
+      {
+        "path": "assets/tray/frame2.ico",
+        "gitBlob": "d0a96d1324681ab951d68277bdb381820b2ebcdf",
+        "bytes": 1188
+      },
+      {
+        "path": "assets/tray/frame3.ico",
+        "gitBlob": "8a393259de2d553097f713e80760faf55605adfe",
+        "bytes": 1183
+      },
+      {
+        "path": "assets/tray/frame4.ico",
+        "gitBlob": "de055fc9c7d2a13515666003b7bc56975a877eed",
+        "bytes": 1213
+      },
+      {
+        "path": "assets/tray/frame5.ico",
+        "gitBlob": "7f2f3122e6c8156f142899362d0630980b641888",
+        "bytes": 1214
+      },
+      {
+        "path": "docs/features-dark.svg",
+        "gitBlob": "718b45b4d1b0bf0c43920f0af27e7967f052d7ec",
+        "bytes": 1210
+      },
+      {
+        "path": "docs/features-light.svg",
+        "gitBlob": "d7699150798ebd0e50f6c835b93ffc699d273e5d",
+        "bytes": 1210
+      },
+      {
+        "path": "docs/product-snapshots/page-About.png",
+        "gitBlob": "ab680c870e1ad976e91193cf5af4d375e70be125",
+        "bytes": 68226
+      },
+      {
+        "path": "docs/product-snapshots/page-About.webp",
+        "gitBlob": "c4db94a050845543b3ad98dcede7aa83491ac7ca",
+        "bytes": 31816
+      },
+      {
+        "path": "docs/product-snapshots/page-Automation.png",
+        "gitBlob": "a1d40694e15992cf8d31c2fefbb7980f4a73b60b",
+        "bytes": 65864
+      },
+      {
+        "path": "docs/product-snapshots/page-Automation.webp",
+        "gitBlob": "2b0a18a0525f26dc922777ce07742cf349780611",
+        "bytes": 31316
+      },
+      {
+        "path": "docs/product-snapshots/page-Dashboard.png",
+        "gitBlob": "f9ac98581c931f32b677812014d74825bb968a88",
+        "bytes": 66885
+      },
+      {
+        "path": "docs/product-snapshots/page-Dashboard.webp",
+        "gitBlob": "8fea9c4ce27ecc5245a9cddd93d92331b5401a41",
+        "bytes": 28470
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskContainers.png",
+        "gitBlob": "665bace2451c4d7d12de47dbe2cce45a4f7c0a09",
+        "bytes": 60224
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskContainers.webp",
+        "gitBlob": "7a2aae175dec4eb8e22cd4eb7bcf5ace93fd7884",
+        "bytes": 29744
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskMusicVisualizer.png",
+        "gitBlob": "cbfd0d23640a1b416e33e575163752d5eb579b5e",
+        "bytes": 54589
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskMusicVisualizer.webp",
+        "gitBlob": "312a837fc9a577bf9c6bc5e581ff1e724fe6562f",
+        "bytes": 23006
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskStrip.png",
+        "gitBlob": "92005b2ce9f8df628235cf583f519ee238a1aed2",
+        "bytes": 56867
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskStrip.webp",
+        "gitBlob": "84ee7bf407c2786e417469e27a82f637a73b5521",
+        "bytes": 25300
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskZones.png",
+        "gitBlob": "6bd59b35ad294a59124292885b2463c5537dbd00",
+        "bytes": 61720
+      },
+      {
+        "path": "docs/product-snapshots/page-DeskZones.webp",
+        "gitBlob": "5da68831c9c256e1468f1d212e4e0fb37d14344a",
+        "bytes": 27378
+      },
+      {
+        "path": "docs/product-snapshots/page-Performance.png",
+        "gitBlob": "260192903b269e59067d7af769154383d954afe3",
+        "bytes": 39428
+      },
+      {
+        "path": "docs/product-snapshots/page-Performance.webp",
+        "gitBlob": "f140299d0c7662c1c286a515c3248277d6d257c8",
+        "bytes": 16168
+      },
+      {
+        "path": "docs/product-snapshots/page-Personalization.png",
+        "gitBlob": "a265aff459ebefd96d96a9584694a3f8d2637f2d",
+        "bytes": 75692
+      },
+      {
+        "path": "docs/product-snapshots/page-Personalization.webp",
+        "gitBlob": "d78a99d58260b2ec97198231d2cf37e5af0471cf",
+        "bytes": 35250
+      },
+      {
+        "path": "docs/product-snapshots/page-Settings.png",
+        "gitBlob": "0ea553dd3d727cce70c70dfccbaee1f54c172daf",
+        "bytes": 56626
+      },
+      {
+        "path": "docs/product-snapshots/page-Settings.webp",
+        "gitBlob": "13ff03033bc48c7b1bb37b17326f3832991534dd",
+        "bytes": 26216
+      },
+      {
+        "path": "docs/product-snapshots/page-Theme.png",
+        "gitBlob": "4300c6911446b678285116478e79389afb2b04de",
+        "bytes": 68921
+      },
+      {
+        "path": "docs/product-snapshots/page-Theme.webp",
+        "gitBlob": "76a87eac71bf8405ff831c8e8ba6eb6b5a1bb1f4",
+        "bytes": 34270
+      },
+      {
+        "path": "docs/product-snapshots/page-Wallpaper.png",
+        "gitBlob": "3f4b2d30b5186f8083308d1808a4870b15e4b09c",
+        "bytes": 536161
+      },
+      {
+        "path": "docs/product-snapshots/page-Wallpaper.webp",
+        "gitBlob": "523501309d9a79b61a33f22c1bc49a2e556ffacb",
+        "bytes": 232876
+      },
+      {
+        "path": "docs/product-snapshots/page-Widgets.png",
+        "gitBlob": "bee8a9e462b27219e3d50ca43c871246e86aea82",
+        "bytes": 64570
+      },
+      {
+        "path": "docs/product-snapshots/page-Widgets.webp",
+        "gitBlob": "70e7d6317d0e60cb3a7ea684e0fe0b577ebcba75",
+        "bytes": 29572
+      },
+      {
+        "path": "installer/explorer/Assets/Store.png",
+        "gitBlob": "c03d22dec636af77baa3971cba72de15b36b487f",
+        "bytes": 7461
+      },
+      {
+        "path": "installer/explorer/Assets/Tile150.png",
+        "gitBlob": "39c2e84f2d76c4296a06432a34eb2870bba1f93a",
+        "bytes": 52181
+      },
+      {
+        "path": "installer/explorer/Assets/Tile44.png",
+        "gitBlob": "b720eb4b5257920ec72b5fafa1c6eb36353d485e",
+        "bytes": 5976
+      },
+      {
+        "path": "installer/wizard/large-100.png",
+        "gitBlob": "9e540ae6762ad3b56594b88c4174d1edca7bcf8d",
+        "bytes": 32729
+      },
+      {
+        "path": "installer/wizard/large-125.png",
+        "gitBlob": "6ae9251eb502a73e0b3e36bdc4d4eb7e985f2686",
+        "bytes": 48107
+      },
+      {
+        "path": "installer/wizard/large-150.png",
+        "gitBlob": "0f9e85869727b1f4f9a392294845c73499c9d693",
+        "bytes": 65257
+      },
+      {
+        "path": "installer/wizard/large-200.png",
+        "gitBlob": "be375acf8efd825e14c7c8ebcc5b17fd60b28faa",
+        "bytes": 105839
+      },
+      {
+        "path": "installer/wizard/small-100.png",
+        "gitBlob": "4bbfb238ffa7b50874c5ff4dd9f056fbc3ec65e3",
+        "bytes": 4804
+      },
+      {
+        "path": "installer/wizard/small-125.png",
+        "gitBlob": "6dd4768c25d0671de6f041494b7aa0a3a215f06c",
+        "bytes": 7295
+      },
+      {
+        "path": "installer/wizard/small-150.png",
+        "gitBlob": "97690ab2a65027b97d45123b1765bd165b45a89e",
+        "bytes": 9583
+      },
+      {
+        "path": "installer/wizard/small-200.png",
+        "gitBlob": "dbd2feccbc9b48e0d31486b76f44f8bf89c528f2",
+        "bytes": 15748
+      },
+      {
+        "path": "opsis-ui-evidence/AppearancePreviewForm-1280x720.png",
+        "gitBlob": "805823ea31a39924adf620743b2a7734e60b94f9",
+        "bytes": 8115
+      },
+      {
+        "path": "opsis-ui-evidence/AppearancePreviewForm-1600x900.png",
+        "gitBlob": "ab89af415d498b125a971e663ea20f4be6640984",
+        "bytes": 10592
+      },
+      {
+        "path": "opsis-ui-evidence/AppearancePreviewForm-800x600.png",
+        "gitBlob": "678e616ab84253ffcbe964b4449d36b32c403753",
+        "bytes": 6056
+      },
+      {
+        "path": "opsis-ui-evidence/OpsisTaskbarDesignerForm-1280x720.png",
+        "gitBlob": "0bc84818b99c35015bffd333fbf3893baecfa9f7",
+        "bytes": 7564
+      },
+      {
+        "path": "opsis-ui-evidence/OpsisTaskbarDesignerForm-1600x900.png",
+        "gitBlob": "72de4a6bb19dcee62a50ddbe17a02551238ebad4",
+        "bytes": 10028
+      },
+      {
+        "path": "opsis-ui-evidence/OpsisTaskbarDesignerForm-800x600.png",
+        "gitBlob": "c71260709ec37fe6427c5df7f77af770f2daa20a",
+        "bytes": 5500
+      },
+      {
+        "path": "opsis-ui-evidence/StartStudioForm-1280x720.png",
+        "gitBlob": "653ae38c76a0c9f5bea703127e6a976b7d9f891d",
+        "bytes": 7466
+      },
+      {
+        "path": "opsis-ui-evidence/StartStudioForm-1600x900.png",
+        "gitBlob": "5c30e585c02060d530556afa51dc943b32be313c",
+        "bytes": 9927
+      },
+      {
+        "path": "opsis-ui-evidence/StartStudioForm-800x600.png",
+        "gitBlob": "19d175234f5c858b46d2d36610c57ae6df5af7c1",
+        "bytes": 5402
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-About.png",
+        "gitBlob": "70db520fed6ae66ec1f713d92c35a9578b416763",
+        "bytes": 94079
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-AudioEnhancement.png",
+        "gitBlob": "e7eab3bb17fdeac1465d3056e7d3d5a81af5aaca",
+        "bytes": 68810
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Automation.png",
+        "gitBlob": "a87bbf8b1144afda8ec09335fac91b690debdeb6",
+        "bytes": 59883
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Dashboard.png",
+        "gitBlob": "a13d4ae48348c52d3e255f70743327ead674e8e8",
+        "bytes": 65511
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-DeskContainers.png",
+        "gitBlob": "a89c59c2c984a1070b0a17e380b9f88f898ef8f5",
+        "bytes": 60533
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-DeskMusicVisualizer.png",
+        "gitBlob": "65d1d3a22e48700ac5651d879d4a6f14ef3b777c",
+        "bytes": 60129
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-DeskStrip.png",
+        "gitBlob": "983a345ac16e6bb82abaf3205ee291b709daf122",
+        "bytes": 70745
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-DeskZones.png",
+        "gitBlob": "f3f523b49ed138b256e13c014e0f9fe408c6556f",
+        "bytes": 72016
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Performance.png",
+        "gitBlob": "09651572ce8b0b41fac8a8c3ebfb30f9ea34ab70",
+        "bytes": 45146
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Personalization.png",
+        "gitBlob": "a6491b3aaef467f59170baf867f5ff326c986393",
+        "bytes": 73273
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Settings.png",
+        "gitBlob": "5cc869b29bcac75712122d0e7405bc4d4fa7d6c9",
+        "bytes": 70163
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Theme.png",
+        "gitBlob": "ae09531d497b2558434100c41fc4119815b9ef8e",
+        "bytes": 68325
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Wallpaper.png",
+        "gitBlob": "252de520dee9e35f6f86a49976e53ce91a60fa83",
+        "bytes": 756706
+      },
+      {
+        "path": "opsis-ui-evidence/sidebar-page-Widgets.png",
+        "gitBlob": "076dc2f952660fe020545af33543e7e60a7a2142",
+        "bytes": 70239
+      },
+      {
+        "path": "opsis-ui-evidence/start-button-gallery.png",
+        "gitBlob": "51e391e1d4a354a99dd248102cb06d90efcd140f",
+        "bytes": 46155
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/blue-4k.webp",
+        "gitBlob": "19a83b666907e43755da56b5f26bdedc099ac281",
+        "bytes": 5769410
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/blue.jpg",
+        "gitBlob": "bdec4b2fabc5a1035da1bc4c5389e67f8e1d382c",
+        "bytes": 930668
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/day-4k.webp",
+        "gitBlob": "9a1ff8a8e5c0963d0c7dc112442938dc59c4b5b9",
+        "bytes": 6504064
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/day.jpg",
+        "gitBlob": "28f1750453ecafa0af32d89e74f04746187e0e5d",
+        "bytes": 421979
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/golden-4k.webp",
+        "gitBlob": "93f6260eed26da49b8eda4228bbcb52064f61d34",
+        "bytes": 5810778
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/golden.jpg",
+        "gitBlob": "84f6d468df5b468ed72e1da155b091b84b79da17",
+        "bytes": 963327
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/night-4k.webp",
+        "gitBlob": "687b3e5d511aee2819f19ebfcfaae03b9a92e370",
+        "bytes": 6399564
+      },
+      {
+        "path": "src/Widgets/wallpaper/ancient-athens/night.jpg",
+        "gitBlob": "df2dcca8ae5934174d7427d70fb16aa014e86485",
+        "bytes": 987733
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/abyss.jpg",
+        "gitBlob": "375f80a1d786525cae61869c1f4f321409f9f14e",
+        "bytes": 55048
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/abyss.preview.jpg",
+        "gitBlob": "bb239c596683a9244b21fbb5924b899606a2e07a",
+        "bytes": 105391
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/alpine.jpg",
+        "gitBlob": "57fa7e49aef70e324588cdf3b0c63dfc3bb378b0",
+        "bytes": 231882
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/alpine.preview.jpg",
+        "gitBlob": "d4405c641d06ce8ac607fdac53fc0d5da0674f6f",
+        "bytes": 308913
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/athens.jpg",
+        "gitBlob": "d0b768883b9cb5d6c2efbd51e1743872d6c2efea",
+        "bytes": 353678
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/atoll.jpg",
+        "gitBlob": "39454042c9740b152fc946dddaf48fa59d9ad29b",
+        "bytes": 97549
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/atoll.preview.jpg",
+        "gitBlob": "ed855923d7a8e860739a7244acb12345262585c1",
+        "bytes": 126936
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/aurora.jpg",
+        "gitBlob": "d7e4560161da2eaa313941e948b3528c5d203ba2",
+        "bytes": 73382
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/aurora.preview.jpg",
+        "gitBlob": "22511aa97cd10aa144b0ab5244d1a6144eb9e7f4",
+        "bytes": 128447
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/caldera.jpg",
+        "gitBlob": "cd95656c4d84016649d1855a75ce5a13417168fa",
+        "bytes": 73470
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/caldera.preview.jpg",
+        "gitBlob": "1c74c58efefee3582584e2198a7478b055a65b5a",
+        "bytes": 118069
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/canyon.jpg",
+        "gitBlob": "a5dd8ae0f58e4533cba93fc62122534fd3883b93",
+        "bytes": 70861
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/canyon.preview.jpg",
+        "gitBlob": "4745cb8366547889103d2ae72f3f761c588549d8",
+        "bytes": 128278
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/cedar.jpg",
+        "gitBlob": "0862ef9545bc39eda327f67798a7d4186b95fe66",
+        "bytes": 277934
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/cedar.preview.jpg",
+        "gitBlob": "00b11b81ad01a9280711cda84b76581ee534f2b7",
+        "bytes": 329525
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/corona.jpg",
+        "gitBlob": "952dc89deeafa0bf8a8c5298fc704833deae43a1",
+        "bytes": 37269
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/corona.preview.jpg",
+        "gitBlob": "6541b2a8dd84209034f6c5c941c0d220045dc5e9",
+        "bytes": 54840
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/dunes.jpg",
+        "gitBlob": "ecb064ab44dca11148d55179e9ac866e71b378c3",
+        "bytes": 63642
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/dunes.preview.jpg",
+        "gitBlob": "b261d0b31f11a159b660baf5f56f966b4d2fe754",
+        "bytes": 127741
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/eclipse.jpg",
+        "gitBlob": "3cde86bfc4e35c635a286d119541a58fa63d2228",
+        "bytes": 54062
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/eclipse.preview.jpg",
+        "gitBlob": "3a6d01b12773d4aaab2f4e89c6b7bfa240e326f0",
+        "bytes": 92033
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/fireflies.jpg",
+        "gitBlob": "d54bc853cd8609b51c1330f7e496c1984e24efcd",
+        "bytes": 49952
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/fireflies.preview.jpg",
+        "gitBlob": "10fb48a5982c13e15c4617d038217a8e6b996b7d",
+        "bytes": 67897
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/fjord.jpg",
+        "gitBlob": "f5289cd633cc9de477aa5981f35f18d802425a93",
+        "bytes": 182572
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/fjord.preview.jpg",
+        "gitBlob": "3c5aaa5616572c451d13f2f089254eb033e50750",
+        "bytes": 236287
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/forest.jpg",
+        "gitBlob": "fa35a5757e9ecab0e8f078c2c62c232ac65f665a",
+        "bytes": 195434
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/forest.preview.jpg",
+        "gitBlob": "795348c8a80f36fb98cc384127072f1b2e4e7446",
+        "bytes": 243419
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/ink.jpg",
+        "gitBlob": "14068591ccb47157071ea0e5f4a99ed6bea59908",
+        "bytes": 275386
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/ink.preview.jpg",
+        "gitBlob": "372b25189b1859a5b83970c0afdec66ef4b3914f",
+        "bytes": 393108
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/kelp.jpg",
+        "gitBlob": "8b8a4235b0feb06e7908e627de5a1d39cd30725b",
+        "bytes": 82259
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/kelp.preview.jpg",
+        "gitBlob": "0efc09e6f6b519d344800b3ce8ada2bb39b9cd1c",
+        "bytes": 154243
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/lightning.jpg",
+        "gitBlob": "baf303d1a726dfe41bad113fcb7cb40788b82326",
+        "bytes": 77671
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/lightning.preview.jpg",
+        "gitBlob": "0c60ac7c381e631ab0bc40b75fa79f5c40a3de6c",
+        "bytes": 86436
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/lunar.jpg",
+        "gitBlob": "8f9f98911a698de045993df8c22cae80a9e43621",
+        "bytes": 45930
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/lunar.preview.jpg",
+        "gitBlob": "06ec7676323ce687c923937759f69be089e53f0d",
+        "bytes": 59907
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/medusa.jpg",
+        "gitBlob": "65db4cc38598a54d88053ad671909e5ce90ca4ac",
+        "bytes": 42399
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/medusa.preview.jpg",
+        "gitBlob": "375ef9f0adb753e1e3c299ee368a969416571478",
+        "bytes": 60098
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/meteor.jpg",
+        "gitBlob": "0c3a69041155797e65aee5cab8603429b50f7360",
+        "bytes": 64785
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/meteor.preview.jpg",
+        "gitBlob": "bccba17445c5e39a09d7ec203d66a56cd37e4d3c",
+        "bytes": 81099
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/nebula.jpg",
+        "gitBlob": "4c7614496ce1c8f5c206de78e64c874ea40212a1",
+        "bytes": 106227
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/nebula.preview.jpg",
+        "gitBlob": "0d1b2c5ee122f2f593bb23e1cf0b841f01eaa950",
+        "bytes": 169981
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/neon.jpg",
+        "gitBlob": "02ca4c8c229ff23644774b16b17465fa25d57c46",
+        "bytes": 188340
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/neon.preview.jpg",
+        "gitBlob": "f54c79fd4750de45567ad85caee3e3c7195850fb",
+        "bytes": 259918
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/obsidian.jpg",
+        "gitBlob": "5b938ccb8be6f48a8ef4b1894345ca1e7263c6ad",
+        "bytes": 137792
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/obsidian.preview.jpg",
+        "gitBlob": "93d6c0bdf971ec12172dcb90c1d3cfe6957a178b",
+        "bytes": 218500
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/opal.jpg",
+        "gitBlob": "698c1c98da13cf804d5b2c5abacd71c59348b179",
+        "bytes": 61827
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/opal.preview.jpg",
+        "gitBlob": "e6a5cd9400b73ce6cf1758ef2ce604ca67a24da4",
+        "bytes": 118024
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/petals.jpg",
+        "gitBlob": "9654a4a0af305b6929914277dd03c04005dee85c",
+        "bytes": 39354
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/petals.preview.jpg",
+        "gitBlob": "f4d9b0a4618dbeddd0b54b92405c688b921bed15",
+        "bytes": 84987
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/alpine.webp",
+        "gitBlob": "cd734ee9f8f62b8c2ab473635e5ec36fcd47ac3f",
+        "bytes": 405148
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/cedar.webp",
+        "gitBlob": "b86d8c1ec5aaf872de1f784573a794264131761a",
+        "bytes": 604944
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/city.webp",
+        "gitBlob": "209dc532eab232ae23da7d1fbc6ce7c83ea10845",
+        "bytes": 326750
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/fjord.webp",
+        "gitBlob": "43d6b06fa578c5ad7525919b3cb7a3ccb3aefd89",
+        "bytes": 346722
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/forest.webp",
+        "gitBlob": "57849bd8e961f9514e4dd5fffc3ca16402bdf06e",
+        "bytes": 392388
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/plates/reef.webp",
+        "gitBlob": "998660281b3db2684ecad5afd601071709e3b683",
+        "bytes": 386898
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/prism.jpg",
+        "gitBlob": "3e2dea93f1a4b47afad2904ea4040da124e4d95d",
+        "bytes": 74386
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/prism.preview.jpg",
+        "gitBlob": "aa61c78f250368b7148b5034e0332daa28d8ffaf",
+        "bytes": 152299
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/reef.jpg",
+        "gitBlob": "f34b494160715cd46756bbb2d1df788af3cfb8a4",
+        "bytes": 210088
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/reef.preview.jpg",
+        "gitBlob": "646311279db0d17158d015f72ab4a482f5c31e9c",
+        "bytes": 258613
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/saturn.jpg",
+        "gitBlob": "be0917d040900ebf52353aa7194e15f57c4fd337",
+        "bytes": 49380
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/saturn.preview.jpg",
+        "gitBlob": "6019546334e45f0dfe83fa9265f46f7cc6647c58",
+        "bytes": 82654
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/silk.jpg",
+        "gitBlob": "5db9d9a6a7b54aec49c2a93e100711f496517dd3",
+        "bytes": 71244
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/silk.preview.jpg",
+        "gitBlob": "e8644b2cb62a9fcef1aba762dd9674da171fa960",
+        "bytes": 150442
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/snowfall.jpg",
+        "gitBlob": "03c0eeec0adf54e8387d43a7f4e0a14957bd82db",
+        "bytes": 129357
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/snowfall.preview.jpg",
+        "gitBlob": "a0b570904a19b284f89bf842d3b0ba5e0ec8e0c5",
+        "bytes": 196881
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/tide.jpg",
+        "gitBlob": "1802dff36a220e7242dc3c84ba20daccb37d8012",
+        "bytes": 96938
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/tide.preview.jpg",
+        "gitBlob": "fa865b669bd0e9a29a2549fd9a92b712feb27514",
+        "bytes": 137604
+      },
+      {
+        "path": "src/Widgets/wallpaper/gallery/weather.jpg",
+        "gitBlob": "0ae011e634108045b09a64ff2391079d12aefae1",
+        "bytes": 401115
+      },
+      {
+        "path": "src/Widgets/wallpaper/landmarks/nafplio.webp",
+        "gitBlob": "2c2398fce0c8448538fb6981d6f0db6add2c88ba",
+        "bytes": 29162
+      },
+      {
+        "path": "src/Widgets/wallpaper/landmarks/parthenon.webp",
+        "gitBlob": "1a82178238706c2b324b90c2e7daebdccfcb75c9",
+        "bytes": 92088
+      },
+      {
+        "path": "src/Widgets/wallpaper/landmarks/patras.webp",
+        "gitBlob": "9127132bf86c69ead263532e343df9cbccbc0e13",
+        "bytes": 69708
+      },
+      {
+        "path": "src/Widgets/wallpaper/landmarks/rioantirrio.webp",
+        "gitBlob": "8b6ec4ec1683f269fd49455d4bada145e55c1317",
+        "bytes": 154648
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/acropolis-lights.webp",
+        "gitBlob": "c893acc3a430c8f3b1e744a45819123dc56bd797",
+        "bytes": 172416
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/acropolis.webp",
+        "gitBlob": "02d5498787a1cde92792682bbea633e485fcb65d",
+        "bytes": 391704
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/arta.webp",
+        "gitBlob": "a91de8701041533998600e0c915f2d61f08a240f",
+        "bytes": 392478
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/chania.webp",
+        "gitBlob": "8e8c4faa7a5b46c7121206948ab29559d5292e20",
+        "bytes": 207628
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/florina.webp",
+        "gitBlob": "f1e75dd5b1dae37c50c3972f45881c3b1cdcc8d9",
+        "bytes": 47454
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/agios-nikolaos.webp",
+        "gitBlob": "9ecd18af084be0fbd22a3fa3d5854b78582bb0df",
+        "bytes": 253340
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/alexandroupoli.webp",
+        "gitBlob": "3245e8891cdd193af7b48f019f8ea53b2d11cce6",
+        "bytes": 244128
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/amfissa.webp",
+        "gitBlob": "1d9989fe45154e7300bc468e9c5c3463f205a1b2",
+        "bytes": 306392
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/argostoli.webp",
+        "gitBlob": "af46d1c44bb8b21d0f75208fa8b55ebeefd9d15e",
+        "bytes": 246902
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/arta.webp",
+        "gitBlob": "b77ed4b1161094525f60bdae94f0ca35abbb14c5",
+        "bytes": 310308
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/chalkida.webp",
+        "gitBlob": "f13c407e564765033db679b939ac15875276169c",
+        "bytes": 243880
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/chania.webp",
+        "gitBlob": "3a877674934c8642de2fde913117e74a06386b9a",
+        "bytes": 244054
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/chios.webp",
+        "gitBlob": "3e75017cbb1dfcb3cfcbd32bac6b71603b85f044",
+        "bytes": 226656
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/corfu.webp",
+        "gitBlob": "608a8a469f02c2b1f2877cec997f528eaa7f274b",
+        "bytes": 300454
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/corinth.webp",
+        "gitBlob": "ae8fad67fd81521509d5dfe5d8364bfe714e044f",
+        "bytes": 277060
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/drama.webp",
+        "gitBlob": "8b775bba5b156a7375c09e9c9fe34e92347b32e7",
+        "bytes": 331558
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/edessa.webp",
+        "gitBlob": "7d719e8c7f4abeaa8c2a266f1629192451ed6cb5",
+        "bytes": 363570
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/ermoupoli.webp",
+        "gitBlob": "a14bca8ea1a92b7f7956c6ae451a927bbee06269",
+        "bytes": 246358
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/florina.webp",
+        "gitBlob": "94ee107ee652f3a098b12e6e7bbd3fe05c8771e5",
+        "bytes": 320680
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/grevena.webp",
+        "gitBlob": "59cc264ad6ee794baab5ef7537a4429785f32c27",
+        "bytes": 317934
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/heraklion.webp",
+        "gitBlob": "44247fc5ba7b9acf92c7af18c68ef1b67e342a3a",
+        "bytes": 212640
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/igoumenitsa.webp",
+        "gitBlob": "8fbe70a84e0c2877dbc369d11ef84fd70f7266b3",
+        "bytes": 304000
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/ioannina.webp",
+        "gitBlob": "512bd3856e0715e16196957500fada790092731a",
+        "bytes": 258026
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/kalamata.webp",
+        "gitBlob": "5aad895f9c2bfcdbe4e304ba18fb8bd4b52b4539",
+        "bytes": 234096
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/karditsa.webp",
+        "gitBlob": "34b05ee26cf454c2a73b639f8b7bd7034bdae5bb",
+        "bytes": 315968
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/karpenisi.webp",
+        "gitBlob": "333b14f97351d8a138fd7e0cbc9971d8adaa2ac3",
+        "bytes": 348924
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/kastoria.webp",
+        "gitBlob": "68dba9188bba83101a87e7a0341afa0ad850a0f1",
+        "bytes": 217774
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/katerini.webp",
+        "gitBlob": "bd003a1f755ef19815dd889985918daccaa40dc0",
+        "bytes": 300476
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/kavala.webp",
+        "gitBlob": "de7f4b5a12b0d4b7f37a728e76d013d404d1a376",
+        "bytes": 291390
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/kilkis.webp",
+        "gitBlob": "022473d856dabf9b77aa07bb042a2759a615ae05",
+        "bytes": 289600
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/komotini.webp",
+        "gitBlob": "6b4c5d366cee473ef7381845067021ed238e006c",
+        "bytes": 305006
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/kozani.webp",
+        "gitBlob": "61a1edeed499acac5f231338d93361c6287f6ea5",
+        "bytes": 320376
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/lamia.webp",
+        "gitBlob": "b8438ff9b8c8da7f2b92bddb778908e6d9c46c41",
+        "bytes": 312892
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/larissa.webp",
+        "gitBlob": "9eb4b9e3bf12f5aa603097cfca4ba229ccf4ec83",
+        "bytes": 294288
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/lefkada.webp",
+        "gitBlob": "132b3f53630fa346ecbcd29502c1ec4ccf889c76",
+        "bytes": 288190
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/livadeia.webp",
+        "gitBlob": "cae7476cf55bed3ad1eb7fdf2cd3bc57075175a8",
+        "bytes": 366240
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/messolonghi.webp",
+        "gitBlob": "1bda5d7549c16aa13bf4093c13231f6ab62762b3",
+        "bytes": 255664
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/mytilene.webp",
+        "gitBlob": "54630edd9ad91ae5fbaa133b8d720e4705efb565",
+        "bytes": 259584
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/nafplio.webp",
+        "gitBlob": "0b82bf9989aaa37de6441d5d2db14193a09d8cec",
+        "bytes": 291378
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/parthenon.webp",
+        "gitBlob": "9674f6812451b8e9cfe6e156e840ae4bb1e2520f",
+        "bytes": 391368
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/patras-harbor.webp",
+        "gitBlob": "444e8f843f9216da86402215ea35e9cfce1640ec",
+        "bytes": 301534
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/patras.webp",
+        "gitBlob": "444e8f843f9216da86402215ea35e9cfce1640ec",
+        "bytes": 301534
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/polygyros.webp",
+        "gitBlob": "88c45348a19e68d61caaf49349a1aefc014417fe",
+        "bytes": 310662
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/preveza.webp",
+        "gitBlob": "4d65ee12b9a96bfd9d8cb51c12dcb7155ec34682",
+        "bytes": 247406
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/pyrgos.webp",
+        "gitBlob": "d7b17c991703b561d89cef92d7d0cc1f8b0a9a15",
+        "bytes": 313298
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/rethymno.webp",
+        "gitBlob": "d5601dc4708ef1067daede5f53deeb2d5c33ee85",
+        "bytes": 235786
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/rhodes.webp",
+        "gitBlob": "54734170a1b6f484f17404e3aa3de8f26df34f26",
+        "bytes": 308420
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/samos.webp",
+        "gitBlob": "07ef856f4ecee687296a2eb6f2cee59c668905d9",
+        "bytes": 285836
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/serres.webp",
+        "gitBlob": "3c6efb595aa7ed301a2bd9da5435fb305f58a31b",
+        "bytes": 282814
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/sparta.webp",
+        "gitBlob": "fbbc98f8de6722130929a636f8029d2a3b6a0a09",
+        "bytes": 341236
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/trikala.webp",
+        "gitBlob": "e4ef76d72216acaf47f0bb82183f0e49fba9887e",
+        "bytes": 354564
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/tripoli.webp",
+        "gitBlob": "1164605085d2e557794b10c0fc212b0a46084685",
+        "bytes": 314066
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/veroia.webp",
+        "gitBlob": "38b290743ef92694f2fb4e97469b872aaf777d65",
+        "bytes": 297278
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/volos.webp",
+        "gitBlob": "97a8a034dc0db4463e74389bb9cd8d7a9b89b751",
+        "bytes": 222756
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/whitetower.webp",
+        "gitBlob": "aeaa9a5c52a1b34b83196cf19626f4e333db8c0d",
+        "bytes": 224690
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/xanthi.webp",
+        "gitBlob": "550936de12ab2b15e0258a47ff640836366cd96b",
+        "bytes": 354188
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/greece/zakynthos.webp",
+        "gitBlob": "0eca0dfc711425c047c6ef754314e6d65f53135c",
+        "bytes": 274908
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/ioannina.webp",
+        "gitBlob": "109cb20134dee73c196c9853811468cf6eb74941",
+        "bytes": 148606
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/aegina.webp",
+        "gitBlob": "f4afe882d71bbd4a6a6d11d2bf24a479da0d784a",
+        "bytes": 310188
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/agathonisi.webp",
+        "gitBlob": "bed272b258e472609541ee06b59d2d32c8bd45e1",
+        "bytes": 307254
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/agios-achilleios.webp",
+        "gitBlob": "cf81e2d707900065ad242aaba038b5e483a4c060",
+        "bytes": 176234
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/agios-efstratios.webp",
+        "gitBlob": "576409d7d16decd83f9ad67d6ff152a68af4ac7e",
+        "bytes": 292654
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/agistri.webp",
+        "gitBlob": "c044b1e8bf04a4154c5e42a2d4b62205e87a8445",
+        "bytes": 295258
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/aitoliko.webp",
+        "gitBlob": "7204ea10214a60d4e4864eedef0e15a4d2be2681",
+        "bytes": 178920
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/alonnisos.webp",
+        "gitBlob": "e3485228441a4390a32a4b8503c665290dad2056",
+        "bytes": 329670
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ammouliani.webp",
+        "gitBlob": "a32bd448c4fb2967792269f6201be1826c69a022",
+        "bytes": 340516
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/amorgos.webp",
+        "gitBlob": "20150b97b1ac646196316bd6aaefd6a8381fec99",
+        "bytes": 329850
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/anafi.webp",
+        "gitBlob": "7d78b0f5acf2c3ad6bbb969660aa04a3b90efce7",
+        "bytes": 274762
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/andros.webp",
+        "gitBlob": "9358cf1973d664764ede47d128877e4419a79a89",
+        "bytes": 316500
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ano-koufonisi.webp",
+        "gitBlob": "453ae9dd9df5fd0d3ac2261460252a89260a6d62",
+        "bytes": 242964
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/antikythera.webp",
+        "gitBlob": "7c17f9f27061a861736f06d13b42ea20445e7c79",
+        "bytes": 325858
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/antiparos.webp",
+        "gitBlob": "a8eff064da9bb9886186fc56c97383f93d5f1ef9",
+        "bytes": 299614
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/antipaxos.webp",
+        "gitBlob": "293ddf9fa0fd4caf745ab3157ed73e4236fdffba",
+        "bytes": 328432
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/arkoi.webp",
+        "gitBlob": "664d348f4d6a7618fd0956ffd97b68b9c992abc9",
+        "bytes": 242210
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/astypalaia.webp",
+        "gitBlob": "ba9d01e921f7b368c57a7b3a01d030e6016ad8c4",
+        "bytes": 384310
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/chalki.webp",
+        "gitBlob": "2b9ff563db3bb58249043ff4d798be0ece034af7",
+        "bytes": 281506
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/chios.webp",
+        "gitBlob": "9a32c05126bf37e2d36d10e3d4d495b914a6fccf",
+        "bytes": 259840
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/corfu.webp",
+        "gitBlob": "e3d1091112b25143eaf58a3fc4d62a69744a75f1",
+        "bytes": 320756
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/crete.webp",
+        "gitBlob": "a5c68a6953e712a74101a446f07040b0229c5958",
+        "bytes": 278878
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/donousa.webp",
+        "gitBlob": "3b39a43ad64fd0107025cde10d3002139e196a47",
+        "bytes": 309312
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/elafonisos.webp",
+        "gitBlob": "b5a410441d33668855cbbd0f4fad944d0d470fbf",
+        "bytes": 277032
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ereikoussa.webp",
+        "gitBlob": "4766a1016e453a0ea1460d311f7947be61f0b259",
+        "bytes": 261514
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/evia.webp",
+        "gitBlob": "4097044941220ae00fb094504886c3f14337ee00",
+        "bytes": 285612
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/folegandros.webp",
+        "gitBlob": "2636ab32408574542f4586a88f4f87cc4d7bc4ed",
+        "bytes": 316570
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/fournoi.webp",
+        "gitBlob": "3ff155e2311e5006d330e13ed67d946894db998a",
+        "bytes": 324254
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/gavdos.webp",
+        "gitBlob": "006867147de22376bf817bd574176efd3782bbb3",
+        "bytes": 285144
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/hydra.webp",
+        "gitBlob": "d25e9487a696b88e5ec09845ebd9eeedb76918d9",
+        "bytes": 359568
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ikaria.webp",
+        "gitBlob": "64b9e59be47424cdf5fe11f565a45710e866685c",
+        "bytes": 358676
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ioannina-island.webp",
+        "gitBlob": "c598f2e1a30559ee528ece617054d5f3ebdab37f",
+        "bytes": 338480
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ios.webp",
+        "gitBlob": "c3514384cba8d8116f1dc0824633ddaf360eb87d",
+        "bytes": 313428
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/irakleia.webp",
+        "gitBlob": "8aa0af83288d138449687d9899320a918c00c16c",
+        "bytes": 303206
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/ithaca.webp",
+        "gitBlob": "8a54af63105a505b4ee6c864d46366b9c87ba5b8",
+        "bytes": 277432
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kalamos.webp",
+        "gitBlob": "c4fd8b0e1fa0e26e607a1764f400e0e29406adc9",
+        "bytes": 392466
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kalymnos.webp",
+        "gitBlob": "6c68e55a10b23e96d51feee522e8499e9e19ec0a",
+        "bytes": 315378
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/karpathos.webp",
+        "gitBlob": "cacc5c8d16790bf1895ebbd2bbb6c6df9480e023",
+        "bytes": 285470
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kasos.webp",
+        "gitBlob": "71cf1507b8e5a6a756b7e069af544ec326e2c697",
+        "bytes": 296242
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kastellorizo.webp",
+        "gitBlob": "af6cf0ef648009a83172b46eff431f1ae3c02d67",
+        "bytes": 355864
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kastos.webp",
+        "gitBlob": "171588c1aa449ffe8997d4aaf38fe5454524f4c8",
+        "bytes": 289712
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kea.webp",
+        "gitBlob": "40b275946658aead0712f8e22acb930e5884fc4b",
+        "bytes": 337818
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kefalonia.webp",
+        "gitBlob": "94f402b24c2c43feedac7553c67adf8039a1d0ca",
+        "bytes": 283150
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kimolos.webp",
+        "gitBlob": "ef77ce42e6b991324f199d7c8a289b31a9c08dd0",
+        "bytes": 316554
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/koronisia.webp",
+        "gitBlob": "3e7462e53984c9161f4196d1e151a8124ab2dc84",
+        "bytes": 202706
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kos.webp",
+        "gitBlob": "e0af7891950427a9f7f512a6b0f79594aa10f201",
+        "bytes": 311340
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kythera.webp",
+        "gitBlob": "9d1b11f43e7ea20e452eda6c3aa11bc5f435b070",
+        "bytes": 316186
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/kythnos.webp",
+        "gitBlob": "471e9adf653f109ce59b4463e31ed7616b8a24b0",
+        "bytes": 325998
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/lefkada.webp",
+        "gitBlob": "7547129b1fb1604598433f96cb2b8d5d226f0287",
+        "bytes": 305400
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/leipsoi.webp",
+        "gitBlob": "2ba6233e6beb88b223ad4d85156207023f23ddb8",
+        "bytes": 334764
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/leros.webp",
+        "gitBlob": "8d0db2160d58930219c4631a554d459e1440164d",
+        "bytes": 325138
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/lesbos.webp",
+        "gitBlob": "b83a33794f6600b42070b0452a38c326a540cb07",
+        "bytes": 346778
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/limnos.webp",
+        "gitBlob": "f62f9a087582a7d8ff43963fcf9de79b5a0a9be6",
+        "bytes": 290460
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/marathi.webp",
+        "gitBlob": "66fe537206d6bd20d272aec35bbc6d4d0e611ae5",
+        "bytes": 270460
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/mathraki.webp",
+        "gitBlob": "76ef99272af2705b7a9b944ba88190e91417d4fb",
+        "bytes": 266982
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/meganisi.webp",
+        "gitBlob": "866c79765cd2687a5815f0bb72d74ccdd7d173f6",
+        "bytes": 319256
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/milos.webp",
+        "gitBlob": "375298b8f53360b690c2d142e5e444a7c8bc95c3",
+        "bytes": 242534
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/monemvasia.webp",
+        "gitBlob": "8a385e86d7274e62445cec5e2a4f02e560d21f36",
+        "bytes": 306918
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/mykonos.webp",
+        "gitBlob": "2f024c781153c3496fee353969a96a9ed8c87721",
+        "bytes": 289872
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/naxos.webp",
+        "gitBlob": "3cfa2f2c970430111b2d9b444678d9753e18ca06",
+        "bytes": 287172
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/nisyros.webp",
+        "gitBlob": "59ebdaf13c7f8c5d98890ddab8d28837267d1d77",
+        "bytes": 318296
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/oinousses.webp",
+        "gitBlob": "25289d7bd403fedaa84321ef7482185010dc23c4",
+        "bytes": 298544
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/othonoi.webp",
+        "gitBlob": "44f70b7485960a312134177d75c8aa70da0d81da",
+        "bytes": 268000
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/palaio-trikeri.webp",
+        "gitBlob": "e282db1d0cadef9f696a8aa83a591dcca44b4697",
+        "bytes": 300224
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/paros.webp",
+        "gitBlob": "55a5eb52923c6d849b7eba6729ade469a6d961f5",
+        "bytes": 315616
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/patmos.webp",
+        "gitBlob": "00ebcdb14fc54b25482913f36ca715f839158aa8",
+        "bytes": 319146
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/paxos.webp",
+        "gitBlob": "ee2dcae145edef740da38d527f0f6116de96bedc",
+        "bytes": 334366
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/poros.webp",
+        "gitBlob": "215fe196d13fb77c3c2c1c1a4375785345d3bbef",
+        "bytes": 305264
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/psara.webp",
+        "gitBlob": "422bb69da1dc30721b5404f97e80752082f3efde",
+        "bytes": 259364
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/pserimos.webp",
+        "gitBlob": "cde3f00900ac06b764dd434834652ec516564a48",
+        "bytes": 273072
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/rhodes.webp",
+        "gitBlob": "1ee4ed24f32a9f25e47483b6a0862dcf1f434bd6",
+        "bytes": 376568
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/salamina.webp",
+        "gitBlob": "155ab1a9c1a83f39f9cfa13fcbbdb80c743984be",
+        "bytes": 273584
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/samos.webp",
+        "gitBlob": "09386f32dece560bbd27496aa2cc701e87df215a",
+        "bytes": 340270
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/samothrace.webp",
+        "gitBlob": "9e38b43275b1b84d3a6f8e59c800396633325597",
+        "bytes": 408512
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/santorini.webp",
+        "gitBlob": "246e524a19a9d65e5ac47be997d954b0ca6bf50e",
+        "bytes": 289358
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/schoinousa.webp",
+        "gitBlob": "6e2eab367e5a05c63fbe94bc76da13ced5014c06",
+        "bytes": 270636
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/serifos.webp",
+        "gitBlob": "ffa70f36ef933ef585699501b098b20ada8b9907",
+        "bytes": 288640
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/sifnos.webp",
+        "gitBlob": "9190c822bb1efe5cc06560614832df66abe53c37",
+        "bytes": 279660
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/sikinos.webp",
+        "gitBlob": "b555febfd40b61e3b83da49a6e8f0e7c366b510d",
+        "bytes": 310670
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/skiathos.webp",
+        "gitBlob": "d6b8b5ea5ca39d6b11342c8f3ec1009a18cbd575",
+        "bytes": 338520
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/skopelos.webp",
+        "gitBlob": "f98cfa9d155a4c51254dc41e882ab973292539ee",
+        "bytes": 372518
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/skyros.webp",
+        "gitBlob": "b235af7d26979dfd31d111b47a395469f5d8f84d",
+        "bytes": 339406
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/spetses.webp",
+        "gitBlob": "eac1f9da1b31ddaa797ae89d8401a62fba92c341",
+        "bytes": 300288
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/symi.webp",
+        "gitBlob": "19994b4ca137c5d64920111d6326410a98ba58c2",
+        "bytes": 345022
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/syros.webp",
+        "gitBlob": "6cb53814449f118fc8f0ed66827d9baf1babb3bd",
+        "bytes": 319688
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/telendos.webp",
+        "gitBlob": "a2c6b7d7ff44e3625cb2b6a6079705bab8a1d4b9",
+        "bytes": 363050
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/thasos.webp",
+        "gitBlob": "306dfd859b250e7ae5bc8adc687398bd170f4c85",
+        "bytes": 299008
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/thirasia.webp",
+        "gitBlob": "a8f29bef5efd298fe7d1bf8ea5b24914db8fca51",
+        "bytes": 262542
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/thymaina.webp",
+        "gitBlob": "2c338027d825e2d39c464bedd372ac828dfb9bb0",
+        "bytes": 334106
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/tilos.webp",
+        "gitBlob": "6b42cfcf3839ee64fc104725669539b7a67a59c4",
+        "bytes": 327736
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/tinos.webp",
+        "gitBlob": "b34e4a2747243cff0f152e8ef8511ae038b69d01",
+        "bytes": 391962
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/tourlida.webp",
+        "gitBlob": "df76a9b9145ebead7fe54b9361b4d7d7e8b781a9",
+        "bytes": 214710
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/trizonia.webp",
+        "gitBlob": "e676fb35c70dce64a10b9198277471e7b816dca7",
+        "bytes": 316460
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/islands/zakynthos.webp",
+        "gitBlob": "cdca3ddb62d94cd2862c7051a13ebe100b1ca965",
+        "bytes": 309922
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/kastoria.webp",
+        "gitBlob": "d02993e3f4c640d77eebd94768b05696e3f2159f",
+        "bytes": 115834
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/kavala.webp",
+        "gitBlob": "14378366f5d9e915819799a26522c70cb151eada",
+        "bytes": 276760
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/larissa.webp",
+        "gitBlob": "2a8a2cc116c5ab3c1a9549b7f3f7e3d3dd6f2dbd",
+        "bytes": 320696
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/mountain-lake.webp",
+        "gitBlob": "1ea932dc1de05b2f2a43036820e20c5b3b4752d1",
+        "bytes": 501940
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/nafplio.webp",
+        "gitBlob": "df4da0280b327e2305a6cb1a537990a6d817a26c",
+        "bytes": 390210
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/patras.webp",
+        "gitBlob": "cea3f4c23c6c9c3b2d1bb498615eef6c815e0010",
+        "bytes": 231536
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/preveza.webp",
+        "gitBlob": "003d48532c29e6b5a7d1c1ca8bb2638e8e2dd953",
+        "bytes": 128970
+      },
+      {
+        "path": "src/Widgets/wallpaper/scenes/volos.webp",
+        "gitBlob": "bbd0a6576754479a4bc3353e31858f2761014338",
+        "bytes": 114244
+      },
+      {
+        "path": "suite/icons/chronikologio.ico",
+        "gitBlob": "d7733fa6c922d7b03bb3497bfccf80857c797535",
+        "bytes": 11342
+      },
+      {
+        "path": "suite/icons/gearwin.ico",
+        "gitBlob": "88160d67d5b7d31e8ff23b17fb3b2390ee80969b",
+        "bytes": 11121
+      },
+      {
+        "path": "suite/icons/hellenika.ico",
+        "gitBlob": "d678e8f49db6ce765497c925412d9c6f9f141b5e",
+        "bytes": 210452
+      },
+      {
+        "path": "suite/icons/kombos.ico",
+        "gitBlob": "90dba28e63b621620ce99d4e086a8b1b8669627b",
+        "bytes": 285478
+      },
+      {
+        "path": "suite/icons/mediasuite.ico",
+        "gitBlob": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7",
+        "bytes": 372526
+      },
+      {
+        "path": "suite/icons/newscrawler.ico",
+        "gitBlob": "cb9148932f5f344348f46d1451d287f8089abfae",
+        "bytes": 46674
+      },
+      {
+        "path": "suite/icons/opsis.ico",
+        "gitBlob": "d3a9d59db71cc931aac7e4fdacec8722e72c95b0",
+        "bytes": 411222
+      },
+      {
+        "path": "suite/icons/pagkosmia-logotechnia.ico",
+        "gitBlob": "0477968467b1e19a1a0cefe1a297661e21f7cf24",
+        "bytes": 35437
+      },
+      {
+        "path": "tools/intro/app-logos/chronikologio.ico",
+        "gitBlob": "d7733fa6c922d7b03bb3497bfccf80857c797535",
+        "bytes": 11342
+      },
+      {
+        "path": "tools/intro/app-logos/crawler.ico",
+        "gitBlob": "5f837188189f4690009458b054f62859ae88528a",
+        "bytes": 48044
+      },
+      {
+        "path": "tools/intro/app-logos/enfiapro.ico",
+        "gitBlob": "a7b395feca416913646f34779cfb278a92c37add",
+        "bytes": 4286
+      },
+      {
+        "path": "tools/intro/app-logos/gearwin.ico",
+        "gitBlob": "88160d67d5b7d31e8ff23b17fb3b2390ee80969b",
+        "bytes": 11121
+      },
+      {
+        "path": "tools/intro/app-logos/hellenika.ico",
+        "gitBlob": "d678e8f49db6ce765497c925412d9c6f9f141b5e",
+        "bytes": 210452
+      },
+      {
+        "path": "tools/intro/app-logos/kombos.ico",
+        "gitBlob": "90dba28e63b621620ce99d4e086a8b1b8669627b",
+        "bytes": 285478
+      },
+      {
+        "path": "tools/intro/app-logos/literature.ico",
+        "gitBlob": "0477968467b1e19a1a0cefe1a297661e21f7cf24",
+        "bytes": 35437
+      },
+      {
+        "path": "tools/intro/app-logos/media.ico",
+        "gitBlob": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7",
+        "bytes": 372526
+      },
+      {
+        "path": "tools/intro/assets/gs-app-labs.png",
+        "gitBlob": "d9bccca9f238bf7ae2103d3c7035a8ea34d01d93",
+        "bytes": 7214
+      },
+      {
+        "path": "tools/intro/assets/opsis-official.png",
+        "gitBlob": "11aa6e41baa53b6555c2a76deab212c64ad4421e",
+        "bytes": 35241
+      },
+      {
+        "path": "tools/intro/assets/spectrum-reference.png",
+        "gitBlob": "11d4b173ed992c027ca75f6d1e31b15e806cb864",
+        "bytes": 693591
+      },
+      {
+        "path": "tools/intro/history/poster-clean-legacy.png",
+        "gitBlob": "046635551f6149a0bb3dab8124e2cfac946bbaaa",
+        "bytes": 166888
+      },
+      {
+        "path": "tools/intro/icons/book.png",
+        "gitBlob": "e9fc566ff068183a3194f0ff8ee3d519fc3656d4",
+        "bytes": 1193
+      },
+      {
+        "path": "tools/intro/icons/gear.png",
+        "gitBlob": "c942f04b74f61978e5ab52f6e8f8faa2e38cbc06",
+        "bytes": 1476
+      },
+      {
+        "path": "tools/intro/icons/gs-app-labs.png",
+        "gitBlob": "e77d64bf72ee93a267024150fe7b249fbf24a3a1",
+        "bytes": 5503
+      },
+      {
+        "path": "tools/intro/icons/house.png",
+        "gitBlob": "e4d3480356d6bfcef166e3e1eab4e3100b3ddfdc",
+        "bytes": 1121
+      },
+      {
+        "path": "tools/intro/icons/hub.png",
+        "gitBlob": "19a5959380b6a7e4a288bc9a3db83f453d602bf2",
+        "bytes": 1221
+      },
+      {
+        "path": "tools/intro/icons/media.png",
+        "gitBlob": "2ef0814c00506a3d23a51fe9e574de4b191f196e",
+        "bytes": 1100
+      },
+      {
+        "path": "tools/intro/icons/news.png",
+        "gitBlob": "904504f491f8c4f95cfeaa3b47402d179df17db5",
+        "bytes": 972
+      },
+      {
+        "path": "tools/intro/icons/opsis-official.ico",
+        "gitBlob": "86b601ee1162e166ddf57bc3b0df0f576ee7ad3f",
+        "bytes": 78034
+      },
+      {
+        "path": "tools/intro/icons/opsis-official.png",
+        "gitBlob": "11aa6e41baa53b6555c2a76deab212c64ad4421e",
+        "bytes": 35241
+      },
+      {
+        "path": "tools/intro/icons/scroll.png",
+        "gitBlob": "39a32d725479a7683b8c65d6a5d99585f2a0fe08",
+        "bytes": 1060
+      },
+      {
+        "path": "tools/intro/icons/spectrum-blue.png",
+        "gitBlob": "bafcc01d102c7aabc6f35c725230ef1d0cf69a3d",
+        "bytes": 283620
+      },
+      {
+        "path": "tools/intro/icons/spectrum-glass-transparent.png",
+        "gitBlob": "ff6275e2ebe9e30f9b575ef1d34d304c03a558cc",
+        "bytes": 590321
+      },
+      {
+        "path": "tools/intro/icons/time.png",
+        "gitBlob": "fb6fcab958e3ff1ec9c02f788a937633a68953c9",
+        "bytes": 924
+      },
+      {
+        "path": "tools/intro/r5/intro.mp4",
+        "gitBlob": "724c24a83e91c18fff9a4b07a05f0a0ab848825a",
+        "bytes": 3885505
+      },
+      {
+        "path": "tools/intro/r5/intro.webm",
+        "gitBlob": "1ee9d4c4ca96e06b000fe8748a07616c1b294674",
+        "bytes": 4525700
+      },
+      {
+        "path": "wallpapers/samples/opsis-glass-signature/poster.png",
+        "gitBlob": "a9e3a5706b96e408a714671a07e9a10d612e6211",
+        "bytes": 175362
+      },
+      {
+        "path": "wallpapers/samples/opsis-glass-signature/poster.webp",
+        "gitBlob": "73392080c22683f1d2a87dcea1870b9b23573594",
+        "bytes": 221488
+      },
+      {
+        "path": "wallpapers/samples/opsis-glass-signature/reflection-mask.webp",
+        "gitBlob": "62b84c49241d2c16a1b1a72b2ddb7ed7212cfefd",
+        "bytes": 296524
+      },
+      {
+        "path": "wallpapers/samples/opsis-glass-signature/scene.webp",
+        "gitBlob": "8c527918611a5df7a5506b7b10ad9c740e119dbe",
+        "bytes": 1158090
+      },
+      {
+        "path": "wizard-product-dark.png",
+        "gitBlob": "b1d33a96773023bf7d11f1bda185ef83ffaf2a10",
+        "bytes": 52581
+      },
+      {
+        "path": "wizard-product-light.png",
+        "gitBlob": "5cbe05a0904a6a85d0c00611aba1bc8ac0cad251",
+        "bytes": 52156
+      }
+    ]
+  },
+  "branchInventory": {
+    "count": 162,
+    "scope": "names and exact heads; provisional disposition, no claim of complete ancestry or semantic merge",
+    "refs": [
+      {
+        "ref": "2.6.0-beta",
+        "head": "21ffd696b16871788075567895c83b16b60deef2",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "archive/3.0.0.3200-rc-7a055f1",
+        "head": "ef07bdaf005abe30f25ac28a435d4a0ddb2a6ae9",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "authoring/seasonal-source-recovery-r7",
+        "head": "44255f8cc1f5b1e17ae19a320174c7e9c700abef",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "authoring/spectrum-intro-app-variants",
+        "head": "d504ca934895864ebf3038ae00717dfdc5a919dd",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "chore/spectrum-r5-asset-consolidation",
+        "head": "2e47dbdbfa82fe1ed072d25542c643d420039c85",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "ci/crawler-pass23-exact-host-r81",
+        "head": "bea52a8ba9c124df6299dbbd76ffd89f4805ed81",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "ci/dormant-opsis-palette-windows",
+        "head": "522f9bebff9314fa485071cebd3c3805e2f1c9a8",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "ci/dormant-opsis-windows",
+        "head": "f72897174ad802163061b33315629a010d9fc782",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "ci/opsis-rc2-extra-gates",
+        "head": "163c4ea5242f428d268e9f5206cca7195b2a9ead",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "ci/rc-validation-base",
+        "head": "727d9164da360be95e0cbdc026050e6194dc1431",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "cinematic/r87-video-recovery",
+        "head": "64a3f7bebab16e2672ad9257281e24507d5177ea",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "claude/uninstall-autostart",
+        "head": "017f415efae77ec54a88ec7c7b62547628605911",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "claude/3620-dark-installer",
+        "head": "d2212b7f6981036c1c9a10d5cde0ae3b53debef1",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "claude/3620-splash",
+        "head": "340465f088af108d43f6fa1c4c78e897d20a5083",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "claude/3800-r4-nonvisual",
+        "head": "e8d9e750931a24ef7999a46cff2e9b511f0ad0ff",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3600-installer-integrity",
+        "head": "7afbb2a2a7a462d5530b6cb2bcdd1198f4aee6e1",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-09-sdk2-diagnostics",
+        "head": "312b7b38c7c73c332489ff427f17c31841953ad0",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-10-durable-recovery",
+        "head": "a9867a5e93907cbe8c6c0e8e42d4c2a0c232be7a",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-10-explorer-restart",
+        "head": "b01834ca9c3cf8167632741b71479b4e6484bfc2",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-11-lifecycle",
+        "head": "8bb2c09befc04a39c4b4e0df2d02d2e3f6ff7b2b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-12-spectrum",
+        "head": "a4a4cd0723ffe85ad85aa1aa8f502e3dcc39ea22",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-13-lifecycle",
+        "head": "df885ff88cb176c766d3c757b29358ce8be39333",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-14-terminal",
+        "head": "39d2be800a076bd8c8f89fe8c41a7b4ecdb1e8d0",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-15-resources",
+        "head": "2f1438f0c43635c23f7d4d896222df55bc0e3561",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-16-regression",
+        "head": "f12a9b6ab291f3ae085b3adf2b98482cf4c391a6",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-17-resource-owners",
+        "head": "d5e5168b269ffe87c25841161d8017248bad4744",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-18-widget-audio",
+        "head": "3a5f889b326ae4553b08a0125cc1df1f4f4fc64b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-19-media-lifecycle",
+        "head": "e44817c413d7a9c96054e0f68ca24694e89a6d8f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-20-resource-hotspots",
+        "head": "8d82ab7c4b845110ffa06032de68e3abbd3e440b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-21-shell-owners",
+        "head": "ffbb0ff955a746fafc7b0566a5d46431512f430b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-22-consent-shell-snapshot",
+        "head": "04abb34b517b7475a3f98a646931df3488aa65f8",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-23-float-media-coexistence",
+        "head": "b27628400318e1f931d0e2d196e3ade8e4d51a72",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-24-live-media-matrix",
+        "head": "9f0d89532017859540807c9c6f0be758597d96c7",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-25-installer-acceptance",
+        "head": "e21fe981dce000d991924140637a55ad41b4a40c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-27-physical-qa",
+        "head": "d69fc3872d338df5632212f63c5caef012ed279c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-installer-integrity",
+        "head": "78fa45514651ded94206cfed00d3b4595297d8bc",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-r3-next-12-unified",
+        "head": "ae3878970d08941748bb6b987099ff607e3083de",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "codex/3750-spectrum-only-intro",
+        "head": "1a5b394b4f201ab707943513b67af72f32e2e570",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "delivery/3645-certified-rc1",
+        "head": "9526df8ee4d053b4e42ff6c0fc22eb62212ca2da",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "develop/3.6.0.3750",
+        "head": "2e349a04c93c082ce67e3b0f7b07e3706d2b73a2",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "develop/3.6.0.3800",
+        "head": "48b058a67b4c2b1f77818425228d6c075e757734",
+        "changedSinceP47": true,
+        "disposition": "active-candidate"
+      },
+      {
+        "ref": "feat/athens-weather-europe-addon-split",
+        "head": "c55e405ce30b2dbed6a0f51ead42ef0f04f2813c",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "feat/europe-photo-acquisition-r17",
+        "head": "5c1aefb4f587df83bb2b43a9a5ddd3ce1a76ca07",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "feat/europe-photo-installer-r24",
+        "head": "e72ee5877526c03ead97ce8bbdd098fe41b49838",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "feat/p0-crawler-28-bridge-20261124",
+        "head": "9fa970b8a2f046fa6b8dcddc6acfa7ca62bd4f69",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p0-explorer-view-profiles",
+        "head": "3eba0c1297a02bd9005ed0bb3f7cfc7c37595acd",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p0-from-2.8.0.2510",
+        "head": "a38631f50fddf25945faf781773a8a1e7adf81a1",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p0-p1-unified-capability-switcher",
+        "head": "96bd979a03b736c8d879add9e8af888295196e2f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p1-shell-customization-2.8.0.2510",
+        "head": "92f87bc148321d5316ffdbeec49ab8e09ce21a24",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p1-start-button-gallery",
+        "head": "3f31f82376917b46a66c6e3782d6181d602df7c2",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p2-win11-square-start-presets",
+        "head": "2a1fb13a9606ad7f52387c6ddc8417f7f10a7c13",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/p3-p5-unified-experience",
+        "head": "98f055026d37cff4b801e33e2b0b99b9d81076e4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/unified-mod-core-update-guard",
+        "head": "d9dea2318e96dba231b95d4a5aefa196a502e7ef",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/weather-wallpaper-25d-3d",
+        "head": "e883bf6ea3f53c37bfccb76a6b152d0f25ca8c23",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3.0-wallpaper-webm-output",
+        "head": "4aba6194c09eaeadaf90487d49847339d3b54ec4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3.0.0.3200-integration",
+        "head": "25f90e7219743b80ee852a3ced9e1054b06f1c7f",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "feat/3600-claude-addon-recovery",
+        "head": "e958a04e622e104f126d1855b9423bef428b2a44",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-claude-integration",
+        "head": "8a403880d57c6197fe08cf9ce204927d1711068f",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "feat/3600-claude-mechanical-r2",
+        "head": "ec4a5b4de8cb1b3b2074003026d2fc75bab7dcee",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-claude-native",
+        "head": "c900ba90ef580d749961814d28ed72a8738ede9f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-claude-open-items",
+        "head": "487c8e9b3bf0944913eabcca88cd21e5e4dd19e7",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-claude-sdk2",
+        "head": "e0b07d191003de8b88bc1e6c8b791c953f03d86f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-claude-upgrade",
+        "head": "e7478214f89066e28e5caaff8304ab4483c5bcd4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-sdk2-async-ipc",
+        "head": "690bc626552fa7b513b6890a64f6297306679280",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-sdk2-async-lifecycle",
+        "head": "79f5b14aad69560922137957686358ff127f6c69",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-sdk2-feed-host-validation",
+        "head": "c1a266b71d271dc3f3de107c9c6708526598d259",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-sdk2-host-events",
+        "head": "7f713f777d4b7005eb99974cb31af6429160bb0c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-sdk2-return-events",
+        "head": "f97a1529dd8b6667785d7ce719eaaab7121061a4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-shell-preview-cursor-polish",
+        "head": "cef65c0863ad6a369f4ce92d9217d1df9b8edf9d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "feat/3600-tray-icon-studio",
+        "head": "c06d45f8c8650fc2170da606d01caba76bdc6dc3",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/command-palette-selection-identity",
+        "head": "cc87a1641a8f1e3f63b96870fc0c9563e771fd23",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/media-suite-icon",
+        "head": "acad89e91fe71b2fe6cfe6ac7c5ce66e2a91763b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/r28-winforms-radio-appearance-crawler-gate",
+        "head": "69defc1d500a547124e7edda2e727b605e3cbbb7",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/rainmeter-hex-colors",
+        "head": "2b3dc47098fc5c1d312d60751c58b1e089810a8a",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/rc3-user-acceptance",
+        "head": "f4b62613f167a3f46315ca9dd25689f108dfa01c",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "fix/u51-evidence-gates-90plus",
+        "head": "37f636e1c30d66912e7da086f0b9110fb4221037",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u52-g22-qa-stress",
+        "head": "64a81329efe75c6565bf0fabd709520e5afc766d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u57-gallery-admission",
+        "head": "d10b724857199f1a3c7c392c3c019ec90de71eff",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u58-installer-metadata",
+        "head": "398eb4f58e5ad1e287c337929846fe7391ec11ac",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u59-context-help",
+        "head": "28cd11bfe2456c417a30dd37aabc27e8dc5157ef",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u60-consolidated-qa",
+        "head": "1269c1d0b9622004aaf38ae521ab5e87160a7862",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u61-rainmeter-shape-variables",
+        "head": "f280287a344008c7930dceb9029cc15d2ec04183",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u62-verified-installer-path",
+        "head": "64cf64c04c8af062a560b62b8cdc6da15e752325",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u63-automation-live-theme",
+        "head": "fdc84f80ddf8bed578cdb5cade3c46ca3ed76b90",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u64-automation-bounded-scheduler",
+        "head": "c5c3c3031ee80cb3b8f910288bb65cadb66ff98b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u65-automation-execution-tests",
+        "head": "7ed1ba3abbf614d41dcef1db6e89309358453ffa",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u66-deskflip-capture-admission",
+        "head": "fff27dd522902298735c8be03747f118a5ba5ba6",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u67-media-suite-3-audio-profile",
+        "head": "869a3b08f68f0a23bf65e0fc9ca314fe39971fed",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u76-taskbar-preview-privacy",
+        "head": "227104a44a239be7ace24c7c91fb72753380907d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u80-intro-authoring-bounds",
+        "head": "06a8dbd7fcf8ae9593cca0b1fac1549eb858c99b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u82-family-deskflip-budget",
+        "head": "5a025423c24a09643dca2b2befd169f619913998",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u84-wallpaper-preview",
+        "head": "dfbbc0aef7768317bbcbf3181dda775c5636f2fc",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/u88-physical-caption-fit",
+        "head": "0e50c69f891b1aa321649e91adf8e7e9399e2619",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/wallpaper-water-discharge-reference-20261208",
+        "head": "266641fe97fb98c1669ae7cc7c5b4737668857f4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/weather-overlay-white-text",
+        "head": "869b752efc67d4c94b0d32a0651d1ef499e3c142",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/2.4.6.2-webview2-profile",
+        "head": "09a94f1a0b3ab3da7b04b9eae1a2d92f6476ad71",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3.0.0.3200-post-rc2-audit",
+        "head": "2b3a19d1e00701f62e204c910e79a130cc022a32",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3.0.0.3600-provider-detection",
+        "head": "74fee1550deeeac1182c886be53a084635caea52",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3.0.0.3630-crawler-current-only",
+        "head": "c781e8db47a51131b1c9b89425425362e1a598b0",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "fix/3.0.1.3645-crawler-tray",
+        "head": "e9a95ead9b0f088e4e20d019809abf9779fd1a02",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "fix/3600-3750-baseline",
+        "head": "a746debb8f269860ca75633e8e30a9ccb926f581",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3600-about-updates-20261209",
+        "head": "84a653fecb8c6969f9c3f663876284edd5e8087d",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "fix/3600-installer-transaction-policy",
+        "head": "666130f28948793aae92bb56b5ef54f85c1ef327",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3600-p0-container-recovery",
+        "head": "86990b289fe9f71f1cdf72d5c761233a6dbaafe0",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3600-p0-core-activity",
+        "head": "a254a536e9522d59f95608eb7ca77beb085cb5f6",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3600-p0-start-controls",
+        "head": "355fa95df3bb59e9b59cba8ad6bec8db44a6eddc",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3600-p0-taskbar-hover-dwell",
+        "head": "0b0584f8aa285cd6f000ee1614ed81cc0aeac20b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "fix/3750-about-updates-20261209",
+        "head": "5db398efc65315edea90eee1301598066dc4c5c6",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "installer-app-logo",
+        "head": "62c3de26da5ec63338cfb36fd3a6061afd4087b0",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "installer-automatic-intro",
+        "head": "92f161cca5353b1ed30380ba09d485424565ff8e",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/ecosystem-source-evidence-20261205",
+        "head": "613a923aba26e22f7378ac1a21ee306bee31d94b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/opsis-3600-unified-candidate",
+        "head": "32892aa8909511c78320e044b257a59f21d37d02",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/opsis-unified-r102",
+        "head": "fe1e3312b83b3cf78a1c5f167e97b59de2ce539b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/opsis-unified-source-r27",
+        "head": "cae751ab4b21d69996bbacd11bed9a3ae715b3ec",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/p1-crawler-opsis-widgets",
+        "head": "182a62a05b20a39cbdcf989c34963578ec9fcc92",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "integration/r28-on-3.0-mine",
+        "head": "cbec5b952f8e7f88124e9e66d5cc9ec7af3c3da1",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "integration/3.0-claude-r2",
+        "head": "bae598577d4f561352dec0974d4a99f274b1ae6d",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "integration/3.0.0.3200-on-2.8.0.2510",
+        "head": "2d15e7814e7a5e6e0e20eae50d9dd7bbceae501c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "main",
+        "head": "6f318ddd236e61659e25c85bdfc408225a2bab78",
+        "changedSinceP47": false,
+        "disposition": "stable-main-do-not-promote"
+      },
+      {
+        "ref": "opsis-275-wallpaper-check",
+        "head": "fad6f90092c751b0afbd40e1f986ef06ada4cba5",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-276-native-check",
+        "head": "a5e98bb240b5f98acdb27cc1a2c9999b79e8d1ac",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-277-audit-installer",
+        "head": "5ff61aabca4264bdd19c6ca31575e070b304225c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-277-explorer-check",
+        "head": "54f62d57f10d392160488a1c7b397bd089a47714",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-277-layout-audit",
+        "head": "b0a5e3f7ac6609d103b664645edb9a0b27872e31",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-278-ui-check",
+        "head": "67835df9539b36793dd430af0944939b349d7c31",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio19-taskbar-audit",
+        "head": "992ffc730e0707ce13fbe03944fc360cea5bec13",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio21-inno-build",
+        "head": "e476b0fbcf32188bc81ddc850a3c94b023ec006c",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio22-gallery-check",
+        "head": "6f02fd2df5e7f5f74b6252aab9b60c9fccbd80b7",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio22-help-check",
+        "head": "d8a87394b13d2dd6ef149194fd8403d08ab81fd1",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio22-inno-build",
+        "head": "e3783e691130c3d6016e5475d8071848eb6c5712",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio22-islands-inno",
+        "head": "6b114094626093b6bb4417b673bcbc2eb2b073cb",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "opsis-studio23-weather-check",
+        "head": "d0c415cf0a233acbb107651926b625f69cc8787d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "patch/3.0.0.3200-appearance",
+        "head": "0173a75a766c055fed13fef684d4f1653f2450af",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "qa/intro-r5-spectrum-ending-only",
+        "head": "3ce5eca1161926f49f3433e7ee7375b2b0d5af3f",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "qa/u85-physical-priority",
+        "head": "79c16c37191aa8aee0e37c3cb1dbba2bb260053d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "qa/u90-intel-physical-evidence",
+        "head": "a61d36d32a230c4796d43b82b170c61c5096b7e4",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "qa/u91-wallpaper-addon-inventory",
+        "head": "bc12af448c1e187dae786c6ce087c5499026aef8",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "qa/u136-final-amd-vm-endurance",
+        "head": "8ba6415111082265a245581e8acc04429f73e16d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "qa/3645-plugin-compatibility",
+        "head": "d5d571e26d507a5ec9a51f8443064d09ff4e2c6c",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "rc3.0-base",
+        "head": "2a2b1317f6405eeda9aca721c52671d1e944d138",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "recovery/wallpapers-addon-1.3.0",
+        "head": "194be61215aa558602e3a8db88c56e8031652400",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "release/2.8.0.2510",
+        "head": "287ae18312616acad70304c1fea6d29ebc6bd3f1",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "release/3.0.0.3200-rc2-r1",
+        "head": "c958144601fd7caaf57ffab93061853f532ec01f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "release/3.0.0.3200-rc2-r2",
+        "head": "bfa58869cfd501d1f224fca361361984eee08c9f",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "release/3.0.0.3200-rc2",
+        "head": "0e6264ca7c55f8313381c626f3c5407137f0710a",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "review/wallpapers-100-addon-r19-handoff-20261124",
+        "head": "3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "rollback/pre-2.6.0",
+        "head": "f23aabf6ba27a8cb87fd2d0511609df1639748b7",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/appearance-audit",
+        "head": "5e0a0cbd85fdd9535692baf0175e2e7f35b65919",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "test/crawler-pass56-current-host",
+        "head": "8cfb2163ae5fa7d15d197d78b6c93972fc16abf0",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/crawler-pass57-combined-host",
+        "head": "5aa87c221627b32023c732b4adeeacda20fde059",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/crawler-pass58-network-host",
+        "head": "961720bcbd671d611f1023075d404abee517aeb1",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/crawler-pass58-ui061-diagnostic",
+        "head": "5b3199bf2667dffe76a1b333699f7b4389517003",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/crawler-pass59-host",
+        "head": "a87fba342d1afbeddf8136fb48702eeb15297b2d",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/loaded-opsis-ui-evidence",
+        "head": "7442a545f13f219c19ba58da0b0f02859d894b48",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3.0-r13-consolidated-build",
+        "head": "334bb0f46c86f2bceb70481ffd8d6d11dd54289b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3.0.0.3200-rc3-full-certification",
+        "head": "0da0681f7721637ea624cdf8b4025ab02052ca5e",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3.0.0.3200-rc-vm-audit",
+        "head": "ec979ce91131ec84501046878d27d685a75dde4b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3.0.0.3600-ecosystem",
+        "head": "dbc992393e5576dce61ee30cbca66ee94dfda68b",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3.0.0.3600-ecosystem-r2",
+        "head": "f8b8bc2e74ae5259574a6ecef57dd43b9c125f12",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3600-container-recovery-gate",
+        "head": "2317e06e27ae80f2cf6365a9fee65d4ffb37ee64",
+        "changedSinceP47": false,
+        "disposition": "historical-ledger-semantic-review-open"
+      },
+      {
+        "ref": "test/3600-crawler-pass32-dev-compat",
+        "head": "030f075702d156fc7d99c9467ef141bc2bb994fa",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      },
+      {
+        "ref": "test/3600-sdk2-worker-vm",
+        "head": "08c25d40dfc57097815b760c43bf5f9ac4d72ddf",
+        "changedSinceP47": false,
+        "disposition": "retained-ref-ancestry-and-scope-review-not-complete"
+      }
+    ]
+  },
+  "ui": {
+    "path": "lib/Opsis.UI.dll",
+    "gitBlob": "0a6bd61c1fa6e2de861643114b25643219552b00",
+    "requiredVersion": "0.7.0.0",
+    "expectedSha256": "84FA9CB89627AF87C28F467403C48F24EC43DB8C8D0ACA319652470B4F914737",
+    "scope": "existing exact pinned host build and shared DLL loaded by plugins verified by PASS47D CI; unified producer adoption, composition and physical DPI open"
+  },
+  "runs": [
+    {
+      "id": 50534373688,
+      "name": "core",
+      "jobs": [
+        155927803678
+      ],
+      "artifacts": [
+        17328861148,
+        17328851064,
+        17328202262,
+        17327838354,
+        17327678564
+      ],
+      "conclusion": "success",
+      "head": "48b058a67b4c2b1f77818425228d6c075e757734"
+    },
+    {
+      "id": 50534373659,
+      "name": "installer",
+      "jobs": [
+        155927803506
+      ],
+      "artifacts": [
+        17327579839
+      ],
+      "conclusion": "success",
+      "head": "48b058a67b4c2b1f77818425228d6c075e757734"
+    },
+    {
+      "id": 50534373722,
+      "name": "plugins",
+      "jobs": [
+        155927803739,
+        155927804044
+      ],
+      "artifacts": [
+        17328920540
+      ],
+      "conclusion": "success",
+      "head": "48b058a67b4c2b1f77818425228d6c075e757734"
+    },
+    {
+      "id": 50534373684,
+      "name": "design",
+      "jobs": [
+        155927803786
+      ],
+      "artifacts": [],
+      "conclusion": "success",
+      "head": "48b058a67b4c2b1f77818425228d6c075e757734"
+    }
+  ],
+  "criteria": {
+    "total": 87,
+    "verifiedHistorical": 29,
+    "additionalImplementedHistorical": 6,
+    "unassessed": 52,
+    "newCredit": 0,
+    "fullSourcePercent": null,
+    "fullCertificationPercent": null
+  },
+  "open": [
+    "semantic reconciliation of remaining branch changes; no blind merge",
+    "reconcile 87 requirements against exact source, using P39 crosswalk and central TASKS",
+    "recover and verify approved R7 intro and actual missing visual assets; no substitute",
+    "physical Windows/Office keyboard, Windhawk stable/beta, GPU/HDR/mixed DPI, resource comparison and 1h/24h stress",
+    "full physical shell owner/recovery, installer maintenance/repair and release approval",
+    "reconcile OPSIS.UI producer pin and composition separately"
+  ]
+}
