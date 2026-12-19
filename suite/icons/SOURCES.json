@@ -26,9 +26,9 @@
     {
       "destination": "suite/icons/mediasuite.ico",
       "repository": "gs-applabs/OpsisMediaSuite",
-      "commit": "e92cc9fccfe9d109929107dbe17564a88a48cfd8",
+      "commit": "0bfd0d8af337fc0d4a7a79e0b99da0939fd07285",
       "source": "icon.ico",
-      "blob": "df2467a44e6e5b238eb0da801dd39a1574a3e4d7"
+      "blob": "fc93d91e2a35d9290019461106875e1c95c50215"
     }
   ]
 }
