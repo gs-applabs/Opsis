@@ -60,6 +60,10 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly FlowLayoutPanel _navigationRow=new(){AutoSize=true,WrapContents=false,Margin=Padding.Empty,Anchor=AnchorStyles.Left};
     private Control[] _originalToolbarOrder=Array.Empty<Control>();
     private readonly EraExplorerRibbon _ribbon=new();
+    private readonly FlowLayoutPanel _modernBar=new(){Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Margin=Padding.Empty,AccessibleName="Windows 11 command bar"};
+    private readonly List<(Button Button,string Role,string Label,Func<bool> Available)> _modernActions=new();
+    private readonly ContextMenuStrip _modernMenu=new(){ShowCheckMargin=true,ShowImageMargin=false};
+    private readonly ToolTip _modernTips=new();
     private readonly List<Button> _ribbonSelectionCommands=new();
     private readonly List<(Button Quick,Button Owner)> _ribbonQuickCommands=new();
     private readonly Button _savedFolders,_recycleBin;
@@ -128,6 +132,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _hidden.CheckedChanged += (_,_) => DisplayRows();
         _originalToolbarOrder=_toolbar.Controls.Cast<Control>().ToArray();
         BuildRibbonActions();
+        BuildModernActions();
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70));
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -232,7 +237,9 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_historyMenu.Dispose();_locationHistory.Dispose();_ribbon.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_historyMenu.Dispose();_locationHistory.Dispose();_ribbon.Dispose();_modernMenu.Dispose();_modernTips.Dispose();
+            foreach(var item in _modernActions){item.Button.Image?.Dispose();item.Button.Dispose();}
+            _modernBar.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
@@ -345,6 +352,93 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Quick("Paste / Επικόλληση",_pasteItem,PasteClipboard);
         Quick("Rename / Μετονομασία",_renameItem,RenameSelected);
     }
+    internal static string[] ModernCommandRoles()=>new[]{"new-folder","cut","copy","paste","rename","delete","sort","view","more"};
+
+    private void BuildModernActions()
+    {
+        bool ClipboardSelection()=>_listing!=null&&_list.SelectedItems.Count is >=1 and <=32&&
+            _list.SelectedItems.Cast<ListViewItem>().All(item=>item.Tag is Entry {Linked:false});
+        void Add(string role,string label,Func<bool> available,Func<Button,Task> run)
+        {
+            var button=new EraCommandButton{ToolbarCommand=true,AutoSize=true,AccessibleName=label,TextImageRelation=TextImageRelation.ImageBeforeText};
+            _modernTips.SetToolTip(button,label);
+            button.Click+=async (_,_)=>{if(_busy||_closed||!available())return;try{await run(button);}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}};
+            _modernActions.Add((button,role,label,available));
+            _modernBar.Controls.Add(button);
+        }
+        Task Do(Action run){run();return Task.CompletedTask;}
+        Add("new-folder","New / Νέο",()=>_createFolder.Enabled,_=>CreateFolder());
+        Add("cut","Cut / Αποκοπή",ClipboardSelection,_=>Do(()=>CopySelectedToClipboard(true)));
+        Add("copy","Copy / Αντιγραφή",ClipboardSelection,_=>Do(()=>CopySelectedToClipboard()));
+        Add("paste","Paste / Επικόλληση",()=>_pasteItem.Enabled,_=>PasteClipboard());
+        Add("rename","Rename / Μετονομασία",()=>_renameItem.Enabled,_=>RenameSelected());
+        Add("delete","Recycle / Κάδος",()=>_renameItem.Enabled,_=>RecycleSelected());
+        Add("sort","Sort / Ταξινόμηση",()=>_listing!=null,b=>Do(()=>ShowModernMenu(b,"sort")));
+        Add("view","View / Προβολή",()=>_listing!=null,b=>Do(()=>ShowModernMenu(b,"view")));
+        Add("more","More / Περισσότερα",()=>true,b=>Do(()=>ShowModernMenu(b,"more")));
+    }
+    private void ShowModernMenu(Button anchor,string group)
+    {
+        if(_busy||_closed||_era!="11")return;
+        _modernMenu.Close();
+        while(_modernMenu.Items.Count>0){var old=_modernMenu.Items[0];_modernMenu.Items.RemoveAt(0);old.Dispose();}
+        var owner=_activeTab;var listing=_listing;
+        void Item(string label,bool enabled,Func<Task> run,bool check=false)
+        {
+            var item=new ToolStripMenuItem(label){Enabled=enabled,Checked=check};
+            item.Click+=async (_,_)=>{
+                if(_busy||_closed||_era!="11"||!ReferenceEquals(owner,_activeTab)||!ReferenceEquals(listing,_listing))return;
+                try{await run();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
+            };
+            _modernMenu.Items.Add(item);
+        }
+        Task Do(Action run){run();return Task.CompletedTask;}
+        if(group=="sort")
+        {
+            string[] names={"Name / Όνομα","Type / Τύπος","Size / Μέγεθος","Modified / Τροποποίηση"};
+            for(int i=0;i<names.Length;i++){int index=i;Item(names[i],true,()=>Do(()=>{_sort=index;DisplayRows();}),_sort==index);}
+            _modernMenu.Items.Add(new ToolStripSeparator());
+            Item("Ascending / Αύξουσα",true,()=>Do(()=>{_descending=false;DisplayRows();}),!_descending);
+            Item("Descending / Φθίνουσα",true,()=>Do(()=>{_descending=true;DisplayRows();}),_descending);
+        }
+        else if(group=="view")
+        {
+            for(int i=0;i<_view.Items.Count;i++){int index=i;Item(_view.Items[i].ToString()??"",true,()=>Do(()=>_view.SelectedIndex=index),_view.SelectedIndex==index);}
+            Item("Hidden items / Κρυφά",true,()=>Do(()=>_hidden.Checked=!_hidden.Checked),_hidden.Checked);
+        }
+        else
+        {
+            Item("Open / Reveal",_open.Enabled,OpenSelected);
+            Item("Windows Explorer",_native.Enabled,OpenNative);
+            Item("Copy to… / Αντιγραφή…",_copyItem.Enabled,()=>TransferSelected(false));
+            Item("Move to… / Μετακίνηση…",_moveItem.Enabled,()=>TransferSelected(true));
+            Item("Copy path / Διαδρομή",_renameItem.Enabled,()=>Do(CopySelectedPath));
+            _modernMenu.Items.Add(new ToolStripSeparator());
+            Item("New tab / Νέα καρτέλα",_newTab.Enabled,NewTab);
+            Item("Close tab / Κλείσιμο καρτέλας",_closeTab.Enabled,()=>Do(CloseTab));
+            Item("Save tabs / Αποθήκευση καρτελών",_saveTabs.Enabled,()=>Do(SaveTabs));
+            Item("Saved folders / Συνεδρίες",_savedFolders.Enabled,ChooseSessionFolder);
+            Item("Open Recycle Bin / Κάδος",true,()=>Do(()=>{var info=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};info.ArgumentList.Add("shell:RecycleBinFolder");Process.Start(info)?.Dispose();}));
+        }
+        _modernMenu.Show(anchor,new Point(0,anchor.Height));
+    }
+    private void ApplyModernAppearance(bool high)
+    {
+        _modernBar.BackColor=high?SystemColors.Control:Color.FromArgb(249,250,252);
+        _modernBar.ForeColor=high?SystemColors.ControlText:Color.FromArgb(32,32,32);
+        _modernMenu.Font=EraShellTypography.Body("11");
+        _modernMenu.RenderMode=ToolStripRenderMode.System;
+        foreach(var item in _modernActions)
+        {
+            EraExplorerControls.Apply(item.Button,"11",high);
+            var old=item.Button.Image;
+            bool primary=item.Role is "new-folder" or "sort" or "view" or "more";
+            item.Button.Text=high||primary?item.Label:"";
+            item.Button.Image=high?null:EraModernCommandArt.Render(item.Role,Math.Clamp(20*DeviceDpi/96,16,80));
+            old?.Dispose();
+            item.Button.MinimumSize=new Size(Math.Max(36,36*DeviceDpi/96),Math.Max(32,32*DeviceDpi/96));
+        }
+    }
     private void AttachRibbonCommands()
     {
         _ribbon.Attach("Session",_newTab,_closeTab,_saveTabs,_savedFolders);
@@ -361,7 +455,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void ApplyHeaderLayout()
     {
         if(_layoutEra==_era)return;
-        _historyMenu.Close();
+        _historyMenu.Close();_modernMenu.Close();
         _locationHistory.Parent?.Controls.Remove(_locationHistory);
         _layoutEra=_era;
         var layout=EraExplorerLayout.For(_era);
@@ -388,6 +482,11 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             _locationHistory.Visible=_era is "XP" or "Vista" or "7";
             bool ribbon=EraExplorerRibbon.Supports(_era);
             if(ribbon)AttachRibbonCommands();
+            if(_era=="11")
+            {
+                // Keep the existing profile selector and cancellation control accessible.
+                _modernBar.Controls.Add(_profile);_modernBar.Controls.Add(_cancelMutation);
+            }
             _navigationRow.Visible=layout.NavigationAtAddress;
             _locationRow.Controls.Remove(_search);
             _header.Controls.Clear();_header.RowStyles.Clear();
@@ -400,7 +499,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             {
                 Control row=rows[i] switch
                 {
-                    "commands"=>ribbon?_ribbon:_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
+                    "commands"=>ribbon?_ribbon:_era=="11"?_modernBar:_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
                     _=>throw new InvalidOperationException("Unknown Explorer row")
                 };
                 _header.RowStyles.Add(rows[i]=="tabs"?new RowStyle(SizeType.Absolute,35):new RowStyle(SizeType.AutoSize));
@@ -492,6 +591,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         SetEraChrome(_era);
         ApplyHeaderLayout();
         _ribbon.SetProfile(_era,high);
+        if(_era=="11")ApplyModernAppearance(high);
         _navigationRow.BackColor=chrome;_navigationRow.ForeColor=ink;
         _xpTasks.Visible=_era=="XP"&&!high;
         _crumbs.Font=EraShellTypography.Body(_era);_crumbs.BackColor=surface;_crumbs.ForeColor=ink;
@@ -533,7 +633,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private async Task Navigate(string path, bool record = true, int? newPosition = null)
     {
         if (_closed || _busy) return;
-        _historyMenu.Close();
+        _historyMenu.Close();_modernMenu.Close();
         _busy = true; EnableCommands(); _status.Text = "Reading folder / Ανάγνωση φακέλου…";
         try
         {
@@ -671,6 +771,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         foreach(var button in _ribbonSelectionCommands)button.Enabled=!_busy&&_list.SelectedItems.Count>0;
         _ribbon.SetSelectionAvailable(!_busy&&_list.Items.Count>0);
         foreach(var pair in _ribbonQuickCommands)pair.Quick.Enabled=pair.Owner.Enabled&&!_busy;
+        foreach(var item in _modernActions)item.Button.Enabled=!_busy&&!_closed&&item.Available();
     }
     private string? AskName(string title,string initial)
     {
@@ -867,7 +968,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void SwitchTab(BrowserTab tab)
     {
         if(ReferenceEquals(tab,_activeTab))return;
-        _historyMenu.Close();
+        _historyMenu.Close();_modernMenu.Close();
         CaptureTab();_activeTab=tab;
         _listing=null;_history.Clear();_history.AddRange(tab.History);_position=tab.Position;
         _sort=tab.Sort;_descending=tab.Descending;_hidden.Checked=tab.Hidden;_view.SelectedIndex=Math.Clamp(tab.View,0,2);

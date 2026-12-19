@@ -30,6 +30,20 @@ internal static class HistoricalArtEvidence
             OpsisFileBrowser.HistoryMenuIndices(65,32).Length!=0||OpsisFileBrowser.HistoryMenuIndices(5,-1).Length!=0)
             throw new InvalidOperationException("Historical location history bounds");
         var samples=new List<Sample>();
+        // Separate command glyph evidence; leave historical file icon manifest schema unchanged.
+        using(var sheet=new Bitmap(9*90,80))
+        {
+            using var cg=Graphics.FromImage(sheet);cg.Clear(Color.FromArgb(249,250,252));
+            using var cf=new Font("Segoe UI",9f);var unique=new HashSet<string>();
+            int i=0;
+            foreach(var role in OpsisFileBrowser.ModernCommandRoles())
+            {
+                using var glyph=EraModernCommandArt.Render(role,24);using var stream=new MemoryStream();glyph.Save(stream,ImageFormat.Png);
+                if(!unique.Add(Convert.ToHexString(SHA256.HashData(stream.ToArray()))))throw new InvalidOperationException("Duplicate command glyph");
+                cg.DrawImageUnscaled(glyph,i*90+33,8);cg.DrawString(role,cf,Brushes.Black,i*90+5,38);i++;
+            }
+            sheet.Save(Path.Combine(root,"win11-command-glyphs.png"),ImageFormat.Png);
+        }
         using var font=new Font("Segoe UI",10f);
         using var ink=new SolidBrush(Color.FromArgb(32,32,32));
         foreach(string era in Eras)

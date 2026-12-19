@@ -1252,6 +1252,47 @@
       "validation": "Existing full historical art exporter exercises all roles; actual artifact and UI dispatch validation pending.",
       "limitations": "Authored interpretation rather than exact extracted artwork; no native Library aggregation, complete shell parity or pixel acceptance. No 8/10/11 changes.",
       "assetRights": "Original procedural art; no Windows resource binaries or reference screenshots copied."
+    },
+    {
+      "id": "R41-P43-WIN11-COMMAND-BAR",
+      "kind": "design",
+      "target": "Windows 11 23H2-style Explorer command bar; retain independent Windows 8 and 10 ribbon owners",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraModernCommandArt.cs",
+        "tests/Opsis.ExperienceSmoke/HistoricalArtEvidence.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://techcommunity.microsoft.com/blog/askperf/windows-8--windows-server-2012-file-explorer/375135",
+          "type": "Microsoft period reference",
+          "version": "2012 Windows 8"
+        },
+        {
+          "url": "https://www.techrepublic.com/article/get-to-know-file-explorers-ribbon-toolbar-in-windows-10/",
+          "type": "period Windows 10 reference",
+          "version": "2015"
+        },
+        {
+          "url": "https://www.windowscentral.com/whats-new-file-explorer-windows-11",
+          "type": "period Windows 11 reference",
+          "version": "2021 command bar"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
+          "type": "Microsoft primary help",
+          "version": "Windows 11 including 22H2+"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/iconography",
+          "type": "Microsoft primary system iconography",
+          "version": "Windows 11"
+        }
+      ],
+      "decisions": "Actual 11-specific compact command bar with nine original stroke glyphs, keyboard-accessible buttons, tooltips and high-contrast text. Reuse existing guarded actions for clipboard, rename, recycle and local folders; sort/view menus use existing state, more menu retains session/transfer/native actions. Existing 8/10 ribbon and all historical profiles remain distinct. Profile and cancellation remain visible. No fabricated Share or unsupported cloud command.",
+      "validation": "Headless nine glyph uniqueness and contact sheet; standard core and design workflows. Live focus/menus, switching and narrow layouts still need acceptance.",
+      "limitations": "Authored approximation of 23H2, not exact native WinUI command bar. More menu and profile controls are OPSIS extensions; no full native share, grouping, library or cloud provider integration.",
+      "assetRights": "Original procedural art; no Windows icon resources or fonts copied."
     }
   ]
 }
