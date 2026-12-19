@@ -69,3 +69,14 @@ test('read-only provider review cannot enter an unbound original-value editor',(
  assert.match(t,/_restore.Enabled=!_busy&&_canWrite/);
  assert.match(t,/if\(_busy\|\|!_canWrite\|\|_observed==null/);
 });
+
+test('expanded typed catalog only contains reviewed presentation controls',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.Typed.cs');
+ assert.match(s,/"grayscaleBatteryIcon","Grayscale battery icon","Boolean"/);
+ assert.match(s,/"showDesktopButtonWidth"[^\n]+Array.Empty<string>\(\),8,40/);
+ assert.match(s,/"settingsItemOrder"[^\n]+Array.Empty<string>\(\),-1,20/);
+ assert.match(s,/"menuHoverDelay"[^\n]+Array.Empty<string>\(\),200,1500/);
+ for(const key of ['placeOnSecondaryBar','disabledInsteadOfHidden','showMenuChevrons'])assert.ok(s.includes('"'+key+'"'));
+ assert.doesNotMatch(s,/new\("explorer-command-bar","(?:command|parameters|shortcut|runAsAdmin|items)"/);
+ assert.doesNotMatch(s,/new\("taskbar-tray-system-icon-tweaks","(?:hideMicrophoneIcon|hideGeolocationIcon)"/);
+});

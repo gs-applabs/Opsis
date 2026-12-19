@@ -15,7 +15,17 @@ public static partial class NativeShellThemeBridge
         new("taskbar-volume-control","middleClickToMute","Middle click mutes volume","Boolean",new[]{"true","false"}),
         new("taskbar-volume-control","ctrlScrollVolumeChange","Require Ctrl for volume scrolling","Boolean",new[]{"true","false"}),
         new("taskbar-volume-control","noAutomaticMuteToggle","Keep mute state","Boolean",new[]{"true","false"}),
-        new("taskbar-volume-control","volumeChangeStep","Volume step (even percent)","Integer",Array.Empty<string>(),2,20)
+        new("taskbar-volume-control","volumeChangeStep","Volume step (even percent)","Integer",Array.Empty<string>(),2,20),
+        // Upstream tray 1.3.2 and command-bar 1.3.0 source annotations reviewed.
+        // Narrow presentation-only controls; no arbitrary commands, hotkeys,
+        // hiding privacy indicators, scripts, or provider-defined arrays.
+        new("taskbar-tray-system-icon-tweaks","grayscaleBatteryIcon","Grayscale battery icon","Boolean",new[]{"true","false"}),
+        new("taskbar-tray-system-icon-tweaks","showDesktopButtonWidth","Show desktop size (visible)","Integer",Array.Empty<string>(),8,40),
+        new("explorer-command-bar","settingsItemOrder","Settings item position (-1 = last)","Integer",Array.Empty<string>(),-1,20),
+        new("explorer-command-bar","placeOnSecondaryBar","Custom commands on secondary bar","Boolean",new[]{"true","false"}),
+        new("explorer-command-bar","disabledInsteadOfHidden","Show inactive commands disabled","Boolean",new[]{"true","false"}),
+        new("explorer-command-bar","showMenuChevrons","Show dropdown chevrons","Boolean",new[]{"true","false"}),
+        new("explorer-command-bar","menuHoverDelay","Menu hover delay (ms; if enabled in provider)","Integer",Array.Empty<string>(),200,1500)
     };
     private static string TypedBackupFile=>Path.Combine(AppPaths.AppDataFolder,"native-shell-typed-backups.json");
     private static string BackupKey(ReviewedSetting spec)=>spec.Id+"/"+spec.Key;
