@@ -12,6 +12,9 @@ internal static class EraShellIconArt
         "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis",
         "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh", "new-folder", "rename", "copy", "paste", "move", "file", "file-image", "file-audio", "file-video", "file-archive", "file-app", "file-text", "file-link" };
 
+    internal static float ContourWidth(string era,int detail)
+        =>era is "Vista" or "7"?detail>=96?.48f:detail>=48?.72f:1.15f:1.15f;
+
     // Logical detail selection is independent of the physical bitmap.
     // 16 DIP at 200% must not become a 32-DIP perspective icon.
     internal static Bitmap? Render(string era, string role, int size,int? logicalSize=null)
@@ -46,7 +49,11 @@ internal static class EraShellIconArt
             Color gold = era switch { "XP" => Color.FromArgb(255, 201, 77),
                 "Vista" => Color.FromArgb(216, 171, 83), "7" => Color.FromArgb(238, 191, 86),
                 "8" => Color.FromArgb(245, 198, 83), "11" => Color.FromArgb(250, 198, 80), _ => Color.FromArgb(241, 185, 71) };
-            using var outline = new Pen(edge, 1.15f) { LineJoin = LineJoin.Round };
+            // Large Aero resources use fine edge separation rather than
+            // an enlarged cartoon outline. Preserve stronger XP and small
+            // icon contours for recognizability.
+            using var outline = new Pen(era is "Vista" or "7"?Color.FromArgb(180,edge):edge,
+                ContourWidth(era,detail)) { LineJoin = LineJoin.Round };
             using var ink = new SolidBrush(edge);
             void Panel(RectangleF r, Color top, Color bottom)
             {
@@ -105,7 +112,7 @@ internal static class EraShellIconArt
                     {
                         using var path=new GraphicsPath();path.AddPolygon(points);
                         using var brush=new LinearGradientBrush(path.GetBounds(),a,b,angle);
-                        using var pen=new Pen(Color.FromArgb(175,shade),.65f){LineJoin=LineJoin.Round};
+                        using var pen=new Pen(Color.FromArgb(175,shade),detail>=96?.42f:.65f){LineJoin=LineJoin.Round};
                         g.FillPath(brush,path);g.DrawPath(pen,path);
                     }
                     if(detail<=16)
@@ -128,8 +135,12 @@ internal static class EraShellIconArt
                     }
                     if((vista||seven)&&detail>24)
                     {
-                        using var shadow=new SolidBrush(Color.FromArgb(vista?42:30,66,55,33));
-                        g.FillEllipse(shadow,8,26,23,4);
+                        // Feather into the canvas instead of a solid oval
+                        // ending abruptly at the edge of a large icon.
+                        using var shadowPath=new GraphicsPath();
+                        shadowPath.AddEllipse(7,25,23,5);
+                        using var shadow=new PathGradientBrush(shadowPath){CenterColor=Color.FromArgb(vista?90:78,66,55,33),SurroundColors=new[]{Color.FromArgb(0,66,55,33)}};
+                        g.FillPath(shadow,shadowPath);
                     }
                     Plane(new PointF[]{new(spine,2),new(lip,2.7f),new(lip+2,4.7f),new(right,5.5f),
                         new(right,26),new(spine,24)},top,shade,8f);
@@ -202,7 +213,8 @@ internal static class EraShellIconArt
                 }
                 if(text)
                 {
-                    using var strokes=new Pen(flat?Color.FromArgb(105,126,150):edge,era=="11"?1.1f:1.35f);
+                    float weight=era=="11"?1.1f:era is "Vista" or "7"&&detail>=96?.68f:1.35f;
+                    using var strokes=new Pen(flat?Color.FromArgb(105,126,150):edge,weight);
                     for(int y=13;y<=24;y+=detail<=16?5:4)g.DrawLine(strokes,10,y,y>=21?20:23,y);
                 }
             }
@@ -512,7 +524,19 @@ internal static class EraShellIconArt
                     }
                     switch(role)
                     {
-                        case "documents":Document(true);break;
+                        case "documents":
+                            if(xp)
+                            {
+                                // Keep the yellow folder readable: paper
+                                // emerges behind the front lip, not a full
+                                // document obscuring the entire folder.
+                                g.TranslateTransform(9,0);g.ScaleTransform(.72f,.72f);
+                                Document(true);
+                                g.ResetTransform();g.ScaleTransform(size/32f,size/32f);
+                                Poly(new PointF[]{new(3,16),new(29,14),new(26,28),new(5,28)},Color.FromArgb(255,244,183),gold);
+                            }
+                            else Document(true);
+                            break;
                         case "pictures":
                             Panel(new RectangleF(8,7,21,18),Color.White,Color.FromArgb(195,225,246));
                             Poly(new PointF[]{new(10,23),new(16,13),new(22,20),new(26,15),new(28,23)},Color.FromArgb(150,205,98),Color.FromArgb(59,136,68));
@@ -544,6 +568,60 @@ internal static class EraShellIconArt
                 using var slider=new SolidBrush(Color.FromArgb(100,109,117));
                 g.FillRectangle(slider,x-2,top+2,4,5);
                 using var opening=new SolidBrush(Color.FromArgb(229,233,236));g.FillRectangle(opening,x-.8f,top+3,1.6f,2);
+            }
+            void DesktopArt()
+            {
+                // Desktop is the known folder, not the Display settings
+                // role or a generic landscape photo. References distinguish
+                // the later blue desktop thumbnail from earlier monitor art.
+                if(era=="11")
+                {
+                    var r=new RectangleF(3,6,26,21);
+                    using var frame=new GraphicsPath();
+                    frame.AddArc(3,6,5,5,180,90);frame.AddArc(24,6,5,5,270,90);
+                    frame.AddArc(24,22,5,5,0,90);frame.AddArc(3,22,5,5,90,90);frame.CloseFigure();
+                    using var fill=new LinearGradientBrush(r,Color.FromArgb(114,185,238),Color.FromArgb(44,110,184),90f);
+                    g.FillPath(fill,frame);
+                    using var pane=new SolidBrush(Color.FromArgb(179,222,250));
+                    g.FillRectangle(pane,6,9,20,14);
+                    using var band=new SolidBrush(Color.FromArgb(58,127,201));g.FillRectangle(band,6,20,20,3);
+                    if(detail>16)
+                    {
+                        using var highlight=new Pen(Color.FromArgb(214,239,255),.75f);
+                        g.DrawLine(highlight,7,10,24,10);
+                    }
+                    return;
+                }
+                if(era=="10")
+                {
+                    var r=new RectangleF(2,5,28,22);
+                    using var field=new SolidBrush(Color.FromArgb(45,133,204));
+                    g.FillRectangle(field,r);
+                    using var light=new SolidBrush(Color.FromArgb(88,169,229));g.FillRectangle(light,4,7,24,17);
+                    using var strip=new SolidBrush(Color.FromArgb(26,83,145));g.FillRectangle(strip,4,23,24,2);
+                    return;
+                }
+                if(xp)
+                {
+                    Monitor(new RectangleF(3,4,26,21));
+                    // A tiny taskbar and foreground window identify the
+                    // desktop rather than the landscape-picture role.
+                    using var task=new SolidBrush(Color.FromArgb(40,100,202));g.FillRectangle(task,7,20,18,3);
+                    using var start=new SolidBrush(Color.FromArgb(61,156,62));g.FillRectangle(start,7,20,5,3);
+                    using var window=new SolidBrush(Color.FromArgb(239,246,254));g.FillRectangle(window,10,9,12,10);
+                    using var title=new SolidBrush(blue);g.FillRectangle(title,10,9,12,3);
+                    return;
+                }
+                // Vista/7/8 desktop-screen family. Subtle bezel, blue
+                // surface, small window and taskbar, no universal sun/hills.
+                Monitor(new RectangleF(3,4,26,21));
+                using var surface=new LinearGradientBrush(new RectangleF(6,7,20,15),
+                    era=="Vista"?Color.FromArgb(149,211,235):Color.FromArgb(137,194,238),
+                    era=="Vista"?Color.FromArgb(34,103,143):Color.FromArgb(39,112,186),35f);
+                g.FillRectangle(surface,6,7,20,15);
+                using var panel=new SolidBrush(Color.FromArgb(231,242,250));g.FillRectangle(panel,11,10,12,9);
+                using var titleBar=new SolidBrush(era=="Vista"?Color.FromArgb(163,205,222):Color.FromArgb(177,211,236));g.FillRectangle(titleBar,11,10,12,2);
+                using var bottom=new SolidBrush(Color.FromArgb(57,95,132));g.FillRectangle(bottom,6,20,20,2);
             }
             void Shortcut()
             {
@@ -672,10 +750,7 @@ internal static class EraShellIconArt
                 case "drive": Drive();break;
                 case "recycle-empty": Recycle(false);break;
                 case "recycle-full": Recycle(true);break;
-                case "desktop":
-                    Monitor(new RectangleF(2,3,28,23));
-                    using(var sun = new SolidBrush(Color.FromArgb(255,226,98)))g.FillEllipse(sun,20,7,5,5);
-                    Poly(new PointF[]{new(5,23),new(13,13),new(20,20),new(27,16),new(27,23)},Color.FromArgb(164,217,117),Color.FromArgb(53,139,65));break;
+                case "desktop": DesktopArt();break;
                 case "back": case "forward": case "up": case "refresh": Navigation(role);break;
                 case "file": Document();break;
                 case "file-text": Document(true);break;

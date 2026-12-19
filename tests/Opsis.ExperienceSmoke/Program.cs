@@ -3259,6 +3259,18 @@ try
         Check(Enumerable.Range(0,32).Any(x=>Enumerable.Range(0,32).Any(y=>controlArt.GetPixel(x,y).ToArgb()!=settingsArt.GetPixel(x,y).ToArgb())),
             "Control Panel and Settings are separate roles: "+utilityEra);
     }
+    Check(MotionDesk.UI.EraShellIconArt.ContourWidth("7",256)<MotionDesk.UI.EraShellIconArt.ContourWidth("7",16)&&
+        MotionDesk.UI.EraShellIconArt.ContourWidth("XP",256)==MotionDesk.UI.EraShellIconArt.ContourWidth("XP",16),
+        "Large Aero contour refinement does not weaken XP/small outline");
+    using(var xpDocs=MotionDesk.UI.EraShellIconArt.Render("XP","documents",64)!)
+    using(var modernDesktop=MotionDesk.UI.EraShellIconArt.Render("11","desktop",64)!)
+    using(var modernComputer=MotionDesk.UI.EraShellIconArt.Render("11","computer",64)!)
+    {
+        var lip=xpDocs.GetPixel(32,46);
+        Check(lip.R>lip.B&&lip.G>lip.B,"XP Documents keeps visible yellow folder lip");
+        Check(Enumerable.Range(0,64).Any(x=>Enumerable.Range(0,64).Any(y=>modernDesktop.GetPixel(x,y).ToArgb()!=modernComputer.GetPixel(x,y).ToArgb())),
+            "Desktop known-folder and computer roles differ");
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {
@@ -3320,7 +3332,7 @@ try
         }
         // Adjacent releases deliberately share compatible navigation art.
         // Never require invented visual differences merely to pass a hash test.
-        Check(fingerprints.Count>=(role is "back" or "forward"?5:6),"Historical era role artwork coverage: "+role);
+        Check(fingerprints.Count>=(role is "back" or "forward" or "desktop"?5:6),"Historical era role artwork coverage: "+role);
     }
     foreach(string era in new[]{"XP","Vista","7","8","10","11"})
     {

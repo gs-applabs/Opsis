@@ -70,3 +70,6 @@ XP Up uses the historical folder/green arrow metaphor; Vista/7 Up is an OPSIS ex
 
 ## PASS 33B — utility roles and comparative evidence
 Control Panel, Run, Search and shortcut overlay receive separate historical-family artwork. Shortcut arrow remains secondary at bottom left, without resolving targets. Evidence schema 2 adds 37 side-by-side role sheets from the production PNGs, all six eras and six pixel sizes, plus shared-hash groups. CI verifies all sheets exist. This is generated artwork evidence, not authentic reference images or a historical acceptance score.
+
+## PASS 34A — actual artifact inspection and correction
+Downloaded artifact 17297078010 for 1848975; verified 1,332 PNG dimensions, nonempty alpha and SHA-256, 37 role sheets, 104 shared-art groups. The documents and desktop sheets showed overly heavy large Aero contours, obscured XP folder face and generic monitor/landscape repetition. Corrected the production artist with fine large Aero outlines, feathered folder shadows, visible XP Documents lip and separate Desktop composition. Historical reference matching remains pending; no fidelity credit from hashes.

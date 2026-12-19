@@ -867,6 +867,53 @@
       "validation": "Utility-role smoke tests and schema 2 comparison-sheet count gate; CI and human review pending.",
       "limitations": "Authored utility metaphors and colors, not exact measured OS resource IDs; generic shortcut base still document, not resolved shortcut target. No native desktop icons changed. Comparison sheets show generated art only, not authentic references or actual shell screenshots. Equality does not imply correctness.",
       "assetRights": "Original GDI+ geometry; no copied OS icon assets."
+    },
+    {
+      "id": "R41-P34A-ARTIFACT-REVIEW-CORRECTIONS",
+      "kind": "design",
+      "target": "Correct visible shortcomings in generated PASS 33B artwork: large Aero outlines, feathered folder shadow, XP Documents and Desktop known-folder composition",
+      "paths": [
+        "src/UI/EraShellIconArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons",
+          "type": "primary Windows 7 visual guide",
+          "version": "Vista/7",
+          "detail": "Optical balance, thin edges, shadow feathering, 24px no shadow."
+        },
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/icons.htm",
+          "type": "archived Microsoft visual guide",
+          "version": "XP 2001",
+          "detail": "Outline and perspective design."
+        },
+        {
+          "url": "https://www.computerperformance.co.uk/vista/documents/",
+          "type": "historical illustrated reference",
+          "version": "Vista documents"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/answers/questions/3755806/exolorer-folder-icon-shows-large-blue-rectangle-fo",
+          "type": "contemporary user observation",
+          "version": "Windows 10 2020 Desktop rectangle"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
+          "type": "primary support reference",
+          "version": "Windows 11 22H2+ known folders"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50456765603/artifacts/17297078010",
+          "type": "generated artifact inspected, not historical reference",
+          "version": "33B 1848975",
+          "detail": "Actual documents and desktop role sheets inspected; all 1332 PNG hashes, dimensions and nonempty alpha checked independently."
+        }
+      ],
+      "decisions": "Reduce large Aero edge/stroke weight and feather folder shadow; preserve small-size readable contours and XP outline. Reduce XP document overlay and retain visible front lip. Distinguish Desktop known-folder from Computer/landscape metaphors; modern Desktop uses blue rectangle, earlier versions monitor/window. Existing code owner retained.",
+      "validation": "New contour, visible XP lip and Desktop/Computer difference checks. Prior artifact verified independently; new output requires CI and re-review.",
+      "limitations": "Not a resource-by-resource authentic icon comparison. Modern Desktop and older monitor geometry are authored approximations; exact color and resource IDs still pending. No new historical score.",
+      "assetRights": "Original authored shapes, no redistribution of Windows icon binaries."
     }
   ]
 }
