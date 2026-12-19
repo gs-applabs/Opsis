@@ -3178,6 +3178,22 @@ try
         Check(Enumerable.Range(0,28).Any(x=>Enumerable.Range(0,28).Any(y=>mutedArt.GetPixel(x,y).ToArgb()!=loudArt.GetPixel(x,y).ToArgb())),
             "Muted versus observed endpoint level art: "+soundEra);
     }
+    var taskGroupTargets=new[]{
+        new MotionDesk.Widgets.HistoricalTaskGroups.Target((IntPtr)101,1,2,"First"),
+        new MotionDesk.Widgets.HistoricalTaskGroups.Target((IntPtr)102,3,4,"Second"),
+        new MotionDesk.Widgets.HistoricalTaskGroups.Target((IntPtr)103,1,2,"First"),
+        new MotionDesk.Widgets.HistoricalTaskGroups.Target((IntPtr)104,1,5,"Different app")};
+    var taskGroupObserved=new Dictionary<MotionDesk.Widgets.HistoricalTaskGroups.Identity,string>{
+        [MotionDesk.Widgets.HistoricalTaskGroups.Key(taskGroupTargets[0])]="Company.Editor",
+        [MotionDesk.Widgets.HistoricalTaskGroups.Key(taskGroupTargets[1])]="Company.Editor",
+        [new MotionDesk.Widgets.HistoricalTaskGroups.Identity((IntPtr)103,9,9)]="Company.Editor",
+        [MotionDesk.Widgets.HistoricalTaskGroups.Key(taskGroupTargets[3])]="Company.Other"};
+    var taskGroups=MotionDesk.Widgets.HistoricalTaskGroups.Arrange(taskGroupTargets,taskGroupObserved,true);
+    Check(taskGroups.Length==3&&taskGroups[0].Members.Length==2&&taskGroups[1].Members.Single().Handle==(IntPtr)103&&
+        MotionDesk.Widgets.HistoricalTaskGroups.Arrange(taskGroupTargets,taskGroupObserved,false).Length==4&&
+        MotionDesk.Widgets.HistoricalTaskGroups.ValidateId("bad\nID")==null&&
+        MotionDesk.Widgets.HistoricalTaskGroups.Supports("7")&&!MotionDesk.Widgets.HistoricalTaskGroups.Supports("XP"),
+        "Taskbar grouping requires observed matching window identities, never shared titles");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

@@ -172,6 +172,7 @@ internal sealed class ReplacementTaskbar : Form
         Bars.Clear();
         _windows = [];
         TaskWindowSnapshot.ClearIfIdle();
+        HistoricalTaskGroups.Invalidate();
         _displayIdentities = Array.Empty<MonitorTopologyService.Display>();
         _displaySignature = ""; _identityAt = 0; _windowsTrayUntil = 0;
         _shellIdentity = default; _compatibilityAt = 0;
@@ -541,6 +542,13 @@ internal sealed class ReplacementTaskbar : Form
         catch (Exception ex) { RotatingLogger.Write("Opsis Start design: " + ex.Message); _startArtStyle = OpsisStartButtonArt.DefaultStyle; }
         _textEra=textEra;
         var historical=HistoricalPalette;
+        var targets=list.Select(window=>{
+            var identity=TaskbarWindowPreview.Identity(window.Handle);
+            return new HistoricalTaskGroups.Target(window.Handle,identity.Pid,identity.Thread,window.Title);
+        }).ToArray();
+        bool combine=HistoricalTaskGroups.Supports(textEra);
+        var observed=combine?HistoricalTaskGroups.ReadOrRequest(targets):new Dictionary<HistoricalTaskGroups.Identity,string>();
+        var groups=HistoricalTaskGroups.Arrange(targets,observed,combine);
         var background=contrast?SystemColors.Window:segmented?gapColor:historical?.Bar??UiTheme.NavBackground;
         BackColor=_root.BackColor=_apps.BackColor=background;
         Opacity = !SignatureLook && !contrast && _visual.Style == "Glass" && !segmented ? _visual.OpacityPercent / 100.0 : 1.0;
@@ -549,7 +557,7 @@ internal sealed class ReplacementTaskbar : Form
         var clockText=EraTaskbarArt.ClockText(textEra,DateTime.Now,vertical);
         if (_clock.Text != clockText) _clock.Text = clockText;
         string key = $"{_startArtStyle}|{textEra}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
-            string.Join('|', pins) + "|" + string.Join('|', list.Select(window => $"{window.Handle}:{window.Title}"));
+            string.Join('|', pins) + "|" + string.Join("|",groups.Select(group=>string.Join(",",group.Members.Select(window=>$"{window.Handle}:{window.Pid}:{window.Thread}:{window.Title}"))));
         if (_content == key)
         {
             RefreshHistoricalTray();
@@ -616,15 +624,19 @@ internal sealed class ReplacementTaskbar : Form
                     }
                 }
             }
-            foreach (var window in list)
+            foreach(var group in groups)
             {
-                var identity=TaskbarWindowPreview.Identity(window.Handle);
-                AddItem(window.Title, () =>
+                var first=group.Members[0];
+                if(group.Members.Length==1)
                 {
-                    if (!TaskbarWindowPreview.MatchesWindow(window.Handle,identity.Pid,identity.Thread)) return;
-                    if (WinApi.GetForegroundWindow() == window.Handle) WinApi.Minimize(window.Handle);
-                    else WinApi.BringToFront(window.Handle);
-                }, window.Handle == active, window.Handle,identity.Pid,identity.Thread);
+                    AddItem(first.Title,()=>{
+                        if(!Admission||SafeModeService.IsSafeMode||!TaskbarWindowPreview.MatchesWindow(first.Handle,first.Pid,first.Thread))return;
+                        if(WinApi.GetForegroundWindow()==first.Handle)WinApi.Minimize(first.Handle);
+                        else WinApi.BringToFront(first.Handle);
+                    },first.Handle==active,first.Handle,first.Pid,first.Thread);
+                }
+                else AddItem(first.Title+" ("+group.Members.Length+")",()=>{},group.Members.Any(member=>member.Handle==active),
+                    first.Handle,first.Pid,first.Thread,groupMembers:group.Members);
             }
             if (!vertical && _visual.Alignment=="Center")
             {
@@ -639,14 +651,15 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
-    private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null)
+    private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,
+        HistoricalTaskGroups.Target[]? groupMembers=null)
     {
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
             Width = _vertical ? Math.Max(24, Width - 2 * Math.Max(3, _visual.ButtonGap) - 2) : _visual.ButtonWidth,
             Height = OpsisTaskbarDesigner.ButtonHeight(_visual, _vertical, Height),
             Margin = new Padding(_visual.Segmented ? Math.Max(3, _visual.ButtonGap) : _visual.ButtonGap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
-        item.Tag = window;
+        item.Tag = groupMembers is {Length:>1}?groupMembers:(object)window;
         if(HistoricalPalette!=null&&!SystemInformation.HighContrast)
         {
             int side=Math.Clamp(DeviceDpi*EraTaskbarArt.IconSize(_textEra)/96,16,64);
@@ -678,8 +691,46 @@ internal sealed class ReplacementTaskbar : Form
         }
         StyleButton(item, active);
         if (active) { _activeItem = item; item.Invalidate(); }
-        item.Click += (_, _) => click();
-        if (window != IntPtr.Zero && _visual.ThumbnailStyle != "Off")
+        if(groupMembers is {Length:>1} members)
+        {
+            var menu=new ContextMenuStrip();
+            foreach(var member in members)
+            {
+                var target=member;
+                var entry=new ToolStripMenuItem(target.Title.Replace("&","&&"));
+                entry.Click+=(_,_)=>{
+                    if(!Admission||SafeModeService.IsSafeMode||!TaskbarWindowPreview.MatchesWindow(target.Handle,target.Pid,target.Thread))return;
+                    WinApi.BringToFront(target.Handle);
+                };
+                menu.Items.Add(entry);
+            }
+            menu.Opening+=(_,e)=>{
+                bool any=false;
+                for(int index=0;index<members.Length;index++)
+                {
+                    var target=members[index];
+                    bool valid=TaskbarWindowPreview.MatchesWindow(target.Handle,target.Pid,target.Thread);
+                    menu.Items[index].Enabled=valid;any|=valid;
+                }
+                e.Cancel=!any||!Admission||SafeModeService.IsSafeMode;
+            };
+            item.ContextMenuStrip=menu;
+            item.Click+=(_,_)=>{
+                if(!Admission||SafeModeService.IsSafeMode||menu.IsDisposed)return;
+                var work=Screen.FromControl(item).WorkingArea;
+                var at=item.RectangleToScreen(item.ClientRectangle);
+                bool above=at.Top-work.Top>work.Bottom-at.Bottom;
+                menu.Show(item,above?Point.Empty:new Point(0,item.Height),
+                    above?ToolStripDropDownDirection.AboveRight:ToolStripDropDownDirection.BelowRight);
+            };
+            item.Paint+=(_,e)=>{
+                if(!SystemInformation.HighContrast)EraTaskbarArt.DrawGroupMark(e.Graphics,item.ClientRectangle,_textEra,members.Length,item.ForeColor);
+            };
+            var ui=System.Threading.SynchronizationContext.Current??new WindowsFormsSynchronizationContext();
+            item.Disposed+=(_,_)=>ui.Post(_=>{if(!menu.IsDisposed){menu.Close();menu.Dispose();}},null);
+        }
+        else item.Click += (_, _) => click();
+        if (groupMembers is not {Length:>1} && window != IntPtr.Zero && _visual.ThumbnailStyle != "Off")
         {
             var menu = new ContextMenuStrip();
             menu.Items.Add("Window preview / Προεπισκόπηση", null, (_, _) =>
@@ -722,7 +773,12 @@ internal sealed class ReplacementTaskbar : Form
         var previous=_activeItem;
         if (previous is { IsDisposed: false }) StyleButton(previous, false);
         _activeItem = active == IntPtr.Zero ? null : _apps.Controls.OfType<Button>()
-            .FirstOrDefault(button => button.Tag is IntPtr handle && handle == active);
+            .FirstOrDefault(button => button.Tag switch
+            {
+                IntPtr handle=>handle==active,
+                HistoricalTaskGroups.Target[] members=>members.Any(member=>member.Handle==active),
+                _=>false
+            });
         if (_activeItem != null) { StyleButton(_activeItem, true); _activeItem.Invalidate(); }
         if(previous is { IsDisposed:false })previous.Invalidate();
     }

@@ -42,6 +42,18 @@ internal static class EraTaskbarArt
         int width=era=="11"?Math.Min(16,bounds.Width-4):bounds.Width-4;
         g.FillRectangle(fill,bounds.X+(bounds.Width-width)/2,bounds.Bottom-3,width,era=="11"?3:2);
     }
+    // A compact companion count indicator; not native thumbnail stacking.
+    internal static void DrawGroupMark(Graphics g,Rectangle bounds,string era,int count,Color ink)
+    {
+        if(count<2||bounds.Width<16||bounds.Height<16)return;
+        string text=count>9?"9+":count.ToString(CultureInfo.InvariantCulture);
+        var area=new Rectangle(bounds.Right-15,bounds.Top+1,14,12);
+        using var back=new SolidBrush(For(era)?.Active??SystemColors.Control);
+        g.FillRectangle(back,area);
+        using var font=new Font("Segoe UI",7f,FontStyle.Bold);
+        System.Windows.Forms.TextRenderer.DrawText(g,text,font,area,ink,
+            System.Windows.Forms.TextFormatFlags.HorizontalCenter|System.Windows.Forms.TextFormatFlags.VerticalCenter|System.Windows.Forms.TextFormatFlags.NoPadding);
+    }
     internal static bool UnifiedQuickSettings(string era)=>era=="11";
     internal static Color TrayBackground(string era)=>era=="XP"?C(0x1697E9):For(era)?.Bar??SystemColors.Control;
     // Endpoint level/mute are observed, not peak audio or signal strength.

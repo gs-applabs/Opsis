@@ -49,3 +49,6 @@ Both companion file and places lists now attempt historical scrollbar paint usin
 
 ## PASS 31A — historical shell state and power affordances
 XP lighter notification area and labeled taskbar preview, independent XP/Vista power signs, actual endpoint scalar/mute and local link type, and Windows 11 shared Quick Settings invocation are wired into the companion shell. The read-only snapshot is shared across displays and returns unknown when stale. Caption requests distinguish small classic rounding, square 8/10/maximized, and 11 host rounding; exact native corner geometry and true Aero glass are not certified. Full sources and limitations remain in the design register.
+
+## PASS 31B — identity-based taskbar groups
+Windows 7–11 group verified explicit window AppUserModelIDs only, with individual window selection, foreground membership highlighting and freshness/identity guards. Unknown identity remains separate rather than guessing by title. No process-level or implicit OS grouping, pinned launch merging or native group thumbnails claimed. See design-reference-register.json.

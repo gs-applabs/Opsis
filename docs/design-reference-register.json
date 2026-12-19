@@ -562,6 +562,43 @@
       "validation": "Pure smoke checks for classification, mute art, power sign and corner policy. CI and live audio, tray and caption acceptance pending.",
       "limitations": "No Internet or signal strength assertion; wired/wireless indicates active interface type, not default route. Native quick settings behavior depends on host. No Windows 7 AppUserModelID taskbar grouping yet; native preview labels and actual Aero glass fidelity still open. Power sign and DWM corners are original approximations, not copied system art. Older clock opens settings rather than exact flyout; 11 separate controls invoke same owner, not one exact native composite.",
       "assetRights": "Original geometry, existing host NAudio and Windows APIs, no redistributed Microsoft assets."
+    },
+    {
+      "id": "R41-P31B-TASKBAR-APPID-GROUPS",
+      "kind": "design",
+      "target": "Conservative Windows 7–11 companion grouping and accessible member selection",
+      "paths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/UI/EraTaskbarArt.cs",
+        "src/Widgets/HistoricalTaskGroups.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/shell/appids",
+          "type": "primary shell design/API guide",
+          "version": "Windows 7 onward",
+          "detail": "Window-level explicit AppUserModelID overrides process ID."
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/properties/props-system-appusermodel-id",
+          "type": "primary property schema",
+          "version": "Windows 7 onward"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/desktop/api/shellapi/nf-shellapi-shgetpropertystoreforwindow",
+          "type": "primary native API",
+          "version": "Window property store"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/winenv-taskbar",
+          "type": "primary historical design guide",
+          "version": "Windows 7 default groups"
+        }
+      ],
+      "decisions": "Read explicit window AppUserModelID only in bounded demand-driven worker, retain verified HWND/PID/thread association and 15-second freshness; leave unknown identity as separate buttons, no title/executable guesses. 7–11 groups use real selectable window names and revalidate each before activation. Foreground membership highlights group. No shell store writes, no extra timer, no persistent COM store.",
+      "validation": "Pure group contract including same title/different identity and no-combine cases; CI and runtime multi-window test pending.",
+      "limitations": "Explicit window ID only, up to 64 reads per snapshot; implicit Windows grouping, pinned launcher merging, XP/Vista pressure-based grouping, full grouped thumbnail layout and native jump lists remain open. Companion count marker is authored, not native art.",
+      "assetRights": "Original companion UI and read-only Windows API, no external assets."
     }
   ]
 }
