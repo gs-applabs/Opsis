@@ -23,3 +23,7 @@ Downloaded PASS 36 artifact 17301206344 (ZIP SHA-256 0c8ad547c74d29b0dc8610a66f7
 ## PASS 40 — independent compact icon geometry
 
 PASS39 four exact CI workflows passed. Original Spectrum 36 semantic roles now have independent 16-unit compact geometry for logical 16/24 (and smaller supported sizes), not a reduced premium bitmap. Canonical mark and 32+ premium geometry unchanged; historical families unchanged. Existing 222 PNG matrix retained; new 296 compact DPI samples at 96/120/144/192 and 16 comparison sheets. Deterministic rendering, uniqueness within each logical/DPI matrix, nonempty alpha and diagnostic border counts. No production release or criterion credit. Fresh CI and review pending.
+
+## GIGA PASS 44B — Spectrum command and status surfaces
+
+Spectrum Explorer now uses address/commands/tabs, labeled original Spectrum command glyphs and existing guarded action callbacks, sorting/view/more and bounded per-tab history. 11 keeps its existing icon-first bar and independent glyphs. Actual Spectrum taskbar uses independent colored status art driven by the existing snapshot, distinguishes unknown from known state and does not invent network signal or notification count. High contrast falls back to existing system art. Start rail narrow-width and DPI sizing improved. Six new headless command/status sheets; fresh CI and visual acceptance pending. No new polling, shell owner or production release.

@@ -51,8 +51,40 @@ internal static class SpectrumArtEvidence
         }
         int compactSamples=ExportCompact(root);
         int states=ExportSurfaces(root);
-        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,iconSheets=12,compactSamples,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
+        int commandSheets=ExportCommandStatus(root);
+        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,iconSheets=12,compactSamples,surfaceSamples=states,commandSheets,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine($"Spectrum component art: {samples.Count} checked samples; visual review pending");
+    }
+    private static int ExportCommandStatus(string root)
+    {
+        int count=0;
+        foreach(bool dark in new[]{false,true})
+        foreach(int dpi in new[]{96,144,192})
+        {
+            var p=SpectrumShellStyle.For(dark);int side=20*dpi/96;
+            using var sheet=new Bitmap(9*120,200);using var g=Graphics.FromImage(sheet);g.Clear(p.Base);
+            using var font=new Font("Segoe UI",9f);using var ink=new SolidBrush(p.Ink);
+            int i=0;var unique=new HashSet<string>();
+            foreach(string role in OpsisFileBrowser.ModernCommandRoles())
+            {
+                using var glyph=SpectrumCommandArt.Render(role,side,p);
+                using var ms=new MemoryStream();glyph.Save(ms,ImageFormat.Png);
+                if(!unique.Add(Convert.ToHexString(SHA256.HashData(ms.ToArray()))))throw new InvalidOperationException("Duplicate Spectrum command glyph");
+                g.DrawImageUnscaled(glyph,i*120+40,5);g.DrawString(role,font,ink,i*120+6,side+10);i++;
+            }
+            i=0;
+            void Status(string label,string role,int? volume=null,bool? muted=null,HistoricalTrayStatus.LinkKind link=HistoricalTrayStatus.LinkKind.Unknown,bool? network=null,int? battery=null,bool charging=false)
+            {
+                SpectrumCommandArt.DrawStatus(g,new Rectangle(i*120+30,85,side+12,side+12),role,p,volume,muted,link,network,battery,charging);
+                g.DrawString(label,font,ink,i*120+4,145);i++;
+            }
+            Status("Sound 0","sound",0,false);Status("Muted","sound",70,true);Status("Unknown","sound");
+            Status("Wi-Fi interface","network",link:HistoricalTrayStatus.LinkKind.Wireless,network:true);
+            Status("Disconnected","network",network:false);Status("Unknown link","network");
+            Status("Battery 40","battery",battery:40);Status("Charging 70","battery",battery:70,charging:true);Status("Notifications","notifications");
+            sheet.Save(Path.Combine(root,$"spectrum-commands-{(dark?"dark":"light")}-{dpi}.png"),ImageFormat.Png);count++;
+        }
+        return count;
     }
     private static int ExportCompact(string root)
     {

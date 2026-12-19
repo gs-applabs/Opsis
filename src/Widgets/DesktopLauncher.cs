@@ -276,9 +276,14 @@ internal sealed class DesktopLauncher : Form
                 int rail = SpectrumShellStyle.RailWidth(layout.ClientSize.Width,DeviceDpi);
                 layout.ColumnStyles[1].Width = rail;
                 foreach (Button button in actions.Controls.OfType<Button>())
+                {
                     button.Width = Math.Max(80, rail - SystemInformation.VerticalScrollBarWidth - actions.Padding.Horizontal - 12);
+                    button.Height = Math.Max(36,36*DeviceDpi/96);
+                    button.AutoEllipsis=true;
+                }
             }
             layout.Resize += (_, _) => AdaptRail();
+            DpiChanged+=(_,_)=>AdaptRail();
             AdaptRail();
         }
         Controls.Add(layout);

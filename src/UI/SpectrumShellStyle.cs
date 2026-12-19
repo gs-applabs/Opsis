@@ -43,7 +43,10 @@ internal static class SpectrumShellStyle
     }
     internal static int RailWidth(int width,int dpi)
     {
-        int upper=Math.Max(110,220*Math.Max(48,dpi)/96);
-        return Math.Clamp(width/3,110,upper);
+        int scale=Math.Clamp(dpi,48,384);
+        int upper=Math.Max(110,220*scale/96);
+        // Keep the primary results usable even in a narrow work area.
+        int lower=Math.Min(Math.Max(80,110*scale/96),Math.Max(80,width/3));
+        return Math.Clamp(width/3,lower,upper);
     }
 }

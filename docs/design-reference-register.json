@@ -1323,6 +1323,46 @@
       "validation": "Actual tab artist rendered in comparison sheet; existing layout/group tests retained. New CI and actual physical layout review pending.",
       "limitations": "Authored approximation, color values not extracted resource measurements; limited companion File/Home/View subset, no full native Ribbon/contextual tabs or sharing integration.",
       "assetRights": "Original procedural painting; no copied Windows resource art."
+    },
+    {
+      "id": "R41-P44-SPECTRUM-COMMANDS-STATUS",
+      "kind": "design",
+      "target": "Original Spectrum Explorer commands, Start adaptive rail and live taskbar status glyphs",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraExplorerLayout.cs",
+        "src/UI/SpectrumShellStyle.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/Widgets/DesktopLauncher.cs",
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs",
+        "src/UI/SpectrumCommandArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://developer.gnome.org/hig/patterns/controls/menus.html",
+          "type": "primary design guide",
+          "version": "GNOME HIG online 2026-12-19"
+        },
+        {
+          "url": "https://develop.kde.org/hig/layout_and_nav/",
+          "type": "primary design guide",
+          "version": "KDE HIG online 2026-12-19"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tooltips-and-infotips",
+          "type": "primary accessibility and command guidance",
+          "version": "Microsoft legacy Win32 guidance"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-status-bars",
+          "type": "primary status design guidance",
+          "version": "Microsoft legacy Win32 guidance"
+        }
+      ],
+      "decisions": "Spectrum uses address/commands/tabs, labeled commands, its own compact colored art and palette; shared existing command callbacks and guarded menus, no extra filesystem owner. Status art separate from Windows 11, known/unknown/mute/disconnect semantics, no invented signal strength or notifications count. Existing read snapshot and timers unchanged. Start rail bounds and button height follow DPI and narrow width. High contrast retains text/system fallback.",
+      "validation": "Six new command/status contact sheets light/dark at 96/144/192 DPI, glyph uniqueness; existing historical audit remains separate. Live profile, keyboard, DPI and physical acceptance pending.",
+      "limitations": "No native shell replacement certification, actual status telemetry remains bounded existing snapshot, no GPU compositor changes; labels and role geometry authored rather than historical.",
+      "assetRights": "Original procedural art and canonical existing Spectrum artwork; no copied assets."
     }
   ]
 }
