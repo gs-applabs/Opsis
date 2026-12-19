@@ -11,3 +11,7 @@ Test plan: verify DeskStrip, Containers and all Widgets using GlassPaneBinder, s
 ## 3750 / 0.7.0 contract boundary
 
 The existing Opsis.UI Composition candidate is an opt-in extension, not a required replacement of the shared 0.6.1 binary. Existing provider source inspected at aba15495a4c9f5caf2278d033103243a1b047676 (managed project currently 0.1.0, not certified 0.7.0). GlassPaneBinder stays sole host binding; CompositionPaneBinding owns pane lifecycle; CompositionGlassRenderer owns native device and diagnostics. Windows 11 build >=22000, x64, UI thread ownership, safe mode and glass policy gate the extension. Unsupported hosts use opaque fallback; no second renderer for the same pane. Provider ABI, native DLL hash, physical AMD, recovery and consumer certification must pass before changing the pinned common UI. News Crawler, Media Suite and Chronikologio use only the integration capabilities they need, no forced global migration.
+
+## R4.1 PASS 38 admission review
+
+Keep the composition preview opt-in and pinned: the normal production path must not be changed merely because painted Spectrum artwork or core CI passes. The reviewed build script checks the exact provider SHA and tracked source cleanliness before compiling native x64 code and running shared UI and composition tests. No new provider version or physical AMD/mixed-DPI evidence was established in this pass. Painted icon shading is independent of GPU admission and must remain usable with solid fallback.

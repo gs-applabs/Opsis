@@ -11,3 +11,7 @@ Shared palette and ribbon applied to the existing Start launcher and taskbar, wi
 ## PASS 37 — Explorer, tray and Quick Settings
 
 Spectrum now uses the existing bounded tray status reader, previously gated to historical profiles. Sound, network and battery launch the existing OPSIS quick settings flyout, with explicit notifications and native overflow. Flyout reads actual battery, interface availability, brightness support/value and active plan on demand. Existing audio apply/readback remains unchanged. Widget network wording avoids implying Internet access and battery validation uses shared classifier. Explorer applies the common palette and button styling. No extra timers, settings migration or native hooks. Physical layout, device availability and CI pending; no new criterion credit.
+
+## PASS 38 — premium painted icon material and source-contract repair
+
+PASS 36 five workflows succeeded. PASS 37 core stopped at QuickSettingsR41.test.cjs because its literal battery guard moved into HistoricalTrayStatus.BatteryPercent; updated the test to verify both the real call and shared unknown/no-battery/nonfinite/out-of-range guards, without disabling the check. Premium material at logical 32+ adds bounded painted shadow, directional multi-stop fill, clipped highlight and lighter rim; small glyphs and canonical mark preserved. Adds six dark-background icon sheets alongside six light sheets. No GPU activation, historical artwork change, native hooks or release. New CI and visual review pending.

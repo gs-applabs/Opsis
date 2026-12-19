@@ -1037,6 +1037,36 @@
       "validation": "Existing VM and smoke tests plus fresh CI; actual hardware availability and popup layout require separate review.",
       "limitations": "Flyout brightness/power display is read-only with Settings links, widget retains existing sliders and plan controls; no Wi-Fi/Bluetooth toggle API or Internet probe. Existing synchronous on-demand WMI/plan queries may be slow. Spectrum tray glyphs reuse existing state painter. Linux, physical DPI and visual review pending.",
       "assetRights": "Existing authored controls and palette; no third-party art copied."
+    },
+    {
+      "id": "R41-P38-PREMIUM-MATERIAL",
+      "kind": "design",
+      "target": "Original Spectrum icon material at 32 DIP and above; light/dark comparison sheets",
+      "paths": [
+        "src/UI/SpectrumShellIconArt.cs",
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://develop.kde.org/hig/icons/colorful/",
+          "type": "primary design guide",
+          "version": "KDE HIG online consulted 2026-12-19"
+        },
+        {
+          "url": "https://developer.apple.com/design/human-interface-guidelines/app-icons/",
+          "type": "primary design guide",
+          "version": "Apple HIG online consulted 2026-12-19"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/materials",
+          "type": "primary platform design guide",
+          "version": "Microsoft materials guidance consulted 2026-12-19"
+        }
+      ],
+      "decisions": "Original painted directional five-stop material, local shadow, clipped specular highlight, thin rim and folder lip; preserve small-size silhouette and canonical mark. Both backgrounds use identical emitted PNGs; not actual refraction or a GPU compositor.",
+      "validation": "Existing 222 icon integrity and Windows 11 distinctness checks retained; six additional dark-background comparison sheets. Quick Settings source test follows the shared battery classifier and verifies its guards. Fresh CI pending.",
+      "limitations": "No physical glass certification or claim of matching logo quality. Actual rendered images need review. Shared compositor remains opt-in until ABI, physical and recovery gates.",
+      "assetRights": "Original procedural geometry and existing canonical Spectrum mark; no external artwork copied."
     }
   ]
 }

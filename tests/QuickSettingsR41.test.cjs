@@ -18,7 +18,15 @@ test('Quick Settings respects unavailable hardware and reads real state', () => 
   assert.match(widget,/GetBrightnessSnapshot\(\)/);
   assert.match(widget,/brightnessSlider.Enabled = actual.HasValue/);
   assert.match(widget,/GetIsNetworkAvailable\(\)/);
-  assert.match(widget,/BatteryChargeStatus.NoSystemBattery/);
+  assert.match(widget,/HistoricalTrayStatus\.BatteryPercent\(power\.BatteryChargeStatus,power\.BatteryLifePercent\)/);
+  const shared = fs.readFileSync(path.join(root,'src/UI/HistoricalTrayStatus.cs'),'utf8');
+  const classifier = shared.slice(shared.indexOf('internal static int? BatteryPercent('),shared.indexOf('internal static int? VolumePercent('));
+  assert.match(classifier,/BatteryChargeStatus\.NoSystemBattery/);
+  assert.match(classifier,/BatteryChargeStatus\.Unknown/);
+  assert.match(classifier,/!float\.IsFinite\(fraction\)/);
+  assert.match(classifier,/fraction<0f\|\|fraction>1f/);
+  assert.match(classifier,/return null/);
+  assert.match(widget,/Internet not verified/);
   assert.match(widget,/RefreshBrightnessUi\(\);\s*nextPlanRefresh/);
 });
 test('Quick Settings localization keys are present in all 14 supported dictionaries', () => {

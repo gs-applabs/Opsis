@@ -21,6 +21,8 @@ internal static class SpectrumArtEvidence
             int cell=Math.Max(120,size+16),height=Math.Max(70,size+30),cols=6;
             using var sheet=new Bitmap(cell*cols,height*((EraShellIconArt.Roles.Length+cols-1)/cols));
             using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
+            using var darkSheet=new Bitmap(sheet.Width,sheet.Height);
+            using var dg=Graphics.FromImage(darkSheet);dg.Clear(Color.FromArgb(21,29,48));
             using var font=new Font("Segoe UI",10f);
             for(int i=0;i<EraShellIconArt.Roles.Length;i++)
             {
@@ -41,11 +43,14 @@ internal static class SpectrumArtEvidence
                 int x0=i%cols*cell,y0=i/cols*height;
                 g.DrawImageUnscaled(art,x0+(cell-size)/2,y0+4);
                 g.DrawString(role,font,Brushes.Black,x0+4,y0+size+8);
+                dg.DrawImageUnscaled(art,x0+(cell-size)/2,y0+4);
+                dg.DrawString(role,font,Brushes.White,x0+4,y0+size+8);
             }
             sheet.Save(Path.Combine(root,$"spectrum-{size}.png"),ImageFormat.Png);
+            darkSheet.Save(Path.Combine(root,$"spectrum-dark-{size}.png"),ImageFormat.Png);
         }
         int states=ExportSurfaces(root);
-        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,iconSheets=12,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine($"Spectrum component art: {samples.Count} checked samples; visual review pending");
     }
     private static int ExportSurfaces(string root)

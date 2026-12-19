@@ -25,22 +25,57 @@ internal static class SpectrumShellIconArt
                 blue=Color.FromArgb(111,157,248), amber=Color.FromArgb(255,199,112),
                 mint=Color.FromArgb(108,225,182), rose=Color.FromArgb(247,141,179),
                 dark=Color.FromArgb(25,36,64), pale=Color.FromArgb(242,249,255);
+            bool material=detail>=32;
             float weight=detail<=16?2.5f:2f;
+            Color Mix(Color a,Color b,float t)=>Color.FromArgb((int)Math.Round(a.R+(b.R-a.R)*t),(int)Math.Round(a.G+(b.G-a.G)*t),(int)Math.Round(a.B+(b.B-a.B)*t));
+            // Bounded painted depth: no live desktop capture, blur or GPU dependency.
+            void Material(GraphicsPath path,Color c)
+            {
+                var bounds=path.GetBounds();
+                using(var shadow=(GraphicsPath)path.Clone())
+                {
+                    using var transform=new Matrix();transform.Translate(.45f,.85f);shadow.Transform(transform);
+                    using var shade=new SolidBrush(Color.FromArgb(78,dark));g.FillPath(shade,shadow);
+                }
+                using(var fill=new LinearGradientBrush(bounds,c,c,115f))
+                {
+                    fill.InterpolationColors=new ColorBlend{Positions=new[]{0f,.26f,.50f,.77f,1f},Colors=new[]{Mix(c,Color.White,.77f),Mix(c,Color.White,.30f),c,Mix(c,dark,.16f),Mix(c,dark,.43f)}};
+                    g.FillPath(fill,path);
+                }
+                using(var rim=new Pen(Mix(c,dark,.64f),.65f){LineJoin=LineJoin.Round})g.DrawPath(rim,path);
+                var saved=g.Save();
+                try
+                {
+                    g.SetClip(path,CombineMode.Intersect);
+                    var top=new RectangleF(bounds.X,bounds.Y,bounds.Width,Math.Max(.5f,bounds.Height*.38f));
+                    using var glint=new LinearGradientBrush(top,Color.FromArgb(142,Color.White),Color.FromArgb(0,Color.White),90f);
+                    g.FillRectangle(glint,top);
+                    using var inner=(GraphicsPath)path.Clone();
+                    using var transform=new Matrix();
+                    transform.Translate(bounds.X+bounds.Width/2,bounds.Y+bounds.Height/2);
+                    transform.Scale(.94f,.94f);transform.Translate(-bounds.X-bounds.Width/2,-bounds.Y-bounds.Height/2);
+                    inner.Transform(transform);
+                    using var highlight=new Pen(Color.FromArgb(115,Color.White),.45f){LineJoin=LineJoin.Round};g.DrawPath(highlight,inner);
+                }
+                finally{g.Restore(saved);}
+            }
             void Stroke(Color c, params PointF[] points)
             {
-                using var rim=new Pen(dark,weight+1.5f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+                using var rim=new Pen(dark,weight+(material?.85f:1.5f)){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
                 using var pen=new Pen(c,weight){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
                 g.DrawLines(rim,points);g.DrawLines(pen,points);
             }
             void Shape(Color c, params PointF[] points)
             {
                 using var path=new GraphicsPath();path.AddPolygon(points);
+                if(material){Material(path,c);return;}
                 using var fill=new LinearGradientBrush(path.GetBounds(),detail<=16?c:Color.FromArgb(255,(c.R+255)/2,(c.G+255)/2,(c.B+255)/2),c,90f);
                 using var pen=new Pen(dark,detail<=16?1.6f:1.15f){LineJoin=LineJoin.Round};
                 g.FillPath(fill,path);g.DrawPath(pen,path);
             }
             void Disk(float x,float y,float w,float h,Color c)
             {
+                if(material){using var shape=new GraphicsPath();shape.AddEllipse(x,y,w,h);Material(shape,c);return;}
                 using var brush=new SolidBrush(c);using var pen=new Pen(dark,1.3f);
                 g.FillEllipse(brush,x,y,w,h);g.DrawEllipse(pen,x,y,w,h);
             }
@@ -51,6 +86,11 @@ internal static class SpectrumShellIconArt
                 Shape(violet,new(3,8),new(13,8),new(17,12),new(28,12),new(28,26),new(3,26));
                 if(open)Box(8,5,16,15,pale);
                 Shape(c,new(2,15),new(30,open?13:15),new(27,27),new(5,27));
+                if(material)
+                {
+                    using var edge=new Pen(Color.FromArgb(150,Color.White),.7f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+                    g.DrawLine(edge,5,16.3f,26.5f,open?14.4f:16.3f);
+                }
             }
             void Page(Color c)
             {
