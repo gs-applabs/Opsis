@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MotionDesk.Services;
@@ -7,14 +9,33 @@ using MotionDesk.UI;
 
 namespace MotionDesk.Widgets;
 
-/// <summary>One explicitly opened, compositor-owned live thumbnail. No PrintWindow,
+/// <summary>One owned popup with one or several compositor-owned live thumbnails. No PrintWindow,
 /// capture bitmaps, hover polling or changes to Explorer thumbnails.</summary>
 internal sealed class TaskbarWindowPreview : Form
 {
     private static TaskbarWindowPreview? _current;
     private IntPtr _thumbnail;
     internal static TaskbarWindowPreview? CurrentForTest => _current;
-    internal bool ThumbnailAttached => _thumbnail != IntPtr.Zero;
+    internal bool ThumbnailAttached => _thumbnail != IntPtr.Zero || _groupSlots.Any(slot=>slot.Thumbnail!=IntPtr.Zero);
+    private sealed class GroupSlot(HistoricalTaskGroups.Target target,Button title,Label status)
+    {
+        internal readonly HistoricalTaskGroups.Target Target=target;
+        internal readonly Button Title=title;
+        internal readonly Label Status=status;
+        internal IntPtr Thumbnail;
+        internal Rectangle Picture;
+    }
+    private readonly List<GroupSlot> _groupSlots=new();
+    private const int MaxGroup=6;
+    internal int GroupCount=>_groupSlots.Count;
+    internal static Size GroupGrid(int count,int columns)
+    {
+        if(count<2||count>MaxGroup||columns<1||columns>3)return Size.Empty;
+        columns=Math.Min(count,columns);
+        return new Size(columns,(count+columns-1)/columns);
+    }
+    private static bool TargetAdmitted(HistoricalTaskGroups.Target target)
+        =>MayShowSource(target.Handle,MatchesWindow(target.Handle,target.Pid,target.Thread));
     internal bool HoverMode => _hover;
     private readonly IntPtr _source;
     private readonly uint _sourcePid, _sourceThread;
@@ -50,7 +71,8 @@ internal sealed class TaskbarWindowPreview : Form
         owned && RuntimeAllowed &&
         PreviewAllowed(owned, DeskFlipOverlay.AllowsWindowSnapshot(source),
             MonitorTopologyService.IsPresentationDisplay(), true);
-    private bool SourceStillAdmitted => MayShowSource(_source, SourceStillOwned);
+    private bool SourceStillAdmitted => _groupSlots.Count==0?MayShowSource(_source, SourceStillOwned):
+        _groupSlots.All(slot=>TargetAdmitted(slot.Target));
     internal static void CloseHoverOutside(Point point)
     {
         if (_current is { _hover:true } window &&
@@ -87,6 +109,88 @@ internal sealed class TaskbarWindowPreview : Form
             window.Show();
         }
         catch { window.Dispose(); throw; }
+    }
+
+    // Returns false if the whole group cannot be previewed safely. The
+    // existing member menu remains the explicit selection fallback.
+    internal static bool OpenGroup(HistoricalTaskGroups.Target[] members,Rectangle anchor,string style,string era,bool hover=false)
+    {
+        if(style is not ("Compact" or "Large")||members.Length<2||members.Length>MaxGroup||
+            members.Select(member=>member.Handle).Distinct().Count()!=members.Length||
+            !RuntimeAllowed||members.Any(member=>!TargetAdmitted(member)))return false;
+        if(hover&&_current!=null)return false;
+        var work=Screen.FromRectangle(anchor).WorkingArea;
+        int tileWidth=style=="Large"?220:172,tileHeight=style=="Large"?158:124;
+        int columns=Math.Clamp((work.Width-24)/(tileWidth+8),1,3);
+        var grid=GroupGrid(members.Length,columns);
+        var size=new Size(grid.Width*(tileWidth+8)+8,grid.Height*(tileHeight+8)+8);
+        if(size.Width+20>work.Width||size.Height+42>work.Height)return false;
+        CloseCurrent();
+        var window=_current=new TaskbarWindowPreview(members,anchor,hover,era,grid,tileWidth,tileHeight,size);
+        try
+        {
+            OpsisVolumeFlyout.CloseCurrent();
+            window.Location=PopupPlacement.NearBar(anchor,work,window.Size);
+            if(!window.SourceStillAdmitted){window.Dispose();return false;}
+            window.Show();
+            return !window.IsDisposed;
+        }
+        catch{window.Dispose();throw;}
+    }
+
+    private TaskbarWindowPreview(HistoricalTaskGroups.Target[] members,Rectangle anchor,bool hover,string era,
+        Size grid,int tileWidth,int tileHeight,Size size)
+    {
+        _source=members[0].Handle;_sourcePid=members[0].Pid;_sourceThread=members[0].Thread;
+        _anchor=anchor;_hover=hover;Text="Window group / Ομάδα παραθύρων";
+        StartPosition=FormStartPosition.Manual;ShowInTaskbar=false;TopMost=true;
+        FormBorderStyle=FormBorderStyle.FixedToolWindow;ClientSize=size;
+        Font=EraShellTypography.Body(era);
+        var palette=EraTaskbarArt.For(era);
+        BackColor=SystemInformation.HighContrast?SystemColors.Window:palette?.Bar??UiTheme.PageBackground;
+        ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:palette?.Ink??UiTheme.TextPrimary;
+        for(int i=0;i<members.Length;i++)
+        {
+            var target=members[i];
+            int x=8+(i%grid.Width)*(tileWidth+8),y=8+(i/grid.Width)*(tileHeight+8);
+            var title=new Button{Bounds=new Rectangle(x,y,tileWidth,30),Text=target.Title,AutoEllipsis=true,
+                AccessibleName="Activate / Ενεργοποίηση: "+target.Title,UseMnemonic=false};
+            EraExplorerControls.Apply(title,era,SystemInformation.HighContrast);
+            var status=new Label{Bounds=new Rectangle(x,y+30,tileWidth,tileHeight-30),Text="Live thumbnail unavailable",
+                TextAlign=ContentAlignment.MiddleCenter,AutoEllipsis=true,ForeColor=ForeColor,BackColor=BackColor};
+            var slot=new GroupSlot(target,title,status){Picture=status.Bounds};
+            title.Click+=(_,_)=>ActivateMember(target);
+            status.Click+=(_,_)=>ActivateMember(target);
+            _groupSlots.Add(slot);Controls.Add(status);Controls.Add(title);
+        }
+        Shown+=(_,_)=>{
+            AppSettings.SettingsSaved+=OnAdmissionChanged;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnDisplayChanged;
+            AttachGroup();
+        };
+        FormClosed+=(_,_)=>CleanupPreview();
+        Disposed+=(_,_)=>CleanupPreview();
+    }
+    private void ActivateMember(HistoricalTaskGroups.Target target)
+    {
+        bool admitted=TargetAdmitted(target);
+        Close();
+        if(ActivationAllowed(admitted,TargetAdmitted(target)))WinApi.BringToFront(target.Handle);
+    }
+    private void AttachGroup()
+    {
+        if(!SourceStillAdmitted){Close();return;}
+        foreach(var slot in _groupSlots)
+        {
+            if(!TargetAdmitted(slot.Target)){Close();return;}
+            if(DwmRegisterThumbnail(Handle,slot.Target.Handle,out slot.Thumbnail)!=0){slot.Thumbnail=IntPtr.Zero;continue;}
+            if(!TargetAdmitted(slot.Target)||!SetThumbnail(slot.Thumbnail,slot.Picture))
+            {
+                DwmUnregisterThumbnail(slot.Thumbnail);slot.Thumbnail=IntPtr.Zero;
+            }
+            else slot.Status.Text="";
+        }
+        if(!SourceStillAdmitted)Close();
     }
 
     private TaskbarWindowPreview(IntPtr source, string title, string style,Rectangle anchor,bool hover,uint pid,uint thread)
@@ -149,17 +253,31 @@ internal sealed class TaskbarWindowPreview : Form
     {
         if (_thumbnail == IntPtr.Zero) return;
         if (!SourceStillAdmitted) { Release(); Close(); return; }
-        if (DwmQueryThumbnailSourceSize(_thumbnail, out var size) != 0 || size.Width <= 0 || size.Height <= 0)
-        { Release(); _status.Text = "Live thumbnail unavailable"; return; }
         var available = new Rectangle(8, 36, Math.Max(1, ClientSize.Width - 16), Math.Max(1, ClientSize.Height - 76));
-        double scale = Math.Min((double)available.Width / size.Width, (double)available.Height / size.Height);
-        int w = Math.Max(1, (int)(size.Width * scale)), h = Math.Max(1, (int)(size.Height * scale));
-        int x = available.Left + (available.Width - w) / 2, y = available.Top + (available.Height - h) / 2;
-        var p = new Properties { Flags = 0x1 | 0x4 | 0x8 | 0x10, Destination = new Rect { Left = x, Top = y, Right = x + w, Bottom = y + h },
-            Opacity = 255, Visible = true, SourceClientAreaOnly = false };
-        if (DwmUpdateThumbnailProperties(_thumbnail, ref p) != 0) { Release(); _status.Text = "Live thumbnail unavailable"; }
+        if(!SetThumbnail(_thumbnail,available)){Release();_status.Text="Live thumbnail unavailable";}
     }
-    private void Release() { if (_thumbnail != IntPtr.Zero) { DwmUnregisterThumbnail(_thumbnail); _thumbnail = IntPtr.Zero; } }
+    internal static Rectangle FitThumbnail(Rectangle available,Size source)
+    {
+        if(available.Width<=0||available.Height<=0||source.Width<=0||source.Height<=0)return Rectangle.Empty;
+        double scale=Math.Min((double)available.Width/source.Width,(double)available.Height/source.Height);
+        int w=Math.Max(1,(int)(source.Width*scale)),h=Math.Max(1,(int)(source.Height*scale));
+        return new Rectangle(available.Left+(available.Width-w)/2,available.Top+(available.Height-h)/2,w,h);
+    }
+    private static bool SetThumbnail(IntPtr thumbnail,Rectangle available)
+    {
+        if(DwmQueryThumbnailSourceSize(thumbnail,out var size)!=0)return false;
+        var fit=FitThumbnail(available,new Size(size.Width,size.Height));
+        if(fit.IsEmpty)return false;
+        var p=new Properties{Flags=0x1|0x4|0x8|0x10,Destination=new Rect{Left=fit.Left,Top=fit.Top,Right=fit.Right,Bottom=fit.Bottom},
+            Opacity=255,Visible=true,SourceClientAreaOnly=false};
+        return DwmUpdateThumbnailProperties(thumbnail,ref p)==0;
+    }
+    private void Release()
+    {
+        if(_thumbnail!=IntPtr.Zero){DwmUnregisterThumbnail(_thumbnail);_thumbnail=IntPtr.Zero;}
+        foreach(var slot in _groupSlots)
+            if(slot.Thumbnail!=IntPtr.Zero){DwmUnregisterThumbnail(slot.Thumbnail);slot.Thumbnail=IntPtr.Zero;}
+    }
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct NativeSize { public int Width, Height; }
     [StructLayout(LayoutKind.Sequential)] private struct Properties

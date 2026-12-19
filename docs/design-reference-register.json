@@ -599,6 +599,41 @@
       "validation": "Pure group contract including same title/different identity and no-combine cases; CI and runtime multi-window test pending.",
       "limitations": "Explicit window ID only, up to 64 reads per snapshot; implicit Windows grouping, pinned launcher merging, XP/Vista pressure-based grouping, full grouped thumbnail layout and native jump lists remain open. Companion count marker is authored, not native art.",
       "assetRights": "Original companion UI and read-only Windows API, no external assets."
+    },
+    {
+      "id": "R41-P32A-GROUPED-DWM-THUMBNAILS",
+      "kind": "design",
+      "target": "Windows 7–11 grouped live preview using existing popup owner",
+      "paths": [
+        "src/Widgets/TaskbarWindowPreview.cs",
+        "src/Widgets/ReplacementTaskbar.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/shell/taskbar-extensions",
+          "type": "primary shell design/API guide",
+          "version": "Windows 7 taskbar extensions"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/archive/msdn-magazine/2007/april/aero-glass-create-special-effects-with-the-desktop-window-manager",
+          "type": "period Microsoft technical article",
+          "version": "2007 Vista live DWM thumbnails"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail",
+          "type": "primary API reference",
+          "version": "Vista onward"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmupdatethumbnailproperties",
+          "type": "primary API reference",
+          "version": "Vista onward"
+        }
+      ],
+      "decisions": "Reuse single popup owner and existing capture admission; group supports 2–6 members, all identities checked, refuse oversized work areas or blocked member and retain member menu fallback. Each slot uses compositor thumbnail registration, aspect fit, own activation control and deterministic unregistration. Use existing hover tick, no screenshot capture, new timer, foreign window effects or new owner.",
+      "validation": "Pure grid/fit tests added; compile and multi-window live DWM registration/cleanup tests pending.",
+      "limitations": "Companion bounded grid, not exact native grouped Aero thumbnail chrome, no individual close buttons or native Peek isolation; group title controls activate individual windows. DPI resizing during popup lifetime and real DWM compositing require testing. Larger groups retain menu selection.",
+      "assetRights": "Original controls, existing DWM API, no external artwork."
     }
   ]
 }

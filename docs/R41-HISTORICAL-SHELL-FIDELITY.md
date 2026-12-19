@@ -52,3 +52,6 @@ XP lighter notification area and labeled taskbar preview, independent XP/Vista p
 
 ## PASS 31B — identity-based taskbar groups
 Windows 7–11 group verified explicit window AppUserModelIDs only, with individual window selection, foreground membership highlighting and freshness/identity guards. Unknown identity remains separate rather than guessing by title. No process-level or implicit OS grouping, pinned launch merging or native group thumbnails claimed. See design-reference-register.json.
+
+## PASS 32A — grouped compositor thumbnails
+The existing TaskbarWindowPreview owner supports 2–6 admitted explicit AppUserModelID members, each with a separate DWM relationship and activation target. All identities and capture permissions are revalidated, and large/blocked groups retain the member menu. Native group chrome, Peek isolation, individual close and physical compositor acceptance remain open. See central design register.

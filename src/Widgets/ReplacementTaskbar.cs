@@ -77,7 +77,7 @@ internal sealed class ReplacementTaskbar : Form
         if (!_visual.HoverPreview || _visual.ThumbnailStyle=="Off" || !Visible ||
             WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode)
         { ClearHover(); return; }
-        if (_hoverItem is not { IsDisposed:false, Visible:true } item || item.Tag is not IntPtr hwnd ||
+        if (_hoverItem is not { IsDisposed:false, Visible:true } item ||
             !item.RectangleToScreen(item.ClientRectangle).Contains(Cursor.Position))
         {
             // Reset the dwell when the pointer leaves the item. The preview owner
@@ -88,8 +88,12 @@ internal sealed class ReplacementTaskbar : Form
         if (_hoverOpened || Environment.TickCount64-_hoverSince<450 ||
             Control.MouseButtons!=MouseButtons.None || item.ContextMenuStrip?.Visible==true) return;
         _hoverOpened=true;
-        TaskbarWindowPreview.Open(hwnd,item.AccessibleName??item.Text,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
-            hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread);
+        var anchor=item.RectangleToScreen(item.ClientRectangle);
+        if(item.Tag is HistoricalTaskGroups.Target[] members)
+            TaskbarWindowPreview.OpenGroup(members,anchor,_visual.ThumbnailStyle,_textEra,hover:true);
+        else if(item.Tag is IntPtr hwnd)
+            TaskbarWindowPreview.Open(hwnd,item.AccessibleName??item.Text,anchor,_visual.ThumbnailStyle,
+                hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread);
     }
     private bool SignatureLook => HistoricalPalette==null && AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
     private bool CanPulse => HistoricalPalette==null && !IsDisposed && !Disposing && _visual.ActiveButtonAnimation && Visible &&
@@ -717,12 +721,18 @@ internal sealed class ReplacementTaskbar : Form
             item.ContextMenuStrip=menu;
             item.Click+=(_,_)=>{
                 if(!Admission||SafeModeService.IsSafeMode||menu.IsDisposed)return;
-                var work=Screen.FromControl(item).WorkingArea;
                 var at=item.RectangleToScreen(item.ClientRectangle);
+                if(TaskbarWindowPreview.OpenGroup(members,at,_visual.ThumbnailStyle,_textEra))return;
+                var work=Screen.FromControl(item).WorkingArea;
                 bool above=at.Top-work.Top>work.Bottom-at.Bottom;
                 menu.Show(item,above?Point.Empty:new Point(0,item.Height),
                     above?ToolStripDropDownDirection.AboveRight:ToolStripDropDownDirection.BelowRight);
             };
+            if(_visual.HoverPreview&&_visual.ThumbnailStyle!="Off")
+            {
+                item.MouseEnter+=(_,_)=>{_hoverItem=item;_hoverSince=Environment.TickCount64;_hoverOpened=false;};
+                item.MouseLeave+=(_,_)=>{if(ReferenceEquals(_hoverItem,item)){_hoverItem=null;_hoverSince=0;_hoverOpened=false;}};
+            }
             item.Paint+=(_,e)=>{
                 if(!SystemInformation.HighContrast)EraTaskbarArt.DrawGroupMark(e.Graphics,item.ClientRectangle,_textEra,members.Length,item.ForeColor);
             };

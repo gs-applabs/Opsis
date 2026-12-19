@@ -3194,6 +3194,14 @@ try
         MotionDesk.Widgets.HistoricalTaskGroups.ValidateId("bad\nID")==null&&
         MotionDesk.Widgets.HistoricalTaskGroups.Supports("7")&&!MotionDesk.Widgets.HistoricalTaskGroups.Supports("XP"),
         "Taskbar grouping requires observed matching window identities, never shared titles");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.GroupGrid(6,3)==new System.Drawing.Size(3,2)&&
+        MotionDesk.Widgets.TaskbarWindowPreview.GroupGrid(3,2)==new System.Drawing.Size(2,2)&&
+        MotionDesk.Widgets.TaskbarWindowPreview.GroupGrid(7,3).IsEmpty&&
+        MotionDesk.Widgets.TaskbarWindowPreview.GroupGrid(1,3).IsEmpty,"Bounded grouped preview layout");
+    Check(MotionDesk.Widgets.TaskbarWindowPreview.FitThumbnail(new System.Drawing.Rectangle(5,5,200,100),new System.Drawing.Size(100,100))
+        ==new System.Drawing.Rectangle(55,5,100,100)&&
+        MotionDesk.Widgets.TaskbarWindowPreview.FitThumbnail(new System.Drawing.Rectangle(0,0,100,100),System.Drawing.Size.Empty).IsEmpty,
+        "Grouped and single DWM thumbnails share aspect fit and invalid source fallback");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {
