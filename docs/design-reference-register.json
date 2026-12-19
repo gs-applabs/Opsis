@@ -1418,6 +1418,21 @@
       "validation": "Source contract checks for editor admission and current standard CI; live installed provider proof pending.",
       "limitations": "No per-user or portable backup migration or actual beta provider certificate; still only reviewed scalars. Disabled controls do not establish native provider runtime compatibility.",
       "assetRights": "Existing controls only, no copied assets."
+    },
+    {
+      "id": "R41-P45D-WINDHAWK-BRIDGE-COVERAGE",
+      "kind": "nonvisual",
+      "target": "Windhawk provider version, scope admission, backup consent and reviewed scalar contract",
+      "paths": [
+        "src/Services/NativeShellThemeBridge.cs",
+        "src/Services/NativeShellThemeBridge.Typed.cs",
+        "src/Services/OpsisModCompatibility.cs",
+        "tests/WindhawkReviewR41.test.cjs"
+      ],
+      "reason": "These files implement provider admission and bounded scalar contracts, not graphics. The design gate includes service paths containing Theme; PASS45A/B omitted explicit service coverage. Append a correction instead of rewriting past records.",
+      "decisions": "Keep original UI design reference from 45B, explicitly record technical scope from 45A–C; no geometry, palette or visual claim. Maintain existing strict design gate.",
+      "validation": "PASS45A and 45B design jobs failed on missing paths. Fresh exact CI required, and aggregate diff must cover these service paths. No prior failure relabeled.",
+      "limitations": "This is documentation coverage, not provider live compatibility or physical acceptance."
     }
   ]
 }
