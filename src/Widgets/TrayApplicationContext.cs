@@ -617,7 +617,8 @@ namespace MotionDesk.Widgets
                 {
                     bool passed = _containersOnly && _nativeContainers != null &&
                         MotionDesk.Containers.ContainerHost.Current == _nativeContainers &&
-                        _containerHotkeys != null && _mainWindow == null &&
+                        !HotkeyManager.GlobalKeyboardEnabled && _hotkeys.Handle == IntPtr.Zero &&
+                        _containerHotkeys == null && _mainWindow == null &&
                         _optionalHotkeys == null && _controlPipe == null && _dockRestorer == null &&
                         _alertTimer == null && _taskbarWatcher == null && _pluginApprovalTimer == null &&
                         !_experienceTimer.Enabled && RuntimeSessionPolicy.Allowed == SessionBackgroundService.None;
@@ -701,6 +702,7 @@ namespace MotionDesk.Widgets
                         pluginsDeferred = _pluginsDeferredAtStartup,
                         pluginDiscoveryStarted = !_containersOnly && PluginHost.Instance.DiscoveryStarted,
                         pluginApprovalActive = _pluginApprovalTimer?.Enabled == true,
+                        keyboardOwnersAbsent = !HotkeyManager.GlobalKeyboardEnabled && _hotkeys.Handle == IntPtr.Zero && _containerHotkeys == null && _optionalHotkeys == null,
                         minimalOwnersAbsent = _mainWindow == null && _optionalHotkeys == null &&
                             _controlPipe == null && _dockRestorer == null && _alertTimer == null &&
                             _taskbarWatcher == null && _pluginApprovalTimer == null && !_experienceTimer.Enabled

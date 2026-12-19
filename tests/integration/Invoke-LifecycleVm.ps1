@@ -112,6 +112,7 @@ foreach ($pass in 1..5) {
   $result = $rawReport | ConvertFrom-Json
   $names = @($result.names)
   if ($result.containersOnly -ne $nativeOnly) { throw "Wrong native-only startup state: $pass" }
+  if (!$result.keyboardOwnersAbsent) { throw "Unexpected global keyboard owner: $pass" }
   if ($result.pluginDiscoveryStarted -or $result.pluginApprovalActive -or ($result.pluginsDeferred -ne !$nativeOnly)) { throw "Plugin discovery/approval was not deferred: $pass" }
   if ($reduced -or $nativeOnly) {
     if ($names.Count -ne 0 -or $result.allowedMask -ne 0) { throw "Restricted startup admitted optional widgets/services: $pass" }
