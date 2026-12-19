@@ -1061,6 +1061,20 @@ namespace MotionDesk.Widgets
         private Bitmap? _signatureFrame;
         private bool _signatureCaptureBusy;
         private long _signatureNextCapture;
+        private long _signatureEpoch;
+        private long _signatureFrameAt;
+        private bool _signatureNavigationReady;
+        private Rectangle _signatureScreen;
+        private void InvalidateSignatureFrame()
+        {
+            unchecked { _signatureEpoch++; }
+            _signatureFrame?.Dispose(); _signatureFrame=null;
+            _signatureFrameAt=0; _signatureScreen=Rectangle.Empty;
+        }
+
+        private bool CanCaptureSignature(Rectangle screen) => !_retiring && !IsDisposed && !Disposing && Visible && !_paused &&
+            _signatureNavigationReady && TargetScreen.Bounds==screen && !AppActivity.IsPausedFor(TargetScreen) &&
+            GlassService.Enabled && !AppSettings.Peek().Glass.ReducedEffects;
 
         // One bounded in-memory image per wallpaper window, never a desktop screenshot.
         // Called on the wallpaper UI thread. Capture is demand-driven and rate-limited.
@@ -1068,13 +1082,15 @@ namespace MotionDesk.Widgets
         {
             var screen = TargetScreen.Bounds;
             if (!screen.Contains(desktopBounds) || desktopBounds.Width < 1 || desktopBounds.Height < 1 ||
-                IsDisposed || Disposing || !Visible || _paused || AppActivity.IsPausedFor(TargetScreen))
-                return null;
+                !CanCaptureSignature(screen))
+            { InvalidateSignatureFrame(); return null; }
             long now = Environment.TickCount64;
             if (!_signatureCaptureBusy && now >= _signatureNextCapture && _webView?.CoreWebView2 is { } core &&
                 screen.Width <= 4096 && screen.Height <= 4096 && (long)screen.Width * screen.Height <= 8388608)
             {
                 _signatureCaptureBusy = true;
+                var epoch=_signatureEpoch;
+                var view=_webView;
                 int interval = GlassService.Level == GlassLevel.Full && GlassPaneBinder.SignatureDiagnostics?.AdaptiveTier == Opsis.UI.GlassTier.High ? 500 : 2000;
                 _signatureNextCapture = now + interval;
                 var captureWatch = System.Diagnostics.Stopwatch.StartNew();
@@ -1082,7 +1098,7 @@ namespace MotionDesk.Widgets
                 {
                     using var stream = new MemoryStream();
                     await core.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, stream);
-                    if (IsDisposed || Disposing || !Visible || _paused || stream.Length > 48L * 1024 * 1024) return null;
+                    if (epoch!=_signatureEpoch || !ReferenceEquals(_webView,view) || !CanCaptureSignature(screen) || stream.Length > 48L * 1024 * 1024) return null;
                     stream.Position = 0;
                     using var decoded = Image.FromStream(stream);
                     double fit = Math.Min(1d, 1280d / Math.Max(decoded.Width, decoded.Height));
@@ -1090,13 +1106,13 @@ namespace MotionDesk.Widgets
                     try { using var g = Graphics.FromImage(next); g.DrawImage(decoded, 0, 0, next.Width, next.Height); }
                     catch { next.Dispose(); throw; }
                     _signatureFrame?.Dispose();
-                    _signatureFrame = next;
+                    _signatureFrame = next; _signatureFrameAt=Environment.TickCount64; _signatureScreen=screen;
                 }
-                catch (Exception) { _signatureFrame?.Dispose(); _signatureFrame = null; }
+                catch (Exception) { InvalidateSignatureFrame(); }
                 finally { _signatureCaptureBusy = false; _signatureNextCapture = Math.Max(_signatureNextCapture, Environment.TickCount64 + Math.Clamp(captureWatch.ElapsedMilliseconds * 3, 100, 4000)); }
             }
-            if (IsDisposed || Disposing || !Visible || _paused || _signatureFrame is not { } frame ||
-                !TargetScreen.Bounds.Equals(screen)) return null;
+            if (!CanCaptureSignature(screen) || _signatureFrame is not { } frame || _signatureScreen!=screen ||
+                Environment.TickCount64-_signatureFrameAt>5000) { InvalidateSignatureFrame(); return null; }
             var source = new RectangleF(
                 (desktopBounds.X-screen.X) * frame.Width/(float)screen.Width,
                 (desktopBounds.Y-screen.Y) * frame.Height/(float)screen.Height,
@@ -1214,6 +1230,9 @@ namespace MotionDesk.Widgets
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
+#if SIGNATURE_COMPOSITION_PREVIEW
+            if(!Visible) InvalidateSignatureFrame();
+#endif
             UpdateApiTimers();
         }
 
@@ -1335,6 +1354,9 @@ namespace MotionDesk.Widgets
         {
             if (_paused != paused) UiResourceAudit.Mark(paused ? "wallpaper-paused" : "wallpaper-resumed", TargetScreen.DeviceName);
             _paused = paused;
+#if SIGNATURE_COMPOSITION_PREVIEW
+            if(paused) InvalidateSignatureFrame();
+#endif
             UpdateApiTimers();
             // θυμόμαστε την κατάσταση ώστε να εφαρμοστεί και μετά από (re)navigation
             if (_webView?.CoreWebView2 == null) return;
@@ -1383,6 +1405,10 @@ namespace MotionDesk.Widgets
                 // νέο/ανανεωμένο παράθυρο (π.χ. rebuild λόγω αλλαγής οθονών ενώ τρέχει fullscreen
                 // παιχνίδι) θα έπαιζε κανονικά πίσω από το παιχνίδι.
                 _webView.CoreWebView2.NavigationCompleted += (_, _) => { if (_paused) _ = SetPausedAsync(true); };
+#if SIGNATURE_COMPOSITION_PREVIEW
+                _webView.CoreWebView2.NavigationStarting += (_, _) => { _signatureNavigationReady=false; InvalidateSignatureFrame(); };
+                _webView.CoreWebView2.NavigationCompleted += (_, e) => { _signatureNavigationReady=e.IsSuccess; InvalidateSignatureFrame(); };
+#endif
                 if (File.Exists(htmlPath)) _webView.CoreWebView2.Navigate(new Uri(htmlPath).AbsoluteUri);
                 else MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] wallpaper page MISSING: {htmlPath}");
             }
@@ -1410,6 +1436,9 @@ namespace MotionDesk.Widgets
         {
             var view = _webView;
             _webView = null; // invalidate pending async continuations before disposal
+#if SIGNATURE_COMPOSITION_PREVIEW
+            _signatureNavigationReady=false; InvalidateSignatureFrame();
+#endif
             if (view == null) return;
             Controls.Remove(view); // prevent a second dispose through Form.Dispose
             try { if (!view.IsDisposed) view.Dispose(); }
@@ -1440,7 +1469,7 @@ namespace MotionDesk.Widgets
                 try { bridge?.Dispose(); }
                 finally { ReleaseWebView(); }
 #if SIGNATURE_COMPOSITION_PREVIEW
-                _signatureFrame?.Dispose(); _signatureFrame = null;
+                InvalidateSignatureFrame();
 #endif
             }
             base.Dispose(disposing);
@@ -2016,7 +2045,12 @@ namespace MotionDesk.Widgets
             var candidates = _windows.Where(w => !w.IsDisposed && w.Visible && w.TargetScreen.Bounds.IntersectsWith(bounds))
                 .GroupBy(w => w.TargetScreen.DeviceName).Select(g => g.First()).ToArray();
             var target = candidates.FirstOrDefault(w => w.TargetScreen.Bounds.Contains(bounds));
-            if (target != null) return await target.CaptureSignatureCropAsync(bounds);
+            if (target != null)
+            {
+                var crop=await target.CaptureSignatureCropAsync(bounds);
+                if(Active&&!UserPaused&&_windows.Contains(target)&&GlassService.Enabled&&!AppSettings.Peek().Glass.ReducedEffects)return crop;
+                crop?.Dispose();return null;
+            }
             // Composite only complete coverage; no pixels outside the wallpaper windows.
             var pieces = candidates.Select(w => (Window: w, Area: Rectangle.Intersect(bounds,w.TargetScreen.Bounds))).ToArray();
             if (pieces.Length < 2 || pieces.Sum(p => (long)p.Area.Width*p.Area.Height) != (long)bounds.Width*bounds.Height) return null;
@@ -2030,7 +2064,8 @@ namespace MotionDesk.Widgets
                 foreach (var piece in pieces)
                 {
                     using var crop = await piece.Window.CaptureSignatureCropAsync(piece.Area);
-                    if (crop == null || !Active || UserPaused) return null;
+                    if (crop == null || !Active || UserPaused || !_windows.Contains(piece.Window) ||
+                        !GlassService.Enabled || AppSettings.Peek().Glass.ReducedEffects) return null;
                     using var g = Graphics.FromImage(result);
                     var dest = Rectangle.FromLTRB(
                         (int)Math.Round((piece.Area.Left-bounds.Left)*scale),(int)Math.Round((piece.Area.Top-bounds.Top)*scale),

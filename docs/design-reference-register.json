@@ -1123,6 +1123,31 @@
       "validation": "Existing 222-sample matrix retained. Additional 296 samples (37 roles x 2 logical sizes x 4 DPI), 16 sheets, deterministic hashes, within-size unique hashes, alpha and border diagnostics. New CI and visual review pending.",
       "limitations": "No full physical or accessibility certification; not pixel-perfect on arbitrary scaling; border touch diagnostic only. No claim of full desktop icon replacement, native historical parity or compositor admission.",
       "assetRights": "Original procedural geometry and existing canonical repository mark; no copied assets."
+    },
+    {
+      "id": "R41-P41-SIGNATURE-FRAME-LIFECYCLE",
+      "kind": "design",
+      "target": "Existing opt-in Signature Glass composition, wallpaper sampling and opaque fallback",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Services/GlassService.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2",
+          "type": "primary platform API reference",
+          "version": "WebView2 online 2026-12-19"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic",
+          "type": "primary material guidance",
+          "version": "Microsoft online 2026-12-19"
+        }
+      ],
+      "decisions": "Avoid stale captured material following navigation, pause, hide or WebView/handle replacement; use existing fallback, generation and identity checks, cap cache age, preserve existing single binder, no native desktop screenshots or additional renderer.",
+      "validation": "New dedicated exact host preview workflow and existing standard CI; provider candidate native/previous host passed but distribution failed. Physical review pending.",
+      "limitations": "Only opt-in preview. No full physical refraction, AMD, mixed DPI or production release certification. Async capture may remain in flight until WebView returns.",
+      "assetRights": "Existing authored material and own wallpaper content; no external asset copied."
     }
   ]
 }

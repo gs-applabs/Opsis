@@ -351,24 +351,28 @@ namespace MotionDesk.Services
         private bool _signatureFramePending;
         private long _signatureNextFrame;
         private Rectangle _signatureLastFrameBounds;
+        private long _signatureEpoch;
         private async void RequestSignatureFrame()
         {
             if (_signature is not { Active: true } binding || _signatureFramePending || Environment.TickCount64 < _signatureNextFrame) return;
             _signatureFramePending = true;
             _signatureNextFrame = Environment.TickCount64 + (SignatureRenderer().AdaptiveTier == Opsis.UI.GlassTier.High && GlassService.Level == GlassLevel.Full ? 500 : 2000);
             var bounds = _f.Bounds;
+            long epoch=_signatureEpoch;
+            var handle=_f.Handle;
             try
             {
                 using var frame = await MotionDesk.Widgets.WallpaperHostEngine.Instance.CaptureSignatureCropAsync(bounds);
-                if (_disposed || _f.IsDisposed || _f.Bounds != bounds || _signature != binding || !binding.Active) return;
+                if (_disposed || _f.IsDisposed || !_f.IsHandleCreated || _f.Handle!=handle || epoch!=_signatureEpoch ||
+                    _f.Bounds != bounds || _signature != binding || !binding.Active || !_f.Visible || !_wants() || !GlassService.Enabled ||
+                    AppSettings.Peek().Glass.ReducedEffects) return;
                 binding.SubmitBackdrop(frame);
                 _signatureLastFrameBounds = bounds;
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Signature frame: " + ex.Message); }
             finally { _signatureFramePending = false; }
         }
-        // A single native device per UI thread; the old desktop renderer remains
-        // available to the independent DeskStrip path during this preview.
+        // A single native device per UI thread; DeskStrip uses the same binder in preview builds.
         [ThreadStatic] private static Opsis.UI.Composition.CompositionGlassRenderer? _signatureRenderer;
         internal static Opsis.UI.Composition.CompositionDiagnostics? SignatureDiagnostics => _signatureRenderer?.Diagnostics;
         private static Opsis.UI.Composition.CompositionGlassRenderer SignatureRenderer()
@@ -393,7 +397,8 @@ namespace MotionDesk.Services
             var level = GlassService.Level;
             var tier = level == GlassLevel.Full ? Opsis.UI.GlassTier.High :
                 level == GlassLevel.Frosted ? Opsis.UI.GlassTier.Medium : Opsis.UI.GlassTier.Low;
-            bool active = (level is GlassLevel.Full or GlassLevel.Frosted) && !AppSettings.Peek().Glass.ReducedEffects;
+            bool active = (level is GlassLevel.Full or GlassLevel.Frosted) && !AppSettings.Peek().Glass.ReducedEffects &&
+                !RuntimeSessionPolicy.IsTerminating && !SafeModeService.IsSafeMode && !SystemInformation.HighContrast;
             return new Opsis.UI.GlassState(active, tier, Opsis.UI.GlassOffReason.None,
                 Opsis.UI.BackdropKind.None, active ? 14 : 0, _radius, .30, .85, 0, .80);
         }
@@ -496,7 +501,11 @@ namespace MotionDesk.Services
             }
             if (_signature.Sync())
             {
-                if (_signatureLastFrameBounds != _f.Bounds) { _signature.SubmitBackdrop(null); _signatureLastFrameBounds = _f.Bounds; }
+                if (_signatureLastFrameBounds != _f.Bounds)
+                {
+                    unchecked { _signatureEpoch++; }
+                    _signature.SubmitBackdrop(null); _signatureLastFrameBounds = _f.Bounds;
+                }
                 RequestSignatureFrame();
             }
             return;
@@ -541,6 +550,9 @@ namespace MotionDesk.Services
         {
             StopReseat();
 #if SIGNATURE_COMPOSITION_PREVIEW
+            unchecked { _signatureEpoch++; }
+            _signatureLastFrameBounds=Rectangle.Empty;
+            _signatureNextFrame=0;
             _signature?.Dispose(); _signature = null;
 #endif
             if (_id < 0) return;

@@ -1,0 +1,40 @@
+name: R4.1 exact Signature Glass host preview
+on:
+  push:
+    branches: ['develop/3.6.0.3800']
+    paths:
+      - 'src/Services/GlassService.cs'
+      - 'src/Widgets/WallpaperWindow.cs'
+      - 'tools/Build-SignaturePreview.ps1'
+      - '.github/workflows/r41-signature-host-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: host
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/Opsis.UI-public
+          ref: '521428b3e98c5591a4a29f77f8cd1c374a4b518c'
+          path: provider
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build and test exact opt-in provider and host
+        shell: pwsh
+        run: |
+          if ((git -C host rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong host source' }
+          & host/tools/Build-SignaturePreview.ps1 -SignatureUiRoot (Resolve-Path provider).Path
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r41-signature-preview-manifest
+          path: host/artifacts/SignaturePreview/preview-manifest.json
+          if-no-files-found: error
