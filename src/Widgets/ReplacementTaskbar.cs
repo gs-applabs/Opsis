@@ -93,7 +93,7 @@ internal sealed class ReplacementTaskbar : Form
             TaskbarWindowPreview.OpenGroup(members,anchor,_visual.ThumbnailStyle,_textEra,hover:true);
         else if(item.Tag is IntPtr hwnd)
             TaskbarWindowPreview.Open(hwnd,item.AccessibleName??item.Text,anchor,_visual.ThumbnailStyle,
-                hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread);
+                hover:true,expectedPid:_hoverPid,expectedThread:_hoverThread,era:_textEra);
     }
     private bool SignatureLook => HistoricalPalette==null && AppSettings.Peek().ThemeMode == "SignatureGlass" && !SystemInformation.HighContrast;
     private bool CanPulse => HistoricalPalette==null && !IsDisposed && !Disposing && _visual.ActiveButtonAnimation && Visible &&
@@ -747,7 +747,7 @@ internal sealed class ReplacementTaskbar : Form
             {
                 if (TaskbarWindowPreview.MatchesWindow(window,pid,thread))
                     TaskbarWindowPreview.Open(window,label,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
-                        expectedPid:pid,expectedThread:thread);
+                        expectedPid:pid,expectedThread:thread,era:_textEra);
             });
             if (_visual.HoverPreview)
             {

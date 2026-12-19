@@ -61,6 +61,29 @@ internal static class Program
             Check(ReferenceEquals(explicitPreview,TaskbarWindowPreview.CurrentForTest),"hover preserves explicit preview");
             source.Close(); Application.DoEvents(); TaskbarWindowPreview.ValidateCurrent();
             Check(TaskbarWindowPreview.CurrentForTest==null && !explicitPreview.ThumbnailAttached,"destroyed source closes explicit preview");
+            using var memberA=new Form{Text="OPSIS group A",Size=new Size(300,180)};
+            using var memberB=new Form{Text="OPSIS group B",Size=new Size(320,190)};
+            memberA.Show();memberB.Show();Application.DoEvents();
+            var aIdentity=TaskbarWindowPreview.Identity(memberA.Handle);
+            var bIdentity=TaskbarWindowPreview.Identity(memberB.Handle);
+            var targets=new[]{
+                new HistoricalTaskGroups.Target(memberA.Handle,aIdentity.Pid,aIdentity.Thread,memberA.Text),
+                new HistoricalTaskGroups.Target(memberB.Handle,bIdentity.Pid,bIdentity.Thread,memberB.Text)};
+            var stale=new[]{targets[0],targets[1] with {Thread=targets[1].Thread+1}};
+            Check(!TaskbarWindowPreview.OpenGroup(stale,anchor,"Compact","7")&&TaskbarWindowPreview.CurrentForTest==null,
+                "group rejects stale member identity");
+            Check(TaskbarWindowPreview.OpenGroup(targets,anchor,"Compact","7",hover:true),"group preview admitted");
+            Application.DoEvents();
+            var groupPreview=TaskbarWindowPreview.CurrentForTest??throw new InvalidOperationException("Group preview missing");
+            Check(groupPreview.Visible&&groupPreview.HoverMode&&groupPreview.GroupCount==2&&groupPreview.AttachedCount==2,
+                "two real compositor thumbnails attached to same popup");
+            TaskbarWindowPreview.CloseHoverOutside(anchor.Location);
+            Check(ReferenceEquals(groupPreview,TaskbarWindowPreview.CurrentForTest),"group hover retains anchor");
+            memberB.Close();Application.DoEvents();TaskbarWindowPreview.ValidateCurrent();
+            Check(TaskbarWindowPreview.CurrentForTest==null&&groupPreview.AttachedCount==0,
+                "destroyed group member closes popup and releases every DWM handle");
+            Check(!TaskbarWindowPreview.OpenGroup(targets,anchor,"Large","7"),"closed group member refused");
+            memberA.Close();
             if (restart) RunExplorerRestart(Check);
             File.WriteAllText(report,JsonSerializer.Serialize(new{passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
             return 0;

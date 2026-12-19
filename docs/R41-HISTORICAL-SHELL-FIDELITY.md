@@ -55,3 +55,6 @@ Windows 7–11 group verified explicit window AppUserModelIDs only, with individ
 
 ## PASS 32A — grouped compositor thumbnails
 The existing TaskbarWindowPreview owner supports 2–6 admitted explicit AppUserModelID members, each with a separate DWM relationship and activation target. All identities and capture permissions are revalidated, and large/blocked groups retain the member menu. Native group chrome, Peek isolation, individual close and physical compositor acceptance remain open. See central design register.
+
+## PASS 32B — actual compositor lifecycle gate
+Existing single preview follows era typography and palette. Group handles are released on destruction and the group closes on DPI change to avoid stale rectangles. The existing TaskbarVmSmoke now checks two real DWM relationships in one popup and cleanup when one member disappears; a dedicated hosted Windows workflow runs without restarting Explorer. This is separate from historical visual or physical DPI certification.

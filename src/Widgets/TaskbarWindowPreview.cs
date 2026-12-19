@@ -16,7 +16,8 @@ internal sealed class TaskbarWindowPreview : Form
     private static TaskbarWindowPreview? _current;
     private IntPtr _thumbnail;
     internal static TaskbarWindowPreview? CurrentForTest => _current;
-    internal bool ThumbnailAttached => _thumbnail != IntPtr.Zero || _groupSlots.Any(slot=>slot.Thumbnail!=IntPtr.Zero);
+    internal bool ThumbnailAttached => AttachedCount>0;
+    internal int AttachedCount=>(_thumbnail==IntPtr.Zero?0:1)+_groupSlots.Count(slot=>slot.Thumbnail!=IntPtr.Zero);
     private sealed class GroupSlot(HistoricalTaskGroups.Target target,Button title,Label status)
     {
         internal readonly HistoricalTaskGroups.Target Target=target;
@@ -65,7 +66,7 @@ internal sealed class TaskbarWindowPreview : Form
     internal static bool PreviewAllowed(bool sourceOwned, bool captureAllowed, bool presentation,
         bool runtimeAllowed) => sourceOwned && captureAllowed && !presentation && runtimeAllowed;
     internal static bool ActivationAllowed(bool beforeClose, bool afterClose) => beforeClose && afterClose;
-    private static bool RuntimeAllowed => !WindowsUpdateGuard.RequiresReview &&
+    private static bool RuntimeAllowed => !RuntimeSessionPolicy.IsTerminating && !WindowsUpdateGuard.RequiresReview &&
         !WindowsUpdateGuard.RuntimeHold && !SafeModeService.IsSafeMode;
     private static bool MayShowSource(IntPtr source, bool owned) =>
         owned && RuntimeAllowed &&
@@ -90,7 +91,7 @@ internal sealed class TaskbarWindowPreview : Form
     {
         if (_current != null && !_current.SourceStillAdmitted) CloseCurrent();
     }
-    internal static void Open(IntPtr source, string title, Rectangle anchor, string style, bool hover=false, uint expectedPid=0,uint expectedThread=0)
+    internal static void Open(IntPtr source, string title, Rectangle anchor, string style, bool hover=false, uint expectedPid=0,uint expectedThread=0,string era="Opsis")
     {
         if (source == IntPtr.Zero || !IsWindow(source) || style is not ("Compact" or "Large") ||
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
@@ -99,7 +100,7 @@ internal sealed class TaskbarWindowPreview : Form
         if (!MayShowSource(source, true)) return;
         if (hover && _current != null) return; // never replace an explicit preview
         CloseCurrent();
-        var window = _current = new TaskbarWindowPreview(source, title, style,anchor,hover,identity.Pid,identity.Thread);
+        var window = _current = new TaskbarWindowPreview(source, title, style,anchor,hover,identity.Pid,identity.Thread,era);
         try
         {
             var work = Screen.FromRectangle(anchor).WorkingArea;
@@ -144,7 +145,7 @@ internal sealed class TaskbarWindowPreview : Form
         _source=members[0].Handle;_sourcePid=members[0].Pid;_sourceThread=members[0].Thread;
         _anchor=anchor;_hover=hover;Text="Window group / Ομάδα παραθύρων";
         StartPosition=FormStartPosition.Manual;ShowInTaskbar=false;TopMost=true;
-        FormBorderStyle=FormBorderStyle.FixedToolWindow;ClientSize=size;
+        FormBorderStyle=FormBorderStyle.FixedToolWindow;AutoScaleMode=AutoScaleMode.None;ClientSize=size;
         Font=EraShellTypography.Body(era);
         var palette=EraTaskbarArt.For(era);
         BackColor=SystemInformation.HighContrast?SystemColors.Window:palette?.Bar??UiTheme.PageBackground;
@@ -168,6 +169,9 @@ internal sealed class TaskbarWindowPreview : Form
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnDisplayChanged;
             AttachGroup();
         };
+        // Group destinations are fixed pixel rectangles. Close on DPI changes
+        // rather than leave stale compositor destination geometry.
+        DpiChanged+=(_,_)=>Close();
         FormClosed+=(_,_)=>CleanupPreview();
         Disposed+=(_,_)=>CleanupPreview();
     }
@@ -193,15 +197,20 @@ internal sealed class TaskbarWindowPreview : Form
         if(!SourceStillAdmitted)Close();
     }
 
-    private TaskbarWindowPreview(IntPtr source, string title, string style,Rectangle anchor,bool hover,uint pid,uint thread)
+    private TaskbarWindowPreview(IntPtr source, string title, string style,Rectangle anchor,bool hover,uint pid,uint thread,string era)
     {
         _source = source; _sourcePid=pid; _sourceThread=thread; _anchor=anchor; _hover=hover; Text = title;
         StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
         ClientSize = style == "Large" ? new Size(480, 300) : new Size(280, 190);
-        BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
+        var palette=EraTaskbarArt.For(era);
+        bool high=SystemInformation.HighContrast;
+        Font=EraShellTypography.Body(era);
+        BackColor=high?SystemColors.Window:palette?.Bar??UiTheme.PageBackground;
+        ForeColor=high?SystemColors.WindowText:palette?.Ink??UiTheme.TextPrimary;
         _status.Text = title; Controls.Add(_status);
-        var activate = new Button { Dock = DockStyle.Bottom, Height = 32, Text = "Activate / Ενεργοποίηση" };
+        var activate = new EraCommandButton { Dock = DockStyle.Bottom, Height = 32, Text = "Activate / Ενεργοποίηση" };
+        EraExplorerControls.Apply(activate,era,high);
         activate.Click += (_, _) =>
         {
             bool admitted = SourceStillAdmitted;
@@ -233,6 +242,12 @@ internal sealed class TaskbarWindowPreview : Form
             return;
         }
         if (!SourceStillAdmitted) Close();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        Release();
+        base.OnHandleDestroyed(e);
     }
 
     private void CleanupPreview()

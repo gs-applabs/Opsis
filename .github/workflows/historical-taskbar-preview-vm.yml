@@ -1,0 +1,41 @@
+name: Historical taskbar live preview (disposable Windows VM)
+on:
+  push:
+    branches: [develop/3.6.0.3800]
+    paths:
+      - 'src/Widgets/TaskbarWindowPreview.cs'
+      - 'src/Widgets/ReplacementTaskbar.cs'
+      - 'src/Widgets/HistoricalTaskGroups.cs'
+      - 'src/UI/EraTaskbarArt.cs'
+      - 'tests/Opsis.TaskbarVmSmoke/**'
+      - '.github/workflows/historical-taskbar-preview-vm.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Exercise existing single and grouped live previews without restarting Explorer
+        run: |
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted runner required' }
+          dotnet run --project tests/Opsis.TaskbarVmSmoke/Opsis.TaskbarVmSmoke.csproj -c Release -- historical-preview-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r = Get-Content historical-preview-report.json -Raw | ConvertFrom-Json
+          if (!$r.passed -or $r.results -notcontains 'two real compositor thumbnails attached to same popup' -or $r.results -notcontains 'destroyed group member closes popup and releases every DWM handle') { throw 'Group DWM acceptance evidence incomplete' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-taskbar-preview-windows-2025
+          path: historical-preview-report.json
+          if-no-files-found: warn

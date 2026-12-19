@@ -634,6 +634,38 @@
       "validation": "Pure grid/fit tests added; compile and multi-window live DWM registration/cleanup tests pending.",
       "limitations": "Companion bounded grid, not exact native grouped Aero thumbnail chrome, no individual close buttons or native Peek isolation; group title controls activate individual windows. DPI resizing during popup lifetime and real DWM compositing require testing. Larger groups retain menu selection.",
       "assetRights": "Original controls, existing DWM API, no external artwork."
+    },
+    {
+      "id": "R41-P32B-PREVIEW-LIFECYCLE",
+      "kind": "design",
+      "target": "Consistent era appearance for single and grouped taskbar previews; hosted compositor lifecycle evidence",
+      "paths": [
+        "src/Widgets/TaskbarWindowPreview.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        ".github/workflows/historical-taskbar-preview-vm.yml"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/shell/taskbar-extensions",
+          "type": "primary Windows 7 taskbar reference",
+          "version": "Windows 7 onward"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail",
+          "type": "primary native API",
+          "version": "Vista onward"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmunregisterthumbnail",
+          "type": "primary native API",
+          "version": "Vista onward"
+        }
+      ],
+      "decisions": "Share existing historical typography and taskbar palette between single and group. Release handles on destruction, close group on DPI change, reject terminating runtime. Extend existing disposable VM smoke with actual two forms, stale and destroyed member checks. Add narrowly triggered non-restart workflow.",
+      "validation": "New hosted Windows test requires two actual DWM relationships and all released after member destruction; execution pending. Not physical DPI or historical screenshot certification.",
+      "limitations": "Hosted compositor can be unavailable; failing evidence stays a failure, not a pass. Group visual layout remains companion approximation, no native isolation Peek, no Jump Lists implemented.",
+      "assetRights": "Existing authored controls and native APIs."
     }
   ]
 }
