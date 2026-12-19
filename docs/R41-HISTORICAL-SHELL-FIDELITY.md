@@ -31,3 +31,6 @@ XP standard buttons above address; Vista/7 address/search above command row, Up 
 
 ## PASS 25 — navigation and task pane
 The XP left-hand file task links use existing commands. Vista and later companion profiles now expose local ancestor breadcrumbs with editable text retained; this reflects the historical change from XP path address to Vista hierarchy. Scope and actual sources in the design register; the task pane and address control remain authored approximations, not a fully certified replica.
+
+## PASS 26 — icon role and size evidence
+The Computer, Network and Devices companion roles now have independent drawings and size-aware variants. The XP Network Places role is distinct from the two-monitor tray activity indicator. The archived 2001 XP icon guide specifies 16/32/48 sizes and simplification at 16 pixels; Vista/7 guidelines similarly distinguish small artwork. A 6-era × 37-role × 3-size smoke matrix is authored, not visual certification. The design register records reference sources and uncertain resource-level mappings. No extracted Windows icon binaries are added.

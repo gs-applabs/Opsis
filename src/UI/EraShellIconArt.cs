@@ -202,6 +202,112 @@ internal static class EraShellIconArt
                 g.DrawLine(stand,middle,r.Bottom,middle,r.Bottom+2*unit);
                 g.DrawLine(stand,r.X+r.Width/4,r.Bottom+3*unit,r.X+r.Width*3/4,r.Bottom+3*unit);
             }
+            // The desktop Computer role is distinct from the display/desktop role.
+            // XP includes a CRT and system unit; later profiles retain the
+            // monitor metaphor with their own bezel and stand treatment.
+            void Computer()
+            {
+                if(xp)
+                {
+                    if(size>16)
+                    {
+                        using var shadow=new SolidBrush(Color.FromArgb(45,34,40,44));
+                        g.FillEllipse(shadow,3,26,27,4);
+                        Poly(new PointF[]{new(21,5),new(27,3),new(30,6),new(30,28),new(22,29),new(21,5)},
+                            Color.FromArgb(245,240,221),Color.FromArgb(147,154,148));
+                        Panel(new RectangleF(22,7,5,20),Color.FromArgb(242,239,222),Color.FromArgb(178,184,171));
+                        Line(23,11,26,11);Line(23,14,26,14);
+                        using var power=new SolidBrush(Color.FromArgb(72,174,78));g.FillEllipse(power,23,22,2,2);
+                    }
+                    Monitor(size<=16?new RectangleF(2,4,27,21):new RectangleF(2,7,21,17));
+                }
+                else
+                {
+                    var screen=era=="11"?new RectangleF(2,5,28,20):era=="8"?new RectangleF(2,4,28,21):new RectangleF(3,4,26,20);
+                    Monitor(screen);
+                    if((era is "Vista" or "7")&&size>16)
+                    {
+                        using var shine=new Pen(Color.FromArgb(140,255,255,255),.8f);
+                        g.DrawLine(shine,6,7,23,7);
+                    }
+                }
+            }
+            void Globe(RectangleF r)
+            {
+                using var sphere=new LinearGradientBrush(r,flat?Color.FromArgb(104,181,225):Color.FromArgb(212,242,255),blue,50f);
+                g.FillEllipse(sphere,r);
+                using var edgePen=new Pen(edge,.85f);g.DrawEllipse(edgePen,r);
+                var state=g.Save();
+                using(var clip=new GraphicsPath())
+                {
+                    clip.AddEllipse(r);g.SetClip(clip,CombineMode.Intersect);
+                    using var land=new SolidBrush(xp?Color.FromArgb(113,183,85):Color.FromArgb(104,177,147));
+                    PointF Pt(float x,float y)=>new(r.X+x*r.Width,r.Y+y*r.Height);
+                    g.FillPolygon(land,new[]{Pt(.03f,.35f),Pt(.23f,.13f),Pt(.43f,.24f),Pt(.39f,.39f),Pt(.27f,.47f),Pt(.34f,.65f),Pt(.20f,.75f),Pt(.08f,.51f)});
+                    g.FillPolygon(land,new[]{Pt(.55f,.15f),Pt(.88f,.18f),Pt(.97f,.4f),Pt(.76f,.48f),Pt(.69f,.70f),Pt(.55f,.62f),Pt(.5f,.39f)});
+                    if(size>16)
+                    {
+                        using var grid=new Pen(Color.FromArgb(105,255,255,255),.6f);
+                        g.DrawEllipse(grid,r.X+r.Width*.25f,r.Y,r.Width*.5f,r.Height);
+                        g.DrawEllipse(grid,r.X,r.Y+r.Height*.3f,r.Width,r.Height*.4f);
+                    }
+                }
+                g.Restore(state);
+            }
+            void Network()
+            {
+                if(xp)
+                {
+                    // My Network Places: globe and monitor, not the separate
+                    // two-monitor notification-area activity indicator.
+                    Globe(new RectangleF(11,2,19,19));
+                    Monitor(new RectangleF(2,12,22,15));
+                    return;
+                }
+                if(era is "Vista" or "7")
+                {
+                    Globe(new RectangleF(3,2,25,25));
+                    Monitor(new RectangleF(13,15,17,12));
+                    return;
+                }
+                // Later network namespace artwork: paired display metaphor.
+                // This is an authored desktop approximation, not the Wi-Fi glyph.
+                if(size<=16)
+                {
+                    Monitor(new RectangleF(3,3,22,15));
+                    using var connector=new Pen(blue,2f);
+                    g.DrawLines(connector,new PointF[]{new(14,22),new(14,27),new(28,27)});
+                    return;
+                }
+                Monitor(new RectangleF(2,3,17,13));Monitor(new RectangleF(13,15,17,13));
+                Line(8,19,8,25);Line(8,25,13,25);
+            }
+            void Devices()
+            {
+                // Printers/Faxes or Devices and Printers role. Device-specific
+                // Windows icons can vary by hardware and release.
+                if(xp)
+                {
+                    Poly(new PointF[]{new(7,11),new(23,11),new(29,15),new(29,23),new(4,23),new(4,15)},
+                        Color.FromArgb(247,243,229),Color.FromArgb(157,171,165));
+                    Panel(new RectangleF(9,3,14,10),Color.White,Color.FromArgb(209,224,234));
+                    Panel(new RectangleF(8,20,17,10),Color.White,Color.FromArgb(214,227,233));
+                    Line(11,23,21,23);Line(11,26,19,26);
+                }
+                else
+                {
+                    if(size>16&&(era is "Vista" or "7"))
+                    {
+                        using var shadow=new SolidBrush(Color.FromArgb(40,26,43,56));g.FillEllipse(shadow,4,26,24,4);
+                    }
+                    var bodyColor=era=="11"?Color.FromArgb(139,166,190):Color.FromArgb(139,153,163);
+                    Panel(new RectangleF(9,2,15,14),Color.White,Color.Gainsboro);
+                    Panel(new RectangleF(3,12,26,11),Color.White,bodyColor);
+                    Panel(new RectangleF(8,20,16,9),Color.White,Color.FromArgb(226,233,238));
+                    Line(12,24,20,24);
+                }
+                using var ready=new SolidBrush(Color.FromArgb(62,173,85));g.FillEllipse(ready,23,16,2.7f,2.7f);
+            }
             void Recycle(bool full)
             {
                 // XP's opaque wastebasket, the Vista/7 glass lineage, and
@@ -379,9 +485,9 @@ internal static class EraShellIconArt
                 case "downloads":
                     Folder(); Poly(new PointF[]{new(14,3),new(20,3),new(20,15),new(25,15),new(17,24),new(9,15),new(14,15)},light,blue);break;
                 case "recent": Document(); using(var face=new SolidBrush(Color.White))g.FillEllipse(face,15,16,14,14);g.DrawEllipse(outline,15,16,14,14);Line(22,18,22,23);Line(22,23,26,23);break;
-                case "computer": Monitor(new RectangleF(3,4,26,20));break;
-                case "network": Monitor(new RectangleF(2,3,17,13));Monitor(new RectangleF(13,15,17,13));Line(8,19,8,25);Line(8,25,13,25);break;
-                case "devices": Panel(new RectangleF(9,2,15,14),Color.White,Color.Gainsboro);Panel(new RectangleF(3,12,26,11),Color.White,Color.FromArgb(139,153,163));Panel(new RectangleF(8,20,16,9),Color.White,Color.Gainsboro);Line(12,24,20,24);break;
+                case "computer": Computer();break;
+                case "network": Network();break;
+                case "devices": Devices();break;
                 case "control":
                     // Control Panel is a panel, not the modern Settings gear.
                     Panel(new RectangleF(3,4,26,24),Color.White,Color.FromArgb(192,219,238));

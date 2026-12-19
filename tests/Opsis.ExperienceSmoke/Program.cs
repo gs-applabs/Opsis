@@ -3059,6 +3059,18 @@ try
         MotionDesk.UI.EraExplorerBreadcrumbs.Split(@"C:\folder\..\other").Length==0&&
         !MotionDesk.UI.EraExplorerBreadcrumbs.Supports("XP")&&MotionDesk.UI.EraExplorerBreadcrumbs.Supports("Vista"),
         "Explorer breadcrumbs use validated local ancestor paths and historical profile scope");
+    int eraIconSamples=0;
+    foreach(string matrixEra in new[]{"XP","Vista","7","8","10","11"})
+    foreach(string matrixRole in MotionDesk.UI.EraShellIconArt.Roles)
+    foreach(int matrixSide in new[]{16,32,48})
+    {
+        using var sample=MotionDesk.UI.EraShellIconArt.Render(matrixEra,matrixRole,matrixSide);
+        Check(sample!=null&&sample.Width==matrixSide&&sample.Height==matrixSide&&
+            Enumerable.Range(0,matrixSide).Any(y=>Enumerable.Range(0,matrixSide).Any(x=>sample.GetPixel(x,y).A>0)),
+            "Icon render matrix: "+matrixEra+"/"+matrixRole+"/"+matrixSide);
+        eraIconSamples++;
+    }
+    Check(eraIconSamples==6*MotionDesk.UI.EraShellIconArt.Roles.Length*3,"Complete size/era/role icon smoke matrix");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

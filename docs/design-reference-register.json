@@ -270,6 +270,52 @@
       "validation": "Pure ancestor/root/reparse syntax tests added; actual navigation and focus on Windows still pending.",
       "limitations": "Task pane and breadcrumb rendering are original approximations of historical placement, not pixel exact. No folder child dropdowns, native Ribbon reconstruction, full context menu grouping, scrollbar skinning or physical certification. XP sidebar subset only.",
       "assetRights": "Original controls, no redistributed external assets."
+    },
+    {
+      "id": "R41-P26-SYSTEM-ICON-ROLES",
+      "kind": "design",
+      "target": "Companion shell Computer, Network and Devices role artwork, all six profiles, 16/32/48 size matrix",
+      "paths": [
+        "src/UI/EraShellIconArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/icons.htm",
+          "type": "archived Microsoft visual guidelines",
+          "version": "2001 XP",
+          "detail": "Perspective, outlines, 16/32/48 variants, simplify small artwork."
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons",
+          "type": "primary visual guidelines",
+          "version": "Vista / Windows 7",
+          "detail": "Different size artwork; small front-facing icon geometry."
+        },
+        {
+          "url": "https://www.computerworld.com/article/1642857/visual-tour-vista-s-new-ui.html",
+          "type": "contemporary illustrated review",
+          "version": "2006 Vista desktop, Computer and Network"
+        },
+        {
+          "url": "https://www.techrepublic.com/pictures/the-evolution-of-windows-icons/",
+          "type": "historical comparison",
+          "version": "File management icon evolution through Windows 7"
+        },
+        {
+          "url": "https://github.com/limehawk/windows-icon-archive",
+          "type": "secondary catalog of original resources, reference only",
+          "version": "XP, Vista, 7, 8.1, 10, 11; specific resource IDs pending"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-desktop-icons-in-windows",
+          "type": "primary support reference",
+          "version": "Windows 10 and 11 desktop icon roles"
+        }
+      ],
+      "decisions": "Separate Computer from Desktop role; XP CRT and tower at larger size; XP My Network Places monitor/globe instead of tray two-monitor activity icon; authored Vista/7 globe/monitor treatment, simplified modern network role. XP printer geometry distinct, later device role retains printer metaphor. Test every available role at three sizes.",
+      "validation": "666 render samples (6 profiles × 37 roles × 3 sizes) added to smoke; CI and exact per-era screenshot matching pending.",
+      "limitations": "Not a pixel-identical icon set. Exact source resource IDs, Vista/7 network silhouette, later network/device art and other unchanged icon roles require per-release comparison. Windows 8 archive evidence is 8.1, not proof of retail 8 fidelity. Scrollbar remains native; no desktop icon mutation or third-party binary import.",
+      "assetRights": "Original GDI+ geometry; archive used as reference, no downloaded Microsoft artwork redistributed."
     }
   ]
 }
