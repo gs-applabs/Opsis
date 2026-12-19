@@ -1495,6 +1495,31 @@
       "validation": "Headless fallback lifecycle and source checks, existing scene matrix; fresh CI pending.",
       "limitations": "No new authored 4K images or visual shader quality certification; actual GPU/context-loss, mixed-DPI gallery, and all 30 scenes require physical acceptance.",
       "assetRights": "Existing procedural renderer and approved local assets only; no external artwork copied."
+    },
+    {
+      "id": "R41-P46C-WEATHER-WIDGET-LOCATION",
+      "kind": "design",
+      "target": "Weather widget live location, stale retry and provider value admission",
+      "paths": [
+        "src/Widgets/WeatherProviders.cs",
+        "src/Widgets/WidgetEngine.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://open-meteo.com/en/docs",
+          "type": "primary provider documentation",
+          "version": "consulted 2026-12-19"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-status",
+          "type": "platform status guidance",
+          "version": "Win32 UX guide"
+        }
+      ],
+      "decisions": "Clear previous-city visual state when location changes, discard late old-location responses, expose full current label to accessibility, retain stale value with existing retry cadence. Reject incomplete canonical Open-Meteo time/code/wind rather than invent a reading. Validate optional finite ranges and initialize provider owner once with Lazy.",
+      "validation": "Existing native and web weather regression suite plus new source review. Exact CI pending.",
+      "limitations": "No new city assets, complete provider live certification or physical display/assistive technology test.",
+      "assetRights": "No new external artwork."
     }
   ]
 }

@@ -1542,6 +1542,7 @@ namespace MotionDesk.Widgets
             UpdateNativeTimers();
 
             int updateRevision = 0;
+            (double Lat,double Lon)? displayedPlace=null;
             async void Update()
             {
                 if (OwnerClosed) return;
@@ -1552,9 +1553,17 @@ namespace MotionDesk.Widgets
                     var shared = WallpaperSettings.Load();
                     double lat = shared.WeatherLat, lon = shared.WeatherLon;
                     if (_titleLabelRef != null) _titleLabelRef.Text = SharedName();
+                    var place=(lat,lon);
+                    if(displayedPlace!=place)
+                    {
+                        displayedPlace=place;icon.HasObservation=false;icon.Invalidate();
+                        values.Text=LocalizationManager.T("WidgetText.Loading");
+                    }
                     // the same providers, fallback and 10-minute cache as the wallpaper (NWS / Open-Meteo / MET Norway)
                     using var doc = System.Text.Json.JsonDocument.Parse(await WeatherService.GetWallpaperWeatherJsonAsync(lat, lon).WaitAsync(_widgetLifetime.Token));
                     if (OwnerClosed || revision != updateRevision) return;
+                    var currentPlace=WallpaperSettings.Load();
+                    if(currentPlace.WeatherLat!=lat||currentPlace.WeatherLon!=lon)return;
                     var r = doc.RootElement;
                     if (r.TryGetProperty("ok", out var okEl) && okEl.GetBoolean())
                     {
@@ -1569,6 +1578,9 @@ namespace MotionDesk.Widgets
                             LocalizationManager.CurrentLanguage.StartsWith("el", StringComparison.OrdinalIgnoreCase));
                         values.Text = string.Format(LocalizationManager.T("WidgetText.WeatherLineFormat"), r.GetProperty("temp").GetDouble(), wind, beaufort, humidityText)
                             + (freshness.Length == 0 ? "" : Environment.NewLine + freshness);
+                        values.AccessibleDescription=values.Text;
+                        // Stale data remains visible, but uses the existing retry interval.
+                        ok=!(r.TryGetProperty("stale",out var stale)&&stale.ValueKind==System.Text.Json.JsonValueKind.True);
                     }
                     else { icon.HasObservation = false; icon.Invalidate(); values.Text = LocalizationManager.T("WidgetText.WeatherUnavailable"); ok = false; }
                 }

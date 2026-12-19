@@ -5,3 +5,7 @@ PASS45D exact standard CI 4/4 passed; previous design failures remain historical
 ## GIGA 46B — Studio scene lifecycle and honest preview
 
 Existing 30 Studio scenes share the same GPU owner. Release shader/program, buffer, texture and pending image on mode switch, pause and pagehide, then shrink offscreen canvas. Reinitialize on demand; keep poster fallback. Texture dimensions checked against GPU limit and 40MP, failed upload uses existing procedural scene. Gallery respects OPSIS reduced effects, distinguishes illustrative native thumbnails and unavailable artwork. No new visual assets, shader redesign or physical certification. Headless regression and CI pending.
+
+## GIGA 46C — native Weather widget and provider admission
+
+Native widget clears prior-city data immediately, rejects old-coordinate results, exposes full text to accessibility and treats cached stale observations as retryable using the existing interval. Canonical Open-Meteo requires actual time, code and wind, rather than fabricating current clear/calm. Shared WeatherHub initializes once even when different locations first request in parallel; optional meteorological values receive finite/range checks. Existing 30 Studio scenes and weather catalogs unchanged. Fresh CI pending.
