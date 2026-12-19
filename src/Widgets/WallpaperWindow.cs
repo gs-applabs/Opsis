@@ -1081,9 +1081,8 @@ namespace MotionDesk.Widgets
         internal async Task<Bitmap?> CaptureSignatureCropAsync(Rectangle desktopBounds)
         {
             var screen = TargetScreen.Bounds;
-            if (!screen.Contains(desktopBounds) || desktopBounds.Width < 1 || desktopBounds.Height < 1 ||
-                !CanCaptureSignature(screen))
-            { InvalidateSignatureFrame(); return null; }
+            if (!screen.Contains(desktopBounds) || desktopBounds.Width < 1 || desktopBounds.Height < 1) return null;
+            if (!CanCaptureSignature(screen)) { InvalidateSignatureFrame(); return null; }
             long now = Environment.TickCount64;
             if (!_signatureCaptureBusy && now >= _signatureNextCapture && _webView?.CoreWebView2 is { } core &&
                 screen.Width <= 4096 && screen.Height <= 4096 && (long)screen.Width * screen.Height <= 8388608)
@@ -1111,8 +1110,10 @@ namespace MotionDesk.Widgets
                 catch (Exception) { InvalidateSignatureFrame(); }
                 finally { _signatureCaptureBusy = false; _signatureNextCapture = Math.Max(_signatureNextCapture, Environment.TickCount64 + Math.Clamp(captureWatch.ElapsedMilliseconds * 3, 100, 4000)); }
             }
-            if (!CanCaptureSignature(screen) || _signatureFrame is not { } frame || _signatureScreen!=screen ||
-                Environment.TickCount64-_signatureFrameAt>5000) { InvalidateSignatureFrame(); return null; }
+            if (!CanCaptureSignature(screen)) { InvalidateSignatureFrame(); return null; }
+            // Another pane may ask while the first capture is still running.
+            // A cache miss or expired cached image must not cancel that capture.
+            if (_signatureFrame is not { } frame || _signatureScreen!=screen || Environment.TickCount64-_signatureFrameAt>5000) return null;
             var source = new RectangleF(
                 (desktopBounds.X-screen.X) * frame.Width/(float)screen.Width,
                 (desktopBounds.Y-screen.Y) * frame.Height/(float)screen.Height,
@@ -1406,8 +1407,10 @@ namespace MotionDesk.Widgets
                 // παιχνίδι) θα έπαιζε κανονικά πίσω από το παιχνίδι.
                 _webView.CoreWebView2.NavigationCompleted += (_, _) => { if (_paused) _ = SetPausedAsync(true); };
 #if SIGNATURE_COMPOSITION_PREVIEW
-                _webView.CoreWebView2.NavigationStarting += (_, _) => { _signatureNavigationReady=false; InvalidateSignatureFrame(); };
-                _webView.CoreWebView2.NavigationCompleted += (_, e) => { _signatureNavigationReady=e.IsSuccess; InvalidateSignatureFrame(); };
+                _webView.CoreWebView2.NavigationStarting += (_, _) =>
+                { if(ReferenceEquals(_webView,webView)){_signatureNavigationReady=false; InvalidateSignatureFrame();} };
+                _webView.CoreWebView2.NavigationCompleted += (_, e) =>
+                { if(ReferenceEquals(_webView,webView)){_signatureNavigationReady=e.IsSuccess; InvalidateSignatureFrame();} };
 #endif
                 if (File.Exists(htmlPath)) _webView.CoreWebView2.Navigate(new Uri(htmlPath).AbsoluteUri);
                 else MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] wallpaper page MISSING: {htmlPath}");

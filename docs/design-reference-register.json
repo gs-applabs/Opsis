@@ -1148,6 +1148,17 @@
       "validation": "New dedicated exact host preview workflow and existing standard CI; provider candidate native/previous host passed but distribution failed. Physical review pending.",
       "limitations": "Only opt-in preview. No full physical refraction, AMD, mixed DPI or production release certification. Async capture may remain in flight until WebView returns.",
       "assetRights": "Existing authored material and own wallpaper content; no external asset copied."
+    },
+    {
+      "id": "R41-P41B-SIGNATURE-CONCURRENT-READERS",
+      "kind": "nonvisual",
+      "target": "Signature wallpaper frame cache concurrency",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "decisions": "A second reader with no cache or expired cache returns tint fallback without invalidating the first in-flight capture. Ignore navigation events from a retired WebView. No visual geometry or material parameter changes.",
+      "validation": "Exact opt-in host workflow pending.",
+      "limitations": "Physical multi-pane concurrency test remains pending."
     }
   ]
 }
