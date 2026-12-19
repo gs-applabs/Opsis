@@ -15,11 +15,12 @@ namespace MotionDesk.Services
         public double? HumidityPercent { get; set; }
         public WeatherCondition Condition { get; set; }
         public string Source { get; set; } = "";
+        public DateTime? ObservedUtc { get; set; }
     }
 
     public class WeatherService
     {
-        private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+        private static readonly HttpClient _httpClient = WeatherHttp.CreateClient();
 
         // ΚΡΙΣΙΜΟ bug-fix: η παλιά έκδοση έχτιζε το URL με $"...{latitude}..." χωρίς ρητό
         // CultureInfo — σε οποιαδήποτε κουλτούρα χρησιμοποιεί κόμμα ως δεκαδικό διαχωριστικό
@@ -28,12 +29,12 @@ namespace MotionDesk.Services
         // το catch — το widget έδειχνε σιωπηλά "Weather unavailable" χωρίς κανένα log. Λύση:
         // CultureInfo.InvariantCulture ρητά σε κάθε αριθμό που μπαίνει σε URL.
         private static string BuildOpenMeteoUrl(double lat, double lon) =>
-            $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}&current_weather=true";
+            $"https://api.open-meteo.com/v1/forecast?latitude={WeatherCoord.Inv(lat)}&longitude={WeatherCoord.Inv(lon)}&current_weather=true";
 
         // Η legacy "current_weather=true" παράμετρος του Open-Meteo ΔΕΝ περιλαμβάνει υγρασία —
         // χρειάζεται η νεότερη "current=" παράμετρος (ζητήθηκε ρητά "ποσοστό υγρασίας" στο widget).
         private static string BuildOpenMeteoCurrentUrl(double lat, double lon) =>
-            $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code";
+            $"https://api.open-meteo.com/v1/forecast?latitude={WeatherCoord.Inv(lat)}&longitude={WeatherCoord.Inv(lon)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code";
 
         // Κλίμακα Μποφόρ (0-12) από ταχύτητα ανέμου σε km/h — τυπικά όρια της κλίμακας.
         public static int ToBeaufort(double windKmh) => windKmh switch
@@ -57,6 +58,7 @@ namespace MotionDesk.Services
         {
             try
             {
+                if(!WeatherCoord.Plausible(latitude,longitude))return "{\"error\":\"Invalid coordinates\"}";
                 return await _httpClient.GetStringAsync(BuildOpenMeteoUrl(latitude, longitude));
             }
             catch (Exception ex)
@@ -71,6 +73,7 @@ namespace MotionDesk.Services
         // μένει μόνιμα "Weather unavailable" αν ο ένας πάροχος έχει πρόβλημα.
         public static async Task<WeatherResult?> GetNormalizedWeatherAsync(double latitude, double longitude)
         {
+            if(!WeatherCoord.Plausible(latitude,longitude))return null;
             var fromOpenMeteo = await TryOpenMeteoAsync(latitude, longitude);
             if (fromOpenMeteo != null) return fromOpenMeteo;
 
@@ -87,8 +90,13 @@ namespace MotionDesk.Services
                 double temp = current.GetProperty("temperature_2m").GetDouble();
                 double wind = current.GetProperty("wind_speed_10m").GetDouble();
                 double? humidity = current.TryGetProperty("relative_humidity_2m", out var rh) ? rh.GetDouble() : null;
-                int code = current.TryGetProperty("weather_code", out var wc) ? wc.GetInt32() : 0;
-                return new WeatherResult { TemperatureC = temp, WindKmh = wind, HumidityPercent = humidity, Condition = ClassifyWeatherCode(code), Source = "Open-Meteo" };
+                int code = current.GetProperty("weather_code").GetInt32();
+                if(!PlausibleLegacy(temp,wind,humidity)||code is <0 or >99)return null;
+                DateTime? observed=null;
+                if(current.TryGetProperty("time",out var time)&&time.ValueKind==JsonValueKind.String&&
+                    DateTime.TryParse(time.GetString(),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out var stamp))
+                    observed=stamp; // legacy request uses GMT by default
+                return new WeatherResult { TemperatureC = temp, WindKmh = wind, HumidityPercent = humidity, Condition = ClassifyWeatherCode(code), Source = "Open-Meteo",ObservedUtc=observed };
             }
             catch (Exception) { return null; }
         }
@@ -100,10 +108,10 @@ namespace MotionDesk.Services
         {
             try
             {
-                string coord = $"{lat.ToString(CultureInfo.InvariantCulture)},{lon.ToString(CultureInfo.InvariantCulture)}";
+                string coord = $"{WeatherCoord.Inv(lat)},{WeatherCoord.Inv(lon)}";
                 string url = $"https://wttr.in/{coord}?format=j1";
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.UserAgent.ParseAdd("curl/8.0");
+                // Use the shared identifying application User-Agent.
                 using var resp = await _httpClient.SendAsync(req);
                 if (!resp.IsSuccessStatusCode) return null;
                 string json = await resp.Content.ReadAsStringAsync();
@@ -113,6 +121,7 @@ namespace MotionDesk.Services
                 double wind = double.Parse(current.GetProperty("windspeedKmph").GetString()!, CultureInfo.InvariantCulture);
                 double? humidity = current.TryGetProperty("humidity", out var hum) ? double.Parse(hum.GetString()!, CultureInfo.InvariantCulture) : null;
                 int wttrCode = int.Parse(current.GetProperty("weatherCode").GetString()!, CultureInfo.InvariantCulture);
+                if(!PlausibleLegacy(temp,wind,humidity))return null;
                 return new WeatherResult { TemperatureC = temp, WindKmh = wind, HumidityPercent = humidity, Condition = ClassifyWttrCode(wttrCode), Source = "wttr.in" };
             }
             catch (Exception) { return null; }
@@ -123,11 +132,15 @@ namespace MotionDesk.Services
         // is returned, otherwise {"ok":false} and the wallpaper keeps a clear sky with the real time of day.
         private static readonly object _wpLock = new();
         private static readonly Dictionary<string, (string Json, DateTime At)> _wpCache = new(StringComparer.Ordinal);
-        private static readonly HashSet<string> _wpRefreshing = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string,Task<string>> _wpRefreshing = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string,long> _wpRetryAfter = new(StringComparer.Ordinal);
+        private static bool PlausibleLegacy(double temp,double wind,double? humidity)=>temp is > -90 and < 60&&wind is >=0 and <400&&
+            (humidity==null||humidity is >=0 and <=100);
+        private static string WeatherKey(double lat,double lon)=>WeatherCoord.Inv(lat)+","+WeatherCoord.Inv(lon);
         private const int WallpaperWeatherCacheLimit = 8;
 
         private static string BuildWallpaperUrl(double lat, double lon) =>
-            $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}" +
+            $"https://api.open-meteo.com/v1/forecast?latitude={WeatherCoord.Inv(lat)}&longitude={WeatherCoord.Inv(lon)}" +
             "&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,is_day&timezone=auto";
 
         private static int CodeForCondition(WeatherCondition c) => c switch
@@ -140,43 +153,60 @@ namespace MotionDesk.Services
         // GetWallpaperWeatherCached returns whatever is cached for this location (or {"ok":false,"pending":true}),
         // RequestWallpaperWeatherRefresh starts a background refresh when the cache is missing/stale (de-duplicated).
 
+        private static string CachedOrPending(string key,bool pending)
+        {
+            if(_wpCache.TryGetValue(key,out var cached))
+                return DateTime.UtcNow-cached.At>=TimeSpan.FromMinutes(10)?MarkStale(cached.Json):cached.Json;
+            return pending?"{\"ok\":false,\"pending\":true}":"{\"ok\":false}";
+        }
         public static string GetWallpaperWeatherCached(double lat, double lon)
         {
-            string key = $"{lat.ToString(CultureInfo.InvariantCulture)},{lon.ToString(CultureInfo.InvariantCulture)}";
-            lock (_wpLock)
+            if(!WeatherCoord.Plausible(lat,lon))return "{\"ok\":false}";
+            lock(_wpLock)
             {
-                if (_wpCache.TryGetValue(key, out var cached))
-                    return DateTime.UtcNow - cached.At >= TimeSpan.FromMinutes(10)
-                        ? MarkStale(cached.Json) : cached.Json;
+                string key=WeatherKey(lat,lon);
+                return CachedOrPending(key,!_wpRetryAfter.TryGetValue(key,out long until)||Environment.TickCount64>=until);
             }
-            return "{\"ok\":false,\"pending\":true}";
         }
 
         public static void RequestWallpaperWeatherRefresh(double lat, double lon)
         {
-            string key = $"{lat.ToString(CultureInfo.InvariantCulture)},{lon.ToString(CultureInfo.InvariantCulture)}";
-            lock (_wpLock)
-            {
-                if (_wpCache.TryGetValue(key, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10)) return;
-                // Different configured scenes (e.g. Ancient Athens and the selected city) must not block each other.
-                if (_wpRefreshing.Count >= 4 || !_wpRefreshing.Add(key)) return;
-            }
-            _ = Task.Run(async () =>
-            {
-                try { await GetWallpaperWeatherJsonAsync(lat, lon); }
-                catch (Exception) { /* offline: the page keeps polling */ }
-                finally { lock (_wpLock) _wpRefreshing.Remove(key); }
-            });
+            // The async widget and the synchronous WebView bridge share one
+            // in-flight task per rounded weather location, not two schedulers.
+            _=GetWallpaperWeatherJsonAsync(lat,lon);
         }
 
-        public static async Task<string> GetWallpaperWeatherJsonAsync(double lat, double lon)
+        public static Task<string> GetWallpaperWeatherJsonAsync(double lat,double lon)
         {
-            string key = $"{lat.ToString(CultureInfo.InvariantCulture)},{lon.ToString(CultureInfo.InvariantCulture)}";
-            lock (_wpLock)
+            if(!WeatherCoord.Plausible(lat,lon))return Task.FromResult("{\"ok\":false}");
+            lat=WeatherCoord.Round(lat);lon=WeatherCoord.Round(lon);
+            string key=WeatherKey(lat,lon);
+            lock(_wpLock)
             {
-                if (_wpCache.TryGetValue(key, out var cached) && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10)) return cached.Json;
+                if(_wpCache.TryGetValue(key,out var cached)&&DateTime.UtcNow-cached.At<TimeSpan.FromMinutes(10))
+                    return Task.FromResult(cached.Json);
+                if(_wpRefreshing.TryGetValue(key,out var task))return task;
+                if(_wpRetryAfter.TryGetValue(key,out long until)&&Environment.TickCount64<until)
+                    return Task.FromResult(CachedOrPending(key,false));
+                if(_wpRefreshing.Count>=4)return Task.FromResult(CachedOrPending(key,true));
+                task=Task.Run(async ()=>{
+                    try{return await FetchWallpaperWeather(lat,lon,key).ConfigureAwait(false);}
+                    catch(Exception){lock(_wpLock){Backoff(key);return CachedOrPending(key,false);}}
+                    finally{lock(_wpLock)_wpRefreshing.Remove(key);}
+                });
+                _wpRefreshing.Add(key,task);
+                return task;
             }
+        }
 
+        private static void Backoff(string key)
+        {
+            _wpRetryAfter[key]=Environment.TickCount64+60000;
+            if(_wpRetryAfter.Count>WallpaperWeatherCacheLimit)
+                _wpRetryAfter.Remove(_wpRetryAfter.OrderBy(x=>x.Value).First().Key);
+        }
+        private static async Task<string> FetchWallpaperWeather(double lat,double lon,string key)
+        {
             string? json = null;
             try
             {
@@ -196,7 +226,7 @@ namespace MotionDesk.Services
                         precip = 0.0, cloud = -1, wind = fallback.WindKmh, windDir = 270,
                         isDay = SolarCalc.IsDay(DateTime.UtcNow, lat, lon),
                         utcOffsetSec = WeatherPayload.GuessOffsetSeconds(lon, DateTime.UtcNow),
-                        source = fallback.Source, observedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                        source = fallback.Source, observedAt = fallback.ObservedUtc?.ToString("o", CultureInfo.InvariantCulture),
                         fetchedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), stale = false
                     });
             }
@@ -205,11 +235,13 @@ namespace MotionDesk.Services
             {
                 if (json != null)
                 {
+                    _wpRetryAfter.Remove(key);
                     _wpCache[key] = (json, DateTime.UtcNow);
                     if (_wpCache.Count > WallpaperWeatherCacheLimit)
                         _wpCache.Remove(_wpCache.OrderBy(x => x.Value.At).First().Key);
                     return json;
                 }
+                Backoff(key);
                 if (_wpCache.TryGetValue(key, out var cached)) return MarkStale(cached.Json);
             }
             return "{\"ok\":false}";

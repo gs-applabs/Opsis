@@ -18,5 +18,19 @@ test('marks aged or explicitly stale observations rather than hiding offline sta
 test('handles invalid and future timestamps and an empty cache', () => {
     assert.equal(format(null, now, 'en'), '');
     assert.equal(format({ source: 'wttr.in', observedAt: 'nonsense' }, now, 'en'), 'Source: wttr.in');
-    assert.equal(format({ source: 'Open-Meteo', observedAt: '2026-11-24T00:00:00Z' }, now, 'en'), 'Open-Meteo · 0 min ago');
+    assert.equal(format({ source: 'Open-Meteo', observedAt: '2026-11-24T00:00:00Z' }, now, 'en'), 'Open-Meteo · Invalid data time');
+});
+
+test('fetch time is not presented as an observation and stale status survives missing time',()=>{
+ assert.match(format({source:'wttr.in',fetchedAt:'2026-11-23T10:59:00Z'},now,'en'),/Fetched: 1 min ago · Observation time unknown/);
+ assert.match(format({source:'wttr.in',stale:true},now,'el'),/Παλαιά δεδομένα/);
+});
+test('weather bridge and widget share bounded rounded-coordinate refresh tasks',()=>{
+ const s=readFileSync(require.resolve('../src/Widgets/WeatherService.cs'),'utf8');
+ assert.match(s,/Dictionary<string,Task<string>> _wpRefreshing/);
+ assert.match(s,/_wpRefreshing.TryGetValue\(key,out var task\)\)return task/);
+ assert.match(s,/_wpRefreshing.Count>=4/);
+ assert.match(s,/Environment.TickCount64\+60000/);
+ assert.match(s,/WeatherCoord.Inv\(lat\)\+","\+WeatherCoord.Inv\(lon\)/);
+ assert.match(s,/observedAt = fallback.ObservedUtc\?/);
 });

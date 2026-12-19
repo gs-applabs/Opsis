@@ -441,14 +441,19 @@ namespace MotionDesk.Services
                 row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             var source = Read(observation, "source");
             if (string.IsNullOrWhiteSpace(source)) return string.Empty;
-            if (!DateTimeOffset.TryParse(Read(observation, "observedAt") ?? Read(observation, "fetchedAt"),
-                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var observed))
-                return (greek ? "Πηγή: " : "Source: ") + source;
+            bool hasObservation=DateTimeOffset.TryParse(Read(observation,"observedAt"),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var observed);
+            bool flagged=observation.TryGetProperty("stale",out var flag)&&flag.ValueKind==JsonValueKind.True;
+            if(!hasObservation&&!DateTimeOffset.TryParse(Read(observation,"fetchedAt"),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out observed))
+                return (greek?"Πηγή: ":"Source: ")+source+(flagged?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
+            if(observed>now.AddMinutes(5))
+                return source+(greek?" · Μη έγκυρη ώρα δεδομένων":" · Invalid data time")+(flagged?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
             var minutes = Math.Max(0, (long)(now - observed).TotalMinutes);
             string age = minutes < 60 ? (greek ? $"{minutes} λ. πριν" : $"{minutes} min ago")
                 : (greek ? $"{minutes / 60} ώ. πριν" : $"{minutes / 60} h ago");
-            bool stale = minutes >= 30 || observation.TryGetProperty("stale", out var flag) && flag.ValueKind == JsonValueKind.True;
-            return source + " · " + age + (stale ? (greek ? " · Παλαιά δεδομένα" : " · Outdated data") : "");
+            bool stale=minutes>=30||flagged;
+            return source+" · "+(hasObservation?"":greek?"Λήψη: ":"Fetched: ")+age+
+                (hasObservation?"":greek?" · Άγνωστη ώρα παρατήρησης":" · Observation time unknown")+
+                (stale?(greek?" · Παλαιά δεδομένα":" · Outdated data"):"");
         }
 
         public static string Build(WeatherObservation o, double lat, double lon, DateTime nowUtc, bool stale)

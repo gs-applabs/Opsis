@@ -1433,6 +1433,37 @@
       "decisions": "Keep original UI design reference from 45B, explicitly record technical scope from 45A–C; no geometry, palette or visual claim. Maintain existing strict design gate.",
       "validation": "PASS45A and 45B design jobs failed on missing paths. Fresh exact CI required, and aggregate diff must cover these service paths. No prior failure relabeled.",
       "limitations": "This is documentation coverage, not provider live compatibility or physical acceptance."
+    },
+    {
+      "id": "R41-P46A-WEATHER-TRUTH-AND-CACHE",
+      "kind": "design",
+      "target": "Weather overlay and native widget freshness semantics; shared provider/cache admission",
+      "paths": [
+        "src/Widgets/WeatherService.cs",
+        "src/Widgets/WeatherProviders.cs",
+        "src/Widgets/wallpaper/weather-freshness.js"
+      ],
+      "sources": [
+        {
+          "url": "https://open-meteo.com/en/docs",
+          "type": "primary provider documentation",
+          "version": "consulted 2026-12-19"
+        },
+        {
+          "url": "https://docs.api.met.no/doc/GettingStarted.html",
+          "type": "primary provider caching guidance",
+          "version": "consulted 2026-12-19"
+        },
+        {
+          "url": "https://api.met.no/doc/TermsOfService",
+          "type": "primary provider service terms",
+          "version": "consulted 2026-12-19"
+        }
+      ],
+      "decisions": "Distinguish fetched time from observation time; invalid future timestamps marked, explicit stale indication retained even with missing date. Native and web labels share semantics. Existing hub and MET cache remain; legacy fallback coordinates rounded, application identity shared, one bounded task per rounded point, max four concurrent and bounded one-minute failure cooldown. No new timers.",
+      "validation": "Updated existing JS formatting tests and source-contract checks; actual CI pending. No claim of provider observation freshness when timestamp unavailable.",
+      "limitations": "No new city imagery, physical rendering or complete provider terms audit. Existing MET per-provider expiry logic and cache eviction policies remain; stale payload can still support offline visuals.",
+      "assetRights": "No new external artwork or assets."
     }
   ]
 }
