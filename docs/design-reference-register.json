@@ -1658,6 +1658,43 @@
       "decisions": "Keep the existing centered recipe expression and then clamp only centered groups against the separate tray boundary. Do not edit or disable the original source assertion.",
       "validation": "PASS50A core 50537998538 failed WindhawkReviewR41.test.cjs source expression assertion; fresh exact CI required.",
       "limitations": "This correction does not establish historical pixel fidelity or physical acceptance."
+    },
+    {
+      "id": "R41-P51A-INTRO-LIFECYCLE-AUDIO",
+      "kind": "design",
+      "target": "Existing setup-only Spectrum intro local audio and fallback controls",
+      "paths": [
+        "src/UI/InstallerIntro.cs",
+        "assets/intro/index.html",
+        "assets/intro/intro.js",
+        "assets/intro/intro.css"
+      ],
+      "sources": [
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/range",
+          "type": "native HTML range control",
+          "version": "HTML living standard"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Accessible_name",
+          "type": "accessible name guidance",
+          "version": "MDN"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Using_for_accessibility",
+          "type": "reduced motion reference",
+          "version": "MDN"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.winforms.webview2.ensurecorewebview2async",
+          "type": "WebView2 async initialization reference",
+          "version": "WinForms API"
+        }
+      ],
+      "decisions": "Keep existing R5 approved byte pin and Spectrum-only presentation. Add native range volume, localized accessible label and document language in 14 languages; local Space skip excludes focused controls; reduced motion hides audio controls. Guard form closing after each await, make fallback idempotent and prevent repeated errors extending deadline. No global input or external access.",
+      "validation": "Source change only; existing tests and physical accessible controls/volume/fallback tests pending.",
+      "limitations": "Not a new R7 approved asset or first-run preference system; no R7 video playback claim. Existing intro remains setup-only.",
+      "assetRights": "Existing approved publisher artwork/audio unchanged; no third-party assets copied."
     }
   ]
 }

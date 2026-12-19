@@ -13,6 +13,7 @@ internal sealed class InstallerIntro : Form
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "assets", "intro");
     private readonly string _language;
     private Image? _poster;
+    private bool _fallback, _closing;
     private static readonly HashSet<string> Languages = new(StringComparer.OrdinalIgnoreCase)
     { "greek", "english", "german", "french", "spanish", "korean", "chinese", "italian", "russian", "japanese", "portuguese", "turkish", "arabic", "hindi" };
 
@@ -40,13 +41,15 @@ internal sealed class InstallerIntro : Form
         catch { }
         Controls.Add(_view);
         _deadline.Tick += (_, _) => Close();
+        FormClosing += (_, _) => { _closing = true; _deadline.Stop(); };
         Shown += async (_, _) => await StartAsync();
-        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { e.Handled = true; Close(); } };
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape || (e.KeyCode == Keys.Space && !_view.Visible)) { e.Handled = true; e.SuppressKeyPress = true; Close(); } };
     }
 
     private void ShowFallback()
     {
-        if (IsDisposed || Disposing) return;
+        if (_closing || _fallback || IsDisposed || Disposing) return;
+        _fallback = true;
         _view.Visible = false;
         _deadline.Stop();
         _deadline.Interval = 3000;
@@ -59,8 +62,10 @@ internal sealed class InstallerIntro : Form
         try
         {
             if (!File.Exists(Path.Combine(_folder, "intro.mp4"))) { ShowFallback(); return; }
-            await _view.EnsureCoreWebView2Async(await WebView2Support.CreateEnvironmentAsync());
-            if (IsDisposed || Disposing) return;
+            var environment = await WebView2Support.CreateEnvironmentAsync();
+            if (_closing || _fallback || IsDisposed || Disposing || _view.IsDisposed) return;
+            await _view.EnsureCoreWebView2Async(environment);
+            if (_closing || _fallback || IsDisposed || Disposing || _view.IsDisposed) return;
             var core = _view.CoreWebView2;
             var url = $"https://{Host}/index.html?lang={_language}";
             core.SetVirtualHostNameToFolderMapping(Host, _folder, CoreWebView2HostResourceAccessKind.DenyCors);
@@ -82,7 +87,7 @@ internal sealed class InstallerIntro : Form
             };
             core.WebMessageReceived += (_, e) =>
             {
-                if (e.Source != url) return;
+                if (_closing || _fallback || e.Source != url) return;
                 try
                 {
                     var message = e.TryGetWebMessageAsString();
