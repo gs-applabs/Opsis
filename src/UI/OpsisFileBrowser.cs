@@ -61,6 +61,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private Control[] _originalToolbarOrder=Array.Empty<Control>();
     private readonly EraExplorerRibbon _ribbon=new();
     private readonly List<Button> _ribbonSelectionCommands=new();
+    private readonly List<(Button Quick,Button Owner)> _ribbonQuickCommands=new();
     private readonly Button _savedFolders,_recycleBin;
     private string? _layoutEra;
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
@@ -326,6 +327,20 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Action("Clipboard","Copy path / Διαδρομή",CopySelectedPath,true);
         Action("Select","Select all / Όλα",()=>{foreach(ListViewItem item in _list.Items)item.Selected=true;},false);
         Action("Select","Select none / Κανένα",()=>{foreach(ListViewItem item in _list.Items)item.Selected=false;},false);
+        // Direct calls to the existing guarded actions: PerformClick on a
+        // hidden Ribbon page would silently fail when the Ribbon is collapsed.
+        void Quick(string text,Button owner,Func<Task> run)
+        {
+            var button=_ribbon.AddQuick(text,async ()=>{
+                if(_busy||_closed||!owner.Enabled)return;
+                try{await run();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}
+            });
+            _ribbonQuickCommands.Add((button,owner));
+        }
+        Quick("New folder / Νέος",_createFolder,CreateFolder);
+        Quick("Refresh / Ανανέωση",_refresh,async ()=>{if(_listing!=null)await Navigate(_listing.Path,false);});
+        Quick("Paste / Επικόλληση",_pasteItem,PasteClipboard);
+        Quick("Rename / Μετονομασία",_renameItem,RenameSelected);
     }
     private void AttachRibbonCommands()
     {
@@ -596,6 +611,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         foreach(var pair in _xpTaskLinks)pair.Shortcut.Enabled=pair.Owner.Enabled;
         foreach(var button in _ribbonSelectionCommands)button.Enabled=!_busy&&_list.SelectedItems.Count>0;
         _ribbon.SetSelectionAvailable(!_busy&&_list.Items.Count>0);
+        foreach(var pair in _ribbonQuickCommands)pair.Quick.Enabled=pair.Owner.Enabled&&!_busy;
     }
     private string? AskName(string title,string initial)
     {

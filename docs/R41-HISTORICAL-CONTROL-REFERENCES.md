@@ -33,3 +33,6 @@ Each era is referenced against its own shipping desktop interface; Windows 11 Fl
 
 ## PASS 24 — slider and context menu
 XP 2001 controls guide differentiates pointed horizontal and square vertical slider thumbs, and defines blue menu selection RGB 49/106/197, white background and gray separators. Windows 7 slider/menu guides are independent references for the Aero-era interpretation. Native NM_CUSTOMDRAW is used for the horizontal trackbar only; routing and appearance require runtime evidence. Scrollbar and combo frame remain open.
+
+## Combined PASS 28–29 — modern companion control profiles
+Windows 8 retail desktop flat controls referenced independently from Windows 10 Win32 and Windows 11 modern design. Separate artist supports button, check, radio, determinate progress and combo button. Windows 11 modern companion rounding is not a legacy Win32 fidelity claim. Native outer combo frame, scrollbar, slider 8–11 and exact screenshot validation remain open. See central register for sources and uncertainty.

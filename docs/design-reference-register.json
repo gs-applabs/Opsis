@@ -346,6 +346,73 @@
       "validation": "Group contract smoke added; CI, real window geometry and keyboard/DPI tests pending.",
       "limitations": "Not a pixel-identical Microsoft Ribbon. Native tab geometry fallback, no Share or contextual tabs until supported commands exist, no collapse/QAT yet, File is a tab rather than backstage, existing local copy semantics retained. Scrollbar and dropdown outer chrome not included.",
       "assetRights": "Original WinForms controls and existing authored icons; no external binaries."
+    },
+    {
+      "id": "R41-P28-29-MODERN-CONTROLS-RIBBON-CHROME",
+      "kind": "design",
+      "target": "Windows 8/10 desktop flat and Windows 11 modern companion controls, dropdown buttons, Ribbon quick access and collapse, taskbar active indicator",
+      "paths": [
+        "src/UI/EraClassicControlArt.cs",
+        "src/UI/EraExplorerControls.cs",
+        "src/UI/EraBatchProgress.cs",
+        "src/UI/EraSelectionControls.cs",
+        "src/UI/EraExplorerRibbon.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraTaskbarArt.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/UI/EraModernControlArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/controls/visual-styles-overview",
+          "type": "primary visual styles guide",
+          "version": "Windows 8 desktop examples"
+        },
+        {
+          "url": "https://arstechnica.com/information-technology/2012/08/hands-on-with-windows-8-rtm-software-is-finished-the-experience-aint/",
+          "type": "contemporary RTM illustrated review",
+          "version": "2012 Windows 8 RTM, flat desktop controls"
+        },
+        {
+          "url": "https://bc-programming.com/blogs/2021/02/windows-10-and-the-sudden-importance-of-visual-consistency/",
+          "type": "historical desktop comparison",
+          "version": "2021 Win32 versus UWP"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-au/windows/apps/design/signature-experiences/geometry",
+          "type": "primary design guide",
+          "version": "Windows 11 modern controls, 4px control rounding and 3px progress"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getcomboboxinfo",
+          "type": "primary API reference",
+          "version": "Win32 combo button bounds"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/controls/combo-box-features",
+          "type": "primary API guide",
+          "version": "Win32 native interaction"
+        },
+        {
+          "url": "https://techcommunity.microsoft.com/blog/askperf/windows-8--windows-server-2012-file-explorer/375135",
+          "type": "Microsoft period reference",
+          "version": "2012 Ribbon QAT"
+        },
+        {
+          "url": "https://www.pcworld.com/article/474055/windows_8_file_management_changes_include_minimized_ribbon.html",
+          "type": "period review",
+          "version": "2012 minimized ribbon"
+        },
+        {
+          "url": "https://www.classicshell.net/forum/viewtopic.php?f=10&t=4762",
+          "type": "secondary historical comparison",
+          "version": "2015 discussion of 7/8.1 active taskbar appearance, not an exact reference"
+        }
+      ],
+      "decisions": "Separate modern artist from Luna/Aero; square 8/10 desktop controls (shared where appropriate), rounded Windows 11 modern companion buttons/selection and thin blue progress. Preserve native keyboard, mouse, accessibility, high contrast and Spectrum fallback. Native combo button overpaint after WM_PAINT using measured GetComboBoxInfo bounds, no OS theme patches. Add functional quick access and collapse to 8/10 Ribbon with existing guarded actions, no hidden PerformClick. Use framed active highlights 7/8 rather than 10/11 underline.",
+      "validation": "New state, fraction, geometry, DPI height and indicator smoke checks; build/CI, actual WM_PAINT rendering, keyboard, screen reader and screenshot comparison pending.",
+      "limitations": "Authored approximations; Windows 11 modern design not a claim that Win32 legacy controls all use WinUI. 8/10 exact per-build palette not measured. Combo external frame and native nonclient scrollbars remain host-owned; QAT fixed commands not customizable; collapsed ribbon hides tabs until expanded. Slider 8/10/11 remains native. No physical Windows screenshot or full historical fidelity certification.",
+      "assetRights": "Original GDI+ geometry and native interaction; no Microsoft assets or fonts redistributed."
     }
   ]
 }

@@ -37,6 +37,7 @@ internal sealed class EraBatchProgress : Control
     {
         if(bounds.Width<5||bounds.Height<5)return;
         float fraction=Fraction(completed,total);
+        if(!high&&EraModernControlArt.Supports(era)){EraModernControlArt.Progress(g,bounds,era,fraction,scale);return;}
         bool classic=!high&&EraClassicControlArt.Supports(era);
         int inset=Math.Max(2,(int)Math.Round(2*scale));
         var track=Rectangle.Inflate(bounds,-1,-1);

@@ -37,3 +37,6 @@ The Computer, Network and Devices companion roles now have independent drawings 
 
 ## PASS 27 — Ribbon command organization
 Windows 8/10 now use a functional companion Ribbon subset, with Home and View groups based on 2012 Microsoft and 2015 Windows 10 reference screenshots. OPSIS session tools remain separately identified in File; cancellation/profile selection remain always visible. Share and contextual tabs are not fabricated. Native Ribbon geometry, collapse/QAT, dropdown chrome and scrollbars remain open; see design-reference-register.json.
+
+## Combined PASS 28–29 — command usability and taskbar
+8/10 Ribbon now has a fixed functional Quick Access Toolbar and explicit collapse/expand, with profile and cancel controls still visible. 7/8 active taskbar highlights are frames, not a modern underline. Full source and acceptance limitations in design-reference-register.json.

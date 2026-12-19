@@ -11,6 +11,9 @@ internal sealed class EraExplorerRibbon : Panel
 {
     private readonly TabControl _pages=new(){Dock=DockStyle.Fill,AccessibleName="Explorer commands / Εντολές Explorer"};
     private readonly FlowLayoutPanel _utility=new(){Dock=DockStyle.Bottom,Height=35,WrapContents=false,AutoScroll=true};
+    private readonly FlowLayoutPanel _quick=new(){Dock=DockStyle.Top,Height=30,WrapContents=false,AutoScroll=true};
+    private readonly Button _fold=new(){Text="Collapse / Σύμπτυξη",AutoSize=true,AccessibleName="Collapse ribbon"};
+    private bool _collapsed;
     private readonly Dictionary<string,FlowLayoutPanel> _groups=new(StringComparer.Ordinal);
     private readonly Dictionary<string,GroupBox> _frames=new(StringComparer.Ordinal);
     internal static bool Supports(string era)=>era is "8" or "10";
@@ -41,7 +44,27 @@ internal sealed class EraExplorerRibbon : Panel
         }
         _pages.SelectedIndex=1;
         _groups["Utility"]=_utility;
-        Controls.Add(_pages);Controls.Add(_utility);_utility.BringToFront();
+        _fold.Click+=(_,_)=>SetCollapsed(!_collapsed);
+        _quick.Controls.Add(_fold);
+        Controls.Add(_pages);Controls.Add(_utility);Controls.Add(_quick);_quick.BringToFront();_utility.BringToFront();
+        SetCollapsed(false);
+    }
+    internal static int LayoutHeight(bool collapsed,int dpi)=>Math.Max(1,(collapsed?68:180)*dpi/96);
+    internal void SetCollapsed(bool collapsed)
+    {
+        _collapsed=collapsed;
+        _pages.Visible=!collapsed;
+        _fold.Text=collapsed?"Expand / Ανάπτυξη":"Collapse / Σύμπτυξη";
+        _fold.AccessibleName=_fold.Text;
+        MinimumSize=new Size(0,LayoutHeight(collapsed,DeviceDpi));
+        Height=MinimumSize.Height;
+        Parent?.PerformLayout();
+    }
+    internal Button AddQuick(string text,Action invoke)
+    {
+        var b=new Button{Text=text,AutoSize=true,AccessibleName=text};
+        b.Click+=(_,_)=>invoke();
+        _quick.Controls.Add(b);return b;
     }
     internal void Attach(string group,params Control[] controls)
     {
@@ -56,7 +79,10 @@ internal sealed class EraExplorerRibbon : Panel
     {
         Color face=high?SystemColors.Control:era=="8"?Color.FromArgb(245,248,250):Color.FromArgb(250,250,250);
         Color ink=high?SystemColors.ControlText:Color.FromArgb(32,32,32);
-        BackColor=face;ForeColor=ink;_utility.BackColor=face;
+        BackColor=face;ForeColor=ink;_utility.BackColor=face;_quick.BackColor=face;
+        foreach(Control item in _quick.Controls)if(item is Button b)EraExplorerControls.Apply(b,era,high);
+        _quick.Height=Math.Max(30,30*DeviceDpi/96);_utility.Height=Math.Max(35,35*DeviceDpi/96);
+        SetCollapsed(_collapsed);
         foreach(TabPage page in _pages.TabPages){page.BackColor=face;page.ForeColor=ink;page.UseVisualStyleBackColor=false;}
         foreach(var frame in _frames.Values){frame.BackColor=face;frame.ForeColor=ink;}
         foreach(var panel in _groups.Values)

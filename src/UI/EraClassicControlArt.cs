@@ -110,12 +110,13 @@ internal sealed class EraCommandButton : Button
     protected override void OnEnabledChanged(EventArgs e){base.OnEnabledChanged(e);Invalidate();}
     protected override void OnPaint(PaintEventArgs e)
     {
-        if(!EraClassicControlArt.Supports(_era)||SystemInformation.HighContrast){base.OnPaint(e);return;}
+        if(!EraModernControlArt.Any(_era)||SystemInformation.HighContrast){base.OnPaint(e);return;}
         bool hot=ClientRectangle.Contains(PointToClient(Cursor.Position));
         var state=!Enabled?EraClassicControlArt.State.Disabled:_keyboardDown||hot&&Capture&&(MouseButtons&MouseButtons.Left)!=0?EraClassicControlArt.State.Pressed:
             hot?EraClassicControlArt.State.Hover:FindForm()?.AcceptButton==this?EraClassicControlArt.State.Default:EraClassicControlArt.State.Normal;
         e.Graphics.Clear(Parent?.BackColor??BackColor);
-        EraClassicControlArt.DrawButton(e.Graphics,ClientRectangle,_era,state,ToolbarCommand,DeviceDpi/96f);
+        if(EraModernControlArt.Supports(_era))EraModernControlArt.Button(e.Graphics,ClientRectangle,_era,state,ToolbarCommand,DeviceDpi/96f);
+        else EraClassicControlArt.DrawButton(e.Graphics,ClientRectangle,_era,state,ToolbarCommand,DeviceDpi/96f);
         var area=Rectangle.Inflate(ClientRectangle,-Math.Max(4,Padding.Horizontal/2),-2);
         if(area.Width<=0||area.Height<=0)return;
         if(Image!=null)
@@ -144,15 +145,16 @@ internal sealed class EraCheckBox : CheckBox
     protected override void OnCheckStateChanged(EventArgs e){base.OnCheckStateChanged(e);Invalidate();}
     protected override void OnPaint(PaintEventArgs e)
     {
-        if(!EraClassicControlArt.Supports(_era)||SystemInformation.HighContrast){base.OnPaint(e);return;}
+        if(!EraModernControlArt.Any(_era)||SystemInformation.HighContrast){base.OnPaint(e);return;}
         bool hot=ClientRectangle.Contains(PointToClient(Cursor.Position));
         var state=!Enabled?EraClassicControlArt.State.Disabled:hot&&Capture&&(MouseButtons&MouseButtons.Left)!=0?EraClassicControlArt.State.Pressed:hot?EraClassicControlArt.State.Hover:EraClassicControlArt.State.Normal;
         e.Graphics.Clear(Parent?.BackColor??BackColor);
-        int logicalSide=_era=="XP"?16:13;
+        int logicalSide=_era=="11"?20:_era=="XP"?16:13;
         int side=Math.Min(Height-2,Math.Max(logicalSide,logicalSide*DeviceDpi/96));
         if(side<=0)return;
         var glyph=new Rectangle(1,(Height-side)/2,side,side);
-        EraClassicControlArt.DrawCheck(e.Graphics,glyph,_era,state,CheckState);
+        if(EraModernControlArt.Supports(_era))EraModernControlArt.Check(e.Graphics,glyph,_era,state,CheckState);
+        else EraClassicControlArt.DrawCheck(e.Graphics,glyph,_era,state,CheckState);
         var label=new Rectangle(glyph.Right+4,0,Math.Max(1,Width-glyph.Right-4),Height);
         TextRenderer.DrawText(e.Graphics,Text,Font,label,Enabled?Color.Black:Color.Gray,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
         if(Focused&&ShowFocusCues&&label.Width>4)ControlPaint.DrawFocusRectangle(e.Graphics,label);

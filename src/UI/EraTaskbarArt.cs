@@ -25,7 +25,20 @@ internal static class EraTaskbarArt
     internal static void DrawActiveIndicator(Graphics g,Rectangle bounds,string era)
     {
         if(bounds.Width<8||bounds.Height<4||For(era)==null)return;
-        using var fill=new SolidBrush(era=="11"?C(0x0067C0):era=="10"?C(0x69B6E9):C(0xBCE7FF));
+        // 7/8 use a highlighted task-button face, not the later underline.
+        if(era is "7" or "8")
+        {
+            using var rim=new Pen(era=="7"?C(0xBCE7FF):C(0x9CC8D8));
+            var frame=Rectangle.Inflate(bounds,-1,-1);
+            g.DrawRectangle(rim,frame.X,frame.Y,frame.Width-1,frame.Height-1);
+            if(era=="7"&&frame.Width>5&&frame.Height>5)
+            {
+                using var glint=new Pen(Color.FromArgb(150,Color.White));g.DrawLine(glint,frame.Left+2,frame.Top+1,frame.Right-3,frame.Top+1);
+            }
+            return;
+        }
+        if(era is not ("10" or "11"))return;
+        using var fill=new SolidBrush(era=="11"?C(0x0067C0):C(0x69B6E9));
         int width=era=="11"?Math.Min(16,bounds.Width-4):bounds.Width-4;
         g.FillRectangle(fill,bounds.X+(bounds.Width-width)/2,bounds.Bottom-3,width,era=="11"?3:2);
     }

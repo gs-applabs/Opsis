@@ -3076,6 +3076,40 @@ try
         MotionDesk.UI.EraExplorerRibbon.Groups("Home").SequenceEqual(new[]{"Clipboard","Organize","New","Open","Select"})&&
         MotionDesk.UI.EraExplorerRibbon.Groups("View").SequenceEqual(new[]{"Layout","Show/hide"}),
         "Historical 8/10 Ribbon group contract; no retrofitting to other eras");
+    Check(MotionDesk.UI.EraExplorerRibbon.LayoutHeight(true,96)<MotionDesk.UI.EraExplorerRibbon.LayoutHeight(false,96)&&
+        MotionDesk.UI.EraExplorerRibbon.LayoutHeight(false,192)==2*MotionDesk.UI.EraExplorerRibbon.LayoutHeight(false,96),
+        "Ribbon collapse and DPI height contract");
+    foreach(string modernEra in new[]{"8","10","11"})
+    {
+        using var normalModern=new System.Drawing.Bitmap(80,30);
+        using var hotModern=new System.Drawing.Bitmap(80,30);
+        using(var gNormal=System.Drawing.Graphics.FromImage(normalModern))
+            MotionDesk.UI.EraModernControlArt.Button(gNormal,new System.Drawing.Rectangle(0,0,80,30),modernEra,MotionDesk.UI.EraClassicControlArt.State.Normal,false,1f);
+        using(var gHot=System.Drawing.Graphics.FromImage(hotModern))
+            MotionDesk.UI.EraModernControlArt.Button(gHot,new System.Drawing.Rectangle(0,0,80,30),modernEra,MotionDesk.UI.EraClassicControlArt.State.Hover,false,1f);
+        Check(normalModern.GetPixel(40,15).ToArgb()!=hotModern.GetPixel(40,15).ToArgb(),"Modern button state: "+modernEra);
+        Check(MotionDesk.UI.EraModernControlArt.Radius(modernEra,1f)==(modernEra=="11"?4:0),"Independent flat or rounded geometry: "+modernEra);
+        using var checkModern=new System.Drawing.Bitmap(20,20);
+        using var radioModern=new System.Drawing.Bitmap(20,20);
+        using(var gCheck=System.Drawing.Graphics.FromImage(checkModern))
+            MotionDesk.UI.EraModernControlArt.Check(gCheck,new System.Drawing.Rectangle(0,0,20,20),modernEra,MotionDesk.UI.EraClassicControlArt.State.Normal,System.Windows.Forms.CheckState.Checked);
+        using(var gRadio=System.Drawing.Graphics.FromImage(radioModern))
+            MotionDesk.UI.EraModernControlArt.Radio(gRadio,new System.Drawing.Rectangle(0,0,20,20),modernEra,true,MotionDesk.UI.EraClassicControlArt.State.Normal);
+        Check(checkModern.GetPixel(10,10).A>0&&radioModern.GetPixel(10,10).A>0,"Modern check and radio rendered: "+modernEra);
+        using var modernProgress=new System.Drawing.Bitmap(100,20);
+        using(var gProgress=System.Drawing.Graphics.FromImage(modernProgress))
+            MotionDesk.UI.EraModernControlArt.Progress(gProgress,new System.Drawing.Rectangle(0,0,100,20),modernEra,.5f,1f);
+        Check(modernProgress.GetPixel(20,10).ToArgb()!=modernProgress.GetPixel(80,10).ToArgb(),"Modern progress respects measured fraction: "+modernEra);
+    }
+    using(var aeroIndicator=new System.Drawing.Bitmap(50,40))
+    using(var fluentIndicator=new System.Drawing.Bitmap(50,40))
+    {
+        using(var gAero=System.Drawing.Graphics.FromImage(aeroIndicator))
+            MotionDesk.UI.EraTaskbarArt.DrawActiveIndicator(gAero,new System.Drawing.Rectangle(0,0,50,40),"7");
+        using(var gFluent=System.Drawing.Graphics.FromImage(fluentIndicator))
+            MotionDesk.UI.EraTaskbarArt.DrawActiveIndicator(gFluent,new System.Drawing.Rectangle(0,0,50,40),"11");
+        Check(aeroIndicator.GetPixel(1,20).A>0&&fluentIndicator.GetPixel(1,20).A==0,"Aero active frame not Fluent underline");
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

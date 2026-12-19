@@ -48,13 +48,13 @@ internal sealed class OpsisVolumeFlyout : Form
         {
             try{era=StartStudioPreferences.Read().CompanionMenuStyle;}catch(Exception){}
         }
-        bool historical=EraClassicControlArt.Supports(era)&&!SystemInformation.HighContrast;
+        bool historical=EraModernControlArt.Any(era)&&!SystemInformation.HighContrast;
         _volume.SetProfile(era);
         var reload = new EraCommandButton { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
         if(historical)
         {
             Font=EraShellTypography.Body(era);
-            BackColor=era=="XP"?Color.FromArgb(236,233,216):Color.FromArgb(240,244,248);
+            BackColor=era=="XP"?Color.FromArgb(236,233,216):era is "8" or "10" or "11"?Color.FromArgb(250,250,250):Color.FromArgb(240,244,248);
             ForeColor=Color.Black;
             _status.ForeColor=ForeColor;_mute.ForeColor=ForeColor;
             EraExplorerControls.Apply(_apply,era,false);
