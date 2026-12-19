@@ -1323,6 +1323,26 @@
       "validation": "Actual tab artist rendered in comparison sheet; existing layout/group tests retained. New CI and actual physical layout review pending.",
       "limitations": "Authored approximation, color values not extracted resource measurements; limited companion File/Home/View subset, no full native Ribbon/contextual tabs or sharing integration.",
       "assetRights": "Original procedural painting; no copied Windows resource art."
+    },
+    {
+      "id": "mediasuite-family-icon-2026-12",
+      "kind": "design",
+      "target": "Opsis Media Suite tile icon in the family list",
+      "paths": [
+        "suite/icons/SOURCES.json",
+        "suite/icons/mediasuite.ico"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/0bfd0d8af337fc0d4a7a79e0b99da0939fd07285/icon.ico",
+          "type": "official application icon of the product",
+          "version": "3.0.0"
+        }
+      ],
+      "decisions": "Replace the former purple waveform with the current official Opsis Media Suite icon, byte for byte.",
+      "validation": "Blob fc93d91e2a35d9290019461106875e1c95c50215 matches the source repository; not yet viewed in a built Opsis.",
+      "limitations": "Intro videos still show the former icon until re-rendered.",
+      "assetRights": "Own product icon from the same publisher (gs-applabs)."
     }
   ]
 }
