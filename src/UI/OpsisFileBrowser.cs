@@ -412,20 +412,24 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     {
         bool high = SystemInformation.HighContrast;
         bool opsis = _era=="Opsis";
-        var surface = high ? SystemColors.Window : opsis ? UiTheme.Surface : Color.White;
-        var ink = high ? SystemColors.WindowText : opsis ? UiTheme.TextPrimary : Color.FromArgb(25,34,45);
+        var spectrum=SpectrumShellStyle.Current;
+        var surface = high ? SystemColors.Window : opsis ? spectrum.Surface : Color.White;
+        var ink = high ? SystemColors.WindowText : opsis ? spectrum.Ink : Color.FromArgb(25,34,45);
         var chrome = high ? SystemColors.Control : _era switch
         {
             "XP" => Color.FromArgb(236,233,216), "Vista" => Color.FromArgb(199,219,232),
             "7" => Color.FromArgb(222,239,250), "8" => Color.FromArgb(232,239,245),
-            "10" => Color.FromArgb(241,244,248), "11"=>Color.FromArgb(243,246,250), _ => UiTheme.PageBackground
+            "10" => Color.FromArgb(241,244,248), "11"=>Color.FromArgb(243,246,250), _ => spectrum.Base
         };
         BackColor = chrome; ForeColor = ink; _toolbar.BackColor = chrome; _toolbar.ForeColor = ink;
+        _header.BackColor=chrome;_header.ForeColor=ink;_status.BackColor=chrome;_status.ForeColor=ink;
+        _placesHost.BackColor=surface;_placesHost.ForeColor=ink;
         foreach (Control field in new Control[]{_list,_places,_search,_address,_detail}) { field.BackColor = surface; field.ForeColor = ink; }
         foreach (var item in _artButtons)
         {
             item.Button.BackColor = surface; item.Button.ForeColor = ink;
             EraExplorerControls.Apply(item.Button,_era,high);
+            if(opsis&&!high)SpectrumShellStyle.ApplyButton(item.Button,spectrum,false);
             var old = item.Button.Image;
             item.Button.Image = high ? null : EraShellIconArt.Render(ArtEra,item.Role,Math.Clamp(24*DeviceDpi/96,16,96),24);
             old?.Dispose();
@@ -461,7 +465,11 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         if(!high&&EraClassicControlArt.Supports(_era))
             _itemMenu.Renderer=new EraExplorerMenuRenderer(_era);
         else _itemMenu.RenderMode=ToolStripRenderMode.System;
-        foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
+        foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})
+        {
+            EraExplorerControls.Apply(button,_era,high);
+            if(opsis&&!high)SpectrumShellStyle.ApplyButton(button,spectrum,false);
+        }
         _list.SetProfile(_era,high);_places.SetProfile(_era,high);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;

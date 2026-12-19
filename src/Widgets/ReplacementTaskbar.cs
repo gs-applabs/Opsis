@@ -474,6 +474,7 @@ internal sealed class ReplacementTaskbar : Form
     private void OpenTrayAction(string role)
     {
         if(!Admission||SafeModeService.IsSafeMode||!Visible)return;
+        if(_textEra=="Opsis"){RunGesture("Opsis Quick settings");return;}
         if(EraTaskbarArt.UnifiedQuickSettings(_textEra)){RunGesture("Quick settings");return;}
         switch(role)
         {
@@ -484,7 +485,7 @@ internal sealed class ReplacementTaskbar : Form
     }
     private void RefreshHistoricalTray(bool force=false)
     {
-        if(HistoricalPalette==null){_battery.Visible=false;return;}
+        if(HistoricalPalette==null&&_textEra!="Opsis"){_battery.Visible=false;return;}
         long now=Environment.TickCount64;
         if(!force&&_trayReadAt!=0&&now-_trayReadAt<5000)return;
         _trayReadAt=now;
@@ -505,7 +506,7 @@ internal sealed class ReplacementTaskbar : Form
         });
         string soundText=next.Muted==true?"Muted / Σίγαση":
             next.VolumePercent is int level?$"Volume / Ένταση: {level}%":"Audio status unavailable / Άγνωστη κατάσταση ήχου";
-        string suffix=EraTaskbarArt.UnifiedQuickSettings(_textEra)?" · Quick settings / Γρήγορες ρυθμίσεις":"";
+        string suffix=(_textEra=="Opsis"||EraTaskbarArt.UnifiedQuickSettings(_textEra))?" · Quick settings / Γρήγορες ρυθμίσεις":"";
         _sound.AccessibleName=soundText+suffix;
         _appTips.SetToolTip(_sound,soundText+suffix);
         if(next.NetworkAvailable==true)
@@ -580,14 +581,15 @@ internal sealed class ReplacementTaskbar : Form
         _battery.Dock=_sound.Dock=_network.Dock=_notices.Dock=_tray.Dock = _clock.Dock = _desktop.Dock = vertical ? DockStyle.Bottom : DockStyle.Right;
         bool room=vertical?Height>=320:Width>=420;
         _trayRoom=room;
-        _sound.Visible=_network.Visible=historical!=null&&room;
+        bool spectrumTray=textEra=="Opsis";
+        _sound.Visible=_network.Visible=(historical!=null||spectrumTray)&&room;
         // 11 uses the date/time region for notification center, not the
         // separate 10-era Action Center button.
-        _notices.Visible=historical!=null&&room&&textEra=="10";
-        _clock.AccessibleName=historical==null?"Widgets / Μικροεφαρμογές":
+        _notices.Visible=room&&(textEra=="10"||spectrumTray);
+        _clock.AccessibleName=spectrumTray?"Widgets / Μικροεφαρμογές":historical==null?"Widgets / Μικροεφαρμογές":
             textEra=="11"?"Date and notifications / Ημερομηνία και ειδοποιήσεις":"Date and time settings / Ρυθμίσεις ημερομηνίας και ώρας";
         _appTips.SetToolTip(_clock,_clock.AccessibleName);
-        _tray.Visible=historical!=null;
+        _tray.Visible=historical!=null||spectrumTray;
         _tray.Text=EraTaskbarArt.TrayGlyph(textEra);
         _desktop.Visible=_desktopRequested;
         _taskView.Visible = _visual.ShowTaskView;

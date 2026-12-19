@@ -1235,7 +1235,7 @@ namespace MotionDesk.Widgets
             scroll.BringToFront();
 
             string T(string key) => LocalizationManager.T(key);
-            string unavailable = T("WidgetText.BluetoothUnsupported");
+            string unavailable = MainWindow.StudioText("Unavailable", "Μη διαθέσιμο");
             void AddRow(Control row, int height)
             {
                 int index = stack.RowCount++;
@@ -1399,18 +1399,18 @@ namespace MotionDesk.Widgets
             var networkLabel = Readout();
             void RefreshNetwork()
             {
-                try { networkLabel.Text = T(System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() ? "QuickSettings.NetworkConnected" : "QuickSettings.NetworkDisconnected"); }
+                try { networkLabel.Text = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()
+                    ? MainWindow.StudioText("Network interface available · Internet not verified","Διαθέσιμη διεπαφή · Internet μη ελεγμένο")
+                    : MainWindow.StudioText("No active network interface","Χωρίς ενεργή διεπαφή δικτύου"); }
                 catch (Exception) { networkLabel.Text = unavailable; }
             }
-            AddRow(networkLabel, 28);
+            AddRow(networkLabel, 42);
             RefreshNetwork();
             var batteryLabel = Readout();
             void RefreshBattery()
             {
                 var power = SystemInformation.PowerStatus;
-                bool available = power.BatteryChargeStatus != BatteryChargeStatus.Unknown &&
-                    !power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery) &&
-                    power.BatteryLifePercent >= 0 && power.BatteryLifePercent <= 1;
+                bool available = HistoricalTrayStatus.BatteryPercent(power.BatteryChargeStatus,power.BatteryLifePercent).HasValue;
                 batteryLabel.Text = available
                     ? $"🔋 {power.BatteryLifePercent:P0}" + (power.PowerLineStatus == PowerLineStatus.Online ? " · ⚡" : "")
                     : "⚡ " + (power.PowerLineStatus == PowerLineStatus.Online ? "AC" : "—");

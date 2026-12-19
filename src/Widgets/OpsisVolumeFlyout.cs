@@ -39,7 +39,7 @@ internal sealed class OpsisVolumeFlyout : Form
         Text = quickSettings ? "Opsis — Quick settings / Γρήγορες ρυθμίσεις" : "Opsis — Volume / Ένταση";
         StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
-        ClientSize = quickSettings ? new Size(420, 345) : style == "Large" ? new Size(420, 200) : new Size(300, 180);
+        ClientSize = quickSettings ? new Size(460, 430) : style == "Large" ? new Size(420, 200) : new Size(300, 180);
         BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
         // Quick Settings is the independent Spectrum surface. Only the volume
         // flyout follows a selected historical companion profile.
@@ -49,6 +49,10 @@ internal sealed class OpsisVolumeFlyout : Form
             try{era=StartStudioPreferences.Read().CompanionMenuStyle;}catch(Exception){}
         }
         bool historical=EraModernControlArt.Any(era)&&!SystemInformation.HighContrast;
+        bool spectrum=quickSettings&&!SystemInformation.HighContrast;
+        var palette=SpectrumShellStyle.Current;
+        if(spectrum){BackColor=palette.Base;ForeColor=palette.Ink;_status.ForeColor=palette.Ink;_mute.ForeColor=palette.Ink;}
+        if(SystemInformation.HighContrast){BackColor=SystemColors.Window;ForeColor=SystemColors.WindowText;}
         _volume.SetProfile(era);
         var reload = new EraCommandButton { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
         if(historical)
@@ -64,17 +68,31 @@ internal sealed class OpsisVolumeFlyout : Form
         reload.Click += (_, _) => Reload();
         if (quickSettings)
         {
-            var shortcuts = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(6), AutoScroll = true };
+            var shortcuts = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), AutoScroll = true,
+                FlowDirection=FlowDirection.TopDown,WrapContents=false };
+            var network = new Label { AutoSize=true,Margin=new Padding(6),MaximumSize=new Size(390,0) };
+            var brightness = new Label { AutoSize=true,Margin=new Padding(6),MaximumSize=new Size(390,0) };
+            var plan = new Label { AutoSize=true,Margin=new Padding(6),MaximumSize=new Size(390,0) };
+            var links = new FlowLayoutPanel{AutoSize=true,WrapContents=true,MaximumSize=new Size(408,0),Margin=Padding.Empty};
             var battery = new Label { AutoSize = true, Margin = new Padding(6), MaximumSize = new Size(370, 0) };
             void RefreshPower()
             {
-                var power = SystemInformation.PowerStatus;
-                battery.Text = power.BatteryChargeStatus == BatteryChargeStatus.Unknown
-                    ? "Battery unavailable / Μη διαθέσιμη μπαταρία"
-                    : power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery) ? "AC / Χωρίς μπαταρία"
-                    : $"Battery / Μπαταρία: {Math.Round(power.BatteryLifePercent * 100)}% · {power.PowerLineStatus}";
+                try
+                {
+                    var power=SystemInformation.PowerStatus;
+                    int? level=HistoricalTrayStatus.BatteryPercent(power.BatteryChargeStatus,power.BatteryLifePercent);
+                    battery.Text=level is int pct?$"Battery / Μπαταρία: {pct}% · {power.PowerLineStatus}":
+                        power.BatteryChargeStatus!=BatteryChargeStatus.Unknown&&power.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)?"No battery / Χωρίς μπαταρία":"Battery unavailable / Μη διαθέσιμη μπαταρία";
+                }
+                catch(Exception){battery.Text="Battery unavailable / Μη διαθέσιμη μπαταρία";}
+                try{network.Text=System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()?"Network interface available · Internet not verified / Διαθέσιμη διεπαφή δικτύου":"No active interface / Χωρίς ενεργή διεπαφή";}
+                catch(Exception){network.Text="Network unknown / Άγνωστο δίκτυο";}
+                brightness.Text=SystemControlService.GetBrightnessSnapshot() is int b?$"Brightness / Φωτεινότητα: {b}%":"Brightness control unavailable / Μη διαθέσιμος έλεγχος φωτεινότητας";
+                var active=SystemControlService.GetPowerPlans().Find(x=>x.IsActive);
+                plan.Text=active==null?"Power plan unknown / Άγνωστο σχέδιο ενέργειας":"Power / Ενέργεια: "+active.Name;
+                foreach(var label in new[]{battery,network,brightness,plan})label.AccessibleName=label.Text;
             }
-            shortcuts.Controls.Add(battery);
+            shortcuts.Controls.AddRange(new Control[]{battery,network,brightness,plan,links});
             void Link(string text, string uri)
             {
                 var button = new Button { Text = text, AutoSize = true };
@@ -84,9 +102,12 @@ internal sealed class OpsisVolumeFlyout : Form
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true }); }
                     catch (Exception ex) { _status.Text = ex.Message; }
                 };
-                shortcuts.Controls.Add(button);
+                if(spectrum)SpectrumShellStyle.ApplyButton(button,palette,false);
+                links.Controls.Add(button);
             }
-            Link("Wi-Fi / Δίκτυο", "ms-settings:network-wifi");
+            Link("Network / Δίκτυο", "ms-settings:network");
+            Link("Wi-Fi", "ms-settings:network-wifi");
+            Link("Night light / Νυχτερινός φωτισμός", "ms-settings:nightlight");
             Link("Bluetooth", "ms-settings:bluetooth");
             Link("Display / Οθόνη", "ms-settings:display");
             Link("Power / Ενέργεια", "ms-settings:powersleep");
@@ -102,18 +123,21 @@ internal sealed class OpsisVolumeFlyout : Form
                 try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenQuickSettings(); }
                 catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
             };
-            shortcuts.Controls.Add(native);
+            if(spectrum)SpectrumShellStyle.ApplyButton(native,palette,false);
+            links.Controls.Add(native);
             var notifications = new Button { Text = "Windows Notifications / Ειδοποιήσεις Windows", AutoSize = true };
             notifications.Click += (_, _) =>
             {
                 try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenNotifications(); }
                 catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
             };
-            shortcuts.Controls.Add(notifications);
+            if(spectrum)SpectrumShellStyle.ApplyButton(notifications,palette,false);
+            links.Controls.Add(notifications);
             Controls.Add(shortcuts);
             Shown += (_, _) => RefreshPower();
             reload.Click += (_, _) => RefreshPower();
         }
+        if(spectrum){SpectrumShellStyle.ApplyButton(_apply,palette,false);SpectrumShellStyle.ApplyButton(reload,palette,false);}
         Controls.Add(_apply); Controls.Add(reload); Controls.Add(_mute); Controls.Add(_volume); Controls.Add(_status);
         _volume.AccessibleName="Volume / Ένταση";
         _volume.ValueChanged += (_, _) => UpdateApply();

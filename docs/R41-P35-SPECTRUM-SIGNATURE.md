@@ -7,3 +7,7 @@ Roadmap scope: O06, O07, O24, O26. Structural design sources registered; physica
 ## PASS 36 — signature surfaces (35B–35D partial)
 
 Shared palette and ribbon applied to the existing Start launcher and taskbar, with explicit task active marker and application icons via existing bounded loader. Separate power heading and adaptive action rail. Existing custom caption owner draws inset Spectrum button faces with hover, pressed and close states. Shell picker schematic follows the two-column layout. Six planned light/dark palette component sheets (96/144/192 DPI); caption swatches use current host theme, not a forced alternate theme. No new native hooks or settings migrations. Physical mixed-DPI, focus, tray, compositor and Linux validation remain pending. No new roadmap criterion credit.
+
+## PASS 37 — Explorer, tray and Quick Settings
+
+Spectrum now uses the existing bounded tray status reader, previously gated to historical profiles. Sound, network and battery launch the existing OPSIS quick settings flyout, with explicit notifications and native overflow. Flyout reads actual battery, interface availability, brightness support/value and active plan on demand. Existing audio apply/readback remains unchanged. Widget network wording avoids implying Internet access and battery validation uses shared classifier. Explorer applies the common palette and button styling. No extra timers, settings migration or native hooks. Physical layout, device availability and CI pending; no new criterion credit.
