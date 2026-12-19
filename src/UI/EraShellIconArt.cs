@@ -508,6 +508,30 @@ internal static class EraShellIconArt
             void Personal()
             {
                 Folder();
+                // At 16 logical pixels the personal-folder emblem needs its own
+                // front-facing geometry; do not stack a second perspective icon.
+                if(detail<=16&&era is ("XP" or "Vista" or "7"))
+                {
+                    Color mark=era=="Vista"?Color.FromArgb(35,90,93):Color.FromArgb(55,88,123);
+                    using var stroke=new Pen(mark,2.1f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+                    using var paper=new SolidBrush(Color.FromArgb(251,251,242));
+                    using var ink=new SolidBrush(mark);
+                    switch(role)
+                    {
+                        case "documents":
+                            g.FillRectangle(paper,12,10,12,15);g.DrawRectangle(stroke,12,10,12,15);
+                            g.DrawLine(stroke,15,15,21,15);g.DrawLine(stroke,15,20,20,20);break;
+                        case "pictures":
+                            g.FillRectangle(paper,10,12,16,13);g.DrawRectangle(stroke,10,12,16,13);
+                            using(var hill=new SolidBrush(Color.FromArgb(66,137,72)))g.FillPolygon(hill,new PointF[]{new(12,23),new(16,16),new(20,21),new(23,17),new(24,23)});break;
+                        case "music":
+                            g.DrawLines(stroke,new PointF[]{new(16,23),new(16,12),new(24,10),new(24,21)});
+                            g.FillEllipse(ink,10,21,7,5);g.FillEllipse(ink,18,19,7,5);break;
+                        case "downloads":
+                            using(var arrow=new SolidBrush(era=="XP"?Color.FromArgb(44,131,53):mark))g.FillPolygon(arrow,new PointF[]{new(14,10),new(21,10),new(21,18),new(26,18),new(17,26),new(9,18),new(14,18)});break;
+                    }
+                    return;
+                }
                 // In shipping 11, color and a small front-face symbol
                 // distinguish these folders; no oversized paper overlay.
                 if(era=="11")

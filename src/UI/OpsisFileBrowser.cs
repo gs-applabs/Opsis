@@ -95,7 +95,6 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _back = Command("Back / Πίσω", "back", async () => await Travel(-1));
         _forward = Command("Forward / Εμπρός", "forward", async () => await Travel(1));
         _locationHistory.Click+=(_,_)=>ShowLocationHistory();
-        _historyMenu.Closed+=(_,_)=>ClearHistoryMenu();
         _up = Command("Up / Πάνω", "up", async () => { if (_listing != null && Directory.GetParent(_listing.Path) is DirectoryInfo parent) await Navigate(parent.FullName); });
         _refresh = Command("Refresh / Ανανέωση", "refresh", async () => { if (_listing != null) await Navigate(_listing.Path, false); });
         _open = Command("Open / Reveal", "folder-open", OpenSelected);
@@ -233,7 +232,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_historyMenu.Dispose();_ribbon.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_historyMenu.Dispose();_locationHistory.Dispose();_ribbon.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
@@ -573,6 +572,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private void ShowLocationHistory()
     {
         if(_busy||_closed||!_locationHistory.Visible)return;
+        // Clear only before reopening, not from Closed: a click can close a menu
+        // while its selected item's event is still being dispatched.
         _historyMenu.Close();ClearHistoryMenu();
         var owner=_activeTab;int position=_position;var snapshot=_history.ToArray();
         foreach(int i in HistoryMenuIndices(snapshot.Length,position))

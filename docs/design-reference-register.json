@@ -1217,6 +1217,41 @@
       "validation": "Existing 1332-image export and new bounded history-index checks; compare exact generated navigation artwork and physical menus later.",
       "limitations": "No exact native glyph pixel match, full Explorer recreation, separate XP arrow dropdowns, native Libraries, mixed-DPI or physical acceptance. Vista and 7 share historical grammar.",
       "assetRights": "Original procedural art; no Windows resource binaries or screenshots redistributed."
+    },
+    {
+      "id": "R41-P42B-HISTORICAL-SMALL-PERSONAL",
+      "kind": "design",
+      "target": "16 logical pixel XP/Vista/7 personal folder roles and history menu lifetime",
+      "paths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraShellIconArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/icons.htm",
+          "type": "archived Microsoft primary visual specification",
+          "version": "2001 XP"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons",
+          "type": "Microsoft primary icon design guide",
+          "version": "Windows 7 legacy guidance"
+        },
+        {
+          "url": "https://www.computerworld.com/article/1642857/visual-tour-vista-s-new-ui.html",
+          "type": "period Vista visual tour",
+          "version": "2006"
+        },
+        {
+          "url": "https://www.oreilly.com/library/view/windows-7-up/9780596806422/ch02s02.html",
+          "type": "period Windows 7 guide",
+          "version": "2009"
+        }
+      ],
+      "decisions": "Keep XP yellow horizontal folder and Vista teal / 7 yellow existing upright folder base; replace tiny stacked perspective symbols with simplified front-facing paper, photograph, note or down arrow. At larger sizes retain existing renderer. Downloads remains a companion role, not an XP shipping special-folder claim. 7 paths are actual personal folders, not fictional native Libraries. Do not dispose menu items mid click dispatch; clear on next open and dispose with form.",
+      "validation": "Existing full historical art exporter exercises all roles; actual artifact and UI dispatch validation pending.",
+      "limitations": "Authored interpretation rather than exact extracted artwork; no native Library aggregation, complete shell parity or pixel acceptance. No 8/10/11 changes.",
+      "assetRights": "Original procedural art; no Windows resource binaries or reference screenshots copied."
     }
   ]
 }
