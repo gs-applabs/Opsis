@@ -45,7 +45,14 @@ test('shell schematic derives relative taskbar geometry from the selected recipe
  assert.match(s,/recipe.Width\/3/);
  assert.match(s,/recipe.TaskView\?22:0/);
  assert.match(s,/recipe.Alignment=="Center"\?\(420-groupWidth\)\/2:4/);
- assert.match(s,/recipe.Menu=="8"\?278/);
+ // The 8.1-inspired profile uses the complete work area rather than
+ // the old arbitrary 278px menu width. Retain the recipe geometry checks.
+ assert.match(s,/int mw=recipe.Menu=="8"\?420/);
+ assert.match(s,/int mh=recipe.Menu=="8"\?barTop/);
+ assert.match(s,/int mx=recipe.Menu=="8"\?0/);
+ assert.match(s,/int my=recipe.Menu=="8"\?0/);
+ assert.match(s,/if\(recipe.Alignment=="Center"\)bx=Math.Max\(4,Math.Min\(bx,taskEnd-groupWidth\)\)/);
+ assert.match(s,/EraExplorerLayout.For\(era\)/);
  assert.match(s,/OpsisStartButtonArt.Draw/);
 });
 
