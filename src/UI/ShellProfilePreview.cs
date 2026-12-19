@@ -93,17 +93,62 @@ internal sealed class ShellProfilePreview : Control
             }
             Color explorerInk=hc?SystemColors.WindowText:Color.FromArgb(45,54,67);
             string era=recipe.Chrome;
-            int x=window.X+8;
-            foreach(string role in new[]{"back","forward","up","refresh"})
+            // The live browser already owns era-specific header ordering.
+            // Reuse it here rather than presenting one modern header for all eras.
+            var header=EraExplorerLayout.For(era);
+            Color field=hc?SystemColors.Window:Color.White;
+            Color band=hc?SystemColors.Control:era=="XP"?Color.FromArgb(236,233,216):
+                era is "Vista" or "7"?Color.FromArgb(224,235,245):Color.FromArgb(239,242,246);
+            int rowY=title.Bottom+1;
+            foreach(string row in header.Rows)
             {
-                if(!hc){using var icon=EraShellIconArt.Render(era,role,14);if(icon!=null)g.DrawImage(icon,x,window.Y+29,14,14);}
-                x+=20;
+                int height=row=="commands"&&era is ("8" or "10")?24:13;
+                var r=new Rectangle(window.X+2,rowY,window.Width-4,height);
+                Fill(r,band);Border(r,edge);
+                if(row=="commands")
+                {
+                    if(era is "8" or "10")
+                    {
+                        Text("File     Home     View",r.X+4,r.Y+1,r.Width-8,explorerInk,true);
+                        Text("New     Copy     Paste     Layout",r.X+4,r.Y+12,r.Width-8,explorerInk);
+                    }
+                    else if(era=="XP")
+                    {
+                        int x=r.X+4;
+                        foreach(string role in new[]{"back","forward","up","refresh"})
+                        {
+                            if(!hc){using var icon=EraShellIconArt.Render(era,role,11);if(icon!=null)g.DrawImage(icon,x,r.Y+1,11,11);}
+                            x+=17;
+                        }
+                        Text("Folders    View",x,r.Y+1,r.Right-x-2,explorerInk);
+                    }
+                    else Text(era is "Vista" or "7"?"Organize     Views     New folder":"New     Copy     Paste     View",r.X+4,r.Y+1,r.Width-8,explorerInk);
+                }
+                else if(row=="address")
+                {
+                    int left=r.X+3;
+                    if(header.NavigationAtAddress)
+                    {
+                        foreach(string role in header.UpAtAddress?new[]{"back","forward","up"}:new[]{"back","forward"})
+                        {
+                            if(!hc){using var icon=EraShellIconArt.Render(era,role,11);if(icon!=null)g.DrawImage(icon,left,r.Y+1,11,11);}
+                            left+=13;
+                        }
+                    }
+                    int search=header.SearchAtAddress?54:0;
+                    var address=new Rectangle(left,r.Y+2,Math.Max(1,r.Right-left-search-4),9);
+                    Fill(address,field);
+                    Text(era=="XP"?"My Computer":"Computer › Documents",address.X+2,address.Y-1,address.Width-3,explorerInk);
+                    if(search>0){Fill(new Rectangle(r.Right-search,r.Y+2,search-3,9),field);Text("Search",r.Right-search+3,r.Y+1,search-5,explorerInk);}
+                }
+                else if(row=="search")Text("Search (OPSIS)",r.X+4,r.Y+1,r.Width-8,explorerInk);
+                else Text(era=="11"?"Documents     +":"Documents     +  (OPSIS tabs)",r.X+4,r.Y+1,r.Width-8,explorerInk);
+                rowY+=height;
             }
-            Text("This PC",window.X+91,window.Y+31,110,explorerInk);
             int i=0;
             foreach(string role in new[]{"documents","pictures","folder","drive"})
             {
-                int px=window.X+14+i*49,py=window.Y+57;
+                int px=window.X+14+i*49,py=rowY+7;
                 if(!hc){using var icon=EraShellIconArt.Render(era,role,23);if(icon!=null)g.DrawImage(icon,px,py,23,23);}
                 Text(role,px-4,py+27,48,explorerInk);
                 i++;
@@ -114,10 +159,11 @@ internal sealed class ShellProfilePreview : Control
             // alignment, button widths, and Task View choice.
             int barHeight=Math.Clamp((int)Math.Round(recipe.Thickness*.66),24,34);
             int barTop=240-barHeight;
-            int mw=recipe.Menu=="8"?278:modern?176:recipe.Menu=="XP"?168:164;
-            int mh=recipe.Menu=="8"?175:modern?165:152;
-            int mx=recipe.Menu=="8"?(420-mw)/2:recipe.Alignment=="Center"?(420-mw)/2:7;
-            int my=barTop-3-mh;
+            int mw=recipe.Menu=="8"?420:recipe.Menu=="10"?246:modern?176:recipe.Menu=="XP"?168:164;
+            int mh=recipe.Menu=="8"?barTop:modern?165:152;
+            int mx=recipe.Menu=="8"?0:recipe.Alignment=="Center"?(420-mw)/2:7;
+            int my=recipe.Menu=="8"?0:barTop-3-mh;
+            if(recipe.Menu=="8"&&!hc){paper=Color.FromArgb(37,0,95);edge=paper;}
             var menu=new Rectangle(mx,my,mw,mh);
             Fill(menu,paper);Border(menu,edge);
             if(recipe.Menu=="XP"&&!hc)Fill(new Rectangle(mx+1,my+1,mw-2,19),Color.FromArgb(38,99,198));
@@ -143,12 +189,34 @@ internal sealed class ShellProfilePreview : Control
             }
             else if(modern)
             {
-                Fill(new Rectangle(mx+8,my+22,mw-16,12),hc?SystemColors.Control:dark?Color.FromArgb(68,76,88):Color.FromArgb(226,233,242));
-                Text("Search",mx+12,my+24,mw-24,ink);
-                int cols=recipe.Menu=="8"?6:recipe.Menu=="10"?3:4,cell=(mw-20)/cols;
-                for(int n=0;n<12;n++)
+                // 8.1-inspired work-area screen; 10 combines rail/list/tiles;
+                // 11 retains a separate search and pins surface without live tiles.
+                int tileX=mx+10,tileWidth=mw-20,tileY=my+43;
+                if(recipe.Menu=="8")
                 {
-                    int tx=mx+10+n%cols*cell,ty=my+43+n/cols*31;
+                    Text("User     Search",mx+mw-102,my+6,96,ink);
+                    tileX=mx+34;tileWidth=mw-68;tileY=my+37;
+                    Text("All apps",mx+34,my+mh-20,80,ink);
+                }
+                else if(recipe.Menu=="10")
+                {
+                    Fill(new Rectangle(mx+1,my+19,19,mh-20),hc?SystemColors.Control:Color.FromArgb(43,43,43));
+                    Text("≡",mx+5,my+24,14,ink,true);
+                    Text("A",mx+28,my+25,64,ink,true);
+                    for(int n=0;n<5;n++)Text(new[]{"Apps","Documents","Explorer","Music","Settings"}[n],mx+29,my+38+n*18,78,ink);
+                    tileX=mx+109;tileWidth=mw-117;tileY=my+37;
+                    Text("Pinned",tileX,my+22,tileWidth,ink,true);
+                }
+                else
+                {
+                    Fill(new Rectangle(mx+8,my+22,mw-16,12),hc?SystemColors.Control:Color.FromArgb(226,233,242));
+                    Text("Search",mx+12,my+24,mw-24,ink);
+                }
+                int cols=recipe.Menu=="8"?6:recipe.Menu=="10"?3:4,cell=tileWidth/cols;
+                int count=recipe.Menu=="10"?9:12;
+                for(int n=0;n<count;n++)
+                {
+                    int tx=tileX+n%cols*cell,ty=tileY+n/cols*31;
                     if(recipe.Menu is "8" or "10")Fill(new Rectangle(tx,ty,cell-4,27),hc?SystemColors.Control:Color.FromArgb(38,113,179));
                     if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","pictures","music","settings"}[n%4],17);if(icon!=null)g.DrawImage(icon,tx+(cell-21)/2,ty+3,17,17);}
                 }
@@ -178,8 +246,10 @@ internal sealed class ShellProfilePreview : Control
             int taskCount=labeled?2:4;
             int startWidth=recipe.Chrome=="XP"?44:34;
             int gap=4,taskViewWidth=recipe.TaskView?22:0;
-            int groupWidth=startWidth+taskViewWidth+taskCount*(buttonWidth+gap);
-            int bx=recipe.Alignment=="Center"?(420-groupWidth)/2:4;
+            int groupWidth=startWidth+gap+taskViewWidth+taskCount*(buttonWidth+gap);
+            // Keep representative tasks clear of the separate notification area.
+            int taskEnd=historicalBar!=null?318:380;
+            int bx=recipe.Alignment=="Center"?Math.Max(4,Math.Min((420-groupWidth)/2,taskEnd-groupWidth)):4;
             if(!hc)OpsisStartButtonArt.Draw(g,new Rectangle(bx,barTop+1,startWidth,barHeight-2),recipe.Button);
             else Text("Start",bx,barTop+6,startWidth,SystemColors.ControlText,true);
             int first=bx+startWidth+gap;

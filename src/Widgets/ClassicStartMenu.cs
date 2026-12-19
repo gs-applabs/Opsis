@@ -385,7 +385,11 @@ internal sealed class ClassicStartMenu : Form
         _list.Bounds = new Rectangle(rail, S(6), column, height - S(12));
         _search.Bounds = new Rectangle(rail + S(8), height - S(34), column - S(16), S(24));
         _search.Visible = false;
-        _tiles.Bounds = new Rectangle(rail + column + S(14), S(10), ClientSize.Width - rail - column - S(18), height - S(16));
+        // Reserve a real heading row above pinned tiles. The painted heading
+        // must not overlap the first tile or its focus outline.
+        _tiles.Bounds = new Rectangle(rail + column + S(14), S(34),
+            Math.Max(1,ClientSize.Width - rail - column - S(18)),Math.Max(1,height - S(40)));
+        _tiles.AccessibleName=T("Pinned tiles","Καρφιτσωμένα πλακίδια");
         Controls.Add(_tiles);
     }
 

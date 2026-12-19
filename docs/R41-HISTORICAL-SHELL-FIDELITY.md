@@ -90,3 +90,8 @@ PASS42A/B exact standard CI 8/8 successful. Windows 11 companion uses a dedicate
 PASS43B: Windows 8 and 10 retain their genuine shared Ribbon organization, with bottom group captions, vertical separators and period-inspired File/active tab chrome, native interaction and high-contrast fallback. New headless tab comparison uses the same rendering method. Existing File/Home/View subset retained, no fictitious Share/contextual command support. No claim of exact visual fidelity.
 
 PASS44A: both PASS43 core jobs reached historical export and failed only on unexpected PNG paths (50497329597 / 50497480204). Version the existing manifest to schema 3 and require precisely both new command sheets, exact dimensions, PNG CRC and no extras. Schema 2 retains its original strict inventory for archived artifacts. No validation bypass.
+
+
+## PASS 50A — Shell Picker preview and live Start heading
+
+The preview consumes the existing EraExplorerLayout row order instead of a common header, identifies OPSIS-only tabs and XP search, distinguishes 8.0 from the existing 8.1-inspired companion profile, illustrates 10 rail/list/tiles and 11 pins, and reserves a live heading row above 10 pinned tiles. No new shell engine, profile IDs, keyboard hook or native Windows mutation. Sources and limitations in the design register. Actual installed comparison and final visual acceptance remain open.

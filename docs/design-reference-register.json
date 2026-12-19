@@ -1581,6 +1581,47 @@
       "validation": "Exact producer master icon and PR81 asset Git blob fc93d91e2a35d9290019461106875e1c95c50215 independently verified; built UI not yet visually inspected.",
       "limitations": "Intro videos still show the former icon until re-rendered.",
       "assetRights": "Own product icon from the same publisher (gs-applabs)."
+    },
+    {
+      "id": "R41-P50A-ERA-PREVIEW-LIVE-START",
+      "kind": "design",
+      "target": "Shell Picker schematic header ordering and Start 8/10/11 comparison; live Windows 10 pinned tile heading",
+      "paths": [
+        "src/UI/ShellProfilePreview.cs",
+        "src/UI/ShellPickerForm.cs",
+        "src/Widgets/ClassicStartMenu.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://gekk.info/articles/explorer.html",
+          "type": "historical Explorer screenshots and timeline",
+          "version": "XP, Vista, 7, 8, 10"
+        },
+        {
+          "url": "https://www.windowscentral.com/software-apps/windows-11/whats-new-with-file-explorer-on-windows-11-2023-update",
+          "type": "contemporary Explorer layout screenshots",
+          "version": "Windows 11 23H2"
+        },
+        {
+          "url": "https://techcommunity.microsoft.com/blog/askperf/windows-8--windows-server-2012-start-screen-and-user-interface-part-1/375111",
+          "type": "Microsoft shipping Start screen documentation",
+          "version": "Windows 8.0"
+        },
+        {
+          "url": "https://techcommunity.microsoft.com/blog/askperf/windows-8-1--windows-server-2012-r2---updated-shell-ui-changes/375418",
+          "type": "Microsoft shell UI change notes",
+          "version": "Windows 8.1"
+        },
+        {
+          "url": "https://www.microsoftpressstore.com/articles/article.aspx?p=3104533&seqNum=2",
+          "type": "Microsoft Press Start menu guide",
+          "version": "Windows 10"
+        }
+      ],
+      "decisions": "Reuse actual EraExplorerLayout header row order; keep OPSIS-only tabs/search explicitly marked, render 8.1-inspired tile screen across work area with 8.0 distinction, 10 rail/list/tiles and 11 pins. Reserve 24 additional logical pixels above live 10 pinned tiles and provide accessible panel label. Prevent preview task/tray overlap by clamping centered group. Preserve profile IDs and native owner.",
+      "validation": "Source review only; compare real Shell Picker and live Start at mixed DPI, all theme states and small monitor fallback. No new runtime tests executed in this pass.",
+      "limitations": "Schematic remains illustrative, not native screenshots or pixel-level reproduction. 8.1 companion preserves taskbar and work-area semantics; native full-screen behavior not claimed. No new Aero compositor or native shell mutation.",
+      "assetRights": "Original authored shapes using existing OPSIS art; no Windows binaries or font redistribution."
     }
   ]
 }

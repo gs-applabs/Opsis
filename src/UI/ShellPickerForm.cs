@@ -135,5 +135,6 @@ internal sealed class ShellPickerForm : Form
     private static string DescribeRecipe(ShellPicker.Recipe r) =>
         "Start: "+r.Menu+" · Button: "+r.Button+" · Windows/Explorer: "+r.Chrome+" · Taskbar: "+r.BarStyle+" / "+r.Alignment+
         " · "+r.Thickness+" DIP · Task View: "+(r.TaskView?"On":"Off")+" · Thumbnails: "+r.Thumbnail+
-        (r.Name=="Windows 11" ? " · Windows 11-inspired companion (not native Start)" : "");
+        (r.Name=="Windows 8" ? " · Windows 8.1-inspired Start button and work-area tile screen / Εμφάνιση 8.1 (όχι το αυθεντικό Start 8.0)" :
+            r.Name=="Windows 11" ? " · Windows 11 23H2-inspired companion (not native Start)" : "");
 }
