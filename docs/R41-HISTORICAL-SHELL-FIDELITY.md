@@ -86,3 +86,5 @@ PASS42B: dedicated compact personal-folder emblems for 16 logical pixels in XP/V
 ## PASS 43A — Windows 11 command bar
 
 PASS42A/B exact standard CI 8/8 successful. Windows 11 companion uses a dedicated nine-action command bar instead of the generic toolbar, with original glyphs, accessible labels/high-contrast text, sort and view menus and more actions. Reuse existing guarded local browser methods and preserve profile and cancellation controls. Windows 8 and 10 remain ribbon profiles. No fake Share or cloud behavior. Headless glyph sheet and current CI pending; no native WinUI pixel fidelity or physical acceptance.
+
+PASS43B: Windows 8 and 10 retain their genuine shared Ribbon organization, with bottom group captions, vertical separators and period-inspired File/active tab chrome, native interaction and high-contrast fallback. New headless tab comparison uses the same rendering method. Existing File/Home/View subset retained, no fictitious Share/contextual command support. No claim of exact visual fidelity.

@@ -30,6 +30,19 @@ internal static class HistoricalArtEvidence
             OpsisFileBrowser.HistoryMenuIndices(65,32).Length!=0||OpsisFileBrowser.HistoryMenuIndices(5,-1).Length!=0)
             throw new InvalidOperationException("Historical location history bounds");
         var samples=new List<Sample>();
+        // Ribbon tab comparisons use the same artist as the live WinForms tab strip.
+        using(var tabs=new Bitmap(360,108))
+        {
+            using var tg=Graphics.FromImage(tabs);tg.Clear(Color.White);using var tf=new Font("Segoe UI",9f);
+            int row=0;foreach(string era in new[]{"8","10"})
+            {
+                tg.DrawString(era,tf,Brushes.Black,4,row*54+12);
+                string[] labels={"File","Home","View"};
+                for(int i=0;i<labels.Length;i++)EraExplorerRibbon.DrawTab(tg,new Rectangle(40+i*100,row*54+8,100,30),labels[i],i==1,era,tf);
+                row++;
+            }
+            tabs.Save(Path.Combine(root,"win8-win10-ribbon-tabs.png"),ImageFormat.Png);
+        }
         // Separate command glyph evidence; leave historical file icon manifest schema unchanged.
         using(var sheet=new Bitmap(9*90,80))
         {

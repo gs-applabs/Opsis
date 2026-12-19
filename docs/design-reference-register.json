@@ -1293,6 +1293,36 @@
       "validation": "Headless nine glyph uniqueness and contact sheet; standard core and design workflows. Live focus/menus, switching and narrow layouts still need acceptance.",
       "limitations": "Authored approximation of 23H2, not exact native WinUI command bar. More menu and profile controls are OPSIS extensions; no full native share, grouping, library or cloud provider integration.",
       "assetRights": "Original procedural art; no Windows icon resources or fonts copied."
+    },
+    {
+      "id": "R41-P43B-RIBBON-CHROME",
+      "kind": "design",
+      "target": "Windows 8/10 retail File Explorer ribbon tab and group treatment",
+      "paths": [
+        "src/UI/EraExplorerRibbon.cs",
+        "tests/Opsis.ExperienceSmoke/HistoricalArtEvidence.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://techcommunity.microsoft.com/blog/askperf/windows-8--windows-server-2012-file-explorer/375135",
+          "type": "Microsoft period reference and screenshots",
+          "version": "2012"
+        },
+        {
+          "url": "https://www.techrepublic.com/article/get-to-know-file-explorers-ribbon-toolbar-in-windows-10/",
+          "type": "period Windows 10 reference and screenshots",
+          "version": "2015"
+        },
+        {
+          "url": "https://www.pcworld.com/article/443156/how-to-clean-up-file-explorers-cluttered-ribbon-menu-in-windows-8.html",
+          "type": "period screenshot and QAT reference",
+          "version": "2013"
+        }
+      ],
+      "decisions": "Preserve genuine shared ribbon grammar in 8 and 10; bottom group captions and vertical dividers replace dialog-style GroupBoxes. Separate period-inspired tab palettes, blue File tab and neutral selected tab; retain native tab selection/focus, high contrast system fallback and existing functional groups/QAT. No fake unsupported Share tab or exact native Ribbon claim.",
+      "validation": "Actual tab artist rendered in comparison sheet; existing layout/group tests retained. New CI and actual physical layout review pending.",
+      "limitations": "Authored approximation, color values not extracted resource measurements; limited companion File/Home/View subset, no full native Ribbon/contextual tabs or sharing integration.",
+      "assetRights": "Original procedural painting; no copied Windows resource art."
     }
   ]
 }
