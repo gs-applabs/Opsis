@@ -666,6 +666,53 @@
       "validation": "New hosted Windows test requires two actual DWM relationships and all released after member destruction; execution pending. Not physical DPI or historical screenshot certification.",
       "limitations": "Hosted compositor can be unavailable; failing evidence stays a failure, not a pass. Group visual layout remains companion approximation, no native isolation Peek, no Jump Lists implemented.",
       "assetRights": "Existing authored controls and native APIs."
+    },
+    {
+      "id": "R41-P32C-JUMP-LIST-DESTINATIONS",
+      "kind": "design",
+      "target": "Windows 7–11 companion taskbar automatic Jump List recent/frequent local destinations",
+      "paths": [
+        "src/Widgets/HistoricalTaskGroups.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/Widgets/HistoricalJumpList.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationdocumentlists-getlist",
+          "type": "primary API reference",
+          "version": "Windows 7 onward",
+          "detail": "Recent 0, Frequent 1; objects may include shell links."
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/desktop/api/shobjidl_core/nn-shobjidl_core-iapplicationdocumentlists",
+          "type": "primary API reference",
+          "version": "Windows 7 onward"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/ne-shobjidl_core-sigdn",
+          "type": "primary API reference",
+          "version": "File system path resolution"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/settings/settings-common",
+          "type": "primary settings reference",
+          "version": "Windows 10/11 Start_TrackDocs"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/configuration/start/policy-settings",
+          "type": "primary policy reference",
+          "version": "Recent destination privacy"
+        },
+        {
+          "url": "https://source.dot.net/PresentationFramework/System/Windows/Standard/ComGuids.cs.html",
+          "type": "Microsoft .NET source reference",
+          "version": "COM interface and class IDs"
+        }
+      ],
+      "decisions": "Attach recent/frequent submenus only to verified explicit app IDs. Demand-only single STA worker, no persisted history or registry changes. Require explicit Start_TrackDocs=1 and no detected restrictive policy; unknown denies. Request IShellItem, not ShellLink; fixed local drive, normalized path, no reparse path, limited file extensions/folders. Recheck identity and privacy after read and before explicit confirmed launch via default handler. Clear menu entries on close; no document names logged. Preserve existing context menus and group selection.",
+      "validation": "Pure policy and path/extension tests added; compile and controlled actual Shell API fixture remain pending.",
+      "limitations": "This is a restricted companion subset, not native custom tasks, pin/unpin, shell link verbs or full native Jump List styling. Registry policy checks are conservative and incomplete for every possible enterprise policy; no value means disabled. Only explicit app IDs. COM read may block the single worker; no concurrent workers spawned. Actual document handler may differ from originating app. No private history collected by CI.",
+      "assetRights": "Original menu integration and documented Windows APIs."
     }
   ]
 }

@@ -100,7 +100,7 @@ internal static class HistoricalTaskGroups
     }
     [DllImport("shell32.dll")]private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd,ref Guid iid,[MarshalAs(UnmanagedType.Interface)]out IPropertyStore? store);
     [DllImport("ole32.dll")]private static extern int PropVariantClear(ref PropertyVariant value);
-    private static string? ReadWindowId(IntPtr hwnd)
+    internal static string? ReadWindowId(IntPtr hwnd)
     {
         IPropertyStore? store=null;
         PropertyVariant value=default;

@@ -561,7 +561,7 @@ internal sealed class ReplacementTaskbar : Form
         var clockText=EraTaskbarArt.ClockText(textEra,DateTime.Now,vertical);
         if (_clock.Text != clockText) _clock.Text = clockText;
         string key = $"{_startArtStyle}|{textEra}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
-            string.Join('|', pins) + "|" + string.Join("|",groups.Select(group=>string.Join(",",group.Members.Select(window=>$"{window.Handle}:{window.Pid}:{window.Thread}:{window.Title}"))));
+            string.Join('|', pins) + "|" + string.Join("|",groups.Select(group=>(group.AppId??"")+":"+string.Join(",",group.Members.Select(window=>$"{window.Handle}:{window.Pid}:{window.Thread}:{window.Title}"))));
         if (_content == key)
         {
             RefreshHistoricalTray();
@@ -637,10 +637,10 @@ internal sealed class ReplacementTaskbar : Form
                         if(!Admission||SafeModeService.IsSafeMode||!TaskbarWindowPreview.MatchesWindow(first.Handle,first.Pid,first.Thread))return;
                         if(WinApi.GetForegroundWindow()==first.Handle)WinApi.Minimize(first.Handle);
                         else WinApi.BringToFront(first.Handle);
-                    },first.Handle==active,first.Handle,first.Pid,first.Thread);
+                    },first.Handle==active,first.Handle,first.Pid,first.Thread,appId:group.AppId);
                 }
                 else AddItem(first.Title+" ("+group.Members.Length+")",()=>{},group.Members.Any(member=>member.Handle==active),
-                    first.Handle,first.Pid,first.Thread,groupMembers:group.Members);
+                    first.Handle,first.Pid,first.Thread,groupMembers:group.Members,appId:group.AppId);
             }
             if (!vertical && _visual.Alignment=="Center")
             {
@@ -656,7 +656,7 @@ internal sealed class ReplacementTaskbar : Form
     }
 
     private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,
-        HistoricalTaskGroups.Target[]? groupMembers=null)
+        HistoricalTaskGroups.Target[]? groupMembers=null,string? appId=null)
     {
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
             Width = _vertical ? Math.Max(24, Width - 2 * Math.Max(3, _visual.ButtonGap) - 2) : _visual.ButtonWidth,
@@ -718,6 +718,7 @@ internal sealed class ReplacementTaskbar : Form
                 }
                 e.Cancel=!any||!Admission||SafeModeService.IsSafeMode;
             };
+            HistoricalJumpList.Attach(menu,members[0],appId,()=>Admission&&!SafeModeService.IsSafeMode&&!IsDisposed&&!item.IsDisposed);
             item.ContextMenuStrip=menu;
             item.Click+=(_,_)=>{
                 if(!Admission||SafeModeService.IsSafeMode||menu.IsDisposed)return;
@@ -740,10 +741,10 @@ internal sealed class ReplacementTaskbar : Form
             item.Disposed+=(_,_)=>ui.Post(_=>{if(!menu.IsDisposed){menu.Close();menu.Dispose();}},null);
         }
         else item.Click += (_, _) => click();
-        if (groupMembers is not {Length:>1} && window != IntPtr.Zero && _visual.ThumbnailStyle != "Off")
+        if (groupMembers is not {Length:>1} && window != IntPtr.Zero && (_visual.ThumbnailStyle != "Off"||appId!=null))
         {
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Window preview / Προεπισκόπηση", null, (_, _) =>
+            if(_visual.ThumbnailStyle!="Off")menu.Items.Add("Window preview / Προεπισκόπηση", null, (_, _) =>
             {
                 if (TaskbarWindowPreview.MatchesWindow(window,pid,thread))
                     TaskbarWindowPreview.Open(window,label,item.RectangleToScreen(item.ClientRectangle),_visual.ThumbnailStyle,
@@ -763,6 +764,8 @@ internal sealed class ReplacementTaskbar : Form
                     { _hoverItem=null; _hoverSince=0; _hoverOpened=false; }
                 };
             }
+            HistoricalJumpList.Attach(menu,new HistoricalTaskGroups.Target(window,pid,thread,label),appId,
+                ()=>Admission&&!SafeModeService.IsSafeMode&&!IsDisposed&&!item.IsDisposed);
             item.ContextMenuStrip = menu;
             var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             item.Disposed += (_, _) => ui.Post(_ =>

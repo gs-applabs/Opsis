@@ -3202,6 +3202,17 @@ try
         ==new System.Drawing.Rectangle(55,5,100,100)&&
         MotionDesk.Widgets.TaskbarWindowPreview.FitThumbnail(new System.Drawing.Rectangle(0,0,100,100),System.Drawing.Size.Empty).IsEmpty,
         "Grouped and single DWM thumbnails share aspect fit and invalid source fallback");
+    Check(MotionDesk.Widgets.HistoricalJumpList.PrivacyAllowed(1,false)&&
+        !MotionDesk.Widgets.HistoricalJumpList.PrivacyAllowed(0,false)&&
+        !MotionDesk.Widgets.HistoricalJumpList.PrivacyAllowed(null,false)&&
+        !MotionDesk.Widgets.HistoricalJumpList.PrivacyAllowed(1,true),"Jump List privacy fails closed");
+    Check(MotionDesk.Widgets.HistoricalJumpList.IsLocalSyntax(@"C:\Documents\Report.pdf")&&
+        !MotionDesk.Widgets.HistoricalJumpList.IsLocalSyntax(@"\\server\share\report.pdf")&&
+        !MotionDesk.Widgets.HistoricalJumpList.IsLocalSyntax(@"C:\Documents\..\Report.pdf")&&
+        !MotionDesk.Widgets.HistoricalJumpList.IsLocalSyntax(@"C:\Report.pdf:stream")&&
+        MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("report.PDF")&&
+        !MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("run.cmd")&&
+        !MotionDesk.Widgets.HistoricalJumpList.AllowedExtension("link.lnk"),"Jump List local destination contract");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {
