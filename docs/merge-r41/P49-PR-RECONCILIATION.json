@@ -4,7 +4,7 @@
   "kind": "P49 scoped parallel-work reconciliation evidence, not a second roadmap",
   "base": "7390e33f3bda96496366384fb22b2ecc4f5970b1",
   "tree": "7390e33f3bda96496366384fb22b2ecc4f5970b1",
-  "scope": "All returned open PR metadata; six exact changed-file inventories and twelve targeted source-scope observations. No full semantic reconciliation or branch closure.",
+  "scope": "All returned open PR metadata; sixteen exact changed-file inventories and twelve targeted source-scope observations. Original six inventories compare PASS48; followup ten compare PASS49A. No full semantic reconciliation or branch closure.",
   "openPullRequests": [
     {
       "number": 81,
@@ -39,7 +39,7 @@
       "head": "d69fc3872d338df5632212f63c5caef012ed279c",
       "branch": "codex/3750-27-physical-qa",
       "base": "codex/3750-spectrum-only-intro",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "3800-specific physical QA scripts exist; exact 3750 workflow and matrix not blindly restored. Physical QA remains open."
     },
     {
@@ -48,7 +48,7 @@
       "head": "1a5b394b4f201ab707943513b67af72f32e2e570",
       "branch": "codex/3750-spectrum-only-intro",
       "base": "codex/3750-25-installer-acceptance",
-      "disposition": "retained-open-needs-review",
+      "disposition": "selected-file-inventory",
       "assessment": null
     },
     {
@@ -57,7 +57,7 @@
       "head": "e21fe981dce000d991924140637a55ad41b4a40c",
       "branch": "codex/3750-25-installer-acceptance",
       "base": "codex/3750-24-live-media-matrix",
-      "disposition": "retained-open-needs-review",
+      "disposition": "selected-file-inventory",
       "assessment": null
     },
     {
@@ -75,7 +75,7 @@
       "head": "78fa45514651ded94206cfed00d3b4595297d8bc",
       "branch": "codex/3750-installer-integrity",
       "base": "develop/3.6.0.3750",
-      "disposition": "retained-open-needs-review",
+      "disposition": "selected-file-inventory",
       "assessment": null
     },
     {
@@ -84,7 +84,7 @@
       "head": "92f161cca5353b1ed30380ba09d485424565ff8e",
       "branch": "installer-automatic-intro",
       "base": "develop/3.6.0.3750",
-      "disposition": "retained-open-needs-review",
+      "disposition": "selected-file-inventory",
       "assessment": null
     },
     {
@@ -246,7 +246,7 @@
       "head": "28cd11bfe2456c417a30dd37aabc27e8dc5157ef",
       "branch": "fix/u59-context-help",
       "base": "integration/opsis-3600-unified-candidate",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "Context help uses authored ancestor accessibility metadata, no input values."
     },
     {
@@ -309,7 +309,7 @@
       "head": "86990b289fe9f71f1cdf72d5c761233a6dbaafe0",
       "branch": "fix/3600-p0-container-recovery",
       "base": "fix/3600-p0-core-activity",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "Unique forced backup names, validated JSON and atomic publish, snapshot index after successful load present."
     },
     {
@@ -318,7 +318,7 @@
       "head": "a254a536e9522d59f95608eb7ca77beb085cb5f6",
       "branch": "fix/3600-p0-core-activity",
       "base": "fix/3600-p0-start-controls",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "Subscriber fault isolation, successful execution-state caching and Explorer PID revalidation present."
     },
     {
@@ -327,7 +327,7 @@
       "head": "355fa95df3bb59e9b59cba8ad6bec8db44a6eddc",
       "branch": "fix/3600-p0-start-controls",
       "base": "fix/3600-p0-taskbar-hover-dwell",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "Current launcher includes accessibility, local Enter routing, transient launch-error handling; full mode transition review remains open."
     },
     {
@@ -336,7 +336,7 @@
       "head": "0b0584f8aa285cd6f000ee1614ed81cc0aeac20b",
       "branch": "fix/3600-p0-taskbar-hover-dwell",
       "base": "feat/3600-tray-icon-studio",
-      "disposition": "targeted-source-observation",
+      "disposition": "selected-file-inventory",
       "assessment": "Hover exit clears dwell timestamp and item."
     },
     {
@@ -727,11 +727,314 @@
           "comparison": "different"
         }
       ]
+    },
+    {
+      "number": 33,
+      "head": "0b0584f8aa285cd6f000ee1614ed81cc0aeac20b",
+      "branch": "fix/3600-p0-taskbar-hover-dwell",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Hover exit clears dwell timestamp and item.",
+      "files": [
+        {
+          "path": "src/Widgets/ReplacementTaskbar.cs",
+          "status": "modified",
+          "incomingBlob": "e772ea948190fc09dc3d78513e17577a92ca5dfb",
+          "candidateBlob": "aaf3e44347dfa441f118e643b77afa269d9dd889",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 34,
+      "head": "355fa95df3bb59e9b59cba8ad6bec8db44a6eddc",
+      "branch": "fix/3600-p0-start-controls",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Current launcher includes accessibility, local Enter routing, transient launch-error handling; full mode transition review remains open.",
+      "files": [
+        {
+          "path": "src/Widgets/DesktopLauncher.cs",
+          "status": "modified",
+          "incomingBlob": "0d2657b64fb259c8a55a6b4c4aca4295cdf3d879",
+          "candidateBlob": "49377bf174219c39d0cac6972de64f948a58109d",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 35,
+      "head": "a254a536e9522d59f95608eb7ca77beb085cb5f6",
+      "branch": "fix/3600-p0-core-activity",
+      "returnedFiles": 2,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Subscriber fault isolation, successful execution-state caching and Explorer PID revalidation present.",
+      "files": [
+        {
+          "path": "src/Services/AppActivity.cs",
+          "status": "modified",
+          "incomingBlob": "4bcedcb6533b0c2745a2b78365cb0c8e3d74fdbc",
+          "candidateBlob": "3465e7fed4258c4bb7aa3c5bee59b4377ef60880",
+          "comparison": "different"
+        },
+        {
+          "path": "src/Services/WindowsSystemSettings.cs",
+          "status": "modified",
+          "incomingBlob": "78f391ee4efdaef6eb5988830288f381aba10b89",
+          "candidateBlob": "f8f7c81217cdfd7551d131af40af14bf1cd6e8ad",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 36,
+      "head": "86990b289fe9f71f1cdf72d5c761233a6dbaafe0",
+      "branch": "fix/3600-p0-container-recovery",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Unique forced backup names, validated JSON and atomic publish, snapshot index after successful load present.",
+      "files": [
+        {
+          "path": "src/Containers/ContainerHost.cs",
+          "status": "modified",
+          "incomingBlob": "cf2a3eac126040d317852487a8e4f0a3ea7f9fdb",
+          "candidateBlob": "97e89e89d404d964add7eb3a15e850513239dbbe",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 44,
+      "head": "28cd11bfe2456c417a30dd37aabc27e8dc5157ef",
+      "branch": "fix/u59-context-help",
+      "returnedFiles": 3,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Context help uses authored ancestor accessibility metadata, no input values.",
+      "files": [
+        {
+          "path": "docs/SOURCE-CONSOLIDATION.json",
+          "status": "modified",
+          "incomingBlob": "7fc55ce7a5d271c0c52b9112431102fa7c65c378",
+          "candidateBlob": "175f8d6fa102e81b336ee4b9f17216b7364d386c",
+          "comparison": "different"
+        },
+        {
+          "path": "src/UI/HelpForm.cs",
+          "status": "modified",
+          "incomingBlob": "2d4f5d0d2edcc4081677aa036b72ca87020f0f18",
+          "candidateBlob": "2949a8aeac6c405d430e5707b7e21411fa835c71",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/Opsis.RcUiSmoke/Program.cs",
+          "status": "modified",
+          "incomingBlob": "0887b25816969d2889f7b44860c10e99cdef884e",
+          "candidateBlob": "64b60aab83cacd928095485bcbe454d0a4fe096d",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 75,
+      "head": "d69fc3872d338df5632212f63c5caef012ed279c",
+      "branch": "codex/3750-27-physical-qa",
+      "returnedFiles": 7,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "3800-specific physical QA scripts exist; exact 3750 workflow and matrix not blindly restored. Physical QA remains open.",
+      "files": [
+        {
+          "path": ".github/workflows/3750-core-foundation.yml",
+          "status": "modified",
+          "incomingBlob": "dd54330113086eeeed76acb3c9bd3c2fda0a90c5",
+          "candidateBlob": "29fad4aa9c92165cf5a85fd1cd28db96dbcb2e5d",
+          "comparison": "different"
+        },
+        {
+          "path": ".github/workflows/3750-installer-upgrade.yml",
+          "status": "modified",
+          "incomingBlob": "b5c16c1438cc0298d50ca8dc2e5721e273250f17",
+          "candidateBlob": "f6d649f40f7e9abc1ca48f7e5dea44fbd641fdd2",
+          "comparison": "different"
+        },
+        {
+          "path": ".github/workflows/3750-resource-regression.yml",
+          "status": "modified",
+          "incomingBlob": "e3867704b34ea593c1856b343b81b87d0003a59b",
+          "candidateBlob": "f0ff1cd3ba1747895ebad77393f65c4711d660ad",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/integration/Test-PhysicalQaContract.ps1",
+          "status": "added",
+          "incomingBlob": "09e2819bac4e592f92b2b113e8a3af41d2c2698e",
+          "candidateBlob": "62b26db48dd9010cbe0405287c9cd237c5fc972d",
+          "comparison": "different"
+        },
+        {
+          "path": "tools/amd-final-qa/README-EL.md",
+          "status": "modified",
+          "incomingBlob": "dda648505f1311755595e6a8fb02873f3615f87f",
+          "candidateBlob": "91049aba614aa72162c4c8f9ef6e3804d73501db",
+          "comparison": "different"
+        },
+        {
+          "path": "tools/amd-final-qa/Start-AMD-QA.ps1",
+          "status": "modified",
+          "incomingBlob": "6e320e6092ac8d856f36840ed4aa85dc047adc01",
+          "candidateBlob": "e0b7f35cdc49929d8e55095a10c7da2b5ce342e1",
+          "comparison": "different"
+        },
+        {
+          "path": "tools/amd-final-qa/gate-matrix.json",
+          "status": "modified",
+          "incomingBlob": "63da97f086234faf8078642ae706d012f5d238ba",
+          "candidateBlob": "07b6e74f71014455a256b42efe9ec5c63de52717",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 63,
+      "head": "92f161cca5353b1ed30380ba09d485424565ff8e",
+      "branch": "installer-automatic-intro",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Installer/intro or historical QA source differs; detailed semantic reconciliation remains open. Do not copy historical setup wholesale.",
+      "files": [
+        {
+          "path": "installer.iss",
+          "status": "modified",
+          "incomingBlob": "439227cb4037ad599a3901ce727c4d60a13e85d4",
+          "candidateBlob": "3743a1ae908fb110d34200f94f24a665aed5095a",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 74,
+      "head": "1a5b394b4f201ab707943513b67af72f32e2e570",
+      "branch": "codex/3750-spectrum-only-intro",
+      "returnedFiles": 7,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Installer/intro or historical QA source differs; detailed semantic reconciliation remains open. Do not copy historical setup wholesale.",
+      "files": [
+        {
+          "path": "assets/intro/index.html",
+          "status": "modified",
+          "incomingBlob": "0165130c709156014657f08c9cb4eb8142e8e533",
+          "candidateBlob": "ce14ab67f1216ca3f175988c12431ee52d36916f",
+          "comparison": "different"
+        },
+        {
+          "path": "assets/intro/intro.css",
+          "status": "modified",
+          "incomingBlob": "d0979e29f52b5de79827338003e7615f2809a5d7",
+          "candidateBlob": "d0979e29f52b5de79827338003e7615f2809a5d7",
+          "comparison": "identical"
+        },
+        {
+          "path": "assets/intro/intro.js",
+          "status": "modified",
+          "incomingBlob": "016f232d1dbe6b4b862f80accd6e59f047a7b808",
+          "candidateBlob": "016f232d1dbe6b4b862f80accd6e59f047a7b808",
+          "comparison": "identical"
+        },
+        {
+          "path": "installer.iss",
+          "status": "modified",
+          "incomingBlob": "1f98f0843f02c93ea0cfeb46d68939ffb508a241",
+          "candidateBlob": "3743a1ae908fb110d34200f94f24a665aed5095a",
+          "comparison": "different"
+        },
+        {
+          "path": "src/UI/InstallerIntro.cs",
+          "status": "modified",
+          "incomingBlob": "d1205943ba343d2e5b631d6b8ee9dc1e09ed5889",
+          "candidateBlob": "ed2f4b693f2cd3dc38c8e1a3f7dd4dd95a365863",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/IntroAsset.test.cjs",
+          "status": "modified",
+          "incomingBlob": "4390701453381b99afb3de0560c3ee7606cdcffb",
+          "candidateBlob": "771bdb4f7754b65e4a9161055c9e4786537d3d20",
+          "comparison": "different"
+        },
+        {
+          "path": "tools/intro/r5/IntroR5.targets",
+          "status": "modified",
+          "incomingBlob": "49ded7542a8f99fb286a038c2f067e5901456f21",
+          "candidateBlob": "fb96bdb0868591855b8267071e7938f5cbd49eaa",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 73,
+      "head": "e21fe981dce000d991924140637a55ad41b4a40c",
+      "branch": "codex/3750-25-installer-acceptance",
+      "returnedFiles": 2,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Installer/intro or historical QA source differs; detailed semantic reconciliation remains open. Do not copy historical setup wholesale.",
+      "files": [
+        {
+          "path": ".github/workflows/3750-installer-upgrade.yml",
+          "status": "added",
+          "incomingBlob": "1e65dbcc96b766019fee996b07da86c40e2c6e21",
+          "candidateBlob": "f6d649f40f7e9abc1ca48f7e5dea44fbd641fdd2",
+          "comparison": "different"
+        },
+        {
+          "path": "tests/integration/Test-InstallerUpgradeMatrix.ps1",
+          "status": "modified",
+          "incomingBlob": "b8227c6a156660bdba179ae8b89221f3e6e3b768",
+          "candidateBlob": "3ea6d56dee1b126ef48ac5d92795d5bb65728a4b",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
+    },
+    {
+      "number": 64,
+      "head": "78fa45514651ded94206cfed00d3b4595297d8bc",
+      "branch": "codex/3750-installer-integrity",
+      "returnedFiles": 1,
+      "comparison": "PR changed files only, not complete branch tree or semantic proof",
+      "assessment": "Installer/intro or historical QA source differs; detailed semantic reconciliation remains open. Do not copy historical setup wholesale.",
+      "files": [
+        {
+          "path": ".github/workflows/3750-core-foundation.yml",
+          "status": "modified",
+          "incomingBlob": "9340bafc24ddda3ed8207c8e89c0c9eb66c406e9",
+          "candidateBlob": "29fad4aa9c92165cf5a85fd1cd28db96dbcb2e5d",
+          "comparison": "different"
+        }
+      ],
+      "comparisonBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73"
     }
   ],
   "limits": [
     "Different Git blobs do not establish missing features.",
     "Historical tests not overwritten; exact acceptance belongs to Claude.",
     "No PR closed, no branch deleted, no forced merges. PR81 scope recovered by targeted tree change."
-  ]
+  ],
+  "followupBase": "9da4acf54fae3fb64b41a376b47a3a8854771b73",
+  "followupTree": "9da4acf54fae3fb64b41a376b47a3a8854771b73",
+  "totals": {
+    "openPullRequests": 64,
+    "selected": 16,
+    "rows": 38,
+    "identical": 5,
+    "different": 33,
+    "absent": 0,
+    "incomingDeletions": 0
+  }
 }
