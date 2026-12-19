@@ -23,3 +23,6 @@ Scope: every design task, regardless of roadmap or era. Apply this standard to a
 The machine-readable register records changes per pass. The CI gate flags likely visual paths (UI/widgets/appearance, shell-related files, assets and common visual extensions). It requires a new entry covering each changed candidate path and actual reference URLs for design entries. Some logical changes are conservatively flagged; record them as nonvisual only when justified. Paths outside the detector are still governed by the policy. Human/source review is required: the gate verifies record coverage, not source truth, legal status, historical fidelity or actual screenshot equality.
 
 Historical references: [shell fidelity](R41-HISTORICAL-SHELL-FIDELITY.md), [control references](R41-HISTORICAL-CONTROL-REFERENCES.md).
+
+## Historical correction contract (R4.1 PASS47C)
+The append-only rule remains. The structural gate recognizes only the exact known PASS41B missing `reason` linked by PASS47C with identical paths and all required rationale fields. Original evidence and failures remain unchanged. Other entries still require their own reason; a design entry cannot be exempted by the link. The 3800 development workflow now also checks cumulative design coverage from PASS40. This is structural evidence, not visual acceptance.

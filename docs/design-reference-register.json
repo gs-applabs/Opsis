@@ -1536,6 +1536,19 @@
       "validation": "New source contract tests and standard CI. Actual Windows/Microsoft 365 focus trials remain required.",
       "limitations": "This closes the three known OPSIS keyboard owners, not third-party plugins or all external input providers. Explicit user-triggered SendInput helpers and mouse customization remain.",
       "assetRights": "No new assets."
+    },
+    {
+      "id": "R41-P47C-41B-REASON-LINK",
+      "correctionOf": "R41-P41B-SIGNATURE-CONCURRENT-READERS",
+      "kind": "nonvisual",
+      "target": "Formal append-only linkage of the PASS41B missing nonvisual rationale",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "reason": "PASS41B was a concurrency-only correction to cache misses and retired WebView event identity; it did not alter geometry, palette, materials or user interaction.",
+      "decisions": "Preserve original malformed record and PASS41C rationale. Link the exact known missing reason only; do not allow arbitrary historical exemptions, edit paths, erase failures or waive a missing required field.",
+      "validation": "Run immediate and aggregate structural gate since PASS40, and strict negative correction tests. Physical composition acceptance remains separate.",
+      "limitations": "This repairs one known metadata defect, not historical CI outcomes or physical certification."
     }
   ]
 }

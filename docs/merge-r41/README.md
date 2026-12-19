@@ -37,3 +37,7 @@ Each branch has a JSON ledger under docs/merge-r41/remaining. For 24 refs, compa
 | recovery/wallpapers-addon-1.3.0 | 194be61215aa558602e3a8db88c56e8031652400 | [JSON](remaining/recovery__wallpapers-addon-1.3.0.json) |
 | test/appearance-audit | 5e0a0cbd85fdd9535692baf0175e2e7f35b65919 | [JSON](remaining/test__appearance-audit.json) |
 | test/3600-container-recovery-gate | 2317e06e27ae80f2cf6365a9fee65d4ffb37ee64 | [JSON](remaining/test__3600-container-recovery-gate.json) |
+
+## GIGA 47C — exact current-tree recheck
+
+Compared all 25 historical ledgers against the nontruncated current tree `dc395d352e8eea2d25d17ba6fe523a0badae3045`. All 25 original tips remain unchanged in current refs; current ref inventory 162. 3716 ledger rows (overlap across branches): 1169 identical, 1274 divergent, 1107 absent, 166 incoming-deletion rows. 0 previously pending rows became exact incoming-blob matches. This is an updated reconciliation queue, not proof of missing features or semantic acceptance. No branch replay, deletion, or production promotion. Exact per-branch counts and current refs: [P47 reconciliation](P47-CURRENT-RECONCILIATION.json).

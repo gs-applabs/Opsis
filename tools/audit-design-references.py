@@ -19,6 +19,23 @@ def load_at(ref, allow_absent=False):
             return {"entries":[]}
         raise ValueError("Missing design register at "+ref)
     return json.loads(git("show",f"{ref}:{REGISTER}"))
+# Narrow, append-only resolution of the known missing reason in PASS41B.
+# Neither the original entry nor its evidence paths can be rewritten or replaced.
+# Only this precise historical defect is eligible, and its correction is pinned.
+KNOWN_REASON_CORRECTION=("R41-P41B-SIGNATURE-CONCURRENT-READERS","R41-P47C-41B-REASON-LINK")
+def corrected_reason(entry, entries):
+    original_id, correction_id = KNOWN_REASON_CORRECTION
+    if entry.get("id") != original_id or entry.get("kind") != "nonvisual" or "reason" in entry:
+        return None
+    matching=[e for e in entries if e.get("id")==correction_id and e.get("correctionOf")==original_id]
+    if len(matching)!=1:
+        return None
+    correction=matching[0]
+    if (correction.get("kind")!="nonvisual" or correction.get("paths")!=entry.get("paths")
+            or not all(correction.get(k) for k in ("reason","target","decisions","validation","limitations"))):
+        return None
+    return correction["reason"]
+
 def main():
     before, after=sys.argv[1:3]
     if not before or set(before)=={"0"}:
@@ -45,7 +62,7 @@ def main():
         if e.get("kind")=="design":
             if not e.get("assetRights") or not e.get("sources") or not all(s.get("url","").startswith("https://") and s.get("type") and s.get("version") for s in e["sources"]):
                 raise ValueError("Design references or provenance missing: "+e["id"])
-        elif e.get("kind")!="nonvisual" or not e.get("reason"):
+        elif e.get("kind")!="nonvisual" or not (e.get("reason") or corrected_reason(e,entries)):
             raise ValueError("Invalid nonvisual exemption: "+e["id"])
         coverage.update(e.get("paths",[]))
     missing=required-coverage

@@ -23,3 +23,8 @@ jobs:
           else
             python3 tools/audit-design-references.py "$BEFORE" "$AFTER"
           fi
+      - name: Validate narrow correction contract
+        run: python3 tools/test-design-reference-correction.py
+      - name: Check accumulated R4.1 design references (3800 development)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/3.6.0.3800'
+        run: python3 tools/audit-design-references.py a48f052307ae0f05742e942c522b83285ddd2c77 "$GITHUB_SHA"
