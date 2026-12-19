@@ -19,3 +19,7 @@ PASS 36 five workflows succeeded. PASS 37 core stopped at QuickSettingsR41.test.
 ## PASS 38B — exact caption palette evidence
 
 Downloaded PASS 36 artifact 17301206344 (ZIP SHA-256 0c8ad547c74d29b0dc8610a66f7f37f8f774cc963d8087f1528ec7dc3f54f2bc). Independent verification: 222 icon PNG hashes/dimensions/nonempty alpha, six surface sheets, ZIP CRC. Visual inspection of light/dark 96-DPI sheets showed host-light caption faces on the dark sheet. Shared palette constructor and explicit evidence-only palette parameter fix the reproduction; normal host and high contrast paths remain unchanged. Added direct pixel checks. CI pending.
+
+## PASS 40 — independent compact icon geometry
+
+PASS39 four exact CI workflows passed. Original Spectrum 36 semantic roles now have independent 16-unit compact geometry for logical 16/24 (and smaller supported sizes), not a reduced premium bitmap. Canonical mark and 32+ premium geometry unchanged; historical families unchanged. Existing 222 PNG matrix retained; new 296 compact DPI samples at 96/120/144/192 and 16 comparison sheets. Deterministic rendering, uniqueness within each logical/DPI matrix, nonempty alpha and diagnostic border counts. No production release or criterion credit. Fresh CI and review pending.

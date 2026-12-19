@@ -20,6 +20,11 @@ internal static class SpectrumShellIconArt
                 OpsisStartButtonArt.Draw(g, new Rectangle(0,0,size,size), OpsisStartButtonArt.DefaultStyle);
                 return bitmap;
             }
+            if(detail<=24)
+            {
+                SpectrumCompactIconArt.Draw(g,role,size);
+                return bitmap;
+            }
             g.ScaleTransform(size/32f,size/32f);
             Color cyan=Color.FromArgb(86,220,232), violet=Color.FromArgb(164,139,250),
                 blue=Color.FromArgb(111,157,248), amber=Color.FromArgb(255,199,112),

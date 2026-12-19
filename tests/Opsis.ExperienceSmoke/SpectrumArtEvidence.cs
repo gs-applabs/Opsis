@@ -49,9 +49,60 @@ internal static class SpectrumArtEvidence
             sheet.Save(Path.Combine(root,$"spectrum-{size}.png"),ImageFormat.Png);
             darkSheet.Save(Path.Combine(root,$"spectrum-dark-{size}.png"),ImageFormat.Png);
         }
+        int compactSamples=ExportCompact(root);
         int states=ExportSurfaces(root);
-        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,iconSheets=12,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),count=samples.Count,iconSheets=12,compactSamples,surfaceSamples=states,visualAcceptance="Not reviewed",samples},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine($"Spectrum component art: {samples.Count} checked samples; visual review pending");
+    }
+    private static int ExportCompact(string root)
+    {
+        int count=0;
+        var samples=new List<object>();
+        string dir=Path.Combine(root,"compact-dpi");Directory.CreateDirectory(dir);
+        foreach(int logical in new[]{16,24})
+        foreach(int dpi in new[]{96,120,144,192})
+        {
+            int side=logical*dpi/96;
+            var hashes=new HashSet<string>();
+            using var sheet=new Bitmap(6*128,7*84);
+            using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
+            using var darkSheet=new Bitmap(sheet.Width,sheet.Height);
+            using var dg=Graphics.FromImage(darkSheet);dg.Clear(Color.FromArgb(21,29,48));
+            using var font=new Font("Segoe UI",10f);
+            for(int index=0;index<EraShellIconArt.Roles.Length;index++)
+            {
+                string role=EraShellIconArt.Roles[index];
+                using var art=EraShellIconArt.Render("Opsis",role,side,logical)!;
+                using var same=EraShellIconArt.Render("Opsis",role,side,logical)!;
+                using var ms=new MemoryStream();using var repeat=new MemoryStream();
+                art.Save(ms,ImageFormat.Png);same.Save(repeat,ImageFormat.Png);
+                byte[] bytes=ms.ToArray();
+                string hash=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+                if(hash!=Convert.ToHexString(SHA256.HashData(repeat.ToArray())).ToLowerInvariant()||!hashes.Add(hash))
+                    throw new InvalidOperationException("Compact art not deterministic or duplicate: "+role);
+                int nonempty=0,border=0;
+                for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+                {
+                    if(art.GetPixel(x,y).A==0)continue;
+                    nonempty++;
+                    if(x==0||y==0||x==side-1||y==side-1)border++;
+                }
+                if(nonempty==0)throw new InvalidOperationException("Compact art empty: "+role);
+                string name=$"{logical}-{dpi}-{role}.png";
+                File.WriteAllBytes(Path.Combine(dir,name),bytes);
+                samples.Add(new{role,logical,dpi,size=side,path="compact-dpi/"+name,sha256=hash,nonempty,border});
+                int x0=index%6*128,y0=index/6*84;
+                g.DrawImageUnscaled(art,x0+(128-side)/2,y0+3);
+                dg.DrawImageUnscaled(art,x0+(128-side)/2,y0+3);
+                g.DrawString(role,font,Brushes.Black,x0+4,y0+side+6);
+                dg.DrawString(role,font,Brushes.White,x0+4,y0+side+6);
+                count++;
+            }
+            sheet.Save(Path.Combine(dir,$"light-{logical}-{dpi}.png"),ImageFormat.Png);
+            darkSheet.Save(Path.Combine(dir,$"dark-{logical}-{dpi}.png"),ImageFormat.Png);
+        }
+        File.WriteAllText(Path.Combine(dir,"manifest.json"),JsonSerializer.Serialize(new{count,sheets=16,samples,visualAcceptance="Not reviewed",borderPolicy="diagnostic only"},new JsonSerializerOptions{WriteIndented=true}));
+        return count;
     }
     private static int ExportSurfaces(string root)
     {
