@@ -1646,6 +1646,18 @@
       "validation": "Source comparison against existing LayoutXp and LayoutSeven; screenshot validation pending.",
       "limitations": "Authored small-scale illustration, not original Microsoft screenshots or exact color measurements. High contrast uses system colors.",
       "assetRights": "Original vector/GDI geometry, no extracted Windows resources."
+    },
+    {
+      "id": "R41-P50C-PREVIEW-CENTER-BOUND",
+      "kind": "nonvisual",
+      "target": "Preserve explicit centered recipe calculation before applying existing tray bounds",
+      "paths": [
+        "src/UI/ShellProfilePreview.cs"
+      ],
+      "reason": "Refactor equivalent centered x-coordinate calculation into two steps; identical rendered geometry and interaction to PASS50A/B, no new visual design.",
+      "decisions": "Keep the existing centered recipe expression and then clamp only centered groups against the separate tray boundary. Do not edit or disable the original source assertion.",
+      "validation": "PASS50A core 50537998538 failed WindhawkReviewR41.test.cjs source expression assertion; fresh exact CI required.",
+      "limitations": "This correction does not establish historical pixel fidelity or physical acceptance."
     }
   ]
 }

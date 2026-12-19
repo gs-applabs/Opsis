@@ -271,7 +271,8 @@ internal sealed class ShellProfilePreview : Control
             int groupWidth=startWidth+gap+taskViewWidth+taskCount*(buttonWidth+gap);
             // Keep representative tasks clear of the separate notification area.
             int taskEnd=historicalBar!=null?318:380;
-            int bx=recipe.Alignment=="Center"?Math.Max(4,Math.Min((420-groupWidth)/2,taskEnd-groupWidth)):4;
+            int bx=recipe.Alignment=="Center"?(420-groupWidth)/2:4;
+            if(recipe.Alignment=="Center")bx=Math.Max(4,Math.Min(bx,taskEnd-groupWidth));
             if(!hc)OpsisStartButtonArt.Draw(g,new Rectangle(bx,barTop+1,startWidth,barHeight-2),recipe.Button);
             else Text("Start",bx,barTop+6,startWidth,SystemColors.ControlText,true);
             int first=bx+startWidth+gap;
