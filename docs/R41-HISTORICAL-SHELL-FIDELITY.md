@@ -67,3 +67,6 @@ Shared static reflection renderer for real custom caption and schematic preview;
 
 ## PASS 33A — navigation, personal folders and logical icon DPI
 XP Up uses the historical folder/green arrow metaphor; Vista/7 Up is an OPSIS extension. 8/10 share neutral arrow vocabulary instead of forcing distinct hashes. Windows 11 personal folders use distinct authored colored faces and integrated symbols; pre-11 upright folders retained. Archive role now uses compressed-folder imagery. Logical detail is independent of physical raster size and Explorer renders both small and large images directly at current DPI. Actual historical comparison remains pending.
+
+## PASS 33B — utility roles and comparative evidence
+Control Panel, Run, Search and shortcut overlay receive separate historical-family artwork. Shortcut arrow remains secondary at bottom left, without resolving targets. Evidence schema 2 adds 37 side-by-side role sheets from the production PNGs, all six eras and six pixel sizes, plus shared-hash groups. CI verifies all sheets exist. This is generated artwork evidence, not authentic reference images or a historical acceptance score.

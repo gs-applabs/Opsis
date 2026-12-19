@@ -106,7 +106,10 @@ jobs:
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --historical-art evidence/historical-art
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $manifest = Get-Content evidence/historical-art/manifest.json -Raw | ConvertFrom-Json
-          if ($manifest.sourceCommit -ne $env:GITHUB_SHA -or $manifest.count -ne 1332 -or $manifest.samples.Count -ne 1332) { throw 'Historical art evidence incomplete' }
+          if ($manifest.schema -ne 2 -or $manifest.sourceCommit -ne $env:GITHUB_SHA -or $manifest.count -ne 1332 -or $manifest.samples.Count -ne 1332 -or $manifest.roleSheets.Count -ne 37) { throw 'Historical art evidence incomplete' }
+          foreach ($sheet in $manifest.roleSheets) {
+            if (!(Test-Path (Join-Path 'evidence/historical-art' $sheet) -PathType Leaf)) { throw "Missing role comparison: $sheet" }
+          }
       - name: Retain historical component artwork (not physical certification)
         if: always() && github.ref_name == 'develop/3.6.0.3800'
         uses: actions/upload-artifact@v4

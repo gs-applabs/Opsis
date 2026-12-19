@@ -545,6 +545,103 @@ internal static class EraShellIconArt
                 g.FillRectangle(slider,x-2,top+2,4,5);
                 using var opening=new SolidBrush(Color.FromArgb(229,233,236));g.FillRectangle(opening,x-.8f,top+3,1.6f,2);
             }
+            void Shortcut()
+            {
+                // A shortcut overlay stays a secondary mark in the lower
+                // left. It never substitutes the identity of the target.
+                Document();
+                int side=detail<=16?13:10;
+                var r=new RectangleF(2,30-side,side,side);
+                using var background=new SolidBrush(Color.White);
+                using var border=new Pen(xp?Color.FromArgb(110,110,110):Color.FromArgb(147,170,193),.7f);
+                if(era=="11")
+                {
+                    using var badge=new GraphicsPath();
+                    float d=2;
+                    badge.AddArc(r.X,r.Y,d,d,180,90);badge.AddArc(r.Right-d,r.Y,d,d,270,90);
+                    badge.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);badge.AddArc(r.X,r.Bottom-d,d,d,90,90);badge.CloseFigure();
+                    g.FillPath(background,badge);g.DrawPath(border,badge);
+                }
+                else{g.FillRectangle(background,r);g.DrawRectangle(border,r.X,r.Y,r.Width,r.Height);}
+                using var arrow=new Pen(xp?Color.FromArgb(42,42,42):Color.FromArgb(29,91,157),detail<=16?1.8f:1.45f){LineJoin=LineJoin.Round};
+                float left=r.Left+r.Width*.23f,right=r.Right-r.Width*.23f,top=r.Top+r.Height*.24f,bottom=r.Bottom-r.Height*.22f;
+                g.DrawLine(arrow,left,bottom,right,top);
+                g.DrawLines(arrow,new PointF[]{new(left+1,top),new(right,top),new(right,bottom-1)});
+            }
+            void ControlPanelArt()
+            {
+                // Control Panel and Settings remain separate concepts.
+                // XP uses a checklist/tool family; later desktop versions
+                // retain a small dashboard of controls.
+                if(xp)
+                {
+                    Panel(new RectangleF(3,3,23,26),Color.White,Color.FromArgb(209,224,235));
+                    using var header=new SolidBrush(Color.FromArgb(54,128,209));g.FillRectangle(header,4,4,21,5);
+                    using var check=new Pen(Color.FromArgb(47,145,54),1.6f){LineJoin=LineJoin.Round};
+                    for(int i=0;i<2;i++)
+                    {
+                        float y=13+i*7;
+                        g.DrawLines(check,new PointF[]{new(6,y),new(8,y+2),new(11,y-2)});
+                        Line(14,y,22,y);
+                    }
+                    using var tool=new Pen(Color.FromArgb(121,132,142),detail<=16?3.7f:3f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+                    g.DrawLine(tool,20,25,28,12);
+                    g.DrawArc(tool,24,7,6,7,40,265);
+                }
+                else
+                {
+                    var r=new RectangleF(2,5,28,23);
+                    Panel(r,Color.FromArgb(244,251,255),Color.FromArgb(177,208,233));
+                    using var header=new SolidBrush(era=="11"?Color.FromArgb(112,151,192):blue);
+                    g.FillRectangle(header,3,6,26,4);
+                    using var field=new SolidBrush(Color.FromArgb(239,247,252));
+                    g.FillRectangle(field,5,12,22,12);
+                    for(int i=0;i<2;i++)
+                    {
+                        float y=15+i*6;
+                        Line(8,y,24,y);
+                        using var knob=new SolidBrush(i==0?blue:Color.FromArgb(66,145,86));
+                        g.FillEllipse(knob,10+i*8,y-2,5,4);
+                    }
+                }
+            }
+            void SearchArt()
+            {
+                if(flat)
+                {
+                    Color color=era=="11"?Color.FromArgb(66,74,83):Color.FromArgb(82,88,94);
+                    using var stroke=new Pen(color,era=="11"?1.8f:2.4f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+                    g.DrawEllipse(stroke,4,4,17,17);g.DrawLine(stroke,19,19,28,28);
+                }
+                else
+                {
+                    using var glass=new LinearGradientBrush(new RectangleF(3,3,19,19),Color.FromArgb(239,251,255),Color.FromArgb(157,205,232),90f);
+                    g.FillEllipse(glass,3,3,19,19);
+                    using var rim=new Pen(xp?Color.FromArgb(94,103,109):Color.FromArgb(83,116,140),2.2f);
+                    g.DrawEllipse(rim,3,3,19,19);
+                    using var handle=new Pen(xp?Color.FromArgb(75,78,79):edge,4.7f){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(handle,21,21,28,28);
+                    if(detail>16){using var glint=new Pen(Color.FromArgb(225,Color.White),1.4f);g.DrawArc(glint,6,6,13,13,195,100);}
+                }
+            }
+            void RunArt()
+            {
+                if(xp)
+                {
+                    Panel(new RectangleF(9,5,20,22),Color.White,Color.FromArgb(219,232,242));
+                    using var title=new SolidBrush(blue);g.FillRectangle(title,10,6,18,5);
+                    using var motion=new Pen(Color.FromArgb(54,119,185),1.6f);
+                    g.DrawLine(motion,2,13,11,13);g.DrawLine(motion,4,18,13,18);g.DrawLine(motion,1,23,9,23);
+                    Line(13,16,25,16);Line(13,20,22,20);
+                }
+                else
+                {
+                    Panel(new RectangleF(3,6,26,21),Color.White,Color.FromArgb(207,227,243));
+                    using var title=new SolidBrush(era=="11"?Color.FromArgb(180,198,219):blue);
+                    g.FillRectangle(title,4,7,24,4);
+                    using var prompt=new Pen(flat?Color.FromArgb(73,79,86):edge,1.8f){LineJoin=LineJoin.Round};
+                    g.DrawLines(prompt,new PointF[]{new(9,14),new(15,18),new(9,22)});g.DrawLine(prompt,17,22,24,22);
+                }
+            }
             switch(role)
             {
                 case "folder": Folder(); break;
@@ -595,7 +692,7 @@ internal static class EraShellIconArt
                 case "file-app":
                     Document();Panel(new RectangleF(10,11,15,12),Color.White,light);using(var title=new SolidBrush(blue))g.FillRectangle(title,10,11,15,3);break;
                 case "file-link":
-                    Document();Panel(new RectangleF(4,20,13,11),Color.White,light);using(var arrow=new Pen(blue,2)){g.DrawLine(arrow,7,28,14,22);g.DrawLines(arrow,new PointF[]{new(8,22),new(14,22),new(14,28)});}break;
+                    Shortcut();break;
                 case "documents": case "pictures": case "music": case "downloads":
                     Personal();break;
                 case "recent": Document(); using(var face=new SolidBrush(Color.White))g.FillEllipse(face,15,16,14,14);g.DrawEllipse(outline,15,16,14,14);Line(22,18,22,23);Line(22,23,26,23);break;
@@ -603,9 +700,7 @@ internal static class EraShellIconArt
                 case "network": Network();break;
                 case "devices": Devices();break;
                 case "control":
-                    // Control Panel is a panel, not the modern Settings gear.
-                    Panel(new RectangleF(3,4,26,24),Color.White,Color.FromArgb(192,219,238));
-                    for(int i=0;i<3;i++){float y=10+6*i;Line(7,y,25,y);using var knob=new SolidBrush(blue);g.FillEllipse(knob,9+5*(i%3),y-2,5,4);}break;
+                    ControlPanelArt();break;
                 case "settings":
                     {
                         using var gear=new GraphicsPath();
@@ -627,10 +722,8 @@ internal static class EraShellIconArt
                     Document();using(var tick=new Pen(Color.FromArgb(50,150,79),3f){LineJoin=LineJoin.Round})
                         g.DrawLines(tick,new PointF[]{new(12,19),new(17,24),new(27,13)});break;
                 case "search":
-                    using(var glass=new LinearGradientBrush(new RectangleF(3,3,19,19),light,Color.FromArgb(170,213,241),90f))g.FillEllipse(glass,3,3,19,19);
-                    using(var rim=new Pen(edge,2))g.DrawEllipse(rim,3,3,19,19);
-                    using(var handle=new Pen(edge,5){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawLine(handle,20,20,28,28);break;
-                case "run": Panel(new RectangleF(3,6,26,21),Color.White,Color.FromArgb(207,227,243));Poly(new PointF[]{new(11,11),new(23,16),new(11,23)},light,blue);break;
+                    SearchArt();break;
+                case "run": RunArt();break;
             }
             return image;
         }

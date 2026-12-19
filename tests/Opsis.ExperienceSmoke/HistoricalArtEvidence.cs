@@ -51,6 +51,43 @@ internal static class HistoricalArtEvidence
             }
             sheet.Save(Path.Combine(root,$"icons-{era}-{size}.png"),ImageFormat.Png);
         }
+        // Role-first sheets: same physical pixel size and background for
+        // all eras. They are assembled from the saved production PNGs.
+        string comparisons=Path.Combine(root,"compare");
+        Directory.CreateDirectory(comparisons);
+        var roleSheets=new List<string>();
+        var sameArt=new List<object>();
+        foreach(string role in EraShellIconArt.Roles)
+        {
+            const int cell=276,left=72,top=48;
+            int[] heights=Sizes.Select(side=>Math.Max(36,side+20)).ToArray();
+            using var sheet=new Bitmap(left+cell*Eras.Length,top+heights.Sum()+10,PixelFormat.Format32bppArgb);
+            using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
+            g.DrawString(role+" — OPSIS artwork only, historical comparison pending",font,ink,8,7);
+            for(int col=0;col<Eras.Length;col++)g.DrawString(Eras[col],font,ink,left+col*cell+8,28);
+            int y=top;
+            for(int row=0;row<Sizes.Length;row++)
+            {
+                int side=Sizes[row],height=heights[row];
+                g.DrawString(side+" px",font,ink,5,y+7);
+                for(int col=0;col<Eras.Length;col++)
+                {
+                    int x=left+col*cell;
+                    using var field=new SolidBrush(Color.FromArgb(244,247,250));
+                    g.FillRectangle(field,x+2,y+2,cell-4,height-4);
+                    string file=Path.Combine(root,"icons",Eras[col],side.ToString(),role+".png");
+                    using var image=new Bitmap(file);
+                    g.DrawImageUnscaled(image,x+(cell-side)/2,y+(height-side)/2);
+                }
+                // Shared artwork is factual evidence, not an automatic fail.
+                foreach(var group in samples.Where(s=>s.Role==role&&s.Size==side).GroupBy(s=>s.Sha256).Where(group=>group.Count()>1))
+                    sameArt.Add(new{role,size=side,eras=group.Select(s=>s.Era).ToArray(),sha256=group.Key});
+                y+=height;
+            }
+            string relative="compare/"+role+".png";
+            sheet.Save(Path.Combine(root,relative),ImageFormat.Png);
+            roleSheets.Add(relative);
+        }
         foreach(string era in Eras)
         {
             bool modern=EraModernControlArt.Supports(era);
@@ -113,10 +150,11 @@ internal static class HistoricalArtEvidence
         if(samples.Count!=expected||samples.Select(s=>s.Path).Distinct(StringComparer.Ordinal).Count()!=expected)
             throw new InvalidOperationException("Incomplete historical art matrix");
         File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{
-            schema=1,sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),run=Environment.GetEnvironmentVariable("GITHUB_RUN_ID"),
+            schema=2,sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),run=Environment.GetEnvironmentVariable("GITHUB_RUN_ID"),
             scope="Production component art on hosted Windows; not reference matching, full window screenshots or physical acceptance",
-            count=samples.Count,eras=Eras,sizes=Sizes,roles=EraShellIconArt.Roles,controlSheets=Eras.Select(e=>$"controls-{e}.png"),samples
+            count=samples.Count,eras=Eras,sizes=Sizes,roles=EraShellIconArt.Roles,controlSheets=Eras.Select(e=>$"controls-{e}.png"),
+            roleSheets,sameArt,visualAcceptance="Not reviewed",samples
         },new JsonSerializerOptions{WriteIndented=true}));
-        Console.WriteLine($"COMPLETE {samples.Count} icon files, {Eras.Length*Sizes.Length} icon contact sheets, {Eras.Length} control sheets; visual acceptance pending");
+        Console.WriteLine($"COMPLETE {samples.Count} icon files, {Eras.Length*Sizes.Length} era-size sheets, {roleSheets.Count} role comparison sheets, {Eras.Length} control sheets; visual acceptance pending");
     }
 }

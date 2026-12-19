@@ -3248,6 +3248,17 @@ try
         Check(Enumerable.Range(0,32).Any(x=>Enumerable.Range(0,32).Any(y=>zipped.GetPixel(x,y).ToArgb()!=plain.GetPixel(x,y).ToArgb())),
             "Compressed folder has visible zipper treatment: "+zipEra);
     }
+    foreach(string utilityEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var linkArt=MotionDesk.UI.EraShellIconArt.Render(utilityEra,"file-link",32)!;
+        using var genericArt=MotionDesk.UI.EraShellIconArt.Render(utilityEra,"file",32)!;
+        using var controlArt=MotionDesk.UI.EraShellIconArt.Render(utilityEra,"control",32)!;
+        using var settingsArt=MotionDesk.UI.EraShellIconArt.Render(utilityEra,"settings",32)!;
+        Check(linkArt.GetPixel(4,26).A>0&&genericArt.GetPixel(4,26).A==0,
+            "Shortcut overlay occupies lower left outside document: "+utilityEra);
+        Check(Enumerable.Range(0,32).Any(x=>Enumerable.Range(0,32).Any(y=>controlArt.GetPixel(x,y).ToArgb()!=settingsArt.GetPixel(x,y).ToArgb())),
+            "Control Panel and Settings are separate roles: "+utilityEra);
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {
