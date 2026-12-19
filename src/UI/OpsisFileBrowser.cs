@@ -59,6 +59,9 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly TableLayoutPanel _locationRow=new(){Dock=DockStyle.Fill,AutoSize=true,ColumnCount=4};
     private readonly FlowLayoutPanel _navigationRow=new(){AutoSize=true,WrapContents=false,Margin=Padding.Empty,Anchor=AnchorStyles.Left};
     private Control[] _originalToolbarOrder=Array.Empty<Control>();
+    private readonly EraExplorerRibbon _ribbon=new();
+    private readonly List<Button> _ribbonSelectionCommands=new();
+    private readonly Button _savedFolders,_recycleBin;
     private string? _layoutEra;
     private readonly ImageList _icons = new() { ColorDepth = ColorDepth.Depth32Bit };
     private readonly ImageList _smallIcons = new() { ColorDepth = ColorDepth.Depth32Bit };
@@ -99,8 +102,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _moveItem=Command("Move to… / Μετακίνηση…","move",()=>TransferSelected(true));
         _cancelMutation.Click+=(_,_)=>{_mutation?.Cancel();_cancelMutation.Enabled=false;_status.Text="Cancelling after current filesystem step / Ακύρωση μετά το τρέχον βήμα…";};
         _toolbar.Controls.Add(_cancelMutation);
-        Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
-        Command("Recycle Bin / Κάδος ανακύκλωσης","recycle-empty",()=>{
+        _savedFolders=Command("Saved folders / Συνεδρίες", "recent", ChooseSessionFolder);
+        _recycleBin=Command("Recycle Bin / Κάδος ανακύκλωσης","recycle-empty",()=>{
             if(!_busy&&!_closed)
             {
                 var info=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};
@@ -120,6 +123,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _toolbar.Controls.Add(_profile); _toolbar.Controls.Add(_view); _toolbar.Controls.Add(_hidden);
         _hidden.CheckedChanged += (_,_) => DisplayRows();
         _originalToolbarOrder=_toolbar.Controls.Cast<Control>().ToArray();
+        BuildRibbonActions();
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70));
         _locationRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -224,7 +228,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         Disposed += (_,_) =>
         {
             if (!_closed) { _closed = true; _lifetime.Cancel(); }
-            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();
+            _lifetime.Dispose(); _icons.Dispose();_smallIcons.Dispose();_itemMenu.Dispose();_ribbon.Dispose();
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
@@ -308,6 +312,34 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         finally{_crumbs.ResumeLayout(true);}
     }
 
+    private void BuildRibbonActions()
+    {
+        void Action(string group,string text,Action invoke,bool selection)
+        {
+            var button=new Button{Text=text,AutoSize=true,AccessibleName=text,FlatStyle=FlatStyle.Flat};
+            button.Click+=(_,_)=>{if(_busy||_closed)return;try{invoke();}catch(Exception ex){if(!_closed)_status.Text=ex.Message;}};
+            _ribbon.Attach(group,button);
+            if(selection)_ribbonSelectionCommands.Add(button);
+        }
+        Action("Clipboard","Copy / Αντιγραφή",()=>CopySelectedToClipboard(),true);
+        Action("Clipboard","Cut / Αποκοπή",()=>CopySelectedToClipboard(true),true);
+        Action("Clipboard","Copy path / Διαδρομή",CopySelectedPath,true);
+        Action("Select","Select all / Όλα",()=>{foreach(ListViewItem item in _list.Items)item.Selected=true;},false);
+        Action("Select","Select none / Κανένα",()=>{foreach(ListViewItem item in _list.Items)item.Selected=false;},false);
+    }
+    private void AttachRibbonCommands()
+    {
+        _ribbon.Attach("Session",_newTab,_closeTab,_saveTabs,_savedFolders);
+        _ribbon.Attach("Open",_native,_open);
+        _ribbon.Attach("Clipboard",_pasteItem);
+        _ribbon.Attach("Organize",_moveItem,_copyItem,_renameItem);
+        _ribbon.Attach("New",_createFolder);
+        _ribbon.Attach("Layout",_view);
+        _ribbon.Attach("Show/hide",_hidden);
+        _ribbon.Attach("File tools",_recycleBin);
+        _ribbon.Attach("Utility",_profile,_cancelMutation);
+    }
+
     private void ApplyHeaderLayout()
     {
         if(_layoutEra==_era)return;
@@ -317,8 +349,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         try
         {
             // Reparent existing controls rather than duplicate commands or handlers.
-            foreach(var button in new[]{_back,_forward,_up,_refresh})
-                _toolbar.Controls.Add(button);
+            foreach(var control in _originalToolbarOrder)
+                _toolbar.Controls.Add(control);
             foreach(var control in _originalToolbarOrder.Reverse())
                 _toolbar.Controls.SetChildIndex(control,0);
             if(layout.NavigationAtAddress)
@@ -327,6 +359,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
                 if(layout.UpAtAddress)_navigationRow.Controls.Add(_up);
                 _navigationRow.Controls.Add(_refresh);
             }
+            bool ribbon=EraExplorerRibbon.Supports(_era);
+            if(ribbon)AttachRibbonCommands();
             _navigationRow.Visible=layout.NavigationAtAddress;
             _locationRow.Controls.Remove(_search);
             _header.Controls.Clear();_header.RowStyles.Clear();
@@ -339,7 +373,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             {
                 Control row=rows[i] switch
                 {
-                    "commands"=>_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
+                    "commands"=>ribbon?_ribbon:_toolbar,"address"=>_locationRow,"search"=>_search,"tabs"=>_tabs,
                     _=>throw new InvalidOperationException("Unknown Explorer row")
                 };
                 _header.RowStyles.Add(rows[i]=="tabs"?new RowStyle(SizeType.Absolute,35):new RowStyle(SizeType.AutoSize));
@@ -418,6 +452,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
         ApplyHeaderLayout();
+        _ribbon.SetProfile(_era,high);
         _navigationRow.BackColor=chrome;_navigationRow.ForeColor=ink;
         _xpTasks.Visible=_era=="XP"&&!high;
         _crumbs.Font=EraShellTypography.Body(_era);_crumbs.BackColor=surface;_crumbs.ForeColor=ink;
@@ -559,6 +594,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         _saveTabs.Enabled=!_busy&&(_listing!=null||_tabs.TabPages.Cast<TabPage>().Any(p=>p.Tag is BrowserTab t&&t.Listing!=null));
         _crumbs.Enabled=!_busy;
         foreach(var pair in _xpTaskLinks)pair.Shortcut.Enabled=pair.Owner.Enabled;
+        foreach(var button in _ribbonSelectionCommands)button.Enabled=!_busy&&_list.SelectedItems.Count>0;
+        _ribbon.SetSelectionAvailable(!_busy&&_list.Items.Count>0);
     }
     private string? AskName(string title,string initial)
     {

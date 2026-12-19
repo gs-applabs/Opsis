@@ -3071,6 +3071,11 @@ try
         eraIconSamples++;
     }
     Check(eraIconSamples==6*MotionDesk.UI.EraShellIconArt.Roles.Length*3,"Complete size/era/role icon smoke matrix");
+    Check(MotionDesk.UI.EraExplorerRibbon.Supports("8")&&MotionDesk.UI.EraExplorerRibbon.Supports("10")&&
+        !MotionDesk.UI.EraExplorerRibbon.Supports("11")&&!MotionDesk.UI.EraExplorerRibbon.Supports("7")&&
+        MotionDesk.UI.EraExplorerRibbon.Groups("Home").SequenceEqual(new[]{"Clipboard","Organize","New","Open","Select"})&&
+        MotionDesk.UI.EraExplorerRibbon.Groups("View").SequenceEqual(new[]{"Layout","Show/hide"}),
+        "Historical 8/10 Ribbon group contract; no retrofitting to other eras");
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

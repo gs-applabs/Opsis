@@ -34,3 +34,6 @@ The XP left-hand file task links use existing commands. Vista and later companio
 
 ## PASS 26 — icon role and size evidence
 The Computer, Network and Devices companion roles now have independent drawings and size-aware variants. The XP Network Places role is distinct from the two-monitor tray activity indicator. The archived 2001 XP icon guide specifies 16/32/48 sizes and simplification at 16 pixels; Vista/7 guidelines similarly distinguish small artwork. A 6-era × 37-role × 3-size smoke matrix is authored, not visual certification. The design register records reference sources and uncertain resource-level mappings. No extracted Windows icon binaries are added.
+
+## PASS 27 — Ribbon command organization
+Windows 8/10 now use a functional companion Ribbon subset, with Home and View groups based on 2012 Microsoft and 2015 Windows 10 reference screenshots. OPSIS session tools remain separately identified in File; cancellation/profile selection remain always visible. Share and contextual tabs are not fabricated. Native Ribbon geometry, collapse/QAT, dropdown chrome and scrollbars remain open; see design-reference-register.json.
