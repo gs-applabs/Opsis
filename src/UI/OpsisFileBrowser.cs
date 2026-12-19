@@ -427,26 +427,25 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             item.Button.BackColor = surface; item.Button.ForeColor = ink;
             EraExplorerControls.Apply(item.Button,_era,high);
             var old = item.Button.Image;
-            item.Button.Image = high ? null : EraShellIconArt.Render(ArtEra,item.Role,24);
+            item.Button.Image = high ? null : EraShellIconArt.Render(ArtEra,item.Role,Math.Clamp(24*DeviceDpi/96,16,96),24);
             old?.Dispose();
         }
         _icons.Images.Clear();_smallIcons.Images.Clear();
         foreach (var art in _iconArtwork) art.Dispose();
         _iconArtwork.Clear();
         // Render the historically specified logical icon sizes independently.
-        // Keep 16px geometry at high DPI by rendering before resampling.
+        // Render physical pixels directly, using separate logical detail levels.
         int smallSide=Math.Clamp(16*DeviceDpi/96,16,64),largeSide=Math.Clamp(32*DeviceDpi/96,32,128);
         _smallIcons.ImageSize=new Size(smallSide,smallSide);
         _icons.ImageSize=new Size(largeSide,largeSide);
         foreach (string role in new[]{"folder","documents","desktop","pictures","music","drive","file","file-image","file-audio","file-video","file-archive","file-app","file-text","file-link"})
         {
-            var art = high ? null : EraShellIconArt.Render(ArtEra,role,largeSide);
+            var art = high ? null : EraShellIconArt.Render(ArtEra,role,largeSide,32);
             if (art != null) { _iconArtwork.Add(art); _icons.Images.Add(role,art); }
-            using var small=high?null:EraShellIconArt.Render(ArtEra,role,16);
+            var small=high?null:EraShellIconArt.Render(ArtEra,role,smallSide,16);
             if(small!=null)
             {
-                var scaled=new Bitmap(small,smallSide,smallSide);
-                _iconArtwork.Add(scaled);_smallIcons.Images.Add(role,scaled);
+                _iconArtwork.Add(small);_smallIcons.Images.Add(role,small);
             }
         }
         foreach(var field in new[]{_profile,_view})

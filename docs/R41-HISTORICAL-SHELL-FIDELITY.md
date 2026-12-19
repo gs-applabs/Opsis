@@ -64,3 +64,6 @@ Explicit AppUserModelID task buttons offer demand-only Recent/Frequent categorie
 
 ## PASS 32D — independent EPIFANEIA effects
 Shared static reflection renderer for real custom caption and schematic preview; active/inactive intensity, Vista/7 reflective streaks, no backport to modern profiles. Read-only DWM composition and colorization observations, explicit build 22621 documented backdrop threshold, preview-only use of observed tint. Legacy blur is unavailable through the original API from Windows 8. No original compositor or desktop isolation claimed. Export includes reflection swatches; live appearance comparison remains open.
+
+## PASS 33A — navigation, personal folders and logical icon DPI
+XP Up uses the historical folder/green arrow metaphor; Vista/7 Up is an OPSIS extension. 8/10 share neutral arrow vocabulary instead of forcing distinct hashes. Windows 11 personal folders use distinct authored colored faces and integrated symbols; pre-11 upright folders retained. Archive role now uses compressed-folder imagery. Logical detail is independent of physical raster size and Explorer renders both small and large images directly at current DPI. Actual historical comparison remains pending.

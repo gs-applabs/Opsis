@@ -12,8 +12,12 @@ internal static class EraShellIconArt
         "computer", "network", "control", "devices", "defaults", "settings", "search", "run", "opsis",
         "folder", "folder-open", "drive", "recycle-empty", "recycle-full", "desktop", "back", "forward", "up", "refresh", "new-folder", "rename", "copy", "paste", "move", "file", "file-image", "file-audio", "file-video", "file-archive", "file-app", "file-text", "file-link" };
 
-    internal static Bitmap? Render(string era, string role, int size)
+    // Logical detail selection is independent of the physical bitmap.
+    // 16 DIP at 200% must not become a 32-DIP perspective icon.
+    internal static Bitmap? Render(string era, string role, int size,int? logicalSize=null)
     {
+        int detail=logicalSize??size;
+        if(detail<8||detail>256)return null;
         if (size < 8 || size > 256 || Array.IndexOf(Roles, role) < 0 ||
             era is not ("XP" or "Vista" or "7" or "8" or "10" or "11")) return null;
         var image = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
@@ -61,15 +65,24 @@ internal static class EraShellIconArt
                 // Separate silhouettes, not merely one recoloured folder.
                 if(era=="11")
                 {
-                    using var back=new SolidBrush(Color.FromArgb(216,143,32));
+                    var color=EraFolderColor.For(role);
+                    using var back=new SolidBrush(color.Back);
                     using var rear=new GraphicsPath();
                     rear.AddPolygon(new PointF[]{new(3,7),new(13,7),new(16,10),new(29,10),new(29,25),new(3,25)});
                     g.FillPath(back,rear);
                     using var front=new GraphicsPath();
                     front.AddArc(2,12,5,5,180,90);front.AddArc(25,12,5,5,270,90);
                     front.AddArc(25,23,5,5,0,90);front.AddArc(2,23,5,5,90,90);front.CloseFigure();
-                    using var fill=new LinearGradientBrush(new RectangleF(2,12,28,16),Color.FromArgb(255,222,135),gold,90f);
-                    g.FillPath(fill,front);return;
+                    using var fill=new LinearGradientBrush(new RectangleF(2,12,28,16),color.Top,color.Face,90f);
+                    g.FillPath(fill,front);
+                    if(open)
+                    {
+                        using var paper=new SolidBrush(Color.FromArgb(245,248,251));
+                        g.FillPolygon(paper,new PointF[]{new(9,8),new(23,8),new(23,17),new(9,17)});
+                        using var lip=new SolidBrush(color.Face);
+                        g.FillPolygon(lip,new PointF[]{new(2,15),new(30,13),new(27,27),new(4,28)});
+                    }
+                    return;
                 }
                 // Retail Vista through Windows 10 use upright folders.
                 if(era is "Vista" or "7" or "8" or "10")
@@ -95,7 +108,25 @@ internal static class EraShellIconArt
                         using var pen=new Pen(Color.FromArgb(175,shade),.65f){LineJoin=LineJoin.Round};
                         g.FillPath(brush,path);g.DrawPath(pen,path);
                     }
-                    if(vista||seven)
+                    if(detail<=16)
+                    {
+                        // Microsoft's XP/Aero small-icon guidance favors
+                        // straight-on forms with fewer overlapping objects.
+                        using var body=new SolidBrush(faceColor);
+                        using var rear=new SolidBrush(shade);
+                        using var border=new Pen(shade,1.3f);
+                        g.FillPolygon(rear,new PointF[]{new(5,3),new(15,3),new(18,6),new(27,6),new(27,28),new(5,28)});
+                        g.FillRectangle(body,4,8,22,21);g.DrawRectangle(border,4,8,22,21);
+                        if(open||personal)
+                        {
+                            using var paper=new SolidBrush(Color.White);
+                            g.FillRectangle(paper,12,6,12,14);
+                            g.FillRectangle(body,4,14,22,15);
+                            g.DrawRectangle(border,4,14,22,15);
+                        }
+                        return;
+                    }
+                    if((vista||seven)&&detail>24)
                     {
                         using var shadow=new SolidBrush(Color.FromArgb(vista?42:30,66,55,33));
                         g.FillEllipse(shadow,8,26,23,4);
@@ -119,6 +150,14 @@ internal static class EraShellIconArt
                 }
                 if(era=="XP")
                 {
+                    if(detail<=16)
+                    {
+                        using var fill=new SolidBrush(gold);
+                        g.FillPolygon(fill,new PointF[]{new(3,7),new(13,7),new(16,11),new(29,11),new(29,27),new(3,27)});
+                        using var border=new Pen(Color.FromArgb(171,126,37),1.4f);
+                        g.DrawRectangle(border,3,13,26,14);
+                        return;
+                    }
                     Poly(new PointF[]{new(4,7),new(13,7),new(16,11),new(28,11),new(28,26),new(4,26)},Color.FromArgb(255,239,154),gold);
                     Poly(new PointF[]{new(2,14),new(30,14),new(26,28),new(5,28)},Color.FromArgb(255,244,183),gold);
                     return;
@@ -152,7 +191,7 @@ internal static class EraShellIconArt
                 }
                 else
                 {
-                    if(era!="XP")
+                    if(era!="XP"&&detail>24)
                     {
                         using var shadow=new SolidBrush(Color.FromArgb(65,35,59,80));
                         g.FillRectangle(shadow,8,6,20,24);
@@ -164,7 +203,7 @@ internal static class EraShellIconArt
                 if(text)
                 {
                     using var strokes=new Pen(flat?Color.FromArgb(105,126,150):edge,era=="11"?1.1f:1.35f);
-                    for(int y=13;y<=24;y+=4)g.DrawLine(strokes,10,y,y==21?20:23,y);
+                    for(int y=13;y<=24;y+=detail<=16?5:4)g.DrawLine(strokes,10,y,y>=21?20:23,y);
                 }
             }
             void Monitor(RectangleF r)
@@ -209,7 +248,7 @@ internal static class EraShellIconArt
             {
                 if(xp)
                 {
-                    if(size>16)
+                    if(detail>16)
                     {
                         using var shadow=new SolidBrush(Color.FromArgb(45,34,40,44));
                         g.FillEllipse(shadow,3,26,27,4);
@@ -219,13 +258,13 @@ internal static class EraShellIconArt
                         Line(23,11,26,11);Line(23,14,26,14);
                         using var power=new SolidBrush(Color.FromArgb(72,174,78));g.FillEllipse(power,23,22,2,2);
                     }
-                    Monitor(size<=16?new RectangleF(2,4,27,21):new RectangleF(2,7,21,17));
+                    Monitor(detail<=16?new RectangleF(2,4,27,21):new RectangleF(2,7,21,17));
                 }
                 else
                 {
                     var screen=era=="11"?new RectangleF(2,5,28,20):era=="8"?new RectangleF(2,4,28,21):new RectangleF(3,4,26,20);
                     Monitor(screen);
-                    if((era is "Vista" or "7")&&size>16)
+                    if((era is "Vista" or "7")&&detail>16)
                     {
                         using var shine=new Pen(Color.FromArgb(140,255,255,255),.8f);
                         g.DrawLine(shine,6,7,23,7);
@@ -245,7 +284,7 @@ internal static class EraShellIconArt
                     PointF Pt(float x,float y)=>new(r.X+x*r.Width,r.Y+y*r.Height);
                     g.FillPolygon(land,new[]{Pt(.03f,.35f),Pt(.23f,.13f),Pt(.43f,.24f),Pt(.39f,.39f),Pt(.27f,.47f),Pt(.34f,.65f),Pt(.20f,.75f),Pt(.08f,.51f)});
                     g.FillPolygon(land,new[]{Pt(.55f,.15f),Pt(.88f,.18f),Pt(.97f,.4f),Pt(.76f,.48f),Pt(.69f,.70f),Pt(.55f,.62f),Pt(.5f,.39f)});
-                    if(size>16)
+                    if(detail>16)
                     {
                         using var grid=new Pen(Color.FromArgb(105,255,255,255),.6f);
                         g.DrawEllipse(grid,r.X+r.Width*.25f,r.Y,r.Width*.5f,r.Height);
@@ -272,7 +311,7 @@ internal static class EraShellIconArt
                 }
                 // Later network namespace artwork: paired display metaphor.
                 // This is an authored desktop approximation, not the Wi-Fi glyph.
-                if(size<=16)
+                if(detail<=16)
                 {
                     Monitor(new RectangleF(3,3,22,15));
                     using var connector=new Pen(blue,2f);
@@ -296,7 +335,7 @@ internal static class EraShellIconArt
                 }
                 else
                 {
-                    if(size>16&&(era is "Vista" or "7"))
+                    if(detail>24&&(era is "Vista" or "7"))
                     {
                         using var shadow=new SolidBrush(Color.FromArgb(40,26,43,56));g.FillEllipse(shadow,4,26,24,4);
                     }
@@ -313,10 +352,10 @@ internal static class EraShellIconArt
                 // XP's opaque wastebasket, the Vista/7 glass lineage, and
                 // the later flat/front-facing design are not one recolored asset.
                 bool legacyGlass=era is "Vista" or "7" or "8";
-                bool front=size<=16||era=="11";
+                bool front=detail<=16||era=="11";
                 Color bodyTop=xp?Color.FromArgb(238,242,235):legacyGlass?Color.FromArgb(239,251,255):Color.FromArgb(248,250,252);
                 Color bodyBottom=xp?Color.FromArgb(148,173,165):legacyGlass?Color.FromArgb(145,198,217):Color.FromArgb(204,217,228);
-                if(legacyGlass&&!front)
+                if(legacyGlass&&!front&&detail>24)
                 {
                     using var shadow=new SolidBrush(Color.FromArgb(38,30,53,63));
                     g.FillEllipse(shadow,6,26,24,4);
@@ -325,7 +364,7 @@ internal static class EraShellIconArt
                 {
                     Poly(new PointF[]{new(6,10),new(9,3),new(15,4),new(18,10)},Color.White,Color.FromArgb(210,222,230));
                     Poly(new PointF[]{new(15,8),new(22,2),new(27,6),new(25,11)},Color.White,Color.FromArgb(193,211,222));
-                    if(size>16)Poly(new PointF[]{new(12,9),new(18,5),new(23,9),new(18,13)},Color.White,Color.FromArgb(222,229,234));
+                    if(detail>16)Poly(new PointF[]{new(12,9),new(18,5),new(23,9),new(18,13)},Color.White,Color.FromArgb(222,229,234));
                 }
                 var silhouette=front?new PointF[]{new(5,8),new(27,8),new(25,29),new(7,29)}:
                     xp?new PointF[]{new(4,9),new(26,7),new(24,28),new(9,29)}:
@@ -343,13 +382,13 @@ internal static class EraShellIconArt
                     if(front){g.FillRectangle(rim,4,7,24,3);g.DrawRectangle(outline,4,7,24,3);}
                     else {g.FillEllipse(rim,4,5,24,7);g.DrawEllipse(outline,4,5,24,7);}
                 }
-                if(legacyGlass&&size>16)
+                if(legacyGlass&&detail>16)
                 {
                     using var gleam=new Pen(Color.FromArgb(180,Color.White),1.3f);
                     g.DrawLine(gleam,7,12,11,25);g.DrawLine(gleam,25,13,22,25);
                 }
                 Color mark=xp?Color.FromArgb(51,143,65):legacyGlass?Color.FromArgb(56,143,87):Color.FromArgb(58,133,173);
-                using var arrows=new Pen(mark,size<=16?2.3f:1.75f){LineJoin=LineJoin.Round};
+                using var arrows=new Pen(mark,detail<=16?2.3f:1.75f){LineJoin=LineJoin.Round};
                 using var tip=new SolidBrush(mark);
                 var segments=new[]{new PointF[]{new(11,19),new(15,13),new(18,13)},new PointF[]{new(20,14),new(23,20),new(21,23)},new PointF[]{new(19,24),new(12,24),new(10,21)}};
                 foreach(var line in segments)g.DrawLines(arrows,line);
@@ -359,7 +398,7 @@ internal static class EraShellIconArt
             }
             void Drive()
             {
-                bool front=size<=16||era=="11";
+                bool front=detail<=16||era=="11";
                 bool aero=era is "Vista" or "7" or "8" or "10";
                 Color top=xp?Color.FromArgb(231,233,226):Color.FromArgb(243,246,249);
                 Color side=xp?Color.FromArgb(132,144,139):Color.FromArgb(140,160,174);
@@ -391,31 +430,120 @@ internal static class EraShellIconArt
             }
             void Navigation(string direction)
             {
-                if (!flat)
+                if(xp&&direction=="up")
                 {
-                    Color nav= xp?Color.FromArgb(61,155,56):blue;
-                    using var fill = new LinearGradientBrush(new RectangleF(2,2,28,28),xp?Color.FromArgb(180,232,140):light,nav,90f);
-                    g.FillEllipse(fill,2,2,28,28);g.DrawEllipse(outline,2,2,28,28);
+                    // XP Standard Buttons toolbar: folder + green upward arrow.
+                    Folder();
+                    using var arrow=new SolidBrush(Color.FromArgb(55,157,48));
+                    using var rim=new Pen(Color.FromArgb(29,103,34),.8f);
+                    PointF[] shape={new(18,3),new(27,12),new(22,12),new(22,23),new(14,23),new(14,12),new(9,12)};
+                    g.FillPolygon(arrow,shape);g.DrawPolygon(rim,shape);return;
                 }
-                float weight=era=="11"?1.8f:era is "8" or "10"?2.2f:3f;
-                bool round=era=="11"||!flat;
-                using var stroke = new Pen(flat ? blue : Color.White,weight) { StartCap = round?LineCap.Round:LineCap.Flat, EndCap = round?LineCap.Round:LineCap.Flat, LineJoin = round?LineJoin.Round:LineJoin.Miter };
-                if (direction == "refresh")
+                bool roundButton=!flat&&direction is "back" or "forward";
+                if(roundButton)
                 {
-                    g.DrawArc(stroke,8,8,16,16,40,275);
+                    Color nav=xp?Color.FromArgb(61,155,56):blue;
+                    using var fill=new LinearGradientBrush(new RectangleF(2,2,28,28),xp?Color.FromArgb(180,232,140):light,nav,90f);
+                    g.FillEllipse(fill,2,2,28,28);g.DrawEllipse(outline,2,2,28,28);
+                    if(detail>16)
+                    {
+                        using var gleam=new Pen(Color.FromArgb(180,Color.White),.8f);
+                        g.DrawArc(gleam,4,4,24,24,200,125);
+                    }
+                }
+                // 8/10 desktop navigation uses the same neutral glyph
+                // vocabulary. 11 uses a lighter round-cap outline treatment.
+                Color strokeColor=roundButton?Color.White:flat?Color.FromArgb(80,84,89):
+                    direction=="refresh"||xp?Color.FromArgb(50,139,49):edge;
+                float weight=era=="11"?1.8f:flat?2.2f:roundButton?3f:2.4f;
+                bool round=era=="11"||roundButton;
+                using var stroke=new Pen(strokeColor,weight){StartCap=round?LineCap.Round:LineCap.Flat,
+                    EndCap=round?LineCap.Round:LineCap.Flat,LineJoin=round?LineJoin.Round:LineJoin.Miter};
+                if(direction=="refresh")
+                {
+                    g.DrawArc(stroke,7,7,18,18,35,285);
                     g.DrawLines(stroke,new PointF[]{new(24,7),new(24,15),new(16,15)});
                 }
-                else if (direction == "up")
+                else if(direction=="up")
                 {
-                    g.DrawLine(stroke,16,24,16,9);g.DrawLines(stroke,new PointF[]{new(9,16),new(16,9),new(23,16)});
+                    g.DrawLine(stroke,16,25,16,7);g.DrawLines(stroke,new PointF[]{new(8,15),new(16,7),new(24,15)});
                 }
                 else
                 {
-                    bool back = direction == "back";
-                    float tip = back ? 9 : 23, tail = back ? 23 : 9, bend = back ? 16 : 16;
+                    bool back=direction=="back";
+                    float tip=back?8:24,tail=back?24:8;
                     g.DrawLine(stroke,tail,16,tip,16);
-                    g.DrawLines(stroke,new PointF[]{new(bend,9),new(tip,16),new(bend,23)});
+                    g.DrawLines(stroke,new PointF[]{new(16,8),new(tip,16),new(16,24)});
                 }
+            }
+            void Personal()
+            {
+                Folder();
+                // In shipping 11, color and a small front-face symbol
+                // distinguish these folders; no oversized paper overlay.
+                if(era=="11")
+                {
+                    using var symbol=new Pen(Color.White,detail<=16?2.6f:1.9f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round};
+                    using var mark=new SolidBrush(Color.White);
+                    switch(role)
+                    {
+                        case "documents":
+                            g.DrawRectangle(symbol,12,15,9,10);
+                            g.DrawLine(symbol,14,18,19,18);g.DrawLine(symbol,14,21,19,21);break;
+                        case "pictures":
+                            g.DrawRectangle(symbol,10,15,13,10);
+                            g.DrawLines(symbol,new PointF[]{new(11,23),new(15,19),new(18,22),new(22,18)});
+                            if(detail>16)g.FillEllipse(mark,18,16,2,2);break;
+                        case "music":
+                            g.DrawLine(symbol,16,16,16,23);g.DrawLine(symbol,16,16,22,14);g.DrawLine(symbol,22,14,22,21);
+                            g.FillEllipse(mark,12,21,5,4);g.FillEllipse(mark,18,19,5,4);break;
+                        case "downloads":
+                            g.DrawLine(symbol,16,15,16,24);g.DrawLines(symbol,new PointF[]{new(12,20),new(16,24),new(20,20)});break;
+                    }
+                    return;
+                }
+                var saved=g.Save();
+                try
+                {
+                    if(era is "Vista" or "7" or "8" or "10")
+                    {
+                        g.TranslateTransform(detail<=16?6:9,detail<=16?5:8);
+                        g.ScaleTransform(detail<=16?.78f:.67f,detail<=16?.78f:.67f);
+                    }
+                    switch(role)
+                    {
+                        case "documents":Document(true);break;
+                        case "pictures":
+                            Panel(new RectangleF(8,7,21,18),Color.White,Color.FromArgb(195,225,246));
+                            Poly(new PointF[]{new(10,23),new(16,13),new(22,20),new(26,15),new(28,23)},Color.FromArgb(150,205,98),Color.FromArgb(59,136,68));
+                            if(detail>16){using var sun=new SolidBrush(Color.FromArgb(252,214,92));g.FillEllipse(sun,21,10,4,4);}break;
+                        case "music":
+                            using(var note=new SolidBrush(blue))
+                            {
+                                g.FillEllipse(note,10,21,8,6);g.FillEllipse(note,22,18,6,5);
+                                g.FillRectangle(note,16,8,2.5f,15);g.FillRectangle(note,26,5,2.5f,15);
+                                g.FillPolygon(note,new PointF[]{new(16,8),new(28,5),new(28,10),new(16,13)});
+                            }
+                            break;
+                        case "downloads":
+                            Poly(new PointF[]{new(13,5),new(20,5),new(20,17),new(26,17),new(16,27),new(6,17),new(13,17)},light,blue);break;
+                    }
+                }
+                finally{g.Restore(saved);}
+            }
+            void Archive()
+            {
+                // Compressed folder metaphor, not a zipper on a generic sheet.
+                Folder();
+                float x=era is "Vista" or "7" or "8" or "10"&&detail>16?10:17;
+                float top=era is "Vista" or "7" or "8" or "10"&&detail>16?7:13;
+                using var rail=new Pen(Color.FromArgb(105,111,113),2.6f);
+                using var teeth=new Pen(Color.FromArgb(227,230,232),1.15f);
+                g.DrawLine(rail,x,top,x,26);
+                for(float y=top+1;y<25;y+=detail<=16?4:2.6f)g.DrawLine(teeth,x-1,y,x+1,y);
+                using var slider=new SolidBrush(Color.FromArgb(100,109,117));
+                g.FillRectangle(slider,x-2,top+2,4,5);
+                using var opening=new SolidBrush(Color.FromArgb(229,233,236));g.FillRectangle(opening,x-.8f,top+3,1.6f,2);
             }
             switch(role)
             {
@@ -435,7 +563,7 @@ internal static class EraShellIconArt
                     Folder();Poly(new PointF[]{new(9,8),new(20,8),new(20,3),new(30,12),new(20,21),new(20,16),new(9,16)},light,blue);break;
                 case "folder-open":
                     Folder(true);
-                    if(era is "Vista" or "7" or "8" or "10") break;
+                    if(era is "Vista" or "7" or "8" or "10" or "11") break;
                     if(flat)
                     {
                         using var front=new SolidBrush(era=="11"?Color.FromArgb(255,220,128):Color.FromArgb(255,226,145));
@@ -463,27 +591,13 @@ internal static class EraShellIconArt
                     Document();Panel(new RectangleF(10,12,15,12),Color.FromArgb(103,125,151),Color.FromArgb(39,62,86));
                     Poly(new PointF[]{new(15,14),new(22,18),new(15,22)},Color.White,Color.FromArgb(211,231,247));break;
                 case "file-archive":
-                    Document();using(var zipper=new Pen(Color.FromArgb(180,126,40),2)){g.DrawLine(zipper,17,5,17,24);for(int y=7;y<22;y+=3)g.DrawLine(zipper,15,y,20,y);}break;
+                    Archive();break;
                 case "file-app":
                     Document();Panel(new RectangleF(10,11,15,12),Color.White,light);using(var title=new SolidBrush(blue))g.FillRectangle(title,10,11,15,3);break;
                 case "file-link":
                     Document();Panel(new RectangleF(4,20,13,11),Color.White,light);using(var arrow=new Pen(blue,2)){g.DrawLine(arrow,7,28,14,22);g.DrawLines(arrow,new PointF[]{new(8,22),new(14,22),new(14,28)});}break;
-                case "documents":
-                    Folder();
-                    if(era is "Vista" or "7" or "8" or "10")
-                    {
-                        var saved=g.Save();g.TranslateTransform(9,8);g.ScaleTransform(.67f,.67f);
-                        Document(true);g.Restore(saved);
-                    }
-                    else Document(true);
-                    break;
-                case "pictures":
-                    Folder(); Panel(new RectangleF(11,5,18,16),Color.White,Color.FromArgb(195,225,246));
-                    Poly(new PointF[] { new(13,19),new(19,10),new(23,16),new(26,13),new(28,19) },Color.FromArgb(150,205,98),Color.FromArgb(59,136,68)); break;
-                case "music":
-                    Folder(); using(var note=new SolidBrush(blue)) { g.FillEllipse(note,12,19,7,5);g.FillEllipse(note,23,16,6,5);g.FillRectangle(note,18,7,2,14);g.FillRectangle(note,27,5,2,13);g.FillPolygon(note,new PointF[]{new(18,7),new(29,4),new(29,8),new(18,11)}); } break;
-                case "downloads":
-                    Folder(); Poly(new PointF[]{new(14,3),new(20,3),new(20,15),new(25,15),new(17,24),new(9,15),new(14,15)},light,blue);break;
+                case "documents": case "pictures": case "music": case "downloads":
+                    Personal();break;
                 case "recent": Document(); using(var face=new SolidBrush(Color.White))g.FillEllipse(face,15,16,14,14);g.DrawEllipse(outline,15,16,14,14);Line(22,18,22,23);Line(22,23,26,23);break;
                 case "computer": Computer();break;
                 case "network": Network();break;
