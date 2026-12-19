@@ -3145,6 +3145,39 @@ try
                 "Modern slider selected extent and thumb: "+scrollEra);
         }
     }
+    Check(MotionDesk.UI.HistoricalTrayStatus.VolumePercent(.42f)==42&&
+        MotionDesk.UI.HistoricalTrayStatus.VolumePercent(0f)==0&&
+        MotionDesk.UI.HistoricalTrayStatus.VolumePercent(float.NaN)==null&&
+        MotionDesk.UI.HistoricalTrayStatus.VolumePercent(1.1f)==null,
+        "Observed volume scalar classification, unknown is not muted");
+    Check(MotionDesk.UI.HistoricalTrayStatus.ClassifyLink(true,true)==MotionDesk.UI.HistoricalTrayStatus.LinkKind.Mixed&&
+        MotionDesk.UI.HistoricalTrayStatus.ClassifyLink(false,true)==MotionDesk.UI.HistoricalTrayStatus.LinkKind.Wireless&&
+        MotionDesk.UI.HistoricalTrayStatus.ClassifyLink(false,false)==MotionDesk.UI.HistoricalTrayStatus.LinkKind.Unknown,
+        "Network link classification does not assert Internet reachability");
+    Check(MotionDesk.UI.EraTaskbarArt.UnifiedQuickSettings("11")&&!MotionDesk.UI.EraTaskbarArt.UnifiedQuickSettings("10")&&
+        MotionDesk.UI.EraTaskbarArt.TrayBackground("XP")!=MotionDesk.UI.EraTaskbarArt.For("XP")!.Bar,
+        "11 unified tray routing and XP separate notification area tone");
+    Check(MotionDesk.UI.EraChromeWindow.CornerPreference("XP",false)==3&&
+        MotionDesk.UI.EraChromeWindow.CornerPreference("7",false)==3&&
+        MotionDesk.UI.EraChromeWindow.CornerPreference("8",false)==1&&
+        MotionDesk.UI.EraChromeWindow.CornerPreference("11",false)==2&&
+        MotionDesk.UI.EraChromeWindow.CornerPreference("11",true)==1,"Distinct supported DWM corner requests");
+    using(var xpOffArt=MotionDesk.UI.EraStartPowerArt.Render("XP","shutdown",24))
+    using(var xpLogArt=MotionDesk.UI.EraStartPowerArt.Render("XP","signout",24))
+    {
+        Check(xpOffArt.GetPixel(4,4).ToArgb()!=xpLogArt.GetPixel(4,4).ToArgb(),"XP severity colors and independent power signs");
+    }
+    foreach(string soundEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var mutedArt=new System.Drawing.Bitmap(28,28);
+        using var loudArt=new System.Drawing.Bitmap(28,28);
+        using(var gMuted=System.Drawing.Graphics.FromImage(mutedArt))
+            MotionDesk.UI.EraTaskbarArt.DrawTraySymbol(gMuted,new System.Drawing.Rectangle(0,0,28,28),soundEra,"sound",System.Drawing.Color.Black,false,50,true);
+        using(var gLoud=System.Drawing.Graphics.FromImage(loudArt))
+            MotionDesk.UI.EraTaskbarArt.DrawTraySymbol(gLoud,new System.Drawing.Rectangle(0,0,28,28),soundEra,"sound",System.Drawing.Color.Black,false,50,false);
+        Check(Enumerable.Range(0,28).Any(x=>Enumerable.Range(0,28).Any(y=>mutedArt.GetPixel(x,y).ToArgb()!=loudArt.GetPixel(x,y).ToArgb())),
+            "Muted versus observed endpoint level art: "+soundEra);
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

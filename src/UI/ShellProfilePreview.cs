@@ -152,10 +152,12 @@ internal sealed class ShellProfilePreview : Control
             var historicalBar=EraTaskbarArt.For(recipe.Chrome);
             if(!hc&&historicalBar!=null)bar=historicalBar.Bar;
             Fill(new Rectangle(0,barTop,420,barHeight),bar);
-            int buttonWidth=Math.Clamp(recipe.Width/3,23,48);
+            bool labeled=recipe.Chrome is "XP" or "Vista";
+            int buttonWidth=labeled?90:Math.Clamp(recipe.Width/3,23,48);
+            int taskCount=labeled?2:4;
             int startWidth=recipe.Chrome=="XP"?44:34;
             int gap=4,taskViewWidth=recipe.TaskView?22:0;
-            int groupWidth=startWidth+taskViewWidth+4*(buttonWidth+gap);
+            int groupWidth=startWidth+taskViewWidth+taskCount*(buttonWidth+gap);
             int bx=recipe.Alignment=="Center"?(420-groupWidth)/2:4;
             if(!hc)OpsisStartButtonArt.Draw(g,new Rectangle(bx,barTop+1,startWidth,barHeight-2),recipe.Button);
             else Text("Start",bx,barTop+6,startWidth,SystemColors.ControlText,true);
@@ -167,20 +169,22 @@ internal sealed class ShellProfilePreview : Control
                 Border(new Rectangle(first+3,y+3,12,9),hc?SystemColors.ControlText:recipe.Chrome=="11"?Color.Black:Color.White);
                 first+=taskViewWidth;
             }
-            for(int n=0;n<4;n++)
+            for(int n=0;n<taskCount;n++)
             {
                 int ix=first+n*(buttonWidth+gap),iy=barTop+(barHeight-18)/2;
                 Fill(new Rectangle(ix,iy,buttonWidth,18),hc?SystemColors.Window:historicalBar!=null?(n==1?historicalBar.Active:historicalBar.Button):Color.FromArgb(100,Color.White));
                 if(!hc&&historicalBar?.Raised==true)Border(new Rectangle(ix,iy,buttonWidth,18),historicalBar.Edge);
                 if(!hc&&n==1&&EraTaskbarArt.IconOnly(recipe.Chrome))EraTaskbarArt.DrawActiveIndicator(g,new Rectangle(ix,iy,buttonWidth,18),recipe.Chrome);
-                if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,ix+(buttonWidth-14)/2,iy+2,14,14);}
+                if(!hc){using var icon=EraShellIconArt.Render(era,new[]{"folder","computer","pictures","settings"}[n],14);if(icon!=null)g.DrawImage(icon,labeled?ix+4:ix+(buttonWidth-14)/2,iy+2,14,14);}
+                if(labeled)Text(n==0?"Documents":"Computer",ix+21,iy+4,buttonWidth-24,hc?SystemColors.ControlText:historicalBar?.Ink??Color.White);
             }
             var trayInk=hc?SystemColors.ControlText:historicalBar?.Ink??Color.White;
             if(historicalBar!=null)
             {
+                if(!hc&&recipe.Chrome=="XP")Fill(new Rectangle(318,barTop,102,barHeight),EraTaskbarArt.TrayBackground("XP"));
                 Text(EraTaskbarArt.TrayGlyph(recipe.Chrome),366,barTop+(barHeight-10)/2,15,trayInk);
-                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(344,barTop,18,barHeight),recipe.Chrome,"sound",trayInk,hc);
-                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(324,barTop,18,barHeight),recipe.Chrome,"network",trayInk,hc);
+                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(344,barTop,18,barHeight),recipe.Chrome,"sound",trayInk,hc,70,false);
+                EraTaskbarArt.DrawTraySymbol(g,new Rectangle(324,barTop,18,barHeight),recipe.Chrome,"network",trayInk,hc,link:HistoricalTrayStatus.LinkKind.Wireless);
             }
             Text("12:00",383,barTop+(barHeight-10)/2,35,trayInk);
         }

@@ -495,6 +495,73 @@
       "validation": "Pure geometry and state/axis tests added; compile/CI and live scroll drag/keyboard/high contrast/paint persistence must be verified. No native OS theme mutation.",
       "limitations": "Nonclient overpaint is best-effort and may be redrawn by host; Microsoft cautions against it. Only companion Explorer file and places lists, not all app or native system scrollbars. 11 narrow thumb is an approximation, not overlay/autohide. Desktop 8/10 color/slider measurements and Aero scrollbar geometry require exact reference comparison. Combo outer nonclient frame remains native. Vertical sliders remain native. No physical screenshot acceptance.",
       "assetRights": "Original painted shapes, no redistributed OS resources."
+    },
+    {
+      "id": "R41-P31A-SHELL-TRAY-POWER-CHROME",
+      "kind": "design",
+      "target": "Historical Start power signs, actual read-only tray state, native Quick Settings routing, XP notification tone and supported window corner policy",
+      "paths": [
+        "src/UI/HistoricalTrayStatus.cs",
+        "src/UI/EraTaskbarArt.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/UI/HistoricalTaskIcon.cs",
+        "src/UI/ShellProfilePreview.cs",
+        "src/Widgets/ClassicStartMenu.cs",
+        "src/UI/EraChromeWindow.cs",
+        "src/UI/EraStartPowerArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft visual guide",
+          "version": "2001 XP",
+          "detail": "Red shutdown, yellow log off, lighter notification area and caption button states."
+        },
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/whatsnew.htm",
+          "type": "archived Microsoft design guide",
+          "version": "2001 XP Start menu"
+        },
+        {
+          "url": "https://www.computerworld.com/article/1642857/visual-tour-vista-s-new-ui.html",
+          "type": "period illustrated review",
+          "version": "2006 Vista power and notification area"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/winenv-taskbar",
+          "type": "primary design guide",
+          "version": "Windows 7"
+        },
+        {
+          "url": "https://www.windowscentral.com/windows-11-action-center",
+          "type": "period illustrated review",
+          "version": "2021 Windows 11 combined quick settings"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows",
+          "type": "primary support reference",
+          "version": "Windows 10/11 taskbar"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nf-endpointvolume-iaudioendpointvolume-getmastervolumelevelscalar",
+          "type": "primary API reference",
+          "version": "Core Audio read"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nf-endpointvolume-iaudioendpointvolume-getmute",
+          "type": "primary API reference",
+          "version": "Core Audio read"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.net.networkinformation.networkinterface",
+          "type": "primary API reference",
+          "version": "Local interface state"
+        }
+      ],
+      "decisions": "One read-only local tray snapshot task across monitors; no timer or persistent audio session, unknown values explicit. 11 tray sound/network/battery open native Quick Settings, date/time opens notification center; earlier historical clock links to actual host settings and Spectrum retains Widgets. XP lighter tray and labeled preview buttons. Replace historical MDL2 power signs with authored XP severity and Vista role geometry; preserve actual guarded power actions. Smaller supported DWM corner preference XP/Vista/7; square 8/10/maximized; 11 host rounding. Fix fixed-drive check before File.Exists and clear item tooltip on disposal.",
+      "validation": "Pure smoke checks for classification, mute art, power sign and corner policy. CI and live audio, tray and caption acceptance pending.",
+      "limitations": "No Internet or signal strength assertion; wired/wireless indicates active interface type, not default route. Native quick settings behavior depends on host. No Windows 7 AppUserModelID taskbar grouping yet; native preview labels and actual Aero glass fidelity still open. Power sign and DWM corners are original approximations, not copied system art. Older clock opens settings rather than exact flyout; 11 separate controls invoke same owner, not one exact native composite.",
+      "assetRights": "Original geometry, existing host NAudio and Windows APIs, no redistributed Microsoft assets."
     }
   ]
 }

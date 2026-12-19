@@ -42,9 +42,12 @@ internal static class EraTaskbarArt
         int width=era=="11"?Math.Min(16,bounds.Width-4):bounds.Width-4;
         g.FillRectangle(fill,bounds.X+(bounds.Width-width)/2,bounds.Bottom-3,width,era=="11"?3:2);
     }
-    // Action symbols, not simulated telemetry. Network, sound and notification
-    // state remain owned by the real Windows notification area.
-    internal static void DrawTraySymbol(Graphics g,Rectangle bounds,string era,string role,Color ink,bool high)
+    internal static bool UnifiedQuickSettings(string era)=>era=="11";
+    internal static Color TrayBackground(string era)=>era=="XP"?C(0x1697E9):For(era)?.Bar??SystemColors.Control;
+    // Endpoint level/mute are observed, not peak audio or signal strength.
+    // Unknown state is rendered without an invented level.
+    internal static void DrawTraySymbol(Graphics g,Rectangle bounds,string era,string role,Color ink,bool high,
+        int? volume=null,bool? muted=null,HistoricalTrayStatus.LinkKind link=HistoricalTrayStatus.LinkKind.Unknown)
     {
         if(bounds.Width<8||bounds.Height<8)return;
         var state=g.Save();
@@ -61,11 +64,19 @@ internal static class EraTaskbarArt
             {
                 var shape=new PointF[]{new(2,7),new(6,7),new(11,3),new(11,17),new(6,13),new(2,13)};
                 if(old&&!high)g.FillPolygon(brush,shape);else g.DrawPolygon(pen,shape);
-                g.DrawArc(pen,8,6,9,8,-55,110);g.DrawArc(pen,7,2,13,16,-55,110);
+                if(muted==true)
+                {
+                    g.DrawLine(pen,14,7,19,13);g.DrawLine(pen,19,7,14,13);
+                }
+                else if(volume is int level&&level>0)
+                {
+                    g.DrawArc(pen,8,6,9,8,-55,110);
+                    if(level>33)g.DrawArc(pen,7,2,13,16,-55,110);
+                }
             }
             else if(role=="network")
             {
-                if(old||era=="8")
+                if(old||era=="8"||link!=HistoricalTrayStatus.LinkKind.Wireless)
                 {
                     g.DrawRectangle(pen,2,3,14,10);g.DrawLine(pen,9,13,9,16);g.DrawLine(pen,5,16,13,16);
                     if(old&&!high){using var blue=new SolidBrush(C(0x75C7F0));g.FillRectangle(blue,4,5,10,6);}

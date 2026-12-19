@@ -353,25 +353,32 @@ internal sealed class ReplacementTaskbar : Form
         _taskView.AccessibleName = MainWindow.StudioText("Task View", "Προβολή εργασιών");
         _taskView.Click += (_, _) => VirtualWorkspaces.OpenTaskView();
         _clock.AccessibleName = MainWindow.StudioText("Clock and calendar", "Ρολόι και ημερολόγιο");
-        _clock.Click += (_, _) => TrayApplicationContext.OpenPage?.Invoke("Widgets");
+        _clock.Click += (_, _) =>
+        {
+            if(HistoricalPalette==null){TrayApplicationContext.OpenPage?.Invoke("Widgets");return;}
+            if(!Admission||SafeModeService.IsSafeMode)return;
+            if(EraTaskbarArt.UnifiedQuickSettings(_textEra))RunGesture("Notifications");
+            else OpenSettings("ms-settings:dateandtime");
+        };
         _tray.AccessibleName=MainWindow.StudioText("Open Windows notification area","Περιοχή ειδοποιήσεων Windows");
         _tray.Click+=(_,_)=>OpenNativeTray();
         _tray.Text="⌃";
         _sound.AccessibleName=MainWindow.StudioText("Sound settings","Ρυθμίσεις ήχου");
         _network.AccessibleName=MainWindow.StudioText("Network settings","Ρυθμίσεις δικτύου");
         _notices.AccessibleName=MainWindow.StudioText("Notifications","Ειδοποιήσεις");
-        _sound.Click+=(_,_)=>RunGesture("Volume");
-        _network.Click+=(_,_)=>{if(Admission&&!SafeModeService.IsSafeMode)OpenSettings("ms-settings:network");};
+        _sound.Click+=(_,_)=>OpenTrayAction("sound");
+        _network.Click+=(_,_)=>OpenTrayAction("network");
         _notices.Click+=(_,_)=>RunGesture("Notifications");
         _battery.AccessibleName=MainWindow.StudioText("Power and battery","Ενέργεια και μπαταρία");
-        _battery.Click+=(_,_)=>{if(Admission&&!SafeModeService.IsSafeMode)OpenSettings("ms-settings:powersleep");};
+        _battery.Click+=(_,_)=>OpenTrayAction("battery");
         _battery.Paint+=(_,e)=>EraTaskbarArt.DrawBattery(e.Graphics,_battery.ClientRectangle,_textEra,_battery.ForeColor,_trayStatus.BatteryPercent,_trayStatus.Charging,SystemInformation.HighContrast);
  
         foreach(var (button,role) in new[]{(_sound,"sound"),(_network,"network"),(_notices,"notifications")})
         {
             _appTips.SetToolTip(button,button.AccessibleName);
             button.Paint+=(_,e)=>{
-                EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast);
+                EraTaskbarArt.DrawTraySymbol(e.Graphics,button.ClientRectangle,_textEra,role,button.ForeColor,SystemInformation.HighContrast,
+                    _trayStatus.VolumePercent,_trayStatus.Muted,_trayStatus.Link);
                 if(role=="network"&&_trayStatus.NetworkAvailable==false)EraTaskbarArt.DrawUnavailable(e.Graphics,button.ClientRectangle,button.ForeColor);
             };
         }
@@ -389,6 +396,7 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add("Windows Quick Settings / Γρήγορες ρυθμίσεις", null, (_, _) => RunGesture("Quick settings"));
         menu.Items.Add("Opsis Quick Settings / Γρήγορες ρυθμίσεις Opsis", null, (_, _) => RunGesture("Opsis Quick settings"));
         menu.Items.Add("Volume / Ένταση", null, (_, _) => RunGesture("Volume"));
+        menu.Items.Add("OPSIS Widgets / Μικροεφαρμογές",null,(_,_)=>TrayApplicationContext.OpenPage?.Invoke("Widgets"));
         menu.Items.Add("Windows taskbar and tray settings / Ρυθμίσεις γραμμής εργασιών", null, (_, _) => OpenSettings("ms-settings:taskbar"));
         menu.Items.Add("Notification settings", null, (_, _) => OpenSettings("ms-settings:notifications"));
         menu.Items.Add("Sound settings", null, (_, _) => OpenSettings("ms-settings:sound"));
@@ -458,6 +466,17 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
+    private void OpenTrayAction(string role)
+    {
+        if(!Admission||SafeModeService.IsSafeMode||!Visible)return;
+        if(EraTaskbarArt.UnifiedQuickSettings(_textEra)){RunGesture("Quick settings");return;}
+        switch(role)
+        {
+            case "sound":RunGesture("Volume");break;
+            case "network":OpenSettings("ms-settings:network");break;
+            case "battery":OpenSettings("ms-settings:powersleep");break;
+        }
+    }
     private void RefreshHistoricalTray(bool force=false)
     {
         if(HistoricalPalette==null){_battery.Visible=false;return;}
@@ -479,7 +498,22 @@ internal sealed class ReplacementTaskbar : Form
             false=>"No active network interface / Χωρίς ενεργή διεπαφή δικτύου",
             _=>"Network status unavailable / Άγνωστη κατάσταση δικτύου"
         });
-        if(changed||force){_battery.Invalidate();_network.Invalidate();}
+        string soundText=next.Muted==true?"Muted / Σίγαση":
+            next.VolumePercent is int level?$"Volume / Ένταση: {level}%":"Audio status unavailable / Άγνωστη κατάσταση ήχου";
+        string suffix=EraTaskbarArt.UnifiedQuickSettings(_textEra)?" · Quick settings / Γρήγορες ρυθμίσεις":"";
+        _sound.AccessibleName=soundText+suffix;
+        _appTips.SetToolTip(_sound,soundText+suffix);
+        if(next.NetworkAvailable==true)
+        {
+            string kind=next.Link switch{HistoricalTrayStatus.LinkKind.Wireless=>"Wi-Fi interface / Διεπαφή Wi-Fi",
+                HistoricalTrayStatus.LinkKind.Wired=>"Ethernet interface / Διεπαφή Ethernet",
+                HistoricalTrayStatus.LinkKind.Mixed=>"Multiple interfaces / Πολλαπλές διεπαφές",_=>"Network interface / Διεπαφή δικτύου"};
+            _appTips.SetToolTip(_network,kind+" · Internet not verified"+suffix);
+        }
+        _network.AccessibleName=_appTips.GetToolTip(_network);
+        _battery.AccessibleName=batteryText+suffix;
+        _appTips.SetToolTip(_battery,batteryText+suffix);
+        if(changed||force){_battery.Invalidate();_network.Invalidate();_sound.Invalidate();}
     }
 
     private void ApplyState(IReadOnlyList<string> pins, IEnumerable<WinApi.AppWindow> windows, IntPtr active, OpsisTaskbarDesigner.Profile profile)
@@ -535,7 +569,12 @@ internal sealed class ReplacementTaskbar : Form
         bool room=vertical?Height>=320:Width>=420;
         _trayRoom=room;
         _sound.Visible=_network.Visible=historical!=null&&room;
-        _notices.Visible=historical!=null&&room&&textEra is "10" or "11";
+        // 11 uses the date/time region for notification center, not the
+        // separate 10-era Action Center button.
+        _notices.Visible=historical!=null&&room&&textEra=="10";
+        _clock.AccessibleName=historical==null?"Widgets / Μικροεφαρμογές":
+            textEra=="11"?"Date and notifications / Ημερομηνία και ειδοποιήσεις":"Date and time settings / Ρυθμίσεις ημερομηνίας και ώρας";
+        _appTips.SetToolTip(_clock,_clock.AccessibleName);
         _tray.Visible=historical!=null;
         _tray.Text=EraTaskbarArt.TrayGlyph(textEra);
         _desktop.Visible=_desktopRequested;
@@ -630,6 +669,7 @@ internal sealed class ReplacementTaskbar : Form
                 }
             }
             _appTips.SetToolTip(item,label);
+            item.Disposed+=(_,_)=>{if(!IsDisposed&&!Disposing)_appTips.SetToolTip(item,null);};
             if(EraTaskbarArt.IconOnly(_textEra))
                 item.Paint+=(_,e)=>{
                     if(ReferenceEquals(item,_activeItem)&&!SystemInformation.HighContrast)
@@ -696,7 +736,9 @@ internal sealed class ReplacementTaskbar : Form
         if(!contrast && historical!=null)
         {
             bool chrome=ReferenceEquals(button,_start)||ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_desktop)||ReferenceEquals(button,_taskView)||ReferenceEquals(button,_sound)||ReferenceEquals(button,_network)||ReferenceEquals(button,_notices)||ReferenceEquals(button,_battery);
-            button.BackColor=chrome?historical.Bar:active?historical.Active:historical.Button;
+            bool trayPart=ReferenceEquals(button,_clock)||ReferenceEquals(button,_tray)||ReferenceEquals(button,_sound)||
+                ReferenceEquals(button,_network)||ReferenceEquals(button,_notices)||ReferenceEquals(button,_battery);
+            button.BackColor=trayPart?EraTaskbarArt.TrayBackground(_textEra):chrome?historical.Bar:active?historical.Active:historical.Button;
             button.ForeColor=historical.Ink;
             button.FlatAppearance.BorderSize=chrome?0:active?1:historical.Raised?1:0;
             button.FlatAppearance.BorderColor=historical.Edge;

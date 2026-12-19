@@ -207,21 +207,10 @@ internal sealed class ClassicStartMenu : Form
     }
 
     // A small coloured button face with a symbol of the Windows symbol font.
-    private Bitmap Square(Color colour, string glyph, int size)
+    private Bitmap PowerPicture(string role,int size)
     {
-        var picture = new Bitmap(size, size);
-        using var g = Graphics.FromImage(picture);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        using var fill = new SolidBrush(colour);
-        g.FillRectangle(fill, 0, 0, size - 1, size - 1);
-        using var edge = new Pen(Color.White);
-        g.DrawRectangle(edge, 0, 0, size - 1, size - 1);
-        using var font = new Font("Segoe MDL2 Assets", size * .55f, GraphicsUnit.Pixel);
-        using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(glyph, font, Brushes.White, new RectangleF(0, 1, size, size), format);
-        _pictures.Add(picture);
-        return picture;
+        var picture=EraStartPowerArt.Render(_style,role,size,SystemInformation.HighContrast);
+        _pictures.Add(picture);return picture;
     }
 
     // A drawn picture for the user: a head and shoulders on a coloured square.
@@ -303,10 +292,10 @@ internal sealed class ClassicStartMenu : Form
             column + S(8), top + S(2), width - column - S(12), S(29), Color.FromArgb(10, 36, 106), icons: true);
 
         var off = Item(T("Turn Off Computer", "Τερματισμός"), null, Color.White, new Rectangle(width - S(156), bottom + S(6), S(152), S(32)),
-            Square(Color.FromArgb(214, 66, 36), "", S(22)));
+            PowerPicture("shutdown",S(22)));
         off.Click += (_, _) => Power("Shut down");
         var log = Item(T("Log Off", "Αποσύνδεση"), null, Color.White, new Rectangle(width - S(282), bottom + S(6), S(122), S(32)),
-            Square(Color.FromArgb(232, 160, 26), "", S(22)));
+            PowerPicture("signout",S(22)));
         log.Click += (_, _) => Power("Sign out");
     }
 
@@ -347,15 +336,15 @@ internal sealed class ClassicStartMenu : Form
         else
         {
             int left = x + S(2);
-            foreach (var (glyph, colour, name, action) in new (string, Color, string, Action<Control>)[]
+            foreach (var (role, name, action) in new (string, string, Action<Control>)[]
             {
-                ("", Color.FromArgb(214, 122, 24), T("Shut down", "Τερματισμός"), _ => Power("Shut down")),
-                ("", Color.FromArgb(90, 104, 122), T("Lock", "Κλείδωμα"), _ => Power("Lock")),
-                ("", Color.FromArgb(90, 104, 122), T("More power options", "Άλλες επιλογές τροφοδοσίας"), PowerMenu)
+                ("shutdown", T("Shut down", "Τερματισμός"), _ => Power("Shut down")),
+                ("lock", T("Lock", "Κλείδωμα"), _ => Power("Lock")),
+                ("more", T("More power options", "Άλλες επιλογές τροφοδοσίας"), PowerMenu)
             })
             {
                 var button = Item("", null, Color.White, new Rectangle(left, height - S(38), S(38), S(30)));
-                button.Image = Square(colour, glyph, S(24));
+                button.Image = PowerPicture(role,S(24));
                 button.AccessibleName = name;
                 _tips.SetToolTip(button, name);
                 button.Click += (_, _) => action(button);
@@ -804,6 +793,8 @@ internal sealed class ClassicStartMenu : Form
 
     private void Popup(ContextMenuStrip menu, Control owner, Point at)
     {
+        if(!SystemInformation.HighContrast&&EraClassicControlArt.Supports(_style))
+            menu.Renderer=new EraExplorerMenuRenderer(_style);
         _ownedPopup = menu;
         menu.Closed += (_, _) =>
         {

@@ -21,6 +21,7 @@ public class EraChromeWindow : Form
     private CaptionButton? _minimize, _maximize, _close;
     private bool _customFrame;
     private bool _changingFrame;
+    private FormWindowState _lastFrameState=FormWindowState.Normal;
     private WindowsAeroEffects.Appearance? _aeroAppearance;
     private bool _aeroFrameExtended;
     private readonly WindowsAeroEffects.OwnPeekPolicy _peekPolicy=new();
@@ -70,9 +71,14 @@ public class EraChromeWindow : Form
     internal static bool TryNativePalette(string era, out Color caption, out Color text, out Color border, out int corners)
     {
         var p = ColorsFor(era,true);
-        caption=p.Bottom; text=p.Ink; border=p.Edge; corners=p.Round?2:1;
+        caption=p.Bottom; text=p.Ink; border=p.Edge; corners=CornerPreference(era,false);
         return era is "XP" or "Vista" or "7" or "8" or "10" or "11";
     }
+
+    // DWM only provides supported host corner preferences, not custom
+    // XP/Aero frame geometry. Small rounding is a bounded approximation.
+    internal static int CornerPreference(string era,bool maximized)
+        =>maximized||era is "8" or "10"?1:era is "XP" or "Vista" or "7"?3:2;
 
     private static Palette ColorsFor(string era, bool active)
     {
@@ -109,7 +115,7 @@ public class EraChromeWindow : Form
             Activated += (_,_) => {ApplyMaterial();InvalidateCaption();};
             Deactivate += (_,_) => InvalidateCaption();
             TextChanged += (_,_) => InvalidateCaption();
-            Resize += (_,_) => InvalidateCaption();
+            Resize += (_,_) => {if(_lastFrameState!=WindowState)ApplyMaterial();InvalidateCaption();};
             DpiChanged += (_,_) => {LayoutCaption();ApplyMaterial();};
         }
         ApplyShellTypography();
@@ -243,7 +249,8 @@ public class EraChromeWindow : Form
             WindowsAeroEffects.TryExtendFrame(Handle,0);
             GlassBlur.TryApplySystemBackdrop(Handle,mica?2:1);
         }
-        int corner=_customFrame?(_chromeEra is "8" or "10"?1:2):0;
+        _lastFrameState=WindowState;
+        int corner=_customFrame?CornerPreference(_chromeEra,WindowState==FormWindowState.Maximized):0;
         var c=CurrentPalette.Edge;
         int border=_customFrame?(c.R|(c.G<<8)|(c.B<<16)):unchecked((int)0xffffffff);
         try

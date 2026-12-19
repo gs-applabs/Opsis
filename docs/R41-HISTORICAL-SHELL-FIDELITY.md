@@ -46,3 +46,6 @@ The hosted Core Foundation workflow exports all 37 roles × 6 eras × 6 sizes (1
 
 ## PASS 30B — remaining control coverage
 Both companion file and places lists now attempt historical scrollbar paint using measured native geometry; modern volume trackbar uses era-specific art and real value, dropdown field outline uses native item bounds. The evidence sheets include scrollbar and modern slider artwork. Native nonclient painting is explicitly provisional; real drag/keyboard and DPI/host repaint verification remain necessary.
+
+## PASS 31A — historical shell state and power affordances
+XP lighter notification area and labeled taskbar preview, independent XP/Vista power signs, actual endpoint scalar/mute and local link type, and Windows 11 shared Quick Settings invocation are wired into the companion shell. The read-only snapshot is shared across displays and returns unknown when stale. Caption requests distinguish small classic rounding, square 8/10/maximized, and 11 host rounding; exact native corner geometry and true Aero glass are not certified. Full sources and limitations remain in the design register.

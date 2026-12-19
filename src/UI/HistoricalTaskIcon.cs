@@ -28,10 +28,10 @@ internal static class HistoricalTaskIcon
                 }
                 return null;
             }
-            if(string.IsNullOrWhiteSpace(path)||!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\",StringComparison.Ordinal)
-                ||!File.Exists(path))return null;
+            if(string.IsNullOrWhiteSpace(path)||!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\",StringComparison.Ordinal))return null;
             var root=Path.GetPathRoot(path);
-            if(string.IsNullOrEmpty(root)||new DriveInfo(root).DriveType!=DriveType.Fixed)return null;
+            // Reject mapped or non-fixed drives before filesystem access.
+            if(string.IsNullOrEmpty(root)||new DriveInfo(root).DriveType!=DriveType.Fixed||!File.Exists(path))return null;
             using var icon=Icon.ExtractAssociatedIcon(path);
             if(icon==null)return null;
             using var source=icon.ToBitmap();
