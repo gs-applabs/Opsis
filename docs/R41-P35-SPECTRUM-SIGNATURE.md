@@ -15,3 +15,7 @@ Spectrum now uses the existing bounded tray status reader, previously gated to h
 ## PASS 38 — premium painted icon material and source-contract repair
 
 PASS 36 five workflows succeeded. PASS 37 core stopped at QuickSettingsR41.test.cjs because its literal battery guard moved into HistoricalTrayStatus.BatteryPercent; updated the test to verify both the real call and shared unknown/no-battery/nonfinite/out-of-range guards, without disabling the check. Premium material at logical 32+ adds bounded painted shadow, directional multi-stop fill, clipped highlight and lighter rim; small glyphs and canonical mark preserved. Adds six dark-background icon sheets alongside six light sheets. No GPU activation, historical artwork change, native hooks or release. New CI and visual review pending.
+
+## PASS 38B — exact caption palette evidence
+
+Downloaded PASS 36 artifact 17301206344 (ZIP SHA-256 0c8ad547c74d29b0dc8610a66f7f37f8f774cc963d8087f1528ec7dc3f54f2bc). Independent verification: 222 icon PNG hashes/dimensions/nonempty alpha, six surface sheets, ZIP CRC. Visual inspection of light/dark 96-DPI sheets showed host-light caption faces on the dark sheet. Shared palette constructor and explicit evidence-only palette parameter fix the reproduction; normal host and high contrast paths remain unchanged. Added direct pixel checks. CI pending.

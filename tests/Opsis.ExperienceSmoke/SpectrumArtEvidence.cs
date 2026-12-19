@@ -67,7 +67,14 @@ internal static class SpectrumArtEvidence
             foreach(int dpi in new[]{96,144,192})
             {
                 if(SpectrumShellStyle.RailWidth(300,dpi)<110)throw new InvalidOperationException("Rail width");
-                int unit=dpi/96;
+                var caption=EraChromeWindow.SpectrumCaptionPalette(p,true);
+                using(var swatch=new Bitmap(44,34))
+                {
+                    using(var sg=Graphics.FromImage(swatch))
+                        EraChromeWindow.DrawCaptionButton(sg,new Rectangle(0,0,44,34),caption,"Opsis",EraChromeWindow.CaptionAction.Minimize,true,spectrumPalette:p);
+                    if(swatch.GetPixel(0,0).ToArgb()!=p.Base.ToArgb()||swatch.GetPixel(8,8).ToArgb()!=p.Surface.ToArgb())
+                        throw new InvalidOperationException("Spectrum caption palette mismatch");
+                }
                 using var image=new Bitmap(360*dpi/96,140*dpi/96);
                 using var g=Graphics.FromImage(image);g.Clear(p.Base);g.ScaleTransform(dpi/96f,dpi/96f);
                 SpectrumShellStyle.Ribbon(g,new Rectangle(8,8,344,4),p);
@@ -81,12 +88,12 @@ internal static class SpectrumArtEvidence
                     if(i==2)SpectrumShellStyle.ActiveMark(g,r,p,false);
                     g.DrawString(new[]{"Normal","Hover","Active"}[i],font,ink,r.X+8,r.Y+8);
                 }
-                var palette=EraChromeWindow.PreviewPalette("Opsis",true,null);
+                var palette=caption;
                 for(int i=0;i<3;i++)
                 for(int state=0;state<3;state++)
                 {
                     var action=(EraChromeWindow.CaptionAction)i;
-                    EraChromeWindow.DrawCaptionButton(g,new Rectangle(8+state*116+i*35,78,32,28),palette,"Opsis",action,true,hover:state==1,pressed:state==2);
+                    EraChromeWindow.DrawCaptionButton(g,new Rectangle(8+state*116+i*35,78,32,28),palette,"Opsis",action,true,hover:state==1,pressed:state==2,spectrumPalette:p);
                 }
                 image.Save(Path.Combine(root,$"surfaces-{(dark?"dark":"light")}-{dpi}.png"),ImageFormat.Png);
                 samples++;

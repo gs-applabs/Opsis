@@ -80,12 +80,14 @@ public class EraChromeWindow : Form
     internal static int CornerPreference(string era,bool maximized)
         =>maximized||era is "8" or "10"?1:era is "XP" or "Vista" or "7"?3:2;
 
+    internal static Palette SpectrumCaptionPalette(SpectrumShellStyle.Palette s,bool active)
+        => new(active?s.Surface:s.Base,s.Base,active?s.Cyan:s.Edge,s.Ink,false,true,38,44);
+
     private static Palette ColorsFor(string era, bool active)
     {
         if(era=="Opsis")
         {
-            var s=SpectrumShellStyle.Current;
-            return new(active?s.Surface:s.Base,s.Base,active?s.Cyan:s.Edge,s.Ink,false,true,38,44);
+            return SpectrumCaptionPalette(SpectrumShellStyle.Current,active);
         }
         Palette p = era switch
         {
@@ -413,7 +415,7 @@ public class EraChromeWindow : Form
     }
 
     internal static void DrawCaptionButton(Graphics g,Rectangle bounds,Palette p,string era,CaptionAction action,bool active,
-        bool hover=false,bool pressed=false,bool maximized=false,bool focused=false,int radius=3)
+        bool hover=false,bool pressed=false,bool maximized=false,bool focused=false,int radius=3,SpectrumShellStyle.Palette? spectrumPalette=null)
     {
         var state=g.Save();
         try
@@ -422,7 +424,8 @@ public class EraChromeWindow : Form
             var r=new Rectangle(0,0,bounds.Width,bounds.Height);
             if(r.Width<4||r.Height<4)return;
             bool close=action==CaptionAction.Close;
-            bool high=SystemInformation.HighContrast;
+            // Explicit palette is used only by the component evidence exporter.
+            bool high=SystemInformation.HighContrast&&!(era=="Opsis"&&spectrumPalette!=null);
             bool xp=!high&&era=="XP",aero=!high&&era is ("Vista" or "7");
             bool eight=!high&&era=="8",modern=!high&&era is ("10" or "11"),spectrum=!high&&era=="Opsis";
             var metrics=CaptionMetricsFor(era,action);
@@ -486,7 +489,7 @@ public class EraChromeWindow : Form
             }
             if(spectrum)
             {
-                var s=SpectrumShellStyle.Current;
+                var s=spectrumPalette??SpectrumShellStyle.Current;
                 var face=Rectangle.Inflate(r,-2,-2);
                 if(face.Width>2&&face.Height>2)
                 {
