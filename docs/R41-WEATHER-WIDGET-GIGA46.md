@@ -9,3 +9,5 @@ Existing 30 Studio scenes share the same GPU owner. Release shader/program, buff
 ## GIGA 46C — native Weather widget and provider admission
 
 Native widget clears prior-city data immediately, rejects old-coordinate results, exposes full text to accessibility and treats cached stale observations as retryable using the existing interval. Canonical Open-Meteo requires actual time, code and wind, rather than fabricating current clear/calm. Shared WeatherHub initializes once even when different locations first request in parallel; optional meteorological values receive finite/range checks. Existing 30 Studio scenes and weather catalogs unchanged. Fresh CI pending.
+
+PASS47A: plugin compatibility run 50532854907 failed on two Node fixtures: new poster fixture omitted studio-landscapes dependency; existing WebGL mock lacked MAX_TEXTURE_SIZE/getError. Correct fixtures to model actual browser load order and GPU API, retain context-loss tests, add release idempotence/reacquisition and oversize texture tests. No production renderer behavior changed by this correction.

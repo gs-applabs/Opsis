@@ -6,6 +6,7 @@ const source=fs.readFileSync(require.resolve('../src/Widgets/wallpaper/studio-sc
 test('poster fallback can release and reacquire a scene without a GPU',()=>{
  const images=[],canvas={width:64,height:64,addEventListener(){},getContext(){return null;}};
  const sandbox={document:{createElement:()=>canvas},Image:class{constructor(){images.push(this);this.complete=true;this.naturalWidth=100;this.naturalHeight=50;}},console};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/Widgets/wallpaper/studio-landscapes.js'),'utf8'),sandbox);
  vm.runInNewContext(source,sandbox);
  const api=sandbox.OpsisStudioScenes;
  const draws=[];const ctx={save(){},restore(){},setTransform(){},drawImage(...args){draws.push(args);},fillRect(){}};

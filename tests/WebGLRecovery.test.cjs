@@ -9,15 +9,20 @@ const assert = require('node:assert/strict');
 const root = path.join(__dirname, '../src/Widgets/wallpaper');
 function fixture() {
     let created = 0, missing = false, invalid = false;
-    const calls = { buffers: 0, programs: 0, deleted: 0, draws: 0, photos: 0 };
+    const calls = { buffers: 0, programs: 0, deleted: 0, draws: 0, photos: 0, buffersDeleted: 0, texturesDeleted: 0 };
     const images = [];
     const handlers = new Map();
     const gl = new Proxy({
         createBuffer() { calls.buffers++; return {}; },
         createProgram() { calls.programs++; return {}; },
         deleteProgram() { calls.deleted++; },
+        deleteBuffer() { calls.buffersDeleted++; },
+        deleteTexture() { calls.texturesDeleted++; },
         createShader: () => ({}),
         createTexture: () => ({}),
+        MAX_TEXTURE_SIZE: 0x0D33, NO_ERROR: 0,
+        getParameter: name => name === 0x0D33 ? 4096 : 0,
+        getError: () => 0,
         getShaderParameter: () => true,
         getProgramParameter: () => !invalid,
         getProgramInfoLog: () => 'mock shader link error',
@@ -56,7 +61,8 @@ function fixture() {
             assert.ok(recoveryEnabled);
         },
         restore() { missing = false; handlers.get('webglcontextrestored')?.(); },
-        failLink(flag) { invalid = flag; }
+        failLink(flag) { invalid = flag; },
+        release() { sandbox.OpsisStudioScenes.release(); }
     };
 }
 
@@ -96,4 +102,17 @@ test('release a failed shader program and retry after a context restore', () => 
     f.restore();
     f.draw('Studio Aurora');
     assert.equal(f.calls.draws, 1);
+});
+
+test('release retires each GPU resource once; resume creates new resources',()=>{
+ const f=fixture();f.draw('Studio Forest');const retired=f.images[0];
+ f.release();f.release();
+ assert.deepEqual([f.calls.deleted,f.calls.buffersDeleted,f.calls.texturesDeleted],[1,1,1]);
+ assert.equal(retired.onload,null);
+ f.draw('Studio Forest');f.images.at(-1).onload();f.draw('Studio Forest');
+ assert.deepEqual([f.calls.buffers,f.calls.programs,f.calls.photos],[2,2,1]);
+});
+test('oversize photo plate does not upload and procedural rendering continues',()=>{
+ const f=fixture();f.draw('Studio Forest');const image=f.images[0];image.naturalWidth=8192;image.onload();f.draw('Studio Forest');
+ assert.equal(f.calls.photos,0);assert.equal(f.calls.draws,2);
 });
