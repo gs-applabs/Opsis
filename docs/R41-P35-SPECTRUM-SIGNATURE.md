@@ -27,3 +27,5 @@ PASS39 four exact CI workflows passed. Original Spectrum 36 semantic roles now h
 ## GIGA PASS 44B — Spectrum command and status surfaces
 
 Spectrum Explorer now uses address/commands/tabs, labeled original Spectrum command glyphs and existing guarded action callbacks, sorting/view/more and bounded per-tab history. 11 keeps its existing icon-first bar and independent glyphs. Actual Spectrum taskbar uses independent colored status art driven by the existing snapshot, distinguishes unknown from known state and does not invent network signal or notification count. High contrast falls back to existing system art. Start rail narrow-width and DPI sizing improved. Six new headless command/status sheets; fresh CI and visual acceptance pending. No new polling, shell owner or production release.
+
+PASS44C: align rail bounds assertion with narrower adaptive design and activate guarded breadcrumb path presentation in Spectrum. PASS44A core workflow 50498275043 stopped earlier at SDK2 actual worker startup (Enabled SDK2 package did not start); historical manifest verification has not yet been rerun to completion at this commit. No skipped or relaxed worker gate.

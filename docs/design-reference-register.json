@@ -1363,6 +1363,31 @@
       "validation": "Six new command/status contact sheets light/dark at 96/144/192 DPI, glyph uniqueness; existing historical audit remains separate. Live profile, keyboard, DPI and physical acceptance pending.",
       "limitations": "No native shell replacement certification, actual status telemetry remains bounded existing snapshot, no GPU compositor changes; labels and role geometry authored rather than historical.",
       "assetRights": "Original procedural art and canonical existing Spectrum artwork; no copied assets."
+    },
+    {
+      "id": "R41-P44C-SPECTRUM-BOUNDS",
+      "kind": "design",
+      "target": "Spectrum address breadcrumb and adaptive rail acceptance",
+      "paths": [
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs",
+        "src/UI/EraExplorerBreadcrumbs.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://develop.kde.org/hig/layout_and_nav/",
+          "type": "primary design guide",
+          "version": "KDE HIG online 2026-12-19"
+        },
+        {
+          "url": "https://developer.gnome.org/hig/guidelines/adaptive.html",
+          "type": "primary design guide",
+          "version": "GNOME HIG online 2026-12-19"
+        }
+      ],
+      "decisions": "Enable existing local-path breadcrumb owner for Spectrum in addition to prior supported profiles. Narrow rail test checks explicit 80–100 pixel bound at 300 width and DPI-scaled maximum at 900 width. Retain all local path validation and XP exception.",
+      "validation": "Updated existing smoke assertion; fresh CI pending.",
+      "limitations": "Headless bounds and path tests do not certify live mixed-DPI layouts.",
+      "assetRights": "No external assets."
     }
   ]
 }

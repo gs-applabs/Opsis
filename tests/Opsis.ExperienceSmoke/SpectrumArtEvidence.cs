@@ -149,7 +149,9 @@ internal static class SpectrumArtEvidence
                 throw new InvalidOperationException("Spectrum active marker contrast");
             foreach(int dpi in new[]{96,144,192})
             {
-                if(SpectrumShellStyle.RailWidth(300,dpi)<110)throw new InvalidOperationException("Rail width");
+                int rail=SpectrumShellStyle.RailWidth(300,dpi);
+                if(rail<80||rail>100||SpectrumShellStyle.RailWidth(900,dpi)>Math.Max(110,220*dpi/96))
+                    throw new InvalidOperationException("Rail width");
                 var caption=EraChromeWindow.SpectrumCaptionPalette(p,true);
                 using(var swatch=new Bitmap(44,34))
                 {
