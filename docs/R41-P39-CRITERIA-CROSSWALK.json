@@ -1,0 +1,1763 @@
+{
+  "schema": 1,
+  "pass": "R41-P39",
+  "sourceCommit": "a34f5297f9b92dc4ef057dc1bb1dcc4c6692eb32",
+  "centralRegistryCommit": "ff8b99b201b3bec453dba245778a1146f1fe9c5f",
+  "sourceTreeComplete": true,
+  "scope": "All 87 historical operational criterion IDs crosswalked to verified-present owner paths and scoped evidence. Path presence is not code completeness. Historical state unchanged, original exact requirements may be unrecovered. Not full semantic review of every source or certification.",
+  "counts": {
+    "verified": 29,
+    "implemented": 6,
+    "unassessed": 52
+  },
+  "workflowScope": {
+    "50467666107": "exact current core: module registry, dependency pins, SDK2 lifecycle, process crash restore, host build/startup/shutdown, Explorer tab tests, component exports and installer compile",
+    "50467666197": "exact current paired installer upgrade and interrupted copy/settings/uninstall",
+    "50467666177": "exact current hosted plugin ABI/shared UI + live four-app coexistence/transport and Media Suite tests",
+    "50467666100": "exact current design reference gate",
+    "50466904039": "PASS37 ancestor only: live single and grouped taskbar previews without Explorer restart"
+  },
+  "artifact": {
+    "id": 17301876659,
+    "run": 50467666107,
+    "sha256": "9caed59f8250cb42daf0aefa76125a47b289df144409a7dbaf9192636d94a867",
+    "independentChecks": "ZIP CRC and SHA-256, 222 unique declared paths, all PNG hashes, dimensions and nonempty alpha; 12 icon sheets and six surface sheets present",
+    "visualReview": "dark 48px icon and dark 96dpi surface inspected; dark caption faces now correct; not physical acceptance"
+  },
+  "rows": [
+    {
+      "id": "GS2-O01.1",
+      "title": "Inventory Opsis module identities and owners",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O01"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/module-3800-matrix.json",
+        "src/Services/ModuleDependencyGraph.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "48 canonical modules audit and owner mapping passed",
+      "remaining": "Confirm final release module inventory against original requirements",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O01.2",
+      "title": "Validate dependency graph and registration invariants",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O01"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/module-3800-matrix.json",
+        "src/Services/ModuleDependencyGraph.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Pure core policies and module registry integration passed",
+      "remaining": "Preserve dependency/registration coverage at final release SHA",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O01.3",
+      "title": "Exercise module registry on actual host",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O01"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/module-3800-matrix.json",
+        "src/Services/ModuleDependencyGraph.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Actual host registry integration and startup passed",
+      "remaining": "Repeat installed profile and host acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O02.1",
+      "title": "Exercise recovery UI and journal on real profile",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O02"
+      ],
+      "sourcePaths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/OpsisRecoveryHub.SettingsJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        "tests/Opsis.RecoverySmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Recovery owner and UI source path present; UI not exercised by these steps",
+      "remaining": "Exercise recovery UI on approved real profile",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O02.2",
+      "title": "Inject failed writes and verify rollback",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O02"
+      ],
+      "sourcePaths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/OpsisRecoveryHub.SettingsJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        "tests/Opsis.RecoverySmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Durable settings restore across actual process crashes passed",
+      "remaining": "Review crash cases against native registry restore scope",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O02.3",
+      "title": "Verify native registry recovery with approved test profile",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O02"
+      ],
+      "sourcePaths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/OpsisRecoveryHub.SettingsJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        "tests/Opsis.RecoverySmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Installer rollback and existing settings preservation passed",
+      "remaining": "Original-user registry recovery remains physical gate",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O03.1",
+      "title": "Validate shell feature admission and dependencies",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O03"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPicker.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Existing owner/journal source and pure policy gate",
+      "remaining": "Complete provider dependency and admission case matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O03.2",
+      "title": "Test compatibility hold and owner isolation",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O03"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPicker.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Prior exact VM tests cover preview, not full owner handoff",
+      "remaining": "Compatibility hold, external ownership and interruption matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O03.3",
+      "title": "Run native desktop feature acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O03"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPicker.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Live taskbar VM tested at PASS37 ancestor",
+      "remaining": "Full live native shell acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O04.1",
+      "title": "Audit existing desktop feature controls and wiring",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O04"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DeskStripWindow.cs",
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Services/GlassService.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "DeskStrip and edge owner paths present",
+      "remaining": "Inspect complete controls and wiring",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O04.2",
+      "title": "Implement missing confirmed behavior in existing owner",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O04"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DeskStripWindow.cs",
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Services/GlassService.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "Existing DeskStrip and glass integration paths present",
+      "remaining": "Reconcile unimplemented FLOAT/DeskStrip behavior",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O04.3",
+      "title": "Run focused native UI tests",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O04"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DeskStripWindow.cs",
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Services/GlassService.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "No exact live DeskStrip/FLOAT step established",
+      "remaining": "Native multi-monitor edge and hide/show tests",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O05.1",
+      "title": "Audit existing appearance controls and settings persistence",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O05"
+      ],
+      "sourcePaths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/Services/TaskbarViewProfiles.cs",
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/Services/ShellPreferenceTransaction.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "PASS36–37 palette, active marker, tray and persisted profile owners",
+      "remaining": "Audit every taskbar option and restart persistence",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O05.2",
+      "title": "Implement missing confirmed behavior without parallel owner",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O05"
+      ],
+      "sourcePaths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/Services/TaskbarViewProfiles.cs",
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/Services/ShellPreferenceTransaction.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "PASS37 live single/group previews passed; current icon source compiled",
+      "remaining": "Remaining tray/icon and native owner parity",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O05.3",
+      "title": "Run theme and rollback acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O05"
+      ],
+      "sourcePaths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "src/Services/TaskbarViewProfiles.cs",
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/Services/ShellPreferenceTransaction.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "PASS37 VM preview is not all-theme rollback",
+      "remaining": "Run all profiles with rollback and mixed DPI",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O06.1",
+      "title": "Validate command search and history input",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O06"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DesktopLauncher.cs",
+        "src/UI/MainWindow.UniversalSearch.cs",
+        "tests/ClassicStartR41.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Existing search/launcher and history-related sources; source tests run in compatibility",
+      "remaining": "Verify search input/history behavior across locales",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O06.2",
+      "title": "Test command routing and restart persistence",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O06"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DesktopLauncher.cs",
+        "src/UI/MainWindow.UniversalSearch.cs",
+        "tests/ClassicStartR41.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "PASS36 start rail and current compiled host",
+      "remaining": "Restart and routing acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O06.3",
+      "title": "Exercise keyboard navigation and accessibility",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O06"
+      ],
+      "sourcePaths": [
+        "src/Widgets/DesktopLauncher.cs",
+        "src/UI/MainWindow.UniversalSearch.cs",
+        "tests/ClassicStartR41.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Keyboard/accessibility paths exist; no complete live matrix established",
+      "remaining": "Complete focus, keyboard and accessibility matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O07.1",
+      "title": "Inventory existing desktop layout behavior",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O07"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/Services/ExplorerTabLifecycle.cs",
+        "src/Services/ExplorerSessionStore.cs",
+        "tests/Opsis.ShellSmoke/ExplorerTabLifecycleChecks.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Explorer owner and deterministic tab regressions passed",
+      "remaining": "Inventory all Explorer layout/profile behavior",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O07.2",
+      "title": "Close confirmed feature gaps in existing modules",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O07"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/Services/ExplorerTabLifecycle.cs",
+        "src/Services/ExplorerSessionStore.cs",
+        "tests/Opsis.ShellSmoke/ExplorerTabLifecycleChecks.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "PASS37 palette and existing bounded commands; no full native parity",
+      "remaining": "Remaining native commands, errors and file operations",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O07.3",
+      "title": "Verify mixed DPI multi-monitor behavior",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O07"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisFileBrowser.cs",
+        "src/Services/ExplorerTabLifecycle.cs",
+        "src/Services/ExplorerSessionStore.cs",
+        "tests/Opsis.ShellSmoke/ExplorerTabLifecycleChecks.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Component DPI evidence only",
+      "remaining": "Actual mixed-DPI multi-monitor acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O08.1",
+      "title": "Inventory existing workspace and automation settings",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O08"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/UI/HistoricalTrayStatus.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "src/Services/VirtualWorkspaces.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Existing workspace and Quick Settings owners identified",
+      "remaining": "Reconcile Spotlight, workspace and automation settings",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O08.2",
+      "title": "Implement confirmed missing behavior in current engines",
+      "historicalState": "implemented",
+      "workstreams": [
+        "Opsis-O08"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/UI/HistoricalTrayStatus.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "src/Services/VirtualWorkspaces.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "PASS38A fixed source contract; current Quick Settings test passed",
+      "remaining": "Verify on supported brightness/audio/power hardware",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O08.3",
+      "title": "Test session changes and cancellation",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O08"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/UI/HistoricalTrayStatus.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "src/Services/VirtualWorkspaces.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Existing cancellation/session policies, no complete live matrix established",
+      "remaining": "Session transitions, lock and cancellation tests",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O09.1",
+      "title": "Recover exact original scope before coding",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O09"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisTrayMenu.cs",
+        "src/Widgets/TrayApplicationContext.cs",
+        "src/Widgets/HotkeyDiagnosticDialog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "Tray owners identified; original exact scope not recovered",
+      "remaining": "Recover original requirements",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O09.2",
+      "title": "Implement only approved behavior in existing owner",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O09"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisTrayMenu.cs",
+        "src/Widgets/TrayApplicationContext.cs",
+        "src/Widgets/HotkeyDiagnosticDialog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "Current source paths do not establish full approved scope",
+      "remaining": "Close only approved missing behavior",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O09.3",
+      "title": "Run security and native acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O09"
+      ],
+      "sourcePaths": [
+        "src/UI/OpsisTrayMenu.cs",
+        "src/Widgets/TrayApplicationContext.cs",
+        "src/Widgets/HotkeyDiagnosticDialog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "No complete security/native tray gate established",
+      "remaining": "Verify tray actions, keyboard and security",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O10.1",
+      "title": "Validate plugin identity ABI and product compatibility",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O10"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginHost.cs",
+        "src/Services/PluginCompatibilityCatalog.cs",
+        "src/Services/PluginTrust.cs",
+        "tests/Opsis.PluginWorkerSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Exact plugin 1.0.0.0 and host ABI checked",
+      "remaining": "Retain exact host/provider pins",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O10.2",
+      "title": "Verify shared lifecycle and scoped trust approval",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O10"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginHost.cs",
+        "src/Services/PluginCompatibilityCatalog.cs",
+        "src/Services/PluginTrust.cs",
+        "tests/Opsis.PluginWorkerSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "SDK2 actual worker protocol and lifecycle passed",
+      "remaining": "Review final scoped trust/approval profile",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O10.3",
+      "title": "Pass actual current hosted provider matrix",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O10"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginHost.cs",
+        "src/Services/PluginCompatibilityCatalog.cs",
+        "src/Services/PluginTrust.cs",
+        "tests/Opsis.PluginWorkerSmoke/Program.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Hosted calendar/feeds, shared UI and four-app coexistence passed",
+      "remaining": "Re-run exact final distribution matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O11.1",
+      "title": "Validate weather and media source admission",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "tests/WeatherEurope.test.cjs",
+        "tests/WallpaperVideoRecovery.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Weather/media admission sources and weather sky regression step passed",
+      "remaining": "Audit admission/licensing for all sources",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O11.2",
+      "title": "Test resource bounds and fallback",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "tests/WeatherEurope.test.cjs",
+        "tests/WallpaperVideoRecovery.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Existing recovery tests located, not full resource budget evidence",
+      "remaining": "Resource fallback under physical load",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O11.3",
+      "title": "Run actual weather and wallpaper playback matrix",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "tests/WeatherEurope.test.cjs",
+        "tests/WallpaperVideoRecovery.test.cjs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "No complete actual playback matrix in current run",
+      "remaining": "Actual weather/media playback across modes",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O12.1",
+      "title": "Recover exact wallpaper/security requirement",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "Existing wallpaper package owner located",
+      "remaining": "Recover cinematic ownership/security requirements",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O12.2",
+      "title": "Implement missing safety checks in existing wallpaper engine",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "Current safety source exists, exact scope not established",
+      "remaining": "Reconcile all input validation and provenance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O12.3",
+      "title": "Run malformed asset and native acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WallpaperManifest.cs",
+        "src/Services/WallpaperPackages.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [],
+      "observation": "No full malformed asset/native acceptance identified",
+      "remaining": "Malformed asset and native acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O13.1",
+      "title": "Recover exact wallpaper follow-on requirements",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Services/WallpaperGalleryCatalog.cs",
+        "src/Widgets/StudioWallpaperCatalog.cs",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Gallery/renderer owners identified; sky regression is narrow",
+      "remaining": "Recover exact follow-on scene requirements",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O13.2",
+      "title": "Implement approved scene functions in existing renderer",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Services/WallpaperGalleryCatalog.cs",
+        "src/Widgets/StudioWallpaperCatalog.cs",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Existing scene/gallery sources not proof of complete scene scope",
+      "remaining": "Complete approved scene inventory and missing assets",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O13.3",
+      "title": "Verify resource and visual acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "CINEMATIC"
+      ],
+      "sourcePaths": [
+        "src/Services/WallpaperGalleryCatalog.cs",
+        "src/Widgets/StudioWallpaperCatalog.cs",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "src/Widgets/WallpaperWindow.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "No actual all-scene resource/visual gate",
+      "remaining": "Physical render quality and resource matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O14.1",
+      "title": "Verify exact setup intro asset identity",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O14"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Canonical Spectrum artwork and installer compile passed; historical MP4 identity retained",
+      "remaining": "Confirm final R7 MP4 identity in actual candidate",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O14.2",
+      "title": "Exercise interactive and silent setup intro behavior",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O14"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual upgrade workflow passed; interactive/silent intro not isolated here",
+      "remaining": "Interactive/silent intro and skip/volume/reduced motion",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O14.3",
+      "title": "Verify poster fallback and install launch order",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O14"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Installer lifecycle passed, not complete poster/launch-order visual evidence",
+      "remaining": "Poster fallback and first launch sequencing",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O15.1",
+      "title": "Run complete exact 3750 installer matrix",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tools/amd-final-qa/gate-matrix.json"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666197
+      ],
+      "observation": "Actual 3800 candidate upgrade matrix passed; historical 3750 scope distinct",
+      "remaining": "Preserve exact historical 3750 evidence, do not rename as 3800",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O15.2",
+      "title": "Verify recovery and unchanged user settings",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tools/amd-final-qa/gate-matrix.json"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666197
+      ],
+      "observation": "Interrupted copy/settings/uninstall step passed",
+      "remaining": "Repeat final installer/user profile",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS2-O15.3",
+      "title": "Complete physical acceptance or record explicit block",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tools/amd-final-qa/gate-matrix.json"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666197
+      ],
+      "observation": "Physical acceptance not established",
+      "remaining": "Physical acceptance or explicit block",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O16.1",
+      "title": "Reject duplicate lifecycle owner registration and rollback once",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O16"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/ModuleDependencyGraph.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Pure core policies and registry step passed",
+      "remaining": "Final owner-registration exact release test",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O16.2",
+      "title": "Verify dependency-ordered start stop and cancellation",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O16"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/ModuleDependencyGraph.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Actual SDK2 lifecycle and startup/shutdown passed",
+      "remaining": "Cancellation under all session transitions",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O16.3",
+      "title": "Exercise existing host lifecycle on exact Windows build",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O16"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/ModuleDependencyGraph.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Actual host on windows-2025 passed",
+      "remaining": "Physical supported platform lifecycle",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O17.1",
+      "title": "Verify dependency manifest and runtime version admission",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O17"
+      ],
+      "sourcePaths": [
+        "src/Services/DependencyManagerService.cs",
+        "src/Services/DependencyAdmission.cs",
+        "src/Services/DependencyManifest.g.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Dependency manifest projections and binary pins verified",
+      "remaining": "Final manifest and version review",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O17.2",
+      "title": "Test missing and corrupt dependency fallback",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O17"
+      ],
+      "sourcePaths": [
+        "src/Services/DependencyManagerService.cs",
+        "src/Services/DependencyAdmission.cs",
+        "src/Services/DependencyManifest.g.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Pure core policies passed; historical fallback verification retained",
+      "remaining": "Repeat missing/corrupt dependency cases for distribution",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O17.3",
+      "title": "Validate installer and runtime contract match",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O17"
+      ],
+      "sourcePaths": [
+        "src/Services/DependencyManagerService.cs",
+        "src/Services/DependencyAdmission.cs",
+        "src/Services/DependencyManifest.g.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual 3800 host and installer compiled; upgrade passed",
+      "remaining": "Exact release installer/runtime agreement",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O18.1",
+      "title": "Reject malformed resource configuration without releasing safety hold",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O18"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreReconcileBatch.cs",
+        "src/Services/CoreEventDispatch.cs",
+        "src/Services/ResourceEvidence.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Pure core policy gate passed; historical malformed resource criterion retained",
+      "remaining": "Reconcile resource safety hold cases",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O18.2",
+      "title": "Verify fair budgeted batches and resource events",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O18"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreReconcileBatch.cs",
+        "src/Services/CoreEventDispatch.cs",
+        "src/Services/ResourceEvidence.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "Budgeted batch/event source paths identified",
+      "remaining": "Verify fairness and event delivery under sustained workload",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O18.3",
+      "title": "Run exact long-running resource and physical hardware acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O18"
+      ],
+      "sourcePaths": [
+        "src/Services/CoreReconcileBatch.cs",
+        "src/Services/CoreEventDispatch.cs",
+        "src/Services/ResourceEvidence.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107
+      ],
+      "observation": "No long-running physical resource result in current runs",
+      "remaining": "Physical long-running resource matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O19.1",
+      "title": "Verify existing security compatibility and recovery owner coordination",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O19"
+      ],
+      "sourcePaths": [
+        "src/Services/WindowsUpdateGuard.cs",
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Recovery and compatibility owners; crash restore and installer interruption passed",
+      "remaining": "Test owner coordination on real user profile",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O19.2",
+      "title": "Inject startup and shutdown failure",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O19"
+      ],
+      "sourcePaths": [
+        "src/Services/WindowsUpdateGuard.cs",
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Startup/shutdown pass and actual settings crash harness; not full failure injection",
+      "remaining": "Inject startup and shutdown failure cases",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O19.3",
+      "title": "Run real Windows update and safe-mode acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O19"
+      ],
+      "sourcePaths": [
+        "src/Services/WindowsUpdateGuard.cs",
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/CoreStartupScope.cs",
+        "src/Services/RuntimeSessionPolicy.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "No real Windows update and safe-mode test established",
+      "remaining": "Real update/safe-mode acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O20.1",
+      "title": "Verify shell authority and exact owner handoff",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O20"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        ".github/workflows/3750-shell-restart-vm.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Admission owner and recovery journal source identified",
+      "remaining": "Exact owner handoff under competing providers",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O20.2",
+      "title": "Test Explorer restart and rollback journal",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O20"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        ".github/workflows/3750-shell-restart-vm.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Shell restart workflow exists; live preview VM does not restart Explorer",
+      "remaining": "Run exact Explorer restart and rollback journal matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O20.3",
+      "title": "Complete native original-user registry recovery gate",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O20"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellAuthorityManager.cs",
+        "src/Services/ShellPickerRuntimeJournal.cs",
+        "src/Services/OpsisRecoveryHub.LegacyRegistry.cs",
+        ".github/workflows/3750-shell-restart-vm.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50466904039
+      ],
+      "observation": "Historical recovery source and rollback evidence limited",
+      "remaining": "Approved original-user native registry recovery",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O21.1",
+      "title": "Verify shared updater transaction and compatibility admission",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O21"
+      ],
+      "sourcePaths": [
+        "src/Services/UpdateInstallerService.cs",
+        "src/Services/UpdateCheckService.cs",
+        "src/Services/WindowsUpdateGuard.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Update/admission sources and exact installer gate",
+      "remaining": "Retain release-specific updater admission",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O21.2",
+      "title": "Inject package replacement interruption and recovery",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O21"
+      ],
+      "sourcePaths": [
+        "src/Services/UpdateInstallerService.cs",
+        "src/Services/UpdateCheckService.cs",
+        "src/Services/WindowsUpdateGuard.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual upgrade rollback interrupted copy passed",
+      "remaining": "Re-run final interruption recovery",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O21.3",
+      "title": "Run exact update lifecycle acceptance",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O21"
+      ],
+      "sourcePaths": [
+        "src/Services/UpdateInstallerService.cs",
+        "src/Services/UpdateCheckService.cs",
+        "src/Services/WindowsUpdateGuard.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual upgrade and uninstall passed",
+      "remaining": "Verify published update lifecycle, not only development installer",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O22.1",
+      "title": "Verify combined Core and shell platform gates",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O22"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/gate-matrix.json",
+        "tools/amd-final-qa/module-3800-matrix.json",
+        ".github/workflows/3750-core-foundation.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197,
+        50467666177,
+        50466904039
+      ],
+      "observation": "Core/installer/plugin exact gates passed; ancestor VM passed",
+      "remaining": "Complete combined core/shell platform gate",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O22.2",
+      "title": "Run exact clean Windows native integration",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O22"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/gate-matrix.json",
+        "tools/amd-final-qa/module-3800-matrix.json",
+        ".github/workflows/3750-core-foundation.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197,
+        50467666177,
+        50466904039
+      ],
+      "observation": "Actual Windows-2025 host smoke passed, not full native clean install matrix",
+      "remaining": "Clean physical Windows native integration",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O22.3",
+      "title": "Record full release acceptance limitations",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O22"
+      ],
+      "sourcePaths": [
+        "tools/amd-final-qa/gate-matrix.json",
+        "tools/amd-final-qa/module-3800-matrix.json",
+        ".github/workflows/3750-core-foundation.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197,
+        50467666177,
+        50466904039
+      ],
+      "observation": "This audit records limitations and exact source",
+      "remaining": "Final release approval with all unresolved limitations",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O23.1",
+      "title": "Verify existing 3750 consumer UI contracts",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-UI-ADOPTION"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginUiStyle.cs",
+        "docs/SIGNATURE-COMPOSITION-PREVIEW.md",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Exact host and plugin shared UI identities/bytes passed",
+      "remaining": "Reconcile final exact canonical producer contract",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O23.2",
+      "title": "Integrate certified UI version only after producer gate",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-UI-ADOPTION"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginUiStyle.cs",
+        "docs/SIGNATURE-COMPOSITION-PREVIEW.md",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Pinned shared UI built and actual DLL identity verified; compositor not activated",
+      "remaining": "Verify 0.7 candidate admission and composition separately",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O23.3",
+      "title": "Run mixed theme and DPI integration",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-UI-ADOPTION"
+      ],
+      "sourcePaths": [
+        "src/Services/PluginUiStyle.cs",
+        "docs/SIGNATURE-COMPOSITION-PREVIEW.md",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Component sheets 96/144/192 DPI, not all-theme physical integration",
+      "remaining": "Mixed-theme/mixed-DPI installed integration",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O24.1",
+      "title": "Verify responsive layout and theme controls",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O24"
+      ],
+      "sourcePaths": [
+        "src/UI/SpectrumShellStyle.cs",
+        "src/UI/SpectrumShellIconArt.cs",
+        "src/UI/EraChromeWindow.cs",
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "Current exact 222 icon integrity plus 12 sheets and six surface samples",
+      "remaining": "Test responsive installed layout/theme controls",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O24.2",
+      "title": "Run complete locale DPI and keyboard matrix",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O24"
+      ],
+      "sourcePaths": [
+        "src/UI/SpectrumShellStyle.cs",
+        "src/UI/SpectrumShellIconArt.cs",
+        "src/UI/EraChromeWindow.cs",
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "DPI component samples, not keyboard/full locale matrix",
+      "remaining": "Complete locale, DPI and keyboard matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O24.3",
+      "title": "Complete physical visual acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O24"
+      ],
+      "sourcePaths": [
+        "src/UI/SpectrumShellStyle.cs",
+        "src/UI/SpectrumShellIconArt.cs",
+        "src/UI/EraChromeWindow.cs",
+        "tests/Opsis.ExperienceSmoke/SpectrumArtEvidence.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "Selected actual 48px dark sheet and 96dpi caption inspected",
+      "remaining": "Physical visual acceptance and logo/material review",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O25.1",
+      "title": "Verify plugin navigation and active owner mapping",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O25"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Services/PluginHost.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Existing module registry and actual hosted plugins passed",
+      "remaining": "Final navigation and owner mapping",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O25.2",
+      "title": "Exercise install activation and shutdown",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O25"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Services/PluginHost.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "SDK2 worker lifecycle and actual startup/shutdown passed",
+      "remaining": "Exercise final installed activation/shutdown",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O25.3",
+      "title": "Run actual host integration with supported SDK",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O25"
+      ],
+      "sourcePaths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/Services/PluginHost.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666177
+      ],
+      "observation": "Actual supported plugin host matrix passed",
+      "remaining": "Re-run final supported SDK host acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O26.1",
+      "title": "Verify existing Help and feature navigation",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O26"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellPicker.cs",
+        "src/UI/MainWindow.Appearance.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.Experience.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "Appearance and main experience owner paths identified",
+      "remaining": "Verify Help and feature navigation against approved scope",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O26.2",
+      "title": "Exercise welcome guide and main UI lifecycle",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O26"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellPicker.cs",
+        "src/UI/MainWindow.Appearance.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.Experience.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "Actual published executable startup/graceful shutdown passed, not welcome guide",
+      "remaining": "Welcome/first-use actual UI lifecycle",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O26.3",
+      "title": "Run full all-theme all-language UX gate",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O26"
+      ],
+      "sourcePaths": [
+        "src/Services/ShellPicker.cs",
+        "src/UI/MainWindow.Appearance.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.Experience.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666100
+      ],
+      "observation": "Component and design gate, not all themes and languages",
+      "remaining": "All-theme/all-language UX matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O27.1",
+      "title": "Verify visualizer and shared native media routing",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O27"
+      ],
+      "sourcePaths": [
+        "src/Services/AudioSpectrumService.cs",
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Widgets/MediaSource.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "Live Media Suite transport in four-app workflow passed; visualizer source exists",
+      "remaining": "Complete visualizer/shared routing assessment",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O27.2",
+      "title": "Test controls across display and device changes",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O27"
+      ],
+      "sourcePaths": [
+        "src/Services/AudioSpectrumService.cs",
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Widgets/MediaSource.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "Current Media Suite renderer/unit/security tests passed, not display/device matrix",
+      "remaining": "Device and monitor changes",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O27.3",
+      "title": "Complete physical audio and visual acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O27"
+      ],
+      "sourcePaths": [
+        "src/Services/AudioSpectrumService.cs",
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Widgets/MediaSource.cs",
+        "src/Widgets/OpsisVolumeFlyout.cs"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "No physical audio and visual acceptance",
+      "remaining": "Physical audio/visual acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O28.1",
+      "title": "Run actual hosted Crawler and Chronikologio",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O28"
+      ],
+      "sourcePaths": [
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Services/PluginHost.cs",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "Actual Crawler and Chronikologio loaded in host",
+      "remaining": "Repeat final exact provider pin matrix",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O28.2",
+      "title": "Run integrated Media Suite transport and device tests",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-O28"
+      ],
+      "sourcePaths": [
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Services/PluginHost.cs",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "Actual live Media Suite transport and native DSP tests passed",
+      "remaining": "Complete hardware/device coverage",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O28.3",
+      "title": "Complete supported suite coexistence acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-O28"
+      ],
+      "sourcePaths": [
+        "src/Services/MediaSessionIntegrationProbe.cs",
+        "src/Services/PluginHost.cs",
+        ".github/workflows/plugin-compatibility.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666177
+      ],
+      "observation": "Exact four-app coexistence workflow passed within its scoped matrix",
+      "remaining": "Full supported suite coexistence acceptance outside bounded CI",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O29.1",
+      "title": "Verify installer resource identity and exact MP4 asset compile gate",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-core-foundation.yml",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual 3800 installer compiled and archived; canonical artwork verification passed",
+      "remaining": "Verify exact final intro MP4/resource bytes",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O29.2",
+      "title": "Exercise actual upgrade rollback and installed payload",
+      "historicalState": "verified",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-core-foundation.yml",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Actual paired upgrade rollback/interrupted copy/settings/uninstall passed",
+      "remaining": "Repeat exact final installer payload and rollback",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    },
+    {
+      "id": "GS3-O29.3",
+      "title": "Complete distribution acceptance",
+      "historicalState": "unassessed",
+      "workstreams": [
+        "Opsis-ACCEPT"
+      ],
+      "sourcePaths": [
+        "src/UI/InstallerIntro.cs",
+        "tests/IntroAsset.test.cjs",
+        ".github/workflows/3750-core-foundation.yml",
+        ".github/workflows/3750-installer-upgrade.yml"
+      ],
+      "exactOrAncestorWorkflowIds": [
+        50467666107,
+        50467666197
+      ],
+      "observation": "Development installer only, no distribution authorization",
+      "remaining": "Distribution and physical acceptance",
+      "assessment": "scoped evidence/routing only; no full criterion promotion"
+    }
+  ]
+}
