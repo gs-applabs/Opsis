@@ -37,7 +37,7 @@ internal sealed class EraVolumeTrackBar : TrackBar
     {
         // WinForms reflects WM_NOTIFY from the immediate parent to the child.
         if(m.Msg==0x204e&&m.LParam!=IntPtr.Zero&&Orientation==Orientation.Horizontal&&
-            EraClassicControlArt.Supports(_era)&&!SystemInformation.HighContrast)
+            EraModernControlArt.Any(_era)&&!SystemInformation.HighContrast)
         {
             var h=Marshal.PtrToStructure<Header>(m.LParam);
             if(h.Code==-12&&h.From==Handle)
@@ -53,7 +53,12 @@ internal sealed class EraVolumeTrackBar : TrackBar
                         var bounds=d.Rect.Bounds;
                         if(bounds.Width>2&&bounds.Height>2)
                         {
-                            if(item==3)DrawChannel(g,bounds,_era);
+                            if(item==3)
+                            {
+                                if(EraModernControlArt.Supports(_era))
+                                    DrawModernChannel(g,bounds,_era,Maximum>Minimum?(Value-Minimum)/(float)(Maximum-Minimum):0f,Enabled);
+                                else DrawChannel(g,bounds,_era);
+                            }
                             else DrawThumb(g,bounds,_era,!Enabled,(d.State&1)!=0,(d.State&0x40)!=0);
                             m.Result=(IntPtr)4;return; // skip only this native item
                         }
@@ -63,6 +68,27 @@ internal sealed class EraVolumeTrackBar : TrackBar
             }
         }
         base.WndProc(ref m);
+    }
+    internal static void DrawModernChannel(Graphics g,Rectangle bounds,string era,float fraction,bool enabled)
+    {
+        if(bounds.Width<3||bounds.Height<3)return;
+        fraction=Math.Clamp(fraction,0f,1f);
+        float thickness=era=="11"?Math.Min(bounds.Height,4f):bounds.Height;
+        var r=new RectangleF(bounds.X,bounds.Y+(bounds.Height-thickness)/2,bounds.Width,thickness);
+        var saved=g.Save();
+        try
+        {
+            g.SmoothingMode=era=="11"?SmoothingMode.AntiAlias:SmoothingMode.None;
+            using var back=new SolidBrush(Color.FromArgb(era=="11"?170:188,era=="11"?170:188,era=="11"?170:188));
+            g.FillRectangle(back,r);
+            if(fraction>0&&enabled)
+            {
+                r.Width*=fraction;
+                using var active=new SolidBrush(era=="11"?Color.FromArgb(0,103,192):Color.FromArgb(0,120,215));
+                g.FillRectangle(active,r);
+            }
+        }
+        finally{g.Restore(saved);}
     }
     internal static void DrawChannel(Graphics g,Rectangle bounds,string era)
     {
@@ -75,9 +101,46 @@ internal sealed class EraVolumeTrackBar : TrackBar
         g.DrawLine(dark,bounds.Left,bounds.Top,bounds.Left,bounds.Bottom-1);
         g.DrawLine(light,bounds.Left,bounds.Bottom-1,bounds.Right-1,bounds.Bottom-1);
     }
+    private static void DrawModernThumb(Graphics g,Rectangle bounds,string era,bool disabled,bool pressed,bool hot)
+    {
+        var saved=g.Save();
+        try
+        {
+            Color accent=disabled?Color.FromArgb(164,164,164):era=="11"?Color.FromArgb(0,103,192):Color.FromArgb(0,120,215);
+            if(era=="11")
+            {
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                float side=Math.Min(bounds.Width-1,bounds.Height-1);
+                var r=new RectangleF(bounds.X+(bounds.Width-side)/2,bounds.Y+(bounds.Height-side)/2,side,side);
+                using var face=new SolidBrush(Color.White);
+                using var edge=new Pen(Color.FromArgb(170,170,170));
+                g.FillEllipse(face,r);g.DrawEllipse(edge,r);
+                r.Inflate(-side*(pressed?.28f:hot?.18f:.23f),-side*(pressed?.28f:hot?.18f:.23f));
+                using var dot=new SolidBrush(accent);g.FillEllipse(dot,r);
+            }
+            else
+            {
+                // Desktop square-edged 8/10 treatment; retain pointed
+                // horizontal outline rather than substituting Fluent geometry.
+                var r=new RectangleF(bounds.X+.5f,bounds.Y+.5f,bounds.Width-1,bounds.Height-1);
+                using var shape=new GraphicsPath();
+                float shoulder=r.Bottom-r.Height*.25f;
+                shape.AddPolygon(new PointF[]{new(r.Left,r.Top),new(r.Right,r.Top),new(r.Right,shoulder),new(r.Left+r.Width/2,r.Bottom),new(r.Left,shoulder)});
+                using var face=new SolidBrush(disabled?Color.FromArgb(210,210,210):pressed?accent:hot?Color.FromArgb(204,228,247):Color.FromArgb(225,225,225));
+                using var edge=new Pen(disabled?Color.FromArgb(170,170,170):hot||pressed?accent:Color.FromArgb(125,125,125));
+                g.FillPath(face,shape);g.DrawPath(edge,shape);
+            }
+        }
+        finally{g.Restore(saved);}
+    }
     internal static void DrawThumb(Graphics g,Rectangle bounds,string era,bool disabled,bool pressed,bool hot)
     {
         if(bounds.Width<4||bounds.Height<5)return;
+        if(EraModernControlArt.Supports(era))
+        {
+            DrawModernThumb(g,bounds,era,disabled,pressed,hot);
+            return;
+        }
         bool xp=era=="XP";
         var saved=g.Save();
         try

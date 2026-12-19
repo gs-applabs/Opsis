@@ -43,3 +43,6 @@ Windows 8/10 now use a functional companion Ribbon subset, with Home and View gr
 
 ## PASS 30A — reviewable component-art evidence
 The hosted Core Foundation workflow exports all 37 roles × 6 eras × 6 sizes (16/24/32/48/96/256) as 1,332 PNG files, 36 era/size contact sheets and six state/control sheets using production art methods. The manifest identifies source commit and run, and hashes each individual icon. The exporter requires an empty output directory, never downloads references or changes the desktop. This is an evidence producer only: it is not a full-window screenshot, historical match score, physical monitor DPI test or acceptance result. Review still requires contemporaneous sources and actual live-shell images.
+
+## PASS 30B — remaining control coverage
+Both companion file and places lists now attempt historical scrollbar paint using measured native geometry; modern volume trackbar uses era-specific art and real value, dropdown field outline uses native item bounds. The evidence sheets include scrollbar and modern slider artwork. Native nonclient painting is explicitly provisional; real drag/keyboard and DPI/host repaint verification remain necessary.

@@ -3116,6 +3116,35 @@ try
             MotionDesk.UI.EraTaskbarArt.DrawActiveIndicator(gFluent,new System.Drawing.Rectangle(0,0,50,40),"11");
         Check(aeroIndicator.GetPixel(1,20).A>0&&fluentIndicator.GetPixel(1,20).A==0,"Aero active frame not Fluent underline");
     }
+    Check(MotionDesk.UI.EraScrollBarArt.ValidGeometry(100,16,25,60)&&
+        !MotionDesk.UI.EraScrollBarArt.ValidGeometry(20,16,16,18)&&
+        !MotionDesk.UI.EraScrollBarArt.ValidGeometry(100,16,2,60)&&
+        !MotionDesk.UI.EraScrollBarArt.ValidGeometry(100,16,25,99),
+        "Native scroll bar geometry is rejected outside arrow and track bounds");
+    foreach(string scrollEra in new[]{"XP","Vista","7","8","10","11"})
+    {
+        using var verticalArt=new System.Drawing.Bitmap(18,120);
+        using var horizontalArt=new System.Drawing.Bitmap(120,18);
+        using(var gVertical=System.Drawing.Graphics.FromImage(verticalArt))
+            MotionDesk.UI.EraScrollBarArt.Draw(gVertical,new System.Drawing.Rectangle(0,0,18,120),true,scrollEra,18,36,72,
+                MotionDesk.UI.EraClassicControlArt.State.Normal,MotionDesk.UI.EraClassicControlArt.State.Hover,MotionDesk.UI.EraClassicControlArt.State.Disabled,new System.Drawing.Point(-1,-1));
+        using(var gHorizontal=System.Drawing.Graphics.FromImage(horizontalArt))
+            MotionDesk.UI.EraScrollBarArt.Draw(gHorizontal,new System.Drawing.Rectangle(0,0,120,18),false,scrollEra,18,36,72,
+                MotionDesk.UI.EraClassicControlArt.State.Normal,MotionDesk.UI.EraClassicControlArt.State.Hover,MotionDesk.UI.EraClassicControlArt.State.Disabled,new System.Drawing.Point(-1,-1));
+        Check(verticalArt.GetPixel(9,45).ToArgb()!=verticalArt.GetPixel(9,90).ToArgb()&&
+            horizontalArt.GetPixel(45,9).ToArgb()!=horizontalArt.GetPixel(90,9).ToArgb(),"Native-scroll geometry art orientation: "+scrollEra);
+        if(MotionDesk.UI.EraModernControlArt.Supports(scrollEra))
+        {
+            using var modernTrack=new System.Drawing.Bitmap(100,12);
+            using var modernThumb=new System.Drawing.Bitmap(18,24);
+            using(var gTrack=System.Drawing.Graphics.FromImage(modernTrack))
+                MotionDesk.UI.EraVolumeTrackBar.DrawModernChannel(gTrack,new System.Drawing.Rectangle(0,0,100,12),scrollEra,.5f,true);
+            using(var gThumb=System.Drawing.Graphics.FromImage(modernThumb))
+                MotionDesk.UI.EraVolumeTrackBar.DrawThumb(gThumb,new System.Drawing.Rectangle(0,0,18,24),scrollEra,false,false,false);
+            Check(modernTrack.GetPixel(25,6).ToArgb()!=modernTrack.GetPixel(75,6).ToArgb()&&modernThumb.GetPixel(9,12).A>0,
+                "Modern slider selected extent and thumb: "+scrollEra);
+        }
+    }
     var taskbarEraColors=new HashSet<int>();
     foreach(string taskbarEra in new[]{"XP","Vista","7","8","10","11"})
     {

@@ -427,6 +427,74 @@
       "decisions": "Render 6 eras × 37 roles × 6 documented sizes with production code, retain per-image hashes and contact sheets plus controls, source commit and run identity. No reference binaries or synthetic acceptance scores.",
       "validation": "Workflow requires 1332 manifest entries; first artifact generation and review pending.",
       "limitations": "Not a live-window or physical screenshot. No historical comparison has passed solely from export."
+    },
+    {
+      "id": "R41-P30B-SCROLL-SLIDER-COMBO",
+      "kind": "design",
+      "target": "Historical companion Explorer vertical/horizontal scrollbar paint, modern slider and dropdown field outline",
+      "paths": [
+        "src/UI/EraVolumeTrackBar.cs",
+        "src/UI/EraSelectionControls.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/EraScrollBarArt.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://aresluna.org/ui-style-guides/Windows/Windows%20XP%20Visual%20Guidelines%20%282001%29/controls.htm",
+          "type": "archived Microsoft visual guide",
+          "version": "2001 XP",
+          "detail": "Scroll arrow, box and shaft; combo border RGB 127/157/185 and disabled 245/244/234."
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/controls/scroll-bars",
+          "type": "primary API guide",
+          "version": "Win32 scroll parts"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-scrollbarinfo",
+          "type": "primary API reference",
+          "version": "Native geometry, visibility and disabled state"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getscrollbarinfo",
+          "type": "primary API reference",
+          "version": "Win32 object IDs"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowdc",
+          "type": "primary API reference",
+          "version": "Nonclient painting caveats, required ReleaseDC"
+        },
+        {
+          "url": "https://softwaredesignblog.wordpress.com/2013/09/21/i-hate-windows-8-scrollbars-and-heres-why/",
+          "type": "period illustrated comparison",
+          "version": "2013 Windows 8 flat scrollbars"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/controls/visual-styles-overview",
+          "type": "primary design reference",
+          "version": "Windows 8 desktop"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/apps/design/signature-experiences/geometry",
+          "type": "primary modern design guide",
+          "version": "Windows 11 modern control geometry"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/slider",
+          "type": "primary modern control guide",
+          "version": "WinUI Slider, not legacy Win32"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/scroll-controls",
+          "type": "primary modern control guide",
+          "version": "WinUI scrollbar guidance"
+        }
+      ],
+      "decisions": "Native scrollbar geometry and original message processing remain authoritative. Paint only own ListView/ListBox after relevant native messages with bounded rects, release DC in finally, skip hidden or ambiguous geometry and HC. XP/Aero dimensional versus 8/10 flat, 11 narrow visual thumb with native arrow hit targets preserved. Modern volume slider uses measured Value fraction and 11 circular thumb. Draw XP field border from documented colors without covering whole popup. Expand existing component art export.",
+      "validation": "Pure geometry and state/axis tests added; compile/CI and live scroll drag/keyboard/high contrast/paint persistence must be verified. No native OS theme mutation.",
+      "limitations": "Nonclient overpaint is best-effort and may be redrawn by host; Microsoft cautions against it. Only companion Explorer file and places lists, not all app or native system scrollbars. 11 narrow thumb is an approximation, not overlay/autohide. Desktop 8/10 color/slider measurements and Aero scrollbar geometry require exact reference comparison. Combo outer nonclient frame remains native. Vertical sliders remain native. No physical screenshot acceptance.",
+      "assetRights": "Original painted shapes, no redistributed OS resources."
     }
   ]
 }

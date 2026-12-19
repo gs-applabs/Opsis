@@ -36,3 +36,6 @@ XP 2001 controls guide differentiates pointed horizontal and square vertical sli
 
 ## Combined PASS 28–29 — modern companion control profiles
 Windows 8 retail desktop flat controls referenced independently from Windows 10 Win32 and Windows 11 modern design. Separate artist supports button, check, radio, determinate progress and combo button. Windows 11 modern companion rounding is not a legacy Win32 fidelity claim. Native outer combo frame, scrollbar, slider 8–11 and exact screenshot validation remain open. See central register for sources and uncertainty.
+
+## PASS 30B — scrollbar and slider closure candidate
+XP archived controls guide defines scroll shaft, arrows and box; Windows 8 period comparison documents flat treatment; Windows 11 geometry/scroll guides concern modern surfaces. Native GetScrollBarInfo geometry is retained for companion list controls; custom painting is best-effort and respects high contrast/unknown geometry fallback. The host still owns all scrolling input. Modern slider profiles and measured fill are added; dropdown text field outline is bounded to native item rect. Runtime interaction and visual certification remain pending.

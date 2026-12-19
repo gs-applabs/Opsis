@@ -55,7 +55,7 @@ internal static class HistoricalArtEvidence
         {
             bool modern=EraModernControlArt.Supports(era);
             var states=Enum.GetValues<State>();
-            using var sheet=new Bitmap(620,300);
+            using var sheet=new Bitmap(620,370);
             using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
             g.DrawString($"OPSIS authored controls — {era} — 96 logical DPI",font,ink,8,7);
             for(int i=0;i<states.Length;i++)
@@ -72,6 +72,8 @@ internal static class HistoricalArtEvidence
                 {
                     EraModernControlArt.Check(g,check,era,state,CheckState.Checked);
                     EraModernControlArt.Radio(g,radio,era,true,state);
+                    EraVolumeTrackBar.DrawModernChannel(g,new Rectangle(x+4,147,90,6),era,.5f,state!=State.Disabled);
+                    EraVolumeTrackBar.DrawThumb(g,new Rectangle(x+35,137,18,24),era,state==State.Disabled,state==State.Pressed,state==State.Hover);
                 }
                 else
                 {
@@ -83,7 +85,10 @@ internal static class HistoricalArtEvidence
             }
             g.DrawString("Determinate progress: 0 / 25 / 50 / 75 / 100%",font,ink,8,187);
             for(int i=0;i<=4;i++)EraBatchProgress.Draw(g,new Rectangle(8+i*122,214,105,20),era,i,4,1f,false);
-            g.DrawString("Component art only. Native host and physical DPI screenshots are separate.",font,ink,8,262);
+            g.DrawString("Scroll bar states (native geometry fixture)",font,ink,8,248);
+            for(int i=0;i<states.Length;i++)
+                EraScrollBarArt.Draw(g,new Rectangle(8+i*122,276,105,17),false,era,17,27,60,states[i],states[i],states[i],new Point(-1,-1));
+            g.DrawString("Component art only. Native host and physical DPI screenshots are separate.",font,ink,8,333);
             sheet.Save(Path.Combine(root,$"controls-{era}.png"),ImageFormat.Png);
         }
         int expected=Eras.Length*EraShellIconArt.Roles.Length*Sizes.Length;

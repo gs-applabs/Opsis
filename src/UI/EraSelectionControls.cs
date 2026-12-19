@@ -110,6 +110,16 @@ internal sealed class EraListComboBox : ComboBox
             var r=Rectangle.Intersect(ClientRectangle,info.Button.Bounds);
             if(r.Width<6||r.Height<6)return;
             using var g=CreateGraphics();
+            // The field outline is painted only when its native client bounds
+            // are known. Do not cover editable text or the popup window.
+            var field=Rectangle.Intersect(ClientRectangle,info.Item.Bounds);
+            if(field.Width>2&&field.Height>2)
+            {
+                Color border=_era=="XP"?(Enabled?Color.FromArgb(127,157,185):Color.FromArgb(245,244,234)):
+                    Enabled?Color.FromArgb(155,155,155):Color.FromArgb(210,210,210);
+                using var edge=new Pen(border);
+                g.DrawRectangle(edge,field.X,field.Y,field.Width-1,field.Height-1);
+            }
             bool hover=r.Contains(PointToClient(Cursor.Position));
             var state=!Enabled?EraClassicControlArt.State.Disabled:DroppedDown||(info.State&8)!=0?EraClassicControlArt.State.Pressed:hover?EraClassicControlArt.State.Hover:EraClassicControlArt.State.Normal;
             if(EraModernControlArt.Supports(_era))EraModernControlArt.ComboArrow(g,r,_era,state);
@@ -125,6 +135,7 @@ internal sealed class EraListComboBox : ComboBox
     }
     protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);Invalidate();}
     protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Invalidate();}
+    protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);Invalidate();}
     protected override void OnDropDown(EventArgs e){base.OnDropDown(e);Invalidate();}
     protected override void OnDropDownClosed(EventArgs e){base.OnDropDownClosed(e);Invalidate();}
     protected override void OnDrawItem(DrawItemEventArgs e)

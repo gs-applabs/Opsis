@@ -48,9 +48,9 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
     private readonly FlowLayoutPanel _xpTasks=new(){Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=Padding.Empty};
     private readonly List<(Button Shortcut,Button Owner)> _xpTaskLinks=new();
     private readonly TextBox _search = new() { Dock = DockStyle.Fill, PlaceholderText = "Filter this folder / Φίλτρο φακέλου", AccessibleName = "Filter visible files" };
-    private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
+    private readonly EraExplorerListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
         HideSelection = false, MultiSelect = true, ShowItemToolTips = true };
-    private readonly ListBox _places = new() { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Places / Τοποθεσίες" };
+    private readonly EraExplorerListBox _places = new() { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Places / Τοποθεσίες" };
     private readonly Label _detail = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new Padding(12) };
     private readonly Label _status = new() { Dock = DockStyle.Bottom, Height = 32, Padding = new Padding(10,6,6,2), AutoEllipsis = true };
     private readonly EraBatchProgress _batchProgress=new(){Dock=DockStyle.Bottom,Height=20,Visible=false};
@@ -463,6 +463,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             _itemMenu.Renderer=new EraExplorerMenuRenderer(_era);
         else _itemMenu.RenderMode=ToolStripRenderMode.System;
         foreach(var button in new[]{_go,_newTab,_closeTab,_saveTabs,_cancelMutation})EraExplorerControls.Apply(button,_era,high);
+        _list.SetProfile(_era,high);_places.SetProfile(_era,high);
         _list.Invalidate();
         _tabs.ForeColor=ink;_tabs.BackColor=chrome;
         SetEraChrome(_era);
