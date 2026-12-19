@@ -60,3 +60,12 @@ test('provider scope and version must be reviewed before a scalar write',()=>{
  assert.match(inv,/if\(matches!=1\)/);
  assert.match(t,/string.Equals\(original,expectedOriginal,StringComparison.Ordinal\)/);
 });
+
+test('read-only provider review cannot enter an unbound original-value editor',()=>{
+ const s=read('src/UI/NativeShellThemeForm.cs');
+ const t=read('src/UI/WindhawkReviewedSettingsForm.cs');
+ assert.match(s,/_read.Enabled=!_working&&_provider\?\.CanReviewOriginal==true/);
+ assert.match(s,/_provider\?\.CanReviewOriginal!=true\|\|entry==null/);
+ assert.match(t,/_restore.Enabled=!_busy&&_canWrite/);
+ assert.match(t,/if\(_busy\|\|!_canWrite\|\|_observed==null/);
+});

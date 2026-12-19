@@ -17,7 +17,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private readonly Button _apply=new(){AutoSize=true,Text="Apply / Εφαρμογή"};
     private readonly Button _restore=new(){AutoSize=true,Text="Restore original / Επαναφορά"};
     private string? _observed,_original,_reviewedProfile;
-    private bool _busy,_initializing,_supported;
+    private bool _busy,_initializing,_supported,_canWrite;
     private NativeShellThemeBridge.ReviewedSetting Spec=>_specs[_key.SelectedIndex];
 
     internal WindhawkReviewedSettingsForm(string id,string? selectedKey=null)
@@ -60,7 +60,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         _initializing=true;
         try
         {
-            _observed=_original=_reviewedProfile=null;_supported=false;_replaceUnsupported.Checked=false;
+            _observed=_original=_reviewedProfile=null;_supported=_canWrite=false;_replaceUnsupported.Checked=false;
             _status.Text="Read current setting / Ανάγνωση ρύθμισης";
             var s=Spec;_number.Visible=s.Kind=="Integer";_choice.Visible=!_number.Visible;
             if(_number.Visible)
@@ -81,7 +81,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         ?decimal.ToInt32(_number.Value).ToString(CultureInfo.InvariantCulture)
         :_choice.SelectedItem as string;
 
-    private bool CanEdit=>!_busy&&_observed!=null&&(_supported||_replaceUnsupported.Checked);
+    private bool CanEdit=>!_busy&&_canWrite&&_observed!=null&&(_supported||_replaceUnsupported.Checked);
 
     private void UpdateButtons()
     {
@@ -94,12 +94,12 @@ internal sealed class WindhawkReviewedSettingsForm:Form
         // Reduced motion still gets an explicit busy indicator without animation.
         if(!animate)_activity.Value=_busy?100:0;
         _replaceUnsupported.Visible=_observed!=null&&!_supported;
-        _replaceUnsupported.Enabled=!_busy&&_replaceUnsupported.Visible;
+        _replaceUnsupported.Enabled=!_busy&&_canWrite&&_replaceUnsupported.Visible;
         _number.Enabled=_choice.Enabled=CanEdit;
         string? value=RequestedValue();
         bool valid=value!=null&&NativeShellThemeBridge.IsReviewedReplacement(Spec.Id,Spec.Key,value);
         _apply.Enabled=CanEdit&&valid&&value!=_observed;
-        _restore.Enabled=!_busy&&_observed!=null&&_original!=null&&_original!=_observed;
+        _restore.Enabled=!_busy&&_canWrite&&_observed!=null&&_original!=null&&_original!=_observed;
         _validation.Text=_observed==null?"Read before editing / Διαβάστε πριν την αλλαγή":
             !_supported&&!_replaceUnsupported.Checked?"Current value is outside reviewed bounds. It will not be replaced automatically.":
             !valid?"Choose a valid reviewed replacement / Επιλέξτε έγκυρη τιμή":
@@ -110,16 +110,19 @@ internal sealed class WindhawkReviewedSettingsForm:Form
     private async Task Read()
     {
         if(_busy||IsDisposed)return;
-        _busy=true;_observed=_original=_reviewedProfile=null;_supported=false;_replaceUnsupported.Checked=false;
+        _busy=true;_observed=_original=_reviewedProfile=null;_supported=_canWrite=false;_replaceUnsupported.Checked=false;
         _status.Text="Reading provider / Ανάγνωση παρόχου…";UpdateButtons();
         try
         {
-            var s=Spec;var v=await NativeShellThemeBridge.ReadReviewedSetting(s.Id,s.Key);
+            var s=Spec;var admission=await Task.Run(()=>NativeShellThemeBridge.InspectTarget(s.Id));
+            if(IsDisposed)return;
+            if(!admission.CanReviewOriginal)throw new InvalidOperationException(admission.Detail);
+            var v=await NativeShellThemeBridge.ReadReviewedSetting(s.Id,s.Key);
             if(IsDisposed)return;
             _initializing=true;
             try
             {
-                _observed=v.Current;_original=v.Original;_reviewedProfile=v.Profile;
+                _observed=v.Current;_original=v.Original;_reviewedProfile=v.Profile;_canWrite=admission.CanWrite;
                 _supported=NativeShellThemeBridge.IsReviewedReplacement(s.Id,s.Key,v.Current);
                 if(s.Kind=="Integer")
                     _number.Value=_supported?int.Parse(v.Current,CultureInfo.InvariantCulture):s.Min;
@@ -128,6 +131,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
             finally{_initializing=false;}
             _status.Text="Current / Τρέχουσα: "+v.Current+" · Original backup / Αντίγραφο: "+(v.Original??"not yet saved");
             if(!_supported)_status.Text+=Environment.NewLine+"Outside the reviewed editing range; the provider value is preserved.";
+            if(!_canWrite)_status.Text+=Environment.NewLine+"Read-only / Μόνο ανάγνωση: "+admission.Detail;
         }
         catch(Exception ex){if(!IsDisposed){_observed=_original=_reviewedProfile=null;_supported=false;_status.Text=ex.Message;}}
         finally{_busy=false;if(!IsDisposed)UpdateButtons();}
@@ -135,7 +139,7 @@ internal sealed class WindhawkReviewedSettingsForm:Form
 
     private async Task Write(bool restore)
     {
-        if(_busy||_observed==null||_reviewedProfile==null||IsDisposed)return;
+        if(_busy||!_canWrite||_observed==null||_reviewedProfile==null||IsDisposed)return;
         var s=Spec;string? requested=restore?null:RequestedValue();
         if(restore)
         {

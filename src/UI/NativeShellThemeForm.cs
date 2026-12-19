@@ -107,8 +107,9 @@ internal sealed class NativeShellThemeForm : Form
         _replaceUnknown.Visible=unknown;
         _replaceUnknown.Enabled=unknown&&!_working&&_provider?.CanWrite==true;
         _theme.Enabled=!_working&&reviewed&&_provider?.CanWrite==true&&(!unknown||_replaceUnknown.Checked);
-        _read.Enabled=_review.Enabled=_options.Enabled=!_working&&_provider?.CanRead==true;
-        _typed.Enabled=!_working&&_provider?.CanRead==true&&NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==Selected.Id);
+        _review.Enabled=_options.Enabled=!_working&&_provider?.CanRead==true;
+        _read.Enabled=!_working&&_provider?.CanReviewOriginal==true;
+        _typed.Enabled=!_working&&_provider?.CanReviewOriginal==true&&NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==Selected.Id);
         _apply.Enabled=_theme.Enabled&&_theme.SelectedIndex>=0&&Selected.Themes[_theme.SelectedIndex]!=_observed;
         _restore.Enabled=!_working&&_provider?.CanWrite==true&&reviewed&&_original!=null&&_original!=_observed;
     }
@@ -124,7 +125,8 @@ internal sealed class NativeShellThemeForm : Form
             var result=await Task.Run(()=>NativeShellThemeBridge.InspectTarget(id));
             if(IsDisposed)return;
             _provider=result;
-            _providerStatus.Text="Windhawk "+result.Version+" · "+result.TargetState+"\nSetting: "+Selected.Key+"\n"+result.Detail;
+            string access=result.CanWrite?"Reviewed edits available / Ελεγμένες αλλαγές":result.CanRead?"Read-only / Μόνο ανάγνωση":"Inventory only / Μόνο απογραφή";
+            _providerStatus.Text="Windhawk "+result.Version+" · "+result.TargetState+"\n"+access+"\nSetting: "+Selected.Key+"\n"+result.Detail;
         }
         catch(Exception ex){if(!IsDisposed)_providerStatus.Text=ex.Message;}
         finally{_working=false;if(!IsDisposed)UpdateAdmission();}
@@ -173,7 +175,7 @@ internal sealed class NativeShellThemeForm : Form
             foreach(var value in entries)
             {
                 int row=grid.Rows.Add(value.Key,value.Type,value.Current,value.Default,
-                    (value.Differs?"Changed":"Default")+(value.Editable?" · Reviewed key":" · Read only"));
+                    (value.Differs?"Changed":"Default")+(value.Editable&&_provider?.CanReviewOriginal==true?" · Reviewed key":" · Read only"));
                 // The row may move when the user sorts a column. Never map a
                 // visible row index back to the original unsorted array.
                 grid.Rows[row].Tag=value.Key;
@@ -182,7 +184,7 @@ internal sealed class NativeShellThemeForm : Form
             {
                 if(row<0||row>=grid.Rows.Count||grid.Rows[row].Tag is not string key)return;
                 var entry=entries.SingleOrDefault(x=>x.Key==key);
-                if(entry==null||!entry.Editable||!NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==id&&s.Key==key))return;
+                if(_provider?.CanReviewOriginal!=true||entry==null||!entry.Editable||!NativeShellThemeBridge.ReviewedSettings.Any(s=>s.Id==id&&s.Key==key))return;
                 using var reviewed=new WindhawkReviewedSettingsForm(id,key);
                 reviewed.ShowDialog(dialog);
                 dialog.DialogResult=DialogResult.Retry;
@@ -213,6 +215,10 @@ internal sealed class NativeShellThemeForm : Form
         try
         {
             if(operation!=null)await operation();
+            var admission=await Task.Run(()=>NativeShellThemeBridge.InspectTarget(Selected.Id));
+            if(IsDisposed)return;
+            _provider=admission;
+            if(!admission.CanReviewOriginal)throw new InvalidOperationException(admission.Detail);
             var review=await NativeShellThemeBridge.ReadThemeReview(Selected.Id);
             if(IsDisposed)return;
             _observed=review.Current;_original=review.Original;_reviewedProfile=review.Profile;

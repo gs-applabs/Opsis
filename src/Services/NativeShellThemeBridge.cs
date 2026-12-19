@@ -100,7 +100,7 @@ public static partial class NativeShellThemeBridge
             throw new InvalidOperationException("An OPSIS shell owner is configured. Restore that surface before changing the external provider.");
     }
 
-    internal sealed record ProviderStatus(string Version,string TargetState,bool CanRead,bool CanWrite,string Detail);
+    internal sealed record ProviderStatus(string Version,string TargetState,bool CanRead,bool CanWrite,string Detail,bool CanReviewOriginal=false);
     internal static ProviderStatus InspectTarget(string id)
     {
         if(!KnownId(id))throw new ArgumentOutOfRangeException(nameof(id));
@@ -127,13 +127,15 @@ public static partial class NativeShellThemeBridge
             string state=entry?.State??"Not detected";
             if(!OpsisModCompatibility.IsWindhawkUnambiguouslyEnabled(id))
                 return new(version,state,false,false,"Target is absent, disabled or ambiguous; review installed provider.");
-            if(!WindowsPlatformCapabilities.IsSupportedHost||SafeModeService.IsSafeMode||WindowsUpdateGuard.RequiresReview||WindowsUpdateGuard.RuntimeHold)
-                return new(version,state,true,false,"Compatibility review or safe mode prevents writes.");
-            try{RequireOpsisOwnerAvailable(id);OpsisModCompatibility.RequireGlobalWindhawkScope(id,hostPath:installed);}
+            try{OpsisModCompatibility.RequireGlobalWindhawkScope(id,hostPath:installed);}
             catch(Exception ex){return new(version,state,true,false,ex.Message);}
+            if(!WindowsPlatformCapabilities.IsSupportedHost||SafeModeService.IsSafeMode||WindowsUpdateGuard.RequiresReview||WindowsUpdateGuard.RuntimeHold)
+                return new(version,state,true,false,"Compatibility review or safe mode prevents writes.",true);
+            try{RequireOpsisOwnerAvailable(id);}
+            catch(Exception ex){return new(version,state,true,false,ex.Message,true);}
             if(OpsisModCompatibility.Scan().Any(x=>OpsisModCompatibility.BlocksNativeTheme(id,x)))
-                return new(version,state,true,false,"Competing or unreviewed customization detected.");
-            return new(version,state,true,true,"Configured enabled; CLI schema and runtime behavior are not verified until readback.");
+                return new(version,state,true,false,"Competing or unreviewed customization detected.",true);
+            return new(version,state,true,true,"Configured enabled; CLI schema and runtime behavior are not verified until readback.",true);
         }
         catch(Exception ex){return new(version,"Unknown",false,false,ex.Message);}
     }

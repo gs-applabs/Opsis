@@ -1388,6 +1388,36 @@
       "validation": "Updated existing smoke assertion; fresh CI pending.",
       "limitations": "Headless bounds and path tests do not certify live mixed-DPI layouts.",
       "assetRights": "No external assets."
+    },
+    {
+      "id": "R41-P45B-WINDHAWK-READONLY-ADMISSION",
+      "kind": "design",
+      "target": "Optional Windhawk provider admission and explicit read-only UI",
+      "paths": [
+        "src/UI/NativeShellThemeForm.cs",
+        "src/UI/WindhawkReviewedSettingsForm.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/ramensoftware/windhawk/releases/tag/2.0.0-beta.1",
+          "type": "upstream release",
+          "version": "2.0 beta 1"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-buttons",
+          "type": "primary platform UI guidance",
+          "version": "Win32 UX guide"
+        },
+        {
+          "url": "https://github.com/ramensoftware/windhawk/wiki/Creating-a-new-mod",
+          "type": "upstream settings guide",
+          "version": "reviewed 2026-12-19"
+        }
+      ],
+      "decisions": "Distinguish passive inventory, read-only inspection, original-value review and reviewed writes. Disable the backup-linked editor if global scope is not proved; preserve read-only settings/defaults/options. Typed editors reflect provider write admission, while backend rechecks remain authoritative. No new hotkeys, no automatic changes.",
+      "validation": "Source contract checks for editor admission and current standard CI; live installed provider proof pending.",
+      "limitations": "No per-user or portable backup migration or actual beta provider certificate; still only reviewed scalars. Disabled controls do not establish native provider runtime compatibility.",
+      "assetRights": "Existing controls only, no copied assets."
     }
   ]
 }
