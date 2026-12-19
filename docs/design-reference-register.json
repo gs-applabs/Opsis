@@ -413,6 +413,20 @@
       "validation": "New state, fraction, geometry, DPI height and indicator smoke checks; build/CI, actual WM_PAINT rendering, keyboard, screen reader and screenshot comparison pending.",
       "limitations": "Authored approximations; Windows 11 modern design not a claim that Win32 legacy controls all use WinUI. 8/10 exact per-build palette not measured. Combo external frame and native nonclient scrollbars remain host-owned; QAT fixed commands not customizable; collapsed ribbon hides tabs until expanded. Slider 8/10/11 remains native. No physical Windows screenshot or full historical fidelity certification.",
       "assetRights": "Original GDI+ geometry and native interaction; no Microsoft assets or fonts redistributed."
+    },
+    {
+      "id": "R41-P30A-ART-EVIDENCE",
+      "kind": "nonvisual",
+      "target": "Export existing production icon/control artwork from hosted CI for historical reference review",
+      "paths": [
+        "tests/Opsis.ExperienceSmoke/HistoricalArtEvidence.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        ".github/workflows/3750-core-foundation.yml"
+      ],
+      "reason": "No production artwork or application UI changed. Test-only exporter makes existing render methods inspectable.",
+      "decisions": "Render 6 eras × 37 roles × 6 documented sizes with production code, retain per-image hashes and contact sheets plus controls, source commit and run identity. No reference binaries or synthetic acceptance scores.",
+      "validation": "Workflow requires 1332 manifest entries; first artifact generation and review pending.",
+      "limitations": "Not a live-window or physical screenshot. No historical comparison has passed solely from export."
     }
   ]
 }

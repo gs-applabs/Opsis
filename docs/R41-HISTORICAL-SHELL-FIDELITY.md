@@ -40,3 +40,6 @@ Windows 8/10 now use a functional companion Ribbon subset, with Home and View gr
 
 ## Combined PASS 28–29 — command usability and taskbar
 8/10 Ribbon now has a fixed functional Quick Access Toolbar and explicit collapse/expand, with profile and cancel controls still visible. 7/8 active taskbar highlights are frames, not a modern underline. Full source and acceptance limitations in design-reference-register.json.
+
+## PASS 30A — reviewable component-art evidence
+The hosted Core Foundation workflow exports all 37 roles × 6 eras × 6 sizes (16/24/32/48/96/256) as 1,332 PNG files, 36 era/size contact sheets and six state/control sheets using production art methods. The manifest identifies source commit and run, and hashes each individual icon. The exporter requires an empty output directory, never downloads references or changes the desktop. This is an evidence producer only: it is not a full-window screenshot, historical match score, physical monitor DPI test or acceptance result. Review still requires contemporaneous sources and actual live-shell images.

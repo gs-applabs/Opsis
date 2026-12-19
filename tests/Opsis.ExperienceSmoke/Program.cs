@@ -1,6 +1,12 @@
 using System.Text.Json;
 using MotionDesk.Services;
 
+if(args.Length==2&&args[0]=="--historical-art")
+{
+    HistoricalArtEvidence.Export(args[1]);
+    return;
+}
+
 // Capture the actual existing runtime splash view in an isolated profile.
 // This checks paint, monotone lifecycle progress and disposal; fixed client
 // dimensions exercise layout scale, not a physical monitor DPI change.

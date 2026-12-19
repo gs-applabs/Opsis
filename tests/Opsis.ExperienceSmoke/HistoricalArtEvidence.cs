@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows.Forms;
+using MotionDesk.UI;
+using State=MotionDesk.UI.EraClassicControlArt.State;
+
+// Headless production-art rendering, explicitly not a physical screenshot.
+// No desktop changes, OS theme writes or reference assets are downloaded.
+internal static class HistoricalArtEvidence
+{
+    private static readonly string[] Eras={"XP","Vista","7","8","10","11"};
+    private static readonly int[] Sizes={16,24,32,48,96,256};
+    private sealed record Sample(string Era,string Role,int Size,string Path,string Sha256);
+    internal static void Export(string path)
+    {
+        string root=Path.GetFullPath(path);
+        if(Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any())
+            throw new InvalidOperationException("Historical art evidence requires an empty output directory.");
+        Directory.CreateDirectory(root);
+        var samples=new List<Sample>();
+        using var font=new Font("Segoe UI",10f);
+        using var ink=new SolidBrush(Color.FromArgb(32,32,32));
+        foreach(string era in Eras)
+        foreach(int size in Sizes)
+        {
+            string relative=$"icons/{era}/{size}";
+            Directory.CreateDirectory(Path.Combine(root,relative));
+            int cell=Math.Max(120,size+16),height=Math.Max(70,size+30),columns=6;
+            int rows=(EraShellIconArt.Roles.Length+columns-1)/columns;
+            using var sheet=new Bitmap(cell*columns,height*rows,PixelFormat.Format32bppArgb);
+            using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
+            for(int i=0;i<EraShellIconArt.Roles.Length;i++)
+            {
+                string role=EraShellIconArt.Roles[i];
+                using var art=EraShellIconArt.Render(era,role,size)??throw new InvalidOperationException($"Missing artwork: {era}/{role}/{size}");
+                if(art.Size!=new Size(size,size))throw new InvalidOperationException("Wrong icon size");
+                string file=$"{relative}/{role}.png";
+                string absolute=Path.Combine(root,file);
+                art.Save(absolute,ImageFormat.Png);
+                samples.Add(new(era,role,size,file,Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(absolute))).ToLowerInvariant()));
+                int x=(i%columns)*cell,y=(i/columns)*height;
+                g.DrawImageUnscaled(art,x+(cell-size)/2,y+4);
+                g.DrawString(role,font,ink,new RectangleF(x+4,y+size+7,cell-8,20));
+            }
+            sheet.Save(Path.Combine(root,$"icons-{era}-{size}.png"),ImageFormat.Png);
+        }
+        foreach(string era in Eras)
+        {
+            bool modern=EraModernControlArt.Supports(era);
+            var states=Enum.GetValues<State>();
+            using var sheet=new Bitmap(620,300);
+            using var g=Graphics.FromImage(sheet);g.Clear(Color.White);
+            g.DrawString($"OPSIS authored controls — {era} — 96 logical DPI",font,ink,8,7);
+            for(int i=0;i<states.Length;i++)
+            {
+                var state=states[i];int x=8+i*122;
+                g.DrawString(state.ToString(),font,ink,x,30);
+                var button=new Rectangle(x,55,105,30);
+                if(modern)EraModernControlArt.Button(g,button,era,state,false,1f);
+                else EraClassicControlArt.DrawButton(g,button,era,state,false,1f);
+                g.DrawString("OK",font,ink,x+39,61);
+                var check=new Rectangle(x+10,100,20,20);
+                var radio=new Rectangle(x+52,100,20,20);
+                if(modern)
+                {
+                    EraModernControlArt.Check(g,check,era,state,CheckState.Checked);
+                    EraModernControlArt.Radio(g,radio,era,true,state);
+                }
+                else
+                {
+                    EraClassicControlArt.DrawCheck(g,check,era,state,CheckState.Checked);
+                    EraRadioButton.DrawGlyph(g,radio,era,true,state);
+                    EraVolumeTrackBar.DrawChannel(g,new Rectangle(x+4,147,90,6),era);
+                    EraVolumeTrackBar.DrawThumb(g,new Rectangle(x+35,137,18,24),era,state==State.Disabled,state==State.Pressed,state==State.Hover);
+                }
+            }
+            g.DrawString("Determinate progress: 0 / 25 / 50 / 75 / 100%",font,ink,8,187);
+            for(int i=0;i<=4;i++)EraBatchProgress.Draw(g,new Rectangle(8+i*122,214,105,20),era,i,4,1f,false);
+            g.DrawString("Component art only. Native host and physical DPI screenshots are separate.",font,ink,8,262);
+            sheet.Save(Path.Combine(root,$"controls-{era}.png"),ImageFormat.Png);
+        }
+        int expected=Eras.Length*EraShellIconArt.Roles.Length*Sizes.Length;
+        if(samples.Count!=expected||samples.Select(s=>s.Path).Distinct(StringComparer.Ordinal).Count()!=expected)
+            throw new InvalidOperationException("Incomplete historical art matrix");
+        File.WriteAllText(Path.Combine(root,"manifest.json"),JsonSerializer.Serialize(new{
+            schema=1,sourceCommit=Environment.GetEnvironmentVariable("GITHUB_SHA"),run=Environment.GetEnvironmentVariable("GITHUB_RUN_ID"),
+            scope="Production component art on hosted Windows; not reference matching, full window screenshots or physical acceptance",
+            count=samples.Count,eras=Eras,sizes=Sizes,roles=EraShellIconArt.Roles,controlSheets=Eras.Select(e=>$"controls-{e}.png"),samples
+        },new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine($"COMPLETE {samples.Count} icon files, {Eras.Length*Sizes.Length} icon contact sheets, {Eras.Length} control sheets; visual acceptance pending");
+    }
+}
