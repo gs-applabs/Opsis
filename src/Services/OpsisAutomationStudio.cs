@@ -50,13 +50,11 @@ public static class OpsisAutomationStudio
         lock (Gate)
         {
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
-            if (!File.Exists(ConfigPath)) return new Configuration();
-            if (new FileInfo(ConfigPath).Length > MaxConfigBytes)
-                throw new InvalidDataException("Automation file exceeds quota.");
-            string json = AtomicFile.ReadAllText(ConfigPath);
-            if (System.Text.Encoding.UTF8.GetByteCount(json) > MaxConfigBytes)
-                throw new InvalidDataException("Automation file exceeds quota.");
-            return ParseConfiguration(json);
+            // Scheduled mutations must never revive old enabled rules from a
+            // generic settings backup when the current configuration is damaged.
+            try { return ReadBoundedConfiguration(ConfigPath); }
+            catch (FileNotFoundException) { return new Configuration(); }
+            catch (DirectoryNotFoundException) { return new Configuration(); }
         }
     }
 
@@ -86,14 +84,20 @@ public static class OpsisAutomationStudio
     public static Configuration ReadPortable(string path)
     {
         RequirePortablePath(path);
+        return ReadBoundedConfiguration(path);
+    }
+
+    private static Configuration ReadBoundedConfiguration(string path)
+    {
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        RequirePortablePath(path);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         var data = new byte[MaxConfigBytes + 1];
         int count = stream.ReadAtLeast(data, data.Length, false);
         if (count is <= 0 or > MaxConfigBytes) throw new InvalidDataException("Invalid automation file size.");
-        using var buffer = new MemoryStream(data, 0, count, writable: false);
-        using var reader = new StreamReader(buffer, System.Text.Encoding.UTF8, true);
-        return ParseConfiguration(reader.ReadToEnd());
+        int start=count>=3 && data[0]==0xef && data[1]==0xbb && data[2]==0xbf ? 3 : 0;
+        try { return ParseConfiguration(new System.Text.UTF8Encoding(false,true).GetString(data,start,count-start)); }
+        catch (System.Text.DecoderFallbackException ex) { throw new InvalidDataException("Invalid automation UTF-8.",ex); }
     }
 
     public static void ExportPortable(string destination)

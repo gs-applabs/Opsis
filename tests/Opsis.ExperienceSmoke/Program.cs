@@ -3931,6 +3931,27 @@ try
         }
     }
     finally { File.WriteAllText(studioFile, validStudioJson); }
+    // Valid backup must not resurrect old active rules when the primary is corrupt.
+    string studioBackup=studioFile+".bak";
+    byte[]? priorStudioBackup=File.Exists(studioBackup)?File.ReadAllBytes(studioBackup):null;
+    try
+    {
+        File.WriteAllText(studioBackup,validStudioJson);
+        File.WriteAllText(studioFile,"{broken");
+        bool corruptDenied=false;
+        try { OpsisAutomationStudio.Read(); } catch (System.Text.Json.JsonException) { corruptDenied=true; }
+        Check(corruptDenied&&File.ReadAllText(studioFile)=="{broken"&&File.ReadAllText(studioBackup)==validStudioJson,
+            "G12 corrupt automation does not reactivate or overwrite backup rules");
+        File.WriteAllBytes(studioFile,new byte[]{123,34,255,34,125});
+        bool utf8Denied=false;
+        try { OpsisAutomationStudio.Read(); } catch (InvalidDataException) { utf8Denied=true; }
+        Check(utf8Denied,"G12 automation rejects invalid UTF-8");
+    }
+    finally
+    {
+        File.WriteAllText(studioFile,validStudioJson);
+        if(priorStudioBackup!=null)File.WriteAllBytes(studioBackup,priorStudioBackup);else File.Delete(studioBackup);
+    }
     var oversizedStudio = new OpsisAutomationStudio.Configuration();
     for (int i = 0; i < 100; i++)
         oversizedStudio.Rules.Add(new OpsisAutomationStudio.Rule {
