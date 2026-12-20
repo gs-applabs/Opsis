@@ -1704,8 +1704,10 @@
         "src/Services/NativeShellThemeBridge.cs"
       ],
       "reason": "Security and lifecycle only; no visual design, theme assets, controls, or new upstream settings modified.",
-      "validation": "Static launch boundary regression plus existing CI pending; no live Windhawk evidence.",
-      "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required."
+      "validation": "Static launch boundary regression plus existing CI pending; no live Windhawk evidence. Initial run 50580688056 failed because this new metadata record omitted the required decisions field; this is a metadata correction only.",
+      "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required.",
+      "decisions": "Recheck the installed CLI path while holding signed binary handles; repeat write admission and final scope/owner checks without weakening the existing backup, receipt or readback contract. No visual or provider feature changes.",
+      "assetRights": "No new assets."
     }
   ]
 }

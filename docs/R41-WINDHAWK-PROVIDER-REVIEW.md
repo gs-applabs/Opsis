@@ -26,3 +26,6 @@ PASS45A (50499948325) and 45B (50500093991) design checks failed because NativeS
 
 ## ULTRA 52G — launch-boundary re-admission
 The existing read/backup/receipt protocol is preserved. While holding both signed binaries, writes repeat current native-write, configured-provider and competing-owner admission; the selected CLI path is rechecked for reads and writes. The final callback binds the reviewed profile and backup, then global scope and OPSIS owner are checked immediately before process launch. No new mods, settings or privileges. This narrows stale admission but cannot serialize third-party edits or prove an exact live Windhawk installation. Live signed-provider acceptance remains pending.
+
+## 52G metadata correction
+Initial design evidence run 50580688056 failed on the new record's missing decisions field. Completed the record without modifying implementation, tests, prior evidence, or gate schema.
