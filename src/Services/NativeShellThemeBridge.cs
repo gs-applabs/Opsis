@@ -274,10 +274,17 @@ public static partial class NativeShellThemeBridge
         {
             var key=reviewedKey??KeyFor(id);info.ArgumentList.Add(theme==null?key:key+"="+theme);
         }
-        // A reviewed editor can bind its profile and backup right at the
-        // process-launch boundary, after signature and native admission checks.
+        // Check fresh ownership/inventory while holding the signed binaries.
+        // The external provider can still race us; the receipt and readback
+        // remain mandatory and no automatic retry is allowed.
+        if (theme != null)
+            await EnsureWritable(id);
+        if (!string.Equals(FindCli(),cli,StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Provider installation changed; read again.");
+        // Bind the editor's profile and backup at the actual launch boundary.
         beforeLaunch?.Invoke();
         if(theme!=null)OpsisModCompatibility.RequireGlobalWindhawkScope(id,host);
+        if(theme!=null)RequireOpsisOwnerAvailable(id);
         if(MotionDesk.Appearance.AppearanceService.IsolatedRun||RuntimeSessionPolicy.IsTerminating)
             throw new InvalidOperationException("External provider is unavailable in this session.");
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Windhawk CLI could not start.");

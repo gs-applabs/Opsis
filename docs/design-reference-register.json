@@ -1695,6 +1695,17 @@
       "validation": "Source change only; existing tests and physical accessible controls/volume/fallback tests pending.",
       "limitations": "Not a new R7 approved asset or first-run preference system; no R7 video playback claim. Existing intro remains setup-only.",
       "assetRights": "Existing approved publisher artwork/audio unchanged; no third-party assets copied."
+    },
+    {
+      "id": "R41-P52G-WINDHAWK-LAUNCH",
+      "kind": "nonvisual",
+      "target": "Optional external provider launch admission",
+      "paths": [
+        "src/Services/NativeShellThemeBridge.cs"
+      ],
+      "reason": "Security and lifecycle only; no visual design, theme assets, controls, or new upstream settings modified.",
+      "validation": "Static launch boundary regression plus existing CI pending; no live Windhawk evidence.",
+      "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required."
     }
   ]
 }

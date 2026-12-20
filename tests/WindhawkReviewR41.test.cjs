@@ -87,3 +87,15 @@ test('expanded typed catalog only contains reviewed presentation controls',()=>{
  assert.doesNotMatch(s,/new\("explorer-command-bar","(?:command|parameters|shortcut|runAsAdmin|items)"/);
  assert.doesNotMatch(s,/new\("taskbar-tray-system-icon-tweaks","(?:hideMicrophoneIcon|hideGeolocationIcon)"/);
 });
+
+test('provider launch rechecks current installation and ownership while signed binaries are held',()=>{
+ const s=read('src/Services/NativeShellThemeBridge.cs');
+ const start=s.indexOf('using var cliLock =');
+ const end=s.indexOf('using var process = Process.Start(info)',start);
+ assert.ok(start>=0&&end>start);
+ const launch=s.slice(start,end);
+ assert.match(launch,/RequireSignedCliPair\(cli, host\)/);
+ assert.match(launch,/if \(theme != null\)\s+await EnsureWritable\(id\)/);
+ assert.match(launch,/string.Equals\(FindCli\(\),cli,StringComparison.OrdinalIgnoreCase\)/);
+ assert.match(launch,/beforeLaunch\?\.Invoke\(\);\s*if\(theme!=null\)OpsisModCompatibility.RequireGlobalWindhawkScope\(id,host\);\s*if\(theme!=null\)RequireOpsisOwnerAvailable\(id\);/);
+});
