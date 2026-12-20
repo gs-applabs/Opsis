@@ -1708,6 +1708,20 @@
       "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required.",
       "decisions": "Recheck the installed CLI path while holding signed binary handles; repeat write admission and final scope/owner checks without weakening the existing backup, receipt or readback contract. No visual or provider feature changes.",
       "assetRights": "No new assets."
+    },
+    {
+      "id": "R41-P52I-LAUNCH-EVIDENCE-AUDIT",
+      "kind": "nonvisual",
+      "correctionOf": "R41-P52G-WINDHAWK-LAUNCH",
+      "target": "Record the exact failed evidence revisions and retain current register entries",
+      "paths": [
+        "src/Services/NativeShellThemeBridge.cs"
+      ],
+      "reason": "Metadata reconciliation only; neither the Windhawk implementation nor the visible UI changed.",
+      "decisions": "Preserve all entries from 52H unchanged, archive the exact original 52G entry and 52H replacement together with failed run identities. Do not waive the historical append-only failure, modify the gate, or assert that 52H passed.",
+      "validation": "52G run 50580688056 failed required decisions; 52H run 50580788800 failed append-only validation. New immediate and aggregate checks required.",
+      "limitations": "This is documentation of a prior metadata process error, not retroactive certification or a change to the original run results.",
+      "assetRights": "No new assets."
     }
   ]
 }

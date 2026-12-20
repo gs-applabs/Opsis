@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "Exact failed registry entry snapshots; not approved design evidence",
+  "originalCommit": "41cb3c8f6662f9708d8695b929bb715e00270a44",
+  "originalRun": 50580688056,
+  "original": {
+    "id": "R41-P52G-WINDHAWK-LAUNCH",
+    "kind": "nonvisual",
+    "target": "Optional external provider launch admission",
+    "paths": [
+      "src/Services/NativeShellThemeBridge.cs"
+    ],
+    "reason": "Security and lifecycle only; no visual design, theme assets, controls, or new upstream settings modified.",
+    "validation": "Static launch boundary regression plus existing CI pending; no live Windhawk evidence.",
+    "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required."
+  },
+  "modifiedCommit": "01cba4324c16cd7c7180486ed5970822ac8e445b",
+  "modifiedRun": 50580788800,
+  "modified": {
+    "id": "R41-P52G-WINDHAWK-LAUNCH",
+    "kind": "nonvisual",
+    "target": "Optional external provider launch admission",
+    "paths": [
+      "src/Services/NativeShellThemeBridge.cs"
+    ],
+    "reason": "Security and lifecycle only; no visual design, theme assets, controls, or new upstream settings modified.",
+    "validation": "Static launch boundary regression plus existing CI pending; no live Windhawk evidence. Initial run 50580688056 failed because this new metadata record omitted the required decisions field; this is a metadata correction only.",
+    "limitations": "External CLI does not offer a compare-and-swap lock; post-write receipt/readback remain required.",
+    "decisions": "Recheck the installed CLI path while holding signed binary handles; repeat write admission and final scope/owner checks without weakening the existing backup, receipt or readback contract. No visual or provider feature changes.",
+    "assetRights": "No new assets."
+  }
+}

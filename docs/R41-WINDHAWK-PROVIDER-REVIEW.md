@@ -29,3 +29,6 @@ The existing read/backup/receipt protocol is preserved. While holding both signe
 
 ## 52G metadata correction
 Initial design evidence run 50580688056 failed on the new record's missing decisions field. Completed the record without modifying implementation, tests, prior evidence, or gate schema.
+
+## 52I — append-only process error recorded
+52H corrected the missing decisions field in place, which violated the append-only policy and failed run 50580788800. Retain the current entries unchanged; archive both exact versions in `docs/merge-r41/P52-WINDHAWK-EVIDENCE-HISTORY.json` and append an explicit evidence note. Both failed checks remain part of the record. The gate and tests are unchanged; no visual or runtime behavior change.
