@@ -220,7 +220,12 @@ namespace MotionDesk.Widgets
                     }
                     else RotatingLogger.Write("Plugin discovery and assembly loading deferred until explicitly requested.");
                 }
-                else RotatingLogger.Write("Optional plugins held until Windows build compatibility review and Opsis restart.");
+                else
+                {
+                    RotatingLogger.Write("Optional plugins held until Windows build compatibility review and Opsis restart.");
+                    // plugins.log is where one looks when a plugin is missing: say why there too.
+                    RotatingLogger.WritePlugin("No plugin was loaded: a Windows update is waiting for review (Recovery & safety). Approve it, then restart Opsis.");
+                }
                 if (!reviewRequired)
                 {
                     var appearance = MotionDesk.Appearance.AppearanceService.Instance;
@@ -299,6 +304,16 @@ namespace MotionDesk.Widgets
             _pluginApprovalItem.Click += (s, e) => AskPluginApproval();
             contextMenu.Items.Add(_pluginApprovalItem);
             contextMenu.Opening += (s, e) => UpdatePluginApprovalItem();
+            // A safety hold removes every plugin entry below; say so instead of letting them vanish.
+            var pluginHoldItem = new ToolStripMenuItem { Visible = false };
+            pluginHoldItem.Click += (_, _) => ShowMainWindow("RecoverySafety");
+            contextMenu.Items.Add(pluginHoldItem);
+            contextMenu.Opening += (_, _) =>
+            {
+                var label = PluginHoldLabel(AppSettings.Peek().PluginsEnabled ? PluginHost.Instance.CrawlerSafetyHoldReason() : null);
+                pluginHoldItem.Visible = label != null;
+                if (label is { } text) pluginHoldItem.Text = MainWindow.StudioText(text.En, text.El);
+            };
             contextMenu.Items.Add(new ToolStripSeparator());
 
             // ---- Wallpaper
@@ -388,6 +403,11 @@ namespace MotionDesk.Widgets
 
             TrackTray();
             _trayIcon.DoubleClick += (s, e) => ShowMainWindow();
+            // Once per start while the review is pending: without this the only trace was a line in the log.
+            if (reviewRequired && !safeMode && AppSettings.Peek().PluginsEnabled)
+                ShowPrivateBalloon(10000, "OPSIS", MainWindow.StudioText(
+                    "Windows was updated, so plugins (News Crawler, Chronikologio) are paused. Right-click the Opsis icon to review and approve, then restart Opsis.",
+                    "Τα Windows ενημερώθηκαν, γι' αυτό τα plugins (News Crawler, Χρονικολόγιο) είναι σε αναμονή. Δεξί κλικ στο εικονίδιο Opsis για έλεγχο και έγκριση και μετά επανεκκίνηση του Opsis."), ToolTipIcon.Warning);
             // Reuse the current NotifyIcon; no added background process or timer.
             var trayStudio = new ToolStripMenuItem("Opsis tray icon / Εικονίδιο Opsis");
             foreach (var option in TrayStyles)
@@ -823,6 +843,15 @@ namespace MotionDesk.Widgets
         }
 
         private ToolStripMenuItem? _pluginApprovalItem;
+
+        /// <summary>Tray wording for a plugin safety hold (reasons of <see cref="PluginHost.CrawlerSafetyHoldReason"/>); null when nothing is held.</summary>
+        internal static (string En, string El)? PluginHoldLabel(string? reason) => reason switch
+        {
+            "windows-review" => ("⚠ Plugins paused after a Windows update — review…", "⚠ Plugins σε αναμονή μετά από ενημέρωση Windows — έλεγχος…"),
+            "compatibility-restart" => ("⚠ Plugins paused — restart Opsis", "⚠ Plugins σε αναμονή — επανεκκινήστε το Opsis"),
+            "safe-mode" => ("⚠ Plugins paused: Safe Mode", "⚠ Plugins σε αναμονή: ασφαλής λειτουργία"),
+            _ => null
+        };
 
         private void UpdatePluginApprovalItem()
         {

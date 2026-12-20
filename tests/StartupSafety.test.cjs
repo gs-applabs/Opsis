@@ -16,3 +16,9 @@ test('the release installer carries its own .NET, so a runtime update cannot bre
   assert.doesNotMatch(read('installer.iss'), /DotNetDesktop11Present/);
   assert.doesNotMatch(read('installer/dependencies.iss'), /DotNet|dotnet/);
 });
+test('a plugin safety hold is said in the tray and in plugins.log, not only in the host log', () => {
+  const tray = read('src/Widgets/TrayApplicationContext.cs');
+  assert.match(tray, /PluginHoldLabel\(AppSettings\.Peek\(\)\.PluginsEnabled \? PluginHost\.Instance\.CrawlerSafetyHoldReason\(\)/);
+  assert.match(tray, /RotatingLogger\.WritePlugin\("No plugin was loaded/);
+  for (const reason of ['windows-review', 'compatibility-restart', 'safe-mode']) assert.match(tray, new RegExp('"' + reason + '" => '));
+});
