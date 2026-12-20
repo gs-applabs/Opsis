@@ -134,6 +134,33 @@ namespace MotionDesk.Services
         private readonly HashSet<string> _attemptedFolders = new(StringComparer.OrdinalIgnoreCase);
         private bool _eventsAttached;
 
+        // User decision 2026-12-20: the News Crawler that setup put under the protected Opsis folder keeps running while a Windows update
+        // waits for review. It is told to hold its shell work (no reserved screen space, no second bar); every other plugin stays held.
+        // An unreadable guard or a failed recovery (RuntimeHold) still holds it too.
+        private readonly HashSet<string> _bundledCrawlers = new(StringComparer.OrdinalIgnoreCase);
+
+        internal static bool HeldByWindowsGuard(bool reviewPending, bool runtimeHold, bool bundledCrawler) =>
+            runtimeHold || reviewPending && !bundledCrawler;
+
+        private bool Held(bool bundledCrawler) =>
+            HeldByWindowsGuard(_compatibilitySuspended || WindowsUpdateGuard.RequiresReview, WindowsUpdateGuard.RuntimeHold, bundledCrawler);
+
+        private bool IsKnownBundledCrawler(string folder)
+        {
+            lock (_bundledCrawlers) return _bundledCrawlers.Contains(PackageIdentity(folder));
+        }
+
+        private bool RememberBundledCrawler(string folder, bool trustedRoot)
+        {
+            bool isWorker;
+            try { isWorker = PluginCapabilityManifest.ReadCompatibleWorker(folder) != null; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or BadImageFormatException)
+            { return false; }
+            if (!IsBundledCrawlerPackage(folder, trustedRoot, isWorker)) return false;
+            lock (_bundledCrawlers) _bundledCrawlers.Add(PackageIdentity(folder));
+            return true;
+        }
+
         private bool TryEnterAdmission() => !_shutdownRequested &&
             System.Threading.Interlocked.CompareExchange(ref _admissionBusy, 1, 0) == 0;
         private void LeaveAdmission() => System.Threading.Volatile.Write(ref _admissionBusy, 0);
@@ -144,8 +171,7 @@ namespace MotionDesk.Services
         // Never repeat an attempted package within the same process.
         private bool LoadOnce(string folder)
         {
-            if (_shutdownRequested || _globalHoldUntilRestart || _compatibilitySuspended ||
-                WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode ||
+            if (_shutdownRequested || _globalHoldUntilRestart || Held(IsKnownBundledCrawler(folder)) || SafeModeService.IsSafeMode ||
                 !AppSettings.Peek().PluginsEnabled || PackageExcluded(folder) || RejectReplacedPackage(folder) || RejectCrawlerPackage(folder) ||
                 !_attemptedFolders.Add(PackageIdentity(folder))) return false;
             (FolderLoader ?? LoadFolderCore)(folder);
@@ -492,8 +518,10 @@ namespace MotionDesk.Services
             if (_shutdownRequested) return false;
             var settings = AppSettings.Peek();
             if (Snap().Any(p => p.TrustRevoked && SamePluginId(p.Plugin.Id, id))) return false;
+            bool bundled = SamePluginId(id, CurrentCrawlerId) &&
+                Snap().Any(p => SamePluginId(p.Plugin.Id, id) && IsKnownBundledCrawler(p.Folder));
             return MayRunPlugin(settings.PluginsEnabled, IsDisabledId(settings.DisabledPluginIds, id),
-                SafeModeService.IsSafeMode, _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
+                SafeModeService.IsSafeMode, _globalHoldUntilRestart || Held(bundled));
         }
 
         public bool IsPluginEnabled(string id) => !IsDisabledId(AppSettings.Peek().DisabledPluginIds, id);
@@ -664,24 +692,30 @@ namespace MotionDesk.Services
         {
             lock (_hostLifecycle)
             {
-                if (_shutdownRequested || _started || _globalHoldUntilRestart || _compatibilitySuspended || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
+                if (_shutdownRequested || _started || _globalHoldUntilRestart || WindowsUpdateGuard.RuntimeHold) return;
                 _started = true;
             }
             if (!AppSettings.Peek().PluginsEnabled || SafeModeService.IsSafeMode) { _globalHoldUntilRestart = true; return; }
-            try { PluginPackageMaintenance.ApplyPending(); }
-            catch (Exception ex)
+            // While a Windows update waits for review nothing is changed on disk and only the bundled Crawler is considered.
+            bool review = _compatibilitySuspended || WindowsUpdateGuard.RequiresReview;
+            if (!review)
             {
-                Log("Plugin maintenance requires recovery; plugin loading held until restart: " + ex);
-                _globalHoldUntilRestart = true;
-                Changed?.Invoke();
-                return;
+                try { PluginPackageMaintenance.ApplyPending(); }
+                catch (Exception ex)
+                {
+                    Log("Plugin maintenance requires recovery; plugin loading held until restart: " + ex);
+                    _globalHoldUntilRestart = true;
+                    Changed?.Invoke();
+                    return;
+                }
+                SweepPendingRemovals();
             }
-            SweepPendingRemovals();
 
             foreach (var (folder, trustedRoot) in EnumerateCandidateFolders())
             {
                 try
                 {
+                    if (!RememberBundledCrawler(folder, trustedRoot) && review) continue;
                     ConsiderFolder(folder, trustedRoot);
                 }
                 catch (Exception ex) { Log($"Failed to load '{folder}': {ex}"); }
@@ -691,7 +725,7 @@ namespace MotionDesk.Services
 
             lock (_hostLifecycle)
             {
-                if (!_shutdownRequested && !_compatibilitySuspended && !_eventsAttached)
+                if (!_shutdownRequested && !_eventsAttached)
                 {
                     ThemeManager.Changed += OnThemeChanged;
                     LocalizationManager.Changed += OnLanguageChanged;
@@ -710,7 +744,9 @@ namespace MotionDesk.Services
             _compatibilitySuspended = true;
             foreach (var p in Snap())
             {
-                RequestStop(p, "compatibility hold");
+                // The bundled Crawler stays; it only has to hear that the shell is held.
+                if (!WindowsUpdateGuard.RuntimeHold && IsKnownBundledCrawler(p.Folder)) PushCrawlerP0Environment(p.Plugin);
+                else RequestStop(p, "compatibility hold");
             }
             Changed?.Invoke();
         }
@@ -947,8 +983,7 @@ namespace MotionDesk.Services
             var settings = AppSettings.Peek();
             if (IsPackageExcluded(identity, settings.ExcludedPluginFolders)) return "excluded";
             if (!settings.PluginsEnabled) return "global-disabled";
-            if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
-                _globalHoldUntilRestart || _compatibilitySuspended) return "held";
+            if (SafeModeService.IsSafeMode || _globalHoldUntilRestart || Held(IsKnownBundledCrawler(identity))) return "held";
             if (PendingApprovals.Any(p => string.Equals(PackageIdentity(p.Folder), identity, StringComparison.OrdinalIgnoreCase)))
                 return "approval";
             var loaded = Snap().FirstOrDefault(p => string.Equals(p.Folder, identity, StringComparison.OrdinalIgnoreCase));

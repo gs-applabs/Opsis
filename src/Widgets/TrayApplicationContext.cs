@@ -224,7 +224,11 @@ namespace MotionDesk.Widgets
                 {
                     RotatingLogger.Write("Optional plugins held until Windows build compatibility review and Opsis restart.");
                     // plugins.log is where one looks when a plugin is missing: say why there too.
-                    RotatingLogger.WritePlugin("No plugin was loaded: a Windows update is waiting for review (Recovery & safety). Approve it, then restart Opsis.");
+                    RotatingLogger.WritePlugin("A Windows update is waiting for review (Recovery & safety): only the bundled News Crawler is loaded, with its taskbar integration held. Approve, then restart Opsis.");
+                    var heldSettings = AppSettings.Peek();
+                    _pluginsDeferredAtStartup = false;
+                    if (heldSettings.PluginsEnabled && !heldSettings.DeferPluginsUntilRequested && !reducedStartup)
+                        startup.Start("bundled crawler", PluginHost.Instance.StartAll, PluginHost.Instance.StopAll);
                 }
                 if (!reviewRequired)
                 {
@@ -406,8 +410,8 @@ namespace MotionDesk.Widgets
             // Once per start while the review is pending: without this the only trace was a line in the log.
             if (reviewRequired && !safeMode && AppSettings.Peek().PluginsEnabled)
                 ShowPrivateBalloon(10000, "OPSIS", MainWindow.StudioText(
-                    "Windows was updated, so plugins (News Crawler, Chronikologio) are paused. Right-click the Opsis icon to review and approve, then restart Opsis.",
-                    "Τα Windows ενημερώθηκαν, γι' αυτό τα plugins (News Crawler, Χρονικολόγιο) είναι σε αναμονή. Δεξί κλικ στο εικονίδιο Opsis για έλεγχο και έγκριση και μετά επανεκκίνηση του Opsis."), ToolTipIcon.Warning);
+                    "Windows was updated, so other plugins are paused and News Crawler runs without its taskbar integration. Right-click the Opsis icon to review and approve, then restart Opsis.",
+                    "Τα Windows ενημερώθηκαν, γι' αυτό τα υπόλοιπα plugins είναι σε αναμονή και ο News Crawler τρέχει χωρίς ενσωμάτωση στη γραμμή εργασιών. Δεξί κλικ στο εικονίδιο Opsis για έλεγχο και έγκριση και μετά επανεκκίνηση του Opsis."), ToolTipIcon.Warning);
             // Reuse the current NotifyIcon; no added background process or timer.
             var trayStudio = new ToolStripMenuItem("Opsis tray icon / Εικονίδιο Opsis");
             foreach (var option in TrayStyles)
@@ -847,7 +851,7 @@ namespace MotionDesk.Widgets
         /// <summary>Tray wording for a plugin safety hold (reasons of <see cref="PluginHost.CrawlerSafetyHoldReason"/>); null when nothing is held.</summary>
         internal static (string En, string El)? PluginHoldLabel(string? reason) => reason switch
         {
-            "windows-review" => ("⚠ Plugins paused after a Windows update — review…", "⚠ Plugins σε αναμονή μετά από ενημέρωση Windows — έλεγχος…"),
+            "windows-review" => ("⚠ Windows update: review to resume all plugins…", "⚠ Ενημέρωση Windows: έλεγχος για να συνεχίσουν όλα τα plugins…"),
             "compatibility-restart" => ("⚠ Plugins paused — restart Opsis", "⚠ Plugins σε αναμονή — επανεκκινήστε το Opsis"),
             "safe-mode" => ("⚠ Plugins paused: Safe Mode", "⚠ Plugins σε αναμονή: ασφαλής λειτουργία"),
             _ => null

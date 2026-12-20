@@ -19,6 +19,13 @@ test('the release installer carries its own .NET, so a runtime update cannot bre
 test('a plugin safety hold is said in the tray and in plugins.log, not only in the host log', () => {
   const tray = read('src/Widgets/TrayApplicationContext.cs');
   assert.match(tray, /PluginHoldLabel\(AppSettings\.Peek\(\)\.PluginsEnabled \? PluginHost\.Instance\.CrawlerSafetyHoldReason\(\)/);
-  assert.match(tray, /RotatingLogger\.WritePlugin\("No plugin was loaded/);
+  assert.match(tray, /RotatingLogger\.WritePlugin\("A Windows update is waiting for review/);
   for (const reason of ['windows-review', 'compatibility-restart', 'safe-mode']) assert.match(tray, new RegExp('"' + reason + '" => '));
+});
+test('only the protected bundled Crawler runs while a Windows update waits for review', () => {
+  const host = read('src/Services/PluginHost.cs');
+  assert.match(host, /runtimeHold \|\| reviewPending && !bundledCrawler/);
+  assert.match(host, /if \(!IsBundledCrawlerPackage\(folder, trustedRoot, isWorker\)\) return false;/);
+  assert.match(host, /if \(!RememberBundledCrawler\(folder, trustedRoot\) && review\) continue;/);
+  assert.match(host, /!WindowsUpdateGuard\.RuntimeHold && IsKnownBundledCrawler\(p\.Folder\)\) PushCrawlerP0Environment/);
 });
