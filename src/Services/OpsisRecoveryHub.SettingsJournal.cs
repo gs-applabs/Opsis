@@ -23,8 +23,15 @@ public static partial class OpsisRecoveryHub
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
         using var stream = opened;
-        if (stream.Length is <= 0 or > SettingsJournalLimit) throw new InvalidDataException("Invalid restore journal size.");
-        using var doc = JsonDocument.Parse(stream);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+        long length = stream.Length;
+        if (length is <= 0 or > SettingsJournalLimit) throw new InvalidDataException("Invalid restore journal size.");
+        var bytes = new byte[(int)length];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1) throw new InvalidDataException("Restore journal changed during read.");
+        using var doc = JsonDocument.Parse(bytes);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Invalid restore journal root.");
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
         foreach (var field in new[] { "Schema", "Id", "SafetySnapshotId", "Phase", "Entries" })
             if (!doc.RootElement.TryGetProperty(field, out _)) throw new InvalidDataException("Missing restore journal field.");
@@ -38,6 +45,8 @@ public static partial class OpsisRecoveryHub
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var element in doc.RootElement.GetProperty("Entries").EnumerateArray())
         {
+            if (element.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid restore journal entry.");
             PluginCapabilityManifest.RequireUniqueFields(element);
             foreach (var field in new[] { "RelativePath", "BeforeSha256", "AfterSha256" })
                 if (!element.TryGetProperty(field, out _)) throw new InvalidDataException("Missing restore entry field.");

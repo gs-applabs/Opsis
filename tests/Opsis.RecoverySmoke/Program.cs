@@ -86,6 +86,18 @@ try
         "successful multi-file commit");
     Check(Child(null, "--recover") == 0 && Phase() == "Committed" &&
         File.ReadAllText(settings) == "{\"target\":1}", "committed restore is not replayed");
+    // A corrupted journal is never interpreted as an absent/completed restore.
+    var validJournal = File.ReadAllBytes(journal);
+    var liveSettings = File.ReadAllBytes(settings);
+    foreach (var bad in new[] { new byte[256 * 1024 + 1], Encoding.UTF8.GetBytes("[]"), Encoding.UTF8.GetBytes("{") })
+    {
+        File.WriteAllBytes(journal, bad);
+        Check(Child(null, "--recover") != 0 && File.ReadAllBytes(journal).SequenceEqual(bad) &&
+            File.ReadAllBytes(settings).SequenceEqual(liveSettings),
+            "invalid or oversized restore intent blocks startup without touching live data");
+    }
+    File.WriteAllBytes(journal, validJournal);
+    Check(Child(null, "--recover") == 0 && Phase() == "Committed", "restoring verified journal allows startup");
     var profileDir=Path.Combine(root,"profiles"); Directory.CreateDirectory(profileDir);
     var profileFile=Path.Combine(profileDir,"Recovery fixture.json");
     File.WriteAllText(profileFile,"{\"original\":true}");
