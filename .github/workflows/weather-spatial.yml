@@ -76,15 +76,15 @@ jobs:
           New-Item -ItemType Directory -Force "$root/before","$root/after" | Out-Null
           git fetch --no-tags origin $base
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $archive = Join-Path $root 'baseline.zip'
-          git archive --format=zip --output=$archive $base src/Widgets/wallpaper/studio-landscapes.js src/Widgets/wallpaper/studio-scenes.js
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Expand-Archive $archive "$root/exact" -Force
           foreach ($file in @('studio-landscapes.js','studio-scenes.js')) {
-            Copy-Item "$root/exact/src/Widgets/wallpaper/$file" "$root/before/$file"
-            $expected = git rev-parse "${base}:src/Widgets/wallpaper/$file"
+            $object = "${base}:src/Widgets/wallpaper/$file"
+            $expected = git rev-parse $object
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # Python writes raw cat-file stdout bytes: no checkout, archive or text filters.
+            python -c "import subprocess,sys,pathlib; pathlib.Path(sys.argv[2]).write_bytes(subprocess.check_output(['git','cat-file','blob',sys.argv[1]]))" $object "$root/before/$file"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $actual = git hash-object --no-filters "$root/before/$file"
-            if ($actual -ne $expected) { throw "Predecessor shader bytes mismatch: $file" }
+            if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "Predecessor shader bytes mismatch: $file expected=$expected actual=$actual" }
             Copy-Item "publish/widgets/wallpaper/$file" "$root/after/$file"
           }
           "OPSIS_REMASTER_COMPARE=$root" >> $env:GITHUB_ENV

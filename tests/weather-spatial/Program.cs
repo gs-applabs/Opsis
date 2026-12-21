@@ -199,7 +199,7 @@ internal static class Program
                         results.push({id,changed,render,pass:render.mode==='webgl'&&changed>100});
                       }
                       // The new scenes must retain a fixed upper sky and exact neutral pixels.
-                       for(const id of ['Studio Aurora','Studio Dunes','Studio Tide']){
+                       for(const id of ['Studio Aurora','Studio Dunes','Studio Tide','Studio Caldera']){
                          const frame=m=>{OpsisStudioScenes.draw(ctx,id,c.width,c.height,4.0,m);return ctx.getImageData(0,0,c.width,c.height).data;};
                          const a=frame({x:.18,y:.82,weight:1}),b=frame({x:.82,y:.82,weight:1});
                          const n1=frame({x:.18,y:.82,weight:0}),n2=frame({x:.82,y:.82,weight:0});
@@ -460,7 +460,7 @@ internal static class Program
                             """);
                         foreach (var (w,h) in Environment.GetEnvironmentVariable("OPSIS_REMASTER_4K")=="1"
                             ? new[] { (2560,1440),(3840,2160) } : new[] { (2560,1440) })
-                        foreach (var (id,slug) in new[] { ("Studio Canyon","canyon"),("Studio Fireflies","fireflies") })
+                        foreach (var (id,slug) in new[] { ("Studio Canyon","canyon"),("Studio Fireflies","fireflies"),("Studio Snowfall","snowfall"),("Studio Caldera","caldera") })
                         {
                             // Keep JavaScript braces literal. Serialize parameters separately
                             // instead of interpolating the C# raw JavaScript string.
@@ -510,7 +510,7 @@ internal static class Program
                             await core.ExecuteScriptAsync("window.remasterPng=null;OpsisStudioScenes.release()");
                         }
                     }
-                    int expectedFrames=Environment.GetEnvironmentVariable("OPSIS_REMASTER_4K")=="1"?8:4;
+                    int expectedFrames=Environment.GetEnvironmentVariable("OPSIS_REMASTER_4K")=="1"?16:8;
                     if(snapshots.Count!=expectedFrames)throw new Exception("Incomplete before/after frame set");
                     File.WriteAllText(Path.Combine(results.FullName,"remaster-comparison-evidence.json"),
                         JsonSerializer.Serialize(new { baseline=Environment.GetEnvironmentVariable("OPSIS_REMASTER_BASE_SHA"),

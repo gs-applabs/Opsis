@@ -366,7 +366,7 @@ vec3 photoScene(vec2 p,vec2 uv,float t){
 `;
     }
 
-    const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies','Studio Aurora','Studio Dunes','Studio Tide']);
+    const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies','Studio Aurora','Studio Dunes','Studio Tide','Studio Caldera']);
     function fragment(id) {
         const photo = plateFragment(plates[id]);
         const color = photo ? 'photoReady > .5 ? photoScene(p,uv,time) : scene(p,uv,time)' : 'scene(p,uv,time)';

@@ -143,19 +143,58 @@ vec3 scene(vec2 p,vec2 u,float t){
 }`,
         'Studio Caldera': `
 vec3 scene(vec2 p,vec2 u,float t){
- vec3 c=skyLight(p,t,vec2(.57,.13),vec3(.79,.35,.22),vec3(.19,.31,.49));
- float y=u.y-.34;
- if(y<0.)c=waterBands(p,y,t,vec2(.57,.13),vec3(.035,.085,.14),vec3(.16,.33,.42));
- float left=1.-smoothstep(-.45,.14,p.x+.45*u.y), terrain=.15+dryRidge(p.x*3.8,31.)*.53;
- float h=(1.-smoothstep(terrain,terrain+.002,u.y))*left;
- float rock=fb(p*vec2(36.,61.)+dryRidge(p.x*9.,1.)*4.);
- vec3 land=ramp(vec3(.16,.095,.09),vec3(.60,.29,.17),rock);
- float roof=.48+.12*noise(vec2(floor(p.x*36.),7.));
- vec2 block=fract(vec2(p.x*36.,u.y*41.));
- float houses=step(.72,hash(floor(vec2(p.x*36.,u.y*41.))))*step(.12,block.x)*step(.17,block.y)*step(roof,u.y);
- c=mix(c,land+houses*vec3(.48,.47,.41),h);
- float boat=band(p.x-(fract(.17+t*.018)*.77),.025)*band(y+.087,.002);
- c+=vec3(1.,.65,.36)*boat*.91;
+ float horizon=.34,y=u.y-horizon;
+ vec2 sun=vec2(.57,.13);
+ vec3 c=skyLight(p,t,sun,vec3(.79,.35,.22),vec3(.19,.31,.49));
+ // Fixed sky and sun; perspective is restricted to island planes and water.
+ float farX=p.x+pointerDepth(.13).x;
+ float island=horizon+.035+.085*dryRidge(farX*5.+4.,42.);
+ float islandMask=1.-smoothstep(island-.002,island+.002,u.y);
+ c=mix(c,vec3(.35,.25,.29),islandMask*smoothstep(.04,.18,abs(farX-.20))*.8);
+ if(y<0.){
+  float z=.42/(.055-y);
+  vec2 d=p-pointerWorld();
+  float wake=pointerMotion.z*exp(-dot(d,d)*40.)*smoothstep(0.,.07,horizon-pointerMotion.y);
+  vec2 q=vec2(p.x+sin(length(d)*94.-t*3.)*wake*.009,y);
+  c=waterBands(q,y,t,sun,vec3(.035,.085,.14),vec3(.16,.33,.42));
+  float glimmer=pow(max(0.,sin(z*39.+q.x*17.-t*1.9)),10.);
+  c+=vec3(.65,.38,.19)*glimmer*band(q.x-sun.x,.09-y*.38)*.44;
+ }
+ for(int i=0;i<3;i++){
+  float k=float(i);
+  vec2 shift=pointerDepth(.22+.28*k);
+  float x=p.x+shift.x,uy=u.y+shift.y;
+  float edge=-.33-.13*k-.36*uy+.06*noise(vec2(uy*12.,k+3.));
+  float terrain=horizon+.11+.19*dryRidge(x*(3.8+k)+k*4.,31.+k*9.)+.045*k;
+  float flank=1.-smoothstep(edge-.005,edge+.005,x);
+  float mask=(1.-smoothstep(terrain,terrain+.002,uy))*flank;
+  float fold=noise(vec2(x*11.,uy*9.+k));
+  float stratum=.5+.5*sin(uy*93.+fold*6.+x*3.);
+  float pumice=smoothstep(.53,.78,.5+.5*sin(uy*34.+fold*1.8));
+  float fissure=pow(1.-abs(2.*noise(vec2(x*48.+fold*2.,uy*8.))-1.),7.);
+  float grit=noise(vec2(x*163.,uy*171.));
+  vec3 lava=ramp(vec3(.12,.068,.071),vec3(.49,.24,.14),stratum);
+  vec3 tuff=ramp(vec3(.48,.29,.19),vec3(.78,.61,.43),grit);
+  vec3 land=mix(lava,tuff,pumice*.73)*(.81+.19*grit-.23*fissure);
+  land+=vec3(.16,.085,.04)*band(terrain-uy,.014);
+  land=mix(land,vec3(.57,.34,.30),.36-.13*k);
+  c=mix(c,land,mask);
+  // Whitewashed, stepped silhouettes attached to the local ridge, not floating grid noise.
+  float cell=floor(x*45.+k*7.),seed=hash(vec2(cell,k+12.));
+  float local=fract(x*45.+k*7.);
+  float anchor=terrain-.006;
+  float houseH=.012+.023*seed;
+  float wall=(1.-smoothstep(.28,.44,abs(local-.5)))*smoothstep(anchor-.004,anchor+.001,uy)*(1.-smoothstep(anchor+houseH-.002,anchor+houseH,uy));
+  float windows=step(.73,seed)*band(local-.5,.10)*band(uy-anchor-houseH*.50,.003);
+  vec3 plaster=mix(vec3(.89,.82,.73),vec3(.62,.67,.72),smoothstep(.54,.91,local));
+  c=mix(c,plaster*(1.-windows*.6),wall*flank*step(.33,seed));
+ }
+ // Small boat and diverging wake in the open water only.
+ float boatX=fract(.17+t*.018)*.77;
+ float boat=band(p.x-boatX,.025)*band(y+.087,.002);
+ float stern=max(0.,boatX-p.x);
+ float trail=band(abs(y+.087)-stern*.10,.0025)*exp(-stern*15.)*step(p.x,boatX);
+ c+=vec3(1.,.65,.36)*boat*.91+vec3(.38,.47,.49)*trail*.32;
  return c;
 }`,
         'Studio Fjord': `
@@ -464,10 +503,17 @@ vec3 scene(vec2 p,vec2 u,float t){
  vec3 c=ramp(vec3(.83,.88,.90),vec3(.23,.39,.55),smoothstep(.18,1.,u.y));
  vec2 sun=p-vec2(-.59,.23)+pointerDepth(.03);
  c+=vec3(.44,.38,.26)*exp(-length(sun)*6.)*.45;
- float distant=.49+.19*dryRidge((p.x+pointerDepth(.10).x)*3.7,99.);
- float snowline=.54+.055*noise(vec2(p.x*21.,5.));
- vec3 mountain=ramp(vec3(.34,.48,.59),vec3(.86,.91,.94),smoothstep(snowline-.04,snowline+.09,u.y));
- c=mix(c,mountain,1.-smoothstep(distant,distant+.002,u.y));
+ // Distinct distant ridges, shaded gullies and wind-scoured snow on exposed rock.
+ for(int i=0;i<2;i++){
+  float k=float(i),x=p.x+pointerDepth(.07+.07*k).x;
+  float crest=.49-.055*k+.22*dryRidge(x*(3.7+k*1.6)+k*7.,99.+k);
+  float gullies=1.-abs(2.*noise(vec2(x*31.+4.*noise(vec2(x*6.,u.y*7.)),u.y*9.+k))-1.);
+  float snowline=.52+.045*noise(vec2(x*21.,5.+k));
+  float crust=smoothstep(snowline-.05,snowline+.09,u.y+.045*gullies);
+  vec3 rock=ramp(vec3(.29,.40,.48),vec3(.48,.59,.65),.4+.6*gullies);
+  vec3 mountain=mix(rock,vec3(.88,.93,.96)*(.84+.16*gullies),crust);
+  c=mix(c,mix(mountain,vec3(.72,.80,.85),.37-.17*k),1.-smoothstep(crest-.002,crest+.002,u.y));
+ }
  for(int i=0;i<5;i++){
   float k=float(i),density=16.+k*3.;
   vec2 shift=pointerDepth(.20+.18*k);
@@ -479,16 +525,29 @@ vec3 scene(vec2 p,vec2 u,float t){
   float trunkX=(fract(x*density)-.5)/density;
   vec2 mouseDelta=p-pointerWorld();
   float breeze=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*18.)*(pointerMotion.x-.5)*.24;
-  float tree=remasterTree(vec2(trunkX,layerY-ground),height,seed,.23*sin(a+k)+.12*sin(3.*a+seed*4.)+breeze,1.);
-  vec3 needles=ramp(vec3(.49,.63,.69),vec3(.063,.19,.23),k*.24);
-  vec3 treeColor=mix(needles,vec3(.82,.89,.92),clamp(tree-1.,0.,1.)*.88);
+  float wind=.23*sin(a+k)+.12*sin(3.*a+seed*4.)+breeze;
+  vec2 q=vec2(trunkX,layerY-ground);
+  float tree=remasterTree(q,height,seed,wind,1.);
+  // Separate bark, needles and irregular loaded branch caps.
+  float v=clamp(q.y/height,0.,1.);
+  float bark=band(q.x-wind*v*v*.14*height,.0035)*(1.-v);
+  float twig=noise(vec2(q.x*241.,q.y*321.+seed*21.));
+  vec3 needles=ramp(vec3(.49,.63,.69),vec3(.052,.15,.19),k*.24)*(.78+.27*twig);
+  needles=mix(needles,vec3(.27,.20,.16),bark*.42);
+  float snowCap=clamp(tree-1.,0.,1.)*(.76+.24*twig);
+  vec3 snowLight=mix(vec3(.67,.79,.87),vec3(.96,.97,.94),smoothstep(-.02,.02,-q.x));
+  vec3 treeColor=mix(needles,snowLight,snowCap*.96);
   float terrain=1.-smoothstep(ground,ground+.002,layerY);
-  vec3 bank=ramp(vec3(.65,.76,.82),vec3(.37,.51,.61),.38+.32*sin(p.x*12.+k)+.16*noise(p*90.));
-  c=mix(c,bank,terrain);
+  float drift=noise(vec2(x*12.,layerY*48.+k));
+  float powder=noise(vec2(x*190.,layerY*160.));
+  vec3 snowbank=ramp(vec3(.40,.54,.64),vec3(.85,.91,.94),.34+.48*drift+.12*powder);
+  snowbank*=.84+.16*smoothstep(-.032,0.,layerY-ground);
+  c=mix(c,snowbank,terrain);
   c=mix(c,treeColor,clamp(tree,0.,1.));
   float mist=band(layerY-ground-.024,.055)*smoothstep(.30,.73,fb(vec2(x*6.+.16*sin(a),u.y*17.)));
   c=mix(c,vec3(.73,.82,.86),mist*(.20-.025*k));
-  c+=vec3(.93,.97,1.)*remasterSnow(p+shift,a,85.-k*12.,5.+k*3.,k+12.)*(.25+k*.11);
+  vec2 flakePos=p+shift+vec2(breeze*.035,0.);
+  c+=vec3(.93,.97,1.)*remasterSnow(flakePos,a,85.-k*12.,5.+k*3.,k+12.)*(.25+k*.11);
  }
  return c;
 }`,

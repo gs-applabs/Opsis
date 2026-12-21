@@ -2206,6 +2206,51 @@
       "decisions": "Use a non-interpolated raw JavaScript string and a separately JSON-serialized parameter object. Reject incomplete PNG chunks, enforce expected frame count, preserve exact prior Git bytes via git archive/hash-object, compile the smoke harness before expensive product publish and run it without rebuilding.",
       "validation": "P98 weather run 50841824465: both Windows builds, publish and 267/267 inventory succeeded; capture harness failed to compile CS1525/CS1073/CS1012 in Program.cs lines 466–472. ILW run 50841824379 rendered both textures; four decode jobs failed at same compile stage. Continuity and design structural checks succeeded. New exact CI pending.",
       "limitations": "No prior remaster PNG exists from failed run. No actual aesthetic, physical GPU, installer or full package approval. No new visual source or asset."
+    },
+    {
+      "id": "R5-P99-WINTER-CALDERA-ART",
+      "kind": "design",
+      "target": "Existing Winter Pines and Aegean Caldera, with exact four-scene comparison evidence",
+      "paths": [
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3a732314f08f98cd286afce2cbaead0e3c916dd4/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "exact preceding original shader source",
+          "version": "3a732314f08f98cd286afce2cbaead0e3c916dd4"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3a732314f08f98cd286afce2cbaead0e3c916dd4/src/Widgets/StudioWallpaperCatalog.cs",
+          "type": "actual native scene identities and original titles",
+          "version": "3a732314f08f98cd286afce2cbaead0e3c916dd4"
+        },
+        {
+          "url": "https://www.nps.gov/mora/learn/nature/conifer-trees.htm",
+          "type": "NPS real conifer morphology, bark, needles and snow/wind adaptation; consulted for natural forms",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00107",
+          "type": "Smithsonian GVP descriptive geology and cliff photo reference, light tuff and darker bedded deposits",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://volcano.si.edu/volcano.cfm?vn=212040",
+          "type": "Smithsonian GVP caldera morphology, rim villages and islands",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Winter Pines: distinguish snow-loaded boughs, needles, bark, distant ridges/gullies, wind-scoured snow, snowbank texture and localized flake movement. Caldera: fixed sky, distant island, three volcanic strata planes with lava/tuff/ledge variation, stepped village silhouettes, water-local wake, boat trail. Preserve actual existing IDs and posters, no arbitrary Cinder Pines alias. No external images or reconstruction of specific real building. Raw Git blob baseline staging for all four cumulative comparison subjects.",
+      "validation": "P98B design/continuity PASS and ILW 6/6 PASS; weather halted at predecessor byte mismatch on both Windows runners, after early harness compilation. New exact CI: existing checks plus Caldera sky/neutral and one source contract; eight 2K PNGs on each runner, eight additional 4K PNGs on 2025. Actual results pending.",
+      "limitations": "Original stylized procedural scenes, not photographic or surveyed geographic recreation. Cinder Pines absent from current exact tree path inventory/catalog; historical identity still unresolved. No aesthetic, installed, physical GPU or pack approval. No proof of prior archive mismatch cause beyond byte inequality.",
+      "assetRights": "Original shader changes; factual natural/geologic reference only, no copied reference photos or external assets."
     }
   ]
 }

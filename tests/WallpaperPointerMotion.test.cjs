@@ -69,3 +69,14 @@ test('P98 Canyon and Firefly retain original IDs, depth, and authored material l
  assert.match(canyon,/float wake=pointerMotion.z/);
  assert.match(firefly,/center\+=attract\*/);
 });
+
+test('P99 Winter Pines and Caldera preserve depth and add actual scene materials',()=>{
+ const {fragment,ids}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ assert.equal(ids.length,30);
+ const snow=fragment('Studio Snowfall'),caldera=fragment('Studio Caldera');
+ for(const term of ['gullies','snowCap','snowLight','snowbank','flakePos'])assert.ok(snow.includes(term),term);
+ for(const term of ['pumice','fissure','plaster','islandMask','trail'])assert.ok(caldera.includes(term),term);
+ assert.match(snow,/float breeze=pointerMotion.z/);
+ assert.match(caldera,/float weight=0\./);
+ assert.match(caldera,/horizon-pointerMotion.y/);
+});
