@@ -207,6 +207,17 @@ internal static class Program
                         throw new Exception("Layered Studio pointer comparison failed: "+depthResult);
                 // Original generated test texture: a short WebM recorded locally
                 // in the actual WebView. This is diagnostic media, not approved art.
+                var productionProfile = args.Length > 2 ? args[2] : null;
+                if (productionProfile is not null)
+                {
+                    if (productionProfile is not ("2k" or "4k")) throw new Exception("Unknown production profile");
+                    var asset = new FileInfo(Path.Combine(wallpaper, "gallery", "motion", "tide.webm"));
+                    if (!asset.Exists || asset.Length <= 0 || asset.Length > 100L * 1024 * 1024)
+                        throw new Exception("Production texture missing or outside host budget");
+                    var fixture = JsonSerializer.Serialize(new { ready = true, uri = "https://weather.test/gallery/motion/tide.webm", bytes = asset.Length, type = "video/webm;codecs=vp9", profile = productionProfile });
+                    await core.ExecuteScriptAsync("window.hybridFixture=" + fixture);
+                }
+                else
                 await core.ExecuteScriptAsync("""
                     (() => {
                       window.hybridFixture={ready:false,error:''};
@@ -275,8 +286,8 @@ internal static class Program
                       const released=videoLayers.every(v=>v.paused&&!v.getAttribute('src'));
                       const after=frame(neutral,studioMotionVideo());
                       const fallback=changed(base,after);
-                      URL.revokeObjectURL(hybridFixture.uri);
-                      return {overlay,pointer,fallback,released,source,status,fixtureBytes:hybridFixture.bytes,
+                      if(hybridFixture.uri.startsWith('blob:')) URL.revokeObjectURL(hybridFixture.uri);
+                      return {overlay,pointer,fallback,released,source,status,fixtureBytes:hybridFixture.bytes,profile:hybridFixture.profile||'diagnostic',
                         pass:status.mode==='webgl'&&status.hybrid&&overlay>100&&pointer>100&&fallback===0&&released&&source.muted&&source.loop};
                     })()
                     """);
@@ -284,6 +295,15 @@ internal static class Program
                 using(var evidence=JsonDocument.Parse(hybridResult))
                     if(!evidence.RootElement.GetProperty("pass").GetBoolean())
                         throw new Exception("Hybrid Tide WebM comparison failed: "+hybridResult);
+                if (productionProfile is not null)
+                {
+                    using var productionEvidence = JsonDocument.Parse(hybridResult);
+                    var source = productionEvidence.RootElement.GetProperty("source");
+                    var expected = productionProfile == "4k" ? (3840, 2160) : (2560, 1440);
+                    if (source.GetProperty("width").GetInt32() != expected.Item1 ||
+                        source.GetProperty("height").GetInt32() != expected.Item2)
+                        throw new Exception("Production decode resolution mismatch: " + hybridResult);
+                }
                 // Exercise the shipped Signature sample inside a real child frame.
                 // The synthetic parent sends the actual v1 messages; no test-only
                 // renderer or pointer injection API is added to shipping code.

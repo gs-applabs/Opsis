@@ -1,0 +1,92 @@
+name: ILW-04C production texture candidates
+on:
+  push:
+    branches: [roadmap/r41-5-spectrum-brand]
+    paths:
+      - 'tools/wallpaper/render-tide-motion.py'
+      - 'tools/wallpaper/verify-tide-candidate.py'
+      - 'tests/weather-spatial/Program.cs'
+      - '.github/workflows/ilw-production.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [2k, 4k]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local encoder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
+      - name: Render original candidate using existing recipe
+        run: |
+          mkdir -p candidate
+          python tools/wallpaper/render-tide-motion.py --profile ${{ matrix.profile }} --output candidate/tide.webm > candidate/render.json
+          python tools/wallpaper/verify-tide-candidate.py ${{ matrix.profile }} candidate/tide.webm candidate/render.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tide-candidate-${{ matrix.profile }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14
+  webview:
+    needs: render
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        profile: [2k, 4k]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tide-candidate-${{ matrix.profile }}
+          path: candidate
+      - name: Verify artifact checksum and stage into publish source
+        run: |
+          $report = Get-Content candidate/render.json -Raw | ConvertFrom-Json
+          $actual = (Get-FileHash candidate/tide.webm -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $report.sha256 -or $report.profile -ne '${{ matrix.profile }}') { throw 'Candidate identity mismatch' }
+          $dir = 'src/Widgets/wallpaper/gallery/motion'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          if (Test-Path "$dir/tide.webm") { throw 'Refusing to overwrite an existing approved asset' }
+          Copy-Item candidate/tide.webm "$dir/tide.webm"
+      - name: Publish with exact candidate
+        run: |
+          dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = (Get-Content candidate/render.json -Raw | ConvertFrom-Json).sha256
+          $actual = (Get-FileHash publish/widgets/wallpaper/gallery/motion/tide.webm -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw 'Published asset hash mismatch' }
+      - name: Actual production decode, interaction and fallback
+        run: |
+          dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- publish/widgets/wallpaper production-captures ${{ matrix.profile }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tide-production-evidence-${{ matrix.os }}-${{ matrix.profile }}
+          path: |
+            production-captures/hybrid-tide-evidence.json
+            production-captures/pointer-depth-evidence.json
+            candidate/render.json
+          if-no-files-found: error
+          retention-days: 14
