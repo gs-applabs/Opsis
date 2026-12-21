@@ -48,6 +48,10 @@ jobs:
         run: |
           node --test tests/weather-spatial/weather-spatial.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile existing WebView smoke harness before product publish
+        run: |
+          dotnet build tests/weather-spatial/WebViewSmoke.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile Opsis .NET 11
         run: |
           dotnet restore Opsis.csproj --disable-parallel
@@ -72,16 +76,22 @@ jobs:
           New-Item -ItemType Directory -Force "$root/before","$root/after" | Out-Null
           git fetch --no-tags origin $base
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = Join-Path $root 'baseline.zip'
+          git archive --format=zip --output=$archive $base src/Widgets/wallpaper/studio-landscapes.js src/Widgets/wallpaper/studio-scenes.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive $archive "$root/exact" -Force
           foreach ($file in @('studio-landscapes.js','studio-scenes.js')) {
-            git show "${base}:src/Widgets/wallpaper/$file" | Set-Content -Encoding utf8 "$root/before/$file"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item "$root/exact/src/Widgets/wallpaper/$file" "$root/before/$file"
+            $expected = git rev-parse "${base}:src/Widgets/wallpaper/$file"
+            $actual = git hash-object --no-filters "$root/before/$file"
+            if ($actual -ne $expected) { throw "Predecessor shader bytes mismatch: $file" }
             Copy-Item "publish/widgets/wallpaper/$file" "$root/after/$file"
           }
           "OPSIS_REMASTER_COMPARE=$root" >> $env:GITHUB_ENV
           "OPSIS_REMASTER_BASE_SHA=$base" >> $env:GITHUB_ENV
           "OPSIS_REMASTER_4K=${{ matrix.os == 'windows-2025' && '1' || '0' }}" >> $env:GITHUB_ENV
       - name: Capture published Weather scenes in WebView2
-        run: dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- publish/widgets/wallpaper weather-captures
+        run: dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release --no-build -- publish/widgets/wallpaper weather-captures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

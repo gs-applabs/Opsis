@@ -462,19 +462,23 @@ internal static class Program
                             ? new[] { (2560,1440),(3840,2160) } : new[] { (2560,1440) })
                         foreach (var (id,slug) in new[] { ("Studio Canyon","canyon"),("Studio Fireflies","fireflies") })
                         {
-                            var result = await core.ExecuteScriptAsync($"""
-                                (() => {
-                                  const c=document.getElementById('frame');c.width={{w}};c.height={{h}};
+                            // Keep JavaScript braces literal. Serialize parameters separately
+                            // instead of interpolating the C# raw JavaScript string.
+                            var parameters = JsonSerializer.Serialize(new { width = w, height = h, scene = id });
+                            var script = """
+                                ((options) => {
+                                  const c=document.getElementById('frame');c.width=options.width;c.height=options.height;
                                   const ctx=c.getContext('2d');
                                   const start=performance.now();
-                                  OpsisStudioScenes.draw(ctx,'{{id}}',c.width,c.height,4,{x:.5,y:.5,weight:0});
+                                  OpsisStudioScenes.draw(ctx,options.scene,c.width,c.height,4,{x:.5,y:.5,weight:0});
                                   const render=OpsisStudioScenes.status();
                                   window.remasterPng=c.toDataURL('image/png').split(',')[1];
                                   const sample=ctx.getImageData(c.width>>1,c.height>>1,1,1).data;
                                   return {width:c.width,height:c.height,renderer:render.mode,reason:render.reason,
-                                    alpha:sample[3],length:remasterPng.length,elapsedMs:performance.now()-start};
-                                })()
-                                """).WaitAsync(TimeSpan.FromMinutes(3));
+                                    alpha:sample[3],length:window.remasterPng.length,elapsedMs:performance.now()-start};
+                                })
+                                """ + "(" + parameters + ")";
+                            var result = await core.ExecuteScriptAsync(script).WaitAsync(TimeSpan.FromMinutes(3));
                             using var parsed=JsonDocument.Parse(result);
                             var data=parsed.RootElement;
                             if (data.GetProperty("renderer").GetString()!="webgl" ||
@@ -489,8 +493,12 @@ internal static class Program
                                 // Chunked transport avoids WebView2 message-size dependence.
                                 for(int offset=0;offset<length;offset+=262144)
                                 {
-                                    var chunk=await core.ExecuteScriptAsync($"window.remasterPng.slice({offset},{Math.Min(length,offset+262144)})");
-                                    var bytes=Convert.FromBase64String(JsonSerializer.Deserialize<string>(chunk)!);
+                                    var end=Math.Min(length,offset+262144);
+                                    var chunk=await core.ExecuteScriptAsync($"window.remasterPng.slice({offset},{end})").WaitAsync(TimeSpan.FromSeconds(30));
+                                    var encoded=JsonSerializer.Deserialize<string>(chunk);
+                                    if(encoded is null || encoded.Length!=end-offset)
+                                        throw new Exception("Incomplete PNG transfer: "+name);
+                                    var bytes=Convert.FromBase64String(encoded);
                                     await output.WriteAsync(bytes);
                                 }
                             }
@@ -502,10 +510,12 @@ internal static class Program
                             await core.ExecuteScriptAsync("window.remasterPng=null;OpsisStudioScenes.release()");
                         }
                     }
+                    int expectedFrames=Environment.GetEnvironmentVariable("OPSIS_REMASTER_4K")=="1"?8:4;
+                    if(snapshots.Count!=expectedFrames)throw new Exception("Incomplete before/after frame set");
                     File.WriteAllText(Path.Combine(results.FullName,"remaster-comparison-evidence.json"),
                         JsonSerializer.Serialize(new { baseline=Environment.GetEnvironmentVariable("OPSIS_REMASTER_BASE_SHA"),
                             source=Environment.GetEnvironmentVariable("GITHUB_SHA"), fixedTime=4, neutral=true,
-                            snapshots, scope="Hosted software WebGL fixed-frame evidence, not physical GPU or aesthetic approval" }));
+                            expectedFrames, snapshots, scope="Hosted software WebGL fixed-frame evidence, not physical GPU or aesthetic approval" }));
                 }
 
                 status = 0;

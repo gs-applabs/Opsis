@@ -2191,6 +2191,21 @@
       "validation": "Prior exact candidate weather run 50838339208 and design/continuity runs passed. Existing interaction checks remain; add one source-contract case and actual 2560x1440 before/after PNG captures on both Windows runners, 3840x2160 on Windows 2025 using the existing Studio draw path and hosted software WebGL. Exact new results pending.",
       "limitations": "Original procedural stylized landscapes, not geographic reproduction or biological species simulation. No external images copied. No visual acceptance until comparing actual frames, no physical GPU/frame-rate certification, no installer/final pack credit. Existing fallback posters retained, Cinder Pines identity unresolved.",
       "assetRights": "Original procedural shader code in existing MIT repository; referenced natural phenomena and factual design observations only; no NPS photographs, code or third-party media reproduced."
+    },
+    {
+      "id": "R5-P98B-CAPTURE-HARNESS-COMPILE",
+      "kind": "nonvisual",
+      "reason": "Correct test-only C# JavaScript embedding and exact predecessor byte transport. Shipping shader artwork, dimensions, palette and interaction remain unchanged.",
+      "target": "Existing WebView smoke comparison evidence only",
+      "paths": [
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md",
+        "docs/merge-r41/README.md"
+      ],
+      "decisions": "Use a non-interpolated raw JavaScript string and a separately JSON-serialized parameter object. Reject incomplete PNG chunks, enforce expected frame count, preserve exact prior Git bytes via git archive/hash-object, compile the smoke harness before expensive product publish and run it without rebuilding.",
+      "validation": "P98 weather run 50841824465: both Windows builds, publish and 267/267 inventory succeeded; capture harness failed to compile CS1525/CS1073/CS1012 in Program.cs lines 466–472. ILW run 50841824379 rendered both textures; four decode jobs failed at same compile stage. Continuity and design structural checks succeeded. New exact CI pending.",
+      "limitations": "No prior remaster PNG exists from failed run. No actual aesthetic, physical GPU, installer or full package approval. No new visual source or asset."
     }
   ]
 }
