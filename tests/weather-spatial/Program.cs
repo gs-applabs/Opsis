@@ -205,6 +205,96 @@ internal static class Program
                 using(var evidence=JsonDocument.Parse(depthResult))
                     if(!evidence.RootElement.GetProperty("pass").GetBoolean())
                         throw new Exception("Layered Studio pointer comparison failed: "+depthResult);
+                // Exercise the shipped Signature sample inside a real child frame.
+                // The synthetic parent sends the actual v1 messages; no test-only
+                // renderer or pointer injection API is added to shipping code.
+                var signatureFolder=Path.GetFullPath(Path.Combine(wallpaper,"..","..","wallpapers","samples","opsis-glass-signature"));
+                core.SetVirtualHostNameToFolderMapping("signature.test",signatureFolder,CoreWebView2HostResourceAccessKind.DenyCors);
+                var signatureLoaded=new TaskCompletionSource<bool>();
+                core.NavigationCompleted += (_,e)=>signatureLoaded.TrySetResult(e.IsSuccess);
+                form.ClientSize=new Size(960,540);
+                core.Navigate("https://signature.test/index.html");
+                if(!await signatureLoaded.Task.WaitAsync(TimeSpan.FromSeconds(30)))throw new Exception("Signature navigation failed");
+                await core.ExecuteScriptAsync("""
+                    (() => {
+                      window.OpsisGlassSignature.pause();
+                      const f=document.createElement('iframe');
+                      f.id='signature-test-child';f.src='index.html';f.style='position:fixed;inset:0;width:100%;height:100%;border:0';
+                      document.body.replaceChildren(f);
+                      window.signatureRequests=[];
+                      addEventListener('message',e=>{if(e.source===f.contentWindow&&e.data?.opsis==='subscribe')signatureRequests.push(e.data.pointer);});
+                      window.signatureSend=d=>f.contentWindow.postMessage({opsis:true,...d},'*');
+                      window.signatureApi=()=>f.contentWindow.OpsisGlassSignature;
+                      window.signatureFrames={};
+                      window.signatureCapture=key=>{
+                        const api=signatureApi();api.renderAt(2.5);
+                        const state=api.status(),doc=f.contentDocument;
+                        let pixels;
+                        if(state.renderer==='WebGL'){
+                          const c=doc.getElementById('gpu'),gl=c.getContext('webgl');
+                          pixels=new Uint8Array(c.width*c.height*4);
+                          gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+                          if(gl.getError()!==0)throw Error('Signature WebGL readback failed');
+                        }else{
+                          const c=doc.getElementById('fx');
+                          pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                        }
+                        signatureFrames[key]=pixels;
+                        return state;
+                      };
+                    })()
+                    """);
+                bool signatureReady=false;
+                for(int attempt=0;attempt<80&&!signatureReady;attempt++){
+                    await Task.Delay(150);
+                    signatureReady=await core.ExecuteScriptAsync("signatureApi()?.status().ready===true")=="true";
+                }
+                if(!signatureReady)throw new Exception("Signature child assets not ready");
+                await core.ExecuteScriptAsync("signatureSend({type:'hello',version:1});signatureSend({type:'host-policy',policy:{targetFps:30,renderScale:1,pixelBudget:921600,reducedMotion:false}})");
+                foreach(var renderer in new[]{"Auto","Canvas2D"}){
+                    var label=renderer=="Auto"?"gpu":"cpu";
+                    await core.ExecuteScriptAsync($"signatureApi().configure({{renderer:'{renderer}',quality:'Balanced',adaptive:false,pointerStrength:1}});signatureApi().resume();signatureSend({{type:'pointer',x:0,y:0,overDesktop:false}})");
+                    await Task.Delay(1300);
+                    await core.ExecuteScriptAsync($"signatureCapture('{label}-neutral')");
+                    foreach(var (side,x,y) in new[]{("left",.22,.47),("right",.78,.53)}){
+                        string sample=JsonSerializer.Serialize(new{type="pointer",x,y,overDesktop=true});
+                        await core.ExecuteScriptAsync($"signatureApi().resume();signatureSend({sample})");
+                        await Task.Delay(1000);
+                        var state=await core.ExecuteScriptAsync($"signatureCapture('{label}-{side}')");
+                        using(var parsed=JsonDocument.Parse(state)){
+                            var root=parsed.RootElement;
+                            if(root.GetProperty("renderer").GetString()!=(renderer=="Auto"?"WebGL":"Canvas2D")||
+                                root.GetProperty("pointer").GetProperty("weight").GetDouble()<.9)
+                                throw new Exception("Signature renderer or pointer inactive: "+state);
+                        }
+                        using var png=File.Create(Path.Combine(results.FullName,$"signature-{label}-{side}.png"));
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
+                    }
+                    await core.ExecuteScriptAsync("signatureApi().resume();signatureApi().configure({pointerStrength:0});signatureSend({type:'pointer',x:1,y:0,overDesktop:true})");
+                    await Task.Delay(250);
+                    await core.ExecuteScriptAsync($"signatureCapture('{label}-disabled')");
+                }
+                var signatureEvidence=await core.ExecuteScriptAsync("""
+                    (() => {
+                      function changed(a,b){
+                        if(a.length!==b.length)return -1;
+                        let n=0;for(let i=0;i<a.length;i+=4)
+                          if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>6)n++;
+                        return n;
+                      }
+                      const results=['gpu','cpu'].map(k=>{
+                        const leftVsRight=changed(signatureFrames[k+'-left'],signatureFrames[k+'-right']);
+                        const disabledVsNeutral=changed(signatureFrames[k+'-disabled'],signatureFrames[k+'-neutral']);
+                        return {k,leftVsRight,disabledVsNeutral,pass:leftVsRight>100&&disabledVsNeutral===0};
+                      });
+                      const subscription=signatureRequests.includes(true)&&signatureRequests.at(-1)===false;
+                      return {results,subscription,pass:subscription&&results.every(r=>r.pass)};
+                    })()
+                    """);
+                File.WriteAllText(Path.Combine(results.FullName,"signature-pointer-evidence.json"),signatureEvidence);
+                using(var evidence=JsonDocument.Parse(signatureEvidence))
+                    if(!evidence.RootElement.GetProperty("pass").GetBoolean())
+                        throw new Exception("Signature interactive pixel comparison failed: "+signatureEvidence);
                 status = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }

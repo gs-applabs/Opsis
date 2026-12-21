@@ -5,8 +5,8 @@
   "Author": "Opsis",
   "Category": "Abstract",
   "Collection": "OPSIS 100 3D Wallpapers",
-  "Description": "Animated glass reflections, peripheral refraction and light waves; fully offline.",
-  "DescriptionEl": "Κινούμενες αντανακλάσεις, περιφερειακές διαθλάσεις και φωτεινά κύματα. Χωρίς διαδίκτυο.",
+  "Description": "Animated glass reflections, peripheral refraction and light waves; fully offline. Mouse-responsive glass illumination and peripheral refraction.",
+  "DescriptionEl": "Κινούμενες αντανακλάσεις, περιφερειακές διαθλάσεις και φωτεινά κύματα. Χωρίς διαδίκτυο. Φωτισμός και περιφερειακή διάθλαση με το ποντίκι.",
   "Properties": [
     {
       "Key": "quality",
@@ -145,6 +145,16 @@
       "Label": "Static view (freeze effects)",
       "LabelEl": "Στατική προβολή (πάγωμα εφέ)",
       "Default": false
+    },
+    {
+      "Key": "pointerStrength",
+      "Type": "slider",
+      "Label": "Mouse-responsive light and refraction",
+      "LabelEl": "Φωτισμός και διάθλαση με το ποντίκι",
+      "Min": 0,
+      "Max": 1,
+      "Step": 0.05,
+      "Default": 0.65
     }
   ]
 }

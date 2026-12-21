@@ -1942,6 +1942,39 @@
       "decisions": "Keep existing API and native timer; serialize existing local page subscriptions and reset on frame/source changes; stale asynchronous props cannot cross generation; paused frames receive no data; invalidate pointer sample on resubscription. Recover a current author contract and historical crosswalk. No historical unsafe process mode restored.",
       "validation": "Prior exact Windows 2022/2025 run 50767993404 passed. New three VM lifecycle regression cases; exact new run pending. Publish existing depth evidence JSON alongside pointer evidence.",
       "limitations": "No new hybrid scene, native pointer, physical GPU, historical process freezer or application embedding acceptance."
+    },
+    {
+      "id": "R41-ILW-04A-SIGNATURE-POINTER-MATERIAL",
+      "kind": "design",
+      "target": "Existing authentic OPSIS Signature Glass local wallpaper (not the native window composition provider)",
+      "paths": [
+        "wallpapers/samples/opsis-glass-signature/signature.js",
+        "wallpapers/samples/opsis-glass-signature/opsis-wallpaper.json",
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b91981baf552ec6ad7499b4104cf38948f75a4b1/wallpapers/samples/opsis-glass-signature/signature.js",
+          "type": "existing authored material renderer and palette",
+          "version": "3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b91981baf552ec6ad7499b4104cf38948f75a4b1/docs/WALLPAPER_API.md",
+          "type": "recovered authoritative local-page v1 input contract",
+          "version": "R4.1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e/MOTIONDESK_MASTER_PROPOSALS_AND_ROADMAP.md",
+          "type": "historical Lively/Wallpaper Engine behavioral design study",
+          "version": "MotionDesk historical handoff"
+        }
+      ],
+      "decisions": "Keep original scene, mask and posters (verified current and development shader blob equal before modification). Mouse light follows existing palette and mask, peripheral/floor displacement only; no emblem geometry movement. Existing adaptive quality and animation loop, existing host pointer API, no new input hook. Manifest bilingual strength slider 0..1 default .65. Both existing renderers; pause, disabled, visibility and reduced motion retire subscription. Fixed-time manual frames preserve last input only for existing renderAt API.",
+      "validation": "Previous exact b91981b CI both Windows runners passed. Add actual shipped child-frame WebView2 test for v1 messages, fixed-time readback in WebGL and Canvas2D, strength zero neutral and subscription retirement; save captures and measured JSON. New CI pending.",
+      "limitations": "No new hybrid WebM layer or independent production pack, no physical cursor/mixed-DPI acceptance, no full 3D or photometric caustic claim. Capture harness uses synthetic parent messages and software WebGL. English/Greek labels follow existing manifest.",
+      "assetRights": "Original existing GS App Labs authored assets; no external artwork or copied third-party code."
     }
   ]
 }
