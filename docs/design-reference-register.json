@@ -2071,6 +2071,31 @@
       "validation": "Locally executed the exact authoring recipe test profile: ffprobe VP9 640x360 60 frames 30 FPS, no audio, 38,231 bytes, SHA-256 924e2fb4c9bed914500834a784ff618178976c28cd38f13bd4cea07a2b1a891a. Production 2K/4K renders and final CI pending.",
       "limitations": "Original procedural texture recipe, not a fully authored standalone wallpaper. Test texture not tracked or shipped. No physical GPU/monitor, installer, 4K performance or approved art claim.",
       "assetRights": "Original procedural source, no third-party art or media."
+    },
+    {
+      "id": "R41-ILW-04B-DECODER-RESET-IDEMPOTENCE",
+      "kind": "nonvisual",
+      "reason": "Guard an already retired decoder from repeated resets on the existing fallback render loop; no visual change.",
+      "target": "Studio Tide optional video recovery",
+      "paths": [
+        "src/Widgets/wallpaper/index.html",
+        "tests/WallpaperVideoRecoveryHost.test.cjs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/69c63a70fa5591a71e460c8fb57860be58438513/src/Widgets/wallpaper/index.html",
+          "type": "current host lifecycle source",
+          "version": "ILW-04B"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/69c63a70fa5591a71e460c8fb57860be58438513/src/Widgets/wallpaper/video-recovery.js",
+          "type": "existing decoder state contract",
+          "version": "R4.1"
+        }
+      ],
+      "decisions": "Reset once only when a source or job is still active; no per-frame reset of idle decoder. Add structural regression.",
+      "validation": "Initial hybrid run 50789128859 passed both Windows runners, including actual diagnostic WebM decode and pixel comparison. Exact revised source CI pending.",
+      "limitations": "No new production texture, no physical 4K GPU acceptance."
     }
   ]
 }

@@ -31,3 +31,7 @@ test('hybrid Tide retains one decoder owner, fixed native source and separate te
  assert.match(renderer,/id === 'Studio Tide' && bindMotionPlate\(video\)/);
  assert.match(renderer,/video\.videoWidth\*video\.videoHeight <= 8294400/);
 });
+
+test('hybrid fallback does not repeatedly reset an already retired decoder',()=>{
+ assert.match(script,/const recovery = videoRecovery\?\.state\(\);\s*if \(recovery\?\.current \|\| recovery\?\.busy\) videoRecovery\.reset\(\)/);
+});

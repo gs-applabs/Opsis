@@ -841,7 +841,8 @@ function renderFrame(dt) {
         // Keep the procedural scene on a rejected texture. Latch admission until
         // a real refresh, mode change or resume rather than retry each frame.
         if (studioMotionAdmitted && (status?.mode === 'poster' || (video && !status?.hybrid))) {
-            videoRecovery?.reset();
+            const recovery = videoRecovery?.state();
+            if (recovery?.current || recovery?.busy) videoRecovery.reset();
         }
     }
     else if (isWeatherMode(cfg.mode)) drawWeather(dt);
