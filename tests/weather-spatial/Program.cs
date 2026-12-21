@@ -107,6 +107,63 @@ internal static class Program
                     using var png = File.Create(Path.Combine(results.FullName, $"25d-{id}-{time}.png"));
                     await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png);
                 }
+                // Use the published Studio renderer and its actual pointer message route.
+                // Keep time fixed so temporal animation cannot be mistaken for mouse response.
+                var pointerResult = await core.ExecuteScriptAsync("""
+                    (() => {
+                      const c=document.getElementById('test-frame');
+                      c.width=640;c.height=360;
+                      const ctx=c.getContext('2d',{willReadFrequently:true});
+                      cfg.mode='Studio Prism';
+                      cfg.studioPointerStrength=100;
+                      cfg.perf={reducedMotion:false};
+                      studioPointer.reset();
+                      const fixedTime=2.5;
+                      function frame(motion) {
+                        OpsisStudioScenes.draw(ctx,cfg.mode,c.width,c.height,fixedTime,motion);
+                        return ctx.getImageData(0,0,c.width,c.height).data;
+                      }
+                      const neutral=frame(studioPointer.step(.1,100));
+                      function point(x,y) {
+                        window.opsisPush({opsis:true,type:'studio-pointer',x,y,overDesktop:true});
+                        let m;for(let i=0;i<60;i++)m=studioPointer.step(.1,100);
+                        return frame(m);
+                      }
+                      const left=point(.15,.25),right=point(.85,.75);
+                      function changed(a,b) {
+                        let count=0;
+                        for(let i=0;i<a.length;i+=4)
+                          if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>6)count++;
+                        return count;
+                      }
+                      window.opsisPush({opsis:true,type:'studio-pointer',x:0,y:0,overDesktop:false});
+                      let center;for(let i=0;i<120;i++)center=studioPointer.step(.1,100);
+                      const recentered=frame(center);
+                      cfg.perf={reducedMotion:true};syncStudioPointer();
+                      window.opsisPush({opsis:true,type:'studio-pointer',x:1,y:0,overDesktop:true});
+                      const reduced=frame(studioPointer.step(.1,100));
+                      const evidence={width:c.width,height:c.height,mode:cfg.mode,fixedTime,
+                        leftVsRight:changed(left,right),leftVsNeutral:changed(left,neutral),
+                        recenteredVsNeutral:changed(recentered,neutral),reducedVsNeutral:changed(reduced,neutral)};
+                      evidence.pass=evidence.leftVsRight>100 && evidence.leftVsNeutral>100 &&
+                        evidence.recenteredVsNeutral===0 && evidence.reducedVsNeutral===0;
+                      cfg.perf={reducedMotion:false};syncStudioPointer();
+                      point(.15,.25);
+                      window.captureStudioPointer=()=>point(.85,.75).length;
+                      return evidence;
+                    })()
+                    """);
+                File.WriteAllText(Path.Combine(results.FullName,"pointer-evidence.json"), pointerResult);
+                using (var evidence=JsonDocument.Parse(pointerResult))
+                {
+                    if (!evidence.RootElement.TryGetProperty("pass",out var pass) || !pass.GetBoolean())
+                        throw new Exception("Interactive Studio fixed-time pixel comparison failed: "+pointerResult);
+                }
+                using (var png=File.Create(Path.Combine(results.FullName,"interactive-prism-left.png")))
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
+                await core.ExecuteScriptAsync("window.captureStudioPointer()");
+                using (var png=File.Create(Path.Combine(results.FullName,"interactive-prism-right.png")))
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
                 status = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }

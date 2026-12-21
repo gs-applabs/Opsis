@@ -1,7 +1,7 @@
 name: Weather Wallpaper 2.5D / 3D validation
 on:
   push:
-    branches: [feat/weather-wallpaper-25d-3d]
+    branches: [feat/weather-wallpaper-25d-3d, roadmap/r41-5-spectrum-brand]
   pull_request:
     branches: [feat/p1-shell-customization-2.8.0.2510]
   workflow_dispatch:
@@ -31,9 +31,13 @@ jobs:
           node --check src/Widgets/wallpaper/weather-spatial.js
           node --check src/Widgets/wallpaper/weather.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check src/Widgets/wallpaper/pointer-motion.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check src/Widgets/wallpaper/studio-scenes.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Spatial renderer fallback tests
         run: |
-          node --test tests/weather-spatial/weather-spatial.test.cjs
+          node --test tests/weather-spatial/weather-spatial.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile Opsis .NET 11
         run: |
@@ -46,6 +50,7 @@ jobs:
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained false -o publish -m:1 -p:UseSharedCompilation=false -nodeReuse:false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path publish/widgets/wallpaper/weather-spatial.js)) { throw 'Spatial renderer missing from publish directory' }
+          if (!(Test-Path publish/widgets/wallpaper/pointer-motion.js)) { throw 'Pointer renderer helper missing from publish directory' }
           Compress-Archive -Path publish/* -DestinationPath Opsis-Weather-25D-3D-${{ matrix.os }}.zip -Force
       - name: Capture published Weather scenes in WebView2
         run: dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release -- publish/widgets/wallpaper weather-captures
@@ -53,7 +58,9 @@ jobs:
         if: always()
         with:
           name: weather-webview2-captures-${{ matrix.os }}
-          path: weather-captures/*.png
+          path: |
+            weather-captures/*.png
+            weather-captures/pointer-evidence.json
           if-no-files-found: warn
       - name: Save renderer artifact
         uses: actions/upload-artifact@v4

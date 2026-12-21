@@ -1852,6 +1852,31 @@
       "validation": "Five new Node regression cases for sample/smoothing/neutral/reset/monitor isolation/source routing; full Windows, shader compile and real pointer screenshots pending. Existing source fixtures adapted.",
       "limitations": "Screen-space effect only; full layer-specific parallax, click/drag ripples, physical fluid/particle interaction, production assets, 2K/4K, physical hardware and localization beyond existing Greek/English labels remain open. No new release or acceptance credit.",
       "assetRights": "Original existing shaders; external references used only for behavior, no copied artwork."
+    },
+    {
+      "id": "R41-ILW-01-WEBVIEW-EVIDENCE-GATE",
+      "kind": "nonvisual",
+      "target": "Existing wallpaper validation workflow and WebView2 smoke harness",
+      "reason": "Testing and artifact capture only; does not change shipping renderer, visuals or settings.",
+      "paths": [
+        ".github/workflows/weather-spatial.yml",
+        "tests/weather-spatial/Program.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a079a392b29d6b064e4bc969fa0a76f420592319/src/Widgets/wallpaper/index.html",
+          "type": "exact candidate pointer route",
+          "version": "ILW-01"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a079a392b29d6b064e4bc969fa0a76f420592319/tests/weather-spatial/Program.cs",
+          "type": "existing published WebView smoke owner",
+          "version": "3800"
+        }
+      ],
+      "decisions": "Reuse existing Windows 2022/2025 weather workflow with a fixed-time Studio Prism render comparison. Test different cursor positions, leaving desktop and reduced motion through the actual parent JS pointer route. Publish measured pixel counts and captures; keep all old weather, build and publish gates.",
+      "validation": "New test code and branch trigger authored; no pass claim until exact runs are available.",
+      "limitations": "Synthetic pointer messages and SwiftShader exercise real published WebView2 renderer, not actual Win32 mouse sampling or physical GPU/monitor acceptance."
     }
   ]
 }
