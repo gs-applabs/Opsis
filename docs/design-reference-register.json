@@ -2096,6 +2096,52 @@
       "decisions": "Reset once only when a source or job is still active; no per-frame reset of idle decoder. Add structural regression.",
       "validation": "Initial hybrid run 50789128859 passed both Windows runners, including actual diagnostic WebM decode and pixel comparison. Exact revised source CI pending.",
       "limitations": "No new production texture, no physical 4K GPU acceptance."
+    },
+    {
+      "id": "R5-P94-TRACE-RETROSPECTIVE",
+      "kind": "nonvisual",
+      "reason": "Retrospective record: diagnostic filter lifetime and theme refresh trace only; no intended change to palette, layout or rendering.",
+      "target": "Existing RC diagnostic scope",
+      "paths": [
+        "src/Services/UiAudit.cs",
+        "src/UI/ThemeManager.cs",
+        "tests/BranchTraceReconciliation.test.cjs"
+      ],
+      "decisions": "Keep existing direct refresh and filter removal; move trace registration after snapshot, restore start/done tracing without repost recursion. No historical visual replay.",
+      "validation": "Exact commit f6eade183ce12877d8f16e92d972911efc8d6293; Windows weather workflow 50806034701 succeeded. Source contract tests authored; full desktop theme audit not inferred.",
+      "limitations": "Retrospective record added after implementation; does not prove pre-change review or physical theme acceptance."
+    },
+    {
+      "id": "R5-P97-LOCAL-POINTER-RETROSPECTIVE",
+      "kind": "design",
+      "target": "Existing Studio Aurora, Studio Dunes and Studio Tide local mouse interaction",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "tests/weather-spatial/Program.cs",
+        "docs/WALLPAPER_API.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/f41c702670f62ef45c9ee68940c9bb8a4c36e029/src/Widgets/wallpaper/studio-scenes.js",
+          "type": "actual preceding original procedural shaders and pointer routing inspected in P97",
+          "version": "P96 / 3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/f41c702670f62ef45c9ee68940c9bb8a4c36e029/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "existing specialized Canyon/Snowfall/Fireflies depth implementation inspected in P97",
+          "version": "P96 / 3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/f41c702670f62ef45c9ee68940c9bb8a4c36e029/docs/WALLPAPER_API.md",
+          "type": "existing input and hybrid texture contract",
+          "version": "P96"
+        }
+      ],
+      "decisions": "Remove full-frame warp in these three scenes. Distinct ridge depth, local lake/sand/water response, unchanged top sky and zero-weight equivalence. Retain all original scene IDs, artwork and optional Tide WebM owner. This is interaction refinement, not visual rebuild.",
+      "validation": "Exact commit 6304996925d0d1d8c124fed24ad2a953bedaadf7; Windows WebView workflow 50808924931 success on both runners, including new fixed-time pixel comparisons, and production texture workflow 50808924788 success. Existing scene and source tests retained.",
+      "limitations": "Retrospective factual record only: mandatory pre-change design register entry and external design research were not established at execution. No new approved graphics, before/after aesthetic acceptance, physical GPU, installer or completed pack claim.",
+      "assetRights": "Existing original procedural shaders; no new external assets or third-party media."
     }
   ]
 }

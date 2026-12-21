@@ -45,3 +45,17 @@ Compared all 25 historical ledgers against the nontruncated current tree `dc395d
 ## Session 01B — current named-ref ancestry (2026-12-21)
 
 Compared 161 named non-archive refs against candidate `d52d264b91441294c75eecca8751b7dae9b8a209`, excluding the candidate itself and archive/3.0.0.3200-rc-7a055f1. 160 had zero incoming commits; fix/media-suite-icon had three incoming commits, but its actual icon Git blob fc93d91e2a35d9290019461106875e1c95c50215 and SOURCES.json content already match the candidate, and the same design entry exists with newer validation wording. Do not replay older branding metadata. This confirms named-ref ancestry coverage, not semantic feature closure. All prior pending ledger rows remain open until individually assessed; no full visual, physical or release certification.
+
+
+## R5 continuity checkpoint — 2026-12-21 (after PASS 97)
+
+Sole active authority: central R5 MASTER/TASKS, not this evidence ledger. Read root AGENTS.md first. The owner requires Delta Only and actual visual improvements, not repeated ancestry scans or pointer-only completion. Resume on current head of roadmap/r41-5-spectrum-brand; compare any newer parallel commits. Prior exact history work must not be redone:
+
+| Pass | Exact source / evidence | Disposition |
+|---|---|---|
+| 94 | [873889e](https://github.com/gs-applabs/Opsis/commit/873889ec2f9f90d9f65b88826e29df0eb141283b), [ancestry](R5-P94-BRANCH-ANCESTRY.json), [f6eade1](https://github.com/gs-applabs/Opsis/commit/f6eade183ce12877d8f16e92d972911efc8d6293), [semantic recheck](R5-P94-SEMANTIC-RECHECK.json) | 163/163 recorded tips reachable; 25 historical ledgers rechecked, rc3.0-base diagnostic scope reconciled; remaining semantic gaps only. |
+| 95 | [506631c](https://github.com/gs-applabs/Opsis/commit/506631c9a9bf026e591cd450aae39629d1bcb374), run 50807049175 | Recovered R114 inventory code and nine tests, integrated current Windows workflow. Initial inventory 266/267; failure retained. Do not recover again. |
+| 96 | [f41c702](https://github.com/gs-applabs/Opsis/commit/f41c702670f62ef45c9ee68940c9bb8a4c36e029), [50808020998](https://github.com/gs-applabs/Opsis/actions/runs/50808020998) | Exact capability marker fix and four additional tests; workflow PASS. |
+| 97 | [6304996](https://github.com/gs-applabs/Opsis/commit/6304996925d0d1d8c124fed24ad2a953bedaadf7), [50808924931](https://github.com/gs-applabs/Opsis/actions/runs/50808924931), [50808924788](https://github.com/gs-applabs/Opsis/actions/runs/50808924788) | Aurora/Dunes/Tide local pointer response, both exact workflows succeeded; Windows inventory, WebView and candidate texture tests passed. Six scenes with specialized interaction, not six completed artwork rebuilds. |
+
+Next verified work scope: actual visual quality improvements to existing Red Canyon and Firefly Hollow in their current renderer, using prior design/asset sources and actual before/after evidence; verify Cinder Pines identity without renaming Winter Pines. No repeated broad archaeology. Do not claim production art, physical GPU, complete 24 new packs, installer or full semantic parity. Maintain all prior weather, gallery, shell, branding and accessibility commitments. Design records for P94 and P97 were omitted at original execution; retrospective factual records are appended and the existing design gate is activated on the active lane. This cannot retroactively prove pre-change design research or aesthetics.

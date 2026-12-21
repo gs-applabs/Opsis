@@ -1,7 +1,7 @@
 name: Design reference evidence
 on:
   push:
-    branches: [main, 'develop/**']
+    branches: [main, 'develop/**', roadmap/r41-5-spectrum-brand]
   pull_request:
 permissions:
   contents: read
@@ -28,3 +28,6 @@ jobs:
       - name: Check accumulated R4.1 design references (3800 development)
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop/3.6.0.3800'
         run: python3 tools/audit-design-references.py a48f052307ae0f05742e942c522b83285ddd2c77 "$GITHUB_SHA"
+      - name: Check accumulated active Spectrum continuity baseline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/roadmap/r41-5-spectrum-brand'
+        run: python3 tools/audit-design-references.py 17ba2f52d7d4da2116c62f5b41594e341452b1e6 "$GITHUB_SHA"
