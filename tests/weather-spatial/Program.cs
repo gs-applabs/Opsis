@@ -418,6 +418,96 @@ internal static class Program
                 using(var evidence=JsonDocument.Parse(signatureEvidence))
                     if(!evidence.RootElement.GetProperty("pass").GetBoolean())
                         throw new Exception("Signature interactive pixel comparison failed: "+signatureEvidence);
+
+                // Exact predecessor and current source, isolated from the installed page.
+                // No extra shipping renderer; reuse the real Studio JS on both sides.
+                var comparisonRoot = Environment.GetEnvironmentVariable("OPSIS_REMASTER_COMPARE");
+                if (!string.IsNullOrWhiteSpace(comparisonRoot))
+                {
+                    var comparison = Directory.CreateDirectory(comparisonRoot);
+                    var snapshots = new List<object>();
+                    foreach (var side in new[] { "before", "after" })
+                    {
+                        var folder = Path.Combine(comparison.FullName, side);
+                        if (!File.Exists(Path.Combine(folder, "studio-landscapes.js")) ||
+                            !File.Exists(Path.Combine(folder, "studio-scenes.js")))
+                            throw new Exception("Missing exact comparison shaders: " + side);
+                        File.WriteAllText(Path.Combine(folder, "index.html"), """
+                            <!doctype html><meta charset="utf-8"><canvas id="frame"></canvas>
+                            <script src="studio-landscapes.js"></script><script src="studio-scenes.js"></script>
+                            """);
+                    }
+                    core.SetVirtualHostNameToFolderMapping("remaster.test", comparison.FullName,
+                        CoreWebView2HostResourceAccessKind.DenyCors);
+                    foreach (var side in new[] { "before", "after" })
+                    {
+                        var navigation = new TaskCompletionSource<bool>();
+                        EventHandler<CoreWebView2NavigationCompletedEventArgs> completed = (_, e) => navigation.TrySetResult(e.IsSuccess);
+                        core.NavigationCompleted += completed;
+                        try {
+                            core.Navigate("https://remaster.test/" + side + "/index.html");
+                            if (!await navigation.Task.WaitAsync(TimeSpan.FromSeconds(30)))
+                                throw new Exception("Comparison navigation failed: " + side);
+                        } finally { core.NavigationCompleted -= completed; }
+                        await core.ExecuteScriptAsync("""
+                            (() => {
+                              const original=HTMLCanvasElement.prototype.getContext;
+                              HTMLCanvasElement.prototype.getContext=function(type,options) {
+                                return type==='webgl' ? original.call(this,type,{...options,failIfMajorPerformanceCaveat:false})
+                                  : original.call(this,type,options);
+                              };
+                            })()
+                            """);
+                        foreach (var (w,h) in Environment.GetEnvironmentVariable("OPSIS_REMASTER_4K")=="1"
+                            ? new[] { (2560,1440),(3840,2160) } : new[] { (2560,1440) })
+                        foreach (var (id,slug) in new[] { ("Studio Canyon","canyon"),("Studio Fireflies","fireflies") })
+                        {
+                            var result = await core.ExecuteScriptAsync($"""
+                                (() => {
+                                  const c=document.getElementById('frame');c.width={{w}};c.height={{h}};
+                                  const ctx=c.getContext('2d');
+                                  const start=performance.now();
+                                  OpsisStudioScenes.draw(ctx,'{{id}}',c.width,c.height,4,{x:.5,y:.5,weight:0});
+                                  const render=OpsisStudioScenes.status();
+                                  window.remasterPng=c.toDataURL('image/png').split(',')[1];
+                                  const sample=ctx.getImageData(c.width>>1,c.height>>1,1,1).data;
+                                  return {width:c.width,height:c.height,renderer:render.mode,reason:render.reason,
+                                    alpha:sample[3],length:remasterPng.length,elapsedMs:performance.now()-start};
+                                })()
+                                """).WaitAsync(TimeSpan.FromMinutes(3));
+                            using var parsed=JsonDocument.Parse(result);
+                            var data=parsed.RootElement;
+                            if (data.GetProperty("renderer").GetString()!="webgl" ||
+                                data.GetProperty("width").GetInt32()!=w || data.GetProperty("height").GetInt32()!=h ||
+                                data.GetProperty("alpha").GetInt32()!=255)
+                                throw new Exception("Remaster frame render failed: "+result);
+                            int length=data.GetProperty("length").GetInt32();
+                            if(length<=0 || length>64*1024*1024)throw new Exception("Unexpected PNG size");
+                            var name=$"remaster-{slug}-{side}-{w}x{h}.png";
+                            using(var output=File.Create(Path.Combine(results.FullName,name)))
+                            {
+                                // Chunked transport avoids WebView2 message-size dependence.
+                                for(int offset=0;offset<length;offset+=262144)
+                                {
+                                    var chunk=await core.ExecuteScriptAsync($"window.remasterPng.slice({offset},{Math.Min(length,offset+262144)})");
+                                    var bytes=Convert.FromBase64String(JsonSerializer.Deserialize<string>(chunk)!);
+                                    await output.WriteAsync(bytes);
+                                }
+                            }
+                            using(var image=System.Drawing.Image.FromFile(Path.Combine(results.FullName,name)))
+                                if(image.Width!=w||image.Height!=h)throw new Exception("PNG dimensions mismatch");
+                            snapshots.Add(new { side, id, file=name, width=w, height=h, sha256=Convert.ToHexString(
+                                System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(results.FullName,name)))).ToLowerInvariant(),
+                                renderer="webgl", elapsedMs=data.GetProperty("elapsedMs").GetDouble() });
+                            await core.ExecuteScriptAsync("window.remasterPng=null;OpsisStudioScenes.release()");
+                        }
+                    }
+                    File.WriteAllText(Path.Combine(results.FullName,"remaster-comparison-evidence.json"),
+                        JsonSerializer.Serialize(new { baseline=Environment.GetEnvironmentVariable("OPSIS_REMASTER_BASE_SHA"),
+                            source=Environment.GetEnvironmentVariable("GITHUB_SHA"), fixedTime=4, neutral=true,
+                            snapshots, scope="Hosted software WebGL fixed-frame evidence, not physical GPU or aesthetic approval" }));
+                }
+
                 status = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }

@@ -55,3 +55,17 @@ test('Aurora, Dunes and Tide retain stationary sky with local terrain or water i
  assert.match(fragment('Studio Dunes'),/sandWake=pointerMotion\.z/);
  assert.match(fragment('Studio Tide'),/horizon-pointerMotion\.y/);
 });
+
+test('P98 Canyon and Firefly retain original IDs, depth, and authored material layers',()=>{
+ const {fragment,ids}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ assert.equal(ids.length,30);
+ const canyon=fragment('Studio Canyon'),firefly=fragment('Studio Fireflies');
+ for(const s of [canyon,firefly]){
+  assert.match(s,/float weight=0\./);
+  assert.match(s,/2\.\*PI\*mod\(t,30\.\)\/30\./);
+ }
+ for(const term of ['canyonSpur','bedding','lamina','fissure','bankReflection','brokenFoam'])assert.ok(canyon.includes(term),term);
+ for(const term of ['hollowTrunk','hollowGrass','moonMist','floorColor','pulse','pause','lantern'])assert.ok(firefly.includes(term),term);
+ assert.match(canyon,/float wake=pointerMotion.z/);
+ assert.match(firefly,/center\+=attract\*/);
+});

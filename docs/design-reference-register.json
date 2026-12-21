@@ -2142,6 +2142,55 @@
       "validation": "Exact commit 6304996925d0d1d8c124fed24ad2a953bedaadf7; Windows WebView workflow 50808924931 success on both runners, including new fixed-time pixel comparisons, and production texture workflow 50808924788 success. Existing scene and source tests retained.",
       "limitations": "Retrospective factual record only: mandatory pre-change design register entry and external design research were not established at execution. No new approved graphics, before/after aesthetic acceptance, physical GPU, installer or completed pack claim.",
       "assetRights": "Existing original procedural shaders; no new external assets or third-party media."
+    },
+    {
+      "id": "R5-P98-CANYON-FIREFLY-ART-REFINEMENT",
+      "kind": "design",
+      "target": "Existing Red Canyon and Firefly Hollow native Studio shader artwork and native-resolution evidence",
+      "paths": [
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ded4dae4296f96e061628bf9d2b8b65c921cd315/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "exact existing original artwork and layered pointer implementation",
+          "version": "ded4dae4296f96e061628bf9d2b8b65c921cd315"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ded4dae4296f96e061628bf9d2b8b65c921cd315/src/Widgets/StudioWallpaperCatalog.cs",
+          "type": "existing 30-scene stable identity and bilingual descriptions",
+          "version": "ded4dae4296f96e061628bf9d2b8b65c921cd315"
+        },
+        {
+          "url": "https://www.nps.gov/zion/learn/nature/geology.htm",
+          "type": "National Park Service natural geology reference for erosion and colorful sedimentary strata",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://www.nps.gov/articles/nps-geodiversity-atlas-zion-national-park.htm",
+          "type": "National Park Service canyon cliffs and river incision reference",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://home.nps.gov/grsm/learn/nature/fireflies.htm",
+          "type": "National Park Service natural woodland bioluminescence reference",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://www.nps.gov/grsm/learn/nature/firefly-flash-patterns.htm",
+          "type": "National Park Service flash-pattern reference",
+          "version": "retrieved 2026-12-21"
+        }
+      ],
+      "decisions": "Refine existing original art only: sculpted distant mesas, five sandstone depth layers with varied cross-beds, fissures and ledge lighting, gravel and broken foam, bank reflections and water-local cursor wake; moonlit forest shafts, mixed canopy silhouettes, moss, foreground grass and short irregular lantern flashes with quiet intervals. Retain existing bounded parallax, local interaction and integer 30-second phase, original identity/posters, no added render owner or external art. Stage exact previous JS and actual published new JS outside shipping payload for before/after fixed-frame evidence.",
+      "validation": "Prior exact candidate weather run 50838339208 and design/continuity runs passed. Existing interaction checks remain; add one source-contract case and actual 2560x1440 before/after PNG captures on both Windows runners, 3840x2160 on Windows 2025 using the existing Studio draw path and hosted software WebGL. Exact new results pending.",
+      "limitations": "Original procedural stylized landscapes, not geographic reproduction or biological species simulation. No external images copied. No visual acceptance until comparing actual frames, no physical GPU/frame-rate certification, no installer/final pack credit. Existing fallback posters retained, Cinder Pines identity unresolved.",
+      "assetRights": "Original procedural shader code in existing MIT repository; referenced natural phenomena and factual design observations only; no NPS photographs, code or third-party media reproduced."
     }
   ]
 }
