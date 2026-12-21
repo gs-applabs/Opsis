@@ -87,9 +87,32 @@ internal static class Program
                 Verify(workspaceDpiChange.Digest!=workspaceMappingReview.Digest,"reviewed import detects DPI change");
                 workspaceImportFixture.Name="Changed fixture";
                 Verify(WorkspaceProfileService.BuildPortableReview(workspaceImportFixture,workspaceDisplays).Digest!=workspaceMappingReview.Digest,"reviewed import detects changed source profile");
+                var workspaceContainerFixture=new[]{new Opsis.Containers.Container{Id="one",Title="First"},new Opsis.Containers.Container{Id="two",Title="Second",Hidden=true}};
+                var workspaceCopyDigest=MotionDesk.Containers.ContainerHost.WorkspaceCopyDigest(workspaceContainerFixture,new[]{"one"});
+                Verify(workspaceCopyDigest!=null && workspaceCopyDigest==MotionDesk.Containers.ContainerHost.WorkspaceCopyDigest(workspaceContainerFixture,new[]{"one"}),"reviewed container copy has deterministic digest");
+                workspaceContainerFixture[0].Title="Changed";
+                Verify(workspaceCopyDigest!=MotionDesk.Containers.ContainerHost.WorkspaceCopyDigest(workspaceContainerFixture,new[]{"one"}),"changed source metadata invalidates selection review");
+                Verify(MotionDesk.Containers.ContainerHost.WorkspaceCopyDigest(workspaceContainerFixture,new[]{"missing"})==null,"missing container cannot be reviewed");
+                Verify(MotionDesk.Containers.ContainerHost.WorkspaceCopyDigest(workspaceContainerFixture,new[]{"one","one"})==null,"duplicate source identities cannot be reviewed");
                 foreach(var language in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(language);
+                    using var workspaceSelectionDialog=new ContainerWorkspaceSelectionDialog(workspaceContainerFixture,"one");
+                    workspaceSelectionDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var workspaceSelectionList=AllControls(workspaceSelectionDialog).OfType<ListView>().Single(x=>x.Name=="container-workspace-items");
+                    var workspaceSelectionName=AllControls(workspaceSelectionDialog).OfType<TextBox>().Single(x=>x.Name=="container-workspace-name");
+                    var workspaceSelectionCreate=AllControls(workspaceSelectionDialog).OfType<Button>().Single(x=>x.Name=="container-workspace-create");
+                    Verify(workspaceSelectionList.Items.Count==2 && workspaceSelectionList.Items[0].Checked && !workspaceSelectionCreate.Enabled,"actual "+language+" selection requires a name");
+                    workspaceSelectionName.Text="Reviewed fixture";
+                    Verify(workspaceSelectionCreate.Enabled,"actual "+language+" valid selection enables creation");
+                    using(var frame=new Bitmap(workspaceSelectionDialog.Width,workspaceSelectionDialog.Height))
+                    {
+                        workspaceSelectionDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,workspaceSelectionDialog.Size));
+                        frame.Save(Path.Combine(output,$"container-workspace-{language}.png"));
+                    }
+                    workspaceSelectionList.Items[0].Checked=false;Application.DoEvents();
+                    Verify(!workspaceSelectionCreate.Enabled,"actual "+language+" empty selection disables creation");
+                    workspaceSelectionDialog.Close();
                     using var dialog=WorkspaceProfileReviewDialog.Create(profile.Name,review);
                     dialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
                     var table=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="workspace-review-rows");

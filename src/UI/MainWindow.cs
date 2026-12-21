@@ -4418,9 +4418,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     try
                     {
                         var path = OpsisEcosystemGallery.ResolveWorkspaceContribution(item);
-                        using var mapping = new ProfileMonitorMappingDialog(WorkspaceProfileService.PreviewPortableMonitors(path));
+                        var review = WorkspaceProfileService.ReviewPortable(path);
+                        using var mapping = new ProfileMonitorMappingDialog(review);
                         if (mapping.ShowDialog(this) != DialogResult.OK) return;
-                        var name = WorkspaceProfileService.ImportPortable(path, mapping.Mapping);
+                        var name = WorkspaceProfileService.ImportPortableReviewed(path, mapping.Mapping, review.Digest);
                         MessageBox.Show(this, StudioText("Workspace profile saved without activation: ", "Το προφίλ αποθηκεύτηκε χωρίς ενεργοποίηση: ") + name, "Opsis");
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Gallery"); }

@@ -7,6 +7,9 @@ on:
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
       - 'src/UI/ProfileMonitorMappingDialog.cs'
       - 'src/UI/MainWindow.cs'
+      - 'src/UI/MainWindow.ContainerWorkspace.cs'
+      - 'src/UI/ContainerWorkspaceSelectionDialog.cs'
+      - 'src/Containers/ContainerHost.Organization.cs'
       - 'tests/Opsis.RcUiSmoke/Program.cs'
       - '.github/workflows/r5-workspace-review.yml'
   workflow_dispatch:
@@ -34,5 +37,6 @@ jobs:
           name: workspace-review-ui-evidence
           path: |
             evidence/workspace-review/workspace-review-*.png
+            evidence/workspace-review/container-workspace-*.png
             evidence/workspace-review/workspace-review-report.json
           if-no-files-found: warn

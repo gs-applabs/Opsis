@@ -269,22 +269,12 @@ public sealed partial class MainWindow
         {
             try
             {
-                var candidates=models.ToArray();
+                var candidates=host.Containers().ToArray();
                 if(candidates.Length==0)return;
-                using var dialog=new Form { Text=StudioText("Choose containers for a new workspace", "Επιλογή containers για νέα διάταξη"), StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(600,420), BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
-                var name=new TextBox { Dock=DockStyle.Top, MaxLength=80, PlaceholderText=StudioText("New workspace name", "Όνομα νέας διάταξης") };
-                var list=new CheckedListBox { Dock=DockStyle.Fill, CheckOnClick=true, HorizontalScrollbar=true };
-                foreach(var candidate in candidates)list.Items.Add(ContainerName(candidate),candidate.Id==_selectedWorkspaceContainer);
-                var buttons=new FlowLayoutPanel { Dock=DockStyle.Bottom, Height=76, AutoScroll=true };
-                var all=new Button{Text=StudioText("All", "Όλα"),AutoSize=true};all.Click+=(_,_)=>{for(int i=0;i<list.Items.Count;i++)list.SetItemChecked(i,true);};
-                var none=new Button{Text=StudioText("None", "Κανένα"),AutoSize=true};none.Click+=(_,_)=>{for(int i=0;i<list.Items.Count;i++)list.SetItemChecked(i,false);};
-                var save=new Button{Text=StudioText("Create workspace", "Δημιουργία διάταξης"),AutoSize=true,DialogResult=DialogResult.OK};
-                var cancel=new Button{Text=StudioText("Cancel", "Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
-                buttons.Controls.AddRange([all,none,save,cancel]);dialog.Controls.Add(list);dialog.Controls.Add(name);dialog.Controls.Add(buttons);dialog.AcceptButton=save;dialog.CancelButton=cancel;
+                using var dialog=new ContainerWorkspaceSelectionDialog(candidates,_selectedWorkspaceContainer);
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
-                var ids=list.CheckedIndices.Cast<int>().Select(i=>candidates[i].Id).ToArray();
-                if(ids.Length==0||string.IsNullOrWhiteSpace(name.Text))return;
-                if(!host.CopyContainersIntoNewLayout(ids,name.Text))throw new InvalidOperationException(StudioText("Selection changed, duplicate name or workspace limit.", "Η επιλογή άλλαξε, υπάρχει ίδιο όνομα ή ξεπεράστηκε το όριο."));
+                if(dialog.ReviewDigest==null || !host.CopyContainersIntoNewLayout(dialog.SelectedIds,dialog.WorkspaceName,dialog.ReviewDigest))
+                    throw new InvalidOperationException(StudioText("Selection changed, duplicate name or workspace limit. Review the current selection again.", "Η επιλογή άλλαξε, υπάρχει ίδιο όνομα ή ξεπεράστηκε το όριο. Έλεγξε ξανά την τρέχουσα επιλογή."));
                 RefreshModels(chooseFirst:true);
                 MessageBox.Show(this,StudioText("Workspace created. Original files and active layout are unchanged.", "Η διάταξη δημιουργήθηκε. Τα αρχικά αρχεία και η ενεργή διάταξη δεν άλλαξαν."),"Opsis");
             }

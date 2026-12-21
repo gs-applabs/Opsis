@@ -130,9 +130,19 @@ internal sealed partial class ContainerHost
         return result;
     }
 
+    // The reviewed selection contains metadata and references only. Compare the
+    // selected source snapshot after Flush, before creating any new layout.
+    internal static string? WorkspaceCopyDigest(IEnumerable<Container> models,IEnumerable<string> ids)
+    {
+        var copies=SelectWorkspaceCopies(models,ids);
+        if(copies==null)return null;
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(copies)));
+    }
+
     // Create a workspace from a reviewed group in one metadata transaction.
     // Never switch the active layout or move/duplicate the user's actual files.
-    internal bool CopyContainersIntoNewLayout(IEnumerable<string> ids, string? name)
+    internal bool CopyContainersIntoNewLayout(IEnumerable<string> ids, string? name,string? expectedDigest=null)
     {
         name = name?.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80) return false;
@@ -140,6 +150,9 @@ internal sealed partial class ContainerHost
         var document = _service.Snapshot();
         var selected = SelectWorkspaceCopies(document.Containers,ids);
         if (selected == null) return false;
+        if(expectedDigest!=null && !StringComparer.Ordinal.Equals(expectedDigest,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(selected)))))
+            return false;
         var package = _organizationPackage;
         if (package?.Layouts.Length >= 60 ||
             package?.Layouts.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) == true) return false;

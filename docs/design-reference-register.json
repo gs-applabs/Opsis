@@ -2340,6 +2340,46 @@
       "validation": "P100 continuity/design gates passed; UI smoke failed to compile CS0136 legacy variable. P100 unrelated weather 2022 succeeded, 2025 failed Signature texture upload; retain separately deferred. Extend existing targeted smoke with six import review checks and two zone diagram UI assertions (English/Greek); exact execution and capture pending.",
       "limitations": "Preview depicts normalized zones, not a physical monitor screenshot. No complete physical mixed-DPI/hotplug or app-launch parity. Import mapping UI behavior and actual images await hosted run; no final certification.",
       "assetRights": "Existing first-party preview controls and original native UI; no external assets."
+    },
+    {
+      "id": "R5-P102-CONTAINER-WORKSPACE-SELECTION",
+      "kind": "design",
+      "target": "Existing container workspace creation and shared reviewed Gallery import",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.ContainerWorkspace.cs",
+        "src/Containers/ContainerHost.Organization.cs",
+        "src/UI/ContainerWorkspaceSelectionDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec/src/UI/MainWindow.ContainerWorkspace.cs",
+          "type": "actual existing batch selection UI and copy route",
+          "version": "5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec/src/Containers/ContainerHost.Organization.cs",
+          "type": "actual metadata transaction and SelectWorkspaceCopies",
+          "version": "5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec/src/UI/MainWindow.cs",
+          "type": "remaining Gallery monitor import caller",
+          "version": "5e127df942d5f554dc9549f3fde5b8c5d3fdb8ec"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs",
+          "type": "Microsoft native dialog interaction guidelines, explicit safe cancellation and concise actions; retrieved and read",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Replace existing checked-list modal with themed native AppDialog, selectable rows with reference counts and hidden state, live selection summary and disabled create for invalid selection; preserve native host transaction and no file operations. Bind reviewed selected source metadata to exact digest, reject changes after Flush. Fix remaining Gallery caller to use same reviewed import contract, not competing API. Existing colors/fonts and system contrast colors. No external artwork.",
+      "validation": "P101 workspace smoke failed CS1503 on remaining Gallery call MainWindow.cs:4421; prior design/continuity success. Add four deterministic digest tests and six native dialog assertions plus two actual fixture captures through existing focused UI harness. New exact execution pending.",
+      "limitations": "Metadata review only; not a new layout engine or physical desktop placement validation. No file migration, new workspace activation, physical mixed DPI or final visual acceptance. No wallpaper changes.",
+      "assetRights": "Original native controls and first-party application assets only."
     }
   ]
 }
