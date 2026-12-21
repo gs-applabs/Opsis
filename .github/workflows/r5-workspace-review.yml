@@ -10,6 +10,10 @@ on:
       - 'src/UI/MainWindow.ContainerWorkspace.cs'
       - 'src/UI/ContainerWorkspaceSelectionDialog.cs'
       - 'src/Containers/ContainerHost.Organization.cs'
+      - 'src/UI/OpsisTaskbarDesignerForm.cs'
+      - 'src/UI/TaskbarPlacementPreview.cs'
+      - 'src/Services/OpsisTaskbarDesigner.cs'
+      - 'src/Widgets/ReplacementTaskbar.cs'
       - 'src/UI/StartStudioForm.cs'
       - 'src/UI/StartPinReviewDialog.cs'
       - 'tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj'
@@ -42,6 +46,12 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/start-pin-review --start-pin-review
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing taskbar placement evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/taskbar-placement --taskbar-placement
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,4 +62,6 @@ jobs:
             evidence/workspace-review/workspace-review-report.json
             evidence/start-pin-review/start-pin-review-*.png
             evidence/start-pin-review/start-pin-review-report.json
+            evidence/taskbar-placement/*.png
+            evidence/taskbar-placement/taskbar-placement-report.json
           if-no-files-found: warn

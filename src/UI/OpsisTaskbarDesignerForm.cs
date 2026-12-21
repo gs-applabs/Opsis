@@ -35,19 +35,26 @@ public sealed class OpsisTaskbarDesignerForm : Form
     private readonly CheckBox _clock = new() { Text = "Clock", AutoSize = true };
     private readonly CheckBox _animate = new() { Text = "Pulse active app / Εφέ ενεργής εφαρμογής", AutoSize = true };
     private readonly NumericUpDown _speed = new() { Minimum = 180, Maximum = 800, Increment = 60, Width = 78 };
-    private readonly Panel _preview = new() { Height = 72, Dock = DockStyle.Bottom };
+    private readonly TaskbarPlacementPreview _preview = new() { Height = 178, Dock = DockStyle.Bottom };
+    private readonly NumericUpDown _sampleCount = new() { Minimum=0, Maximum=30, Value=3, Width=74 };
+    private TaskbarPlacementPreview.Context? _placementContext;
+    private OpsisTaskbarDesigner.EditReview? _review;
+    private int _loadedMonitorIndex;
+    private string? _placementError;
     private readonly Label _heading = new() { Dock = DockStyle.Top, AutoSize = false, Height = 62 };
 
     public OpsisTaskbarDesignerForm()
     {
         Text = "Opsis Taskbar Designer";
         StartPosition = FormStartPosition.CenterParent;
-        MinimumSize = new Size(710, 340);
-        ClientSize = new Size(820, 500);
+        MinimumSize = new Size(710, 490);
+        ClientSize = new Size(900, 660);
+        AutoScaleMode=AutoScaleMode.Dpi;
         Font = UiTheme.FontBody;
         BackColor = UiTheme.PageBackground;
         ForeColor = UiTheme.TextPrimary;
-        _heading.Text = "Opsis Taskbar Designer\nDeskStrip has edge priority. A conflicting detached bar shifts inward or hides; Windows taskbar stays available. Pins share the DeskStrip list.";
+        _heading.Height=84;
+        _heading.Text = "Opsis Taskbar Designer";
         _heading.Padding = new Padding(12, 10, 10, 5);
         Controls.Add(_heading);
         var grid = new FlowLayoutPanel
@@ -118,16 +125,22 @@ public sealed class OpsisTaskbarDesignerForm : Form
         grid.Controls.Add(Labeled("Length %", _length));
         grid.Controls.Add(Labeled("Thickness", _thickness));
         grid.Controls.Add(_floating); grid.Controls.Add(_segmented); grid.Controls.Add(_dynamic);
+        grid.Controls.Add(Labeled(MainWindow.StudioText("Preview item count","Πλήθος στοιχείων προεπισκόπησης"),_sampleCount));
+        var refreshPlacement=new Button {Text=MainWindow.StudioText("Refresh monitor geometry","Ανανέωση οθόνης"),AutoSize=true};
+        refreshPlacement.Click+=(_,_)=>{CapturePlacementContext();DrawPreview();};
+        grid.Controls.Add(refreshPlacement);
+        _sampleCount.ValueChanged+=(_,_)=>DrawPreview();
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(12, 7, 5, 5) };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize=true, WrapContents=true, Padding = new Padding(12, 7, 5, 5) };
         var apply = new Button { Text = "Apply / Εφαρμογή", Width = 145, Height = 34 };
         var restore = new Button { Text = "Default / Προεπιλογή", Width = 155, Height = 34 };
         var system = new Button { Text = "Windows taskbar settings", Width = 195, Height = 34 };
         var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
         shellPicker.Click += (_,_) => { try { if(ShellPickerForm.Open(this)) Close(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker"); } };
-        actions.Controls.Add(apply); actions.Controls.Add(restore); actions.Controls.Add(system); actions.Controls.Add(shellPicker);
+        var reload=new Button {Text=MainWindow.StudioText("Reload saved","Επαναφόρτωση"),AutoSize=true};
+        reload.Click+=(_,_)=>LoadMonitor(discardDraft:true);
+        actions.Controls.Add(apply); actions.Controls.Add(restore); actions.Controls.Add(reload); actions.Controls.Add(system); actions.Controls.Add(shellPicker);
         Controls.Add(actions);
-        _preview.BackColor = UiTheme.NavBackground;
         Controls.Add(_preview);
         _preview.BringToFront();
         actions.BringToFront();
@@ -137,7 +150,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _middle.SelectedIndexChanged += (_, _) => Redraw();
         _double.SelectedIndexChanged += (_, _) => Redraw();
         _volume.SelectedIndexChanged += (_, _) => Redraw();
-        _monitor.SelectedIndexChanged += (_, _) => LoadMonitor();
+        _monitor.SelectedIndexChanged += (_, _) => { if(!_loading)LoadMonitor(); };
         inherit.Click += (_, _) =>
         {
             if (_monitor.SelectedIndex <= 0) return;
@@ -146,8 +159,9 @@ public sealed class OpsisTaskbarDesignerForm : Form
             try
             {
                 if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) throw new InvalidOperationException("Compatibility review required.");
-                OpsisTaskbarDesigner.SaveMonitorProfile(_monitorKeys[_monitor.SelectedIndex]!, null);
-                LoadMonitor(); ReplacementTaskbar.RefreshSettings();
+                if(_review==null)throw new InvalidOperationException("Reload the saved monitor profile.");
+                OpsisTaskbarDesigner.SaveReviewed(_review,null);
+                LoadMonitor(discardDraft:true); ReplacementTaskbar.RefreshSettings();
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
         };
@@ -177,8 +191,9 @@ public sealed class OpsisTaskbarDesignerForm : Form
                 if (WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode)
                     throw new InvalidOperationException("Windows compatibility review is required.");
                 FillProfile();
-                if (_monitor.SelectedIndex > 0) OpsisTaskbarDesigner.SaveMonitorProfile(_monitorKeys[_monitor.SelectedIndex]!, _profile);
-                else OpsisTaskbarDesigner.Save(_profile);
+                if(_review==null)throw new InvalidOperationException("Reload the saved profile.");
+                OpsisTaskbarDesigner.SaveReviewed(_review,_profile);
+                LoadMonitor(discardDraft:true);
                 ReplacementTaskbar.RefreshSettings();
                 MessageBox.Show(this, "Opsis Taskbar profile saved.", "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -186,7 +201,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         };
         restore.Click += (_, _) => LoadDraft(OpsisTaskbarDesigner.Default);
         system.Click += (_, _) => TaskbarViewProfiles.OpenWindowsTaskbarSettings();
-        DrawPreview();
+        LoadMonitor(discardDraft:true);
     }
 
     private static Control Labeled(string caption, Control input)
@@ -201,27 +216,57 @@ public sealed class OpsisTaskbarDesignerForm : Form
         return column;
     }
 
-    private void LoadMonitor()
+    private void LoadMonitor(bool discardDraft=false)
     {
-        _loading = true;
+        int next=_monitor.SelectedIndex;
+        if(next<0||next>=_monitorKeys.Count)return;
+        if(!discardDraft && _review!=null && !OpsisTaskbarDesigner.Equivalent(_profile,_review.Effective))
+        {
+            if(MessageBox.Show(this,MainWindow.StudioText("Discard the unsaved draft before switching monitors?",
+                "Απόρριψη των μη αποθηκευμένων αλλαγών πριν την αλλαγή οθόνης;"),Text,
+                MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+            {
+                _loading=true;try{_monitor.SelectedIndex=_loadedMonitorIndex;}finally{_loading=false;}
+                return;
+            }
+        }
         try
         {
-            var key = _monitor.SelectedIndex > 0 ? _monitorKeys[_monitor.SelectedIndex] : null;
-            var overrides = OpsisTaskbarDesigner.ReadMonitorProfiles();
-            _profile = key != null && overrides.TryGetValue(key, out var saved) ? saved : OpsisTaskbarDesigner.Read();
-            _style.SelectedItem = _profile.Style; _alignment.SelectedItem = _profile.Alignment;
-            _width.Value = _profile.ButtonWidth; _gap.Value = _profile.ButtonGap;
-            _opacity.Value = _profile.OpacityPercent; _taskView.Checked = _profile.ShowTaskView;
-            _clock.Checked = _profile.ShowClock; _animate.Checked = _profile.ActiveButtonAnimation;
-            _speed.Value = _profile.AnimationIntervalMs; _thumbnail.SelectedItem = _profile.ThumbnailStyle;
-            _hoverPreview.Checked = _profile.HoverPreview; _hoverPreview.Enabled = _profile.ThumbnailStyle != "Off";
-            _middle.SelectedItem = _profile.EmptyMiddleClick; _double.SelectedItem = _profile.EmptyDoubleClick;
-            _volume.SelectedItem = _profile.VolumeStyle;
-            LoadGeometry(_profile);
+            var review=OpsisTaskbarDesigner.ReadEditReview(_monitorKeys[next]);
+            _review=review;_loadedMonitorIndex=next;
+            CapturePlacementContext();
+            LoadDraft(OpsisTaskbarDesigner.Copy(review.Effective));
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, Text); }
-        finally { _loading = false; }
+        catch(Exception ex)
+        {
+            _loading=true;try{_monitor.SelectedIndex=_loadedMonitorIndex;}finally{_loading=false;}
+            MessageBox.Show(this,ex.Message,Text);
+        }
         DrawPreview();
+    }
+
+    private void CapturePlacementContext()
+    {
+        _placementContext=null;_placementError=null;
+        try
+        {
+            var displays=MonitorTopologyService.Current();
+            var key=_monitorKeys[_loadedMonitorIndex];
+            var matches=key==null?displays.Where(d=>d.Primary).ToArray():
+                displays.Where(d=>StringComparer.OrdinalIgnoreCase.Equals(OpsisTaskbarDesigner.MonitorKey(d,displays),key)).ToArray();
+            if(matches.Length!=1)
+            {
+                _placementError=MainWindow.StudioText("Selected monitor no longer uniquely connected.","Η επιλεγμένη οθόνη δεν είναι πλέον μοναδικά συνδεδεμένη.");
+                return;
+            }
+            var display=matches[0];
+            var native=ReplacementTaskbar.ReadNativeTaskbarBounds().FirstOrDefault(r=>Screen.FromRectangle(r).DeviceName==display.DeviceName);
+            var reserved=DeskStripHostEngine.TaskbarReservations().Where(r=>r.IntersectsWith(display.Bounds)).ToArray();
+            string caption=(key==null?MainWindow.StudioText("Global draft • primary example","Κοινό προφίλ • κύρια οθόνη") :display.DeviceName)+
+                $" · {display.Bounds.Width}×{display.Bounds.Height} · {display.Dpi} DPI";
+            _placementContext=new(caption,display.Bounds,display.WorkingArea,native,display.Primary,reserved);
+        }
+        catch(Exception ex){_placementError=ex.Message;}
     }
 
     private void LoadDraft(OpsisTaskbarDesigner.Profile p)
@@ -275,32 +320,14 @@ public sealed class OpsisTaskbarDesignerForm : Form
 
     private void DrawPreview()
     {
-        if (_preview.IsDisposed || _preview.Width < 120) return;
-        // Disposing a child removes it from ControlCollection; do not mutate
-        // a collection while iterating its enumerator.
-        var oldControls = _preview.Controls.Cast<Control>().ToArray();
-        _preview.Controls.Clear();
-        foreach (var control in oldControls) control.Dispose();
-        _preview.BackColor = UiTheme.NavBackground;
-        var description = new Label { Text = _profile.Edge + " • " + (_profile.Floating ? "Floating " : "") +
-            (_profile.Segmented ? "Segmented " : "") + (_profile.DynamicSize ? "Adaptive" : "Fixed"),
-            AutoSize = true, Location = new Point(8, 1), ForeColor = UiTheme.TextSecondary };
-        _preview.Controls.Add(description);
-        var items = new[] { "Opsis", "Explorer", "Browser" };
-        var total = items.Length * ((int)_width.Value + (int)_gap.Value * 2);
-        var left = _alignment.SelectedItem?.ToString() == "Center"
-            ? Math.Max(4, (_preview.ClientSize.Width - total) / 2) : 8;
-        foreach (var name in items)
-        {
-            var btn = new Label
-            {
-                Text = name, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true,
-                ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface,
-                Size = new Size((int)_width.Value, _style.SelectedItem?.ToString() == "Compact" ? 32 : 42),
-                Location = new Point(left, 22)
-            };
-            _preview.Controls.Add(btn);
-            left += btn.Width + (int)_gap.Value * 2;
-        }
+        if(_preview.IsDisposed)return;
+        bool dirty=_review!=null&&!OpsisTaskbarDesigner.Equivalent(_profile,_review.Effective);
+        string state=_review?.Key==null?MainWindow.StudioText("Global profile","Κοινό προφίλ"):
+            _review.HasOverride?MainWindow.StudioText("Monitor override","Προφίλ οθόνης"):MainWindow.StudioText("Inherits global","Κληρονομεί κοινό προφίλ");
+        _heading.Text=state+" · "+(dirty?MainWindow.StudioText("Unsaved draft","Μη αποθηκευμένες αλλαγές"):MainWindow.StudioText("Saved values","Αποθηκευμένες τιμές"))+
+            Environment.NewLine+MainWindow.StudioText("Placement diagram from monitor snapshot and sample item count. DeskStrip retains priority; live compatibility and fullscreen guards still apply.",
+                "Διάγραμμα από στιγμιότυπο οθόνης και ενδεικτικό πλήθος στοιχείων. Το DeskStrip έχει προτεραιότητα· ισχύουν οι έλεγχοι συμβατότητας και πλήρους οθόνης.")+
+            (_placementError==null?"":Environment.NewLine+_placementError);
+        _preview.SetPlacement(_placementContext==null?null:TaskbarPlacementPreview.Calculate(_profile,_placementContext,(int)_sampleCount.Value));
     }
 }

@@ -39,6 +39,55 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2 && args[1]=="--taskbar-placement")
+            {
+                var taskScreen=new Rectangle(-1920,0,1920,1080);
+                var taskWork=new Rectangle(-1920,0,1920,1040);
+                var taskNative=new Rectangle(-1920,1040,1920,40);
+                var taskContext=new TaskbarPlacementPreview.Context("Fixture monitor",taskScreen,taskWork,taskNative,false,Array.Empty<Rectangle>());
+                var taskProfile=OpsisTaskbarDesigner.CreatePreset("Floating Glass");
+                var taskFit=TaskbarPlacementPreview.Calculate(taskProfile,taskContext,3);
+                Verify(taskFit.State=="Fits" && taskFit.Resolved==OpsisTaskbarDesigner.CalculateBounds(taskProfile,taskScreen,taskWork,taskNative,3),"preview uses actual negative-coordinate placement");
+                var taskDockContext=taskContext with {Reservations=new[]{taskFit.Requested}};
+                var taskShift=TaskbarPlacementPreview.Calculate(taskProfile,taskDockContext,3);
+                Verify(taskShift.State=="Shifted" && taskWork.Contains(taskShift.Resolved)&&!taskShift.Resolved.IntersectsWith(taskFit.Requested),"preview resolves DeskStrip conflict using existing authority");
+                var taskBlocked=TaskbarPlacementPreview.Calculate(taskProfile,taskContext with {Reservations=new[]{taskWork}},3);
+                Verify(taskBlocked.State=="Suppressed"&&taskBlocked.Resolved.IsEmpty,"preview shows no safe placement");
+                var taskMissing=TaskbarPlacementPreview.Calculate(OpsisTaskbarDesigner.Default,taskContext with {Native=Rectangle.Empty},3);
+                Verify(taskMissing.State=="NoNative"&&taskMissing.Resolved.IsEmpty,"secondary native mode without native bar is suppressed");
+                var taskVertical=TaskbarPlacementPreview.Calculate(OpsisTaskbarDesigner.CreatePreset("Vertical Studio"),taskContext,3);
+                Verify(taskVertical.Resolved.Height>taskVertical.Resolved.Width && taskWork.Contains(taskVertical.Resolved),"vertical preview uses real work area");
+                var taskBusy=TaskbarPlacementPreview.Calculate(taskProfile,taskContext,20);
+                Verify(taskBusy.Resolved.Width>taskFit.Resolved.Width,"dynamic preview uses explicit sample item count");
+                var taskToken=OpsisTaskbarDesigner.EditToken(taskProfile,null);
+                Verify(taskToken==OpsisTaskbarDesigner.EditToken(OpsisTaskbarDesigner.Copy(taskProfile),null),"review token stable for identical saved state");
+                Verify(taskToken!=OpsisTaskbarDesigner.EditToken(taskProfile,OpsisTaskbarDesigner.Copy(taskProfile)),"review token distinguishes inherited and explicit override");
+                var taskChanged=OpsisTaskbarDesigner.Copy(taskProfile);taskChanged.Thickness++;
+                Verify(taskToken!=OpsisTaskbarDesigner.EditToken(taskChanged,null),"review token detects changed persisted geometry");
+                foreach(var taskLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(taskLanguage);
+                    using var taskDesigner=new OpsisTaskbarDesignerForm();
+                    taskDesigner.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var taskPreview=AllControls(taskDesigner).OfType<TaskbarPlacementPreview>().Single();
+                    Verify(taskPreview.Visible && taskPreview.Height>72 && taskPreview.AccessibleName.Length>0,"actual "+taskLanguage+" designer uses accessible placement diagram");
+                    using(var taskFrame=new Bitmap(taskDesigner.Width,taskDesigner.Height))
+                    {
+                        taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
+                        taskFrame.Save(Path.Combine(output,$"taskbar-designer-{taskLanguage}.png"));
+                    }
+                    // Capture the same production control with explicit synthetic conflict inputs.
+                    taskPreview.SetPlacement(taskShift);Application.DoEvents();
+                    using(var taskFrame=new Bitmap(taskPreview.Width,taskPreview.Height))
+                    {
+                        taskPreview.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskPreview.Size));
+                        taskFrame.Save(Path.Combine(output,$"taskbar-conflict-fixture-{taskLanguage}.png"));
+                    }
+                    taskDesigner.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"taskbar-placement-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual designer and deterministic placement fixtures; no saved changes or native activation",checks}));
+                return 0;
+            }
             if(args.Length==2 && args[1]=="--start-pin-review")
             {
                 var pinFixture=new[]{"first.lnk","missing.lnk","last.lnk"};

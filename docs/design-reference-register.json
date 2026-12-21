@@ -2419,6 +2419,51 @@
       "validation": "P102 workspace run 50857073957 failed test compilation CS0234/CS0012 (existing Opsis.Containers.Core reference missing). P102 design and continuity passed. Ten actual UI fixture assertions in two languages authored, two captures pending. Workspace regressions kept. New CI pending.",
       "limitations": "Companion organizer only; not native Start takeover, DeskStrip, FLOAT, full taskbar or physical acceptance. Wallpaper work paused. No new dependency.",
       "assetRights": "Existing first-party UI and native controls; no copied assets."
+    },
+    {
+      "id": "R5-P104-TASKBAR-DESIGNER-PLACEMENT",
+      "kind": "design",
+      "target": "Existing companion Taskbar Designer and DeskStrip reservation preview",
+      "paths": [
+        "src/Services/OpsisTaskbarDesigner.cs",
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/UI/TaskbarPlacementPreview.cs",
+        "src/Widgets/ReplacementTaskbar.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2e3de97e4cac24131a556592b1d68e5f42723b94/src/UI/OpsisTaskbarDesignerForm.cs",
+          "type": "actual preceding dummy horizontal button preview and monitor editor",
+          "version": "2e3de97e4cac24131a556592b1d68e5f42723b94"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2e3de97e4cac24131a556592b1d68e5f42723b94/src/Widgets/ReplacementTaskbar.cs",
+          "type": "actual runtime geometry, PID verified native taskbar detection",
+          "version": "2e3de97e4cac24131a556592b1d68e5f42723b94"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2e3de97e4cac24131a556592b1d68e5f42723b94/src/Services/OpsisTaskbarDesigner.cs",
+          "type": "actual geometry calculator and existing persisted profile owner",
+          "version": "2e3de97e4cac24131a556592b1d68e5f42723b94"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars",
+          "type": "Microsoft appbar positioning and intermediate position feedback reference; read 2026-12-21; no appbar registration added",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/gdi/the-virtual-screen",
+          "type": "Microsoft negative virtual screen coordinate reference; read 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Replace dummy button preview with themed scaled monitor placement diagram: work area dotted, PID-verified native tray hatched, DeskStrip reservations cross-hatched, requested dashed, resolved solid. Existing CalculateBounds and ShellAuthorityManager.ResolveOverlay govern geometry; no second placement engine, no native activation. Snapshot monitor context on explicit reload or refresh, show sample item count, differentiate inherited/explicit/global, prompt before discarding edited scope, fresh reviewed store token before existing write/backup and verify target monitor connection. Use native accessible text and system high-contrast palette. Diagram is geometry only, not a live shell render.",
+      "validation": "P103 run 50858457001 40/40 observed log PASS (30 workspace/container and 10 Start); design, continuity and weather runs successful. New nine deterministic geometry/token checks plus two actual designer checks and four PNG captures (two real form, two explicit fixture diagram) pending.",
+      "limitations": "No new FLOAT runtime change, physical mixed DPI/hotplug or complete live shell parity. Read-only diagram excludes compatibility/fullscreen runtime decisions; sample count and snapshot not live inventory. Token prevents stale in-process save and checks fresh persisted values, not an interprocess locking guarantee. No wallpaper changes.",
+      "assetRights": "Original diagram, first-party controls and existing algorithms; factual Microsoft documentation, no assets copied."
     }
   ]
 }

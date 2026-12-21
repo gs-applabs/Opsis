@@ -79,7 +79,7 @@ public static class OpsisTaskbarDesigner
         Validate(p);
         return p;
     }
-    private static Profile Copy(Profile p) => new()
+    internal static Profile Copy(Profile p) => new()
     {
         Schema = p.Schema, Name = p.Name, Style = p.Style, Alignment = p.Alignment,
         ButtonWidth = p.ButtonWidth, ButtonGap = p.ButtonGap,
@@ -199,6 +199,45 @@ public static class OpsisTaskbarDesigner
             OpsisRecoveryHub.Snapshot("Before per-monitor Opsis taskbar changes");
             AtomicFile.WriteAllText(MonitorFile, JsonSerializer.Serialize(values));
             _monitorCache = null;
+        }
+    }
+
+    // Review is read-only. Re-read the same persisted scope under the existing
+    // store lock before applying; do not overwrite another in-process editor.
+    internal sealed record EditReview(string? Key,Profile Effective,bool HasOverride,string Token);
+    internal static string EditToken(Profile global,Profile? local) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new {global,local})));
+
+    internal static EditReview ReadEditReview(string? key)
+    {
+        if(key!=null && !ValidMonitorKey(key))throw new ArgumentException("Invalid monitor identity.");
+        lock(Gate)
+        {
+            InvalidateVisualCaches();
+            var global=Read();
+            Profile? local=null;
+            if(key!=null)ReadMonitorProfiles().TryGetValue(key,out local);
+            return new(key,Copy(local??global),local!=null,EditToken(global,local));
+        }
+    }
+
+    internal static void SaveReviewed(EditReview expected,Profile? requested)
+    {
+        if(requested!=null)Validate(requested);
+        lock(Gate)
+        {
+            if(expected.Key!=null)
+            {
+                var displays=MonitorTopologyService.Current();
+                if(displays.Count(d=>StringComparer.OrdinalIgnoreCase.Equals(MonitorKey(d,displays),expected.Key))!=1)
+                    throw new InvalidOperationException("The selected monitor is no longer uniquely connected.");
+            }
+            var current=ReadEditReview(expected.Key);
+            if(!StringComparer.Ordinal.Equals(current.Token,expected.Token))
+                throw new InvalidOperationException("Taskbar settings changed. Reload the saved profile and review again.");
+            if(expected.Key==null)Save(requested??throw new InvalidOperationException("Global profile cannot be removed."));
+            else SaveMonitorProfile(expected.Key,requested);
         }
     }
 

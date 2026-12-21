@@ -848,6 +848,14 @@ internal sealed class ReplacementTaskbar : Form
         return (handle, pid);
     }
 
+    // Read-only access for the existing designer's placement diagram. Reuse
+    // the same PID-verified enumeration as the live replacement taskbar.
+    internal static Rectangle[] ReadNativeTaskbarBounds()
+    {
+        var identity=ReadNativeShellIdentity();
+        return identity.Pid==0?Array.Empty<Rectangle>():NativeTaskbars(identity.Pid);
+    }
+
     private static Rectangle[] NativeTaskbars(uint shellPid)
     {
         var bounds = new List<Rectangle>();
