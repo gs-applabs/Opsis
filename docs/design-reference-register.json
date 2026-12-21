@@ -2295,6 +2295,51 @@
       "validation": "Add scoped existing RcUiSmoke mode with 8 deterministic review checks and English/Greek real dialog fixture captures at two window sizes, invoked through focused workflow. Exact run pending. P99 weather/design/continuity completed success, no visual acceptance inferred.",
       "limitations": "Review covers widget geometry, explicit zone changes and the existing applied snap/background settings, not arbitrary app launching or widget internal state. No physical multi-monitor/mixed-DPI or full product acceptance. New visual evidence pending.",
       "assetRights": "Existing native controls, own layout, no third-party imagery or proprietary UI copied."
+    },
+    {
+      "id": "R5-P101-WORKSPACE-ZONE-MAPPING",
+      "kind": "design",
+      "target": "Workspace profile comparison and import mapping in existing application",
+      "paths": [
+        "src/Services/WorkspaceProfileService.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/WorkspaceProfileReviewDialog.cs",
+        "src/UI/ProfileMonitorMappingDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13f52964324dbb1fc1fd9d62917aabd42ec77bb5/src/Widgets/ZoneLayoutEditorForm.cs",
+          "type": "actual existing ZonePreviewPanel renderer reused unchanged",
+          "version": "13f52964324dbb1fc1fd9d62917aabd42ec77bb5"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13f52964324dbb1fc1fd9d62917aabd42ec77bb5/src/UI/WorkspaceProfileReviewDialog.cs",
+          "type": "preceding native before/after review",
+          "version": "13f52964324dbb1fc1fd9d62917aabd42ec77bb5"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13f52964324dbb1fc1fd9d62917aabd42ec77bb5/src/UI/ProfileMonitorMappingDialog.cs",
+          "type": "preceding import monitor mapping",
+          "version": "13f52964324dbb1fc1fd9d62917aabd42ec77bb5"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/powertoys/fancyzones",
+          "type": "Microsoft documentation inspected for layout-preview interaction",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/accessibility/keyboard-accessibility",
+          "type": "Microsoft keyboard focus and standard-control guidance inspected",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Reuse the existing ZonePreviewPanel twice inside selected DeskZones row details, with explicit/default labels and accessible full geometry; no new renderer. Keep text as authoritative in high contrast. Require explicit mapping of unknown monitors rather than silent closest-match guess; block incomplete, ambiguous or conflicting explicit zone destinations before closing dialog. Revalidate exact imported profile and full current display topology digest before any reviewed import write. Fix actual CS0136 test variable collision without changing previous application transaction. No wallpaper changes.",
+      "validation": "P100 continuity/design gates passed; UI smoke failed to compile CS0136 legacy variable. P100 unrelated weather 2022 succeeded, 2025 failed Signature texture upload; retain separately deferred. Extend existing targeted smoke with six import review checks and two zone diagram UI assertions (English/Greek); exact execution and capture pending.",
+      "limitations": "Preview depicts normalized zones, not a physical monitor screenshot. No complete physical mixed-DPI/hotplug or app-launch parity. Import mapping UI behavior and actual images await hosted run; no final certification.",
+      "assetRights": "Existing first-party preview controls and original native UI; no external assets."
     }
   ]
 }

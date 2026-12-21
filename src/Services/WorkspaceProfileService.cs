@@ -453,11 +453,54 @@ public static class WorkspaceProfileService
         return ParsePortable(data);
     }
 
+    internal sealed record PortableReview(IReadOnlyList<ProfileMonitor> Monitors,
+        IReadOnlyList<MonitorTopologyService.Display> Displays, IReadOnlyList<string> ZoneIds, string Digest);
+
+    internal static PortableReview BuildPortableReview(WorkspaceProfile profile,IReadOnlyList<MonitorTopologyService.Display> displays)
+    {
+        var ids=profile.Monitors.Select(x=>x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var zones=(profile.Zones??new()).Select(x=>x.MonitorId).ToArray();
+        if(zones.Any(x=>!ids.Contains(x)))
+            throw new InvalidDataException("A DeskZones monitor is missing from the imported monitor list.");
+        var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new {profile,topology=ReviewTopology(displays)})));
+        return new(profile.Monitors.ToArray(),displays.ToArray(),zones,digest);
+    }
+
+    internal static PortableReview ReviewPortable(string sourcePath) =>
+        BuildPortableReview(ReadPortable(sourcePath),MonitorTopologyService.Current());
+
+    internal static bool IsReviewedMappingValid(PortableReview review,IReadOnlyDictionary<string,string> map)
+    {
+        var sources=review.Monitors.Select(x=>x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if(map.Count!=sources.Count || map.Keys.Any(k=>!sources.Contains(k)))return false;
+        foreach(var source in sources)
+            if(!map.TryGetValue(source,out var target) ||
+                review.Displays.Count(x=>x.Id.Equals(target,StringComparison.OrdinalIgnoreCase))!=1)
+                return false;
+        // Multiple widget-only monitors may share one screen, but explicit layouts cannot.
+        var targets=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var source in review.ZoneIds)
+            if(!map.TryGetValue(source,out var target)||!targets.Add(target))return false;
+        return true;
+    }
+
     /// <summary>Import into local profile storage, remapping only monitor identities. Does not activate the profile.</summary>
-    public static string ImportPortable(string sourcePath, IReadOnlyDictionary<string,string> map)
+    public static string ImportPortable(string sourcePath, IReadOnlyDictionary<string,string> map) =>
+        ImportPortableReviewed(sourcePath,map,null);
+
+    internal static string ImportPortableReviewed(string sourcePath,IReadOnlyDictionary<string,string> map,string? expectedDigest)
     {
         var profile = ReadPortable(sourcePath);
         var connected = MonitorTopologyService.Current();
+        if(expectedDigest!=null)
+        {
+            var review=BuildPortableReview(profile,connected);
+            if(!StringComparer.Ordinal.Equals(expectedDigest,review.Digest))
+                throw new InvalidDataException("Profile or connected monitors changed since review. Open the mapping again.");
+            if(!IsReviewedMappingValid(review,map))
+                throw new InvalidDataException("Incomplete, ambiguous or conflicting monitor mapping.");
+        }
         foreach (var widget in profile.Widgets)
         {
             if (widget.Width is < 1 or > 2400 || widget.Height is < 1 or > 1600) throw new InvalidDataException("Invalid widget dimensions");

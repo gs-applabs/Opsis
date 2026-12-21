@@ -5334,10 +5334,10 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 if (file.ShowDialog(this) != DialogResult.OK) return;
                 try
                 {
-                    var monitors = WorkspaceProfileService.PreviewPortableMonitors(file.FileName);
-                    using var mapping = new ProfileMonitorMappingDialog(monitors);
+                    var review = WorkspaceProfileService.ReviewPortable(file.FileName);
+                    using var mapping = new ProfileMonitorMappingDialog(review);
                     if (mapping.ShowDialog(this) != DialogResult.OK) return;
-                    var imported = WorkspaceProfileService.ImportPortable(file.FileName, mapping.Mapping);
+                    var imported = WorkspaceProfileService.ImportPortableReviewed(file.FileName, mapping.Mapping, review.Digest);
                     Refresh(); list.SelectedItem = imported;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)

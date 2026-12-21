@@ -65,11 +65,28 @@ internal static class Program
                 Verify(changedZone.Digest!=review.Digest && changedZone.Zones.Count==0,"changed live zone layout invalidates review");
                 var docked=WorkspaceProfileService.BuildReview(profile,"changed-working-area",live,currentZones,targetZones,values,Resolve);
                 Verify(docked.Digest!=review.Digest,"changed monitor topology invalidates review");
-                var legacy=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),values,Resolve);
-                Verify(legacy.Zones.Count==0,"legacy no-zone profile leaves DeskZones alone");
+                var workspaceLegacyReview=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),values,Resolve);
+                Verify(workspaceLegacyReview.Zones.Count==0,"legacy no-zone profile leaves DeskZones alone");
                 var same=WorkspaceProfileService.BuildReview(profile,"fixture-topology",profile.Widgets,targetZones,targetZones,
                     new WorkspaceProfileService.WorkspaceValues(true,24,20,"","Balanced",false),Resolve);
                 Verify(same.Changes.Count==0 && same.Zones.Count==0 && same.Settings.Count==0,"no-difference state stays empty");
+                var workspaceImportFixture=new WorkspaceProfile { Name="Mapping fixture",
+                    Monitors=new(){new ProfileMonitor{Id="A"},new ProfileMonitor{Id="B"}},
+                    Zones=new(){new ProfileZone("A",oldZone),new ProfileZone("B",newZone)} };
+                var workspaceDisplays=new[]{
+                    new MonitorTopologyService.Display("one","DISPLAY1",new Rectangle(0,0,1920,1080),new Rectangle(0,0,1920,1040),96,true),
+                    new MonitorTopologyService.Display("two","DISPLAY2",new Rectangle(-2560,0,2560,1440),new Rectangle(-2560,0,2560,1400),144,false)};
+                var workspaceMappingReview=WorkspaceProfileService.BuildPortableReview(workspaceImportFixture,workspaceDisplays);
+                var workspaceValidMap=new Dictionary<string,string>{{"A","one"},{"B","two"}};
+                Verify(WorkspaceProfileService.IsReviewedMappingValid(workspaceMappingReview,workspaceValidMap),"reviewed import accepts distinct connected monitor IDs");
+                Verify(!WorkspaceProfileService.IsReviewedMappingValid(workspaceMappingReview,new Dictionary<string,string>{{"A","one"},{"B","one"}}),"reviewed import rejects conflicting explicit zone targets");
+                Verify(!WorkspaceProfileService.IsReviewedMappingValid(workspaceMappingReview,new Dictionary<string,string>{{"A","one"}}),"reviewed import rejects incomplete mapping");
+                Verify(!WorkspaceProfileService.IsReviewedMappingValid(workspaceMappingReview,new Dictionary<string,string>{{"A","one"},{"B","missing"}}),"reviewed import rejects disconnected mapping");
+                var workspaceDpiChange=WorkspaceProfileService.BuildPortableReview(workspaceImportFixture,
+                    new[]{workspaceDisplays[0],workspaceDisplays[1] with {Dpi=120}});
+                Verify(workspaceDpiChange.Digest!=workspaceMappingReview.Digest,"reviewed import detects DPI change");
+                workspaceImportFixture.Name="Changed fixture";
+                Verify(WorkspaceProfileService.BuildPortableReview(workspaceImportFixture,workspaceDisplays).Digest!=workspaceMappingReview.Digest,"reviewed import detects changed source profile");
                 foreach(var language in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(language);
@@ -81,6 +98,13 @@ internal static class Program
                         "actual "+language+" review shows four accessible comparison rows and cancellation");
                     table.Items[0].Selected=false;table.Items[1].Selected=true;Application.DoEvents();
                     Verify(detail.Text.Contains("DeskZones") && detail.Text.Contains("DISPLAY1"),"actual "+language+" selection displays zone details");
+                    var workspaceZonePair=AllControls(dialog).Single(x=>x.Name=="workspace-review-zone-pair");
+                    var workspaceZoneBefore=AllControls(dialog).OfType<MotionDesk.Widgets.ZonePreviewPanel>().Single(x=>x.Name=="workspace-review-zone-before");
+                    var workspaceZoneAfter=AllControls(dialog).OfType<MotionDesk.Widgets.ZonePreviewPanel>().Single(x=>x.Name=="workspace-review-zone-after");
+                    Verify(workspaceZonePair.Visible==!SystemInformation.HighContrast &&
+                        workspaceZoneBefore.AccessibleDescription!=workspaceZoneAfter.AccessibleDescription,
+                        "actual "+language+" zone selection exposes original preview controls and text");
+
                     foreach(var size in new[]{new Size(880,560),new Size(640,450)})
                     {
                         dialog.ClientSize=size;Application.DoEvents();

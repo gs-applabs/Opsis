@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/Services/WorkspaceProfileService.cs'
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
+      - 'src/UI/ProfileMonitorMappingDialog.cs'
+      - 'src/UI/MainWindow.cs'
       - 'tests/Opsis.RcUiSmoke/Program.cs'
       - '.github/workflows/r5-workspace-review.yml'
   workflow_dispatch:

@@ -57,8 +57,8 @@ internal static class WorkspaceProfileReviewDialog
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent,68));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent,32));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,56));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,44));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var heading=new Label { AutoSize=true,Text=T("Workspace: ","Χώρος εργασίας: ")+name,
             Font=UiTheme.FontHeading,ForeColor=foreground,UseMnemonic=false,MaximumSize=new Size(780,0),Margin=new Padding(0,0,0,8) };
@@ -81,12 +81,55 @@ internal static class WorkspaceProfileReviewDialog
         var detail=new TextBox { Name="workspace-review-detail",Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,
             ScrollBars=ScrollBars.Both,WordWrap=false,BackColor=surface,ForeColor=foreground,
             AccessibleName=T("Selected difference details","Λεπτομέρειες επιλεγμένης διαφοράς"),Margin=new Padding(0,0,0,8) };
+        // Reuse the actual DeskZones preview control. The diagrams are normalized
+        // layouts, not monitor screenshots; the complete coordinates remain accessible.
+        var detailArea=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,8) };
+        detailArea.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        detailArea.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,0));
+        detailArea.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        var zonePair=new TableLayoutPanel { Name="workspace-review-zone-pair",Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,
+            Visible=false,Margin=new Padding(8,0,0,0) };
+        zonePair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        zonePair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        zonePair.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        zonePair.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        var beforeLabel=new Label { AutoSize=true,Text=T("Current layout","Τρέχουσα διάταξη"),ForeColor=foreground };
+        var afterLabel=new Label { AutoSize=true,Text=T("Proposed layout","Προτεινόμενη διάταξη"),ForeColor=foreground };
+        var beforePreview=new ZonePreviewPanel { Name="workspace-review-zone-before",Dock=DockStyle.Fill,
+            AccessibleName=beforeLabel.Text,TabStop=false };
+        var afterPreview=new ZonePreviewPanel { Name="workspace-review-zone-after",Dock=DockStyle.Fill,
+            AccessibleName=afterLabel.Text,TabStop=false };
+        zonePair.Controls.Add(beforeLabel,0,0);zonePair.Controls.Add(afterLabel,1,0);
+        zonePair.Controls.Add(beforePreview,0,1);zonePair.Controls.Add(afterPreview,1,1);
+        detailArea.Controls.Add(detail,0,0);detailArea.Controls.Add(zonePair,1,0);
+        void SetZonePreview(ZoneLayoutData? before,ZoneLayoutData? after,bool show)
+        {
+            // In contrast mode, and for absent explicit layouts, the text is
+            // authoritative. Never depict an unspecified default as a saved layout.
+            show=show && !highContrast;
+            zonePair.Visible=show;
+            detailArea.ColumnStyles[0].Width=show?54:100;
+            detailArea.ColumnStyles[1].Width=show?46:0;
+            beforeLabel.Text=before==null?T("Default (not explicit)","Προεπιλογή (μη ρητή)"):T("Current layout","Τρέχουσα διάταξη");
+            afterLabel.Text=after==null?T("Default (not explicit)","Προεπιλογή (μη ρητή)"):T("Proposed layout","Προτεινόμενη διάταξη");
+            beforePreview.SetLayout(before??new ZoneLayoutData());
+            afterPreview.SetLayout(after??new ZoneLayoutData());
+            beforePreview.AccessibleDescription=ZoneText(before);
+            afterPreview.AccessibleDescription=ZoneText(after);
+        }
         void UpdateDetail()
         {
-            if(list.SelectedIndices.Count==0){detail.Text="";return;}
-            var row=rows[list.SelectedIndices[0]];
+            if(list.SelectedIndices.Count==0){detail.Text="";SetZonePreview(null,null,false);return;}
+            int index=list.SelectedIndices[0];
+            var row=rows[index];
             detail.Text=row.Category+" · "+row.Item+Environment.NewLine+T("Current:","Τρέχον:")+Environment.NewLine+
                 row.Before+Environment.NewLine+T("Proposed:","Προτεινόμενο:")+Environment.NewLine+row.After;
+            int zoneIndex=index-review.Changes.Count;
+            if(zoneIndex>=0 && zoneIndex<review.Zones.Count)
+            {
+                var zone=review.Zones[zoneIndex];SetZonePreview(zone.Before,zone.After,true);
+            }
+            else SetZonePreview(null,null,false);
         }
         list.SelectedIndexChanged+=(_,_)=>UpdateDetail();
         list.ClientSizeChanged+=(_,_)=>{
@@ -106,7 +149,7 @@ internal static class WorkspaceProfileReviewDialog
         var proceed=new Button { Name="workspace-review-continue",Text=T("Continue","Συνέχεια"),DialogResult=DialogResult.OK,AutoSize=true,MinimumSize=new Size(115,34) };
         buttons.Controls.Add(cancel);buttons.Controls.Add(proceed);
         layout.Controls.Add(heading,0,0);layout.Controls.Add(summary,0,1);layout.Controls.Add(list,0,2);
-        layout.Controls.Add(detail,0,3);layout.Controls.Add(buttons,0,4);
+        layout.Controls.Add(detailArea,0,3);layout.Controls.Add(buttons,0,4);
         dialog.Controls.Add(layout);
         dialog.CancelButton=cancel;
         // An accidental Enter on the list must not apply a profile.
