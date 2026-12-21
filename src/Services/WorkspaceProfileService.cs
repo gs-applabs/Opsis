@@ -226,16 +226,75 @@ public static class WorkspaceProfileService
             WidgetHostEngine.ResolveSnapshotPlacement);
     }
 
-    internal sealed record ProfileReview(string Digest,IReadOnlyList<WidgetChange> Changes,string[] ZoneTargets);
-    private static string ReviewDigest(WorkspaceProfile profile,string topology) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {profile,topology})));
+    internal sealed record ZoneChange(string Device, ZoneLayoutData? Before, ZoneLayoutData? After);
+    internal sealed record SettingChange(string Key, string Before, string After);
+    internal sealed record WorkspaceValues(bool GridSnap, int SnapThreshold, int GridSize,
+        string VideoPath, string PerformanceMode, bool Enabled);
+    internal sealed record ProfileReview(string Digest, IReadOnlyList<WidgetChange> Changes,
+        IReadOnlyList<ZoneChange> Zones, IReadOnlyList<SettingChange> Settings);
+
+    private static WorkspaceValues CurrentValues(AppSettings app, WallpaperSettings wallpaper, bool enabled) =>
+        new(app.GridSnap, app.SnapThreshold, app.GridSize, wallpaper.VideoPath ?? "",
+            wallpaper.PerformanceMode ?? "Balanced", enabled);
+
+    private static WorkspaceValues TargetValues(WorkspaceProfile profile) =>
+        new(profile.AppSettings.GridSnap, Math.Clamp(profile.AppSettings.SnapThreshold, 5, 50),
+            Math.Clamp(profile.AppSettings.GridSize, 5, 100), profile.Wallpaper.VideoPath ?? "",
+            profile.Wallpaper.PerformanceMode ?? "Balanced", profile.Wallpaper.Enabled);
+
+    // Read-only, deterministic review of exactly the state the existing transaction changes.
+    // Resolution metadata is not zone geometry; absent explicit layouts remain distinct.
+    internal static ProfileReview BuildReview(WorkspaceProfile profile, string topology,
+        IEnumerable<WidgetSnapshot> liveWidgets, IReadOnlyDictionary<string,ZoneLayoutData?> currentZones,
+        IReadOnlyDictionary<string,ZoneLayoutData?> targetZones, WorkspaceValues current,
+        Func<WidgetSnapshot,Rectangle> resolve)
+    {
+        var changes=CompareLayouts(liveWidgets,profile.Widgets,resolve)
+            .OrderBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).ToArray();
+        string? LayoutIdentity(ZoneLayoutData? layout) => layout==null?null:ZoneLayoutStore.ExportLayoutJson(layout);
+        var zones=targetZones.OrderBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).Select(x=>
+        {
+            if(!currentZones.TryGetValue(x.Key,out var previous))
+                throw new InvalidOperationException("Missing current zone snapshot.");
+            return new ZoneChange(x.Key,previous==null?null:ZoneLayoutStore.CopyLayout(previous),
+                x.Value==null?null:ZoneLayoutStore.CopyLayout(x.Value));
+        }).Where(x=>!StringComparer.Ordinal.Equals(LayoutIdentity(x.Before),LayoutIdentity(x.After))).ToArray();
+        var desired=TargetValues(profile);
+        var settings=new List<SettingChange>();
+        void Add(string key,string before,string after)
+        {
+            if(!StringComparer.Ordinal.Equals(before,after))settings.Add(new(key,before,after));
+        }
+        Add("GridSnap",current.GridSnap.ToString(),desired.GridSnap.ToString());
+        Add("SnapThreshold",current.SnapThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            desired.SnapThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Add("GridSize",current.GridSize.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            desired.GridSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Add("VideoPath",current.VideoPath,desired.VideoPath);
+        Add("PerformanceMode",current.PerformanceMode,desired.PerformanceMode);
+        Add("Enabled",current.Enabled.ToString(),desired.Enabled.ToString());
+
+        // Bind the confirmation to both the saved target and the reviewed live state.
+        // Raw zone coordinates, not rounded presentation strings, participate in the hash.
+        var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new {profile,topology,changes,zones,settings})));
+        return new(digest,changes,zones,settings);
+    }
+
+    private static string ReviewTopology(IReadOnlyList<MonitorTopologyService.Display> screens) =>
+        JsonSerializer.Serialize(screens.OrderBy(x=>x.Id,StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x=>x.DeviceName,StringComparer.OrdinalIgnoreCase));
+
     internal static ProfileReview Review(string name)
     {
         var profile=ReadValidated(Path.Combine(Root,Sanitize(name)+".json"))??throw new InvalidDataException("No valid current or previous profile.");
         var screens=MonitorTopologyService.Current();
-        var zones=ResolveZones(profile.Zones,screens);
-        var changes=CompareLayouts(WidgetHostEngine.Instance.GetSnapshots(),profile.Widgets,WidgetHostEngine.ResolveSnapshotPlacement);
-        return new(ReviewDigest(profile,MonitorTopologyService.Fingerprint(screens)),changes,zones.Select(x=>x.Key+": "+(x.Value==null?"Default":x.Value.Template+" / "+x.Value.Zones.Count)).ToArray());
+        var targets=ResolveZones(profile.Zones,screens);
+        var currentZones=targets.Count==0?new Dictionary<string,ZoneLayoutData?>(StringComparer.OrdinalIgnoreCase):
+            ZoneLayoutStore.CaptureExplicit(targets.Keys);
+        var current=CurrentValues(AppSettings.Load(),WallpaperSettings.Load(),WallpaperHostEngine.Instance.IsEnabled);
+        return BuildReview(profile,ReviewTopology(screens),WidgetHostEngine.Instance.GetSnapshots(),
+            currentZones,targets,current,WidgetHostEngine.ResolveSnapshotPlacement);
     }
 
     private static int _loadBusy;
@@ -270,13 +329,19 @@ public static class WorkspaceProfileService
         try
         {
             var screens=MonitorTopologyService.Current();
-            if(expectedDigest!=null && expectedDigest!=ReviewDigest(profile,MonitorTopologyService.Fingerprint(screens)))throw new InvalidOperationException("Profile or monitor topology changed since review.");
             targetZones=ResolveZones(profile.Zones,screens);
             previousZones=targetZones.Count==0?new(StringComparer.OrdinalIgnoreCase):ZoneLayoutStore.CaptureExplicit(targetZones.Keys);
             currentApp = AppSettings.Load();
             wallpaper = WallpaperSettings.Load();
             previousWidgets = WidgetHostEngine.Instance.GetSnapshots().ToArray();
             previousEnabled = WallpaperHostEngine.Instance.IsEnabled;
+            if(expectedDigest!=null)
+            {
+                var now=BuildReview(profile,ReviewTopology(screens),previousWidgets,previousZones,targetZones,
+                    CurrentValues(currentApp,wallpaper,previousEnabled),WidgetHostEngine.ResolveSnapshotPlacement);
+                if(!StringComparer.Ordinal.Equals(expectedDigest,now.Digest))
+                    throw new InvalidOperationException("Profile or live workspace changed since review.");
+            }
         }
         catch (Exception ex) { AttachLog.Write("Profile snapshot failed: " + ex.GetType().Name); return false; }
 

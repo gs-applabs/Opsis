@@ -39,6 +39,61 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if (args.Length == 2 && args[1] == "--workspace-review")
+            {
+                // Exercise the existing review owner and actual dialog without applying a profile.
+                var oldZone=MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",2,2);
+                var newZone=MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Rows",2,2);
+                var currentZones=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>{{"DISPLAY1",oldZone}};
+                var targetZones=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>{{"DISPLAY1",newZone}};
+                var profile=new WorkspaceProfile { Name="Review fixture" };
+                profile.AppSettings.GridSnap=true;profile.AppSettings.SnapThreshold=24;profile.AppSettings.GridSize=20;
+                profile.Wallpaper.VideoPath="";profile.Wallpaper.PerformanceMode="Balanced";profile.Wallpaper.Enabled=false;
+                profile.Widgets.Add(new MotionDesk.Widgets.WidgetSnapshot {WidgetId="clock",X=30,Y=20,Width=200,Height=100});
+                var live=new[]{new MotionDesk.Widgets.WidgetSnapshot {WidgetId="clock",X=10,Y=20,Width=200,Height=100}};
+                var values=new WorkspaceProfileService.WorkspaceValues(false,12,20,"","Balanced",false);
+                Rectangle Resolve(MotionDesk.Widgets.WidgetSnapshot w)=>new(w.X,w.Y,w.Width,w.Height);
+                var review=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,currentZones,targetZones,values,Resolve);
+                Verify(review.Changes.Count==1 && review.Zones.Count==1 && review.Settings.Count==2,"review contains actual widget, zone and setting differences");
+                var repeat=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,currentZones,targetZones,values,Resolve);
+                Verify(repeat.Digest==review.Digest,"same reviewed state has stable digest");
+                var stale=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,currentZones,targetZones,values with {SnapThreshold=13},Resolve);
+                Verify(stale.Digest!=review.Digest,"changed live snap state invalidates review");
+                var moved=WorkspaceProfileService.BuildReview(profile,"fixture-topology",profile.Widgets,currentZones,targetZones,values,Resolve);
+                Verify(moved.Digest!=review.Digest,"changed live widget geometry invalidates review");
+                var changedZone=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,targetZones,targetZones,values,Resolve);
+                Verify(changedZone.Digest!=review.Digest && changedZone.Zones.Count==0,"changed live zone layout invalidates review");
+                var docked=WorkspaceProfileService.BuildReview(profile,"changed-working-area",live,currentZones,targetZones,values,Resolve);
+                Verify(docked.Digest!=review.Digest,"changed monitor topology invalidates review");
+                var legacy=WorkspaceProfileService.BuildReview(profile,"fixture-topology",live,new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(),values,Resolve);
+                Verify(legacy.Zones.Count==0,"legacy no-zone profile leaves DeskZones alone");
+                var same=WorkspaceProfileService.BuildReview(profile,"fixture-topology",profile.Widgets,targetZones,targetZones,
+                    new WorkspaceProfileService.WorkspaceValues(true,24,20,"","Balanced",false),Resolve);
+                Verify(same.Changes.Count==0 && same.Zones.Count==0 && same.Settings.Count==0,"no-difference state stays empty");
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var dialog=WorkspaceProfileReviewDialog.Create(profile.Name,review);
+                    dialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var table=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="workspace-review-rows");
+                    var detail=AllControls(dialog).OfType<TextBox>().Single(x=>x.Name=="workspace-review-detail");
+                    Verify(table.Items.Count==4 && table.Columns.Count==4 && detail.ReadOnly && dialog.CancelButton!=null,
+                        "actual "+language+" review shows four accessible comparison rows and cancellation");
+                    table.Items[0].Selected=false;table.Items[1].Selected=true;Application.DoEvents();
+                    Verify(detail.Text.Contains("DeskZones") && detail.Text.Contains("DISPLAY1"),"actual "+language+" selection displays zone details");
+                    foreach(var size in new[]{new Size(880,560),new Size(640,450)})
+                    {
+                        dialog.ClientSize=size;Application.DoEvents();
+                        using var bitmap=new Bitmap(dialog.Width,dialog.Height);
+                        dialog.DrawToBitmap(bitmap,new Rectangle(Point.Empty,dialog.Size));
+                        bitmap.Save(Path.Combine(output,$"workspace-review-{language}-{size.Width}.png"));
+                    }
+                    dialog.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"workspace-review-report.json"),
+                    JsonSerializer.Serialize(new{passed=true,scope="actual profile review dialog; fixture inputs; no profile application",checks}));
+                return 0;
+            }
             if (args.Length == 2 && args[1] == "--3750-reconciliation")
             {
                 foreach (var locale in LocalizationManager.Supported)

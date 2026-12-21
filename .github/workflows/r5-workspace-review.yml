@@ -1,0 +1,36 @@
+name: R5 workspace review evidence
+on:
+  push:
+    branches: [roadmap/r41-5-spectrum-brand]
+    paths:
+      - 'src/Services/WorkspaceProfileService.cs'
+      - 'src/UI/WorkspaceProfileReviewDialog.cs'
+      - 'tests/Opsis.RcUiSmoke/Program.cs'
+      - '.github/workflows/r5-workspace-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Run existing UI smoke harness, workspace review only
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -- evidence/workspace-review --workspace-review
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-review-ui-evidence
+          path: |
+            evidence/workspace-review/workspace-review-*.png
+            evidence/workspace-review/workspace-review-report.json
+          if-no-files-found: warn

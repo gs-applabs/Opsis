@@ -2251,6 +2251,50 @@
       "validation": "P98B design/continuity PASS and ILW 6/6 PASS; weather halted at predecessor byte mismatch on both Windows runners, after early harness compilation. New exact CI: existing checks plus Caldera sky/neutral and one source contract; eight 2K PNGs on each runner, eight additional 4K PNGs on 2025. Actual results pending.",
       "limitations": "Original stylized procedural scenes, not photographic or surveyed geographic recreation. Cinder Pines absent from current exact tree path inventory/catalog; historical identity still unresolved. No aesthetic, installed, physical GPU or pack approval. No proof of prior archive mismatch cause beyond byte inequality.",
       "assetRights": "Original shader changes; factual natural/geologic reference only, no copied reference photos or external assets."
+    },
+    {
+      "id": "R5-P100-WORKSPACE-REVIEW",
+      "kind": "design",
+      "target": "Existing Workspace Profiles transaction review in OPSIS Spectrum",
+      "paths": [
+        "src/Services/WorkspaceProfileService.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/WorkspaceProfileReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13467b413b8327dbdce5631ef7c32fa396148117/src/UI/MainWindow.cs",
+          "type": "actual preceding profile confirmation and reversible preview",
+          "version": "13467b413b8327dbdce5631ef7c32fa396148117"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13467b413b8327dbdce5631ef7c32fa396148117/src/Services/WorkspaceProfileService.cs",
+          "type": "existing saved profile, topology, explicit zone transaction and digest",
+          "version": "13467b413b8327dbdce5631ef7c32fa396148117"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/powertoys/workspaces",
+          "type": "Microsoft existing workspace review precedent, no copied UI",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/list-details",
+          "type": "Microsoft list/details interaction pattern",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/accessibility/keyboard-accessibility",
+          "type": "Microsoft keyboard focus and list navigation",
+          "version": "retrieved 2026-12-21"
+        }
+      ],
+      "decisions": "Replace existing flat read-only text confirmation with one existing AppDialog-based native comparison: area/item/current/proposed columns, counts, selectable full details, existing UiTheme fonts/colors, high-contrast system colors, cancel default focus and no accidental Enter apply from table. Retain the current profile service as sole write/rollback owner; bind confirmation to reviewed live geometry, explicit DeskZones and relevant settings plus exact target and current topology. No wallpaper renderer, asset, service write behavior, profile schema or application launching added.",
+      "validation": "Add scoped existing RcUiSmoke mode with 8 deterministic review checks and English/Greek real dialog fixture captures at two window sizes, invoked through focused workflow. Exact run pending. P99 weather/design/continuity completed success, no visual acceptance inferred.",
+      "limitations": "Review covers widget geometry, explicit zone changes and the existing applied snap/background settings, not arbitrary app launching or widget internal state. No physical multi-monitor/mixed-DPI or full product acceptance. New visual evidence pending.",
+      "assetRights": "Existing native controls, own layout, no third-party imagery or proprietary UI copied."
     }
   ]
 }

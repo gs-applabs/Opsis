@@ -5378,28 +5378,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             try
             {
                 var review=WorkspaceProfileService.Review(profile);
-                var changes=review.Changes;
-                string BoundsText(Rectangle? bounds) => bounds is Rectangle r
-                    ? $"({r.X}, {r.Y}) · {r.Width} × {r.Height}" : "—";
-                string details = string.Join(Environment.NewLine, changes.Select(x =>
-                    x.Id + ": " + BoundsText(x.Before) + " → " + BoundsText(x.After)));
-                using var dialog = new Form
-                {
-                    Text = StudioText("Workspace changes", "Αλλαγές χώρου εργασίας"),
-                    StartPosition = FormStartPosition.CenterParent, Size = new Size(680, 440),
-                    MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false
-                };
-                var note = new Label { Dock = DockStyle.Top, Height = 76, Padding = new Padding(12),
-                    Text = StudioText("Widget positions, DeskZones layouts, wallpaper and snap settings may change. Existing AutoTile policy remains in effect.",
-                        "Ενδέχεται να αλλάξουν widgets, διατάξεις DeskZones, φόντο και στοίχιση. Η υπάρχουσα πολιτική AutoTile παραμένει ενεργή.") };
-                var list = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both,
-                    WordWrap = false, Text = (changes.Count == 0 ? StudioText("No widget geometry changes.", "Καμία αλλαγή γεωμετρίας widgets.") : details) + Environment.NewLine + Environment.NewLine + StudioText("DeskZones targets:", "Οθόνες DeskZones:") + Environment.NewLine + string.Join(Environment.NewLine,review.ZoneTargets) };
-                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
-                var cancel = new Button { Text = StudioText("Cancel", "Ακύρωση"), DialogResult = DialogResult.Cancel, AutoSize = true };
-                var proceed = new Button { Text = StudioText("Continue", "Συνέχεια"), DialogResult = DialogResult.OK, AutoSize = true };
-                buttons.Controls.Add(cancel); buttons.Controls.Add(proceed);
-                dialog.Controls.Add(list); dialog.Controls.Add(note); dialog.Controls.Add(buttons);
-                dialog.CancelButton = cancel;
+                using var dialog=WorkspaceProfileReviewDialog.Create(profile,review);
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return false;
                 reviewed=review.Digest;return true;
             }
