@@ -1722,6 +1722,45 @@
       "validation": "52G run 50580688056 failed required decisions; 52H run 50580788800 failed append-only validation. New immediate and aggregate checks required.",
       "limitations": "This is documentation of a prior metadata process error, not retroactive certification or a change to the original run results.",
       "assetRights": "No new assets."
+    },
+    {
+      "id": "R41-5-SPECTRUM-PRODUCT-NAME",
+      "kind": "design",
+      "target": "OPSIS Spectrum existing product identity; About and setup",
+      "paths": [
+        "Opsis.csproj",
+        "installer.iss",
+        "locales/ar-SA.json",
+        "locales/de-DE.json",
+        "locales/el-GR.json",
+        "locales/en-US.json",
+        "locales/es-ES.json",
+        "locales/fr-FR.json",
+        "locales/hi-IN.json",
+        "locales/it-IT.json",
+        "locales/ja-JP.json",
+        "locales/ko-KR.json",
+        "locales/pt-PT.json",
+        "locales/ru-RU.json",
+        "locales/tr-TR.json",
+        "locales/zh-CN.json"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/04816965d52e71d4f79da5208412cbb9ae0b2448/AGENTS.md",
+          "type": "existing project identity and owner design instruction",
+          "version": "3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/04816965d52e71d4f79da5208412cbb9ae0b2448/tools/intro/icons/spectrum-glass-transparent.png",
+          "type": "existing Spectrum brand asset reference",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Use the owner-approved OPSIS Spectrum display name in assembly product metadata, installer product name, About titles and existing shortcut-help strings in all 14 locales. Retain assembly name, exe, app ID, mutex, registry, install path, legacy shortcuts, release URLs and assets to avoid untested migration or plugin ABI breakage.",
+      "validation": "Locale JSON parse and scoped textual replacements checked before commit; exact Windows build, installer upgrade, layout and accessibility screenshots pending.",
+      "limitations": "This pass changes display text only. Legacy shortcut filenames and directory, remaining runtime labels, external banner assets, repository slug and full physical acceptance remain open. No new logo or preview.",
+      "assetRights": "No new or modified graphics."
     }
   ]
 }

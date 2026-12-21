@@ -1,7 +1,9 @@
 ﻿#if Ver < EncodeVer(7,0,0)
   #error This installer requires Inno Setup 7 or newer.
 #endif
-#define MyAppName "Opsis - Desktop Customization"
+#define MyAppName "OPSIS Spectrum"
+; Keep the established install path and shortcut identities until migration is validated.
+#define MyLegacyAppName "Opsis - Desktop Customization"
 #define MyAppExeName "Opsis.exe"
 #define MyAppPublisher "gs-applabs"
 #define MyAppURL "https://github.com/gs-applabs/Opsis"
@@ -45,10 +47,10 @@ VersionInfoVersion={#MyAppVersion}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoTextVersion={#MyAppVersion}
 VersionInfoProductTextVersion={#MyAppVersion}
-VersionInfoDescription=Opsis - Desktop Customization Setup
+VersionInfoDescription=OPSIS Spectrum Setup
 VersionInfoProductName={#MyAppName}
-DefaultDirName={autopf}\{#MyAppName}
-DefaultGroupName={#MyAppName}
+DefaultDirName={autopf}\{#MyLegacyAppName}
+DefaultGroupName={#MyLegacyAppName}
 #ifdef LegacyVmCandidate
 ; A deliberately separate disposable-VM test build. Never release or package.
 OutputDir=Output\legacy-vm-only
@@ -203,8 +205,8 @@ Source: "https://github.com/gs-applabs/OpsisNewsCrawler/releases/download/v0.31.
 #endif
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\{#MyLegacyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyLegacyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\DesktopBackground\shellex\ContextMenuHandlers\Opsis"; Flags: dontcreatekey uninsdeletekey

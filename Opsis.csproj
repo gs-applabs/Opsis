@@ -11,7 +11,7 @@
     <ApplicationIcon>assets/Opsis.ico</ApplicationIcon>
     <RootNamespace>MotionDesk</RootNamespace>
     <AssemblyName>Opsis</AssemblyName>
-    <Product>Opsis - Desktop Customization</Product>
+    <Product>OPSIS Spectrum</Product>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
