@@ -13,5 +13,10 @@
       <HintPath>../../lib/Opsis.UI.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- Same bundled native model assembly used by ExperienceSmoke and the app. -->
+    <Reference Include="Opsis.Containers.Core">
+      <HintPath>../../lib/Opsis.Containers.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 </Project>

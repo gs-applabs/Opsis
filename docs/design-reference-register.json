@@ -2380,6 +2380,45 @@
       "validation": "P101 workspace smoke failed CS1503 on remaining Gallery call MainWindow.cs:4421; prior design/continuity success. Add four deterministic digest tests and six native dialog assertions plus two actual fixture captures through existing focused UI harness. New exact execution pending.",
       "limitations": "Metadata review only; not a new layout engine or physical desktop placement validation. No file migration, new workspace activation, physical mixed DPI or final visual acceptance. No wallpaper changes.",
       "assetRights": "Original native controls and first-party application assets only."
+    },
+    {
+      "id": "R5-P103-START-PIN-REVIEW",
+      "kind": "design",
+      "target": "Existing companion Start Studio organizer",
+      "paths": [
+        "src/UI/StartStudioForm.cs",
+        "src/UI/StartPinReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/acd93a34fcf9b614ee5e048cc6294a36385c8c41/src/UI/StartStudioForm.cs",
+          "type": "actual preceding organizer",
+          "version": "acd93a34fcf9b614ee5e048cc6294a36385c8c41"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/acd93a34fcf9b614ee5e048cc6294a36385c8c41/src/Services/StartStudioPreferences.cs",
+          "type": "existing full pin ordering, atomic save and recovery",
+          "version": "acd93a34fcf9b614ee5e048cc6294a36385c8c41"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-list-views",
+          "type": "Microsoft native list-view selection and keyboard design reference",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-windows-start-menu",
+          "type": "Microsoft pin/unpin interaction reference; no native Start replacement",
+          "version": "retrieved 2026-12-21"
+        }
+      ],
+      "decisions": "Replace existing flat organizer with native themed AppDialog table, position/app/group/index state, exact selected path, bounded move/unpin, reset staged changes, disabled save when unchanged, explicit keyboard navigation, cancel. Reuse existing pin order and recovery transaction; no native shell modification. Fix missing bundled test-only assembly reference matching ExperienceSmoke. Independent focused Start test mode and real UI fixture captures.",
+      "validation": "P102 workspace run 50857073957 failed test compilation CS0234/CS0012 (existing Opsis.Containers.Core reference missing). P102 design and continuity passed. Ten actual UI fixture assertions in two languages authored, two captures pending. Workspace regressions kept. New CI pending.",
+      "limitations": "Companion organizer only; not native Start takeover, DeskStrip, FLOAT, full taskbar or physical acceptance. Wallpaper work paused. No new dependency.",
+      "assetRights": "Existing first-party UI and native controls; no copied assets."
     }
   ]
 }

@@ -39,6 +39,39 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2 && args[1]=="--start-pin-review")
+            {
+                var pinFixture=new[]{"first.lnk","missing.lnk","last.lnk"};
+                var pinIndexed=new[]{new StartStudioPreferences.Shortcut("First","first.lnk","Office"),new StartStudioPreferences.Shortcut("Last","last.lnk","Tools")};
+                foreach(var pinLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(pinLanguage);
+                    using var pinDialog=new StartPinReviewDialog(pinFixture,pinIndexed);
+                    pinDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var pinTable=AllControls(pinDialog).OfType<ListView>().Single(x=>x.Name=="start-pin-list");
+                    Button PinButton(string id)=>AllControls(pinDialog).OfType<Button>().Single(x=>x.Name==id);
+                    Verify(pinTable.Items.Count==3 && !PinButton("start-pin-save").Enabled && pinDialog.CancelButton!=null,
+                        pinLanguage+" full saved pin order, including absent shortcut, initially clean");
+                    Verify(pinTable.Items[1].SubItems[3].Text== (pinLanguage=="el"?"Εκτός ευρετηρίου":"Not indexed"),
+                        pinLanguage+" missing index state is explicit");
+                    pinTable.Items[0].Selected=true;Application.DoEvents();
+                    PinButton("start-pin-down").PerformClick();Application.DoEvents();
+                    Verify(pinDialog.RequestedOrder.SequenceEqual(new[]{"missing.lnk","first.lnk","last.lnk"}) && PinButton("start-pin-save").Enabled,
+                        pinLanguage+" staged reorder preserves unavailable shortcut");
+                    PinButton("start-pin-remove").PerformClick();Application.DoEvents();
+                    Verify(pinDialog.RequestedOrder.SequenceEqual(new[]{"missing.lnk","last.lnk"}),"staged unpin removes only selected identity");
+                    using(var pinFrame=new Bitmap(pinDialog.Width,pinDialog.Height))
+                    {
+                        pinDialog.DrawToBitmap(pinFrame,new Rectangle(Point.Empty,pinDialog.Size));
+                        pinFrame.Save(Path.Combine(output,$"start-pin-review-{pinLanguage}.png"));
+                    }
+                    PinButton("start-pin-reset").PerformClick();Application.DoEvents();
+                    Verify(pinDialog.RequestedOrder.SequenceEqual(pinFixture)&&!PinButton("start-pin-save").Enabled,"undo restores complete original order");
+                    pinDialog.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"start-pin-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual Start pin review, fixture data, no persistence",checks}));
+                return 0;
+            }
             if (args.Length == 2 && args[1] == "--workspace-review")
             {
                 // Exercise the existing review owner and actual dialog without applying a profile.

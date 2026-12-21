@@ -10,6 +10,9 @@ on:
       - 'src/UI/MainWindow.ContainerWorkspace.cs'
       - 'src/UI/ContainerWorkspaceSelectionDialog.cs'
       - 'src/Containers/ContainerHost.Organization.cs'
+      - 'src/UI/StartStudioForm.cs'
+      - 'src/UI/StartPinReviewDialog.cs'
+      - 'tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj'
       - 'tests/Opsis.RcUiSmoke/Program.cs'
       - '.github/workflows/r5-workspace-review.yml'
   workflow_dispatch:
@@ -26,10 +29,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
+      - name: Compile existing UI smoke harness once
+        run: dotnet build tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release
       - name: Run existing UI smoke harness, workspace review only
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release -- evidence/workspace-review --workspace-review
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/workspace-review --workspace-review
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run actual Start pin review evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/start-pin-review --start-pin-review
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -39,4 +50,6 @@ jobs:
             evidence/workspace-review/workspace-review-*.png
             evidence/workspace-review/container-workspace-*.png
             evidence/workspace-review/workspace-review-report.json
+            evidence/start-pin-review/start-pin-review-*.png
+            evidence/start-pin-review/start-pin-review-report.json
           if-no-files-found: warn
