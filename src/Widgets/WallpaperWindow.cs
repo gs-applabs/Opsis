@@ -57,6 +57,7 @@ namespace MotionDesk.Widgets
         private AudioSpectrumService? _spectrum;
         private readonly double[] _roundedAudioBands = new double[24];
         private bool _apiActive;
+        private string _localPageUri = "";
         internal void PauseSpectrum() { var spectrum = _spectrum; _spectrum = null; spectrum?.Dispose(); }
         internal Action<bool>? ApiChanged { get; set; }
         public bool ApiActive { get => _apiActive; private set { if (OwnerClosed || _apiActive == value) return; _apiActive = value; ApiChanged?.Invoke(value); } }
@@ -78,6 +79,9 @@ namespace MotionDesk.Widgets
         public void SetSubscription(bool audio, bool gpu, bool pointer = false)
         {
             if (OwnerClosed) return;
+            // Host-side admission: an inactive API cannot retain requests from
+            // an old iframe or a delayed COM call after switching to remote media.
+            if (!ApiActive) audio = gpu = pointer = false;
             bool timersChanged = WantsAudio != audio || WantsPointer != pointer;
             WantsAudio = audio;
             WantsGpu = gpu;
@@ -243,7 +247,14 @@ namespace MotionDesk.Widgets
             // "overlay-only": the animated wallpaper is off but the info overlay is on -> the window shows the normal Windows wallpaper
             string effectiveMode = WallpaperHostEngine.Instance.EffectiveMode(settings);
             string pageUri = effectiveMode == "Page" ? MediaSource.PageUri(settings.PageSource) : "";
-            ApiActive = BrowserNavigationPolicy.IsLocalFile(pageUri);
+            bool localPage = BrowserNavigationPolicy.IsLocalFile(pageUri);
+            string localUri = localPage ? pageUri : "";
+            if (!string.Equals(_localPageUri, localUri, StringComparison.Ordinal))
+            {
+                _localPageUri = localUri;
+                SetSubscription(false, false, false);
+            }
+            ApiActive = localPage;
             _studioPointerAllowed = StudioWallpaperCatalog.Find(effectiveMode) != null && settings.StudioPointerStrength > 0;
             if (!_studioPointerAllowed) SetStudioPointerActive(false);
             long everyMs = settings.RotateEveryMinutes * 60_000L;
@@ -1292,11 +1303,16 @@ namespace MotionDesk.Widgets
         private bool _pointerBusy;
         internal static (int X, int Y, int Buttons) DesktopPointerSample(bool overDesktop, int x, int y, int buttons) =>
             overDesktop ? (x, y, buttons) : (0, 0, 0);
+        private void ResetPointerSample()
+        {
+            _lastPx = _lastPy = _lastBtn = -1;
+            _lastOverDesktop = _lastStudioPointer = false;
+        }
         private void UpdatePointerTimer()
         {
             bool on = !_paused && Visible && (_bridge is { WantsStudioPointer: true } ||
                 _bridge is { WantsPointer: true, ApiActive: true });
-            if (!on) { _pointerTimer?.Stop(); _lastPx = _lastPy = _lastBtn = -1; _lastOverDesktop = false; return; }
+            if (!on) { _pointerTimer?.Stop(); ResetPointerSample(); return; }
             _pointerTimer ??= new System.Windows.Forms.Timer { Interval = 33 };
             _pointerTimer.Tick -= PointerTick; _pointerTimer.Tick += PointerTick;
             _pointerTimer.Start();
@@ -1423,7 +1439,17 @@ namespace MotionDesk.Widgets
                     ContentReady = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(MarkContentReady)); }
                 };
                 _bridge.ApiChanged = on => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(UpdateApiTimers)); };
-                _bridge.SubscriptionChanged = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(UpdateApiTimers)); };
+                _bridge.SubscriptionChanged = () =>
+                {
+                    if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() =>
+                    {
+                        if (_retiring || IsDisposed || Disposing) return;
+                        // The first sample of a new subscription must be delivered
+                        // even if the pointer has not moved since the previous page.
+                        ResetPointerSample();
+                        UpdateApiTimers();
+                    }));
+                };
                 _webView.CoreWebView2.AddHostObjectToScript("wallpaper", _bridge);
                 // Μετά από κάθε φόρτωση σελίδας ξαναεφαρμόζουμε την κατάσταση παύσης — αλλιώς ένα
                 // νέο/ανανεωμένο παράθυρο (π.χ. rebuild λόγω αλλαγής οθονών ενώ τρέχει fullscreen

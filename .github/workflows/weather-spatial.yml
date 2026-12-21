@@ -61,6 +61,7 @@ jobs:
           path: |
             weather-captures/*.png
             weather-captures/pointer-evidence.json
+            weather-captures/pointer-depth-evidence.json
           if-no-files-found: warn
       - name: Save renderer artifact
         uses: actions/upload-artifact@v4

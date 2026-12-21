@@ -1909,6 +1909,39 @@
       "validation": "Previous Windows 2022 and 2025 builds and Node tests succeeded, actual pixel test returned zero differences on both. Root cause not yet proven; new harness captures explicit renderer mode, error and pointer state and tests three depth scenes. Exact revised CI pending.",
       "limitations": "Layer-specific procedural 2.5D, not full mesh 3D, fluid solver or new art. Hybrid WebM texture composition, authored scene packs, GPU/native pointer and installer acceptance pending.",
       "assetRights": "Existing original authored shaders, no new external assets."
+    },
+    {
+      "id": "R41-ILW-ARCHAEOLOGY-LOCAL-API-LIFECYCLE",
+      "kind": "nonvisual",
+      "reason": "Local wallpaper host subscription ownership, generation checks and technical API documentation only; no artwork, gallery layout or rendering changes.",
+      "target": "Existing Sucrose-inspired local wallpaper API owner",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/index.html",
+        "tests/WallpaperIdle.test.cjs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e/docs/ENGINE_ROADMAP.md",
+          "type": "historical owner technical plan",
+          "version": "2026-10-25"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3b59a2dd7baa49aa7e5ad3a9a9f70ea1a194445e/docs/WALLPAPER_API.md",
+          "type": "original v1 author contract",
+          "version": "2.2.0"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/141d4d325e4c6d73be6379cf810cd8e70926179d/src/Widgets/WallpaperWindow.cs",
+          "type": "current existing source owner",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Keep existing API and native timer; serialize existing local page subscriptions and reset on frame/source changes; stale asynchronous props cannot cross generation; paused frames receive no data; invalidate pointer sample on resubscription. Recover a current author contract and historical crosswalk. No historical unsafe process mode restored.",
+      "validation": "Prior exact Windows 2022/2025 run 50767993404 passed. New three VM lifecycle regression cases; exact new run pending. Publish existing depth evidence JSON alongside pointer evidence.",
+      "limitations": "No new hybrid scene, native pointer, physical GPU, historical process freezer or application embedding acceptance."
     }
   ]
 }

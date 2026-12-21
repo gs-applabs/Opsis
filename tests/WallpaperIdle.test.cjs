@@ -94,3 +94,40 @@ test('wallpaper reactivation rebuilds disposed desktop-host windows', () => {
     assert.match(activation, /bool freshlyBuilt = _windows\.Count == 0 \|\| _windows\.Any\(w => w\.IsDisposed\);\s*if \(freshlyBuilt\)\s*\{/);
     assert.match(activation, /RebuildWindows\(\);/);
 });
+
+
+test('changing local wallpaper retires the old pointer and audio subscriptions before new requests', async () => {
+    const { run } = fixture();
+    run(`let subscriptions=[],finishOld;
+        bridge=()=>({SetSubscription:(...args)=>{subscriptions.push(args);if(subscriptions.length===1)return new Promise(r=>finishOld=r);}});
+        cfg.mode='Page';cfg.pageLocal=true;localFrameReady=true;
+        queueLocalSubscription(true,true,true)`);
+    // Let the first asynchronous host call become in-flight.
+    for(let i=0;i<8;i++)await Promise.resolve();
+    assert.equal(run('subscriptions.length'),1);
+    const work=run(`resetSignatureFrame();
+        localFrameReady=true;
+        queueLocalSubscription(false,false,true);
+        queueLocalSubscription(false,false,true)`);
+    run('finishOld()');await work;
+    assert.equal(run('JSON.stringify(subscriptions)'), '[[true,true,true],[false,false,false],[false,false,true]]');
+});
+test('late page properties cannot cross a local scene generation', async () => {
+    const { run } = fixture();
+    const work=run(`let finishProps,posted=[];
+        cfg.mode='Page';cfg.pageLocal=true;cfg.pageUri='file:///old/index.html';localFrameReady=true;
+        mediaFrame.contentWindow={postMessage:m=>posted.push(m)};
+        bridge=()=>({GetPagePropertiesJson:()=>new Promise(r=>finishProps=r),SetSubscription:()=>{}});
+        opsisSendProps()`);
+    run(`resetSignatureFrame();cfg.pageUri='file:///new/index.html';localFrameReady=true;finishProps('{"old":1}')`);
+    await work;
+    assert.equal(run('posted.length'),0);
+});
+test('paused local frames cannot receive delayed pointer/audio/system samples', () => {
+    const { run } = fixture();
+    run(`let posted=[];cfg.mode='Page';cfg.pageLocal=true;localFrameReady=true;
+        mediaFrame.contentWindow={postMessage:m=>posted.push(m)};
+        isPaused=true;
+        for(const type of ['pointer','system','audio','pause'])postToFrame({type})`);
+    assert.equal(run('JSON.stringify(posted)'), '[{"type":"pause"}]');
+});

@@ -938,11 +938,36 @@ async function startMedia() {
 
 // ---- API for local web wallpapers: the page in the frame talks to Opsis only through window messages ----
 let localFrameReady = false;
+let localFrameEpoch = 0, localSubscriptionRevision = 0;
+let localSubscriptionKey = '', localSubscriptionTail = Promise.resolve();
 let signatureReady = false, signaturePauseTimer = 0, signaturePauseSeq = 0;
+// Serialize the existing host subscription call. Only the newest request
+// in a frame generation may be applied; reset always precedes the next hello.
+// Identical requests are coalesced and no additional timer is needed.
+function queueLocalSubscription(audio, gpu, pointer, reset = false) {
+    const key = [audio,gpu,pointer].join(',');
+    if (!reset && key === localSubscriptionKey) return localSubscriptionTail;
+    localSubscriptionKey = key;
+    const epoch = localFrameEpoch, revision = ++localSubscriptionRevision;
+    localSubscriptionTail = localSubscriptionTail.catch(() => {}).then(async () => {
+        if (!reset && (epoch !== localFrameEpoch || revision !== localSubscriptionRevision ||
+            !localFrameReady || !cfg.pageLocal || cfg.mode !== 'Page')) return;
+        const b = bridge();
+        if (b) await b.SetSubscription(audio,gpu,pointer);
+    }).catch(() => {
+        if (epoch === localFrameEpoch && revision === localSubscriptionRevision) localSubscriptionKey = '';
+    });
+    return localSubscriptionTail;
+}
 function resetSignatureFrame() {
+    const wasLocal = localFrameReady;
     signatureReady = false; localFrameReady = false;
+    ++localFrameEpoch; ++localSubscriptionRevision;
+    localSubscriptionKey = '';
+    if (wasLocal) queueLocalSubscription(false,false,false,true);
     clearTimeout(signaturePauseTimer); signaturePauseTimer = 0;
     signaturePauseSeq++;
+    return localFrameEpoch;
 }
 function isSignatureFrame() {
     if (!cfg.pageLocal || cfg.mode !== 'Page' || !localFrameReady) return false;
@@ -979,7 +1004,8 @@ function resumeSignatureFrame() {
     sendSignaturePolicy();
 }
 function postToFrame(msg) {
-    if (!cfg.pageLocal || !localFrameReady) return;
+    if (!cfg.pageLocal || !localFrameReady || cfg.mode !== 'Page') return;
+    if (isPaused && ['system','audio','pointer'].includes(msg?.type)) return;
     try { mediaFrame.contentWindow?.postMessage(msg, '*'); } catch (e) { /* frame gone */ }
 }
 window.opsisPush = msg => {
@@ -992,13 +1018,22 @@ window.opsisPush = msg => {
 };
 window.opsisSendProps = async () => {
     const b = bridge();
-    if (!b || !cfg.pageLocal) return;
-    try { postToFrame({ opsis: true, type: 'props', props: JSON.parse(await b.GetPagePropertiesJson()) }); } catch (e) { /* ignore */ }
+    if (!b || !cfg.pageLocal || !localFrameReady) return;
+    const epoch = localFrameEpoch, uri = cfg.pageUri;
+    try {
+        const props = JSON.parse(await b.GetPagePropertiesJson());
+        if (epoch !== localFrameEpoch || uri !== cfg.pageUri || !localFrameReady) return;
+        postToFrame({ opsis: true, type: 'props', props });
+    } catch (e) { /* ignore */ }
 };
-mediaFrame.addEventListener('load', () => {
-    resetSignatureFrame();
-    localFrameReady = cfg.pageLocal && mediaFrame.getAttribute('src') === cfg.pageUri;
-    if (!localFrameReady) return;
+mediaFrame.addEventListener('load', async () => {
+    const epoch = resetSignatureFrame();
+    const uri = cfg.pageUri;
+    if (!cfg.pageLocal || cfg.mode !== 'Page' || mediaFrame.getAttribute('src') !== uri) return;
+    await localSubscriptionTail;
+    if (epoch !== localFrameEpoch || !cfg.pageLocal || cfg.mode !== 'Page' ||
+        cfg.pageUri !== uri || mediaFrame.getAttribute('src') !== uri) return;
+    localFrameReady = true;
     postToFrame({ opsis: true, type: 'hello', version: 1 });
     window.opsisSendProps();
 });
@@ -1014,7 +1049,7 @@ window.addEventListener('message', (e) => {
         clearTimeout(signaturePauseTimer); signaturePauseTimer=0; return;
     }
     if (d.opsis !== 'subscribe') return;
-    try { const b = bridge(); if (b) b.SetSubscription(!!d.audio, !!d.gpu, !!d.pointer); } catch (x) { /* ignore */ }
+    void queueLocalSubscription(!!d.audio, !!d.gpu, !!d.pointer);
 });
 
 function ensureVideoRecovery() {
