@@ -15,3 +15,7 @@ Review existing implementations and parallel work before modifications. Preserve
 - Before each change record the exact existing implementation and remaining acceptance criterion, the design reference entry if applicable, the non-regression baseline and limited intended paths. After each change record exact commit, relevant tests, actual results and outstanding visual/physical/installer criteria in the existing evidence owner/checkpoint. Keep design register append-only. A failed or pending test never becomes PASS; no blended roadmap percentage. Where evidence is missing, mark it unknown rather than repeating completed work or claiming it done.
 
 This preflight extends existing instructions and is not a new roadmap. The structural CI check is necessary but does not prove that an agent read instructions, visual quality, or physical acceptance.
+
+## Common GS App Labs continuity gate
+
+Apply the central R5-CONTINUITY structured evidence contract in [MASTER ROADMAP 5.0](https://github.com/gs-applabs/gs-applabs/blob/main/docs/roadmap/R5.0/MASTER-ROADMAP.md) and [TASKS.json](https://github.com/gs-applabs/gs-applabs/blob/main/docs/roadmap/R5.0/TASKS.json) to the existing journal `docs/merge-r41/README.md`. This common gate supplements the existing design-reference gate, not a second roadmap or a replacement for native design/physical acceptance. Record real delta, preserved decisions, exact paths, references, tests and limitations before pushing substantive changes.
