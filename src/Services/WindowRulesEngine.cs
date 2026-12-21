@@ -126,11 +126,43 @@ public sealed class WindowRulesEngine : IDisposable
         return rules;
     }
 
-    private static Rule Copy(Rule r) => new()
+    internal static Rule Copy(Rule r) => new()
     {
         Process = r.Process, Enabled = r.Enabled, MoveAndResize = r.MoveAndResize,
         X = r.X, Y = r.Y, Width = r.Width, Height = r.Height, AlwaysOnTop = r.AlwaysOnTop
     };
+
+    internal sealed record RuleReview(string Token,IReadOnlyList<Rule> Rules);
+    internal static string ReviewToken(IEnumerable<Rule> rules) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(rules)));
+    internal static RuleReview ReadReview()
+    {
+        lock(Gate)
+        {
+            // Explicit editor read: do not rely on the runtime's cached rule list.
+            Cached=null;
+            var rules=Read();
+            return new(ReviewToken(rules),rules);
+        }
+    }
+    internal static List<Rule> ValidateDraft(IReadOnlyList<Rule> rules) =>
+        ParseRules(JsonSerializer.SerializeToUtf8Bytes(rules));
+
+    internal static void SaveReviewed(RuleReview expected,IReadOnlyList<Rule> requested)
+    {
+        var next=ValidateDraft(requested);
+        lock(Gate)
+        {
+            var current=ReadReview();
+            if(!StringComparer.Ordinal.Equals(current.Token,expected.Token))
+                throw new InvalidOperationException("Window rules changed; reload and review again.");
+            if(StringComparer.Ordinal.Equals(current.Token,ReviewToken(next)))return;
+            Save(next);
+            // Restore only the fields this existing engine still owns. Invalid
+            // or stale edits never reach either persistence or restoration.
+            Instance.Restore();
+        }
+    }
 
     public static void Save(IReadOnlyList<Rule> rules)
     {

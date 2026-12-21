@@ -39,6 +39,62 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--window-dock-review")
+            {
+                var ruleDisplays=new[]{new MonitorTopologyService.Display("left","DISPLAY2",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),144,false),
+                    new MonitorTopologyService.Display("main","DISPLAY1",new Rectangle(0,0,1920,1080),new Rectangle(0,0,1920,1040),96,true)};
+                var ruleDraft=new WindowRulesEngine.Rule{Process="notepad",MoveAndResize=true,X=-600,Y=40,Width=900,Height=600};
+                var ruleFitted=WindowRulePlacementDiagram.Resolve(ruleDraft,ruleDisplays);
+                Verify(ruleDisplays[0].WorkingArea.Contains(ruleFitted)&&ruleFitted.X<0,"rule diagram uses actual negative-monitor fit");
+                var ruleMissing=WindowRulesEngine.Copy(ruleDraft);ruleMissing.X=5000;
+                Verify(WindowRulePlacementDiagram.Resolve(ruleMissing,ruleDisplays).IsEmpty,"missing monitor does not redirect rule");
+                var ruleNoMove=WindowRulesEngine.Copy(ruleDraft);ruleNoMove.MoveAndResize=false;
+                Verify(WindowRulePlacementDiagram.Resolve(ruleNoMove,ruleDisplays).IsEmpty,"no-move rule does not invent geometry");
+                var ruleSnapshot=WindowRulesEngine.ReadReview();
+                WindowRulesEngine.SaveReviewed(ruleSnapshot,new[]{ruleDraft});
+                Verify(WindowRulesEngine.ReadReview().Rules.Count==1,"actual disabled rule stored in isolated fixture");
+                bool ruleStale=false;try{WindowRulesEngine.SaveReviewed(ruleSnapshot,Array.Empty<WindowRulesEngine.Rule>());}catch(InvalidOperationException){ruleStale=true;}
+                Verify(ruleStale&&WindowRulesEngine.ReadReview().Rules.Count==1,"stale rule editor cannot replace newer rule");
+                bool ruleDuplicate=false;try{WindowRulesEngine.ValidateDraft(new[]{ruleDraft,new WindowRulesEngine.Rule{Process="NOTEPAD.exe"}});}catch(InvalidDataException){ruleDuplicate=true;}
+                Verify(ruleDuplicate,"duplicate normalized process blocked");
+                bool ruleProtected=false;try{WindowRulesEngine.ValidateDraft(new[]{new WindowRulesEngine.Rule{Process="explorer"}});}catch(InvalidDataException){ruleProtected=true;}
+                Verify(ruleProtected,"protected shell process blocked");
+                var groupCatalog=new Dictionary<string,List<string>>{{"Office",new(){@"C:\fixture\one.exe",@"C:\fixture\two.exe"}}};
+                var groupToken=MotionDesk.Widgets.DeskStripWindow.LaunchGroupReviewToken(groupCatalog);
+                groupCatalog["Office"].Reverse();
+                Verify(groupToken!=MotionDesk.Widgets.DeskStripWindow.LaunchGroupReviewToken(groupCatalog),"launch review detects ordered source changes");
+                Verify(DeskStripLaunchGroupDialog.ValidSelection("Office","Office",50,groupCatalog.Keys)&&
+                    !DeskStripLaunchGroupDialog.ValidSelection(null,"office",1,groupCatalog.Keys),"launch group name admission distinguishes edit and collision");
+                Verify(!DeskStripLaunchGroupDialog.ValidSelection("Office","Office",51,groupCatalog.Keys),"launch group overflow not silently truncated");
+                Verify(!DeskStripLaunchGroupDialog.ValidSelection(null,"New",1,Enumerable.Range(0,60).Select(i=>i.ToString())),"launch group catalogue capacity enforced");
+                foreach(var reviewLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(reviewLanguage);
+                    using var ruleDialog=new WindowRuleReviewDialog(ruleDraft,Array.Empty<WindowRulesEngine.Rule>(),ruleDisplays);
+                    ruleDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var ruleProcess=AllControls(ruleDialog).OfType<TextBox>().Single(x=>x.Name=="window-rule-process");
+                    var ruleSave=AllControls(ruleDialog).OfType<Button>().Single(x=>x.Name=="window-rule-save");
+                    Verify(ruleSave.Enabled&&AllControls(ruleDialog).OfType<WindowRulePlacementDiagram>().Single().AccessibleDescription.Contains("900"),"actual "+reviewLanguage+" rule editor shows fitted geometry");
+                    ruleProcess.Text="explorer";Application.DoEvents();Verify(!ruleSave.Enabled,"actual "+reviewLanguage+" invalid rule blocks save");
+                    ruleProcess.Text="notepad";Application.DoEvents();
+                    using(var frame=new Bitmap(ruleDialog.Width,ruleDialog.Height)){ruleDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,ruleDialog.Size));frame.Save(Path.Combine(output,$"window-rule-{reviewLanguage}.png"));}
+                    ruleDialog.Close();
+                    using var groupDialog=new DeskStripLaunchGroupDialog("Office",new[]{@"C:\fixture\one.exe",@"C:\fixture\old.exe"},
+                        new[]{@"C:\fixture\one.exe",@"C:\fixture\two.exe"},new[]{"Office"});
+                    groupDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var groupList=AllControls(groupDialog).OfType<ListView>().Single(x=>x.Name=="deskstrip-group-items");
+                    Button GroupButton(string id)=>AllControls(groupDialog).OfType<Button>().Single(x=>x.Name==id);
+                    Verify(groupList.Items.Count==3&&groupList.CheckedItems.Count==2&&GroupButton("deskstrip-group-save").Enabled,"actual "+reviewLanguage+" retains saved unpinned path");
+                    groupList.Items[0].Selected=true;Application.DoEvents();GroupButton("deskstrip-group-down").PerformClick();Application.DoEvents();
+                    Verify((string)groupList.Items[0].Tag! == @"C:\fixture\old.exe"&&groupList.CheckedItems.Count==2,"actual "+reviewLanguage+" reorder retains selection and identity");
+                    using(var frame=new Bitmap(groupDialog.Width,groupDialog.Height)){groupDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,groupDialog.Size));frame.Save(Path.Combine(output,$"deskstrip-group-{reviewLanguage}.png"));}
+                    GroupButton("deskstrip-group-reset").PerformClick();Application.DoEvents();
+                    Verify((string)groupList.Items[0].Tag! == @"C:\fixture\one.exe","actual "+reviewLanguage+" reset restores original order");
+                    groupDialog.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"window-dock-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual rule and launch-group UI; isolated disabled-rule storage; no native move or launch",checks}));
+                return 0;
+            }
             if(args.Length==2 && args[1]=="--explorer-library-review")
             {
                 var explorerSaved=new Dictionary<string,string[]>(StringComparer.OrdinalIgnoreCase)

@@ -2503,6 +2503,57 @@
       "validation": "P104 all four runs succeeded, exact focused run 50861038931 51/51 observed PASS. Add seven fixture service assertions including actual isolated metadata merge/stale rejection and ten native UI assertions, two actual dialog captures; pending new run.",
       "limitations": "Metadata review, not live Explorer tab restoration, FLOAT or physical shell acceptance. Existing merge owner reads saved catalogue under process lock, not cross-process guarantee. No wallpaper changes.",
       "assetRights": "Original native UI and first-party code, no copied assets."
+    },
+    {
+      "id": "R5-P106-WINDOW-RULES-DESKSTRIP-GROUP",
+      "kind": "design",
+      "target": "Existing window rules editor and DeskStrip launch-group owner",
+      "paths": [
+        "src/Services/WindowRulesEngine.cs",
+        "src/UI/MainWindow.Experience.cs",
+        "src/UI/WindowRuleReviewDialog.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "src/UI/DeskStripLaunchGroupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bea765c0687958552081707aaf9f1e94111c1aab/src/Services/WindowRulesEngine.cs",
+          "type": "existing foreground rules, FitRulePlacement and reversible fields",
+          "version": "bea765c0687958552081707aaf9f1e94111c1aab"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bea765c0687958552081707aaf9f1e94111c1aab/src/UI/MainWindow.Experience.cs",
+          "type": "preceding add-only inline form and index-based mutation",
+          "version": "bea765c0687958552081707aaf9f1e94111c1aab"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bea765c0687958552081707aaf9f1e94111c1aab/src/Widgets/DeskStripWindow.cs",
+          "type": "preceding ordered launch group editor and existing launch path",
+          "version": "bea765c0687958552081707aaf9f1e94111c1aab"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/powertoys/fancyzones",
+          "type": "Microsoft placement and preview reference, read 2026-12-21; no global shortcut interception",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/gdi/the-virtual-screen",
+          "type": "Microsoft virtual screen and negative coordinates, read 2026-12-21",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs",
+          "type": "Microsoft dialog and explicit cancellation guidance, read 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Window Rules: replace add-only editor with actual add/edit/reload actions, staged rule dialog and normalized monitor diagram using existing FitRulePlacement, validation of complete candidate list, fresh reviewed state before existing atomic persistence, existing ownership-aware restore after successful write. DeskStrip: replace fixed-pixel checklist with native themed ordered table, explicit saved/pinned sources, path details, reset, capacity admission and source catalogue token before existing QueueSave. Preserve saved unpinned paths, never truncate selection, no launch from editor. Existing UiTheme and native system high-contrast colors; no second placement/launch engine.",
+      "validation": "P105 exact run 50863985415 68/68 observed log PASS, weather/design/continuity success. Add 11 deterministic/store assertions and 10 actual UI assertions in en/el; four captures; new exact CI pending.",
+      "limitations": "Monitor diagram uses snapshot, not a physical window move, no cross-process lock guarantee, no automatic activation. DeskStrip launch execution and FLOAT/Glass runtime are unchanged; no physical/mixed DPI acceptance. Wallpaper work paused.",
+      "assetRights": "Own native controls, existing first-party theme and geometry; no copied assets."
     }
   ]
 }

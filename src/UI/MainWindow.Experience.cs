@@ -801,76 +801,63 @@ public sealed partial class MainWindow
                 }
             };
             windowCard.Controls.Add(windowEnabled);
-            var appName = new TextBox { Width = 145, PlaceholderText = "notepad" };
-            NumericUpDown Numeric(int minimum, int maximum, int current, int width = 74) =>
-                new() { Minimum = minimum, Maximum = maximum, Value = current, Width = width };
-            var xPos = Numeric(-20000, 20000, 100);
-            var yPos = Numeric(-20000, 20000, 100);
-            var winWidth = Numeric(300, 10000, 960);
-            var winHeight = Numeric(240, 10000, 640);
-            var move = new CheckBox { Text = StudioText("Set bounds", "Θέση/μέγεθος"), AutoSize = true,
-                ForeColor = UiTheme.TextPrimary, Checked = true };
-            var topMost = new CheckBox { Text = "Always on top", AutoSize = true,
-                ForeColor = UiTheme.TextPrimary };
-            var windowForm = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
-            foreach (var part in new Control[] { appName, xPos, yPos, winWidth, winHeight, move, topMost })
-                windowForm.Controls.Add(part);
-            windowCard.Controls.Add(windowForm);
-            var windowRulesList = new ListBox { Width = 700, Height = 110 };
+            var windowRulesList = new ListBox { Width=700,Height=136,
+                AccessibleName=StudioText("Saved window rules","Αποθηκευμένοι κανόνες παραθύρων"),
+                BackColor=SystemInformation.HighContrast?SystemColors.Window:UiTheme.Surface,
+                ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:UiTheme.TextPrimary };
             windowCard.Controls.Add(windowRulesList);
+            WindowRulesEngine.RuleReview? windowRuleReview=null;
             void RefreshWindowRules()
             {
-                windowRulesList.Items.Clear();
-                foreach (var r in WindowRulesEngine.Read())
-                    windowRulesList.Items.Add((r.Enabled ? "● " : "○ ") + r.Process + " · " +
-                        (r.MoveAndResize ? $"{r.X},{r.Y} {r.Width}×{r.Height}" : "No move") +
-                        (r.AlwaysOnTop ? " · Always on top" : ""));
+                windowRulesList.Items.Clear();windowRuleReview=null;
+                var snapshot=WindowRulesEngine.ReadReview();
+                windowRuleReview=snapshot;
+                foreach(var r in snapshot.Rules)
+                    windowRulesList.Items.Add((r.Enabled?"● ":"○ ")+r.Process+" · "+
+                        (r.MoveAndResize?$"{r.X},{r.Y} {r.Width}×{r.Height}":StudioText("No move","Χωρίς μετακίνηση"))+
+                        (r.AlwaysOnTop?" · "+StudioText("Always on top","Πάντα επάνω"):""));
             }
-            try { RefreshWindowRules(); }
-            catch (Exception ex) { windowRulesList.Items.Add("Error: " + ex.Message); }
+            void WindowRuleAction(Action action)
+            {
+                try{action();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Window Rules",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+            }
+            void EditWindowRule(bool add)
+            {
+                if(windowRuleReview is not { } expected)return;
+                int index=add?-1:windowRulesList.SelectedIndex;
+                if(!add&&(index<0||index>=expected.Rules.Count))return;
+                var draft=index<0?new WindowRulesEngine.Rule{Enabled=false,MoveAndResize=true,X=100,Y=100}:
+                    WindowRulesEngine.Copy(expected.Rules[index]);
+                using var dialog=new WindowRuleReviewDialog(draft,expected.Rules.Where((_,i)=>i!=index).ToArray(),MonitorTopologyService.Current());
+                if(dialog.ShowDialog(this)!=DialogResult.OK || dialog.Result==null)return;
+                var next=expected.Rules.Select(WindowRulesEngine.Copy).ToList();
+                if(index<0)next.Add(dialog.Result);else next[index]=dialog.Result;
+                WindowRulesEngine.SaveReviewed(expected,next);RefreshWindowRules();
+            }
+            WindowRuleAction(RefreshWindowRules);
             AddButtonGrid(windowCard,
-                (StudioText("Add rule", "Προσθήκη κανόνα"), (_, _) =>
+                (StudioText("Add rule","Προσθήκη κανόνα"),(_,_)=>WindowRuleAction(()=>EditWindowRule(true))),
+                (StudioText("Edit selected","Επεξεργασία επιλεγμένου"),(_,_)=>WindowRuleAction(()=>EditWindowRule(false))),
+                (StudioText("Reload rules","Ανανέωση κανόνων"),(_,_)=>WindowRuleAction(RefreshWindowRules)),
+                (StudioText("Enable / disable","Ενεργοποίηση / απενεργοποίηση"),(_,_)=>WindowRuleAction(()=>
                 {
-                    try
-                    {
-                        var list = WindowRulesEngine.Read().ToList();
-                        list.Add(new WindowRulesEngine.Rule
-                        {
-                            Process = appName.Text.Trim().Replace(".exe", "", StringComparison.OrdinalIgnoreCase),
-                            Enabled = false, MoveAndResize = move.Checked,
-                            X = (int)xPos.Value, Y = (int)yPos.Value, Width = (int)winWidth.Value,
-                            Height = (int)winHeight.Value, AlwaysOnTop = topMost.Checked
-                        });
-                        WindowRulesEngine.Save(list); RefreshWindowRules();
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Window Rules", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (StudioText("Enable / disable", "Ενεργοποίηση / απενεργοποίηση"), (_, _) =>
+                    if(windowRuleReview is not { } expected)return;
+                    int index=windowRulesList.SelectedIndex;if(index<0||index>=expected.Rules.Count)return;
+                    var next=expected.Rules.Select(WindowRulesEngine.Copy).ToList();
+                    next[index].Enabled=!next[index].Enabled;
+                    WindowRulesEngine.SaveReviewed(expected,next);RefreshWindowRules();
+                })),
+                (StudioText("Delete rule","Διαγραφή κανόνα"),(_,_)=>WindowRuleAction(()=>
                 {
-                    if (windowRulesList.SelectedIndex < 0) return;
-                    try
-                    {
-                        var list = WindowRulesEngine.Read().ToList();
-                        list[windowRulesList.SelectedIndex].Enabled = !list[windowRulesList.SelectedIndex].Enabled;
-                        WindowRulesEngine.Instance.Restore();
-                        WindowRulesEngine.Save(list); RefreshWindowRules();
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Window Rules", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (StudioText("Delete rule", "Διαγραφή κανόνα"), (_, _) =>
-                {
-                    if (windowRulesList.SelectedIndex < 0) return;
-                    try
-                    {
-                        var list = WindowRulesEngine.Read().ToList();
-                        list.RemoveAt(windowRulesList.SelectedIndex);
-                        WindowRulesEngine.Instance.Restore();
-                        WindowRulesEngine.Save(list); RefreshWindowRules();
-                    }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "Window Rules", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                }),
-                (StudioText("Restore window positions", "Επαναφορά θέσεων παραθύρων"), (_, _) =>
-                    WindowRulesEngine.Instance.Restore()));
+                    if(windowRuleReview is not { } expected)return;
+                    int index=windowRulesList.SelectedIndex;if(index<0||index>=expected.Rules.Count)return;
+                    if(MessageBox.Show(this,StudioText("Remove rule for ","Διαγραφή κανόνα για ")+expected.Rules[index].Process+"?",
+                        "Window Rules",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                    var next=expected.Rules.Select(WindowRulesEngine.Copy).ToList();next.RemoveAt(index);
+                    WindowRulesEngine.SaveReviewed(expected,next);RefreshWindowRules();
+                })),
+                (StudioText("Restore window positions","Επαναφορά θέσεων παραθύρων"),(_,_)=>WindowRulesEngine.Instance.Restore()));
+
         }
 
         if (section == "automation")

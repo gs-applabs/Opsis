@@ -1085,49 +1085,33 @@ namespace MotionDesk.Widgets
             return merged;
         }
 
+        internal static string LaunchGroupReviewToken(IReadOnlyDictionary<string,List<string>> groups) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                JsonSerializer.SerializeToUtf8Bytes(groups.OrderBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToArray())));
+
         private void EditLaunchGroup(string? existing, IReadOnlyList<string>? seed = null)
         {
-            using var prompt = new Form { Text = "Opsis · Launch group", Width = 450, Height = 410,
-                StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false, MinimizeBox = false };
-            var name = new TextBox { Left = 16, Top = 14, Width = 400, PlaceholderText = "Group name / Όνομα ομάδας" };
-            var list = new CheckedListBox { Left = 16, Top = 51, Width = 400, Height = 250, CheckOnClick = true };
-            if (existing != null && _s.LaunchGroups.TryGetValue(existing, out var saved))
+            var token=LaunchGroupReviewToken(_s.LaunchGroups);
+            if(existing!=null&&!_s.LaunchGroups.ContainsKey(existing))return;
+            var initial=existing!=null?_s.LaunchGroups[existing].ToArray():seed?.ToArray()??Array.Empty<string>();
+            var candidates=new List<string>();
+            foreach(var path in _s.Paths)
             {
-                name.Text = existing;
-                foreach (var path in saved.Distinct(StringComparer.OrdinalIgnoreCase).Take(50)) list.Items.Add(path, true);
+                string? executable=ResolveTarget(path);
+                if(executable!=null&&File.Exists(executable)&&executable.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
+                    candidates.Add(executable);
             }
-            if(existing==null && seed!=null)
-                foreach(var path in seed)list.Items.Add(path,true);
-            foreach (var path in _s.Paths)
-            {
-                string? executable = ResolveTarget(path);
-                if (executable != null && File.Exists(executable) &&
-                    executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                    !list.Items.Contains(executable)) list.Items.Add(executable, false);
-            }
-            var save = new Button { Left = 300, Top = 315, Width = 116, Height = 34, Text = "Save / Αποθήκευση", DialogResult = DialogResult.OK };
-            void Move(int delta)
-            {
-                int from = list.SelectedIndex, to = from + delta;
-                if (from < 0 || to < 0 || to >= list.Items.Count) return;
-                var item = list.Items[from]; bool selected = list.GetItemChecked(from);
-                list.Items.RemoveAt(from); list.Items.Insert(to, item); list.SetItemChecked(to, selected); list.SelectedIndex = to;
-            }
-            var up = new Button { Left = 16, Top = 315, Width = 60, Height = 34, Text = "↑", AccessibleName = "Move up" };
-            var down = new Button { Left = 82, Top = 315, Width = 60, Height = 34, Text = "↓", AccessibleName = "Move down" };
-            up.Click += (_, _) => Move(-1); down.Click += (_, _) => Move(1);
-            prompt.Controls.AddRange([name, list, save, up, down]); prompt.AcceptButton = save;
-            if (prompt.ShowDialog(this) != DialogResult.OK || name.Text.Trim().Length is < 1 or > 80) return;
-            var chosen = list.CheckedItems.Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
-            if (chosen.Count == 0) return;
-            string requested = name.Text.Trim();
-            if (requested.Any(char.IsControl) || _s.LaunchGroups.Keys.Any(key => string.Equals(key, requested, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(key, existing, StringComparison.OrdinalIgnoreCase)))
-            { MessageBox.Show(this, "Invalid or duplicate group name.", "Opsis"); return; }
-            if (existing == null && _s.LaunchGroups.Count >= 60) { MessageBox.Show(this, "Maximum 60 groups.", "Opsis"); return; }
-            if (existing != null) _s.LaunchGroups.Remove(existing);
-            _s.LaunchGroups[requested] = chosen; QueueSave();
+            using var prompt=new MotionDesk.UI.DeskStripLaunchGroupDialog(existing,initial,candidates,
+                _s.LaunchGroups.Keys.ToArray());
+            if(prompt.ShowDialog(this)!=DialogResult.OK)return;
+            if(!StringComparer.Ordinal.Equals(token,LaunchGroupReviewToken(_s.LaunchGroups)))
+            {MessageBox.Show(this,"Launch groups changed; review again.","Opsis");return;}
+            string requested=prompt.RequestedName;
+            var chosen=prompt.RequestedPaths.ToList();
+            if(!MotionDesk.UI.DeskStripLaunchGroupDialog.ValidSelection(existing,requested,chosen.Count,_s.LaunchGroups.Keys))
+                return;
+            if(existing!=null)_s.LaunchGroups.Remove(existing);
+            _s.LaunchGroups[requested]=chosen;QueueSave();
         }
 
         // ---- προεπισκόπηση / tooltip -----------------------------------------------------------------------------
