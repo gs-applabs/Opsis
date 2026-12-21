@@ -70,6 +70,9 @@ vec3 scene(vec2 p,vec2 u,float t){
  return c;
 }`,
         'Studio Tide': `
+uniform sampler2D motionPlate;
+uniform float motionReady;
+uniform float motionAspect;
 vec3 scene(vec2 p,vec2 u,float t){
  float horizon=.50; float y=u.y-horizon; vec2 moon=vec2(-.27,.21); vec2 d=p-moon;
  vec3 c=ramp(vec3(.095,.20,.29),vec3(.011,.033,.09),max(y,0.)*2.55);
@@ -87,6 +90,17 @@ vec3 scene(vec2 p,vec2 u,float t){
   c+=vec3(.37,.68,.86)*spec*.61;
   float foam=pow(clamp(1.-abs(wave+.4)*1.6,0.,1.),5.)*pow(f,3.)*2.5;
   c+=vec3(.015,.81,1.)*foam;
+  // Optional motion texture contributes only to water, not moon/sky/land.
+  // Live pointer-driven ripples remain procedural at a fixed video timestamp.
+  if(motionReady>.5){
+   vec2 cover=vec2(min(1.,(resolution.x/resolution.y)/motionAspect),min(1.,motionAspect/(resolution.x/resolution.y)));
+   vec2 qVideo=.5+(vec2(u.x,u.y*2.)-.5)*cover;
+   float light=dot(texture2D(motionPlate,clamp(qVideo,vec2(0.),vec2(1.))).rgb,vec3(.2126,.7152,.0722));
+   c+=vec3(.08,.22,.33)*(light-.5)*.50*smoothstep(0.,.09,-y);
+  }
+  vec2 mouseDelta=p-pointerWorld();
+  float wake=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*34.);
+  c+=vec3(.08,.35,.47)*wake*pow(.5+.5*sin(length(mouseDelta)*100.-t*5.),5.)*.35*smoothstep(0.,.07,-y);
   c+=vec3(.19,.31,.37)*band(y,.026)*.16;
  }
  return c;
@@ -374,6 +388,7 @@ void main(){
     const failedScenes = new Set();
     let plateTexture, activePlate, plateImage, plateAspect = 0, maxTextureSize = 0;
     let lastRender = {mode:'none',reason:'not rendered'};
+    let motionVideo = null, motionTime = NaN, motionAspect = 0;
 
     function selectPlate(id) {
         const file = plates[id]?.file;
@@ -393,6 +408,29 @@ void main(){
         image.src = 'gallery/plates/' + file + '.webp';
     }
 
+    function bindMotionPlate(video) {
+        if (!locations[6]) return false;
+        // Tide has no photo plate: reuse the existing texture slot. Never
+        // upload a second 4K texture or let a stale source leak into another scene.
+        let ready = false;
+        if (video && video.readyState >= 2 && !video.error && video.videoWidth > 0 && video.videoHeight > 0 &&
+            video.videoWidth <= Math.min(3840,maxTextureSize) && video.videoHeight <= Math.min(2160,maxTextureSize) &&
+            video.videoWidth*video.videoHeight <= 8294400) {
+            gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,plateTexture);
+            if (motionVideo !== video || !motionAspect || Math.abs(video.currentTime-motionTime)>=.025) {
+                try {
+                    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+                    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
+                    motionAspect=gl.getError()===gl.NO_ERROR?video.videoWidth/video.videoHeight:0;
+                    motionVideo=video;motionTime=video.currentTime;
+                } catch (_) { motionAspect=0; }
+                finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); }
+            }
+            ready=motionAspect>0;
+        } else { motionVideo=null;motionTime=NaN;motionAspect=0; }
+        gl.uniform1i(locations[6],0);gl.uniform1f(locations[7],ready?1:0);gl.uniform1f(locations[8],motionAspect||1);
+        return ready;
+    }
     function bindPlate() {
         if (!locations[2]) return;
         gl.activeTexture(gl.TEXTURE0);
@@ -445,7 +483,8 @@ void main(){
         const point = gl.getAttribLocation(program, 'point');
         gl.enableVertexAttribArray(point);
         gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
-        locations = ['resolution', 'time', 'photo', 'photoAspect', 'photoReady', 'pointerMotion'].map(name => gl.getUniformLocation(program, name));
+        motionVideo=null;motionTime=NaN;motionAspect=0;
+        locations = ['resolution', 'time', 'photo', 'photoAspect', 'photoReady', 'pointerMotion','motionPlate','motionReady','motionAspect'].map(name => gl.getUniformLocation(program, name));
         selectPlate(id);
         active = id;
     }
@@ -475,6 +514,7 @@ void main(){
                 activePlate = undefined;
                 plateImage = null;
                 plateAspect = 0;
+                motionVideo=null;motionTime=NaN;motionAspect=0;
                 failedScenes.clear();
             });
             gl = target.getContext('webgl', {
@@ -511,10 +551,11 @@ void main(){
         if (plateImage) { plateImage.onload = plateImage.onerror = null; }
         program = locations = active = buffer = plateTexture = plateImage = null;
         activePlate = undefined; plateAspect = maxTextureSize = 0;
+        motionVideo=null;motionTime=NaN;motionAspect=0;
         if (target) { target.width = 1; target.height = 1; }
         poster = lastPoster = null;
     }
-    function draw(ctx, id, w, h, seconds, motion) {
+    function draw(ctx, id, w, h, seconds, motion, video = null) {
         if (w <= 0 || h <= 0) return;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -536,9 +577,10 @@ void main(){
                     finite ? 1-Math.max(0,Math.min(1,motion.y)) : .5,
                     finite ? Math.max(0,Math.min(1,motion.weight)) : 0);
                 bindPlate();
+                const hybrid = id === 'Studio Tide' && bindMotionPlate(video);
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
                 ctx.drawImage(target, 0, 0);
-                lastRender={mode:'webgl',reason:'',scene:id};
+                lastRender={mode:'webgl',reason:'',scene:id,hybrid:!!hybrid};
             }
         } catch (error) {
             if (!gl) unavailable = true;

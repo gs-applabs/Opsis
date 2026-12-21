@@ -39,7 +39,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Spatial renderer fallback tests
         run: |
-          node --test tests/weather-spatial/weather-spatial.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs
+          node --test tests/weather-spatial/weather-spatial.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile Opsis .NET 11
         run: |
@@ -65,6 +65,7 @@ jobs:
             weather-captures/pointer-evidence.json
             weather-captures/pointer-depth-evidence.json
             weather-captures/signature-pointer-evidence.json
+            weather-captures/hybrid-tide-evidence.json
           if-no-files-found: warn
       - name: Save renderer artifact
         uses: actions/upload-artifact@v4

@@ -7,6 +7,7 @@ html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background
 #waves{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .videoLayer{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;background:#000;opacity:0;transition:opacity 650ms ease-in-out}
 .videoLayer.active{opacity:1}
+.videoLayer.studio-motion-source{opacity:0!important;pointer-events:none}
 .videoHidden{display:none!important}
 #mediaImg,#mediaFrame{position:fixed;inset:0;width:100vw;height:100vh;display:none;border:0;background:#000;object-fit:cover}
 #desk{position:fixed;inset:0;display:none;background-repeat:no-repeat;background-position:center}
@@ -75,6 +76,7 @@ const ctx = canvas.getContext('2d');
 // γίνεται CSS crossfade (opacity transition, βλ. .videoLayer στο <style>) ανάμεσα στα δύο.
 const videoLayers = [document.getElementById('videoA'), document.getElementById('videoB')];
 let videoRecovery = null;
+let studioMotionAdmitted = false;
 const pulse = document.getElementById('pulse');
 
 let cfg = { mode: 'Waves', waveStyle: 'Ribbons', background: '#05070d', wave: '#0b3d91', peak: '#00d2ff', glow: '#00e5ff', highlight: '#ffffff', speed: 1, glowIntensity: 1, lineThickness: 1, performanceMode: 'Balanced', audioEnabled: false, audioVolume: 0.8, audioBassGain: 0, audioMidGain: 0, audioTrebleGain: 0 };
@@ -94,10 +96,36 @@ function syncStudioPointer() {
     try { Promise.resolve(bridge()?.SetStudioPointerActive?.(enabled)).catch(() => { studioPointerSubscribed = !enabled; }); }
     catch (_) { studioPointerSubscribed = !enabled; }
 }
+function studioMotionAllowed() {
+    return cfg.mode === 'Studio Tide' && typeof cfg.studioMotionUri === 'string' && !!cfg.studioMotionUri &&
+        !isPaused && !reduceWallpaperMotion() && cfg.performanceMode !== 'Battery' && cfg.performanceMode !== 'Low Power';
+}
+function syncStudioMotion() {
+    const allowed = studioMotionAllowed();
+    if (!allowed) {
+        if (studioMotionAdmitted) { studioMotionAdmitted = false; videoRecovery?.reset(); }
+        return Promise.resolve(false);
+    }
+    studioMotionAdmitted = true;
+    videoLayers.forEach(v => { v.loop = true; v.muted = true; v.classList.add('studio-motion-source'); });
+    return ensureVideoRecovery().refresh();
+}
+function studioMotionVideo() {
+    if (!studioMotionAdmitted || !studioMotionAllowed()) return null;
+    const state = videoRecovery?.state();
+    if (!state || state.current !== cfg.studioMotionUri || state.failed) return null;
+    const v = videoLayers[state.active];
+    return v && !v.error && !v.paused && v.readyState >= 2 ? v : null;
+}
+function clearStudioMotion() {
+    if (studioMotionAdmitted) { studioMotionAdmitted = false; videoRecovery?.reset(); }
+    videoLayers.forEach(v => { v.loop = false; v.classList.remove('studio-motion-source'); });
+}
 function applyReducedMotion() {
     const reduced = reduceWallpaperMotion();
     document.body.classList.toggle('reduced-motion', reduced);
     syncStudioPointer();
+    if (studioMotionAdmitted && !studioMotionAllowed()) clearStudioMotion();
     if (reduced) { videoRecovery?.pause(); videoLayers.forEach(v => { if (!v.paused) v.pause(); }); }
     // Uncooperative iframe scripts cannot be stopped through parent CSS.
     if (cfg.mode === 'Page' && !isPaused) {
@@ -105,7 +133,7 @@ function applyReducedMotion() {
         else if (!reduced && mediaSrc !== cfg.pageUri) void startMedia();
     }
 }
-reducedMotionQuery.addEventListener?.('change', () => { applyReducedMotion(); sendSignaturePolicy(); cancelWaveLoop(); if (!isPaused && cfg.mode === 'Video' && !reduceWallpaperMotion()) void playCurrentVideo(); if (!isPaused && canvas.style.display !== 'none') waveLoopHandle = requestAnimationFrame(waveLoop); });
+reducedMotionQuery.addEventListener?.('change', () => { applyReducedMotion(); sendSignaturePolicy(); cancelWaveLoop(); if (!isPaused && cfg.mode === 'Video' && !reduceWallpaperMotion()) void playCurrentVideo(); if (studioMotionAllowed()) void syncStudioMotion(); if (!isPaused && canvas.style.display !== 'none') waveLoopHandle = requestAnimationFrame(waveLoop); });
 videoLayers.forEach(v => v.addEventListener('play', () => { if (reduceWallpaperMotion()) v.pause(); }));
 
 // Πραγματικό DSP (όχι μόνο ανάλυση/visualizer) πάνω στον ΔΙΚΟ ΜΑΣ ήχο του wallpaper video, μέσω
@@ -145,6 +173,7 @@ function routeVideoAudio(videoEl) {
 let autoMuted = false;   // another application is playing sound: the wallpaper audio is faded out
 window.opsisAutoMute = (m) => { autoMuted = !!m; applyAudioConfig(); };
 function applyAudioConfig() {
+    if (cfg.mode === 'Studio Tide') { videoLayers.forEach(v => { v.muted = true; }); return; }
     autoMuted = !!cfg.autoMuted;
     videoLayers.forEach(routeVideoAudio);
     if (audioChain) {
@@ -227,7 +256,7 @@ window.addEventListener('resize', () => { resizeCanvas(); lastFrameTime = 0; });
 resizeCanvas();
 
 // 2.4.0: the C# side sends ONE profile (cfg.perf, from PerformanceProfile) that follows the hardware tier and the dynamic scaling; it is updated live by opsisSetPerf.
-window.opsisSetPerf = p => { cfg.perf = p; adaptiveScale = 1; resetFrameStats(); applyReducedMotion(); resizeCanvas(); sendSignaturePolicy(); };
+window.opsisSetPerf = p => { cfg.perf = p; adaptiveScale = 1; resetFrameStats(); applyReducedMotion(); resizeCanvas(); sendSignaturePolicy(); if (studioMotionAllowed() && !studioMotionAdmitted) void syncStudioMotion(); };
 function perfProfile() {
     if (cfg.perf && cfg.perf.targetFps && cfg.performanceMode !== 'Battery') return cfg.perf;
     switch (cfg.performanceMode) {
@@ -806,7 +835,8 @@ function renderFrame(dt) {
     else if (OpsisStudioScenes.has(cfg.mode)) {
         studioTime += dt;
         const motion = studioPointer?.step(dt, studioPointerAllowed() ? cfg.studioPointerStrength : 0);
-        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime, motion);
+        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime, motion, studioMotionVideo());
+        if (studioMotionAdmitted && OpsisStudioScenes.status?.().mode === 'poster') clearStudioMotion();
     }
     else if (isWeatherMode(cfg.mode)) drawWeather(dt);
     else if (cfg.mode === 'Particles') drawParticles(dt);
@@ -866,10 +896,15 @@ function waveLoop(now) {
 }
 
 function startWaves() {
-    videoRecovery?.reset();
+    // Hybrid Tide uses the same video recovery and existing two media elements,
+    // but their visual output goes to the Studio texture instead of the DOM.
+    if (!studioMotionAllowed()) {
+        clearStudioMotion();
+        videoRecovery?.reset();
+        videoLayers.forEach(v => { v.classList.add('videoHidden'); v.classList.remove('active'); v.pause(); });
+    } else if (!studioMotionAdmitted) void syncStudioMotion();
     hideMedia();
     setDeskVisible(false);
-    videoLayers.forEach(v => { v.classList.add('videoHidden'); v.classList.remove('active'); v.pause(); });
     canvas.style.display = 'block';
     if (!waveLoopHandle && !waveWakeTimer && !isPaused) waveLoopHandle = requestAnimationFrame(waveLoop);
 }
@@ -1055,11 +1090,11 @@ window.addEventListener('message', (e) => {
 function ensureVideoRecovery() {
     if (!videoRecovery) videoRecovery = window.createOpsisVideoRecovery({
         layers: videoLayers,
-        allowed: () => cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion(),
-        getCurrent: async () => { const b = bridge(); return b ? await b.GetCurrentVideoUri() : ''; },
-        getNext: async () => { const b = bridge(); return b ? await b.AdvanceVideo() : ''; },
-        show: () => { stopWaves(); hideMedia(); setDeskVisible(false); applyAudioConfig(); },
-        fallback: () => { stopWaves(); hideMedia(); setDeskVisible(false); }
+        allowed: () => (cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion()) || studioMotionAllowed(),
+        getCurrent: async () => { if (studioMotionAllowed()) return cfg.studioMotionUri; const b = bridge(); return b ? await b.GetCurrentVideoUri() : ''; },
+        getNext: async () => { if (studioMotionAllowed()) return cfg.studioMotionUri; const b = bridge(); return b ? await b.AdvanceVideo() : ''; },
+        show: () => { if (studioMotionAllowed()) return; stopWaves(); hideMedia(); setDeskVisible(false); applyAudioConfig(); },
+        fallback: () => { if (cfg.mode === 'Studio Tide') return; stopWaves(); hideMedia(); setDeskVisible(false); }
     });
     return videoRecovery;
 }
@@ -1119,6 +1154,7 @@ async function doRefresh() {
     if (!b) return;
 
     const previousMode = cfg.mode;
+    const previousMotionUri = cfg.studioMotionUri;
     const wasAthens = previousMode === 'Ancient Athens';
     const previousScale = cfg.perf?.renderScale;
     const previousLocation = [cfg.weatherLat, cfg.weatherLon, cfg.weatherCity].join('|');
@@ -1128,6 +1164,7 @@ async function doRefresh() {
         localAthensOverlayWeather = null;
     }
     if (previousMode === 'Video' && cfg.mode !== 'Video') videoRecovery?.reset();
+    if (previousMode === 'Studio Tide' && (cfg.mode !== previousMode || previousMotionUri !== cfg.studioMotionUri)) clearStudioMotion();
     applyReducedMotion(); sendSignaturePolicy();
     if (previousMode !== cfg.mode) { studioTime = 0; studioPointer?.reset(); }
     const scaleReset = !cfg.perf?.adaptive && adaptiveScale !== 1;
@@ -1230,6 +1267,7 @@ window.motionDeskSetPaused = (paused) => {
     if (paused) {
         cancelWaveLoop();
         if (OpsisStudioScenes.has(cfg.mode)) OpsisStudioScenes.release?.();
+        if (studioMotionAdmitted) clearStudioMotion();
         videoRecovery?.pause();
         if (cfg.mode === 'Page' && !pauseSignatureFrame()) hideMedia();
         stopPolling();
@@ -1238,13 +1276,14 @@ window.motionDeskSetPaused = (paused) => {
         else if (cfg.mode === 'Image' || cfg.mode === 'Page') { startMedia(); resumeSignatureFrame(); }
         else if (cfg.mode === 'Desktop') { /* static picture, nothing to restart */ }
         else if (!waveLoopHandle && !waveWakeTimer) { waveLoopHandle = requestAnimationFrame(waveLoop); }
+        if (studioMotionAllowed()) void syncStudioMotion();
         startPolling();
         if (usesAtmosphere(cfg.mode) || cfg.weatherInfo) refreshWeather();
         if (cfg.mode === 'Desktop') refreshDesk();
     }
 };
 
-window.addEventListener("pagehide", () => { cancelWaveLoop(); studioPointer?.reset(); OpsisStudioScenes.release?.(); });
+window.addEventListener("pagehide", () => { cancelWaveLoop(); studioPointer?.reset(); clearStudioMotion(); videoRecovery?.reset(); OpsisStudioScenes.release?.(); });
 window.motionDeskRefresh();
 </script>
 </body>

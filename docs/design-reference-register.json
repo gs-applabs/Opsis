@@ -1999,6 +1999,46 @@
       "decisions": "Use temporary same-origin HTML parent solely during published-image test, delete it after navigation; keep original child CSP and renderer byte-for-byte unchanged.",
       "validation": "Source review detected default-src none would block using the scene itself as parent. Revised exact CI pending.",
       "limitations": "Synthetic messages and software WebGL, not physical mouse or GPU."
+    },
+    {
+      "id": "R41-ILW-04B-TIDE-HYBRID-TEXTURE",
+      "kind": "design",
+      "target": "Existing Studio Tide native renderer: optional local WebM water texture and real-time ripple response",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/index.html",
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "tests/WallpaperVideoRecoveryHost.test.cjs",
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/WALLPAPER_API.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d777a7b2c0f5267770c5b2f18f0fc1595b883a1/src/Widgets/wallpaper/studio-scenes.js",
+          "type": "existing authored Moonlit Tide shader",
+          "version": "3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d777a7b2c0f5267770c5b2f18f0fc1595b883a1/src/Widgets/wallpaper/video-recovery.js",
+          "type": "existing R87 bounded media owner",
+          "version": "3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d777a7b2c0f5267770c5b2f18f0fc1595b883a1/docs/R41-ULTRA-GIGA-MERGE-03C-WEBM.md",
+          "type": "historical WebM reconciliation",
+          "version": "R4.1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d777a7b2c0f5267770c5b2f18f0fc1595b883a1/docs/WALLPAPER_API.md",
+          "type": "existing local input and resource policy",
+          "version": "R4.1"
+        }
+      ],
+      "decisions": "Keep Tide ID, procedural sky, moon and water. Optional fixed bundled WebM texture modulates water luminance only. Cursor-local ring response stays live. Reuse existing video recovery, DOM media elements and unused photo texture slot. Bounded muted loop, no network/extra polling, release on power/pause/reduced motion/mode changes. No duplicate Lagoon scene.",
+      "validation": "Prior exact Signature 2/2 Windows PASS. New test creates diagnostic WebM through actual MediaRecorder, exercises existing recovery, compares decoded texture and fixed-time cursor frames, release and neutral procedural fallback; retain prior checks and include video regression suite. New exact CI pending.",
+      "limitations": "No approved production WebM bytes in current tree; no 2K/4K authoring, full 3D, physical GPU/native input or installer acceptance; diagnostic clip is not a finished wallpaper.",
+      "assetRights": "Existing authored Tide shader, newly generated synthetic test texture; no external media copied."
     }
   ]
 }

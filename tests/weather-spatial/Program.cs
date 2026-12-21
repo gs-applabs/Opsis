@@ -205,6 +205,85 @@ internal static class Program
                 using(var evidence=JsonDocument.Parse(depthResult))
                     if(!evidence.RootElement.GetProperty("pass").GetBoolean())
                         throw new Exception("Layered Studio pointer comparison failed: "+depthResult);
+                // Original generated test texture: a short WebM recorded locally
+                // in the actual WebView. This is diagnostic media, not approved art.
+                await core.ExecuteScriptAsync("""
+                    (() => {
+                      window.hybridFixture={ready:false,error:''};
+                      (async()=>{
+                        const c=document.createElement('canvas');c.width=320;c.height=180;
+                        const g=c.getContext('2d');const stream=c.captureStream(15);
+                        const type=['video/webm;codecs=vp9','video/webm;codecs=vp8'].find(t=>MediaRecorder.isTypeSupported(t));
+                        if(!type)throw Error('WebM MediaRecorder unavailable');
+                        const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:350000});
+                        const chunks=[];
+                        rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+                        const done=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=rej;});
+                        rec.start();
+                        try{
+                          for(let i=0;i<24;i++){
+                            g.fillStyle='#13233a';g.fillRect(0,0,c.width,c.height);
+                            for(let j=0;j<20;j++){
+                              g.fillStyle=j%2?'#bbc9df':'#374d68';
+                              g.fillRect(0,(j*13+i*3)%180,320,4);
+                            }
+                            await new Promise(r=>setTimeout(r,67));
+                          }
+                        } finally {rec.stop();stream.getTracks().forEach(t=>t.stop());}
+                        await done;
+                        const blob=new Blob(chunks,{type:'video/webm'});
+                        if(blob.size<100)throw Error('Empty WebM fixture');
+                        hybridFixture={ready:true,uri:URL.createObjectURL(blob),bytes:blob.size,type};
+                      })().catch(e=>{hybridFixture.error=String(e);});
+                    })()
+                    """);
+                bool fixtureReady=false;
+                for(int attempt=0;attempt<80&&!fixtureReady;attempt++){
+                    await Task.Delay(150);
+                    fixtureReady=await core.ExecuteScriptAsync("hybridFixture.ready")=="true";
+                }
+                if(!fixtureReady)throw new Exception("Hybrid fixture failed: "+await core.ExecuteScriptAsync("hybridFixture.error"));
+                await core.ExecuteScriptAsync("""
+                    (() => {
+                      cfg.mode='Studio Tide';cfg.studioMotionUri=hybridFixture.uri;
+                      cfg.performanceMode='Balanced';cfg.perf={reducedMotion:false};
+                      videoRecovery?.reset();
+                      void syncStudioMotion();
+                    })()
+                    """);
+                bool textureReady=false;
+                for(int attempt=0;attempt<80&&!textureReady;attempt++){
+                    await Task.Delay(150);
+                    textureReady=await core.ExecuteScriptAsync("!!studioMotionVideo()")=="true";
+                }
+                if(!textureReady)throw new Exception("Hybrid decode failed: "+await core.ExecuteScriptAsync("videoRecovery.state()"));
+                var hybridResult=await core.ExecuteScriptAsync("""
+                    (() => {
+                      const c=document.getElementById('test-frame');c.width=640;c.height=360;
+                      const ctx=c.getContext('2d');
+                      const video=studioMotionVideo();
+                      const frame=(m,v)=>{OpsisStudioScenes.draw(ctx,cfg.mode,c.width,c.height,3.0,m,v);
+                        return ctx.getImageData(0,0,c.width,c.height).data;};
+                      const neutral={x:.5,y:.5,weight:0};
+                      const base=frame(neutral,null),withVideo=frame(neutral,video),status=OpsisStudioScenes.status();
+                      const left=frame({x:.2,y:.8,weight:1},video),right=frame({x:.8,y:.8,weight:1},video);
+                      function changed(a,b){let n=0;for(let i=0;i<a.length;i+=4)
+                        if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>6)n++;return n;}
+                      const overlay=changed(base,withVideo),pointer=changed(left,right);
+                      const source={width:video.videoWidth,height:video.videoHeight,muted:video.muted,loop:video.loop};
+                      cfg.perf={reducedMotion:true};applyReducedMotion();
+                      const released=videoLayers.every(v=>v.paused&&!v.getAttribute('src'));
+                      const after=frame(neutral,studioMotionVideo());
+                      const fallback=changed(base,after);
+                      URL.revokeObjectURL(hybridFixture.uri);
+                      return {overlay,pointer,fallback,released,source,status,fixtureBytes:hybridFixture.bytes,
+                        pass:status.mode==='webgl'&&status.hybrid&&overlay>100&&pointer>100&&fallback===0&&released&&source.muted&&source.loop};
+                    })()
+                    """);
+                File.WriteAllText(Path.Combine(results.FullName,"hybrid-tide-evidence.json"),hybridResult);
+                using(var evidence=JsonDocument.Parse(hybridResult))
+                    if(!evidence.RootElement.GetProperty("pass").GetBoolean())
+                        throw new Exception("Hybrid Tide WebM comparison failed: "+hybridResult);
                 // Exercise the shipped Signature sample inside a real child frame.
                 // The synthetic parent sends the actual v1 messages; no test-only
                 // renderer or pointer injection API is added to shipping code.

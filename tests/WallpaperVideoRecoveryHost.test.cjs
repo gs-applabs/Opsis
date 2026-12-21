@@ -8,14 +8,26 @@ test('video recovery is wired without replacing the current wallpaper scene poli
     assert.doesNotThrow(() => new Function(script));
     assert.ok(html.includes('<script src="video-recovery.js"></script>'));
     assert.doesNotMatch(script,/activeVideo\(|nextVideo\(|currentVideoUri|crossfadeTo\(/);
-    assert.match(script,/allowed: \(\) => cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion\(\)/);
+    assert.match(script,/allowed: \(\) => \(cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion\(\)\) \|\| studioMotionAllowed\(\)/);
     assert.match(script,/GetCurrentVideoUri\(\)/);
     assert.match(script,/AdvanceVideo\(\)/);
     assert.match(script,/ensureVideoRecovery\(\)\.automaticAdvance\(\)/);
     assert.match(script,/previousMode === 'Video' && cfg.mode !== 'Video'\) videoRecovery\?\.reset\(\)/);
     assert.match(script,/videoRecovery\?\.pause\(\)/);
     assert.match(script,/function startDesktop\(\) \{\s*videoRecovery\?\.reset\(\)/);
-    assert.match(script,/function startWaves\(\) \{\s*videoRecovery\?\.reset\(\)/);
+    assert.match(script,/function startWaves\(\)[\s\S]*?if \(!studioMotionAllowed\(\)\) \{[\s\S]*?videoRecovery\?\.reset\(\)/);
     assert.match(script,/function startMedia\(\) \{\s*videoRecovery\?\.reset\(\)/);
     assert.match(script,/applyAudioConfig\(\)/);
+});
+
+test('hybrid Tide retains one decoder owner, fixed native source and separate texture contribution',()=>{
+ const host=fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'),'utf8');
+ const renderer=fs.readFileSync(require.resolve('../src/Widgets/wallpaper/studio-scenes.js'),'utf8');
+ assert.equal((script.match(/window\.createOpsisVideoRecovery\(/g)||[]).length,1);
+ assert.match(host,/"gallery", "motion", "tide\.webm"/);
+ assert.match(host,/mode != "Studio Tide"/);
+ assert.match(script,/v\.loop = true; v\.muted = true/);
+ assert.match(script,/studioMotionAdmitted && !studioMotionAllowed\(\)/);
+ assert.match(renderer,/id === 'Studio Tide' && bindMotionPlate\(video\)/);
+ assert.match(renderer,/video\.videoWidth\*video\.videoHeight <= 8294400/);
 });

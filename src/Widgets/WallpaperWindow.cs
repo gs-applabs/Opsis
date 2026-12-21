@@ -239,6 +239,21 @@ namespace MotionDesk.Widgets
                 offsetX = x, offsetY = current.Bounds.Top - top, bezelPx = bezel };
         }
 
+        // Only the existing built-in Tide scene may consume this optional local
+        // motion texture. No user/remote URL or second playback owner.
+        private static string StudioMotionUri(string mode)
+        {
+            if (mode != "Studio Tide") return "";
+            try
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "widgets", "wallpaper", "gallery", "motion", "tide.webm");
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                if (!File.Exists(path) || new FileInfo(path).Length is <= 0 or > 100L * 1024 * 1024) return "";
+                return new Uri(path).AbsoluteUri;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or UriFormatException) { return ""; }
+        }
+
         public string GetWaveConfigJson()
         {
             var settings = WallpaperSettings.Load();
@@ -268,6 +283,7 @@ namespace MotionDesk.Widgets
                 infoFont = string.IsNullOrWhiteSpace(settings.InfoFont) ? "Segoe UI Light" : settings.InfoFont,
                 waveStyle = settings.WaveStyle,
                 studioPointerStrength = Math.Clamp(settings.StudioPointerStrength, 0, 100),
+                studioMotionUri = StudioMotionUri(effectiveMode),
                 athensPhase = settings.AthensPhase,
                 perf = WallpaperHostEngine.PerfObject(_screenDeviceName),
                 pageUri,
