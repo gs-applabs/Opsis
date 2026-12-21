@@ -1566,6 +1566,7 @@ namespace MotionDesk.UI
             var panel = CreatePagePanel();
             AddHeading(panel, "Opsis — Desktop Customization");
             AddText(panel, LocalizationManager.T("Dashboard.Intro"));
+            BuildDashboardWorkspaceContext(panel);
 
             var metrics = SystemMonitorService.Instance.GetSnapshot();
             // "System" card = ζωντανή σύνοψη + συντόμευση στο πλήρες System Monitor (εκεί μένει η λεπτομέρεια:

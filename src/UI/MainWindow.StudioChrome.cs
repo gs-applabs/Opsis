@@ -336,6 +336,7 @@ public sealed partial class MainWindow
         AddHeading(page, $"Opsis - Desktop Customization {AppVersion.Label}");
         string T(string key) => LocalizationManager.T(key);
         AddText(page, T("Home.Intro"));
+        BuildDashboardWorkspaceContext(page);
         AddSection(page, T("Home.SecDesktop"));
         var wallpaper = WallpaperSettings.Load();
         AddLink("Wallpaper", T("Nav.Wallpaper"), WallpaperHostEngine.Instance.IsEnabled ? WallpaperModeLabel(wallpaper.Mode) : T("Home.WallpaperPaused"));

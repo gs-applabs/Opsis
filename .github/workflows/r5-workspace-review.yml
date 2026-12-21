@@ -19,6 +19,8 @@ on:
       - 'src/Widgets/DeskStripWindow.cs'
       - 'src/UI/DeskStripLaunchGroupDialog.cs'
       - 'src/UI/MainWindow.UniversalSearch.cs'
+      - 'src/UI/MainWindow.DashboardContext.cs'
+      - 'src/UI/MainWindow.StudioChrome.cs'
       - 'tools/run-r5-ui-smoke.ps1'
       - 'src/UI/OpsisExplorerStudioForm.cs'
       - 'src/UI/ExplorerLibraryReviewDialog.cs'
@@ -95,6 +97,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/universal-search-review -Mode '--universal-search-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run actual Dashboard context evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/dashboard-context -Mode '--dashboard-context'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -115,6 +123,8 @@ jobs:
             evidence/deskstrip-group-review/*-report.json
             evidence/universal-search-review/*.png
             evidence/universal-search-review/*-report.json
+            evidence/dashboard-context/*.png
+            evidence/dashboard-context/*-report.json
             evidence/**/timeout.json
             evidence/**/ui-smoke-report.json
             evidence/desktop-material-review/*.png

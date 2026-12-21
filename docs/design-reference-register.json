@@ -2648,6 +2648,50 @@
       "validation": "P106 cancelled after 81 logged PASS; P107 cancelled after 85 logged PASS; other three workflows on both commits success. Actual P107 taskbar full form PNG confirms earlier occlusion corrected; English window rule screenshot present. Preserve 100 original assertions and add 14 targeted search assertions, four screenshots. New exact CI pending.",
       "limitations": "No proven cause of prior hang yet; proposed event-lifecycle fix and bounded diagnostics require actual runner. No new GPU, physical shell or FLOAT certification. No wallpaper changes.",
       "assetRights": "Existing first-party UI and actual CI evidence; Microsoft factual guidance, no copied assets."
+    },
+    {
+      "id": "R5-P109-WORKSPACE-CONTEXT-DASHBOARD",
+      "kind": "design",
+      "target": "Existing Studio/classic Dashboard workspace context",
+      "paths": [
+        "src/UI/MainWindow.DashboardContext.cs",
+        "src/UI/MainWindow.StudioChrome.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/058f0938d2f68796f30dad9e88ada727cef413b9/src/UI/MainWindow.StudioChrome.cs",
+          "type": "actual preceding Studio home link catalogue",
+          "version": "058f0938d2f68796f30dad9e88ada727cef413b9"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/058f0938d2f68796f30dad9e88ada727cef413b9/src/Widgets/ZoneLayoutStore.cs",
+          "type": "actual explicit zone read contract and existing GetLayout orphan-adoption behavior",
+          "version": "058f0938d2f68796f30dad9e88ada727cef413b9"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/058f0938d2f68796f30dad9e88ada727cef413b9/src/Services/MonitorTopologyService.cs",
+          "type": "existing display identity, working area and DPI",
+          "version": "058f0938d2f68796f30dad9e88ada727cef413b9"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/058f0938d2f68796f30dad9e88ada727cef413b9/src/UI/MainWindow.cs",
+          "type": "existing profile review, 30-second preview and rollback paths",
+          "version": "058f0938d2f68796f30dad9e88ada727cef413b9"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design",
+          "type": "Microsoft responsive layout reference retrieved 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Add one actual Dashboard context card to both existing home presentations: connected displays, selected resolution/work area/DPI, visible widget window counts, explicit saved layout and existing ZonePreviewPanel, saved profile selector and actual reviewed load/rollback paths. Explicit refresh only (no new polling); preserve exact display identity on refresh and clear disconnected selection; unknown data remains unavailable, no invented default layout or active profile label. Use existing theme and accessible text, high contrast text-only geometry. No zone migration via GetLayout, no new storage owner or duplicate profile engine.",
+      "validation": "P108 exact UI run 50881972593 success 114/114 log PASS, design and continuity success. Add 17 assertions (6 pure/model, 10 bilingual fixture UI, 1 actual Studio page) and three screenshots. Existing independent bounded workflow reused. Exact new tests pending.",
+      "limitations": "Read-only timestamped snapshot, not realtime physical or application-layout certification. Actual review/rollback uses pre-existing owner; fixture tests do not activate user profiles. No FLOAT/physical GPU/installer acceptance or wallpaper changes.",
+      "assetRights": "Existing first-party controls/preview renderer, original composition; no copied assets."
     }
   ]
 }

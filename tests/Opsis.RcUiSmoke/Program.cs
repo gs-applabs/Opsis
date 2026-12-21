@@ -39,6 +39,61 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--dashboard-context")
+            {
+                var ctxDisplays=new[]{new MonitorTopologyService.Display("left","DISPLAY2",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),144,false),
+                    new MonitorTopologyService.Display("primary","DISPLAY1",new Rectangle(0,0,2560,1440),new Rectangle(0,0,2560,1400),96,true)};
+                var ctxLayout=MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",3,2);
+                var ctxZones=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData?>(StringComparer.OrdinalIgnoreCase){{"DISPLAY1",ctxLayout},{"DISPLAY2",null}};
+                var ctxWidgets=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase){{"DISPLAY1",2}};
+                var ctxSnapshot=WorkspaceContextPanel.BuildSnapshot(ctxDisplays,ctxZones,ctxWidgets,new[]{"Work","Focus","__opsis-preview-hidden","work"},DateTimeOffset.Now);
+                Verify(ctxSnapshot.Monitors[0].Display.Primary&&ctxSnapshot.Monitors[0].VisibleWidgets==2,"dashboard snapshot primary and visible widget count");
+                Verify(ctxSnapshot.Monitors[1].ZoneKnown&&ctxSnapshot.Monitors[1].ExplicitLayout==null&&ctxSnapshot.Monitors[1].VisibleWidgets==0,"dashboard absent explicit zone not fabricated");
+                Verify(ctxSnapshot.ProfileNames!.Count==2&&!ctxSnapshot.ProfileNames.Any(x=>x.StartsWith("__opsis")),"dashboard lists actual distinct public profile names");
+                ctxLayout.Template="Changed source";
+                Verify(ctxSnapshot.Monitors[0].ExplicitLayout!.Template!="Changed source","dashboard snapshot copies zone geometry");
+                var ctxUnavailable=WorkspaceContextPanel.BuildSnapshot(ctxDisplays,null,null,null,DateTimeOffset.Now);
+                Verify(ctxUnavailable.Monitors.All(x=>!x.ZoneKnown&&x.VisibleWidgets==null)&&ctxUnavailable.ProfileNames==null,"dashboard unavailable is not zero");
+                var ctxUnplugged=WorkspaceContextPanel.BuildSnapshot(new[]{ctxDisplays[1]},ctxZones,ctxWidgets,new[]{"Focus"},DateTimeOffset.Now);
+                Verify(WorkspaceContextPanel.RetainMonitor(ctxUnplugged.Monitors,ctxDisplays[0],false)==-1,"dashboard unplug does not substitute primary");
+                foreach(var ctxLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(ctxLanguage);
+                    var ctxCurrent=ctxSnapshot;string? ctxLoaded=null;string? ctxPreviewed=null;
+                    using var ctxForm=new Form{ClientSize=new Size(740,420),StartPosition=FormStartPosition.CenterScreen};
+                    using var ctxPanel=new WorkspaceContextPanel(()=>ctxCurrent,n=>ctxLoaded=n,n=>ctxPreviewed=n,()=>{},()=>{}){Dock=DockStyle.Fill};
+                    ctxForm.Controls.Add(ctxPanel);ctxForm.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var ctxMonitor=AllControls(ctxPanel).OfType<ComboBox>().Single(x=>x.Name=="dashboard-context-monitor");
+                    var ctxProfile=AllControls(ctxPanel).OfType<ComboBox>().Single(x=>x.Name=="dashboard-context-profile");
+                    var ctxDetails=AllControls(ctxPanel).OfType<TextBox>().Single(x=>x.Name=="dashboard-context-details");
+                    Button CtxButton(string id)=>AllControls(ctxPanel).OfType<Button>().Single(x=>x.Name==id);
+                    Verify(ctxMonitor.Items.Count==2&&ctxMonitor.SelectedIndex==0&&ctxDetails.Text.Contains("2560")&&ctxDetails.Text.Contains("96 DPI"),"actual "+ctxLanguage+" dashboard selected monitor details");
+                    Verify(!CtxButton("dashboard-context-load").Enabled&&!CtxButton("dashboard-context-preview").Enabled,"actual "+ctxLanguage+" no implicit profile selection");
+                    ctxProfile.SelectedItem="Work";Application.DoEvents();
+                    CtxButton("dashboard-context-preview").PerformClick();Application.DoEvents();
+                    Verify(ctxPreviewed=="Work"&&ctxLoaded==null,"actual "+ctxLanguage+" explicit preview routes selected saved identity");
+                    CtxButton("dashboard-context-load").PerformClick();Application.DoEvents();
+                    Verify(ctxLoaded=="Work","actual "+ctxLanguage+" load route receives selected identity");
+                    using(var ctxFrame=new Bitmap(ctxForm.Width,ctxForm.Height)){ctxForm.DrawToBitmap(ctxFrame,new Rectangle(Point.Empty,ctxForm.Size));ctxFrame.Save(Path.Combine(output,$"dashboard-context-fixture-{ctxLanguage}.png"));}
+                    ctxMonitor.SelectedIndex=1;ctxCurrent=ctxUnplugged;CtxButton("dashboard-context-refresh").PerformClick();Application.DoEvents();
+                    Verify(ctxMonitor.SelectedIndex==-1&&ctxProfile.SelectedIndex==-1&&!CtxButton("dashboard-context-load").Enabled,
+                        "actual "+ctxLanguage+" refresh clears disconnected and removed identities");
+                    ctxForm.Close();
+                }
+                LocalizationManager.SetLanguage("en");
+                var ctxSkin=AppSettings.Load();ctxSkin.MainWindowSkin="Studio";ctxSkin.WindowSkinRevision=1;ctxSkin.Save();
+                using(var ctxShell=new MainWindow())
+                {
+                    ctxShell.Size=new Size(1280,800);ctxShell.Show();for(int n=0;n<15;n++){Application.DoEvents();Thread.Sleep(20);}
+                    ctxShell.NavigateTo("Dashboard");Application.DoEvents();
+                    var actualContext=AllControls(ctxShell).OfType<WorkspaceContextPanel>().Single();
+                    Verify(actualContext.Visible&&actualContext.Width>240&&actualContext.Height>=300,"actual Studio Dashboard mounts existing context panel");
+                    using(var ctxFrame=new Bitmap(ctxShell.Width,ctxShell.Height)){ctxShell.DrawToBitmap(ctxFrame,new Rectangle(Point.Empty,ctxShell.Size));ctxFrame.Save(Path.Combine(output,"dashboard-context-actual.png"));}
+                    ctxShell.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"dashboard-context-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dashboard card, isolated UI fixtures; no real profile activation",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--universal-search-review")
             {
                 Verify(MainWindow.SearchDestinationRank("Explorer","Explorer folders","Explorer")>
