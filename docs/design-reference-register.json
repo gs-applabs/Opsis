@@ -1877,6 +1877,38 @@
       "decisions": "Reuse existing Windows 2022/2025 weather workflow with a fixed-time Studio Prism render comparison. Test different cursor positions, leaving desktop and reduced motion through the actual parent JS pointer route. Publish measured pixel counts and captures; keep all old weather, build and publish gates.",
       "validation": "New test code and branch trigger authored; no pass claim until exact runs are available.",
       "limitations": "Synthetic pointer messages and SwiftShader exercise real published WebView2 renderer, not actual Win32 mouse sampling or physical GPU/monitor acceptance."
+    },
+    {
+      "id": "R41-ILW-02-PROCEDURAL-DEPTH",
+      "kind": "design",
+      "target": "Existing procedural Studio Canyon, Snowfall and Fireflies",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/weather-spatial/Program.cs",
+        "tests/WallpaperPointerMotion.test.cjs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/lively-community/lively/wiki/Web-Guide-IV-%3A-Interaction/43e90ea264629b9858307e8231be849e2c71c5cb",
+          "type": "primary mouse interaction behavior documentation",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Data",
+          "type": "WebGL uniform input documentation",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/56f9b75a62537d9b90c10e0dfcfdfda88e970a06/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "existing authored procedural scene source",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Preserve existing scene IDs and art. For three procedural shaders, replace generic optical warp with independent layer displacement, bounded local river ripple phase, foliage response and firefly attraction. Keep static poster fallback and exact neutral behavior. Surface renderer status; isolate explicit SwiftShader caveat override and reduced-motion emulation in the VM test harness only.",
+      "validation": "Previous Windows 2022 and 2025 builds and Node tests succeeded, actual pixel test returned zero differences on both. Root cause not yet proven; new harness captures explicit renderer mode, error and pointer state and tests three depth scenes. Exact revised CI pending.",
+      "limitations": "Layer-specific procedural 2.5D, not full mesh 3D, fluid solver or new art. Hybrid WebM texture composition, authored scene packs, GPU/native pointer and installer acceptance pending.",
+      "assetRights": "Existing original authored shaders, no new external assets."
     }
   ]
 }

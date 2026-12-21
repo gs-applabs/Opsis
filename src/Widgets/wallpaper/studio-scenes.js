@@ -5,6 +5,16 @@ precision highp float;
 uniform vec2 resolution;
 uniform float time;
 uniform vec3 pointerMotion;
+// Scene-space shift: distant objects move less than foreground objects.
+// The same pointer coordinate convention is shared across all Studio shaders.
+vec2 pointerDepth(float depth){
+ return (pointerMotion.xy-.5)*vec2(.085,.044)*clamp(depth,0.,1.)*pointerMotion.z;
+}
+vec2 pointerWorld(){
+ vec2 q=(pointerMotion.xy-.5)*vec2(resolution.x/resolution.y,1.);
+ q.x*=min(1.,2.35/(resolution.x/resolution.y));
+ return q;
+}
 const float PI = 3.14159265;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y); }
@@ -333,6 +343,7 @@ vec3 photoScene(vec2 p,vec2 uv,float t){
 `;
     }
 
+    const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies']);
     function fragment(id) {
         const photo = plateFragment(plates[id]);
         const color = photo ? 'photoReady > .5 ? photoScene(p,uv,time) : scene(p,uv,time)' : 'scene(p,uv,time)';
@@ -342,7 +353,7 @@ void main(){
  // Bounded camera drift and local optical displacement. This is screen-space
  // interaction, not geometry/depth reconstruction. Neutral weight is exact.
  vec2 focus=pointerMotion.xy;
- float weight=pointerMotion.z;
+ float weight=${layeredPointerScenes.has(id) ? '0.' : 'pointerMotion.z'};
  vec2 delta=uv-focus;
  float influence=exp(-dot(delta,delta)*24.);
  uv=clamp(uv+(focus-.5)*(.050*weight)-delta*(.075*influence*weight),vec2(0.),vec2(1.));
@@ -362,6 +373,7 @@ void main(){
     let target, gl, program, locations, active, buffer, lastPoster, poster, unavailable = false;
     const failedScenes = new Set();
     let plateTexture, activePlate, plateImage, plateAspect = 0, maxTextureSize = 0;
+    let lastRender = {mode:'none',reason:'not rendered'};
 
     function selectPlate(id) {
         const file = plates[id]?.file;
@@ -508,7 +520,10 @@ void main(){
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         try {
             if (!unavailable) prepareGraphics();
-            if (unavailable || failedScenes.has(id) || gl.isContextLost()) fallback(ctx, id, w, h);
+            if (unavailable || failedScenes.has(id) || gl.isContextLost()) {
+                lastRender={mode:'poster',reason:unavailable?'WebGL unavailable or hardware caveat':failedScenes.has(id)?(lastRender.reason||'shader failed'):'context lost'};
+                fallback(ctx, id, w, h);
+            }
             else {
                 if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
                 select(id);
@@ -523,13 +538,15 @@ void main(){
                 bindPlate();
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
                 ctx.drawImage(target, 0, 0);
+                lastRender={mode:'webgl',reason:'',scene:id};
             }
         } catch (error) {
             if (!gl) unavailable = true;
             else if (!gl.isContextLost()) failedScenes.add(id);
+            lastRender={mode:'poster',reason:String(error?.message||error).slice(0,4000),scene:id};
             console.warn('Opsis gallery scene', id, error);
             fallback(ctx, id, w, h);
         } finally { ctx.restore(); }
     }
-    root.OpsisStudioScenes = { has: id => Object.hasOwn(shaders, id), draw, release };
+    root.OpsisStudioScenes = { has: id => Object.hasOwn(shaders, id), draw, release, status:()=>({...lastRender}) };
 })(globalThis);

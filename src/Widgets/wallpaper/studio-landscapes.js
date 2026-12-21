@@ -379,12 +379,12 @@ vec3 scene(vec2 p,vec2 u,float t){
         'Studio Canyon': `
 vec3 scene(vec2 p,vec2 u,float t){
  float a=2.*PI*mod(t,30.)/30.;
- vec2 sun=vec2(-.52,.25);
+ vec2 sun=vec2(-.52,.25)-pointerDepth(.04);
  float sunHalo=exp(-length(p-sun)*5.5);
  vec3 c=ramp(vec3(.94,.64,.40),vec3(.20,.36,.53),smoothstep(.32,1.,u.y));
  c+=vec3(.38,.17,.055)*sunHalo;
  c=mix(c,vec3(1.,.91,.73),disc(p-sun,.028));
- vec2 cloudPos=vec2(p.x+.035*sin(a),u.y*3.);
+ vec2 cloudPos=vec2(p.x+.035*sin(a),u.y*3.)+pointerDepth(.15);
  float cloud=smoothstep(.49,.75,fb(cloudPos*vec2(4.,2.8)+8.))*band(u.y-.74,.12);
  c=mix(c,vec3(.94,.72,.56),cloud*.47);
  float x=p.x;
@@ -392,12 +392,14 @@ vec3 scene(vec2 p,vec2 u,float t){
  float riverWidth=.05+.38*pow(max(0.,.49-u.y),1.1);
  for(int i=0;i<5;i++){
   float k=float(i);
-  float relief=dryRidge(x*(3.4+k*.95)+k*9.,19.+k*3.);
+  vec2 shift=pointerDepth(.20+.17*k);
+  float layerX=x+shift.x, layerY=u.y+shift.y;
+  float relief=dryRidge(layerX*(3.4+k*.95)+k*9.,19.+k*3.);
   float top=.77-.071*k+.16*relief;
   float inner=riverWidth+.29-.052*k+.045*noise(vec2(u.y*13.,k+4.));
-  float flank=smoothstep(inner-.005,inner+.006,abs(x-riverCenter)+.07*sin(u.y*7.+k));
-  float silhouette=1.-smoothstep(top,top+.002,u.y);
-  float stratum=u.y*94.+6.*fb(vec2(x*4.8,u.y*3.))+2.6*sin(x*11.+k);
+  float flank=smoothstep(inner-.005,inner+.006,abs(layerX-riverCenter)+.07*sin(layerY*7.+k));
+  float silhouette=1.-smoothstep(top,top+.002,layerY);
+  float stratum=layerY*94.+6.*fb(vec2(layerX*4.8,layerY*3.))+2.6*sin(layerX*11.+k);
   float beds=.5+.5*sin(stratum),fracture=1.-abs(2.*noise(vec2(x*78.+k,u.y*9.))-1.);
   float lit=smoothstep(-.45,.50,-x+.22*sin(u.y*8.));
   vec3 rock=ramp(vec3(.25,.079,.062),vec3(.80,.36,.17),lit*.75+.11);
@@ -409,7 +411,9 @@ vec3 scene(vec2 p,vec2 u,float t){
  float depth=.17/max(.035,.49-u.y+.035);
  vec2 flow=vec2((x-riverCenter)*depth*9.,depth);
  float waves=sin(flow.y*39.-4.*a+sin(flow.x*4.+a)*1.3);
- float ripples=sin(flow.y*83.+flow.x*7.-7.*a);
+ vec2 mouseDelta=p-pointerWorld();
+ float wake=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*35.);
+ float ripples=sin(flow.y*83.+flow.x*7.-7.*a+2.6*wake*sin(length(mouseDelta)*85.-6.*a));
  float glints=pow(max(0.,.65*waves+.35*ripples),8.);
  vec3 water=ramp(vec3(.061,.19,.21),vec3(.25,.49,.43),.48+.24*waves+.14*ripples);
  water+=vec3(.78,.48,.22)*glints*band(x-riverCenter+.07*sin(flow.y),.11)*.72;
@@ -424,37 +428,40 @@ vec3 scene(vec2 p,vec2 u,float t){
 vec3 scene(vec2 p,vec2 u,float t){
  float a=2.*PI*mod(t,30.)/30.;
  vec3 c=ramp(vec3(.83,.88,.90),vec3(.23,.39,.55),smoothstep(.18,1.,u.y));
- vec2 sun=p-vec2(-.59,.23);
+ vec2 sun=p-vec2(-.59,.23)+pointerDepth(.03);
  c+=vec3(.44,.38,.26)*exp(-length(sun)*6.)*.45;
- float distant=.49+.19*dryRidge(p.x*3.7,99.);
+ float distant=.49+.19*dryRidge((p.x+pointerDepth(.10).x)*3.7,99.);
  float snowline=.54+.055*noise(vec2(p.x*21.,5.));
  vec3 mountain=ramp(vec3(.34,.48,.59),vec3(.86,.91,.94),smoothstep(snowline-.04,snowline+.09,u.y));
  c=mix(c,mountain,1.-smoothstep(distant,distant+.002,u.y));
  for(int i=0;i<5;i++){
   float k=float(i),density=16.+k*3.;
-  float x=p.x+k*.71;
+  vec2 shift=pointerDepth(.20+.18*k);
+  float x=p.x+k*.71+shift.x, layerY=u.y+shift.y;
   float ground=.48-k*.104+.065*dryRidge(x*4.,77.+k);
   float cell=floor(x*density);
   float seed=hash(vec2(cell,k+11.));
   float height=.085+k*.034+.085*seed;
   float trunkX=(fract(x*density)-.5)/density;
-  float tree=remasterTree(vec2(trunkX,u.y-ground),height,seed,.23*sin(a+k)+.12*sin(3.*a+seed*4.),1.);
+  vec2 mouseDelta=p-pointerWorld();
+  float breeze=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*18.)*(pointerMotion.x-.5)*.24;
+  float tree=remasterTree(vec2(trunkX,layerY-ground),height,seed,.23*sin(a+k)+.12*sin(3.*a+seed*4.)+breeze,1.);
   vec3 needles=ramp(vec3(.49,.63,.69),vec3(.063,.19,.23),k*.24);
   vec3 treeColor=mix(needles,vec3(.82,.89,.92),clamp(tree-1.,0.,1.)*.88);
-  float terrain=1.-smoothstep(ground,ground+.002,u.y);
+  float terrain=1.-smoothstep(ground,ground+.002,layerY);
   vec3 bank=ramp(vec3(.65,.76,.82),vec3(.37,.51,.61),.38+.32*sin(p.x*12.+k)+.16*noise(p*90.));
   c=mix(c,bank,terrain);
   c=mix(c,treeColor,clamp(tree,0.,1.));
-  float mist=band(u.y-ground-.024,.055)*smoothstep(.30,.73,fb(vec2(x*6.+.16*sin(a),u.y*17.)));
+  float mist=band(layerY-ground-.024,.055)*smoothstep(.30,.73,fb(vec2(x*6.+.16*sin(a),u.y*17.)));
   c=mix(c,vec3(.73,.82,.86),mist*(.20-.025*k));
-  c+=vec3(.93,.97,1.)*remasterSnow(p,a,85.-k*12.,5.+k*3.,k+12.)*(.25+k*.11);
+  c+=vec3(.93,.97,1.)*remasterSnow(p+shift,a,85.-k*12.,5.+k*3.,k+12.)*(.25+k*.11);
  }
  return c;
 }`,
         'Studio Fireflies': `
 vec3 scene(vec2 p,vec2 u,float t){
  float a=2.*PI*mod(t,30.)/30.;
- vec2 moon=p-vec2(.35,.29);
+ vec2 moon=p-vec2(.35,.29)+pointerDepth(.04);
  vec3 c=ramp(vec3(.095,.22,.23),vec3(.010,.026,.067),u.y);
  c+=vec3(.32,.43,.48)*exp(-length(moon)*7.)*.48;
  c=mix(c,lunar(moon,.046,.68),disc(moon,.046));
@@ -463,15 +470,16 @@ vec3 scene(vec2 p,vec2 u,float t){
  float opening=.24+.075*sin(u.y*6.);
  for(int i=0;i<5;i++){
   float k=float(i),density=14.+k*3.;
-  float x=p.x+k*.77;
+  vec2 shift=pointerDepth(.20+.18*k);
+  float x=p.x+k*.77+shift.x,layerY=u.y+shift.y;
   float ground=.49-k*.089+.064*dryRidge(x*3.1,14.+k);
   float seed=hash(vec2(floor(x*density),k+2.));
-  float tree=remasterTree(vec2((fract(x*density)-.5)/density,u.y-ground),.095+k*.025+.12*seed,seed,.16*sin(a+k)+.09*sin(2.*a+seed),0.);
+  float tree=remasterTree(vec2((fract(x*density)-.5)/density,layerY-ground),.095+k*.025+.12*seed,seed,.16*sin(a+k)+.09*sin(2.*a+seed),0.);
   float side=smoothstep(opening-.04,opening+.08,abs(p.x+.08*sin(u.y*9.)));
   vec3 foliage=ramp(vec3(.14,.28,.25),vec3(.012,.049,.043),k*.23);
   c=mix(c,foliage*(.78+.22*noise(p*87.)),clamp(tree,0.,1.)*mix(.45,1.,side));
-  c=mix(c,foliage*.61,1.-smoothstep(ground-.005,ground+.005,u.y));
-  float mist=band(u.y-ground-.022,.049)*smoothstep(.37,.72,fb(vec2(x*5.+.10*sin(a),u.y*15.)));
+  c=mix(c,foliage*.61,1.-smoothstep(ground-.005,ground+.005,layerY));
+  float mist=band(layerY-ground-.022,.049)*smoothstep(.37,.72,fb(vec2(x*5.+.10*sin(a),u.y*15.)));
   c=mix(c,vec3(.19,.32,.31),mist*.11);
  }
  for(int i=0;i<32;i++){
@@ -479,7 +487,9 @@ vec3 scene(vec2 p,vec2 u,float t){
   float phase=k*2.399;
   vec2 center=vec2(hash(vec2(k,3.))*1.65-.825+.055*sin(a*(1.+floor(seed*3.))+phase),
     -.40+seed*.58+.035*sin(2.*a+phase)+.014*cos(5.*a+k));
-  vec2 d=p-center;
+  vec2 attract=pointerWorld()-center;
+  center+=attract*exp(-dot(attract,attract)*4.)*(.30*pointerMotion.z*z);
+  vec2 d=p+pointerDepth(.4+.6*z)-center;
   float blink=.035+.965*pow(.5+.5*sin(a*(3.+floor(seed*6.))+phase),5.);
   float radius=.002+.003*z;
   float core=exp(-dot(d,d)/(radius*radius));

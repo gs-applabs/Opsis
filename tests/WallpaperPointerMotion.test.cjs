@@ -33,3 +33,14 @@ test('native built-in routing stays separate from local iframe API (source contr
  assert.match(html,/msg\?\.type === 'studio-pointer'/);
  assert.match(html,/studioPointerAllowed\(\) \? cfg.studioPointerStrength : 0/);
 });
+
+test('three authored scenes use independent depth and local response instead of generic warp',()=>{
+ const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ for(const id of ['Studio Canyon','Studio Snowfall','Studio Fireflies']){
+  const source=fragment(id);assert.match(source,/float weight=0\./);assert.match(source,/pointerDepth\(\.20\+\.1[78]\*k\)/);
+ }
+ assert.match(fragment('Studio Canyon'),/float wake=pointerMotion.z/);
+ assert.match(fragment('Studio Snowfall'),/float breeze=pointerMotion.z/);
+ assert.match(fragment('Studio Fireflies'),/center\+=attract\*/);
+ assert.match(fragment('Studio Prism'),/float weight=pointerMotion.z/);
+});
