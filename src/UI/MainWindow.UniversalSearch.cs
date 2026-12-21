@@ -128,6 +128,7 @@ public sealed partial class MainWindow
         _universalSearchField.BackColor = palette.Surface;
         _universalSearch.BackColor = palette.Surface;
         _universalSearch.ForeColor = palette.Text;
+        _universalSearchField.ApplySearchPalette();
         _universalSearchField.Invalidate();
         if (_headerThemeToggle is { IsDisposed: false } toggle)
         {
@@ -154,17 +155,31 @@ public sealed partial class MainWindow
     private sealed class UniversalSearchField : Panel
     {
         private readonly Func<WindowSkinColors> _colors;
+        private bool _arranging;
         internal TextBox Input { get; }
+        internal Button ClearButton { get; }
 
         internal UniversalSearchField(Func<WindowSkinColors> colors)
         {
             _colors = colors;
             DoubleBuffered = true;
             ResizeRedraw = true;
-            Input = new TextBox { BorderStyle = BorderStyle.None, Font = UiTheme.FontBody, MaxLength = 160 };
+            Input = new TextBox { BorderStyle = BorderStyle.None, Font = UiTheme.FontBody, MaxLength = 160, TabIndex=0 };
+            ClearButton=new Button
+            {
+                Name="universal-feature-clear",Text="×",Font=UiTheme.FontBody,FlatStyle=FlatStyle.Flat,
+                UseVisualStyleBackColor=false,AutoSize=false,Visible=false,TabStop=true,TabIndex=1,
+                AccessibleName=StudioText("Clear search","Εκκαθάριση αναζήτησης"),
+                AccessibleDescription=StudioText("Clear query and close suggestions","Καθαρισμός όρου και κλείσιμο προτάσεων"),
+                Cursor=Cursors.Hand
+            };
+            ClearButton.FlatAppearance.BorderSize=0;
+            ClearButton.Click+=(_,_)=>{Input.Clear();Input.Focus();};
             Input.GotFocus += (_, _) => Invalidate();
             Input.LostFocus += (_, _) => Invalidate();
-            Controls.Add(Input);
+            Input.TextChanged+=(_,_)=>{PerformLayout();Invalidate();};
+            Controls.Add(Input);Controls.Add(ClearButton);
+            ApplySearchPalette();
         }
 
         private int Dpi(int pixels) => (int)Math.Round(pixels * DeviceDpi / 96d);
@@ -172,9 +187,32 @@ public sealed partial class MainWindow
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            if (Input == null) return;
-            int left = Dpi(40), right = Dpi(14);
-            Input.SetBounds(left, Math.Max(1, (Height - Input.PreferredHeight) / 2), Math.Max(1, Width - left - right), Input.PreferredHeight);
+            if (Input == null || ClearButton==null || _arranging) return;
+            _arranging=true;
+            try
+            {
+                int left=Dpi(40),right=Dpi(14);
+                bool clearWanted=Input.TextLength>0&&Width>=Dpi(118);
+                if(clearWanted)
+                {
+                    int size=Math.Max(1,Math.Min(Dpi(26),Height-Dpi(4)));
+                    ClearButton.SetBounds(Math.Max(left,Width-Dpi(8)-size),Math.Max(0,(Height-size)/2),size,size);
+                    right=Width-ClearButton.Left+Dpi(4);
+                }
+                ClearButton.Visible=clearWanted;
+                Input.SetBounds(left,Math.Max(1,(Height-Input.PreferredHeight)/2),Math.Max(1,Width-left-right),Input.PreferredHeight);
+            }
+            finally{_arranging=false;}
+        }
+
+        internal void ApplySearchPalette()
+        {
+            var palette=_colors();
+            ClearButton.BackColor=SystemInformation.HighContrast?SystemColors.Window:palette.Surface;
+            ClearButton.ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:palette.Text;
+            ClearButton.FlatAppearance.MouseOverBackColor=SystemInformation.HighContrast?SystemColors.Control:palette.Surface;
+            ClearButton.AccessibleName=StudioText("Clear search","Εκκαθάριση αναζήτησης");
+            ClearButton.AccessibleDescription=StudioText("Clear query and close suggestions","Καθαρισμός όρου και κλείσιμο προτάσεων");
         }
 
         protected override void OnPaint(PaintEventArgs e)

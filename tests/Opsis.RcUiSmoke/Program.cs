@@ -15,6 +15,11 @@ internal static class Program
     private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool IsChild(IntPtr parent,IntPtr child);
 
     [STAThread]
     private static int Main(string[] args)
@@ -103,6 +108,47 @@ internal static class Program
                 Verify(MainWindow.SearchDestinationRank("Εμφάνιση","Εμφάνιση χρώματα","emfanisi")>0,"Greeklish title uses existing matcher");
                 Verify(MainWindow.SearchDestinationRank("Settings","Settings","zzq-no-result-7391")==0,"unmatched feature has zero rank");
                 var searchSkin=AppSettings.Load();searchSkin.MainWindowSkin="Studio";searchSkin.WindowSkinRevision=1;searchSkin.Save();
+                var searchEvidence=new List<object>();
+                void CaptureSuggestions(Form form,ListBox list,string key)
+                {
+                    // DrawToBitmap can render siblings in reverse order. Save the
+                    // actual list independently, plus a native hit-test and real
+                    // screen pixels only when the test window owns the foreground.
+                    using(var isolated=new Bitmap(list.Width,list.Height))
+                    {
+                        list.DrawToBitmap(isolated,new Rectangle(Point.Empty,list.Size));
+                        isolated.Save(Path.Combine(output,key+"-control.png"));
+                    }
+                    var screenRect=list.RectangleToScreen(list.ClientRectangle);
+                    bool canObserve=Environment.UserInteractive&&GetForegroundWindow()==form.Handle&&
+                        SystemInformation.VirtualScreen.Contains(screenRect)&&screenRect.Width>0&&screenRect.Height>0;
+                    string native="not-observed",capture="not-observed";
+                    if(canObserve)
+                    {
+                        var point=new Point(screenRect.Left+screenRect.Width/2,
+                            screenRect.Top+Math.Min(Math.Max(2,list.ItemHeight/2),Math.Max(2,screenRect.Height-2)));
+                        var hit=WindowFromPoint(point);
+                        bool owns=hit==list.Handle||IsChild(list.Handle,hit);
+                        native=owns?"visible-list-window":"obscured-or-unexpected-window";
+                        if(owns)
+                        {
+                            try
+                            {
+                                using var screenFrame=new Bitmap(screenRect.Width,screenRect.Height);
+                                using(var graphics=Graphics.FromImage(screenFrame))
+                                    graphics.CopyFromScreen(screenRect.Location,Point.Empty,screenRect.Size);
+                                screenFrame.Save(Path.Combine(output,key+"-screen.png"));
+                                capture="captured";
+                            }
+                            catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException or System.Runtime.InteropServices.ExternalException)
+                            {capture="unavailable: "+ex.GetType().Name;}
+                        }
+                    }
+                    searchEvidence.Add(new{key,native,capture,screenRect,foreground=GetForegroundWindow()==form.Handle});
+                    File.WriteAllText(Path.Combine(output,"search-overlay-evidence-report.json"),JsonSerializer.Serialize(searchEvidence));
+                    if(canObserve)Verify(native=="visible-list-window",key+" native topmost hit is actual suggestions list");
+                    else Console.WriteLine("OBSERVATION "+key+" native screen unavailable; no visual acceptance");
+                }
                 foreach(var searchLocale in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(searchLocale);
@@ -115,6 +161,13 @@ internal static class Program
                     var searchResults=AllControls(searchShell).OfType<ListBox>().Single(c=>c.Name=="universal-feature-results");
                     Verify(searchResults.Visible&&searchResults.Items.Count>1&&searchResults.SelectedIndex==0,"actual "+searchLocale+" launch groups searchable");
                     Verify(searchShell.ClientRectangle.Contains(searchResults.Bounds),"actual "+searchLocale+" suggestions within client area");
+                    var searchClear=AllControls(searchShell).OfType<Button>().Single(c=>c.Name=="universal-feature-clear");
+                    Verify(searchClear.Visible&&!string.IsNullOrWhiteSpace(searchClear.AccessibleName)&&
+                        searchInput.Parent==searchClear.Parent&&!searchInput.Bounds.IntersectsWith(searchClear.Bounds),
+                        "actual "+searchLocale+" clear control accessible and separate from input");
+                    Verify(searchResults.Parent==searchShell&&searchShell.Controls.GetChildIndex(searchResults)==0,
+                        "actual "+searchLocale+" suggestions top of managed z-order");
+                    CaptureSuggestions(searchShell,searchResults,"universal-search-"+searchLocale);
                     using(var searchFrame=new Bitmap(searchShell.Width,searchShell.Height))
                     {searchShell.DrawToBitmap(searchFrame,new Rectangle(Point.Empty,searchShell.Size));searchFrame.Save(Path.Combine(output,$"universal-search-{searchLocale}.png"));}
                     searchInput.Text="zzq-no-result-7391";Application.DoEvents();
@@ -124,8 +177,13 @@ internal static class Program
                         .Invoke(searchInput,new object[]{new KeyEventArgs(Keys.Enter)});
                     Application.DoEvents();
                     Verify(Application.OpenForms.Count==beforeForms&&searchResults.Visible&&searchInput.Text=="zzq-no-result-7391","actual "+searchLocale+" Enter on no-result row cannot invoke advanced command");
+                    CaptureSuggestions(searchShell,searchResults,"universal-search-empty-"+searchLocale);
                     using(var searchFrame=new Bitmap(searchShell.Width,searchShell.Height))
                     {searchShell.DrawToBitmap(searchFrame,new Rectangle(Point.Empty,searchShell.Size));searchFrame.Save(Path.Combine(output,$"universal-search-empty-{searchLocale}.png"));}
+                    searchClear.PerformClick();Application.DoEvents();
+                    Verify(searchInput.TextLength==0&&!searchResults.Visible&&searchResults.Items.Count==0&&!searchClear.Visible&&searchInput.Focused,
+                        "actual "+searchLocale+" explicit clear closes suggestions and returns focus");
+                    searchInput.Text="launch groups";Application.DoEvents();
                     searchInput.Text="";Application.DoEvents();
                     Verify(!searchResults.Visible&&searchResults.Items.Count==0,"actual "+searchLocale+" clear removes all stale rows");
                     searchShell.Close();

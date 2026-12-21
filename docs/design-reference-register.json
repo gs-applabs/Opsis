@@ -2692,6 +2692,52 @@
       "validation": "P108 exact UI run 50881972593 success 114/114 log PASS, design and continuity success. Add 17 assertions (6 pure/model, 10 bilingual fixture UI, 1 actual Studio page) and three screenshots. Existing independent bounded workflow reused. Exact new tests pending.",
       "limitations": "Read-only timestamped snapshot, not realtime physical or application-layout certification. Actual review/rollback uses pre-existing owner; fixture tests do not activate user profiles. No FLOAT/physical GPU/installer acceptance or wallpaper changes.",
       "assetRights": "Existing first-party controls/preview renderer, original composition; no copied assets."
+    },
+    {
+      "id": "R5-P110-SEARCH-CLEAR-NATIVE-EVIDENCE",
+      "kind": "design",
+      "target": "Existing header search clear action and native suggestions evidence",
+      "paths": [
+        "src/UI/MainWindow.UniversalSearch.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50883070513/artifacts/17473027128",
+          "type": "Actual P109 artifact inspected: real Dashboard card and Greek two-display fixture visible; header search full-form bitmap omits list",
+          "version": "b4ae54628b469448cd9b94513a2b5f431d8b9973"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b4ae54628b469448cd9b94513a2b5f431d8b9973/src/UI/MainWindow.UniversalSearch.cs",
+          "type": "existing foreground search and result control",
+          "version": "b4ae54628b469448cd9b94513a2b5f431d8b9973"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.control.drawtobitmap",
+          "type": "Microsoft documents reverse order of child rendering, retrieved 2026-12-21",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-windowfrompoint",
+          "type": "Native hit testing documentation, retrieved 2026-12-21",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.drawing.graphics.copyfromscreen",
+          "type": "Actual screen pixel capture documentation, retrieved 2026-12-21",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/auto-suggest-box",
+          "type": "Existing suggestion input pattern, retrieved 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Add localized, theme-aware explicit clear action to existing field, reserve its layout space only when a query exists and width allows, return focus and close suggestions. Keep prior keyboard semantics and no-result guard. Do not equate root DrawToBitmap with real overlay visibility: independently render actual list, check managed z-order and real WindowFromPoint when test form owns foreground, then capture actual list screen pixels only where observable. Record unavailable separately.",
+      "validation": "P109 exact UI run 50883070513 succeeded with 131/131 PASS; design and continuity passed; inspected actual Dashboard and fixture images. Preserve all prior assertions; add six deterministic UI checks plus up to four native hit checks if observable and four control/screen captures per observed state. Exact new CI pending.",
+      "limitations": "Native screenshot depends on hosted interactive desktop; no claim of physical full-DPI acceptance. If unavailable no native PASS credit. No new search engine or wallpaper changes.",
+      "assetRights": "Original first-party controls and existing native APIs; no copied assets."
     }
   ]
 }
