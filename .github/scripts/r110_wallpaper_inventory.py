@@ -32,11 +32,14 @@ def blob(path):
     with path.open('rb') as f:
         for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
     return h.hexdigest()
-def tracked_match(path,oid):
+def tracked_match(path,oid,rel):
     if blob(path)==oid:return 'exact'
     # Windows checkout may expand LF to CRLF in UTF-8 source code only.
     # Never normalize binary assets or compare normalized published bytes.
-    if path.suffix.lower() not in TEXT_EOL_EXTENSIONS or path.stat().st_size>MAX_TEXT_EOL_BYTES:
+    # The compact add-on capability is a tracked plain-text protocol marker.
+    # Admit only this exact path, not arbitrary .capability or binary files.
+    text_asset = path.suffix.lower() in TEXT_EOL_EXTENSIONS or rel == 'compact-addon-v1.capability'
+    if not text_asset or path.stat().st_size>MAX_TEXT_EOL_BYTES:
         raise ValueError('source differs from tracked blob')
     raw=path.read_bytes()
     if b'\0' in raw or b'\r\n' not in raw:raise ValueError('source differs from tracked blob')
@@ -59,7 +62,7 @@ def inventory(root,publish):
     for rel,oid in sorted(pins.items()):
         try:
             src=safe_file(root,PREFIX+rel);out=safe_file(publish,DEST+rel)
-            match=tracked_match(src,oid)
+            match=tracked_match(src,oid,rel)
             with src.open('rb') as f:
                 if f.read(43).startswith(b'version https://git-lfs.github.com/spec/v1'):raise ValueError('LFS pointer, not asset')
             digest=sha(src)
@@ -81,5 +84,7 @@ def main():
     result=inventory(a.root.resolve(),a.publish.resolve())
     with a.report.open('x',encoding='utf-8') as f:json.dump(result,f,indent=2)
     print(result['counts'], 'verified', result['verified'], 'of',result['expected'])
+    for error in result['errors']:
+        print(f"{error['path']}: {error['error']}")
     return 0 if result['passed'] else 1
 if __name__=='__main__':raise SystemExit(main())
