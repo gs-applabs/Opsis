@@ -213,11 +213,19 @@ internal static class Program
                 var signatureLoaded=new TaskCompletionSource<bool>();
                 core.NavigationCompleted += (_,e)=>signatureLoaded.TrySetResult(e.IsSuccess);
                 form.ClientSize=new Size(960,540);
-                core.Navigate("https://signature.test/index.html");
-                if(!await signatureLoaded.Task.WaitAsync(TimeSpan.FromSeconds(30)))throw new Exception("Signature navigation failed");
+                // The shipping scene has default-src 'none' and must not be
+                // weakened to allow an iframe. A temporary same-origin test
+                // parent permits direct readback of the genuine child canvas.
+                var testParent=Path.Combine(signatureFolder,".r41-pointer-smoke-parent-"+Guid.NewGuid().ToString("N")+".html");
+                File.WriteAllText(testParent,"<!doctype html><meta charset=utf-8><title>Signature pointer smoke parent</title><body style='margin:0'></body>");
+                try
+                {
+                    core.Navigate("https://signature.test/"+Path.GetFileName(testParent));
+                    if(!await signatureLoaded.Task.WaitAsync(TimeSpan.FromSeconds(30)))throw new Exception("Signature test parent navigation failed");
+                }
+                finally { File.Delete(testParent); }
                 await core.ExecuteScriptAsync("""
                     (() => {
-                      window.OpsisGlassSignature.pause();
                       const f=document.createElement('iframe');
                       f.id='signature-test-child';f.src='index.html';f.style='position:fixed;inset:0;width:100%;height:100%;border:0';
                       document.body.replaceChildren(f);

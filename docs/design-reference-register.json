@@ -1975,6 +1975,30 @@
       "validation": "Previous exact b91981b CI both Windows runners passed. Add actual shipped child-frame WebView2 test for v1 messages, fixed-time readback in WebGL and Canvas2D, strength zero neutral and subscription retirement; save captures and measured JSON. New CI pending.",
       "limitations": "No new hybrid WebM layer or independent production pack, no physical cursor/mixed-DPI acceptance, no full 3D or photometric caustic claim. Capture harness uses synthetic parent messages and software WebGL. English/Greek labels follow existing manifest.",
       "assetRights": "Original existing GS App Labs authored assets; no external artwork or copied third-party code."
+    },
+    {
+      "id": "R41-ILW-04A-SIGNATURE-CSP-TEST-PARENT",
+      "kind": "nonvisual",
+      "reason": "Correct the evidence harness parent without weakening the shipping CSP. No shipping renderer or art change.",
+      "target": "Existing WebView2 validation harness",
+      "paths": [
+        "tests/weather-spatial/Program.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b2c1a6d6adc493e4fb87f342f649bac5a47bc6cb/wallpapers/samples/opsis-glass-signature/index.html",
+          "type": "actual restrictive local scene CSP",
+          "version": "R4.1 ILW-04A"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b2c1a6d6adc493e4fb87f342f649bac5a47bc6cb/tests/weather-spatial/Program.cs",
+          "type": "existing evidence harness",
+          "version": "R4.1 ILW-04A"
+        }
+      ],
+      "decisions": "Use temporary same-origin HTML parent solely during published-image test, delete it after navigation; keep original child CSP and renderer byte-for-byte unchanged.",
+      "validation": "Source review detected default-src none would block using the scene itself as parent. Revised exact CI pending.",
+      "limitations": "Synthetic messages and software WebGL, not physical mouse or GPU."
     }
   ]
 }
