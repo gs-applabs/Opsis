@@ -44,6 +44,28 @@ public sealed partial class MainWindow
         var details = StudioButton(StudioText("Wallpaper settings", "Ρυθμίσεις φόντου"), ShowWallpaperDetails, 194);
         controls.Controls.AddRange([power, details]);
         page.Controls.Add(controls);
+        var pointerRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 8) };
+        string pointerCaption = StudioText("Studio mouse response", "Αντίδραση Studio στο ποντίκι");
+        pointerRow.Controls.Add(new Label { Text = pointerCaption, Width = 190, Height = 30,
+            TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
+        int[] strengths = [0, 25, 50, 100];
+        string[] strengthLabels = [StudioText("Off", "Κλειστό"), StudioText("Gentle", "Ήπια"),
+            StudioText("Standard", "Κανονική"), StudioText("Strong", "Έντονη")];
+        var pointerPicker = new FlatComboBox { Width = 250, AccessibleName = pointerCaption };
+        int storedStrength = Math.Clamp(WallpaperSettings.Load().StudioPointerStrength, 0, 100);
+        int selectedStrength = Enumerable.Range(0, strengths.Length).MinBy(i => Math.Abs(strengths[i] - storedStrength));
+        pointerPicker.SetItems(strengthLabels, strengthLabels[selectedStrength]);
+        pointerPicker.SelectedIndexChanged += (_, _) =>
+        {
+            int index = pointerPicker.SelectedIndex;
+            if (index < 0 || index >= strengths.Length) return;
+            var settings = WallpaperSettings.Load();
+            settings.StudioPointerStrength = strengths[index];
+            settings.Save();
+            host.RefreshAll();
+        };
+        pointerRow.Controls.Add(pointerPicker);
+        page.Controls.Add(pointerRow);
         var weatherDepth = WeatherDepthPicker(WallpaperSettings.Load().WeatherSpatialMode);
         var featured = NewGrid();
         var library = NewGrid();

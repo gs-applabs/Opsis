@@ -1,0 +1,35 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {create}=require('../src/Widgets/wallpaper/pointer-motion.js');
+test('mouse moves scene gradually, with independent X and Y coordinates',()=>{
+ const p=create();p.sample({overDesktop:true,x:1,y:0});
+ const first=p.step(.016,50);assert.ok(first.x>.5&&first.x<1);assert.ok(first.y<.5&&first.y>0);
+ for(let i=0;i<60;i++)p.step(.016,50);
+ const end=p.step(.016,50);assert.ok(end.x>.99&&end.y<.01&&end.weight>.49&&end.weight<=.5);
+});
+test('leaving desktop smoothly recenters and releases optical influence',()=>{
+ const p=create();p.sample({overDesktop:true,x:.9,y:.1});p.step(.1,100);
+ p.sample({overDesktop:false,x:0,y:0});for(let i=0;i<120;i++)p.step(.1,100);
+ assert.deepEqual(p.step(.1,100),{x:.5,y:.5,weight:0});
+});
+test('invalid input, disabled strength, and pause reset are neutral',()=>{
+ const p=create();p.sample({overDesktop:true,x:NaN,y:1});assert.deepEqual(p.step(.1,100),{x:.5,y:.5,weight:0});
+ p.sample({overDesktop:true,x:2,y:-1});const bounded=p.step(.1,100);assert.ok(bounded.x<=1&&bounded.y>=0);
+ assert.deepEqual(p.step(.1,0),{x:.5,y:.5,weight:0});
+ p.sample({overDesktop:true,x:1,y:0});p.reset();assert.deepEqual(p.step(.1,100),{x:.5,y:.5,weight:0});
+});
+test('monitor instances do not share pointer state',()=>{
+ const a=create(),b=create();a.sample({overDesktop:true,x:1,y:1});a.step(.1,100);
+ assert.deepEqual(b.step(.1,100),{x:.5,y:.5,weight:0});
+});
+test('native built-in routing stays separate from local iframe API (source contract)',()=>{
+ const host=fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'),'utf8');
+ const html=fs.readFileSync(require.resolve('../src/Widgets/wallpaper/index.html'),'utf8');
+ assert.match(host,/WantsStudioPointer && !_bridge.ApiActive/);
+ assert.match(host,/overDesktop && local \?/);
+ assert.match(host,/studio \? "studio-pointer" : "pointer"/);
+ assert.match(html,/msg\?\.type === 'studio-pointer'/);
+ assert.match(html,/studioPointerAllowed\(\) \? cfg.studioPointerStrength : 0/);
+});

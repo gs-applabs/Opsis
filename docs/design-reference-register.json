@@ -1817,6 +1817,41 @@
       "validation": "Owner archive SHA-256 31c3439cf6040eadb147818cd1600f61294ccc3db6f9ec366f18e3919b5fbd99; ZIP CRC and 20/20 hashes pass; ffprobe confirms ten 1080p/30 FPS/450-frame 15s H.264 AAC clips. Actual Spectrum and Crawler frame samples at 1, 7, 14s inspected; no installed runtime screenshot.",
       "limitations": "Binary upload through current connector unavailable; source archive retained in Library. Exact R7 build/runtime pending until original binaries imported. Legacy mode unchanged, physical playback and installer acceptance pending.",
       "assetRights": "Owner-provided existing GS App Labs assets; no new graphics, no third-party asset copying."
+    },
+    {
+      "id": "R41-ILW-01-STUDIO-POINTER",
+      "kind": "design",
+      "target": "Studio wallpapers mouse response, existing WallpaperWindow / WebGL renderer",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/index.html",
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "tests/WallpaperIdle.test.cjs",
+        "src/Widgets/wallpaper/pointer-motion.js",
+        "tests/WallpaperPointerMotion.test.cjs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/lively-community/lively/wiki/Web-Guide-IV-%3A-Interaction/f6dacfb37359ad2502d53d1d09908c359c740930",
+          "type": "primary application interaction documentation",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Data",
+          "type": "WebGL shader input documentation",
+          "version": "retrieved 2026-12-21"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/cc59e7dd185788b49df1ae904a8f972157053709/src/Widgets/WallpaperWindow.cs",
+          "type": "existing host owner",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Reuse the existing per-screen 33ms desktop pointer timer, separate trusted Studio messages from local frame API, no new input hooks or click injection. Smooth bounded screen-space camera drift and localized shader displacement for 30 existing Studio modes; strength Off/Gentle/Standard/Strong with Standard default. Pause/reduced-motion reset and static GPU fallback; no 3D depth reconstruction. Greek/English gallery labels follow existing StudioText helper.",
+      "validation": "Five new Node regression cases for sample/smoothing/neutral/reset/monitor isolation/source routing; full Windows, shader compile and real pointer screenshots pending. Existing source fixtures adapted.",
+      "limitations": "Screen-space effect only; full layer-specific parallax, click/drag ripples, physical fluid/particle interaction, production assets, 2K/4K, physical hardware and localization beyond existing Greek/English labels remain open. No new release or acceptance credit.",
+      "assetRights": "Original existing shaders; external references used only for behavior, no copied artwork."
     }
   ]
 }

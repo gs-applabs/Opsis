@@ -15,6 +15,7 @@ function fixture() {
         document: { getElementById: () => element, body: element }, OpsisStudioScenes: { has: () => false },
         performance: { now: () => now }, spend: ms => { now += ms; }, console, addEventListener() {},
         matchMedia: () => ({ matches: false, addEventListener() {} }),
+        OpsisPointerMotion: require('../src/Widgets/wallpaper/pointer-motion.js'),
         setInterval: schedule, setTimeout: schedule, requestAnimationFrame: schedule,
         clearInterval: clear, clearTimeout: clear, cancelAnimationFrame: clear, innerWidth: 640, innerHeight: 480
     });

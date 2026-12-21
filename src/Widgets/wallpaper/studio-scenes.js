@@ -4,6 +4,7 @@
 precision highp float;
 uniform vec2 resolution;
 uniform float time;
+uniform vec3 pointerMotion;
 const float PI = 3.14159265;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y); }
@@ -338,7 +339,14 @@ vec3 photoScene(vec2 p,vec2 uv,float t){
         return common + landscapes.optics + shaders[id] + photo + `
 void main(){
  vec2 uv=gl_FragCoord.xy/resolution;
- vec2 p=(gl_FragCoord.xy-resolution*.5)/resolution.y;
+ // Bounded camera drift and local optical displacement. This is screen-space
+ // interaction, not geometry/depth reconstruction. Neutral weight is exact.
+ vec2 focus=pointerMotion.xy;
+ float weight=pointerMotion.z;
+ vec2 delta=uv-focus;
+ float influence=exp(-dot(delta,delta)*24.);
+ uv=clamp(uv+(focus-.5)*(.050*weight)-delta*(.075*influence*weight),vec2(0.),vec2(1.));
+ vec2 p=(uv*resolution-resolution*.5)/resolution.y;
  p.x*=min(1.,2.35/(resolution.x/resolution.y));
  gl_FragColor=vec4(finish(${color},uv),1.);
 }
@@ -425,7 +433,7 @@ void main(){
         const point = gl.getAttribLocation(program, 'point');
         gl.enableVertexAttribArray(point);
         gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
-        locations = ['resolution', 'time', 'photo', 'photoAspect', 'photoReady'].map(name => gl.getUniformLocation(program, name));
+        locations = ['resolution', 'time', 'photo', 'photoAspect', 'photoReady', 'pointerMotion'].map(name => gl.getUniformLocation(program, name));
         selectPlate(id);
         active = id;
     }
@@ -494,7 +502,7 @@ void main(){
         if (target) { target.width = 1; target.height = 1; }
         poster = lastPoster = null;
     }
-    function draw(ctx, id, w, h, seconds) {
+    function draw(ctx, id, w, h, seconds, motion) {
         if (w <= 0 || h <= 0) return;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -507,6 +515,11 @@ void main(){
                 gl.viewport(0, 0, w, h);
                 gl.uniform2f(locations[0], w, h);
                 gl.uniform1f(locations[1], seconds);
+                const finite = motion && Number.isFinite(motion.x) && Number.isFinite(motion.y) && Number.isFinite(motion.weight);
+                // uniform2f + uniform1f locations are unchanged for legacy photo paths.
+                gl.uniform3f(locations[5], finite ? Math.max(0,Math.min(1,motion.x)) : .5,
+                    finite ? 1-Math.max(0,Math.min(1,motion.y)) : .5,
+                    finite ? Math.max(0,Math.min(1,motion.weight)) : 0);
                 bindPlate();
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
                 ctx.drawImage(target, 0, 0);

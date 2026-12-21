@@ -45,7 +45,7 @@ namespace MotionDesk.Widgets
             if (_disposed) return;
             _disposed = true;
             ContentReady = null; ApiChanged = null; SubscriptionChanged = null;
-            _apiActive = WantsAudio = WantsGpu = WantsPointer = false;
+            _apiActive = WantsAudio = WantsGpu = WantsPointer = WantsStudioPointer = _studioPointerAllowed = false;
             var audio = _audio; _audio = null;
             try { audio?.Dispose(); }
             finally { PauseSpectrum(); }
@@ -63,6 +63,17 @@ namespace MotionDesk.Widgets
         public bool WantsAudio { get; private set; }
         public bool WantsGpu { get; private set; }
         public bool WantsPointer { get; private set; }
+        // Separate trusted built-in renderer admission from the local-page API.
+        private bool _studioPointerAllowed;
+        internal bool WantsStudioPointer { get; private set; }
+        public void SetStudioPointerActive(bool active)
+        {
+            if (OwnerClosed) return;
+            bool next = active && _studioPointerAllowed && !ApiActive;
+            if (next == WantsStudioPointer) return;
+            WantsStudioPointer = next;
+            SubscriptionChanged?.Invoke();
+        }
         internal Action? SubscriptionChanged { get; set; }
         public void SetSubscription(bool audio, bool gpu, bool pointer = false)
         {
@@ -233,6 +244,8 @@ namespace MotionDesk.Widgets
             string effectiveMode = WallpaperHostEngine.Instance.EffectiveMode(settings);
             string pageUri = effectiveMode == "Page" ? MediaSource.PageUri(settings.PageSource) : "";
             ApiActive = BrowserNavigationPolicy.IsLocalFile(pageUri);
+            _studioPointerAllowed = StudioWallpaperCatalog.Find(effectiveMode) != null && settings.StudioPointerStrength > 0;
+            if (!_studioPointerAllowed) SetStudioPointerActive(false);
             long everyMs = settings.RotateEveryMinutes * 60_000L;
             long firstMs = everyMs;
             if (everyMs > 0 && settings.LastRotateUtc is { } last) firstMs = Math.Max(15_000, everyMs - (long)(DateTime.UtcNow - last).TotalMilliseconds);
@@ -243,6 +256,7 @@ namespace MotionDesk.Widgets
                 desk = effectiveMode == "Desktop" ? DeskInfo() : null,
                 infoFont = string.IsNullOrWhiteSpace(settings.InfoFont) ? "Segoe UI Light" : settings.InfoFont,
                 waveStyle = settings.WaveStyle,
+                studioPointerStrength = Math.Clamp(settings.StudioPointerStrength, 0, 100),
                 athensPhase = settings.AthensPhase,
                 perf = WallpaperHostEngine.PerfObject(_screenDeviceName),
                 pageUri,
@@ -529,6 +543,8 @@ namespace MotionDesk.Widgets
         public string ElementsVAlign { get; set; } = "Center";  // Top | Center | Bottom
         public Dictionary<string, string> PageProperties { get; set; } = new();   // "<page>|<key>" -> value, see WallpaperManifest
         public DateTime? LastRotateUtc { get; set; }                               // when the playlist last advanced (the rotation timer survives restarts)
+        // Only the built-in Studio scenes use this setting; legacy local page API unchanged.
+        public int StudioPointerStrength { get; set; } = 50;
         public string WaveStyle { get; set; } = "Ribbons"; // "Ribbons" | "Aurora" — παραλλαγές ΜΕΣΑ στο Waves mode
         public string VideoPath { get; set; } = string.Empty; // legacy single-video field, kept for back-compat
         public List<string> VideoPaths { get; set; } = new();
@@ -1272,13 +1288,14 @@ namespace MotionDesk.Widgets
         // reads the cursor (position on THIS screen, buttons, and whether it is over the empty desktop) and sends it as messages.
         private System.Windows.Forms.Timer? _pointerTimer;
         private int _lastPx = -1, _lastPy = -1, _lastBtn = -1;
-        private bool _lastOverDesktop;
+        private bool _lastOverDesktop, _lastStudioPointer;
         private bool _pointerBusy;
         internal static (int X, int Y, int Buttons) DesktopPointerSample(bool overDesktop, int x, int y, int buttons) =>
             overDesktop ? (x, y, buttons) : (0, 0, 0);
         private void UpdatePointerTimer()
         {
-            bool on = !_paused && Visible && _bridge is { WantsPointer: true, ApiActive: true };
+            bool on = !_paused && Visible && (_bridge is { WantsStudioPointer: true } ||
+                _bridge is { WantsPointer: true, ApiActive: true });
             if (!on) { _pointerTimer?.Stop(); _lastPx = _lastPy = _lastBtn = -1; _lastOverDesktop = false; return; }
             _pointerTimer ??= new System.Windows.Forms.Timer { Interval = 33 };
             _pointerTimer.Tick -= PointerTick; _pointerTimer.Tick += PointerTick;
@@ -1286,21 +1303,27 @@ namespace MotionDesk.Widgets
         }
         private async void PointerTick(object? sender, EventArgs e)
         {
-            if (_pointerBusy || IsDisposed || Disposing || _bridge?.WantsPointer != true || _bridge.ApiActive != true) return;
+            if (_pointerBusy || IsDisposed || Disposing || _bridge == null) return;
+            bool studio = _bridge.WantsStudioPointer && !_bridge.ApiActive;
+            bool local = _bridge.WantsPointer && _bridge.ApiActive;
+            if (!studio && !local) return;
             var core = _webView?.CoreWebView2;
-            if (core == null || _paused || !Visible || !GetCursorPos(out var pt)) return;
+            if (core == null || _paused || !Visible || RuntimeSessionPolicy.IsTerminating) return;
             var b = TargetScreen.Bounds;
-            bool overDesktop = b.Contains(pt.X, pt.Y) && IsDesktopSurface(WindowFromPoint(pt)) && !MonitorTopologyService.IsPresentationDisplay();
+            bool overDesktop = GetCursorPos(out var pt) && b.Contains(pt.X, pt.Y) &&
+                IsDesktopSurface(WindowFromPoint(pt)) && !MonitorTopologyService.IsPresentationDisplay();
+            if (studio && (SystemInformation.HighContrast || !SystemInformation.UIEffectsEnabled ||
+                AppSettings.Peek().Glass?.ReducedEffects == true)) overDesktop = false;
             int px = overDesktop ? (pt.X - b.X) * 10000 / Math.Max(1, b.Width) : 0;
             int py = overDesktop ? (pt.Y - b.Y) * 10000 / Math.Max(1, b.Height) : 0;
-            int btn = overDesktop ? (((GetAsyncKeyState(0x01) & 0x8000) != 0 ? 1 : 0) | ((GetAsyncKeyState(0x02) & 0x8000) != 0 ? 2 : 0)) : 0;
+            int btn = overDesktop && local ? (((GetAsyncKeyState(0x01) & 0x8000) != 0 ? 1 : 0) | ((GetAsyncKeyState(0x02) & 0x8000) != 0 ? 2 : 0)) : 0;
             (px, py, btn) = DesktopPointerSample(overDesktop, px, py, btn);
-            if (px == _lastPx && py == _lastPy && btn == _lastBtn && overDesktop == _lastOverDesktop) return;
-            _lastPx = px; _lastPy = py; _lastBtn = btn; _lastOverDesktop = overDesktop;
+            if (px == _lastPx && py == _lastPy && btn == _lastBtn && overDesktop == _lastOverDesktop && studio == _lastStudioPointer) return;
+            _lastPx = px; _lastPy = py; _lastBtn = btn; _lastOverDesktop = overDesktop; _lastStudioPointer = studio;
             _pointerBusy = true;
             try
             {
-                await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'pointer',x:" + (px / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
+                await core.ExecuteScriptAsync("window.opsisPush&&window.opsisPush({opsis:true,type:'" + (studio ? "studio-pointer" : "pointer") + "',x:" + (px / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)
                     + ",y:" + (py / 10000.0).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + ",left:" + ((btn & 1) != 0 ? "true" : "false")
                     + ",right:" + ((btn & 2) != 0 ? "true" : "false") + ",overDesktop:" + (overDesktop ? "true" : "false") + "})");
             }

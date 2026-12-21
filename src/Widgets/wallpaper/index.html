@@ -62,6 +62,7 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 <script src="ancient-athens.js"></script>
 <script src="studio-landscapes.js"></script>
 <script src="studio-scenes.js"></script>
+<script src="pointer-motion.js"></script>
 <script src="elements.js"></script>
 <script src="video-recovery.js"></script>
 <script>
@@ -79,9 +80,24 @@ const pulse = document.getElementById('pulse');
 let cfg = { mode: 'Waves', waveStyle: 'Ribbons', background: '#05070d', wave: '#0b3d91', peak: '#00d2ff', glow: '#00e5ff', highlight: '#ffffff', speed: 1, glowIntensity: 1, lineThickness: 1, performanceMode: 'Balanced', audioEnabled: false, audioVolume: 0.8, audioBassGain: 0, audioMidGain: 0, audioTrebleGain: 0 };
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 function reduceWallpaperMotion() { return !!cfg.perf?.reducedMotion || reducedMotionQuery.matches; }
+const studioPointer = window.OpsisPointerMotion?.create();
+let studioPointerSubscribed = false;
+function studioPointerAllowed() {
+    return !isPaused && !reduceWallpaperMotion() && OpsisStudioScenes.has(cfg.mode) &&
+        Number.isFinite(cfg.studioPointerStrength) && cfg.studioPointerStrength > 0;
+}
+function syncStudioPointer() {
+    const enabled = studioPointerAllowed();
+    if (!enabled) studioPointer?.reset();
+    if (enabled === studioPointerSubscribed) return;
+    studioPointerSubscribed = enabled;
+    try { Promise.resolve(bridge()?.SetStudioPointerActive?.(enabled)).catch(() => { studioPointerSubscribed = !enabled; }); }
+    catch (_) { studioPointerSubscribed = !enabled; }
+}
 function applyReducedMotion() {
     const reduced = reduceWallpaperMotion();
     document.body.classList.toggle('reduced-motion', reduced);
+    syncStudioPointer();
     if (reduced) { videoRecovery?.pause(); videoLayers.forEach(v => { if (!v.paused) v.pause(); }); }
     // Uncooperative iframe scripts cannot be stopped through parent CSS.
     if (cfg.mode === 'Page' && !isPaused) {
@@ -789,7 +805,8 @@ function renderFrame(dt) {
     if (cfg.mode === 'Ancient Athens') drawAthens(false, dt);
     else if (OpsisStudioScenes.has(cfg.mode)) {
         studioTime += dt;
-        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime);
+        const motion = studioPointer?.step(dt, studioPointerAllowed() ? cfg.studioPointerStrength : 0);
+        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime, motion);
     }
     else if (isWeatherMode(cfg.mode)) drawWeather(dt);
     else if (cfg.mode === 'Particles') drawParticles(dt);
@@ -965,7 +982,14 @@ function postToFrame(msg) {
     if (!cfg.pageLocal || !localFrameReady) return;
     try { mediaFrame.contentWindow?.postMessage(msg, '*'); } catch (e) { /* frame gone */ }
 }
-window.opsisPush = postToFrame;
+window.opsisPush = msg => {
+    // Built-in samples are never forwarded to an iframe or third-party page.
+    if (msg?.type === 'studio-pointer') {
+        if (studioPointerAllowed()) studioPointer?.sample(msg);
+        return;
+    }
+    postToFrame(msg);
+};
 window.opsisSendProps = async () => {
     const b = bridge();
     if (!b || !cfg.pageLocal) return;
@@ -1070,7 +1094,7 @@ async function doRefresh() {
     }
     if (previousMode === 'Video' && cfg.mode !== 'Video') videoRecovery?.reset();
     applyReducedMotion(); sendSignaturePolicy();
-    if (previousMode !== cfg.mode) studioTime = 0;
+    if (previousMode !== cfg.mode) { studioTime = 0; studioPointer?.reset(); }
     const scaleReset = !cfg.perf?.adaptive && adaptiveScale !== 1;
     if (previousMode !== cfg.mode || scaleReset) { adaptiveScale = 1; resetFrameStats(); }
     if (previousMode !== cfg.mode || previousScale !== cfg.perf?.renderScale || scaleReset) {
@@ -1165,6 +1189,7 @@ window.motionDeskSetPaused = (paused) => {
     if (isPaused === !!paused) return;
     slowMs = fastMs = 0;
     isPaused = !!paused;
+    syncStudioPointer();
     lastFrameTime = 0;
     if (window.opsisPauseElements) window.opsisPauseElements(isPaused);
     if (paused) {
@@ -1184,7 +1209,7 @@ window.motionDeskSetPaused = (paused) => {
     }
 };
 
-window.addEventListener("pagehide", () => { cancelWaveLoop(); OpsisStudioScenes.release?.(); });
+window.addEventListener("pagehide", () => { cancelWaveLoop(); studioPointer?.reset(); OpsisStudioScenes.release?.(); });
 window.motionDeskRefresh();
 </script>
 </body>
