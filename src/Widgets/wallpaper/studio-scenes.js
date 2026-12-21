@@ -40,7 +40,12 @@ vec3 finish(vec3 color,vec2 uv){
         'Studio Aurora': `
 vec3 scene(vec2 p,vec2 u,float t){
  float h=.34; bool water=u.y<h; float y=water?2.*h-u.y:u.y, x=p.x;
- if(water){ x+=sin(p.y*125.+t*2.+x*4.)*.0035+sin(p.y*264.-t*1.8)*.002; }
+ if(water){
+  x+=sin(p.y*125.+t*2.+x*4.)*.0035+sin(p.y*264.-t*1.8)*.002;
+  vec2 lakeDelta=p-pointerWorld();
+  float lakeWake=pointerMotion.z*exp(-dot(lakeDelta,lakeDelta)*40.)*smoothstep(0.,.08,h-pointerMotion.y);
+  x+=sin(length(lakeDelta)*110.-t*5.)*lakeWake*.008*smoothstep(0.,.06,h-u.y);
+ }
  vec3 c=ramp(vec3(.08,.15,.26),vec3(.014,.026,.095),(y-h)*1.9);
  c+=vec3(.43,.63,.86)*stars(vec2(x,y),t,82.)*smoothstep(h,.7,y);
  float curtain=.59+.16*sin(x*2.6+t*.23)+.085*sin(x*7.4-t*.29)+.032*sin(x*15.+t*.38);
@@ -48,7 +53,7 @@ vec3 scene(vec2 p,vec2 u,float t){
  float glow=band(y-curtain,.072)*fibres+band(y-curtain+.015,.016)*.34;
  vec3 light=ramp(vec3(.19,.33,.89),vec3(.09,.89,.63),.5+.5*sin(x*3.+y*3.-t*.18));
  c+=light*glow*smoothstep(h,.49,y)*1.04;
- for(int i=0;i<3;i++){float k=float(i);float height=h+ridge(x*(2.+k*1.3)+k*6.,16.+k)-k*.033;
+ for(int i=0;i<3;i++){float k=float(i);float terrainX=x+pointerDepth(.14+.24*k).x;float height=h+ridge(terrainX*(2.+k*1.3)+k*6.,16.+k)-k*.033;
    c=mix(c,vec3(.095,.14,.25)/(1.+k*.66),1.-smoothstep(height-.002,height+.002,y));}
  if(water){c=c*.62+vec3(.006,.025,.052);c+=vec3(.11,.26,.33)*band(u.y-h,.018)*.23;}
  return c;
@@ -99,7 +104,7 @@ vec3 scene(vec2 p,vec2 u,float t){
    c+=vec3(.08,.22,.33)*(light-.5)*.50*smoothstep(0.,.09,-y);
   }
   vec2 mouseDelta=p-pointerWorld();
-  float wake=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*34.);
+  float wake=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*34.)*smoothstep(0.,.09,horizon-pointerMotion.y);
   c+=vec3(.08,.35,.47)*wake*pow(.5+.5*sin(length(mouseDelta)*100.-t*5.),5.)*.35*smoothstep(0.,.07,-y);
   c+=vec3(.19,.31,.37)*band(y,.026)*.16;
  }
@@ -115,13 +120,17 @@ vec3 scene(vec2 p,vec2 u,float t){
  float haze=fb(vec2(p.x*2.3-t*.026,u.y*25.));
  c+=vec3(.4,.19,.12)*haze*band(u.y-.46,.12)*.32;
  for(int i=0;i<4;i++){
-  float k=float(i),x=p.x+.19*k;
+  float k=float(i),x=p.x+.19*k+pointerDepth(.18+.22*k).x;
   float crest=.61-.123*k+.064*sin(x*(3.3+k*.62)+k*1.75+t*.063)+.039*fb(vec2(x*4.+k,3.2));
   float shade=smoothstep(-.16,.068,x+.22*sin(u.y*7.+k));
   vec3 low=ramp(vec3(.26,.095,.13),vec3(.66,.25,.115),k*.23);
   vec3 high=ramp(vec3(.85,.33,.17),vec3(1.,.61,.24),k*.25);
   float silk=sin((u.y-crest)*267.+sin(x*19.)*1.6+fb(vec2(x*16.,u.y*33.))*5.+t*.17)*.024;
   vec3 sand=mix(low,high,shade)+silk+vec3(.25,.14,.06)*band(u.y-crest,.027);
+  // Only sand receives a shallow local wind streak; the solar disc is fixed.
+  vec2 sandDelta=p-pointerWorld();
+  float sandWake=pointerMotion.z*exp(-dot(sandDelta,sandDelta)*32.)*smoothstep(0.,.08,crest-u.y);
+  sand+=vec3(.09,.047,.016)*sandWake*sin(sandDelta.x*92.+sandDelta.y*210.-t*2.7)*(.3+.23*k);
   c=mix(c,sand,1.-smoothstep(crest-.0015,crest+.0015,u.y));
  }
  return c;
@@ -357,7 +366,7 @@ vec3 photoScene(vec2 p,vec2 uv,float t){
 `;
     }
 
-    const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies']);
+    const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies','Studio Aurora','Studio Dunes','Studio Tide']);
     function fragment(id) {
         const photo = plateFragment(plates[id]);
         const color = photo ? 'photoReady > .5 ? photoScene(p,uv,time) : scene(p,uv,time)' : 'scene(p,uv,time)';

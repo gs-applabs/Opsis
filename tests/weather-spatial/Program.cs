@@ -198,7 +198,23 @@ internal static class Program
                         for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>6)changed++;
                         results.push({id,changed,render,pass:render.mode==='webgl'&&changed>100});
                       }
-                      return {results,pass:results.every(x=>x.pass)};
+                      // The new scenes must retain a fixed upper sky and exact neutral pixels.
+                       for(const id of ['Studio Aurora','Studio Dunes','Studio Tide']){
+                         const frame=m=>{OpsisStudioScenes.draw(ctx,id,c.width,c.height,4.0,m);return ctx.getImageData(0,0,c.width,c.height).data;};
+                         const a=frame({x:.18,y:.82,weight:1}),b=frame({x:.82,y:.82,weight:1});
+                         const n1=frame({x:.18,y:.82,weight:0}),n2=frame({x:.82,y:.82,weight:0});
+                         const render=OpsisStudioScenes.status();
+                         let changed=0,skyChanged=0,neutralChanged=0;
+                         for(let i=0;i<a.length;i+=4){
+                           const difference=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);
+                           if(difference>6)changed++;
+                           if(i<c.width*Math.floor(c.height*.1)*4 && difference!==0)skyChanged++;
+                           if(n1[i]!==n2[i]||n1[i+1]!==n2[i+1]||n1[i+2]!==n2[i+2])neutralChanged++;
+                         }
+                         results.push({id,changed,skyChanged,neutralChanged,render,
+                           pass:render.mode==='webgl'&&changed>100&&skyChanged===0&&neutralChanged===0});
+                       }
+                       return {results,pass:results.every(x=>x.pass)};
                     })()
                     """);
                 File.WriteAllText(Path.Combine(results.FullName,"pointer-depth-evidence.json"),depthResult);

@@ -44,3 +44,14 @@ test('three authored scenes use independent depth and local response instead of 
  assert.match(fragment('Studio Fireflies'),/center\+=attract\*/);
  assert.match(fragment('Studio Prism'),/float weight=pointerMotion.z/);
 });
+
+
+test('Aurora, Dunes and Tide retain stationary sky with local terrain or water interaction',()=>{
+ const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ for(const id of ['Studio Aurora','Studio Dunes','Studio Tide'])assert.match(fragment(id),/float weight=0\./);
+ assert.match(fragment('Studio Aurora'),/terrainX=x\+pointerDepth\(\.14\+\.24\*k\)\.x/);
+ assert.match(fragment('Studio Aurora'),/lakeWake=pointerMotion\.z/);
+ assert.match(fragment('Studio Dunes'),/pointerDepth\(\.18\+\.22\*k\)/);
+ assert.match(fragment('Studio Dunes'),/sandWake=pointerMotion\.z/);
+ assert.match(fragment('Studio Tide'),/horizon-pointerMotion\.y/);
+});
