@@ -46,42 +46,67 @@ internal sealed class DeskStripLaunchGroupDialog : AppDialog
         actions.Controls.AddRange([up,down,reset,save,cancel]);
         string[] Chosen()=>list.Items.Cast<ListViewItem>().Where(i=>i.Checked).Select(i=>(string)i.Tag!).ToArray();
         int Selected()=>list.SelectedIndices.Count==1?list.SelectedIndices[0]:-1;
+        bool mutating=false,updating=false,refreshQueued=false;
         void UpdateState()
         {
+            if(mutating||updating||IsDisposed||Disposing)return;
+            updating=true;
+            try
+            {
             int order=0;
-            foreach(ListViewItem item in list.Items)item.Text=item.Checked?(++order).ToString():"—";
+            foreach(ListViewItem item in list.Items)
+            {
+                string number=item.Checked?(++order).ToString():"—";
+                if(item.Text!=number)item.Text=number;
+            }
             int index=Selected();up.Enabled=index>0;down.Enabled=index>=0&&index<list.Items.Count-1;
             detail.Text=index>=0?(string)list.Items[index].Tag!:"";
             var count=Chosen().Length;save.Enabled=ValidSelection(existing,name.Text.Trim(),count,groupNames);
             summary.Text=T("Selected: ","Επιλεγμένες: ")+count+"/50 · "+
                 T("Groups: ","Ομάδες: ")+groupNames.Count+"/60"+
                 (save.Enabled?"":Environment.NewLine+T("Enter a unique name and select 1–50 applications within capacity.","Δώσε μοναδικό όνομα και επίλεξε 1–50 εφαρμογές εντός χωρητικότητας."));
+            }
+            finally{updating=false;}
+        }
+        // Native checkbox notifications may occur during item insertion and HWND
+        // creation. Never enumerate or rewrite the native list in that callback.
+        void QueueRefresh()
+        {
+            if(mutating||updating||refreshQueued||!IsHandleCreated||IsDisposed||Disposing)return;
+            refreshQueued=true;
+            try{BeginInvoke((Action)(()=>{refreshQueued=false;UpdateState();}));}
+            catch(InvalidOperationException){refreshQueued=false;}
         }
         void Rebuild()
         {
             var selected=original.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            list.BeginUpdate();try
+            mutating=true;list.BeginUpdate();try
             {
-                list.Items.Clear();
-                foreach(var path in ordered)list.Items.Add(new ListViewItem(new[]{"—",Path.GetFileNameWithoutExtension(path),
-                    pinnedSet.Contains(path)?T("Pinned candidate","Καρφιτσωμένη"):T("Saved path","Αποθηκευμένη διαδρομή")})
-                    {Tag=path,Checked=selected.Contains(path)});
-            }finally{list.EndUpdate();}UpdateState();
+                list.Items.Clear();int number=0;
+                foreach(var path in ordered)
+                {
+                    bool isChecked=selected.Contains(path);
+                    list.Items.Add(new ListViewItem(new[]{isChecked?(++number).ToString():"—",Path.GetFileNameWithoutExtension(path),
+                        pinnedSet.Contains(path)?T("Pinned candidate","Καρφιτσωμένη"):T("Saved path","Αποθηκευμένη διαδρομή")})
+                        {Tag=path,Checked=isChecked});
+                }
+            }finally{list.EndUpdate();mutating=false;}
+            if(IsHandleCreated)QueueRefresh();else UpdateState();
         }
         void Move(int delta)
         {
             int from=Selected(),to=from+delta;if(from<0||to<0||to>=list.Items.Count)return;
-            var item=list.Items[from];list.BeginUpdate();
-            try{list.Items.RemoveAt(from);list.Items.Insert(to,item);item.Selected=true;item.Focused=true;item.EnsureVisible();}
-            finally{list.EndUpdate();}UpdateState();
+            var item=list.Items[from];bool wasChecked=item.Checked;mutating=true;list.BeginUpdate();
+            try{list.Items.RemoveAt(from);list.Items.Insert(to,item);item.Checked=wasChecked;item.Selected=true;item.Focused=true;item.EnsureVisible();}
+            finally{list.EndUpdate();mutating=false;}UpdateState();
         }
         up.Click+=(_,_)=>Move(-1);down.Click+=(_,_)=>Move(1);
         reset.Click+=(_,_)=>{name.Text=existing??"";Rebuild();};
-        name.TextChanged+=(_,_)=>UpdateState();list.ItemChecked+=(_,_)=>UpdateState();list.SelectedIndexChanged+=(_,_)=>UpdateState();
+        name.TextChanged+=(_,_)=>UpdateState();list.ItemChecked+=(_,_)=>QueueRefresh();list.SelectedIndexChanged+=(_,_)=>QueueRefresh();
         save.Click+=(_,_)=>{UpdateState();if(!save.Enabled)return;RequestedName=name.Text.Trim();RequestedPaths=Chosen();DialogResult=DialogResult.OK;};
         body.ClientSizeChanged+=(_,_)=>note.MaximumSize=summary.MaximumSize=new Size(Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal),0);
         body.Controls.Add(heading,0,0);body.Controls.Add(note,0,1);body.Controls.Add(name,0,2);body.Controls.Add(list,0,3);
         body.Controls.Add(detail,0,4);body.Controls.Add(summary,0,5);body.Controls.Add(actions,0,6);
-        Controls.Add(body);CancelButton=cancel;Shown+=(_,_)=>name.Focus();Rebuild();
+        Controls.Add(body);CancelButton=cancel;Shown+=(_,_)=>{name.Focus();QueueRefresh();};Rebuild();
     }
 }

@@ -12,9 +12,22 @@ public sealed partial class MainWindow
     private ListBox? _universalSearchResults;
     private readonly Dictionary<string, string> _visitedSearchText = new(StringComparer.Ordinal);
 
-    private sealed record SearchDestination(string Title, string Terms, Action Open)
+    private sealed record SearchDestination(string Title, string Terms, Action? Open, string? Scope=null)
     {
-        public override string ToString() => Title;
+        public override string ToString() => Scope==null?Title:Title+" · "+Scope;
+    }
+
+    // Reuse the existing Greek/Greeklish matcher. Exact title and title-prefix
+    // matches take precedence over broad keyword matches; no new search index.
+    internal static int SearchDestinationRank(string title,string terms,string query)
+    {
+        if(string.IsNullOrWhiteSpace(query)||!PageSearch.Matches(terms,query))return 0;
+        string key=PageSearch.Normalize(query.Trim()),caption=PageSearch.Normalize(title).Trim();
+        if(key.Length==0)return 0;
+        if(caption==key)return 10000;
+        if(caption.StartsWith(key,StringComparison.Ordinal))return 8000+SearchLanguage.Score(title,query);
+        if(PageSearch.Matches(title,query))return 4000+SearchLanguage.Score(title,query);
+        return 100+SearchLanguage.Score(terms,query);
     }
 
     private static void AddSkinSelector(Control card, Control origin)
@@ -133,8 +146,8 @@ public sealed partial class MainWindow
         }
         if (_universalSearchResults is { } results)
         {
-            results.BackColor = palette.Surface;
-            results.ForeColor = palette.Text;
+            results.BackColor = SystemInformation.HighContrast?SystemColors.Window:palette.Surface;
+            results.ForeColor = SystemInformation.HighContrast?SystemColors.WindowText:palette.Text;
         }
     }
 
@@ -244,9 +257,9 @@ public sealed partial class MainWindow
             ["Dashboard"] = "overview αρχική επισκόπηση",
             ["Wallpaper"] = "weather athens wallpaper lock gif music visualizer workspace φόντο καιρός αρχαία αθήνα κλείδωμα μουσική εικονική επιφάνεια",
             ["DeskMusicVisualizer"] = "music visualizer media oscilloscope spectrum audio μουσική ήχος οπτικοποίηση",
-            ["DeskContainers"] = "containers rules smart layouts quick hide icons τίτλος κανόνες έξυπνα διατάξεις εικονίδια απόκρυψη ορατά",
-            ["DeskStrip"] = "taskbar start toolbar dock replacement γραμμή εργασιών έναρξη",
-            ["DeskZones"] = "tiling zones gaps zoning snap snapping threshold grid παράθυρα ζώνες στοίβα πλέγμα στοίχιση προσκόλληση",
+            ["DeskContainers"] = "containers rules smart layouts quick hide icons workspace selection references τίτλος κανόνες έξυπνα διατάξεις εικονίδια απόκρυψη ορατά χώροι εργασίας αναφορές",
+            ["DeskStrip"] = "taskbar start toolbar dock replacement launch groups launch order pinned applications γραμμή εργασιών έναρξη ομάδες εκκίνησης σειρά εφαρμογών",
+            ["DeskZones"] = "tiling zones gaps zoning snap snapping threshold grid workspace profiles monitor mapping παράθυρα ζώνες στοίβα πλέγμα στοίχιση προσκόλληση προφίλ οθόνες αντιστοίχιση",
             ["Theme"] = "skin atlas inspector index split studio classic colors theme θέμα χρώματα κλασικό εμφάνιση",
             ["Widgets"] = "widget catalog sdk plugin library κατάλογος πρόσθετα",
             ["Settings"] = "language sound scale settings γλώσσα μέγεθος ρυθμίσεις",
@@ -257,13 +270,13 @@ public sealed partial class MainWindow
         // Keep the IDs in sync with PersonalizationSections; no second page or index.
         var categories = new (string Id, string Title, string Terms)[]
         {
-            ("appearance", StudioText("Appearance", "Εμφάνιση"), "theme colors presets skin contrast χρώματα θέμα προφίλ"),
+            ("appearance", StudioText("Appearance", "Εμφάνιση"), "theme colors presets skin contrast material glass prismveil tint import χρώματα θέμα προφίλ υλικό απόχρωση εισαγωγή"),
             ("start-taskbar", StudioText("Start & Taskbar", "Έναρξη & Taskbar"), "start menu tray clock thumbnails gestures taskbar έναρξη γραμμή εργασιών ρολόι"),
-            ("explorer", StudioText("Explorer", "Explorer"), "folders tabs command bar sessions icons explorer φάκελοι καρτέλες"),
+            ("explorer", StudioText("Explorer", "Explorer"), "folders tabs command bar sessions library import conflicts icons explorer φάκελοι καρτέλες βιβλιοθήκη συνεδρίες εισαγωγή συγκρούσεις"),
             ("desktop", StudioText("Desktop effects", "Εφέ επιφάνειας"), "deskflip alt tab mouse corners screensaver desktop effects παράθυρα γωνίες ποντίκι"),
             ("shell", StudioText("Shell & menus", "Shell & μενού"), "context menu notification quick settings volume shell μενού ειδοποιήσεις ένταση"),
             ("wallpaper-widgets", StudioText("Weather & Widgets", "Καιρός & Widgets"), "rainmeter weather wallpaper widget glass hdr καιρός φόντο"),
-            ("automation", StudioText("Automation & rules", "Αυτοματισμοί & κανόνες"), "automation rules window profiles triggers αυτοματισμοί κανόνες"),
+            ("automation", StudioText("Automation & rules", "Αυτοματισμοί & κανόνες"), "automation rules window profiles triggers placement monitor geometry always on top αυτοματισμοί κανόνες παράθυρα τοποθέτηση οθόνες"),
             ("ecosystem", StudioText("Core & Gallery", "Πυρήνας & Gallery"), "plugins sdk mods windhawk gallery widgets core πρόσθετα πυρήνας συλλογή"),
             ("recovery", StudioText("Recovery & safety", "Ανάκτηση & ασφάλεια"), "rollback backup restore compatibility update ανάκτηση αντίγραφα επαναφορά ασφάλεια")
         };
@@ -274,7 +287,7 @@ public sealed partial class MainWindow
             {
                 NavigatePersonalizationSection(category.Id);
                 PageSearch.Reveal(_content, query);
-            });
+            },StudioText("Personalization","Εξατομίκευση"));
         }
         foreach (var (key, button) in _navButtons)
         {
@@ -285,7 +298,7 @@ public sealed partial class MainWindow
             {
                 NavigateTo(key);
                 PageSearch.Reveal(_content, query);
-            });
+            },StudioText("Page","Σελίδα"));
         }
     }
 
@@ -311,15 +324,19 @@ public sealed partial class MainWindow
             Controls.Add(_universalSearchResults);
         }
         var list = _universalSearchResults;
-        var entries = SearchDestinations().Where(item => PageSearch.Matches(item.Terms, query))
-            .OrderByDescending(item => PageSearch.Matches(item.Title, query)).Take(8).ToList();
+        var entries = SearchDestinations().Select(item=>(Item:item,Rank:SearchDestinationRank(item.Title,item.Terms,query)))
+            .Where(item=>item.Rank>0).OrderByDescending(item=>item.Rank).Take(8).Select(item=>item.Item).ToList();
+        int matched=entries.Count;
+        if(matched==0)entries.Add(new SearchDestination(StudioText("No matching features","Δεν βρέθηκαν λειτουργίες"),"",null));
         entries.Add(new SearchDestination(StudioText("Advanced commands and apps…", "Σύνθετες εντολές και εφαρμογές…"), "", () => ShowCommandPalette(query)));
+        list.AccessibleDescription=matched==0?StudioText("No matching features. Advanced commands are a separate selectable action.","Δεν βρέθηκαν λειτουργίες. Οι σύνθετες εντολές είναι ξεχωριστή επιλογή."):
+            StudioText("Feature results shown: ","Εμφανιζόμενα αποτελέσματα: ")+matched;
         list.Items.Clear();
         list.Items.AddRange(entries.ToArray());
         list.SelectedIndex = 0;
         PositionSearchResults(list);
-        list.BackColor = CurrentSkinColors.Surface;
-        list.ForeColor = CurrentSkinColors.Text;
+        list.BackColor = SystemInformation.HighContrast?SystemColors.Window:CurrentSkinColors.Surface;
+        list.ForeColor = SystemInformation.HighContrast?SystemColors.WindowText:CurrentSkinColors.Text;
         list.Visible = true;
         list.BringToFront();
     }
@@ -328,16 +345,23 @@ public sealed partial class MainWindow
     {
         if (_universalSearchField is not { IsHandleCreated: true } field) return;
         var anchor = PointToClient(field.PointToScreen(new Point(0, field.Height + 3)));
-        int x = Math.Clamp(anchor.X, 0, Math.Max(0, ClientSize.Width - 1));
-        int width = Math.Max(1, Math.Min(field.Width, ClientSize.Width - x));
-        int height = Math.Min(Math.Max(0, ClientSize.Height - anchor.Y), Math.Min((int)Math.Round(222d * field.DeviceDpi / 96), list.ItemHeight * list.Items.Count + 5));
-        list.SetBounds(x, anchor.Y, width, Math.Max(1, height));
+        int width=Math.Max(1,Math.Min(ClientSize.Width,Math.Max(field.Width,(int)Math.Round(340d*field.DeviceDpi/96))));
+        int x=Math.Clamp(anchor.X,0,Math.Max(0,ClientSize.Width-width));
+        int wanted=Math.Min((int)Math.Round(260d*field.DeviceDpi/96),list.ItemHeight*list.Items.Count+5);
+        int below=Math.Max(0,ClientSize.Height-anchor.Y);
+        int above=Math.Max(0,anchor.Y-field.Height-6);
+        bool showAbove=below<wanted&&above>below;
+        int height=Math.Max(1,Math.Min(wanted,showAbove?above:below));
+        int y=showAbove?Math.Max(0,anchor.Y-field.Height-6-height):Math.Clamp(anchor.Y,0,Math.Max(0,ClientSize.Height-height));
+        list.SetBounds(x,y,width,height);
     }
 
     private void OpenSearchDestination(SearchDestination item)
     {
+        if(item.Open==null || _universalSearchResults is not {Visible:true} list || !list.Items.Contains(item))return;
+        var action=item.Open;
         HideUniversalSearch();
         _universalSearch?.Clear();
-        item.Open();
+        action();
     }
 }

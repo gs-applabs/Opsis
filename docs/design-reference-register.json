@@ -2599,6 +2599,55 @@
       "validation": "P105 real artifact downloaded and visually inspected. P106 design/continuity success, focused compile and previous four UI steps passed at observation; new Window/Dock run not completed at observation. Add four layout assertions plus seven material assertions and two real material dialog captures; exact CI pending.",
       "limitations": "Layout correction must be verified against new actual form PNG, not merely geometry tests. Material swatches are color only and do not certify GPU glass, exact appearance on physical display or complete EPIFANEIA/FLOAT. No wallpaper changes.",
       "assetRights": "Original first-party controls and inspected first-party CI images; no third-party graphics."
+    },
+    {
+      "id": "R5-P108-SEARCH-AND-UI-STALL",
+      "kind": "design",
+      "target": "Existing header feature search and DeskStrip group editor; actual prior visual review",
+      "paths": [
+        "src/UI/DeskStripLaunchGroupDialog.cs",
+        "src/UI/MainWindow.UniversalSearch.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "tools/run-r5-ui-smoke.ps1",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50867147376/artifacts/17467233761",
+          "type": "Actual P107 artifact inspected: corrected Taskbar diagram/header/footer and English window-rule PNG; absence of group/material PNGs",
+          "version": "9aec3215c1025e17a92195d0c79cd57887dfcce1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9aec3215c1025e17a92195d0c79cd57887dfcce1/src/UI/DeskStripLaunchGroupDialog.cs",
+          "type": "exact preceding synchronous native list notification updates",
+          "version": "9aec3215c1025e17a92195d0c79cd57887dfcce1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9aec3215c1025e17a92195d0c79cd57887dfcce1/src/UI/MainWindow.UniversalSearch.cs",
+          "type": "exact existing shared header search and navigation owner",
+          "version": "9aec3215c1025e17a92195d0c79cd57887dfcce1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9aec3215c1025e17a92195d0c79cd57887dfcce1/src/Services/SearchLanguage.cs",
+          "type": "existing shared Greek, Greeklish and alias matcher and score",
+          "version": "9aec3215c1025e17a92195d0c79cd57887dfcce1"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.listview.itemchecked?view=windowsdesktop-11.0",
+          "type": "Microsoft native checked-state notification documentation retrieved 2026-12-21",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/auto-suggest-box",
+          "type": "Microsoft suggestion and explicit no-results guidance retrieved 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Avoid synchronous enumeration/mutation during native item notifications, suppress events during rebuild/reorder, coalesce refresh on UI thread, retain checked state. Prior log stops after English rule image, root cause not yet proven; independent rule and group modes, trace lifecycle and enforce per-process timeout, allowing remaining material/search checks. Search ranks exact/prefix/title matches above broad terms with existing matcher, distinguishes non-actionable no-result status and separate advanced action, scopes displayed labels, wider bounded popup, native contrast colors, current route aliases; no new search engine or keyboard hook.",
+      "validation": "P106 cancelled after 81 logged PASS; P107 cancelled after 85 logged PASS; other three workflows on both commits success. Actual P107 taskbar full form PNG confirms earlier occlusion corrected; English window rule screenshot present. Preserve 100 original assertions and add 14 targeted search assertions, four screenshots. New exact CI pending.",
+      "limitations": "No proven cause of prior hang yet; proposed event-lifecycle fix and bounded diagnostics require actual runner. No new GPU, physical shell or FLOAT certification. No wallpaper changes.",
+      "assetRights": "Existing first-party UI and actual CI evidence; Microsoft factual guidance, no copied assets."
     }
   ]
 }

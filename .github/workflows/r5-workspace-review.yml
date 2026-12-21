@@ -18,6 +18,8 @@ on:
       - 'src/UI/WindowRuleReviewDialog.cs'
       - 'src/Widgets/DeskStripWindow.cs'
       - 'src/UI/DeskStripLaunchGroupDialog.cs'
+      - 'src/UI/MainWindow.UniversalSearch.cs'
+      - 'tools/run-r5-ui-smoke.ps1'
       - 'src/UI/OpsisExplorerStudioForm.cs'
       - 'src/UI/ExplorerLibraryReviewDialog.cs'
       - 'src/Services/ExplorerSessionStore.cs'
@@ -36,7 +38,7 @@ permissions:
 jobs:
   review:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,37 +51,49 @@ jobs:
       - name: Run existing UI smoke harness, workspace review only
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/workspace-review --workspace-review
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/workspace-review -Mode '--workspace-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run actual Start pin review evidence independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/start-pin-review --start-pin-review
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/start-pin-review -Mode '--start-pin-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run existing taskbar placement evidence independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/taskbar-placement --taskbar-placement
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/taskbar-placement -Mode '--taskbar-placement'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run existing Explorer library review evidence independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/explorer-library --explorer-library-review
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/explorer-library -Mode '--explorer-library-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run existing window rules and DeskStrip review evidence independently
+      - name: Run existing window rules review independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/window-dock-review --window-dock-review
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/window-rule-review -Mode '--window-rule-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing DeskStrip group review independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/deskstrip-group-review -Mode '--deskstrip-group-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run existing desktop material review evidence independently
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/desktop-material-review --desktop-material-review
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/desktop-material-review -Mode '--desktop-material-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run actual universal search evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/universal-search-review -Mode '--universal-search-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -95,8 +109,14 @@ jobs:
             evidence/taskbar-placement/taskbar-placement-report.json
             evidence/explorer-library/*.png
             evidence/explorer-library/explorer-library-report.json
-            evidence/window-dock-review/*.png
-            evidence/window-dock-review/window-dock-review-report.json
+            evidence/window-rule-review/*.png
+            evidence/window-rule-review/*-report.json
+            evidence/deskstrip-group-review/*.png
+            evidence/deskstrip-group-review/*-report.json
+            evidence/universal-search-review/*.png
+            evidence/universal-search-review/*-report.json
+            evidence/**/timeout.json
+            evidence/**/ui-smoke-report.json
             evidence/desktop-material-review/*.png
             evidence/desktop-material-review/desktop-material-review-report.json
           if-no-files-found: warn

@@ -39,6 +39,45 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--universal-search-review")
+            {
+                Verify(MainWindow.SearchDestinationRank("Explorer","Explorer folders","Explorer")>
+                    MainWindow.SearchDestinationRank("Settings","Settings Explorer","Explorer"),"exact title outranks broad keyword");
+                Verify(MainWindow.SearchDestinationRank("Explorer Studio","Explorer Studio","Explorer")>
+                    MainWindow.SearchDestinationRank("Other Explorer","Other Explorer","Explorer"),"title prefix outranks substring");
+                Verify(MainWindow.SearchDestinationRank("Εμφάνιση","Εμφάνιση χρώματα","emfanisi")>0,"Greeklish title uses existing matcher");
+                Verify(MainWindow.SearchDestinationRank("Settings","Settings","zzq-no-result-7391")==0,"unmatched feature has zero rank");
+                var searchSkin=AppSettings.Load();searchSkin.MainWindowSkin="Studio";searchSkin.WindowSkinRevision=1;searchSkin.Save();
+                foreach(var searchLocale in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(searchLocale);
+                    using var searchShell=new MainWindow();
+                    searchShell.Size=new Size(1100,760);searchShell.Show();
+                    for(int i=0;i<15;i++){Application.DoEvents();Thread.Sleep(20);}
+                    var searchInput=AllControls(searchShell).OfType<TextBox>().Single(c=>c.Name=="universal-feature-search");
+                    searchInput.Focus();searchInput.Text=searchLocale=="el"?"ομάδες εκκίνησης":"launch groups";
+                    Application.DoEvents();
+                    var searchResults=AllControls(searchShell).OfType<ListBox>().Single(c=>c.Name=="universal-feature-results");
+                    Verify(searchResults.Visible&&searchResults.Items.Count>1&&searchResults.SelectedIndex==0,"actual "+searchLocale+" launch groups searchable");
+                    Verify(searchShell.ClientRectangle.Contains(searchResults.Bounds),"actual "+searchLocale+" suggestions within client area");
+                    using(var searchFrame=new Bitmap(searchShell.Width,searchShell.Height))
+                    {searchShell.DrawToBitmap(searchFrame,new Rectangle(Point.Empty,searchShell.Size));searchFrame.Save(Path.Combine(output,$"universal-search-{searchLocale}.png"));}
+                    searchInput.Text="zzq-no-result-7391";Application.DoEvents();
+                    Verify(searchResults.Items.Count==2&&searchResults.Items[0]!.ToString()!.Contains(searchLocale=="el"?"Δεν βρέθηκαν":"No matching"),"actual "+searchLocale+" empty search explicitly distinguished from advanced action");
+                    int beforeForms=Application.OpenForms.Count;
+                    typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+                        .Invoke(searchInput,new object[]{new KeyEventArgs(Keys.Enter)});
+                    Application.DoEvents();
+                    Verify(Application.OpenForms.Count==beforeForms&&searchResults.Visible&&searchInput.Text=="zzq-no-result-7391","actual "+searchLocale+" Enter on no-result row cannot invoke advanced command");
+                    using(var searchFrame=new Bitmap(searchShell.Width,searchShell.Height))
+                    {searchShell.DrawToBitmap(searchFrame,new Rectangle(Point.Empty,searchShell.Size));searchFrame.Save(Path.Combine(output,$"universal-search-empty-{searchLocale}.png"));}
+                    searchInput.Text="";Application.DoEvents();
+                    Verify(!searchResults.Visible&&searchResults.Items.Count==0,"actual "+searchLocale+" clear removes all stale rows");
+                    searchShell.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"universal-search-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="existing header navigation search; no advanced command execution",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--desktop-material-review")
             {
                 var materialBefore=DesktopMaterial.Preset("Frosted");
@@ -69,11 +108,15 @@ internal static class Program
                 File.WriteAllText(Path.Combine(output,"desktop-material-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual import review, isolated settings writes, swatch only, no GPU rendering",checks}));
                 return 0;
             }
-            if(args.Length==2&&args[1]=="--window-dock-review")
+            if(args.Length==2&&(args[1] is "--window-dock-review" or "--window-rule-review" or "--deskstrip-group-review"))
             {
+                bool runRules=args[1]!="--deskstrip-group-review";
+                bool runGroups=args[1]!="--window-rule-review";
                 var ruleDisplays=new[]{new MonitorTopologyService.Display("left","DISPLAY2",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),144,false),
                     new MonitorTopologyService.Display("main","DISPLAY1",new Rectangle(0,0,1920,1080),new Rectangle(0,0,1920,1040),96,true)};
                 var ruleDraft=new WindowRulesEngine.Rule{Process="notepad",MoveAndResize=true,X=-600,Y=40,Width=900,Height=600};
+                if(runRules)
+                {
                 var ruleFitted=WindowRulePlacementDiagram.Resolve(ruleDraft,ruleDisplays);
                 Verify(ruleDisplays[0].WorkingArea.Contains(ruleFitted)&&ruleFitted.X<0,"rule diagram uses actual negative-monitor fit");
                 var ruleMissing=WindowRulesEngine.Copy(ruleDraft);ruleMissing.X=5000;
@@ -89,6 +132,9 @@ internal static class Program
                 Verify(ruleDuplicate,"duplicate normalized process blocked");
                 bool ruleProtected=false;try{WindowRulesEngine.ValidateDraft(new[]{new WindowRulesEngine.Rule{Process="explorer"}});}catch(InvalidDataException){ruleProtected=true;}
                 Verify(ruleProtected,"protected shell process blocked");
+                }
+                if(runGroups)
+                {
                 var groupCatalog=new Dictionary<string,List<string>>{{"Office",new(){@"C:\fixture\one.exe",@"C:\fixture\two.exe"}}};
                 var groupToken=MotionDesk.Widgets.DeskStripWindow.LaunchGroupReviewToken(groupCatalog);
                 groupCatalog["Office"].Reverse();
@@ -97,9 +143,13 @@ internal static class Program
                     !DeskStripLaunchGroupDialog.ValidSelection(null,"office",1,groupCatalog.Keys),"launch group name admission distinguishes edit and collision");
                 Verify(!DeskStripLaunchGroupDialog.ValidSelection("Office","Office",51,groupCatalog.Keys),"launch group overflow not silently truncated");
                 Verify(!DeskStripLaunchGroupDialog.ValidSelection(null,"New",1,Enumerable.Range(0,60).Select(i=>i.ToString())),"launch group catalogue capacity enforced");
+                }
                 foreach(var reviewLanguage in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(reviewLanguage);
+                    if(runRules)
+                    {
+                    Console.WriteLine("TRACE window rule construct "+reviewLanguage);
                     using var ruleDialog=new WindowRuleReviewDialog(ruleDraft,Array.Empty<WindowRulesEngine.Rule>(),ruleDisplays);
                     ruleDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
                     var ruleProcess=AllControls(ruleDialog).OfType<TextBox>().Single(x=>x.Name=="window-rule-process");
@@ -108,10 +158,18 @@ internal static class Program
                     ruleProcess.Text="explorer";Application.DoEvents();Verify(!ruleSave.Enabled,"actual "+reviewLanguage+" invalid rule blocks save");
                     ruleProcess.Text="notepad";Application.DoEvents();
                     using(var frame=new Bitmap(ruleDialog.Width,ruleDialog.Height)){ruleDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,ruleDialog.Size));frame.Save(Path.Combine(output,$"window-rule-{reviewLanguage}.png"));}
+                    Console.WriteLine("TRACE window rule close "+reviewLanguage);
                     ruleDialog.Close();
+                    Console.WriteLine("TRACE window rule closed "+reviewLanguage);
+                    }
+                    if(runGroups)
+                    {
+                    Console.WriteLine("TRACE launch group construct "+reviewLanguage);
                     using var groupDialog=new DeskStripLaunchGroupDialog("Office",new[]{@"C:\fixture\one.exe",@"C:\fixture\old.exe"},
                         new[]{@"C:\fixture\one.exe",@"C:\fixture\two.exe"},new[]{"Office"});
+                    Console.WriteLine("TRACE launch group show "+reviewLanguage);
                     groupDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    Console.WriteLine("TRACE launch group shown "+reviewLanguage);
                     var groupList=AllControls(groupDialog).OfType<ListView>().Single(x=>x.Name=="deskstrip-group-items");
                     Button GroupButton(string id)=>AllControls(groupDialog).OfType<Button>().Single(x=>x.Name==id);
                     Verify(groupList.Items.Count==3&&groupList.CheckedItems.Count==2&&GroupButton("deskstrip-group-save").Enabled,"actual "+reviewLanguage+" retains saved unpinned path");
@@ -121,8 +179,10 @@ internal static class Program
                     GroupButton("deskstrip-group-reset").PerformClick();Application.DoEvents();
                     Verify((string)groupList.Items[0].Tag! == @"C:\fixture\one.exe","actual "+reviewLanguage+" reset restores original order");
                     groupDialog.Close();
+                    Console.WriteLine("TRACE launch group closed "+reviewLanguage);
+                    }
                 }
-                File.WriteAllText(Path.Combine(output,"window-dock-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual rule and launch-group UI; isolated disabled-rule storage; no native move or launch",checks}));
+                File.WriteAllText(Path.Combine(output,args[1].TrimStart('-')+"-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual rule and launch-group UI; isolated disabled-rule storage; no native move or launch",checks}));
                 return 0;
             }
             if(args.Length==2 && args[1]=="--explorer-library-review")
