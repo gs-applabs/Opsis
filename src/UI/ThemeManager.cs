@@ -294,7 +294,12 @@ namespace MotionDesk.UI
             {
                 // the callback runs the refresh directly: it must NOT re-test the context, because a callback that is dispatched by another context
                 // (e.g. the one of the UI audit) would then post itself again for ever and starve the message loop
-                ui.Post(_ => RefreshNow(), null);
+                ui.Post(_ =>
+                {
+                    MotionDesk.Services.HangTrace.Mark("RefreshFromWindows: start");
+                    RefreshNow();
+                    MotionDesk.Services.HangTrace.Mark("RefreshFromWindows: done");
+                }, null);
                 return;
             }
             RefreshNow();

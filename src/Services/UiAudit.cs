@@ -79,7 +79,6 @@ namespace MotionDesk.Services
 
         private static void VerifyTaskbarControls(Form window, List<string> problems, Action<string> mark)
         {
-            var traceFilter = new TraceFilter(); Application.AddMessageFilter(traceFilter);
             var engine = MotionDesk.Appearance.AppearanceService.Instance.Engine;
             var snapshot = engine.Snapshot();
             var toggles = new (string Name, Func<MotionDesk.Appearance.Look, bool?> Read)[]
@@ -93,6 +92,9 @@ namespace MotionDesk.Services
                 ("Win.TbWidgets", x => x.ShowWidgets),
                 ("Win.ClockSecs", x => x.ClockSeconds)
             };
+            // Register only after the snapshot succeeds; the existing finally owns removal.
+            var traceFilter = new TraceFilter();
+            Application.AddMessageFilter(traceFilter);
             try
             {
                 foreach (var (name, read) in toggles)

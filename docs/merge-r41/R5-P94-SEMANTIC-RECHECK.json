@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "date": "2026-12-21",
+  "candidate": "873889ec2f9f90d9f65b88826e29df0eb141283b",
+  "scope": "Exact blob comparisons of all 25 historical ledgers against the nontruncated tree at the ancestry merge. Overlapping rows, not independent requirements. Incoming deletion rows counted separately; do not replay deletions.",
+  "columns": [
+    "branch",
+    "identical",
+    "divergent",
+    "absent",
+    "incomingDeletion"
+  ],
+  "rows": [
+    [
+      "2.6.0-beta",
+      22,
+      82,
+      229,
+      100
+    ],
+    [
+      "authoring/seasonal-source-recovery-r7",
+      681,
+      230,
+      288,
+      0
+    ],
+    [
+      "authoring/spectrum-intro-app-variants",
+      39,
+      12,
+      2,
+      0
+    ],
+    [
+      "cinematic/r87-video-recovery",
+      5,
+      9,
+      19,
+      0
+    ],
+    [
+      "claude/3620-dark-installer",
+      23,
+      54,
+      11,
+      8
+    ],
+    [
+      "claude/3620-splash",
+      29,
+      73,
+      15,
+      8
+    ],
+    [
+      "delivery/3645-certified-rc1",
+      31,
+      84,
+      22,
+      8
+    ],
+    [
+      "feat/3.0.0.3200-integration",
+      27,
+      13,
+      1,
+      0
+    ],
+    [
+      "feat/3600-claude-integration",
+      20,
+      4,
+      7,
+      8
+    ],
+    [
+      "feat/athens-weather-europe-addon-split",
+      11,
+      39,
+      0,
+      0
+    ],
+    [
+      "feat/europe-photo-acquisition-r17",
+      23,
+      39,
+      0,
+      0
+    ],
+    [
+      "feat/europe-photo-installer-r24",
+      30,
+      41,
+      1,
+      0
+    ],
+    [
+      "fix/3.0.0.3630-crawler-current-only",
+      29,
+      75,
+      18,
+      8
+    ],
+    [
+      "fix/3.0.1.3645-crawler-tray",
+      33,
+      86,
+      21,
+      9
+    ],
+    [
+      "fix/3600-about-updates-20261209",
+      3,
+      52,
+      11,
+      0
+    ],
+    [
+      "fix/rc3-user-acceptance",
+      17,
+      45,
+      4,
+      0
+    ],
+    [
+      "integration/3.0-claude-r2",
+      17,
+      40,
+      4,
+      0
+    ],
+    [
+      "integration/r28-on-3.0-mine",
+      0,
+      47,
+      4,
+      0
+    ],
+    [
+      "patch/3.0.0.3200-appearance",
+      40,
+      37,
+      1,
+      0
+    ],
+    [
+      "qa/3645-plugin-compatibility",
+      31,
+      84,
+      21,
+      8
+    ],
+    [
+      "qa/intro-r5-spectrum-ending-only",
+      3,
+      17,
+      11,
+      0
+    ],
+    [
+      "rc3.0-base",
+      1,
+      6,
+      0,
+      0
+    ],
+    [
+      "recovery/wallpapers-addon-1.3.0",
+      0,
+      2,
+      393,
+      0
+    ],
+    [
+      "test/3600-container-recovery-gate",
+      0,
+      17,
+      0,
+      0
+    ],
+    [
+      "test/appearance-audit",
+      42,
+      98,
+      24,
+      9
+    ]
+  ],
+  "totals": [
+    1157,
+    1286,
+    1107,
+    166
+  ],
+  "totalRows": 3716,
+  "semanticReview": {
+    "branch": "rc3.0-base",
+    "tip": "2a2b1317f6405eeda9aca721c52671d1e944d138",
+    "reviewedPaths": 7,
+    "dispositions": [
+      [
+        ".github/workflows/windows-audit.yml",
+        "existing GUI wait and exit code, trace file and active Node test discovery retained; newer 20-minute bound required for 10-minute soak; no historical workflow trigger changes"
+      ],
+      [
+        "src/Services/HangTrace.cs",
+        "exact blob retained"
+      ],
+      [
+        "src/Services/UiAudit.cs",
+        "trace filter, toggle and restore markers retained; registration moved after snapshot to avoid leaking filter on snapshot failure"
+      ],
+      [
+        "src/Services/WindowsSystemSettings.cs",
+        "three transparency markers already present"
+      ],
+      [
+        "src/UI/MainWindow.Appearance.cs",
+        "rebuild, failure, backup and all eight section markers retained"
+      ],
+      [
+        "src/UI/ThemeManager.cs",
+        "subscriber trace already present; restore start/done trace in current nonrecursive callback, preserving anti-repost fix"
+      ],
+      [
+        "src/Widgets/DeskStripWindow.cs",
+        "layout start/done trace retained with current disposal guards"
+      ]
+    ],
+    "certified": false
+  },
+  "limitations": "No actual Windows audit or release. Other historical ledger rows remain semantically unresolved unless separately recorded."
+}
