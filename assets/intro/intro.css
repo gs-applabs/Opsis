@@ -3,3 +3,5 @@
 #stage.still #spectrum{animation:none}@media(prefers-reduced-motion:reduce){#spectrum{animation:none}}
 
  #audio-controls{position:absolute;left:2%;top:3%;display:flex;align-items:center;gap:8px;max-width:60%}#audio-controls[hidden]{display:none}#volume{width:clamp(48px,15cqw,136px);min-width:0;accent-color:#79ddff}#volume:focus-visible{outline:2px solid #79ddff;outline-offset:3px}#sound{border:1px solid #7996b6;background:#101b30e8;color:#eef6ff;font:500 16px "Segoe UI",sans-serif;padding:.4em .8em;border-radius:6px;cursor:pointer}#sound:focus-visible{outline:2px solid #79ddff}#sound[hidden]{display:none}
+
+#stage.r7 #spectrum{display:none}#stage.r7 video{display:block;width:100%;height:100%;object-fit:contain}#stage.r7.still{background:url(poster-r7.png) center/contain no-repeat}#stage.r7.still video{visibility:hidden}

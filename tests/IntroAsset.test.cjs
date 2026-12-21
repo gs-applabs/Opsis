@@ -44,3 +44,20 @@ test('installer poster and Explorer package identity use canonical Spectrum deri
   assert.match(read('installer.iss'),/SetupIconFile=assets\\Opsis\.ico/);
   assert.match(read('src/Widgets/FamilyWindow.cs'),/new Bitmap\(AppWindowIcon\.SpectrumArtwork\)/);
 });
+
+
+test('R7 uses only the recovered exact bytes and keeps the existing legacy mode', () => {
+  const targets=read('tools/intro/r5/IntroR5.targets');
+  const native=read('src/UI/InstallerIntro.cs');
+  const js=read('assets/intro/intro.js');
+  const video='48ad9fc604d5ce1486cd54d70357157d39c07b80219fef786b4cd88281daeb68',poster='69ad0f69608c5ac27ead06bab11cbf6505489fb4bcf45f593338e6ef96c83457';
+  assert.ok(targets.toLowerCase().includes(video) && targets.toLowerCase().includes(poster));
+  assert.ok(native.includes(video) && native.includes(poster));
+  assert.match(targets,/RequireR7Intro/);
+  assert.match(js,/createElement\('video'\)/);
+  assert.match(js,/get\('rev'\)==='r7'/);
+  const files=[['tools/intro/r7/recovered/OPSIS.mp4',video],['tools/intro/r7/recovered/posters/OPSIS.png',poster]];
+  const present=files.map(([p])=>fs.existsSync(path.join(root,p)));
+  assert.equal(present[0],present[1],'R7 must be a complete pair');
+  for(const [p,hash] of files)if(fs.existsSync(path.join(root,p)))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex'),hash);
+});

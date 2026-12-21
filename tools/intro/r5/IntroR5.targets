@@ -11,6 +11,25 @@
     <None Include="$(OpsisIntroMaster)" Link="assets/intro/intro.mp4" TargetPath="assets/intro/intro.mp4"
           CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
   </ItemGroup>
+  <!-- R7 is the user's exact recovered MP4 + poster, not a new render.
+       Keep the R5 soundtrack path intact until both R7 source assets are present. -->
+  <PropertyGroup Condition="'$(DesignTimeBuild)' != 'true'">
+    <OpsisR7Video>$(MSBuildThisFileDirectory)../r7/recovered/OPSIS.mp4</OpsisR7Video>
+    <OpsisR7Poster>$(MSBuildThisFileDirectory)../r7/recovered/posters/OPSIS.png</OpsisR7Poster>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(OpsisR7Video)') And Exists('$(OpsisR7Poster)')">
+    <None Include="$(OpsisR7Video)" Link="assets/intro/intro-r7.mp4" TargetPath="assets/intro/intro-r7.mp4" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <None Include="$(OpsisR7Poster)" Link="assets/intro/poster-r7.png" TargetPath="assets/intro/poster-r7.png" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+  <Target Name="VerifyRecoveredR7Intro" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="(Exists('$(OpsisR7Video)') Or Exists('$(OpsisR7Poster)') Or '$(RequireR7Intro)' == 'true') And (!Exists('$(OpsisR7Video)') Or !Exists('$(OpsisR7Poster)'))"
+           Text="Incomplete recovered R7 intro. Restore the exact approved video and poster pair." />
+    <GetFileHash Condition="Exists('$(OpsisR7Video)') And Exists('$(OpsisR7Poster)')" Files="$(OpsisR7Video);$(OpsisR7Poster)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_OpsisR7Hashes" />
+    </GetFileHash>
+    <Error Condition="'%(_OpsisR7Hashes.Filename)%(_OpsisR7Hashes.Extension)' == 'OPSIS.mp4' And '%(_OpsisR7Hashes.FileHash)' != '48AD9FC604D5CE1486CD54D70357157D39C07B80219FEF786B4CD88281DAEB68'" Text="Recovered Spectrum R7 video SHA-256 mismatch." />
+    <Error Condition="'%(_OpsisR7Hashes.Filename)%(_OpsisR7Hashes.Extension)' == 'OPSIS.png' And '%(_OpsisR7Hashes.FileHash)' != '69AD0F69608C5AC27EAD06BAB11CBF6505489FB4BCF45F593338E6EF96C83457'" Text="Recovered Spectrum R7 poster SHA-256 mismatch." />
+  </Target>
   <Target Name="VerifyOpsisIntroMaster" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <GetFileHash Files="$(OpsisIntroMaster)" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="OpsisIntroHashed" />

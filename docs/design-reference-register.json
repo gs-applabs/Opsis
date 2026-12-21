@@ -1787,6 +1787,36 @@
       "validation": "Scoped textual replacement; existing actual UI screenshots untouched.",
       "limitations": "External banner image branding, runtime labels, installed upgrade and visual acceptance still require review.",
       "assetRights": "No new artwork or modifications to existing artwork."
+    },
+    {
+      "id": "R41-04-R7-RECOVERED-PAYLOAD",
+      "kind": "design",
+      "target": "Existing OPSIS Spectrum installer intro, exact owner-supplied R7 presentation",
+      "paths": [
+        "tools/intro/r5/IntroR5.targets",
+        "src/UI/InstallerIntro.cs",
+        "assets/intro/intro.js",
+        "assets/intro/intro.css",
+        "tests/IntroAsset.test.cjs",
+        "tools/intro/r7/SHA256SUMS.txt",
+        "tools/intro/r7/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5fcad8c1e2507a5609aaa12f776b7c1014e09bf7/tools/intro/r5/README.md",
+          "type": "existing owner-approved R5 artwork and compatibility history",
+          "version": "3750/3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5fcad8c1e2507a5609aaa12f776b7c1014e09bf7/assets/intro/intro.js",
+          "type": "existing player and controls",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Use only the original owner-uploaded R7 video and poster with SHA-256 verification; archive 20 hashes and preserve existing R5 fallback as a distinct legacy mode. Native exact hash selection uses the same restricted WebView; R7 uses existing controls, same 16:9 containment and reduced-motion still. No artwork re-rendering.",
+      "validation": "Owner archive SHA-256 31c3439cf6040eadb147818cd1600f61294ccc3db6f9ec366f18e3919b5fbd99; ZIP CRC and 20/20 hashes pass; ffprobe confirms ten 1080p/30 FPS/450-frame 15s H.264 AAC clips. Actual Spectrum and Crawler frame samples at 1, 7, 14s inspected; no installed runtime screenshot.",
+      "limitations": "Binary upload through current connector unavailable; source archive retained in Library. Exact R7 build/runtime pending until original binaries imported. Legacy mode unchanged, physical playback and installer acceptance pending.",
+      "assetRights": "Owner-provided existing GS App Labs assets; no new graphics, no third-party asset copying."
     }
   ]
 }

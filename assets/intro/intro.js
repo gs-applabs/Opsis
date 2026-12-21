@@ -16,7 +16,14 @@ const strings={
  hindi:'छोड़ें'
 };
 const requested=new URLSearchParams(location.search).get('lang');const lang=Object.hasOwn(strings,requested)?requested:'english';
-const skip=strings[lang];const audio=document.getElementById('intro'),button=document.getElementById('skip');
+const skip=strings[lang];let audio=document.getElementById('intro');const button=document.getElementById('skip');
+const stage=document.getElementById('stage');
+const r7=new URLSearchParams(location.search).get('rev')==='r7';
+if(r7){
+ const video=document.createElement('video');video.id='intro';video.playsInline=true;video.preload='auto';
+ video.src='intro-r7.mp4';video.poster='poster-r7.png';
+ audio.replaceWith(video);audio=video;stage.classList.add('r7');
+}
 const sound=document.getElementById('sound'),volume=document.getElementById('volume');
 const tags={greek:'el',english:'en',german:'de',french:'fr',spanish:'es',korean:'ko',chinese:'zh',italian:'it',russian:'ru',japanese:'ja',portuguese:'pt',turkish:'tr',arabic:'ar',hindi:'hi'};
 document.documentElement.lang=tags[lang];
@@ -27,7 +34,7 @@ function updateSound(){const label=soundLabels[lang][audio.muted?1:0];sound.text
 audio.volume=.72;updateSound();sound.addEventListener('click',()=>{audio.muted=!audio.muted;updateSound();});
 volume.addEventListener('input',()=>{audio.volume=Math.max(0,Math.min(1,Number(volume.value)/100));if(audio.volume>0)audio.muted=false;updateSound();});
 button.textContent=skip+' ⏵';
-// Use the original intro soundtrack with the Spectrum artwork.
+// R5 retains its original soundtrack-only presentation; verified R7 uses its actual video.
 let finished=false;
 function done(reason){if(finished)return;finished=true;audio.pause();window.chrome?.webview?.postMessage(reason);}
 button.addEventListener('click',()=>done('skip'));document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.code==='Space'&&!e.target.closest('button,input'))){e.preventDefault();done('skip');}});audio.addEventListener('ended',()=>done('ended'));audio.addEventListener('error',()=>done('error'));
