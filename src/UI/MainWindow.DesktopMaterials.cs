@@ -45,11 +45,16 @@ public sealed partial class MainWindow
             if (open.ShowDialog(this) != DialogResult.OK) return;
             try
             {
-                Save(DesktopMaterial.ImportTheme(open.FileName, UiTheme.PageBackground.GetBrightness() < .5f), rebuild: true);
-                status.Text = StudioText("Imported tint, opacity, blur, lens, rim and corners.",
-                    "Εισήχθησαν απόχρωση, αδιαφάνεια, θάμπωμα, διάθλαση, περίγραμμα και γωνίες.");
+                var expected=DesktopMaterials.ReadReview(target);
+                var proposed=DesktopMaterial.ImportTheme(open.FileName,UiTheme.PageBackground.GetBrightness()<.5f);
+                using var review=new DesktopMaterialReviewDialog(target,expected.Material,proposed);
+                if(review.ShowDialog(this)!=DialogResult.OK)return;
+                DesktopMaterials.SetReviewed(target,expected,proposed);
+                material=proposed;
+                RefreshMaterialControls(rebuild:true);
+                status.Text = StudioText("Reviewed material imported.","Εισήχθη το ελεγμένο υλικό.");
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
             {
                 status.Text = ex.Message;
             }
@@ -61,6 +66,11 @@ public sealed partial class MainWindow
         {
             material = next.Normalized();
             DesktopMaterials.Set(target, material);
+            RefreshMaterialControls(rebuild);
+        }
+
+        void RefreshMaterialControls(bool rebuild)
+        {
             refreshing = true;
             try { picker?.SetItems(names, names[Array.IndexOf(modes, material.Mode)]); }
             finally { refreshing = false; }

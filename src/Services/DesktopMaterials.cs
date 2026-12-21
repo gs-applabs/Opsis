@@ -107,9 +107,10 @@ public sealed record DesktopMaterial(string Mode = "Default", string Tint = "#1E
 
 internal static class DesktopMaterials
 {
-    internal static DesktopMaterial Get(DesktopSurface surface)
+    internal static DesktopMaterial Get(DesktopSurface surface) => ReadMaterial(AppSettings.Peek(),surface);
+
+    private static DesktopMaterial ReadMaterial(AppSettings settings,DesktopSurface surface)
     {
-        var settings = AppSettings.Peek();
         var material = surface switch
         {
             DesktopSurface.Containers => settings.ContainerMaterial,
@@ -138,11 +139,36 @@ internal static class DesktopMaterials
         ThemeManager.RefreshOpsisAccent();
     }
 
+    internal sealed record MaterialReview(DesktopMaterial Material,string WidgetMode,int WidgetTintPercent,string WidgetTintColor);
+
+    private static MaterialReview Snapshot(AppSettings settings,DesktopSurface surface) =>
+        new(ReadMaterial(settings,surface),surface==DesktopSurface.Widgets?settings.WidgetsThemeMode:"",
+            surface==DesktopSurface.Widgets?settings.WidgetsTintPercent:0,
+            surface==DesktopSurface.Widgets?settings.WidgetsTintColor:"");
+
+    internal static MaterialReview ReadReview(DesktopSurface surface) => Snapshot(AppSettings.Load(),surface);
+
+    internal static void SetReviewed(DesktopSurface surface,MaterialReview expected,DesktopMaterial proposed)
+    {
+        proposed=proposed.Normalized();
+        AppSettings.Update(settings=>
+        {
+            if(Snapshot(settings,surface)!=expected)
+                throw new InvalidOperationException("Material settings changed; reopen the import review.");
+            Apply(settings,surface,proposed);
+        });
+        ThemeManager.RaiseRepainted();
+    }
+
     internal static void Set(DesktopSurface surface, DesktopMaterial material)
     {
         material = material.Normalized();
-        AppSettings.Update(settings =>
-        {
+        AppSettings.Update(settings => Apply(settings,surface,material));
+        ThemeManager.RaiseRepainted();
+    }
+
+    private static void Apply(AppSettings settings,DesktopSurface surface,DesktopMaterial material)
+    {
         switch (surface)
         {
             case DesktopSurface.Containers: settings.ContainerMaterial = material; break;
@@ -153,7 +179,5 @@ internal static class DesktopMaterials
                 else if (material.Mode == "Solid") { settings.WidgetsThemeMode = "Transparent"; settings.WidgetsTintPercent = 100; settings.WidgetsTintColor = "Material"; }
                 break;
         }
-        });
-        ThemeManager.RaiseRepainted();
     }
 }

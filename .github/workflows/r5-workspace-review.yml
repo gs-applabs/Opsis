@@ -10,6 +10,9 @@ on:
       - 'src/UI/MainWindow.ContainerWorkspace.cs'
       - 'src/UI/ContainerWorkspaceSelectionDialog.cs'
       - 'src/Containers/ContainerHost.Organization.cs'
+      - 'src/Services/DesktopMaterials.cs'
+      - 'src/UI/MainWindow.DesktopMaterials.cs'
+      - 'src/UI/DesktopMaterialReviewDialog.cs'
       - 'src/Services/WindowRulesEngine.cs'
       - 'src/UI/MainWindow.Experience.cs'
       - 'src/UI/WindowRuleReviewDialog.cs'
@@ -72,6 +75,12 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/window-dock-review --window-dock-review
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing desktop material review evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/desktop-material-review --desktop-material-review
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -88,4 +97,6 @@ jobs:
             evidence/explorer-library/explorer-library-report.json
             evidence/window-dock-review/*.png
             evidence/window-dock-review/window-dock-review-report.json
+            evidence/desktop-material-review/*.png
+            evidence/desktop-material-review/desktop-material-review-report.json
           if-no-files-found: warn

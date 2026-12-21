@@ -53,16 +53,24 @@ public sealed class OpsisTaskbarDesignerForm : Form
         Font = UiTheme.FontBody;
         BackColor = UiTheme.PageBackground;
         ForeColor = UiTheme.TextPrimary;
-        _heading.Height=84;
+        // A single table owns the four regions. With overlapping docked
+        // siblings, DrawToBitmap (and some layouts) painted the grid over
+        // the header, diagram and footer even though Visible was true.
+        var body=new TableLayoutPanel {Name="taskbar-designer-layout",Dock=DockStyle.Fill,ColumnCount=1,RowCount=4};
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.Absolute,190));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _heading.Name="taskbar-designer-heading";_heading.Dock=DockStyle.Fill;_heading.AutoSize=true;
         _heading.Text = "Opsis Taskbar Designer";
         _heading.Padding = new Padding(12, 10, 10, 5);
-        Controls.Add(_heading);
+        _heading.MaximumSize=new Size(850,0);
         var grid = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true,
+            Name="taskbar-designer-settings",Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true,
             Padding = new Padding(12, 10, 8, 8)
         };
-        Controls.Add(grid);
         _style.Items.AddRange(new object[] { "Classic", "Compact", "Glass" });
         _alignment.Items.AddRange(new object[] { "Left", "Center" });
         _edge.Items.AddRange(new object[] { "Native", "Top", "Bottom", "Left", "Right" });
@@ -131,8 +139,8 @@ public sealed class OpsisTaskbarDesignerForm : Form
         grid.Controls.Add(refreshPlacement);
         _sampleCount.ValueChanged+=(_,_)=>DrawPreview();
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize=true, WrapContents=true, Padding = new Padding(12, 7, 5, 5) };
-        var apply = new Button { Text = "Apply / Εφαρμογή", Width = 145, Height = 34 };
+        var actions = new FlowLayoutPanel {Name="taskbar-designer-actions", Dock=DockStyle.Fill, AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink, WrapContents=true, Padding = new Padding(12, 7, 5, 5) };
+        var apply = new Button {Name="taskbar-designer-apply",Text = "Apply / Εφαρμογή", Width = 145, Height = 34 };
         var restore = new Button { Text = "Default / Προεπιλογή", Width = 155, Height = 34 };
         var system = new Button { Text = "Windows taskbar settings", Width = 195, Height = 34 };
         var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
@@ -140,11 +148,12 @@ public sealed class OpsisTaskbarDesignerForm : Form
         var reload=new Button {Text=MainWindow.StudioText("Reload saved","Επαναφόρτωση"),AutoSize=true};
         reload.Click+=(_,_)=>LoadMonitor(discardDraft:true);
         actions.Controls.Add(apply); actions.Controls.Add(restore); actions.Controls.Add(reload); actions.Controls.Add(system); actions.Controls.Add(shellPicker);
-        Controls.Add(actions);
-        Controls.Add(_preview);
-        _preview.BringToFront();
-        actions.BringToFront();
-        _heading.BringToFront();
+        _preview.Dock=DockStyle.Fill;
+        body.Controls.Add(_heading,0,0);body.Controls.Add(grid,0,1);
+        body.Controls.Add(_preview,0,2);body.Controls.Add(actions,0,3);
+        body.ClientSizeChanged+=(_,_)=>{int width=Math.Max(180,body.ClientSize.Width-10);
+            if(_heading.MaximumSize.Width!=width)_heading.MaximumSize=new Size(width,0);};
+        Controls.Add(body);
 
         void Redraw() { if (_loading) return; FillProfile(); DrawPreview(); }
         _middle.SelectedIndexChanged += (_, _) => Redraw();

@@ -2554,6 +2554,51 @@
       "validation": "P105 exact run 50863985415 68/68 observed log PASS, weather/design/continuity success. Add 11 deterministic/store assertions and 10 actual UI assertions in en/el; four captures; new exact CI pending.",
       "limitations": "Monitor diagram uses snapshot, not a physical window move, no cross-process lock guarantee, no automatic activation. DeskStrip launch execution and FLOAT/Glass runtime are unchanged; no physical/mixed DPI acceptance. Wallpaper work paused.",
       "assetRights": "Own native controls, existing first-party theme and geometry; no copied assets."
+    },
+    {
+      "id": "R5-P107-ACTUAL-TASKBAR-LAYOUT-MATERIAL-REVIEW",
+      "kind": "design",
+      "target": "Taskbar Designer real screenshot defect and existing desktop material import",
+      "paths": [
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/Services/DesktopMaterials.cs",
+        "src/UI/MainWindow.DesktopMaterials.cs",
+        "src/UI/DesktopMaterialReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50863985415/artifacts/17463549819",
+          "type": "Actual P105 artifact 17463549819 inspected: 14 PNGs; both taskbar full form captures show settings covering header, diagram and action footer; separate conflict fixture is visible",
+          "version": "bea765c0687958552081707aaf9f1e94111c1aab"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/95c89dfdf51d1c4f69e2357d00f51293d347769b/src/UI/OpsisTaskbarDesignerForm.cs",
+          "type": "actual preceding four independently docked siblings",
+          "version": "95c89dfdf51d1c4f69e2357d00f51293d347769b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/95c89dfdf51d1c4f69e2357d00f51293d347769b/src/UI/MainWindow.DesktopMaterials.cs",
+          "type": "actual immediate JSON import path",
+          "version": "95c89dfdf51d1c4f69e2357d00f51293d347769b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/95c89dfdf51d1c4f69e2357d00f51293d347769b/src/Services/DesktopMaterials.cs",
+          "type": "existing normalized material and atomic AppSettings update contract",
+          "version": "95c89dfdf51d1c4f69e2357d00f51293d347769b"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs",
+          "type": "Microsoft explicit review/cancel guidance, read 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Replace overlapping docked siblings with one native four-row table layout; verify each actual region has non-overlapping screen rectangle and apply footer within form. Preserve all earlier geometry and persistence code. Existing material JSON import gains explicit before/after normalized changed values and accurately composited tint swatches, not simulated GPU/DWM effects; fresh target material and widget transparency snapshot checked within existing AppSettings.Update lock. Reuse existing widget side effects and repaint owner. Original palette and accessibility preserved.",
+      "validation": "P105 real artifact downloaded and visually inspected. P106 design/continuity success, focused compile and previous four UI steps passed at observation; new Window/Dock run not completed at observation. Add four layout assertions plus seven material assertions and two real material dialog captures; exact CI pending.",
+      "limitations": "Layout correction must be verified against new actual form PNG, not merely geometry tests. Material swatches are color only and do not certify GPU glass, exact appearance on physical display or complete EPIFANEIA/FLOAT. No wallpaper changes.",
+      "assetRights": "Original first-party controls and inspected first-party CI images; no third-party graphics."
     }
   ]
 }

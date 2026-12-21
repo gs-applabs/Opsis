@@ -39,6 +39,36 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--desktop-material-review")
+            {
+                var materialBefore=DesktopMaterial.Preset("Frosted");
+                var materialAfter=materialBefore with {Mode="Custom",Tint="#336699",Opacity=50,Radius=30,ItemFontSize=18};
+                var materialDiff=DesktopMaterialReviewDialog.Differences(materialBefore,materialAfter);
+                Verify(materialDiff.Select(x=>x.Key).SequenceEqual(new[]{"Mode","Tint","Opacity","Radius","Item font size"}),"material review lists exact normalized changes");
+                Verify(DesktopMaterialReviewDialog.TintComposite(materialAfter,Color.White).ToArgb()==Color.FromArgb(153,179,204).ToArgb(),"material swatch uses exact alpha composite");
+                var materialSnapshot=DesktopMaterials.ReadReview(DesktopSurface.Containers);
+                DesktopMaterials.SetReviewed(DesktopSurface.Containers,materialSnapshot,materialAfter);
+                Verify(DesktopMaterials.ReadReview(DesktopSurface.Containers).Material==materialAfter,"reviewed material writes only selected surface");
+                bool materialStale=false;
+                try{DesktopMaterials.SetReviewed(DesktopSurface.Containers,materialSnapshot,materialBefore);}catch(InvalidOperationException){materialStale=true;}
+                Verify(materialStale&&DesktopMaterials.ReadReview(DesktopSurface.Containers).Material==materialAfter,"stale material import rejected");
+                var materialWidgetSnapshot=DesktopMaterials.ReadReview(DesktopSurface.Widgets);
+                DesktopMaterials.SetReviewed(DesktopSurface.Widgets,materialWidgetSnapshot,DesktopMaterial.Preset("Solid"));
+                var materialWidgetActual=DesktopMaterials.ReadReview(DesktopSurface.Widgets);
+                Verify(materialWidgetActual.WidgetMode=="Transparent"&&materialWidgetActual.WidgetTintPercent==100&&materialWidgetActual.WidgetTintColor=="Material","reviewed widget import retains existing side effect contract");
+                foreach(var materialLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(materialLanguage);
+                    using var materialDialog=new DesktopMaterialReviewDialog(DesktopSurface.Containers,materialBefore,materialAfter);
+                    materialDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var materialTable=AllControls(materialDialog).OfType<ListView>().Single(x=>x.Name=="desktop-material-differences");
+                    Verify(materialTable.Items.Count==5&&materialDialog.CancelButton!=null,"actual "+materialLanguage+" material review has exact changed rows and cancellation");
+                    using(var frame=new Bitmap(materialDialog.Width,materialDialog.Height)){materialDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,materialDialog.Size));frame.Save(Path.Combine(output,$"desktop-material-{materialLanguage}.png"));}
+                    materialDialog.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"desktop-material-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual import review, isolated settings writes, swatch only, no GPU rendering",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--window-dock-review")
             {
                 var ruleDisplays=new[]{new MonitorTopologyService.Display("left","DISPLAY2",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),144,false),
@@ -177,6 +207,15 @@ internal static class Program
                     taskDesigner.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
                     var taskPreview=AllControls(taskDesigner).OfType<TaskbarPlacementPreview>().Single();
                     Verify(taskPreview.Visible && taskPreview.Height>72 && taskPreview.AccessibleName.Length>0,"actual "+taskLanguage+" designer uses accessible placement diagram");
+                    var taskRegions=new[]{"taskbar-designer-heading","taskbar-designer-settings","taskbar-placement-preview","taskbar-designer-actions"}
+                        .Select(id=>AllControls(taskDesigner).Single(c=>c.Name==id)).ToArray();
+                    Rectangle TaskRect(Control c)=>new(c.PointToScreen(Point.Empty),c.ClientSize);
+                    Verify(taskRegions.All(c=>c.Visible&&c.Width>0&&c.Height>0) &&
+                        taskRegions.SelectMany((c,i)=>taskRegions.Skip(i+1).Select(other=>!TaskRect(c).IntersectsWith(TaskRect(other)))).All(x=>x),
+                        "actual "+taskLanguage+" four designer regions do not overlap");
+                    var taskApply=AllControls(taskDesigner).Single(c=>c.Name=="taskbar-designer-apply");
+                    Verify(TaskRect(taskRegions[3]).Contains(TaskRect(taskApply))&&TaskRect(taskDesigner).Contains(TaskRect(taskApply)),
+                        "actual "+taskLanguage+" apply button within visible footer");
                     using(var taskFrame=new Bitmap(taskDesigner.Width,taskDesigner.Height))
                     {
                         taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
