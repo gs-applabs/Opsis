@@ -1,8 +1,10 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg" alt="OPSIS — Desktop Customization" width="100%"/></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg" alt="OPSIS Spectrum — Desktop Customization" width="100%"/></picture></p>
 
 <p align="center"><a href="https://github.com/gs-applabs/Opsis/releases/latest"><img alt="Latest published release" src="https://img.shields.io/github/v/release/gs-applabs/Opsis?label=release"/></a> <a href="https://github.com/gs-applabs/Opsis/releases"><img alt="All release asset downloads, not unique users" src="https://img.shields.io/github/downloads/gs-applabs/Opsis/total?label=asset%20downloads"/></a> <a href="https://github.com/gs-applabs/Opsis/actions/workflows/windows-audit.yml"><img alt="CI workflow status" src="https://github.com/gs-applabs/Opsis/actions/workflows/windows-audit.yml/badge.svg"/></a> <a href="https://github.com/gs-applabs/Opsis/actions/workflows/product-snapshots.yml"><img alt="Screenshot workflow status" src="https://github.com/gs-applabs/Opsis/actions/workflows/product-snapshots.yml/badge.svg"/></a></p>
 
 <p align="center"><a href="docs/GS-APP-LABS-FAQ.md">FAQ / Συχνές ερωτήσεις</a> · <a href="https://github.com/gs-applabs/Opsis/issues/new/choose">Feedback / Προτάσεις</a></p>
+
+<h1 align="center">OPSIS Spectrum</h1>
 
 <p align="center"><strong>Make Windows feel like your own.</strong><br/>Μεταμόρφωσε την επιφάνεια εργασίας σου με κινούμενα φόντα, widgets και εργαλεία εξατομίκευσης.</p>
 
@@ -48,7 +50,7 @@ For the newest installer always use [latest published release](https://github.co
 1. Download [OpsisSetup.exe](https://github.com/gs-applabs/Opsis/releases/download/v2.8.0.2511/OpsisSetup.exe) and its [SHA-256 checksum](https://github.com/gs-applabs/Opsis/releases/download/v2.8.0.2511/OpsisSetup.exe.sha256).
 2. Compare the checksum using `Get-FileHash .\OpsisSetup.exe -Algorithm SHA256`.
 3. Install on Windows x64 with .NET 11 Desktop Runtime and WebView2 Runtime for web-rendered scenes. Close any running older version first.
-4. Open OPSIS and choose your workspace. See the [Greek user and build guide](README-EL.md).
+4. Open OPSIS Spectrum and choose your workspace. See the [Greek user and build guide](README-EL.md).
 
 The installer is unsigned. Review operating-system warnings rather than bypassing them. / Ο εγκαταστάτης δεν έχει ψηφιακή υπογραφή· ελέγξτε την προέλευση και το SHA-256.
 
@@ -58,7 +60,7 @@ The installer is unsigned. Review operating-system warnings rather than bypassin
 
 Clean interactive Windows 11 installation, mixed-DPI multi-monitor and full language visual checks are not confirmed in these release notes. / Δεν έχει ολοκληρωθεί κάθε διαδραστικός έλεγχος σε Windows 11 και πολλαπλές οθόνες.
 
-## The OPSIS ecosystem / Οικοσύστημα
+## The OPSIS Spectrum ecosystem / Οικοσύστημα
 
 | Application | Role |
 |---|---|

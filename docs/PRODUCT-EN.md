@@ -1,6 +1,6 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg" width="100%" alt="OPSIS"/></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/opsis-light.svg" width="100%" alt="OPSIS Spectrum"/></picture>
 
-# OPSIS — Product guide
+# OPSIS Spectrum — Product guide
 
 [Ελληνικά](PRODUCT-EL.md) · [Full README](../README.md)
 

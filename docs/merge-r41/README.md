@@ -41,3 +41,7 @@ Each branch has a JSON ledger under docs/merge-r41/remaining. For 24 refs, compa
 ## GIGA 47C — exact current-tree recheck
 
 Compared all 25 historical ledgers against the nontruncated current tree `dc395d352e8eea2d25d17ba6fe523a0badae3045`. All 25 original tips remain unchanged in current refs; current ref inventory 162. 3716 ledger rows (overlap across branches): 1169 identical, 1274 divergent, 1107 absent, 166 incoming-deletion rows. 0 previously pending rows became exact incoming-blob matches. This is an updated reconciliation queue, not proof of missing features or semantic acceptance. No branch replay, deletion, or production promotion. Exact per-branch counts and current refs: [P47 reconciliation](P47-CURRENT-RECONCILIATION.json).
+
+## Session 01B — current named-ref ancestry (2026-12-21)
+
+Compared 161 named non-archive refs against candidate `d52d264b91441294c75eecca8751b7dae9b8a209`, excluding the candidate itself and archive/3.0.0.3200-rc-7a055f1. 160 had zero incoming commits; fix/media-suite-icon had three incoming commits, but its actual icon Git blob fc93d91e2a35d9290019461106875e1c95c50215 and SOURCES.json content already match the candidate, and the same design entry exists with newer validation wording. Do not replay older branding metadata. This confirms named-ref ancestry coverage, not semantic feature closure. All prior pending ledger rows remain open until individually assessed; no full visual, physical or release certification.

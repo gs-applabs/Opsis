@@ -1761,6 +1761,32 @@
       "validation": "Locale JSON parse and scoped textual replacements checked before commit; exact Windows build, installer upgrade, layout and accessibility screenshots pending.",
       "limitations": "This pass changes display text only. Legacy shortcut filenames and directory, remaining runtime labels, external banner assets, repository slug and full physical acceptance remain open. No new logo or preview.",
       "assetRights": "No new or modified graphics."
+    },
+    {
+      "id": "R41-SESSION01B-SPECTRUM-DOC-BRAND",
+      "kind": "design",
+      "target": "Existing OPSIS Spectrum public product documentation",
+      "paths": [
+        "README.md",
+        "docs/PRODUCT-EN.md",
+        "docs/PRODUCT-EL.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d52d264b91441294c75eecca8751b7dae9b8a209/AGENTS.md",
+          "type": "existing project identity",
+          "version": "3800 candidate"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d52d264b91441294c75eecca8751b7dae9b8a209/tools/intro/icons/spectrum-glass-transparent.png",
+          "type": "existing Spectrum brand asset reference",
+          "version": "3800 candidate"
+        }
+      ],
+      "decisions": "Use approved OPSIS Spectrum display name on product documentation while retaining real existing banners, release URLs and historical release labels. No asset redesign or identifier migration.",
+      "validation": "Scoped textual replacement; existing actual UI screenshots untouched.",
+      "limitations": "External banner image branding, runtime labels, installed upgrade and visual acceptance still require review.",
+      "assetRights": "No new artwork or modifications to existing artwork."
     }
   ]
 }
