@@ -39,6 +39,56 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2 && args[1]=="--explorer-library-review")
+            {
+                var explorerSaved=new Dictionary<string,string[]>(StringComparer.OrdinalIgnoreCase)
+                {{"same",new[]{@"C:\Work"}},{"conflict",new[]{@"C:\Old"}}};
+                var explorerIncoming=new ExplorerSessionStore.SessionLibrary(1,new[]{
+                    new ExplorerSessionStore.PortableSession(1,"New",new[]{@"C:\New"}),
+                    new ExplorerSessionStore.PortableSession(1,"Same",new[]{@"C:\Work"}),
+                    new ExplorerSessionStore.PortableSession(1,"Conflict",new[]{@"C:\Other"})});
+                var explorerReview=ExplorerSessionStore.BuildLibraryReview(explorerIncoming,explorerSaved);
+                Verify(explorerReview.Rows.Select(x=>x.State).SequenceEqual(new[]{"New","Identical","Conflict"}),"library preview classifies with existing merge policy");
+                Verify(explorerReview.Rows[2].SavedFolders.SequenceEqual(new[]{@"C:\Old"}),"conflict preserves saved ordered paths");
+                Verify(explorerReview.Token==ExplorerSessionStore.BuildLibraryReview(explorerIncoming,explorerSaved.Reverse().ToDictionary(x=>x.Key,x=>x.Value)).Token,"library token stable independent of catalogue enumeration");
+                explorerSaved["conflict"]=new[]{@"C:\Changed"};
+                Verify(explorerReview.Token!=ExplorerSessionStore.BuildLibraryReview(explorerIncoming,explorerSaved).Token,"library token detects changed saved paths");
+                Verify(ExplorerSessionStore.FitsLibraryCapacity(31,1)&&!ExplorerSessionStore.FitsLibraryCapacity(31,2),"library capacity rejects entire overflow");
+                var explorerActual=ExplorerSessionStore.ReviewLibrary(explorerIncoming);
+                var explorerResult=ExplorerSessionStore.MergeReviewedLibrary(explorerIncoming,explorerActual.Token);
+                Verify(explorerResult.Added==3,"reviewed merge persists only fixture metadata");
+                bool explorerRejected=false;
+                try{ExplorerSessionStore.MergeReviewedLibrary(explorerIncoming,explorerActual.Token);}catch(InvalidOperationException){explorerRejected=true;}
+                Verify(explorerRejected,"stale import review rejected before write");
+                foreach(var explorerLanguage in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(explorerLanguage);
+                    using var explorerDialog=new ExplorerLibraryReviewDialog(explorerReview);
+                    explorerDialog.Show();for(int n=0;n<12;n++){Application.DoEvents();Thread.Sleep(20);}
+                    var explorerTable=AllControls(explorerDialog).OfType<ListView>().Single(x=>x.Name=="explorer-library-items");
+                    var explorerDetail=AllControls(explorerDialog).OfType<TextBox>().Single(x=>x.Name=="explorer-library-details");
+                    Button ExplorerButton(string id)=>AllControls(explorerDialog).OfType<Button>().Single(x=>x.Name==id);
+                    Verify(explorerTable.Items.Count==3&&explorerTable.CheckedItems.Count==1&&ExplorerButton("explorer-library-apply").Enabled,"actual "+explorerLanguage+" review selects only new entries");
+                    explorerTable.Items[0].Selected=false;explorerTable.Items[2].Selected=true;Application.DoEvents();
+                    Verify(explorerDetail.Text.Contains(@"C:\Other")&&explorerDetail.Text.Contains(@"C:\Old"),"actual "+explorerLanguage+" conflict compares full paths");
+                    using(var explorerFrame=new Bitmap(explorerDialog.Width,explorerDialog.Height))
+                    {
+                        explorerDialog.DrawToBitmap(explorerFrame,new Rectangle(Point.Empty,explorerDialog.Size));
+                        explorerFrame.Save(Path.Combine(output,$"explorer-library-{explorerLanguage}.png"));
+                    }
+                    ExplorerButton("explorer-library-none").PerformClick();Application.DoEvents();
+                    Verify(!ExplorerButton("explorer-library-apply").Enabled,"actual "+explorerLanguage+" empty selection cannot import");
+                    ExplorerButton("explorer-library-new").PerformClick();Application.DoEvents();
+                    Verify(ExplorerButton("explorer-library-apply").Enabled,"actual "+explorerLanguage+" select new restores valid selection");
+                    explorerDialog.Close();
+                    using var explorerCapacityDialog=new ExplorerLibraryReviewDialog(explorerReview with {ExistingCount=32});
+                    explorerCapacityDialog.Show();Application.DoEvents();
+                    Verify(!AllControls(explorerCapacityDialog).OfType<Button>().Single(x=>x.Name=="explorer-library-apply").Enabled,"actual "+explorerLanguage+" overflow blocked");
+                    explorerCapacityDialog.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"explorer-library-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual library review and isolated fixture metadata transaction; no native Explorer actions",checks}));
+                return 0;
+            }
             if(args.Length==2 && args[1]=="--taskbar-placement")
             {
                 var taskScreen=new Rectangle(-1920,0,1920,1080);

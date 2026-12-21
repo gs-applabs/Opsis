@@ -2464,6 +2464,45 @@
       "validation": "P103 run 50858457001 40/40 observed log PASS (30 workspace/container and 10 Start); design, continuity and weather runs successful. New nine deterministic geometry/token checks plus two actual designer checks and four PNG captures (two real form, two explicit fixture diagram) pending.",
       "limitations": "No new FLOAT runtime change, physical mixed DPI/hotplug or complete live shell parity. Read-only diagram excludes compatibility/fullscreen runtime decisions; sample count and snapshot not live inventory. Token prevents stale in-process save and checks fresh persisted values, not an interprocess locking guarantee. No wallpaper changes.",
       "assetRights": "Original diagram, first-party controls and existing algorithms; factual Microsoft documentation, no assets copied."
+    },
+    {
+      "id": "R5-P105-EXPLORER-LIBRARY-REVIEW",
+      "kind": "design",
+      "target": "Existing Explorer session library import review",
+      "paths": [
+        "src/Services/ExplorerSessionStore.cs",
+        "src/UI/OpsisExplorerStudioForm.cs",
+        "src/UI/ExplorerLibraryReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9b06affb22d758329e5ecd7459a34feedb42ee57/src/UI/OpsisExplorerStudioForm.cs",
+          "type": "actual preceding library import checked list",
+          "version": "9b06affb22d758329e5ecd7459a34feedb42ee57"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9b06affb22d758329e5ecd7459a34feedb42ee57/src/Services/ExplorerSessionStore.cs",
+          "type": "existing bounded non-destructive merge and recovery owner",
+          "version": "9b06affb22d758329e5ecd7459a34feedb42ee57"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/listview-and-gridview",
+          "type": "Microsoft collection control selection and structured data design; read 2026-12-21; native WinForms control retained",
+          "version": "2026-12-21"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/accessibility/keyboard-accessibility",
+          "type": "Microsoft explicit focus order and disabled control guidance; read 2026-12-21",
+          "version": "2026-12-21"
+        }
+      ],
+      "decisions": "Replace existing name/count checklist with themed native table of actual new/identical/conflict outcomes, ordered incoming and saved paths, explicit selected counts and capacity. Default select only new; disabled import for no additions or capacity overflow; keyboard reachable controls and system high contrast. Share classification with original merge owner, reject stale saved catalogue token under existing lock; preserve non-overwrite and atomic recovery behavior. No folder availability probes, native actions or alternate session engine.",
+      "validation": "P104 all four runs succeeded, exact focused run 50861038931 51/51 observed PASS. Add seven fixture service assertions including actual isolated metadata merge/stale rejection and ten native UI assertions, two actual dialog captures; pending new run.",
+      "limitations": "Metadata review, not live Explorer tab restoration, FLOAT or physical shell acceptance. Existing merge owner reads saved catalogue under process lock, not cross-process guarantee. No wallpaper changes.",
+      "assetRights": "Original native UI and first-party code, no copied assets."
     }
   ]
 }

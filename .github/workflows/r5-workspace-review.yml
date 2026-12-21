@@ -10,6 +10,9 @@ on:
       - 'src/UI/MainWindow.ContainerWorkspace.cs'
       - 'src/UI/ContainerWorkspaceSelectionDialog.cs'
       - 'src/Containers/ContainerHost.Organization.cs'
+      - 'src/UI/OpsisExplorerStudioForm.cs'
+      - 'src/UI/ExplorerLibraryReviewDialog.cs'
+      - 'src/Services/ExplorerSessionStore.cs'
       - 'src/UI/OpsisTaskbarDesignerForm.cs'
       - 'src/UI/TaskbarPlacementPreview.cs'
       - 'src/Services/OpsisTaskbarDesigner.cs'
@@ -52,6 +55,12 @@ jobs:
         run: |
           dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/taskbar-placement --taskbar-placement
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing Explorer library review evidence independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release --no-build -- evidence/explorer-library --explorer-library-review
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,4 +73,6 @@ jobs:
             evidence/start-pin-review/start-pin-review-report.json
             evidence/taskbar-placement/*.png
             evidence/taskbar-placement/taskbar-placement-report.json
+            evidence/explorer-library/*.png
+            evidence/explorer-library/explorer-library-report.json
           if-no-files-found: warn

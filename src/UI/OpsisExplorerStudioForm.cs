@@ -316,14 +316,11 @@ public sealed class OpsisExplorerStudioForm : EraChromeWindow
                 using var picker=new OpenFileDialog { Filter="Explorer library (*.json)|*.json", CheckFileExists=true };
                 if(picker.ShowDialog(dialog)!=DialogResult.OK)return;
                 var library=ExplorerSessionStore.ReadLibrary(picker.FileName);
-                using var review=new Form { Text="Review library / Έλεγχος βιβλιοθήκης", StartPosition=FormStartPosition.CenterParent, ClientSize=new Size(650,420), BackColor=UiTheme.PageBackground, ForeColor=UiTheme.TextPrimary };
-                var entries=new CheckedListBox { Dock=DockStyle.Fill, CheckOnClick=true, HorizontalScrollbar=true };
-                foreach(var item in library.Sessions)entries.Items.Add($"{item.Name} — {item.Folders.Length} folders",true);
-                var apply=new Button { Dock=DockStyle.Bottom, Height=38, Text="Import checked; keep existing / Εισαγωγή χωρίς αντικατάσταση", DialogResult=DialogResult.OK };
-                review.Controls.Add(entries);review.Controls.Add(apply);review.AcceptButton=apply;
+                var snapshot=ExplorerSessionStore.ReviewLibrary(library);
+                using var review=new ExplorerLibraryReviewDialog(snapshot);
                 if(review.ShowDialog(dialog)!=DialogResult.OK)return;
-                var checkedRows=entries.CheckedIndices.Cast<int>().Select(i=>library.Sessions[i]).ToArray();
-                var result=ExplorerSessionStore.MergeLibrary(new ExplorerSessionStore.SessionLibrary(1,checkedRows));
+                var result=ExplorerSessionStore.MergeReviewedLibrary(
+                    new ExplorerSessionStore.SessionLibrary(1,review.SelectedSessions),snapshot.Token);
                 RefreshNamed();MessageBox.Show(dialog,$"Added / Προστέθηκαν: {result.Added}\nIdentical retained / Ίδιες διατηρήθηκαν: {result.Existing}\nName conflicts skipped / Συνώνυμες διαφορετικές παραλείφθηκαν: {result.Conflicts}","Opsis");
             });
             renameNamed.Click += (_, _) => TryAction(() =>

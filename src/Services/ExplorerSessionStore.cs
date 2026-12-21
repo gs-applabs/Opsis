@@ -239,25 +239,50 @@ public static class ExplorerSessionStore
             () => RequirePortableSessionPath(destination));
     }
 
-    // Non-destructive import. Validate the entire reviewed library before any write;
-    // existing session names always win and capacity overflow rejects the whole batch.
-    public static LibraryImportResult MergeLibrary(SessionLibrary library)
+    internal sealed record LibraryReviewRow(PortableSession Session,string State,string[] SavedFolders);
+    internal sealed record LibraryReview(string Token,int ExistingCount,IReadOnlyList<LibraryReviewRow> Rows);
+    internal static LibraryReview BuildLibraryReview(SessionLibrary library,IReadOnlyDictionary<string,string[]> saved)
     {
         var incoming=ParseLibrary(JsonSerializer.Serialize(library));
+        var existing=saved.ToDictionary(x=>x.Key,x=>x.Value.ToArray(),StringComparer.OrdinalIgnoreCase);
+        var rows=incoming.Sessions.Select(row=>
+        {
+            if(!existing.TryGetValue(row.Name,out var old))return new LibraryReviewRow(row,"New",Array.Empty<string>());
+            return new LibraryReviewRow(row,old.SequenceEqual(row.Folders,StringComparer.OrdinalIgnoreCase)?"Identical":"Conflict",old);
+        }).ToArray();
+        // Canonical key ordering keeps the token independent of enumeration order.
+        var token=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(existing.OrderBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToArray())));
+        return new(token,existing.Count,rows);
+    }
+
+    internal static LibraryReview ReviewLibrary(SessionLibrary library)
+    {
+        lock(SessionGate)return BuildLibraryReview(library,ReadNamedCore());
+    }
+
+    internal static bool FitsLibraryCapacity(int existing,int additions) =>
+        existing>=0 && additions>=0 && existing<=MaximumNamedSessions && additions<=MaximumNamedSessions-existing;
+
+    // Non-destructive import. The same classification drives preview and write.
+    // Review tokens reject stale catalogue state before any writes.
+    public static LibraryImportResult MergeLibrary(SessionLibrary library) => MergeReviewedLibrary(library,null);
+
+    internal static LibraryImportResult MergeReviewedLibrary(SessionLibrary library,string? expectedToken)
+    {
         lock(SessionGate)
         {
-            var sessions=ReadNamedCore();int added=0,existing=0,conflicts=0;
-            foreach(var row in incoming.Sessions)
-            {
-                if(sessions.TryGetValue(row.Name,out var saved))
-                {
-                    if(saved.SequenceEqual(row.Folders,StringComparer.OrdinalIgnoreCase))existing++;
-                    else conflicts++;
-                    continue; // never replace existing metadata on library import
-                }
-                sessions.Add(row.Name,row.Folders.ToArray());added++;
-            }
-            if(sessions.Count>MaximumNamedSessions)throw new InvalidOperationException("Maximum 32 named sessions; no sessions imported.");
+            var sessions=ReadNamedCore();
+            var review=BuildLibraryReview(library,sessions);
+            if(expectedToken!=null && !StringComparer.Ordinal.Equals(expectedToken,review.Token))
+                throw new InvalidOperationException("Saved library changed; reopen the import review.");
+            int added=review.Rows.Count(x=>x.State=="New");
+            int existing=review.Rows.Count(x=>x.State=="Identical");
+            int conflicts=review.Rows.Count(x=>x.State=="Conflict");
+            if(!FitsLibraryCapacity(sessions.Count,added))
+                throw new InvalidOperationException("Maximum 32 named sessions; no sessions imported.");
+            foreach(var row in review.Rows.Where(x=>x.State=="New"))
+                sessions.Add(row.Session.Name,row.Session.Folders.ToArray());
             if(added>0){OpsisRecoveryHub.Snapshot("Before importing Explorer session library");WriteNamedCore(sessions);}
             return new LibraryImportResult(added,existing,conflicts);
         }
