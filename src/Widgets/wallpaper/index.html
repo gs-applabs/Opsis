@@ -835,8 +835,14 @@ function renderFrame(dt) {
     else if (OpsisStudioScenes.has(cfg.mode)) {
         studioTime += dt;
         const motion = studioPointer?.step(dt, studioPointerAllowed() ? cfg.studioPointerStrength : 0);
-        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime, motion, studioMotionVideo());
-        if (studioMotionAdmitted && OpsisStudioScenes.status?.().mode === 'poster') clearStudioMotion();
+        const video = studioMotionVideo();
+        OpsisStudioScenes.draw(ctx, cfg.mode, canvas.width, canvas.height, studioTime, motion, video);
+        const status = OpsisStudioScenes.status?.();
+        // Keep the procedural scene on a rejected texture. Latch admission until
+        // a real refresh, mode change or resume rather than retry each frame.
+        if (studioMotionAdmitted && (status?.mode === 'poster' || (video && !status?.hybrid))) {
+            videoRecovery?.reset();
+        }
     }
     else if (isWeatherMode(cfg.mode)) drawWeather(dt);
     else if (cfg.mode === 'Particles') drawParticles(dt);

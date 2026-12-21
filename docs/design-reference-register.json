@@ -2039,6 +2039,38 @@
       "validation": "Prior exact Signature 2/2 Windows PASS. New test creates diagnostic WebM through actual MediaRecorder, exercises existing recovery, compares decoded texture and fixed-time cursor frames, release and neutral procedural fallback; retain prior checks and include video regression suite. New exact CI pending.",
       "limitations": "No approved production WebM bytes in current tree; no 2K/4K authoring, full 3D, physical GPU/native input or installer acceptance; diagnostic clip is not a finished wallpaper.",
       "assetRights": "Existing authored Tide shader, newly generated synthetic test texture; no external media copied."
+    },
+    {
+      "id": "R41-ILW-04B-TIDE-AUTHORING-AND-FAILURE-BOUND",
+      "kind": "design",
+      "target": "Moonlit Tide original optional motion texture and fallback lifecycle",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/Widgets/wallpaper/index.html",
+        "docs/WALLPAPER_API.md",
+        "tools/wallpaper/render-tide-motion.py"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/aefced421aca925058ff09964f2341b2e8b84f12/src/Widgets/wallpaper/studio-scenes.js",
+          "type": "current Tide shader and texture owner",
+          "version": "ILW-04B"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/aefced421aca925058ff09964f2341b2e8b84f12/src/Widgets/wallpaper/video-recovery.js",
+          "type": "existing bounded decoder owner",
+          "version": "R4.1"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/aefced421aca925058ff09964f2341b2e8b84f12/docs/WALLPAPER_API.md",
+          "type": "existing authored interaction and local resource contract",
+          "version": "R4.1"
+        }
+      ],
+      "decisions": "Author an original bounded grayscale motion texture with integer periodic frequencies, independent from scene artwork. VP9 30 FPS, silent, test/2K/4K profiles, no auto-download or overwrite. Existing renderer supplies color and optics, rejects failed texture uploads and retires the decoder instead of retrying at frame rate.",
+      "validation": "Locally executed the exact authoring recipe test profile: ffprobe VP9 640x360 60 frames 30 FPS, no audio, 38,231 bytes, SHA-256 924e2fb4c9bed914500834a784ff618178976c28cd38f13bd4cea07a2b1a891a. Production 2K/4K renders and final CI pending.",
+      "limitations": "Original procedural texture recipe, not a fully authored standalone wallpaper. Test texture not tracked or shipped. No physical GPU/monitor, installer, 4K performance or approved art claim.",
+      "assetRights": "Original procedural source, no third-party art or media."
     }
   ]
 }

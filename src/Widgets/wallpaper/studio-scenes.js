@@ -388,7 +388,7 @@ void main(){
     const failedScenes = new Set();
     let plateTexture, activePlate, plateImage, plateAspect = 0, maxTextureSize = 0;
     let lastRender = {mode:'none',reason:'not rendered'};
-    let motionVideo = null, motionTime = NaN, motionAspect = 0;
+    let motionVideo = null, motionTime = NaN, motionAspect = 0, rejectedMotionVideo = null;
 
     function selectPlate(id) {
         const file = plates[id]?.file;
@@ -413,7 +413,7 @@ void main(){
         // Tide has no photo plate: reuse the existing texture slot. Never
         // upload a second 4K texture or let a stale source leak into another scene.
         let ready = false;
-        if (video && video.readyState >= 2 && !video.error && video.videoWidth > 0 && video.videoHeight > 0 &&
+        if (video && video !== rejectedMotionVideo && video.readyState >= 2 && !video.error && video.videoWidth > 0 && video.videoHeight > 0 &&
             video.videoWidth <= Math.min(3840,maxTextureSize) && video.videoHeight <= Math.min(2160,maxTextureSize) &&
             video.videoWidth*video.videoHeight <= 8294400) {
             gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,plateTexture);
@@ -425,6 +425,7 @@ void main(){
                     motionVideo=video;motionTime=video.currentTime;
                 } catch (_) { motionAspect=0; }
                 finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); }
+                if (!motionAspect) rejectedMotionVideo=video;
             }
             ready=motionAspect>0;
         } else { motionVideo=null;motionTime=NaN;motionAspect=0; }
@@ -483,7 +484,7 @@ void main(){
         const point = gl.getAttribLocation(program, 'point');
         gl.enableVertexAttribArray(point);
         gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
-        motionVideo=null;motionTime=NaN;motionAspect=0;
+        motionVideo=null;motionTime=NaN;motionAspect=0;rejectedMotionVideo=null;
         locations = ['resolution', 'time', 'photo', 'photoAspect', 'photoReady', 'pointerMotion','motionPlate','motionReady','motionAspect'].map(name => gl.getUniformLocation(program, name));
         selectPlate(id);
         active = id;
@@ -514,7 +515,7 @@ void main(){
                 activePlate = undefined;
                 plateImage = null;
                 plateAspect = 0;
-                motionVideo=null;motionTime=NaN;motionAspect=0;
+                motionVideo=null;motionTime=NaN;motionAspect=0;rejectedMotionVideo=null;
                 failedScenes.clear();
             });
             gl = target.getContext('webgl', {
@@ -551,7 +552,7 @@ void main(){
         if (plateImage) { plateImage.onload = plateImage.onerror = null; }
         program = locations = active = buffer = plateTexture = plateImage = null;
         activePlate = undefined; plateAspect = maxTextureSize = 0;
-        motionVideo=null;motionTime=NaN;motionAspect=0;
+        motionVideo=null;motionTime=NaN;motionAspect=0;rejectedMotionVideo=null;
         if (target) { target.width = 1; target.height = 1; }
         poster = lastPoster = null;
     }
