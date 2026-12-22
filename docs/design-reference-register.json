@@ -3236,6 +3236,37 @@
       "validation": "P122 exact 304 PASS, all four workflows passed. P123 compile and previous modes pass, update review fails at actual measured progress accessibility assertion; 10 new PASS before failure, no full certification. P124 exact CI pending. P125 adds one assertion and retains failed assertion; exact CI pending.",
       "limitations": "Root cause of prior failure not independently proven; this change removes context ambiguity and adds diagnostics. No published updater lifecycle, real transfer or physical acceptance.",
       "assetRights": "Existing first-party UI, no external artwork."
+    },
+    {
+      "id": "R5-P126-RECOVERY-COMPACT-ROW-REVIEW",
+      "kind": "design",
+      "target": "Recovery Hub narrow actual row visibility following P124 artifact review",
+      "paths": [
+        "src/UI/RecoverySnapshotReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50974686322/artifacts/17511723588",
+          "type": "P124 actual Greek 640x520 image inspected: top selected row clipped by horizontal scrollbar despite column-size assertion; long heading and identity consume vertical space",
+          "version": "730e1480d72b3f33bb79fad3031fbe68e5b23b0e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/33b5e7bcfe244aa19fade71e777d996dcbc5742c/src/UI/RecoverySnapshotReviewDialog.cs",
+          "type": "Existing actual recovery review controls",
+          "version": "33b5e7bcfe244aa19fade71e777d996dcbc5742c"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/listview-control-windows-forms",
+          "type": "Existing P122 native list reference",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Compact heading, note and combined selected identity/verify row. At narrow width remove redundant ID column only, retain exact full selected ID in visible line and complete recorded build in tooltip/accessibility, reserve scrollbar room, do not reduce file row visibility. Add actual full-row viewport assertions in both languages; retain existing restore safeguards.",
+      "validation": "P124 exact Recovery mode all 24 focused assertions passed, 324 cumulative PASS lines but updater failed same P123 assertion; no overall success. Actual P124 Greek narrow screenshot reviewed. P125 correction pending. Four new actual checks plus updated screenshot evidence authored; exact CI pending.",
+      "limitations": "Not a real mixed-DPI acceptance; full fingerprint shown in tooltip/accessibility rather than forcing long wrapping line, recorded build informational. No new restore mutation.",
+      "assetRights": "Existing first-party native controls."
     }
   ]
 }

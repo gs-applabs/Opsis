@@ -18,35 +18,42 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
         bool hc=SystemInformation.HighContrast;
         BackColor=hc?SystemColors.Window:UiTheme.PageBackground;
         ForeColor=hc?SystemColors.WindowText:UiTheme.TextPrimary;
-        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(16)};
+        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=7,Padding=new Padding(12)};
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent,39));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,42));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,58));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent,61));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var title=new Label{AutoSize=true,Font=UiTheme.FontHeading,Text=T("Choose a snapshot, then verify its files","Επίλεξε αντίγραφο και έλεγξε τα αρχεία του")};
+        var title=new Label{AutoSize=true,Font=UiTheme.FontHeading,Text=T("Review backup before restore","Έλεγχος πριν την επαναφορά")};
         var note=new Label{AutoSize=true,MaximumSize=new Size(830,0),Text=T(
-            "Preview only until Restore is pressed. Changed Opsis-owned files are backed up first; unrelated files and Windows system files are not replaced. Restart after restore.",
-            "Μόνο προεπισκόπηση μέχρι την Επαναφορά. Δημιουργείται αντίγραφο των αλλαγμένων αρχείων Opsis· τα υπόλοιπα αρχεία και τα αρχεία συστήματος Windows δεν αντικαθίστανται. Απαιτείται επανεκκίνηση.")};
+            "Preview only. Changed Opsis files are backed up first. Other files and Windows system files stay unchanged. Restart after restore.",
+            "Μόνο προεπισκόπηση. Πρώτα δημιουργείται backup των αλλαγμένων αρχείων Opsis. Τα υπόλοιπα αρχεία και τα αρχεία συστήματος Windows διατηρούνται. Απαιτείται επανεκκίνηση.")};
         ListView Table(string name,string accessible)=>new(){Name=name,Dock=DockStyle.Fill,View=View.Details,
             FullRowSelect=true,MultiSelect=false,HideSelection=false,ShowItemToolTips=true,HeaderStyle=ColumnHeaderStyle.Nonclickable,
             BackColor=hc?SystemColors.Window:UiTheme.Surface,ForeColor=ForeColor,AccessibleName=accessible};
         var list=Table("recovery-snapshots",T("Saved snapshots","Αποθηκευμένα αντίγραφα"));
-        list.Columns.Add(T("Created (local)","Δημιουργία (τοπική)"),155);
+        list.Columns.Add(T("Created","Δημιουργία"),155);
         list.Columns.Add(T("Reason","Αιτία"),285);
         list.Columns.Add(T("Files","Αρχεία"),60);
         list.Columns.Add("ID",255);
         foreach(var snapshot in snapshots)
             list.Items.Add(new ListViewItem(new[]{snapshot.CreatedUtc.ToLocalTime().ToString("g"),snapshot.Reason,snapshot.Files.Count.ToString(),snapshot.Id})
             {Tag=snapshot.Id,ToolTipText=snapshot.Id+Environment.NewLine+snapshot.Reason});
-        var identity=new Label{Name="recovery-identity",AutoSize=true,MaximumSize=new Size(830,0),UseMnemonic=false,
+        var identity=new Label{Name="recovery-identity",AutoSize=false,Dock=DockStyle.Fill,UseMnemonic=false,
+            TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Height=48,
             Text=T("No snapshot selected.","Δεν έχει επιλεγεί αντίγραφο.")};
         identity.AccessibleName=T("Selected snapshot identity","Ταυτότητα επιλεγμένου αντιγράφου");
-        var preview=new Button{Name="recovery-verify",Text=T("Verify selected snapshot","Έλεγχος επιλεγμένου αντιγράφου"),AutoSize=true,Enabled=false};
+        var preview=new Button{Name="recovery-verify",Text=T("Verify snapshot","Έλεγχος αντιγράφου"),AutoSize=true,Enabled=false,Anchor=AnchorStyles.Right};
+        var selectedRow=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,ColumnCount=2,RowCount=1,Margin=Padding.Empty};
+        selectedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        selectedRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        selectedRow.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+        selectedRow.Controls.Add(identity,0,0);selectedRow.Controls.Add(preview,1,0);
+        var identityTip=new ToolTip();
+        Disposed+=(_,_)=>identityTip.Dispose();
         var files=Table("recovery-files",T("Verified files and restore effects","Ελεγμένα αρχεία και ενέργειες επαναφοράς"));
         files.Columns.Add(T("Opsis-owned file","Αρχείο Opsis"),490);
         files.Columns.Add(T("Action","Ενέργεια"),230);
@@ -55,16 +62,22 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
         // selected snapshot's separate identity line.
         void FitColumns(ListView table,int[] weights)
         {
-            int width=Math.Max(weights.Length,table.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-4);
+            int width=Math.Max(weights.Length,table.ClientSize.Width-SystemInformation.VerticalScrollBarWidth*2-8);
             int remaining=width;
             for(int n=0;n<weights.Length;n++)
             {
-                int next=n==weights.Length-1?remaining:Math.Max(1,width*weights[n]/100);
+                int next=n==weights.Length-1?remaining:weights[n]==0?0:Math.Max(1,width*weights[n]/100);
                 if(table.Columns[n].Width!=next)table.Columns[n].Width=next;
                 remaining-=next;
             }
         }
-        void FitTables(){FitColumns(list,new[]{23,35,10,32});FitColumns(files,new[]{57,43});}
+        void FitTables()
+        {
+            // At narrow widths the separate selected identity line retains
+            // the complete ID; do not force a redundant ID column to scroll.
+            FitColumns(list,list.ClientSize.Width<700?new[]{36,49,15,0}:new[]{23,35,10,32});
+            FitColumns(files,new[]{57,43});
+        }
         list.ClientSizeChanged+=(_,_)=>FitTables();
         files.ClientSizeChanged+=(_,_)=>FitTables();
         var status=new Label{Name="recovery-status",AutoSize=true,MaximumSize=new Size(830,0),
@@ -82,6 +95,7 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                 ?T("Selected ID: ","Επιλεγμένο ID: ")+(list.SelectedItems[0].Tag as string??"")
                 :T("No snapshot selected.","Δεν έχει επιλεγεί αντίγραφο.");
             identity.AccessibleDescription=identity.Text;
+            identityTip.SetToolTip(identity,identity.Text);
             status.Text=T("Verify the selected snapshot before restoring.","Έλεγξε το επιλεγμένο αντίγραφο πριν την επαναφορά.");
         }
         list.SelectedIndexChanged+=(_,_)=>Reset();
@@ -105,9 +119,15 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                 int create=current.Rows.Count(x=>x.State=="Create");
                 int replace=current.Rows.Count(x=>x.State=="Replace");
                 int keep=current.Rows.Count(x=>x.State=="Identical");
-                identity.Text=T("Selected ID: ","Επιλεγμένο ID: ")+current.Id+
-                    Environment.NewLine+T("Windows build recorded in backup (informational): ","Καταγεγραμμένο build Windows (ενημερωτικό): ")+current.WindowsBuild;
-                identity.AccessibleDescription=identity.Text;
+                string fullIdentity=T("Selected ID: ","Επιλεγμένο ID: ")+current.Id+
+                    Environment.NewLine+T("Recorded Windows build (informational): ","Build Windows του backup (ενημερωτικό): ")+current.WindowsBuild;
+                string buildSummary=string.Join(";",current.WindowsBuild.Split(';').Where(x=>
+                    x.StartsWith("Build=",StringComparison.Ordinal)||x.StartsWith("UBR=",StringComparison.Ordinal)||
+                    x.StartsWith("Display=",StringComparison.Ordinal)));
+                identity.Text=T("ID: ","ID: ")+current.Id+Environment.NewLine+
+                    T("Recorded build: ","Build backup: ")+(string.IsNullOrEmpty(buildSummary)?"—":buildSummary);
+                identity.AccessibleDescription=fullIdentity;
+                identityTip.SetToolTip(identity,fullIdentity);
                 status.Text=T("Verified: ","Ελέγχθηκαν: ")+current.Rows.Length+
                     T(" · Create: "," · Δημιουργία: ")+create+
                     T(" · Replace: "," · Αντικατάσταση: ")+replace+
@@ -128,9 +148,9 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                 !string.Equals(current.Id,list.SelectedItems[0].Tag as string,StringComparison.Ordinal))return;
             SelectedReview=current;DialogResult=DialogResult.OK;
         };
-        body.ClientSizeChanged+=(_,_)=>note.MaximumSize=status.MaximumSize=identity.MaximumSize=new Size(Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal),0);
+        body.ClientSizeChanged+=(_,_)=>note.MaximumSize=status.MaximumSize=new Size(Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal),0);
         body.Controls.Add(title,0,0);body.Controls.Add(note,0,1);body.Controls.Add(list,0,2);
-        body.Controls.Add(identity,0,3);body.Controls.Add(preview,0,4);body.Controls.Add(files,0,5);body.Controls.Add(status,0,6);body.Controls.Add(buttons,0,7);
+        body.Controls.Add(selectedRow,0,3);body.Controls.Add(files,0,4);body.Controls.Add(status,0,5);body.Controls.Add(buttons,0,6);
         Controls.Add(body);CancelButton=cancel;
         Shown+=(_,_)=>FitTables();
     }

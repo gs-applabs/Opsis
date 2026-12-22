@@ -138,7 +138,8 @@ internal static class Program
                     Verify(restore.Enabled&&rows.Items.Count==review.Rows.Length&&dialog.SelectedReview==null,"actual "+language+" recovery shows verified effects without applying");
                     var identity=AllControls(dialog).OfType<Label>().Single(x=>x.Name=="recovery-identity");
                     var status=AllControls(dialog).OfType<Label>().Single(x=>x.Name=="recovery-status");
-                    Verify(identity.Text.Contains(snapshot.Id)&&identity.Text.Contains(snapshot.WindowsBuild),"actual "+language+" recovery selected ID and recorded build visible");
+                    Verify(identity.Text.Contains(snapshot.Id)&&identity.Text.Contains("Build=")&&
+                        identity.AccessibleDescription.Contains(snapshot.WindowsBuild),"actual "+language+" recovery selected ID and recorded build visible");
                     Verify(status.Text.Contains(language=="el"?"Δημιουργία: 1":"Create: 1")&&
                         status.Text.Contains(language=="el"?"Αντικατάσταση: 1":"Replace: 1"),"actual "+language+" recovery separate effects counts");
                     using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-{language}.png"));}
@@ -146,6 +147,10 @@ internal static class Program
                     Verify(list.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=list.ClientSize.Width&&
                         rows.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=rows.ClientSize.Width,"actual "+language+" recovery columns fit narrow viewport");
                     Verify(restore.Visible&&restore.Enabled&&restore.Bottom<=restore.Parent!.ClientSize.Height,"actual "+language+" recovery action remains visible at narrow size");
+                    Verify(list.Columns[3].Width==0&&identity.Text.Contains(snapshot.Id),"actual "+language+" compact catalogue retains selected ID outside hidden redundant column");
+                    Verify(list.Items[0].Bounds.Bottom<=list.ClientSize.Height-SystemInformation.HorizontalScrollBarHeight&&
+                        rows.Items[rows.Items.Count-1].Bounds.Bottom<=rows.ClientSize.Height-SystemInformation.HorizontalScrollBarHeight,
+                        "actual "+language+" narrow recovery displays complete fixture rows");
                     using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-narrow-{language}.png"));}
                     list.Items[0].Selected=false;Application.DoEvents();
                     Verify(!restore.Enabled&&rows.Items.Count==0,"actual "+language+" recovery changing selection invalidates preview");
