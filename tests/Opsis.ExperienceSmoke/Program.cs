@@ -4037,6 +4037,17 @@ try
     bool u144SameBuildDenied = false;
     try { WindowsUpdateGuard.RequireNativeWrite(); }
     catch (InvalidOperationException) { u144SameBuildDenied = true; }
+    // Windows Server 2022 is below the product build floor. Its native
+    // write guard must deny admission before any native compatibility work.
+    // Test that path as well as the actual fingerprint evaluator, without
+    // pretending the unsupported host can perform a native mutation.
+    if (!WindowsPlatformCapabilities.IsSupportedHost)
+    {
+        Check(u144SameBuildDenied && !WindowsUpdateGuard.CanStartNativeMutation(),
+            "G16 U144 unsupported host denies native writes without product admission");
+        Check(WindowsUpdateGuard.EvaluateStartup(),
+            "G16 U144 unsupported host explicit fingerprint evaluation detects changed shell stamp");
+    }
     var u144Pending = WindowsUpdateGuard.Read();
     Check(u144SameBuildDenied && WindowsUpdateGuard.RuntimeHold &&
         u144Pending.PendingFingerprint == OpsisRecoveryHub.WindowsFingerprint() &&

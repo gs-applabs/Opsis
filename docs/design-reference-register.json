@@ -4023,6 +4023,43 @@
       "validation": "P148 six workflows succeeded at preflight; four resource jobs failed before measurement. P147 Greek layout assertion still failed; exact P149 rerun pending.",
       "limitations": "P114 comparator measures R5 delta only, not 3750/3600 uplift or full leak certification. Physical mixed DPI and historical cross-version resource comparison still open.",
       "assetRights": "Existing first-party controls and audit harness."
+    },
+    {
+      "id": "R5-P150-INSTALLER-AND-PLATFORM-GATES",
+      "kind": "nonvisual",
+      "reason": "Existing CI digest selection and platform-aware recovery smoke only; no shipping code, assets, renderer or visual changes.",
+      "target": "Exact 3800 installer upgrade gate and Windows 2022/2025 compatibility guard evidence",
+      "paths": [
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51002217024/job/157457805832",
+          "type": "P148 exact installer compile passed both candidates; failed before upgrade at Missing approved intro SHA256",
+          "version": "1e617b1767ce6093036f2e2de76c27d1f1df013d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/37fd16b78e14e8fa0350b479bce91c83d9929958/tools/intro/r5/IntroR5.targets",
+          "type": "Existing single authored digest in first of multiple PropertyGroup nodes; preserve exact bytes",
+          "version": "37fd16b78e14e8fa0350b479bce91c83d9929958"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51002217068/job/157457805821",
+          "type": "P148 Windows 2022 exact same-build guard assertion failure; functional diagnostics separately passed",
+          "version": "1e617b1767ce6093036f2e2de76c27d1f1df013d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/37fd16b78e14e8fa0350b479bce91c83d9929958/src/Services/WindowsUpdateGuard.cs",
+          "type": "Existing supported-host admission short-circuits prior to fingerprint evaluation on build below 26100",
+          "version": "37fd16b78e14e8fa0350b479bce91c83d9929958"
+        }
+      ],
+      "decisions": "Read precisely one authored XML digest node and retain exact original digest, source, publish, and install checks. On unsupported Windows 2022 only, explicitly verify native write denial then invoke existing fingerprint evaluator before original persisted hold assertion. Windows 2025 path and all original tests unchanged. No production admission change.",
+      "validation": "P148 9/12 workflows succeeded, installer and resource failed preflight, Containers 2022 smoke failed while 2025 soak running. Core exact passed including 840-file QA payload identity; P149 paired same-harness run started and UI queued. Exact P150 rerun pending.",
+      "limitations": "No real upgrade or Windows 2022 recovery certification yet. Windows 2022 is not a supported installed product. QA payload identity is not physical acceptance.",
+      "assetRights": "Existing first-party source and approved intro bytes unchanged."
     }
   ]
 }
