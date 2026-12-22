@@ -4717,6 +4717,35 @@
       "validation": "Ten deterministic source-linked failure/geometry assertions authored for existing core foundation suite; native CI pending.",
       "limitations": "Static false-success correction only; mixed-DPI real screen geometry, Explorer restart, initial reveal and existing settle/retry lifecycle still need native acceptance. No claim of aesthetic improvement or live reproduction.",
       "assetRights": "Existing first-party implementation and public Win32 API; no imported code/assets."
+    },
+    {
+      "id": "R5-OPS-ATTACH-LIFECYCLE-20261222",
+      "kind": "design",
+      "target": "Existing wallpaper startup, recovery and reactivation lifecycle; no new scene artwork",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WallpaperInterop.cs",
+        "src/Widgets/WallpaperPlacementPolicy.cs",
+        "tests/Opsis.CoreFoundation.Tests/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/455c05ea3c45f28257b684e45c8a7526f6ba61ae/src/Widgets/WallpaperWindow.cs",
+          "type": "Existing runtime, reveal and global watchdog behavior",
+          "version": "455c05ea3c45f28257b684e45c8a7526f6ba61ae"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/9822a947d49b1cd507e2ae0f87de0515f43d7377/docs/roadmap/R5.0/SPECTRUM-UPSTREAM-AUDIT-20261222.md",
+          "type": "Upstream regression reference",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Track per-window verified parent; distinguish pending from lost attachment. Serialize retry and settle per window, hide on failed readback, respect existing AllowReveal and finite settle budget, route reactivation through existing reveal logic. No new renderer.",
+      "validation": "Six deterministic watchdog policy checks added to existing core tests. Native runtime CI pending.",
+      "limitations": "Existing first-frame timeout and native compositor behavior still need separate acceptance. No physical or live reproduction yet.",
+      "assetRights": "First-party source, no imported assets."
     }
   ]
 }

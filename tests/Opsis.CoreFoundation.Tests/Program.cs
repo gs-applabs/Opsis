@@ -497,6 +497,12 @@ Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(new Rectangle(int.Ma
     () => null, (_,_) => throw new Exception("overflow move"), () => true, () => true), "wallpaper relative coordinate overflow rejected");
 Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(Rectangle.Empty, () => parentPlacement, () => null,
     (_,_) => true, () => true, () => true), "wallpaper empty target rejected");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(false,false,true,false), "wallpaper initial in-flight attach does not rebuild");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(false,false,false,false), "wallpaper pending retry does not rebuild");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(false,true,true,false), "wallpaper in-flight settle owns recovery");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(false,true,false,true), "wallpaper verified parent remains healthy");
+Check(MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(false,true,false,false), "wallpaper lost verified parent rebuilds");
+Check(MotionDesk.Widgets.WallpaperPlacementPolicy.NeedsHostRebuild(true,false,false,false), "wallpaper disposed renderer rebuilds");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

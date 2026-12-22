@@ -865,6 +865,13 @@ namespace MotionDesk.Widgets
         private System.Windows.Forms.Timer? _reattachTimer;
         private System.Windows.Forms.Timer? _settleTimer;
         private int _settleAttemptsLeft;
+        private bool _attachInFlight;
+        private IntPtr _verifiedParent;
+        private bool CanAttach => !_retiring && !IsDisposed && !Disposing && AllowReveal;
+        private bool OwnsVerifiedParent => IsHandleCreated &&
+            WallpaperInterop.IsAttachedTo(Handle, _verifiedParent);
+        internal bool NeedsDesktopRebuild => WallpaperPlacementPolicy.NeedsHostRebuild(
+            IsDisposed, IsAttached, _attachInFlight, !IsDisposed && OwnsVerifiedParent);
 
         public Screen TargetScreen { get; }
         // True μόλις το SetParent προς το WorkerW πετύχει έστω μία φορά — από εκεί και πέρα ένα
@@ -890,6 +897,11 @@ namespace MotionDesk.Widgets
         // πάνω, να είναι οπτικά αδιάκριτο από το πραγματικό σκοτεινό σκηνικό αντί για έντονο μαύρο.
         private void ShowRevealed()
         {
+            if (!CanAttach || !IsAttached || !OwnsVerifiedParent)
+            {
+                if (CanAttach) InvalidateAttachmentAndRetry();
+                return;
+            }
             if (_webView != null) _webView.Visible = true;
             Show();
             KeepBehindIcons();
@@ -906,12 +918,14 @@ namespace MotionDesk.Widgets
             _wantShow = false;
             _revealTimeout?.Stop();
             _reattachTimer?.Stop();
+            StopSettleRecheck();
             if (!IsDisposed && Visible) Hide();
         }
 
         private void RevealWhenReady()
         {
-            if (!AllowReveal) { _wantShow = false; return; }
+            if (!CanAttach) { _wantShow = false; return; }
+            if (!IsAttached || !OwnsVerifiedParent) { InvalidateAttachmentAndRetry(); return; }
             if (Visible) { KeepBehindIcons(); return; }     // never BringToFront: as a child of the desktop it would cover the icons
             if (_contentReady) { ShowRevealed(); return; }
             _wantShow = true;
@@ -993,6 +1007,40 @@ namespace MotionDesk.Widgets
 
         public void BeginAttach() => _ = TryAttachAsync();
 
+        internal void ResumeReveal()
+        {
+            if (!CanAttach) return;
+            if (IsAttached && OwnsVerifiedParent) RevealWhenReady();
+            else BeginAttach();
+        }
+
+        private void ScheduleAttachRetry()
+        {
+            if (!CanAttach) return;
+            _reattachTimer ??= new System.Windows.Forms.Timer { Interval = 1000 };
+            _reattachTimer.Tick -= ReattachTick;
+            _reattachTimer.Tick += ReattachTick;
+            _reattachTimer.Start();
+        }
+
+        private void StopSettleRecheck()
+        {
+            var timer = _settleTimer;
+            _settleTimer = null;
+            if (timer != null) { timer.Stop(); timer.Dispose(); }
+        }
+
+        private void InvalidateAttachmentAndRetry()
+        {
+            IsAttached = false;
+            _verifiedParent = IntPtr.Zero;
+            _wantShow = false;
+            _revealTimeout?.Stop();
+            StopSettleRecheck();
+            if (!IsDisposed && Visible) Hide();
+            ScheduleAttachRetry();
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -1012,95 +1060,76 @@ namespace MotionDesk.Widgets
         // περιορισμό (λειτουργούν πάνω σε HWNDs, όχι σε managed Controls).
         private async Task TryAttachAsync()
         {
-            IntPtr handle = Handle;
-            Rectangle bounds = TargetScreen.Bounds;
+            if (!CanAttach || _attachInFlight) return;
+            _reattachTimer?.Stop();
+            StopSettleRecheck();
+            _attachInFlight = true;
+            IntPtr handle = IntPtr.Zero;
+            bool attached = false;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            bool attached = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
-            MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] first attach {(attached ? "OK" : "FAILED (retrying every 1s)")} in {sw.ElapsedMilliseconds} ms");
-            if (IsDisposed) return;
-
-            if (attached)
+            try
             {
-                IsAttached = true;
-                KeepBehindIcons();
-                _reattachTimer?.Stop();
-                RevealWhenReady();
-                BeginSettleRecheck();
-                return;
+                handle = Handle;
+                Rectangle bounds = TargetScreen.Bounds;
+                attached = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
             }
+            catch (Exception ex) { MotionDesk.Services.RotatingLogger.WriteException("Wallpaper attach", ex); }
+            finally { _attachInFlight = false; }
 
-            _reattachTimer ??= new System.Windows.Forms.Timer { Interval = 1000 };
-            _reattachTimer.Tick -= ReattachTick;
-            _reattachTimer.Tick += ReattachTick;
-            _reattachTimer.Start();
+            if (!CanAttach) return;
+            _verifiedParent = attached && IsHandleCreated && Handle == handle
+                ? WallpaperInterop.ReadLiveParent(handle) : IntPtr.Zero;
+            IsAttached = _verifiedParent != IntPtr.Zero;
+            MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] attach {(IsAttached ? "OK" : "FAILED (retrying every 1s)")} in {sw.ElapsedMilliseconds} ms");
+            if (!IsAttached) { InvalidateAttachmentAndRetry(); return; }
+            RevealWhenReady();
+            if (IsAttached && CanAttach) BeginSettleRecheck();
         }
 
-        // Αυτο-επούλωση για το γνωστό race σε ψυχρή εκκίνηση (ζητήθηκε ρητά: "μερικές φορές δεν
-        // φαίνονται τα εικονίδια, μόνο η taskbar, όχι πάντα"): το AttachToDesktop έχει μικρό
-        // αρχικό retry παράθυρο (8 προσπάθειες × 60ms ≈ μισό δευτερόλεπτο). Αν η Explorer δεν έχει
-        // προλάβει ΑΚΟΜΑ να φτιάξει το SHELLDLL_DefView (αργή εκκίνηση, πολλά προγράμματα
-        // εκκίνησης), το attach "πετυχαίνει" μέσω του εφεδρικού μονοπατιού (απευθείας στο
-        // Progman, HWND_BOTTOM) — αλλά αν το DefView εμφανιστεί ΑΡΓΟΤΕΡΑ, αυτό ΔΕΝ διορθώνεται
-        // ποτέ μόνο του, αφού IsAttached ήδη=true και τίποτα δεν ξαναπροσπαθεί. Ξαναδοκιμάζει το
-        // ΠΛΗΡΕΣ attach (idempotent — SetParent στον ίδιο/καλύτερο στόχο, ασφαλές να ξανατρέξει)
-        // κάθε 1.5s για ~20 δευτερόλεπτα μετά την πρώτη επιτυχία, ώστε να "αναβαθμιστεί" αυτόματα
-        // σε σωστό z-order μόλις η Explorer προλάβει να ολοκληρώσει την αρχικοποίησή της.
+        // Retain the existing finite settle budget. A failed readback invalidates the
+        // attachment instead of leaving a stale success flag or revealing an unsafe window.
         private void BeginSettleRecheck()
         {
-            _settleTimer?.Stop();
-            _settleTimer?.Dispose();
+            StopSettleRecheck();
             _settleAttemptsLeft = 14;
             var timer = new System.Windows.Forms.Timer { Interval = 1500 };
             _settleTimer = timer;
             timer.Tick += async (_, _) =>
             {
-                if (IsDisposed || Disposing || !ReferenceEquals(_settleTimer, timer)) return;
-                timer.Stop(); // no overlapping native attach calls from this timer
-                if (_settleAttemptsLeft <= 0) { _settleTimer = null; timer.Dispose(); return; }
+                if (!ReferenceEquals(_settleTimer, timer)) return;
+                if (!CanAttach) { StopSettleRecheck(); return; }
+                if (_attachInFlight) return;
+                timer.Stop();
+                if (_settleAttemptsLeft <= 0) { StopSettleRecheck(); return; }
                 int attempt = 14 - --_settleAttemptsLeft;
-                IntPtr handle = Handle;
-                Rectangle bounds = TargetScreen.Bounds;
+                _attachInFlight = true;
+                IntPtr handle = IntPtr.Zero;
+                bool ok = false;
                 try
                 {
-                    bool ok = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
-                    if (IsDisposed || Disposing || !ReferenceEquals(_settleTimer, timer)) return;
-                    MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] settle re-check ({attempt}/14) {(ok ? "OK" : "FAILED")}");
-                    if (ok) KeepBehindIcons();
+                    handle = Handle;
+                    Rectangle bounds = TargetScreen.Bounds;
+                    ok = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
                 }
                 catch (Exception ex) { MotionDesk.Services.RotatingLogger.WriteException("Wallpaper settle re-check", ex); }
-                finally
-                {
-                    if (!IsDisposed && !Disposing && ReferenceEquals(_settleTimer, timer))
-                    {
-                        if (_settleAttemptsLeft > 0) timer.Start();
-                        else { _settleTimer = null; timer.Dispose(); }
-                    }
-                }
+                finally { _attachInFlight = false; }
+                if (!CanAttach || !ReferenceEquals(_settleTimer, timer)) return;
+                _verifiedParent = ok && IsHandleCreated && Handle == handle
+                    ? WallpaperInterop.ReadLiveParent(handle) : IntPtr.Zero;
+                IsAttached = _verifiedParent != IntPtr.Zero;
+                MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] settle re-check ({attempt}/14) {(IsAttached ? "OK" : "FAILED")}");
+                if (!IsAttached) { InvalidateAttachmentAndRetry(); return; }
+                KeepBehindIcons();
+                if (_settleAttemptsLeft > 0) timer.Start();
+                else StopSettleRecheck();
             };
             timer.Start();
         }
 
         private async void ReattachTick(object? sender, EventArgs e)
         {
-            if (IsDisposed) { _reattachTimer?.Stop(); return; }
-            _reattachTimer?.Stop(); // αποφυγή επικαλυπτόμενων προσπαθειών όσο η τρέχουσα εκκρεμεί
-            IntPtr handle = Handle;
-            Rectangle bounds = TargetScreen.Bounds;
-            bool attached = await Task.Run(() => WallpaperInterop.AttachToDesktop(handle, bounds));
-            MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] re-attach {(attached ? "OK" : "FAILED (will retry)")}");
-            if (IsDisposed) return;
-
-            if (attached)
-            {
-                IsAttached = true;
-                KeepBehindIcons();
-                RevealWhenReady();
-                BeginSettleRecheck();
-            }
-            else
-            {
-                _reattachTimer?.Start();
-            }
+            _reattachTimer?.Stop();
+            await TryAttachAsync();
         }
 
         public Task RefreshAsync() => RefreshWebViewAsync();
@@ -1842,7 +1871,7 @@ namespace MotionDesk.Widgets
                 // του GPU driver, όχι απαραίτητα πλήρη επανεκκίνηση της Explorer), τα windows μας
                 // έχουν ήδη καταστραφεί σιωπηλά μαζί του. Rebuild πριν προλάβει ο χρήστης να το
                 // παρατηρήσει ως "εξαφανίστηκε το wallpaper".
-                if (_windows.Count > 0 && _windows.Any(w => !w.IsDisposed) && !WallpaperInterop.IsWorkerWAlive())
+                if (_windows.Any(w => w.NeedsDesktopRebuild))
                 {
                     RebuildWindows();
                     return;
@@ -1907,9 +1936,7 @@ namespace MotionDesk.Widgets
                 // εξέλιξη) τα χειρίζεται ήδη μόνος του ο δικός τους reattach timer.
                 foreach (var w in _windows)
                 {
-                    if (!w.IsAttached) continue;
-                    if (!w.Visible) w.Show();
-                    w.EnsureBehindIcons();      // BringToFront() here put the wallpaper window ABOVE the desktop icons (they "disappeared")
+                    w.ResumeReveal();
                     _ = w.SetPausedAsync(AppActivity.IsPausedFor(w.TargetScreen) || UserPaused);
                 }
             }
@@ -1955,7 +1982,8 @@ namespace MotionDesk.Widgets
                 else if (changed) foreach (var w in _windows)
                 {
                     if (w.IsDisposed) continue;
-                    if (w.IsAttached) { if (!w.Visible) w.Show(); w.EnsureBehindIcons(); _ = w.SetPausedAsync(AppActivity.IsPausedFor(w.TargetScreen) || UserPaused); }
+                    w.ResumeReveal();
+                    _ = w.SetPausedAsync(AppActivity.IsPausedFor(w.TargetScreen) || UserPaused);
                 }
                 EnsureFullscreenWatcher();
                 _ = RefreshAllAsync();

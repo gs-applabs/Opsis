@@ -87,6 +87,20 @@ namespace MotionDesk.Widgets
         // να περιμένουμε το ασθενέστερο TaskbarCreated broadcast σήμα.
         public static bool IsWorkerWAlive() => LastAttachedWorkerW != IntPtr.Zero && IsWindow(LastAttachedWorkerW);
 
+        // A successful attachment belongs to an individual renderer, not to the
+        // last monitor that happened to update the legacy global diagnostic.
+        internal static IntPtr ReadLiveParent(IntPtr window)
+        {
+            if (window == IntPtr.Zero || !IsWindow(window)) return IntPtr.Zero;
+            IntPtr parent = GetAncestor(window, GA_PARENT);
+            return parent != IntPtr.Zero && IsWindow(parent) &&
+                (GetWindowLongPtr(window, GWL_STYLE).ToInt64() & WS_CHILD) != 0
+                ? parent : IntPtr.Zero;
+        }
+
+        internal static bool IsAttachedTo(IntPtr window, IntPtr parent) =>
+            parent != IntPtr.Zero && ReadLiveParent(window) == parent;
+
         // Επιστρέφει το WorkerW που φιλοξενεί τα εικονίδια (SHELLDLL_DefView) -> χρησιμεύει
         // ώστε να ΜΗΝ επιλέξουμε ποτέ αυτό ως στόχο (θα έκρυβε τα εικονίδια αν μπει κάτι πάνω/πίσω
         // του λάθος), αλλά και για να επιβεβαιώσουμε ότι το "αδερφό" WorkerW πράγματι βρέθηκε.
