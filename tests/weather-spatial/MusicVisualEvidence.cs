@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "ea2d89e6232112e9ae3a3f3af8bbddeec4900117";
+    private const string ProducerBlob = "4dd6d44f475e239769f808b2124fd0842c248dbb";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -106,7 +106,7 @@ internal static class MusicVisualEvidence
             if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
                 !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
                 !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
-                (new[]{"plasma","tunnel","kaleidoscope","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism","bars","wave","waterfall","frequencyTerrain","circular","mirrorBars","dualWave","battery"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
+                (new[]{"plasma","tunnel","kaleidoscope","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism","bars","wave","waterfall","frequencyTerrain","circular","mirrorBars","dualWave","battery","particles","starfield","fireworks","rain","bubbles"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
                 (mode=="stereoConstellation"&&!sample.GetProperty("stereo").GetBoolean()))
                 throw new InvalidOperationException("Actual overlay region did not render "+mode+": "+json);
             var encoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));

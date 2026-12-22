@@ -493,7 +493,7 @@ return {
  // R5 quality pass: original fragment programs for three EXISTING modes.
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
- const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery']);
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','particles','starfield','fireworks','rain','bubbles']);
  const cinematicPalettes=Object.freeze({
   plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
   tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
@@ -509,7 +509,12 @@ return {
   circular:Object.freeze(["#15293d","#257ba9","#70e7dc","#f9e3ac"]),
   mirrorBars:Object.freeze(["#182638","#4166b1","#6fe9eb","#e4b7f4"]),
   dualWave:Object.freeze(["#13283a","#2e75a0","#67efc3","#ffd6a0"]),
-  battery:Object.freeze(["#15262d","#35796a","#80dbad","#ffe49a"])
+  battery:Object.freeze(["#15262d","#35796a","#80dbad","#ffe49a"]),
+  particles:Object.freeze(["#20213b","#7566b5","#69cce3","#ffe8ba"]),
+  starfield:Object.freeze(["#0b1937","#4777c7","#a1b9ff","#fff1d2"]),
+  fireworks:Object.freeze(["#281a44","#be4777","#ffab52","#fff1c9"]),
+  rain:Object.freeze(["#112c42","#4187a8","#8cc8d8","#e7fbff"]),
+  bubbles:Object.freeze(["#1b3148","#508fa9","#b991e6","#f5eefe"])
  });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
@@ -798,7 +803,7 @@ void main(){
    col=palette[0]*.15+palette[1]*(xGrid+yGrid)*.12+palette[2]*axis*.19+palette[1]*separator*.45;
    col+=palette[2]*(beam1*1.35+glow1*.36)*sweep+palette[3]*(beam2*1.22+glow2*.32)*sweep;
    opacity=mask*clamp(.055+(xGrid+yGrid)*.08+axis*.13+separator*.32+(beam1+beam2)*.75+(glow1+glow2)*.44,0.,.96);
- }else{
+ }else if(mode==14){
    // Segmented 32 by 12 LED meter: exact frequency-driven quantization,
    // dark unlit sockets, illuminated lenses, bevels and optical bloom.
    vec2 cell=vec2(clamp((uv.x-.045)/.91,0.,.99999)*32.,clamp((uv.y-.075)/.85,0.,.99999)*12.);
@@ -815,6 +820,129 @@ void main(){
    col+=tint*lit*(lens*(.52+.95*bevel+hot*.48)*glint+halo*.26)+palette[3]*rim*lit*.38;
    float mask=smoothstep(.025,.045,uv.x)*(1.-smoothstep(.955,.975,uv.x))*smoothstep(.045,.075,uv.y)*(1.-smoothstep(.925,.955,uv.y));
    opacity=mask*clamp(lens*(.32+.56*lit)+rim*.14+halo*.18,0.,.96);
+ }else if(mode==15){
+   // Luminous motes in three depth planes. Advected upward, with
+   // depth-of-field, individual lifetimes and emissive dust highlights.
+   vec3 lightSum=vec3(0);float cover=0.;
+   for(int layer=0;layer<3;layer++){
+     float z=float(layer),density=3.0+z*2.9;
+     vec2 q=p*density-vec2(.16*sin(t*.4+z),t*(.22+.12*z)*(1.+bass));
+     vec2 root=floor(q-.5);
+     for(int iy=0;iy<2;iy++)for(int ix=0;ix<2;ix++){
+       vec2 cell=root+vec2(float(ix),float(iy));float rnd=hash(cell+z*19.7);
+       if(rnd<.43)continue;
+       vec2 center=cell+.20+.60*vec2(hash(cell+vec2(12.1,z*7.)),hash(cell+vec2(4.5,z*13.)));
+       center.x+=.12*sin(t*.7+rnd*12.+z);
+       float radius=mix(.035,.18,pow(hash(cell+z*3.+4.7),2.))*(1.+.45*bass);
+       float d=length(q-center),focus=layer==1?1.:.54;
+       float core=exp(-pow(d/max(.013,radius*.48),2.)*2.2*focus);
+       float bokeh=exp(-abs(d-radius)*mix(13.,48.,focus))*.10;
+       float bloom=exp(-d*d/max(.003,radius*radius*4.))*.45;
+       float life=.45+.55*pow(.5+.5*sin(t*.95+rnd*25.4),2.);
+       float sparkle=pow(.5+.5*cos((q.x-center.x)*85.+(q.y-center.y)*63.),8.)*core*.25;
+       float intensity=(core*2.15+bokeh+bloom*.85+sparkle)*life*(.38+.85*mid);
+       vec3 tint=mix(ramp(.40+.55*rnd),palette[3],core*.48);
+       lightSum+=tint*intensity*(.56+.22*z);
+       cover=max(cover,intensity*.67);
+     }
+   }
+   col=lightSum*1.55;opacity=clamp(pow(cover,.72),0.,.94);
+ }else if(mode==16){
+   // Perspective star flight: logarithmic inverse-depth star distribution,
+   // moving outwards at different distances; no luminous corridor geometry.
+   float r=max(.018,length(p)),a=fract(atan(p.y,p.x)/(2.*PI)+.5);
+   float angular=a*176.,depth=log(r)*7.5-t*(.75+1.15*bass);
+   vec2 cell=vec2(floor(angular),floor(depth));vec2 f=fract(vec2(angular,depth));
+   float rnd=hash(vec2(mod(cell.x,176.),cell.y));
+   float center=.15+.70*hash(cell+vec2(17.3,9.));
+   float along=.14+.72*hash(cell+vec2(8.7,31.));
+   float dx=(f.x-center)*r*6.283185/176.,dy=(f.y-along)*r/7.5;
+   float width=mix(.0007,.0038,pow(rnd,4.))*(.62+.58*r);
+   float star=exp(-dot(vec2(dx,dy),vec2(dx,dy))/max(width*width,.0000001)*2.1);
+   float streak=exp(-abs(dx)/max(.0005,width*.65))*exp(-abs(dy)/max(.001,width*(2.+6.*bass)));
+   float glare=exp(-length(vec2(dx,dy))/max(.001,width*4.5))*.38;
+   float emitterEnabled=step(.49,rnd)*smoothstep(.025,.12,r);
+   float scint=.68+.32*cos(t*4.3+rnd*25.);
+   vec3 tint=mix(ramp(.43+.5*rnd),palette[3],star*.65);
+   col=tint*(star*2.5+streak*.82+glare*.85)*emitterEnabled*scint*(.65+1.15*high);
+   opacity=clamp(pow((star*.94+streak*.60+glare*.36)*emitterEnabled,.72),0.,.96);
+ }else if(mode==17){
+   // Ballistic fireworks: discrete launch/burst cycles, gravity and drag.
+   // Frequency energy controls visible emission; silence is not a fake beat.
+   vec3 lightSum=vec3(0);float cover=0.,emission=smoothstep(.025,.26,bass);
+   for(int k=0;k<4;k++){
+     float fi=float(k),clock=t*(.72+.05*fi)+.42+.18*fi;
+     float cycle=floor(clock),age=fract(clock),rnd=hash(vec2(fi+4.,cycle+7.));
+     vec2 origin=vec2(-1.04+fi*.69+(rnd-.5)*.24,.06+.44*hash(vec2(fi+15.,cycle+2.)));
+     vec2 q=p-origin+vec2(0.,age*age*.48);
+     float r=length(q),a=atan(q.y,q.x),sector=(a+PI)/(2.*PI)*34.;
+     float rayID=floor(sector),phaseRay=fract(sector)-.5;
+     float v=.58+.42*hash(vec2(rayID+fi*43.,cycle));
+     float radius=(.13+.54*(1.-exp(-3.2*age)))*v*(.65+.70*bass);
+     float distAngle=phaseRay*r*6.283185/34.;
+     float head=exp(-length(vec2(distAngle,r-radius))*175.);
+     float tailLength=(.08+.11*high)*(.45+.55*v);
+     float tail=exp(-abs(distAngle)*440.)*smoothstep(radius-tailLength,radius-.015,r)*(1.-smoothstep(radius-.012,radius+.005,r));
+     float sparks=pow(.5+.5*sin(r*290.+rayID*13.+fi),10.)*tail;
+     float flare=exp(-length(vec2(distAngle,r-radius))*34.)*.44;
+     float fade=(1.-smoothstep(.57,1.,age))*emission;
+     vec3 tint=mix(ramp(fract(.27+fi*.27+rnd*.42)),palette[3],head*.55);
+     float intensity=(head*2.6+tail*.85+sparks*1.05+flare)*fade;
+     lightSum+=tint*intensity;cover=max(cover,intensity*.82);
+   }
+   col=lightSum*1.5;opacity=clamp(pow(cover,.70),0.,.96);
+ }else if(mode==18){
+   // Rain optics: tilted, independently advected drops in depth planes,
+   // subpixel streak cores, soft light scatter and bright leading beads.
+   vec3 lightSum=vec3(0);float cover=0.;
+   vec2 view=rot(-.17)*p;
+   for(int layer=0;layer<3;layer++){
+     float z=float(layer),density=5.0+z*3.4;
+     vec2 q=view*vec2(density,density*.58)+vec2(0.,t*(1.9+z*.8)*(1.+.65*bass));
+     vec2 cell=floor(q),f=fract(q);float rnd=hash(cell+z*23.);
+     float xpos=.12+.76*hash(cell+vec2(8.3,5.1)),yp=.18+.54*hash(cell+vec2(17.9,1.3));
+     float len=.15+.35*hash(cell+vec2(4.7,12.3))+.16*mid;
+     float dx=(f.x-xpos)/density,dy=(f.y-yp)/(density*.58);
+     float width=.0009+.0006*z+.0008*high;
+     float span=len/(density*.58);
+     float taper=smoothstep(-span,-span*.62,dy)*(1.-smoothstep(.001,.012,dy));
+     float core=exp(-abs(dx)/width)*taper;
+     float halo=exp(-abs(dx)/(width*4.))*taper*.22;
+     float bead=exp(-length(vec2(dx,dy))/(width*1.8));
+     float emitterEnabled=step(.34,rnd),intensity=(core*.95+halo+bead*.7)*emitterEnabled*(.40+.25*z+.4*high);
+     lightSum+=mix(palette[1],palette[3],.25+.22*z)*intensity;cover=max(cover,intensity*.86);
+   }
+   col=lightSum*1.35;opacity=clamp(pow(cover,.78),0.,.94);
+ }else{
+   // Rising soap bubbles: independent depth planes, thin-film interference,
+   // Fresnel rims, reflected area lights and a translucent interior.
+   vec3 lightSum=vec3(0);float cover=0.;
+   for(int layer=0;layer<3;layer++){
+     float z=float(layer),density=2.2+z*1.45;
+     vec2 q=p*density-vec2(.12*sin(t*.55+z),t*(.22+.13*z)*(1.+.55*bass));
+     vec2 root=floor(q-.5);
+     for(int iy=0;iy<2;iy++)for(int ix=0;ix<2;ix++){
+       vec2 cell=root+vec2(float(ix),float(iy));float rnd=hash(cell+z*31.);
+       if(rnd<.61)continue;
+       vec2 center=cell+.24+.52*vec2(hash(cell+vec2(4.1,z*3.)),hash(cell+vec2(8.9,z*6.)));
+       center.x+=.13*sin(t*.95+rnd*19.);
+       float radius=(.11+.22*hash(cell+7.4))*(.85+.22*mid);
+       vec2 b=(q-center)/radius;float rr=length(b),aa=atan(b.y,b.x);
+       float disc=1.-smoothstep(.985,1.025,rr);if(rr>1.16)continue;
+       float normalZ=sqrt(max(0.,1.-rr*rr));
+       float fres=pow(1.-normalZ,2.1),rim=exp(-abs(rr-.985)*36.);
+       float film=.5+.5*cos(13.*normalZ+aa*2.2+rnd*6.28+t*.6);
+       vec3 hue=.52+.48*cos(vec3(0.,2.094,4.189)+film*5.2+aa*.65);
+       vec3 tint=mix(mix(palette[1],palette[2],film),hue,.70);
+       float shine=exp(-dot((b-vec2(-.37,.43))*vec2(5.2,9.),(b-vec2(-.37,.43))*vec2(5.2,9.)))*1.5;
+       float shine2=exp(-abs(rr-.75)*21.)*pow(max(0.,cos(aa+1.0)),13.)*.48;
+       float interior=disc*(.06+.11*film),edge=(fres*.48+rim*.62)*disc;
+       vec3 material=tint*(edge*2.0+interior*.8)+palette[3]*(shine+shine2)*disc;
+       float alpha=clamp(interior+edge*.72+(shine+shine2)*.75,0.,.94);
+       lightSum=mix(lightSum,material,alpha*.85)+material*.32;cover=max(cover,alpha);
+     }
+   }
+   col=lightSum*1.40;opacity=clamp(pow(cover,.78),0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
