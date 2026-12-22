@@ -2842,6 +2842,42 @@
       "validation": "P111 exact 158/158 logged assertions, design and continuity successful, Weather workflow still running at preflight. Four actual P111 images inspected. P112 structural checks successful, focused CI in progress at preflight. Eleven additional assertions and existing static regression execution authored; exact P113 CI pending.",
       "limitations": "No live hardware/mixer readback in isolated fixtures or physical acceptance; no OS transaction atomicity, live notification event subscription or new global hook. Updated actual visual evidence pending.",
       "assetRights": "Existing first-party controls/palette and documented native APIs; no copied assets."
+    },
+    {
+      "id": "R5-P114-PERFORMANCE-METRIC-TRUTH",
+      "kind": "design",
+      "target": "Existing unified Performance Center meters: actual zero versus unavailable, accessible readout and nonoverlapping title/value",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d1b003f1aa02f67840838999b35c2743f09b46eb/src/UI/MainWindow.cs",
+          "type": "Existing unified page and painted meter owner",
+          "version": "d1b003f1aa02f67840838999b35c2743f09b46eb"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-globalmemorystatusex",
+          "type": "Microsoft native success/failure memory contract, reviewed 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getsystemtimes",
+          "type": "Microsoft system timing API, reviewed 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls",
+          "type": "Microsoft distinction between quantified and unknown state, reviewed 2026-12-22; not a historical visual template",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Preserve unified existing Performance page, same-line labels and original color thresholds. Propagate actual CPU validity from existing cached sampler and nullable memory validity; unavailable GPU load must not show zero, separate valid temperature. Reserve separate same-line label/value rectangles and expose accessible description. No second hardware sampler or polling loop.",
+      "validation": "P113 exact run 50955592871 179 PASS lines and 3/3 Node subtests; design and continuity successful. Add 14 scoped assertions and three actual control/page captures; exact CI pending.",
+      "limitations": "No new physical hardware sampling or benchmark, sensor age and network/process evidence still need independent review. Real screenshot inspection pending.",
+      "assetRights": "Existing first-party painted controls; no copied assets."
     }
   ]
 }

@@ -44,6 +44,48 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--performance-review")
+            {
+                var metric = new AdvancedMetrics(0, 4096, 8192, 0, 0, 1, "fixture");
+                Verify(metric.CpuReading==null,"performance missing CPU sample is not zero");
+                Verify((metric with{CpuValid=true}).CpuReading==0,"performance actual zero CPU is valid");
+                Verify((metric with{CpuValid=true,CpuPercent=double.NaN}).CpuReading==null,"performance invalid CPU sample rejected");
+                Verify(metric.RamReading==50,"performance real memory percentage");
+                Verify((metric with{TotalMemoryMb=0}).RamReading==null&&(metric with{AvailableMemoryMb=9000}).RamReading==null,"performance invalid memory counters not zero");
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var form=new Form{ClientSize=new Size(520,260),StartPosition=FormStartPosition.CenterScreen,BackColor=UiTheme.PageBackground};
+                    var stack=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(8)};
+                    for(int i=0;i<3;i++)stack.RowStyles.Add(new RowStyle(SizeType.Percent,100f/3));
+                    using var cpu=new MainWindow.MeterCard("CPU",0){Dock=DockStyle.Fill};
+                    using var ram=new MainWindow.MeterCard(language=="el"?"Μνήμη":"Memory",0){Dock=DockStyle.Fill};
+                    using var gpu=new MainWindow.MeterCard("GPU",0){Dock=DockStyle.Fill};
+                    stack.Controls.Add(cpu,0,0);stack.Controls.Add(ram,0,1);stack.Controls.Add(gpu,0,2);form.Controls.Add(stack);
+                    string unavailable=language=="el"?"Μη διαθέσιμο":"Unavailable";
+                    cpu.SetValue(0,"0.0%");ram.SetValue(50,"4096 / 8192 MB · 50%");gpu.SetValue(null,unavailable+" · 42°C");
+                    form.Show();Application.DoEvents();
+                    Verify(cpu.HasReading&&ram.HasReading&&!gpu.HasReading,"actual "+language+" meter distinguishes zero and unavailable");
+                    Verify(gpu.AccessibleDescription.Contains(unavailable),"actual "+language+" accessible unavailable status");
+                    gpu.SetValue(77,"77%");Verify(gpu.HasReading,"actual "+language+" sensor recovery restores measured bar");
+                    gpu.SetValue(double.NaN,unavailable);Verify(!gpu.HasReading,"actual "+language+" malformed value removes prior reading");
+                    gpu.SetValue(null,unavailable+" · 42°C");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"performance-meter-fixture-{language}.png"));}
+                    form.Close();
+                }
+                LocalizationManager.SetLanguage("en");
+                using(var shell=new MainWindow())
+                {
+                    shell.Size=new Size(1280,800);shell.Show();Application.DoEvents();
+                    shell.NavigateTo("Performance");Application.DoEvents();
+                    var meters=AllControls(shell).OfType<MainWindow.MeterCard>().Where(c=>c.Name.StartsWith("performance-")).ToArray();
+                    Verify(meters.Length==3&&meters.All(c=>c.Visible&&c.Width>240),"actual Performance page mounts existing three meters");
+                    using(var frame=new Bitmap(shell.Width,shell.Height)){shell.DrawToBitmap(frame,new Rectangle(Point.Empty,shell.Size));frame.Save(Path.Combine(output,"performance-actual.png"));}
+                    shell.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"performance-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual meter controls with isolated samples and mounted live page; not physical sensor validation",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--audio-review")
             {
                 Verify(SystemControlService.ValidVolume(0)&&SystemControlService.ValidVolume(1)&&SystemControlService.ValidVolume(.42f),"audio snapshot accepts finite endpoint boundaries");

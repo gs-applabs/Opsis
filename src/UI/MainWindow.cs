@@ -5462,15 +5462,19 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             _currentPageKey = "Performance";
             var panel = CreatePagePanel();
             AddText(panel, LocalizationManager.T("Performance.Intro"));
+            string unavailable = StudioText("Unavailable", "Μη διαθέσιμο");
             var cpu = AddMeter(panel, LocalizationManager.T("Performance.CpuLabel"), 0);
             var ram = AddMeter(panel, LocalizationManager.T("Performance.MemoryLabel"), 0);
+            cpu.Name = "performance-cpu"; ram.Name = "performance-ram";
+            cpu.SetValue(null, unavailable); ram.SetValue(null, unavailable);
             // GPU (φόρτος) — ζητήθηκε ρητά "βελτιώσεις για ram cpu gpu usage": το Performance page
             // έδειχνε μόνο CPU/RAM, ενώ το System Monitor widget έχει ήδη GPU load/temp μέσω
             // GpuMonitorService. Ίδιο μοτίβο "ζέσταμα σε background thread" με το widget (βλ.
             // WidgetEngine.InitializeNativeSystemMonitor) ώστε να ΜΗΝ ξαναεισάγουμε το ίδιο
             // UI-thread hitch που διορθώθηκε εκεί.
             var gpu = AddMeter(panel, LocalizationManager.T("Performance.GpuLabel"), 0);
-            gpu.SetValue(0, LocalizationManager.T("Performance.GpuLoading"));
+            gpu.Name = "performance-gpu";
+            gpu.SetValue(null, LocalizationManager.T("Performance.GpuLoading"));
             var gpuMonitor = GpuMonitorService.Instance;
             _ = gpuMonitor.GetSnapshot();
             // ΔΙΟΡΘΩΣΗ "όλα τα πλαίσια εδώ να είναι ίδιου μήκους": το SparklineCard είχε Width=500
@@ -5519,14 +5523,19 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 if (!panel.Visible) return;
                 var m = AdvancedSystemMonitorService.Instance.GetSnapshot();
                 if (topTick++ % 3 == 0 && !topBusy) _ = RefreshTopProcesses();
-                cpu.SetValue(m.CpuPercent, $"{m.CpuPercent:0.0}%");
-                double ramPercent = m.TotalMemoryMb > 0 ? (m.TotalMemoryMb - m.AvailableMemoryMb) / m.TotalMemoryMb * 100.0 : 0;
-                ram.SetValue(ramPercent, string.Format(LocalizationManager.T("Performance.MemoryValueFormat"), $"{m.AvailableMemoryMb:0}", $"{m.TotalMemoryMb:0}", RamUsedPercent(m.AvailableMemoryMb, m.TotalMemoryMb)));
+                var cpuReading = m.CpuReading;
+                var ramReading = m.RamReading;
+                cpu.SetValue(cpuReading, cpuReading is double c ? $"{c:0.0}%" : unavailable);
+                ram.SetValue(ramReading, ramReading.HasValue
+                    ? string.Format(LocalizationManager.T("Performance.MemoryValueFormat"), $"{m.AvailableMemoryMb:0}", $"{m.TotalMemoryMb:0}", RamUsedPercent(m.AvailableMemoryMb, m.TotalMemoryMb))
+                    : unavailable);
                 var g = gpuMonitor.GetSnapshot();
                 if (gpuMonitor.HasSample)
                 {
-                    gpu.SetValue(g.Available ? g.LoadPercent ?? 0 : 0,
-                        g.Available ? $"{g.LoadPercent:0.0}%" + (g.TemperatureC.HasValue ? $"   {g.TemperatureC:0}°C" : "") : LocalizationManager.T("Performance.GpuUnavailable"));
+                    double? load = g.Available && ResourceEvidence.Valid(g.LoadPercent) ? g.LoadPercent : null;
+                    string value = load is double measured ? $"{measured:0.0}%" : unavailable;
+                    if (g.Available && g.TemperatureC is double temp && double.IsFinite(temp)) value += $"   {temp:0}°C";
+                    gpu.SetValue(load, value);
                 }
                 net.Push(m.NetworkDownKbps, m.NetworkUpKbps, string.Format(LocalizationManager.T("Performance.NetworkValueFormat"), $"{m.NetworkDownKbps:0.0}", $"{m.NetworkUpKbps:0.0}"));
                 procs.Push(m.ProcessCount, null, string.Format(LocalizationManager.T("Performance.ProcessesValueFormat"), m.ProcessCount));
@@ -6792,24 +6801,28 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             }
         }
 
-        private sealed class MeterCard : Panel
+        internal sealed class MeterCard : Panel
         {
             private readonly string _title;
-            private double _percent;
+            private double? _percent;
             private string _valueText;
+            internal bool HasReading => _percent.HasValue;
 
             public MeterCard(string title, double percent)
             {
                 _title = UiTheme.UpperNoAccents(title);
-                _percent = percent;
+                _percent = ResourceEvidence.Valid(percent) ? percent : null;
                 _valueText = "";
+                AccessibleRole = AccessibleRole.Indicator;
+                AccessibleName = title;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             }
 
-            public void SetValue(double percent, string valueText)
+            public void SetValue(double? percent, string valueText)
             {
-                _percent = Math.Clamp(percent, 0, 100);
+                _percent = ResourceEvidence.Valid(percent) ? percent : null;
                 _valueText = valueText;
+                AccessibleDescription = valueText;
                 Invalidate();
             }
 
@@ -6833,12 +6846,16 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 // Ζητήθηκε ρητά "τα στατιστικά απόδοσης δίπλα στον τίτλο και όχι από κάτω" —
                 // τίτλος αριστερά, τιμή δεξιά-στοιχισμένη, στην ΙΔΙΑ γραμμή αντί για από κάτω.
                 using var titleFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+                // Split title and value into nonoverlapping columns; preserve the
+                // requested same-line layout even in a narrow window.
+                float titleWidth = Math.Min(Width * .4f, Math.Max(0, Width - 36));
                 using (var titleBrush = new SolidBrush(UiTheme.TextMuted))
-                    g.DrawString(_title, titleFont, titleBrush, 18, 14);
+                using (var titleFormat = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(_title, titleFont, titleBrush, new RectangleF(18, 12, titleWidth, 24), titleFormat);
 
                 using var valueFont = new Font("Segoe UI", 13f);
                 using var valueFormat = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-                var valueRect = new RectangleF(18, 2, Width - 36, 28);
+                var valueRect = new RectangleF(22 + titleWidth, 2, Math.Max(0, Width - 40 - titleWidth), 28);
                 using (var valueBrush = new SolidBrush(UiTheme.TextPrimary))
                     g.DrawString(_valueText, valueFont, valueBrush, valueRect, valueFormat);
 
@@ -6847,11 +6864,11 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 using (var trackPath = UiTheme.RoundedPath(barRect, 4))
                     g.FillPath(track, trackPath);
 
-                int fillWidth = (int)(barRect.Width * (_percent / 100.0));
+                int fillWidth = _percent is double p ? (int)(barRect.Width * (p / 100.0)) : 0;
                 if (fillWidth > 4)
                 {
                     var fillRect = new Rectangle(barRect.X, barRect.Y, fillWidth, barRect.Height);
-                    using var fillBrush = new SolidBrush(BarColor(_percent));
+                    using var fillBrush = new SolidBrush(BarColor(_percent!.Value));
                     using var fillPath = UiTheme.RoundedPath(fillRect, 4);
                     g.FillPath(fillBrush, fillPath);
                 }

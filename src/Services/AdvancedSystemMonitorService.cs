@@ -3,7 +3,12 @@ using System.Net.NetworkInformation;
 
 namespace MotionDesk.Services;
 
-public readonly record struct AdvancedMetrics(double CpuPercent, double AvailableMemoryMb, double TotalMemoryMb, double NetworkDownKbps, double NetworkUpKbps, int ProcessCount, string BatteryMode);
+public readonly record struct AdvancedMetrics(double CpuPercent, double AvailableMemoryMb, double TotalMemoryMb, double NetworkDownKbps, double NetworkUpKbps, int ProcessCount, string BatteryMode)
+{
+    public bool CpuValid { get; init; }
+    public double? CpuReading => CpuValid && ResourceEvidence.Valid(CpuPercent) ? CpuPercent : null;
+    public double? RamReading => ResourceEvidence.RamUsed(AvailableMemoryMb, TotalMemoryMb);
+}
 
 public sealed class AdvancedSystemMonitorService
 {
@@ -72,7 +77,7 @@ public sealed class AdvancedSystemMonitorService
         _cached = new AdvancedMetrics(
             basic.CpuPercent, basic.AvailableMemoryMb, basic.TotalMemoryMb,
             downK, upK, GetProcessCount(now),
-            PerformanceModeManager.GetRecommendedMode());
+            PerformanceModeManager.GetRecommendedMode()) { CpuValid = basic.CpuValid };
         _lastSnapshot = now;
         return _cached;
     }

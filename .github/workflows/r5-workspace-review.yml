@@ -22,6 +22,7 @@ on:
       - 'src/UI/MainWindow.DashboardContext.cs'
       - 'src/Widgets/OpsisVolumeFlyout.cs'
       - 'src/Services/SystemControlService.cs'
+      - 'src/Services/AdvancedSystemMonitorService.cs'
       - 'src/Widgets/WidgetEngine.cs'
       - 'tests/QuickSettingsR41.test.cjs'
       - 'src/UI/MainWindow.StudioChrome.cs'
@@ -115,6 +116,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/audio-review -Mode '--audio-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing Performance page and metric state independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/performance-review -Mode '--performance-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -135,6 +142,8 @@ jobs:
             evidence/deskstrip-group-review/*-report.json
             evidence/universal-search-review/*.png
             evidence/universal-search-review/*-report.json
+            evidence/performance-review/*.png
+            evidence/performance-review/performance-review-report.json
             evidence/audio-review/*.png
             evidence/audio-review/audio-review-report.json
             evidence/dashboard-context/*.png
