@@ -3,6 +3,7 @@ on:
   push:
     branches: ['develop/3.6.0.3800', 'roadmap/r41-5-spectrum-brand']
     paths:
+      - '.github/workflows/3750-core-foundation.yml'
       - 'src/Services/GlassService.cs'
       - 'src/Widgets/DeskStripWindow.cs'
       - 'src/Widgets/DeskStripEdge.cs'

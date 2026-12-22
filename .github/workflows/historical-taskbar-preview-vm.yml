@@ -1,8 +1,9 @@
 name: Historical taskbar live preview (disposable Windows VM)
 on:
   push:
-    branches: [develop/3.6.0.3800]
+    branches: [develop/3.6.0.3800, roadmap/r41-5-spectrum-brand]
     paths:
+      - '.github/workflows/3750-core-foundation.yml'
       - 'src/Widgets/TaskbarWindowPreview.cs'
       - 'src/Widgets/ReplacementTaskbar.cs'
       - 'src/Widgets/HistoricalTaskGroups.cs'

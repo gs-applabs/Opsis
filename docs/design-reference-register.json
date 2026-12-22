@@ -3948,6 +3948,43 @@
       "validation": "P145 exact UI 430/430 and 26 Node, full portable retry and all ten differential backend tests passed. P146 version preview queued. Sixteen new scoped actual checks authored; exact P147 pending.",
       "limitations": "No arbitrary incremental chain, independent cryptography audit, actual cross-version migration or mixed DPI acceptance; exact full+delta pair required, local staging unencrypted.",
       "assetRights": "Existing first-party controls and settings."
+    },
+    {
+      "id": "R5-P148-EXACT-HOSTED-VM-ACCEPTANCE",
+      "kind": "nonvisual",
+      "reason": "CI admission and exact-source routing only; no shipping renderer, binary, asset, or user-facing change.",
+      "target": "Existing current 3800 core, installer, paired resources, splash, native recovery/soak, historical taskbar and Signature preview gates",
+      "paths": [
+        ".github/workflows/3750-core-foundation.yml",
+        ".github/workflows/3750-installer-upgrade.yml",
+        ".github/workflows/3750-resource-regression.yml",
+        ".github/workflows/3750-splash-visual.yml",
+        ".github/workflows/historical-taskbar-preview-vm.yml",
+        ".github/workflows/3600-container-recovery-gate.yml",
+        ".github/workflows/r41-signature-host-preview.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f/tools/amd-final-qa/gate-matrix.json",
+          "type": "Existing canonical VM/physical/HOLD acceptance matrix",
+          "version": "b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f/docs/R41-P39-CRITERIA-CROSSWALK.json",
+          "type": "Existing source and acceptance mapping",
+          "version": "b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51000289737",
+          "type": "Exact P147 failed Greek full-caption assertion; 432 PASS lines, not complete",
+          "version": "b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f"
+        }
+      ],
+      "decisions": "Admit only exact active branch to existing development gates, retain 26100 product minimum, use supported 2025 installer runner, pair resources against existing pinned 3750 stability baseline, preserve all four resource order/OS combinations and harness identity checks. Run current splash only on R5; historical installer recovery retained on old lanes. Include actual native Containers 2022/2025 and existing 60-minute soak, exact host 3800 version check. Reuse existing current taskbar and opt-in Signature workflows. No release or physical certification.",
+      "validation": "P147 exact UI failure retained; native shell and weather passed. New exact gates pending.",
+      "limitations": "No Windows client physical GPU/DPI, signed distribution or full cross-version migration certification. Historical hardcoded 3600 release workflows not repurposed as current evidence. Long hosted jobs may remain running.",
+      "assetRights": "Existing first-party source and approved dependency pins unchanged."
     }
   ]
 }

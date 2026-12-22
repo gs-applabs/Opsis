@@ -1,7 +1,7 @@
 name: OPSIS 3800 core foundation (development only)
 on:
   push:
-    branches: [develop/3.6.0.3750, develop/3.6.0.3800, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources, codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-19-media-lifecycle, codex/3750-20-resource-hotspots, codex/3750-21-shell-owners, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, codex/3750-r3-next-12-unified]
+    branches: [develop/3.6.0.3750, develop/3.6.0.3800, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources, codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-19-media-lifecycle, codex/3750-20-resource-hotspots, codex/3750-21-shell-owners, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, codex/3750-r3-next-12-unified, roadmap/r41-5-spectrum-brand]
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,7 +48,7 @@ jobs:
           node --test tests/QuickSettingsR41.test.cjs tests/WindhawkReviewR41.test.cjs tests/ClassicStartR41.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate physical QA contract without running physical tests
-        if: (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified')
+        if: (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified' || github.ref_name == 'roadmap/r41-5-spectrum-brand')
         run: |
           & tests/integration/Test-PhysicalQaContract.ps1
       - name: Verify published 3625 weather sky-boundary regression in 3750
@@ -101,14 +101,14 @@ jobs:
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Export historical component artwork for reference review
-        if: github.ref_name == 'develop/3.6.0.3800'
+        if: github.ref_name == 'develop/3.6.0.3800' || github.ref_name == 'roadmap/r41-5-spectrum-brand'
         run: |
           dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --historical-art evidence/historical-art
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit-historical-art.py evidence/historical-art --commit $env:GITHUB_SHA --output evidence/historical-art/integrity.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain historical component artwork (not physical certification)
-        if: always() && github.ref_name == 'develop/3.6.0.3800'
+        if: always() && (github.ref_name == 'develop/3.6.0.3800' || github.ref_name == 'roadmap/r41-5-spectrum-brand')
         uses: actions/upload-artifact@v4
         with:
           name: opsis-historical-art-${{ matrix.os }}
@@ -116,7 +116,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Retain Spectrum component artwork (not physical certification)
-        if: always() && github.ref_name == 'develop/3.6.0.3800'
+        if: always() && (github.ref_name == 'develop/3.6.0.3800' || github.ref_name == 'roadmap/r41-5-spectrum-brand')
         uses: actions/upload-artifact@v4
         with:
           name: opsis-spectrum-art-${{ matrix.os }}
@@ -175,7 +175,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Prepare exact published development payload for physical QA
-        if: success() && (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified') && matrix.os == 'windows-2025'
+        if: success() && (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified' || github.ref_name == 'roadmap/r41-5-spectrum-brand') && matrix.os == 'windows-2025'
         run: |
           $out = Join-Path (Get-Location) 'physical-qa'
           New-Item -ItemType Directory -Force $out | Out-Null
@@ -192,7 +192,7 @@ jobs:
           & (Join-Path $out "Verify-3800Payload.ps1") -PublishRoot $root -ReportPath (Join-Path $out "trusted-build-report.json")
           Write-Host "PASS physical QA payload identity, $($files.Count) file hashes"
       - name: Archive exact development QA payload
-        if: success() && (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified') && matrix.os == 'windows-2025'
+        if: success() && (github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'codex/3750-27-physical-qa' || github.ref_name == 'codex/3750-r3-next-12-unified' || github.ref_name == 'roadmap/r41-5-spectrum-brand') && matrix.os == 'windows-2025'
         uses: actions/upload-artifact@v4
         with:
           name: opsis-3800-physical-qa-development
