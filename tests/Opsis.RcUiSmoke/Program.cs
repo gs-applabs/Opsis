@@ -211,6 +211,16 @@ internal static class Program
                     if(quick)
                     {
                         var notice=(Button)Find("quick-settings-notifications");
+                        var nativeActions=Find("quick-settings-native-actions");
+                        var nativeStatus=Find("quick-settings-native-status");
+                        var shortcutScroll=Find("quick-settings-shortcuts");
+                        Verify(notice.Parent==nativeActions&&nativeActions.Parent==shortcutScroll.Parent&&nativeStatus.Parent==shortcutScroll.Parent,
+                            "quick settings native actions and status outside scrolling links");
+                        Verify(shortcutScroll.Bottom<=nativeStatus.Top&&nativeStatus.Bottom<=nativeActions.Top&&nativeActions.Bottom<=Find("audio-actions").Top,
+                            "quick settings fixed native status and both action rows do not overlap");
+                        var nativeBounds=nativeActions.Bounds;
+                        ((ScrollableControl)shortcutScroll).AutoScrollPosition=new Point(0,500);Application.DoEvents();
+                        Verify(nativeActions.Bounds==nativeBounds&&notice.Visible,"quick settings native buttons remain visible after scrolling links");
                         notice.PerformClick();Application.DoEvents();
                         Verify(!audio.IsDisposed&&apply.Enabled&&Find("quick-settings-native-status").Text.Contains("discard")&&feedback.Text.Contains("Not applied"),"quick settings notification request preserves pending audio draft");
                         using var frame=new Bitmap(audio.Width,audio.Height);
@@ -223,6 +233,8 @@ internal static class Program
                     Verify(refresh.Text.Contains("Refresh"),key+" refresh label restored after draft");
                     if(quick)
                     {
+                        Verify(Find("quick-settings-native-status").Text.Contains("Windows shortcuts")&&!Find("quick-settings-native-status").Text.Contains("discard"),
+                            "quick settings explicit discard clears previous native draft status");
                         ((Button)Find("quick-settings-native-panel")).PerformClick();Application.DoEvents();
                         Verify(!audio.IsDisposed&&!apply.Enabled&&Find("quick-settings-native-status").Text.Contains("fixture"),"quick settings fixture cannot send native input");
                         Verify(feedback.Text.Contains("Current"),"quick settings separate native status does not overwrite audio readback");

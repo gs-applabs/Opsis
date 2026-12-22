@@ -3011,6 +3011,37 @@
       "validation": "P116 exact UI 231 PASS, all four workflows successful. P117 committed and CI pending at preflight. Fourteen new focused geometry/state/actual illustration assertions and two screenshot fixtures authored; exact execution pending.",
       "limitations": "Schematic settings illustration, not a physical dock screenshot. No real mixed-DPI unplug/gesture or fullscreen certification. Existing icon overflow remains separate. No wallpaper changes.",
       "assetRights": "Original first-party geometry and colors, no copied assets."
+    },
+    {
+      "id": "R5-P119-QUICK-SETTINGS-PINNED-NATIVE-ACTIONS",
+      "kind": "design",
+      "target": "Existing Quick Settings actual notification panel buttons and shortcut feedback remain visible independently of settings link scroll",
+      "paths": [
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50967340813/artifacts/17509252877",
+          "type": "P117 exact actual Quick Settings draft and unavailable PNGs inspected: native buttons below scroll fold, status inside scroll",
+          "version": "d1c914a8cc2c880cc0aeb0d060c614e1f2b4e589"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e67d6c7e63a754eb294919a03f10291a95e1c55a/src/Widgets/OpsisVolumeFlyout.cs",
+          "type": "Existing single flyout TableLayoutPanel and separate feedback owner",
+          "version": "e67d6c7e63a754eb294919a03f10291a95e1c55a"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/walkthrough-arranging-controls-on-windows-forms-using-a-tablelayoutpanel",
+          "type": "Existing documented proportional layout reference reused from P116",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Keep existing scroll for read-only power/network and Settings links; move both native buttons and separate shortcut status to fixed rows above existing Apply/Discard footer; bilingual captions, accessible names, unchanged actual native admission, no new system writes. Explicit refresh/discard clears stale shortcut message. Actual screenshot tests scroll before capture and assert fixed rows do not overlap.",
+      "validation": "P117 exact UI 242 PASS; design and continuity successful. Two actual P117 screenshots inspected. P118 CI pending at preflight. Four new actual control assertions and updated actual screenshot capture; exact P119 CI pending.",
+      "limitations": "Physical high DPI, actual Windows panel opening and installed acceptance remain open. No new notification engine or wallpaper changes.",
+      "assetRights": "Existing first-party Spectrum controls and palette."
     }
   ]
 }

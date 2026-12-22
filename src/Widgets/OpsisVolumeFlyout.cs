@@ -83,14 +83,21 @@ internal sealed class OpsisVolumeFlyout : Form
         _feedback.AccessibleName = "Audio status / Κατάσταση ήχου";
         _percent.AccessibleName = "Volume percentage / Ποσοστό έντασης";
         var root = new TableLayoutPanel { Name = "audio-layout", Dock = DockStyle.Fill, ColumnCount = 1,
-            RowCount = quickSettings ? 6 : 5, Padding = new Padding(6), BackColor = Color.Transparent };
+            RowCount = quickSettings ? 8 : 5, Padding = new Padding(6), BackColor = Color.Transparent };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        if (quickSettings) root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+        if (quickSettings)
+        {
+            // Fixed shell status and actions remain visible even if the
+            // settings links above are scrolled. Audio actions stay last.
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+        }
         var volumeRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
         volumeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         volumeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,52));
@@ -130,11 +137,16 @@ internal sealed class OpsisVolumeFlyout : Form
                 plan.Text=active==null?"Power plan unknown / Άγνωστο σχέδιο ενέργειας":"Power / Ενέργεια: "+active.Name;
                 foreach(var label in new[]{battery,network,brightness,plan})label.AccessibleName=label.Text;
             }
-            var shortcutStatus = new Label { Name="quick-settings-native-status", AutoSize=true,
-                Margin=new Padding(6),MaximumSize=new Size(390,0),
-                Text="Windows shortcuts / Συντομεύσεις Windows" };
+            const string nativeHeading="Windows shortcuts / Συντομεύσεις Windows";
+            var shortcutStatus = new Label { Name="quick-settings-native-status", Dock=DockStyle.Fill,
+                AutoEllipsis=true, TextAlign=ContentAlignment.MiddleLeft, Margin=new Padding(6,2,6,2),
+                Text=nativeHeading,AccessibleDescription=nativeHeading };
             shortcutStatus.AccessibleName="Windows shortcut status / Κατάσταση συντομεύσεων Windows";
-            shortcuts.Controls.AddRange(new Control[]{battery,network,brightness,plan,shortcutStatus,links});
+            shortcuts.Controls.AddRange(new Control[]{battery,network,brightness,plan,links});
+            var nativeActions=new TableLayoutPanel{Name="quick-settings-native-actions",Dock=DockStyle.Fill,
+                ColumnCount=2,RowCount=1,Margin=Padding.Empty};
+            nativeActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            nativeActions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
             void ShortcutFeedback(string text)
             {
                 shortcutStatus.Text=text;
@@ -170,10 +182,10 @@ internal sealed class OpsisVolumeFlyout : Form
             Link("Lock screen / Spotlight", "ms-settings:lockscreen");
             Link("Start / Έναρξη", "ms-settings:personalization-start");
             Link("Taskbar / Γραμμή εργασιών", "ms-settings:taskbar");
-            void NativeButton(string id,string label,Func<bool> request)
+            Button NativeButton(string id,string label,Func<bool> request)
             {
-                var button=new Button{Name=id,Text=label,AutoSize=true};
-                button.AccessibleName=label;
+                var button=new Button{Name=id,Text=label,AutoSize=false,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter};
+                button.AccessibleName=label.Replace(Environment.NewLine," / ");
                 button.Click+=(_,_) =>
                 {
                     if(_apply.Enabled)
@@ -190,14 +202,18 @@ internal sealed class OpsisVolumeFlyout : Form
                     else ShortcutFeedback("Windows request not confirmed / Μη επιβεβαιωμένο αίτημα Windows");
                 };
                 if(spectrum)SpectrumShellStyle.ApplyButton(button,palette,false);
-                links.Controls.Add(button);
+                return button;
             }
-            NativeButton("quick-settings-native-panel","Windows Quick Settings",VirtualWorkspaces.OpenQuickSettings);
-            NativeButton("quick-settings-notifications","Windows Notifications / Ειδοποιήσεις Windows",VirtualWorkspaces.OpenNotifications);
+            nativeActions.Controls.Add(NativeButton("quick-settings-native-panel",
+                "Windows Quick Settings"+Environment.NewLine+"Γρήγορες ρυθμίσεις",VirtualWorkspaces.OpenQuickSettings),0,0);
+            nativeActions.Controls.Add(NativeButton("quick-settings-notifications",
+                "Windows Notifications"+Environment.NewLine+"Ειδοποιήσεις Windows",VirtualWorkspaces.OpenNotifications),1,0);
             shortcuts.Name = "quick-settings-shortcuts";
             root.Controls.Add(shortcuts,0,4);
+            root.Controls.Add(shortcutStatus,0,5);
+            root.Controls.Add(nativeActions,0,6);
             Shown += (_, _) => RefreshPower();
-            reload.Click += (_, _) => RefreshPower();
+            reload.Click += (_, _) => { RefreshPower(); ShortcutFeedback(nativeHeading); };
         }
         if(spectrum){SpectrumShellStyle.ApplyButton(_apply,palette,false);SpectrumShellStyle.ApplyButton(reload,palette,false);}
         var actions = new TableLayoutPanel { Name = "audio-actions", Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
@@ -206,7 +222,7 @@ internal sealed class OpsisVolumeFlyout : Form
         _apply.Dock = reload.Dock = DockStyle.Fill;
         actions.Controls.Add(reload,0,0);
         actions.Controls.Add(_apply,1,0);
-        root.Controls.Add(actions,0,quickSettings ? 5 : 4);
+        root.Controls.Add(actions,0,quickSettings ? 7 : 4);
         Controls.Add(root);
         _volume.AccessibleName="Volume / Ένταση";
         _volume.ValueChanged += (_, _) => UpdateApply(false);
