@@ -3329,6 +3329,39 @@
       "validation": "P125 exact 329 PASS plus 5 Node; P126 exact failure unrelated updater passed; P127 correction in CI at preflight. Thirteen new tests and four actual row captures authored; exact execution pending.",
       "limitations": "Detection is not runtime compatibility certification; underlying probes may return false for some inaccessible registrations. Actual winget installation and mixed DPI remain unverified. No new dependency or wallpaper renderer changes.",
       "assetRights": "Existing first-party shared UI library and controls; no new assets."
+    },
+    {
+      "id": "R5-P129-EXACT-UI-CONSUMER-GATES",
+      "kind": "nonvisual",
+      "reason": "CI branch admission and source regression only; no shipping visual, theme, renderer, dependency or binary changes.",
+      "target": "Existing actual plugin compatibility and separate opt-in Signature Glass gates for active 3800 development branch",
+      "paths": [
+        ".github/workflows/plugin-compatibility.yml",
+        ".github/workflows/r41-signature-host-preview.yml",
+        "tests/AboutUpdateActions.test.cjs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/73692a12b8f450e1779bad6ee8506b46747e805e/.github/workflows/plugin-compatibility.yml",
+          "type": "Existing real two-plugin host and four-app coexistence gate excluded active R5 branch",
+          "version": "73692a12b8f450e1779bad6ee8506b46747e805e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/73692a12b8f450e1779bad6ee8506b46747e805e/.github/workflows/r41-signature-host-preview.yml",
+          "type": "Existing opt-in preview gate excluded active R5 branch",
+          "version": "73692a12b8f450e1779bad6ee8506b46747e805e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/actions/runs/49213215998",
+          "type": "Exact normal 0.7.0 producer run verified successful",
+          "version": "86e34e326175d818b8e9de756c2bc2a84fe741b6"
+        }
+      ],
+      "decisions": "Admit only named existing R5 branch to existing gates; map active branch to existing 3800 host expectation, retain all legacy triggers and tests, include all media coexistence predicates. Separate opt-in provider pin unchanged. Add regression ensuring exact active branch conditions and lock identities remain. No release authorization.",
+      "validation": "P127 exact 338 PASS, separate five Node and all four workflows passed; P128 exact CI in progress at preflight. Existing tracked UI blob 0a6bd61... and byte length 240640 match lock; producer exact run 49213215998 successful. New exact consumer and composition runs pending.",
+      "limitations": "Full hosted plugin, media coexistence and opt-in native build results pending; not production repin, mixed-DPI or physical GPU acceptance.",
+      "assetRights": "Existing first-party binaries and source unchanged."
     }
   ]
 }

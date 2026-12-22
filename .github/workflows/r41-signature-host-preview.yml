@@ -1,9 +1,11 @@
 name: R4.1 exact Signature Glass host preview
 on:
   push:
-    branches: ['develop/3.6.0.3800']
+    branches: ['develop/3.6.0.3800', 'roadmap/r41-5-spectrum-brand']
     paths:
       - 'src/Services/GlassService.cs'
+      - 'src/Widgets/DeskStripWindow.cs'
+      - 'src/Widgets/DeskStripEdge.cs'
       - 'src/Widgets/WallpaperWindow.cs'
       - 'tools/Build-SignaturePreview.ps1'
       - '.github/workflows/r41-signature-host-preview.yml'
