@@ -35,7 +35,12 @@ jobs:
             }
           }
           if ($r.source -ne $env:GITHUB_SHA) { throw 'Wrong shell restart evidence source' }
-          if (@($r.captures).Count -ne 4) { throw 'Missing capture outcome records' }
+          if (@($r.captures).Count -ne 4 -or @($r.captures | Where-Object captureKind -ne 'live-owner-rendered-neutral-surface').Count -ne 0) { throw 'Missing or incorrect owner-rendered capture records' }
+          foreach ($edge in 'Left','Right') {
+            foreach ($state in 'auto-hide retains target reservation','edge reveals existing dock','keep-alive corridor survives hide delay','dock hides outside corridor','disabling auto-hide restores existing dock','FLOAT still yields after auto-hide cycle') {
+              if ($r.results -notcontains "real $edge $state") { throw "Missing exact auto-hide evidence: $edge $state" }
+            }
+          }
           $r.captures | ConvertTo-Json -Depth 6 | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()

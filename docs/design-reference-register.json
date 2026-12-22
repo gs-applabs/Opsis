@@ -3552,6 +3552,38 @@
       "validation": "P133 exact 367 UI PASS, design/continuity/weather success. P134 native run 50989330217 report passed all 41 assertions and four captures; raw background unsuitable for aesthetic comparison. Eight new actual UI assertions pending exact CI.",
       "limitations": "No new physical multi-monitor or DPI acceptance. Native crop contains runner background; no claim of actual glass visual acceptance. No wallpaper changes.",
       "assetRights": "Existing first-party controls and diagram."
+    },
+    {
+      "id": "R5-P136-LIVE-DOCK-AUTOHIDE-AND-OWNER-CAPTURE",
+      "kind": "nonvisual",
+      "reason": "Existing native test and clean control-rendered evidence only; no shipping renderer, user setting, layout or timer changes.",
+      "target": "Existing actual DeskStrip hide/reveal lifecycle and safe runtime visual evidence",
+      "paths": [
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        ".github/workflows/3750-shell-restart-vm.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50989330217/artifacts/17517548383",
+          "type": "P134 exact native report 41 PASS and four VM crops; actual desktop background contains runner logs and layered dock is not reliably visible",
+          "version": "a4b036cb1e45baf2dbefb50ed246a315f9b3b341"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e54740f510a7fa64cdc55307a9cf90ca51a9ebf7/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing actual PaintStrip fallback renderer and native hide timer",
+          "version": "e54740f510a7fa64cdc55307a9cf90ca51a9ebf7"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e54740f510a7fa64cdc55307a9cf90ca51a9ebf7/src/Widgets/DeskStripEdge.cs",
+          "type": "Existing reveal/corridor and placement owner",
+          "version": "e54740f510a7fa64cdc55307a9cf90ca51a9ebf7"
+        }
+      ],
+      "decisions": "Replace raw runner display crops with actual live owner-rendered neutral fixture at exact measured positions, label capture method explicitly, no claim of compositor quality. Add real existing hide timer/cursor tests on both sides, preserve target reservation, edge reveal, corridor, outside hide and restoration; only disposable hosted VM, restore cursor in finally, no new timer or owner.",
+      "validation": "P134 exact shell restart workflow successful 41/41 native assertions, four crops; P135 exact UI compiling at preflight. Sixteen new native checks authored; exact execution pending.",
+      "limitations": "Neutral owner render is not a desktop screenshot, fallback dock material is not physical GPU glass certification. No physical mixed-DPI or multi-monitor unplug. Raw prior artifact not presented as polished evidence.",
+      "assetRights": "Existing first-party live controls; no unrelated display capture."
     }
   ]
 }

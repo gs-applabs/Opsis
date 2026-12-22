@@ -166,27 +166,108 @@ internal static class Program
                 Screen.FromControl(b).DeviceName==settledScreen.DeviceName).ToArray();
             check(bars.Length==1,"real "+state+" "+side+" one overlay on dock monitor");
             var bar=bars[0];
-            // Actual cropped display pixels, only inside this explicitly
-            // isolated hosted-VM fixture. No screenshot of a user's desktop.
+            // Render actual live owners into a neutral fixture surface at
+            // their measured positions. Never capture unrelated desktop or
+            // terminal pixels. This is not a DWM/compositor screenshot.
             var crop=Rectangle.Intersect(settledScreen.Bounds,Rectangle.Union(settledDock.Bounds,bar.Bounds));
-            string name=$"{state.ToLowerInvariant()}-{side.ToString().ToLowerInvariant()}.png";
+            const string captureKind="live-owner-rendered-neutral-surface";
+            string name=$"owner-{state.ToLowerInvariant()}-{side.ToString().ToLowerInvariant()}.png";
             try
             {
                 if(crop.Width<=0||crop.Height<=0||crop.Width>4096||crop.Height>2160)
                     throw new InvalidOperationException("Capture outside bounded VM evidence region.");
                 Directory.CreateDirectory(captureDirectory);
                 using var bitmap=new Bitmap(crop.Width,crop.Height);
-                using(var graphics=Graphics.FromImage(bitmap))graphics.CopyFromScreen(crop.Location,Point.Empty,crop.Size);
+                using var dockImage=new Bitmap(settledDock.Width,settledDock.Height);
+                using var barImage=new Bitmap(bar.Width,bar.Height);
+                var neutral=Color.FromArgb(38,45,57);
+                using(var dockGraphics=Graphics.FromImage(dockImage))
+                {
+                    dockGraphics.Clear(neutral);
+                    // Real existing fallback painter on the actual live dock.
+                    // This does not certify the underlying glass compositor.
+                    settledDock.PaintStrip(dockGraphics,glass:false);
+                }
+                bar.DrawToBitmap(barImage,new Rectangle(Point.Empty,bar.Size));
+                using(var graphics=Graphics.FromImage(bitmap))
+                {
+                    graphics.Clear(neutral);
+                    graphics.DrawImageUnscaled(dockImage,settledDock.Left-crop.Left,settledDock.Top-crop.Top);
+                    graphics.DrawImageUnscaled(barImage,bar.Left-crop.Left,bar.Top-crop.Top);
+                }
                 bitmap.Save(Path.Combine(captureDirectory,name),System.Drawing.Imaging.ImageFormat.Png);
-                captures.Add(new{state,edge=side.ToString(),captured=true,file=name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
+                captures.Add(new{state,edge=side.ToString(),captureKind,captured=true,file=name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
             }
             catch(Exception ex)
             {
                 // Capture failure is distinct from geometry failure, never
                 // fabricate a successful image or weaken the live assertions.
-                captures.Add(new{state,edge=side.ToString(),captured=false,error=ex.GetType().Name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
+                captures.Add(new{state,edge=side.ToString(),captureKind,captured=false,error=ex.GetType().Name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
                 Console.WriteLine("Visual capture unavailable: "+name+" "+ex.GetType().Name);
             }
+        }
+        // Exercise the existing native hide timer with the real cursor only
+        // inside this disposable hosted VM; restore its position afterwards.
+        var originalCursor=Cursor.Position;
+        bool WaitFor(Func<bool> condition,int milliseconds)
+        {
+            var elapsed=Stopwatch.StartNew();
+            do
+            {
+                Application.DoEvents();
+                if(condition())return true;
+                Thread.Sleep(30);
+            }while(elapsed.ElapsedMilliseconds<milliseconds);
+            return false;
+        }
+        try
+        {
+            foreach(var side in new[]{DockPosition.Left,DockPosition.Right})
+            {
+                var profile=OpsisTaskbarDesigner.Default;
+                profile.Edge=side.ToString();profile.Floating=true;
+                OpsisTaskbarDesigner.Save(profile);
+                dock.UpdateSettings(s=>{s.Position=side;s.AutoHide=false;});
+                ReplacementTaskbar.RefreshSettings();
+                var owner=dock.PrimaryOwner!;
+                var screen=Screen.FromControl(owner);var work=screen.WorkingArea;
+                var away=new Point(work.Left+work.Width/2,work.Top+work.Height/2);
+                Cursor.Position=away;
+                check(WaitFor(()=>owner.Visible&&owner.Bounds==DeskStripEdge.FitDock(work,side,owner.Height,owner.Width),3000),
+                    "real "+side+" dock settled before auto-hide");
+                var target=owner.Bounds;
+                dock.UpdateSettings(s=>s.AutoHide=true);
+                check(WaitFor(()=>!owner.Visible,2500)&&DeskStripHostEngine.TaskbarReservations().Any(r=>r.Contains(target)),
+                    "real "+side+" auto-hide retains target reservation");
+                var reveal=DeskStripEdge.RevealArea(work,target,side);
+                check(reveal.Width>0&&reveal.Height>0,"real "+side+" reveal strip available");
+                Cursor.Position=new Point(reveal.Left+reveal.Width/2,reveal.Top+reveal.Height/2);
+                check(WaitFor(()=>owner.Visible&&owner.Bounds==target,2500),"real "+side+" edge reveals existing dock");
+                int corridorX=side==DockPosition.Left?target.Left-2:target.Right+1;
+                Cursor.Position=new Point(corridorX,target.Top+target.Height/2);
+                var keep=Stopwatch.StartNew();
+                bool stayed=true;
+                while(keep.ElapsedMilliseconds<900)
+                {
+                    Application.DoEvents();
+                    if(!owner.Visible){stayed=false;break;}
+                    Thread.Sleep(30);
+                }
+                check(stayed,"real "+side+" keep-alive corridor survives hide delay");
+                Cursor.Position=away;
+                check(WaitFor(()=>!owner.Visible,3000),"real "+side+" dock hides outside corridor");
+                dock.UpdateSettings(s=>s.AutoHide=false);
+                check(WaitFor(()=>owner.Visible,2500),"real "+side+" disabling auto-hide restores existing dock");
+                check(WaitFor(()=>ReplacementTaskbar.OverlayWindowsForTest().Any(b=>b.Visible)&&
+                    ReplacementTaskbar.OverlayWindowsForTest().Where(b=>b.Visible).All(b=>
+                        DeskStripHostEngine.TaskbarReservations().All(r=>!b.Bounds.IntersectsWith(r))),3000),
+                    "real "+side+" FLOAT still yields after auto-hide cycle");
+            }
+        }
+        finally
+        {
+            dock.UpdateSettings(s=>s.AutoHide=false);
+            Cursor.Position=originalCursor;
         }
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
