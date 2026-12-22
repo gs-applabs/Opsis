@@ -4678,6 +4678,45 @@
       "validation": "Prior PASS65 Media packaged actual fifteen shader checks passed. Producer focused 360-case mock and actual isolated GLES3.2 1280x720 branches 5/5 passed, branch FNV-1a b5a19310. Full combined program WebView2 and installed acceptance pending.",
       "limitations": "Not a physical GPU/endpoint test, not aesthetic superiority, no new mode IDs; analytic fireworks cycles are not measured beat onset.",
       "assetRights": "Original first-party mathematical shader and prior MIT source."
+    },
+    {
+      "id": "R5-OPS-ATTACH-READBACK-20261222",
+      "kind": "design",
+      "target": "Existing wallpaper placement and native fallback; no changes to scene artwork or controls.",
+      "paths": [
+        "src/Widgets/WallpaperInterop.cs",
+        "src/Widgets/WallpaperPlacementPolicy.cs",
+        "tests/Opsis.CoreFoundation.Tests/Program.cs",
+        "tests/Opsis.CoreFoundation.Tests/Opsis.CoreFoundation.Tests.csproj",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/39391d560d6baf7735065c8b9b94d3b95af056ff/src/Widgets/WallpaperInterop.cs",
+          "type": "Exact existing implementation; false-success path",
+          "version": "39391d560d6baf7735065c8b9b94d3b95af056ff"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/9822a947d49b1cd507e2ae0f87de0515f43d7377/docs/roadmap/R5.0/SPECTRUM-UPSTREAM-AUDIT-20261222.md",
+          "type": "Existing audit of placement and reference regressions",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-movewindow",
+          "type": "Win32 public API contract",
+          "version": "Windows desktop"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setwindowpos",
+          "type": "Win32 public API contract",
+          "version": "Windows desktop"
+        }
+      ],
+      "decisions": "Propagate positioning failures, verify parent/origin/bounds, verify raised system WorkerW ordering. Prevent classic HWND_BOTTOM fallback on raised desktop. Preserve existing per-window retries, no new renderer, no global cached handle reset on one screen failure.",
+      "validation": "Ten deterministic source-linked failure/geometry assertions authored for existing core foundation suite; native CI pending.",
+      "limitations": "Static false-success correction only; mixed-DPI real screen geometry, Explorer restart, initial reveal and existing settle/retry lifecycle still need native acceptance. No claim of aesthetic improvement or live reproduction.",
+      "assetRights": "Existing first-party implementation and public Win32 API; no imported code/assets."
     }
   ]
 }

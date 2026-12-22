@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Services/AutoTileLayout.cs" Link="AutoTileLayout.cs" />
+    <Compile Include="../../src/Widgets/WallpaperPlacementPolicy.cs" Link="WallpaperPlacementPolicy.cs" />
     <Compile Include="../../src/Services/AeroBackdropLease.cs" Link="AeroBackdropLease.cs" />
     <Compile Include="../../src/Services/ExplorerClipboardPolicy.cs" Link="ExplorerClipboardPolicy.cs" />
     <Compile Include="../../src/Services/ReviewedOperationPolicies.cs" Link="ReviewedOperationPolicies.cs" />

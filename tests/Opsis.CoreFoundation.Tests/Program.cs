@@ -466,6 +466,37 @@ Check(!ShellTransitionAdmission.CanSelect(false,false,false),"shell pending/corr
 Check(ShellTransitionAdmission.CanSelect(true,false,false),"shell native fallback available during recovery");
 Check(!ShellTransitionAdmission.CanSelect(true,true,true),"shell active transition blocks even native picker");
 Check(!ShellTransitionAdmission.CanSelect(false,true,true),"shell active transition blocks companion picker");
+// R5: inject native operation results into the exact placement policy used by WallpaperInterop.
+var targetPlacement = new Rectangle(-1080, -180, 1080, 1920);
+var parentPlacement = new Point(-1920, -300);
+var observedPlacement = targetPlacement;
+int placeMoves = 0, placeOrders = 0;
+bool placed = MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement,
+    () => observedPlacement, (x,y) => { placeMoves++; return true; }, () => { placeOrders++; return true; }, () => true);
+Check(placed && placeMoves == 0 && placeOrders == 1, "wallpaper already positioned, no redundant move");
+observedPlacement = Rectangle.Empty;
+placed = MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement,
+    () => observedPlacement, (x,y) => { placeMoves++; if (x != 840 || y != 120) return false; observedPlacement = targetPlacement; return true; },
+    () => true, () => true);
+Check(placed && placeMoves == 1, "wallpaper portrait negative origin relative placement and readback");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => null, () => targetPlacement,
+    (_,_) => throw new Exception("unexpected move"), () => throw new Exception("unexpected order"), () => true), "wallpaper missing parent geometry refuses");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement, () => Rectangle.Empty,
+    (_,_) => false, () => throw new Exception("unexpected order"), () => true), "wallpaper move failure refuses");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement, () => targetPlacement,
+    (_,_) => true, () => false, () => true), "wallpaper z-order failure refuses");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement, () => Rectangle.Empty,
+    (_,_) => true, () => true, () => true), "wallpaper wrong final bounds refuses even after native success");
+int parentChecks=0;
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => parentPlacement, () => targetPlacement,
+    (_,_) => true, () => true, () => ++parentChecks==1), "wallpaper parent disappears before final readback");
+int originChecks=0;
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(targetPlacement, () => ++originChecks==1?parentPlacement:Point.Empty,
+    () => targetPlacement, (_,_) => true, () => true, () => true), "wallpaper topology moves during attach");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(new Rectangle(int.MaxValue,0,1,1), () => new Point(int.MinValue,0),
+    () => null, (_,_) => throw new Exception("overflow move"), () => true, () => true), "wallpaper relative coordinate overflow rejected");
+Check(!MotionDesk.Widgets.WallpaperPlacementPolicy.TryPlace(Rectangle.Empty, () => parentPlacement, () => null,
+    (_,_) => true, () => true, () => true), "wallpaper empty target rejected");
 Console.WriteLine($"Core foundation: {checks} checks passed.");
 
 sealed class ManualClock : TimeProvider

@@ -202,7 +202,9 @@ namespace MotionDesk.Widgets
 
             // Τελευταία λύση και στις δύο περιπτώσεις: attach απευθείας στο Progman (κάλυπτε ήδη
             // το "δεν εμφανίζονται καθόλου τα εικονίδια" bug όταν δεν βρέθηκε ξεχωριστός στόχος).
-            return AttachClassic(windowHandle, progman, targetBounds);
+            // Raised desktop must never place a wallpaper below the system WorkerW.
+            // Leave the native background visible and let the existing retry owner try again.
+            return !raised && AttachClassic(windowHandle, progman, targetBounds);
         }
 
         // Μονοπάτι "raised desktop" (Windows 11 24H2+): parent = Progman ΑΠΕΥΘΕΙΑΣ (όχι κάποιο
@@ -225,21 +227,23 @@ namespace MotionDesk.Widgets
                 if (GetAncestor(windowHandle, GA_PARENT) != progman) return false;
             }
 
-            RepositionRelativeToParent(windowHandle, progman, targetBounds, shellDllDefView);
-            EnsureWorkerWZOrder(progman);
+            if (!RepositionRelativeToParent(windowHandle, progman, targetBounds, shellDllDefView)) return false;
+            if (!EnsureWorkerWZOrder(progman)) return false;
             LastAttachedWorkerW = progman;
             return true;
         }
 
         // Το system WorkerW (wallpaper των Windows) πρέπει να είναι το ΤΕΛΕΥΤΑΙΟ child του Progman, κάτω από το δικό μας.
-        private static void EnsureWorkerWZOrder(IntPtr progman)
+        private static bool EnsureWorkerWZOrder(IntPtr progman)
         {
             IntPtr workerW = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
-            if (workerW == IntPtr.Zero) return;
+            if (workerW == IntPtr.Zero) return false;
             IntPtr last = GetWindow(progman, GW_CHILD);
             if (last != IntPtr.Zero) last = GetWindow(last, GW_HWNDLAST);
-            if (last != workerW)
-                SetWindowPos(workerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (last == workerW) return true;
+            if (!SetWindowPos(workerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)) return false;
+            last = GetWindow(progman, GW_CHILD);
+            return last != IntPtr.Zero && GetWindow(last, GW_HWNDLAST) == workerW;
         }
 
         /// <summary>Αντικαθιστά το Form.SendToBack(): σε raised desktop το HWND_BOTTOM θα έβαζε το παράθυρο ΚΑΤΩ από το
@@ -254,8 +258,9 @@ namespace MotionDesk.Widgets
                 {
                     SetWindowPos(windowHandle, defView, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     EnsureWorkerWZOrder(progman);
-                    return;
                 }
+                // A missing DefView during Explorer startup is not permission to move below WorkerW.
+                return;
             }
             SetWindowPos(windowHandle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -272,7 +277,7 @@ namespace MotionDesk.Widgets
                 if (GetAncestor(windowHandle, GA_PARENT) != target) return false;
             }
 
-            RepositionRelativeToParent(windowHandle, target, targetBounds, HWND_BOTTOM);
+            if (!RepositionRelativeToParent(windowHandle, target, targetBounds, HWND_BOTTOM)) return false;
             LastAttachedWorkerW = target;
             return true;
         }
@@ -306,29 +311,17 @@ namespace MotionDesk.Widgets
             SetLayeredWindowAttributes(windowHandle, 0, 255, LWA_ALPHA);
         }
 
-        private static void RepositionRelativeToParent(IntPtr windowHandle, IntPtr parent, Rectangle targetBounds, IntPtr insertAfter)
+        private static bool RepositionRelativeToParent(IntPtr windowHandle, IntPtr parent, Rectangle targetBounds, IntPtr insertAfter)
         {
-            // Το parent (WorkerW ή Progman) καλύπτει όλο το virtual desktop· το γωνιαίο του
-            // σημείο (Left,Top) σε συντεταγμένες οθόνης μπορεί να είναι αρνητικό (π.χ. -1920,0)
-            // όταν υπάρχει οθόνη αριστερά/πάνω από την κύρια. Το παιδί πρέπει να τοποθετηθεί σε
-            // συντεταγμένες ΣΧΕΤΙΚΕΣ με αυτή τη γωνία, όχι στις απόλυτες συντεταγμένες της
-            // Screen.Bounds — γνωστό bug "wallpaper εμφανίζεται μόνο στην κύρια οθόνη" (Lively
-            // Wallpaper GitHub issue #2438).
-            if (!GetWindowRect(parent, out var parentRect)) return;
-            int relX = targetBounds.X - parentRect.Left;
-            int relY = targetBounds.Y - parentRect.Top;
-            // Μετακίνηση ΜΟΝΟ αν χρειάζεται: ένα MoveWindow(repaint) στην ίδια θέση προκαλεί άσκοπο repaint/flicker.
-            bool sameRect = GetWindowRect(windowHandle, out var cur)
-                && cur.Left - parentRect.Left == relX && cur.Top - parentRect.Top == relY
-                && cur.Right - cur.Left == targetBounds.Width && cur.Bottom - cur.Top == targetBounds.Height;
-            if (!sameRect) MoveWindow(windowHandle, relX, relY, targetBounds.Width, targetBounds.Height, true);
-
-            // insertAfter = HWND_BOTTOM (κλασικό μονοπάτι: πίσω από ΟΛΑ τα αδέρφια μέσα στο
-            // WorkerW-αδερφό, δεν υπάρχουν εικονίδια εκεί ούτως ή άλλως) ή το ίδιο το
-            // SHELLDLL_DefView (raised desktop: τοποθετείται ΑΚΡΙΒΩΣ πίσω από τα εικονίδια, όχι
-            // απλά "στον πάτο" του Progman — HWND_BOTTOM θα το έβαζε πίσω και από το δικό του
-            // system WorkerW background renderer, λάθος σημείο).
-            SetWindowPos(windowHandle, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            // Use the existing screen-relative coordinate convention; do not report success until
+            // all native operations and readback agree. The desktop host retains its existing retry policy.
+            return WallpaperPlacementPolicy.TryPlace(
+                targetBounds,
+                () => GetWindowRect(parent, out var r) ? new Point(r.Left, r.Top) : (Point?)null,
+                () => GetWindowRect(windowHandle, out var r) ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : (Rectangle?)null,
+                (x, y) => MoveWindow(windowHandle, x, y, targetBounds.Width, targetBounds.Height, true),
+                () => SetWindowPos(windowHandle, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE),
+                () => IsWindow(parent) && IsWindow(windowHandle) && GetAncestor(windowHandle, GA_PARENT) == parent);
         }
     }
 
