@@ -6,6 +6,7 @@ on:
       - 'src/Services/WorkspaceProfileService.cs'
       - 'src/Services/OpsisRecoveryHub.cs'
       - 'src/Services/UpdateCheckService.cs'
+      - 'src/Services/DependencyManagerService.cs'
       - 'src/UI/MainWindow.Updates.cs'
       - 'tests/AboutUpdateActions.test.cjs'
       - 'src/UI/RecoverySnapshotReviewDialog.cs'
@@ -141,6 +142,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/update-review -Mode '--update-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing dependency settings review independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/dependency-review -Mode '--dependency-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -161,6 +168,8 @@ jobs:
             evidence/deskstrip-group-review/*-report.json
             evidence/universal-search-review/*.png
             evidence/universal-search-review/*-report.json
+            evidence/dependency-review/*.png
+            evidence/dependency-review/dependency-review-report.json
             evidence/update-review/*.png
             evidence/update-review/update-review-report.json
             evidence/recovery-review/*.png

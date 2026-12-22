@@ -12,12 +12,12 @@ namespace MotionDesk.Services
     // εγκατάσταση/επανεγκατάσταση αργότερα μέσα από τη σελίδα Ρυθμίσεις, χωρίς επανεκτέλεση του
     // installer (π.χ. αν ο χρήστης παρέλειψε το FFmpeg την πρώτη φορά, ή το WebView2 Runtime
     // ενημερώθηκε/αφαιρέθηκε από τα Windows μετά την εγκατάσταση).
-    public enum DependencyStatus { Installed, Missing, Checking }
+    public enum DependencyStatus { Installed, Missing, Checking, Unknown }
 
     public sealed class DependencyInfo
     {
         private readonly object _checkGate = new();
-        private Task<bool>? _pendingCheck;
+        private Task<DependencyStatus>? _pendingCheck;
         public string Id { get; init; } = "";
         public string Name { get; init; } = "";
         public string DescriptionKey { get; init; } = "";
@@ -26,18 +26,21 @@ namespace MotionDesk.Services
         public string Description => LocalizationManager.T(DescriptionKey);
         public Func<bool> IsInstalled { get; init; } = () => false;
 
-        public Task<bool> CheckInstalledAsync()
+        public async Task<bool> CheckInstalledAsync() =>
+            await CheckStatusAsync()==DependencyStatus.Installed;
+
+        public Task<DependencyStatus> CheckStatusAsync()
         {
             lock (_checkGate)
             {
                 if (_pendingCheck is { IsCompleted: false }) return _pendingCheck;
                 return _pendingCheck = Task.Run(() =>
                 {
-                    try { return IsInstalled(); }
+                    try { return IsInstalled()?DependencyStatus.Installed:DependencyStatus.Missing; }
                     catch (Exception ex)
                     {
-                        RotatingLogger.Write($"Dependency detection for {Id}: {ex.Message}");
-                        return false;
+                        RotatingLogger.Write($"Dependency detection for {Id}: {ex.GetType().Name}");
+                        return DependencyStatus.Unknown;
                     }
                 });
             }

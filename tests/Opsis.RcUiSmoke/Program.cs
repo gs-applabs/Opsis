@@ -44,6 +44,47 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--dependency-review")
+            {
+                var detected=new DependencyInfo{Id="fixture-detected",Name="Fixture runtime",DescriptionKey="Dependency.WebView2Desc",IsInstalled=()=>true};
+                var missing=new DependencyInfo{Id="fixture-missing",Name="Fixture runtime",DescriptionKey="Dependency.WebView2Desc",IsInstalled=()=>false};
+                var unknown=new DependencyInfo{Id="fixture-unknown",Name="Fixture runtime",DescriptionKey="Dependency.WebView2Desc",IsInstalled=()=>throw new IOException("fixture")};
+                Verify(detected.CheckStatusAsync().GetAwaiter().GetResult()==DependencyStatus.Installed,"dependency positive probe detected");
+                Verify(missing.CheckStatusAsync().GetAwaiter().GetResult()==DependencyStatus.Missing,"dependency negative probe not detected");
+                Verify(unknown.CheckStatusAsync().GetAwaiter().GetResult()==DependencyStatus.Unknown&&!unknown.CheckInstalledAsync().GetAwaiter().GetResult(),"dependency probe exception distinct from negative result");
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var form=new Form{ClientSize=new Size(740,300),StartPosition=FormStartPosition.CenterScreen,BackColor=UiTheme.PageBackground};
+                    var fixture=new DependencyInfo{Id="fixture",Name="Microsoft Edge WebView2 Runtime",DescriptionKey="Dependency.WebView2Desc",WingetId="fixture-only"};
+                    DependencyStatus state=DependencyStatus.Unknown;
+                    var done=new System.Threading.Tasks.TaskCompletionSource<(bool Success,string Output)>();
+                    using var row=MainWindow.SettingsView.BuildDependencyRow(fixture,()=>System.Threading.Tasks.Task.FromResult(state),
+                        async ct=>{using var cancel=ct.Register(()=>done.TrySetCanceled(ct));return await done.Task;});
+                    row.Location=new Point(8,8);form.Controls.Add(row);
+                    form.Show();Application.DoEvents();row.LayoutFor(700);
+                    var status=AllControls(row).OfType<Label>().Single(x=>x.Name=="dependency-status-fixture");
+                    var check=AllControls(row).OfType<Button>().Single(x=>x.Name=="dependency-check-fixture");
+                    var install=AllControls(row).OfType<Button>().Single(x=>x.Name=="dependency-install-fixture");
+                    Verify(check.Enabled&&install.Enabled&&status.Text.Contains(language=="el"?"Μη διαθέσιμη":"unavailable"),"actual "+language+" dependency unknown state");
+                    state=DependencyStatus.Missing;check.PerformClick();Application.DoEvents();
+                    Verify(status.Text.Contains(language=="el"?"Δεν εντοπίστηκε":"Not detected"),"actual "+language+" dependency manual negative readback");
+                    row.LayoutFor(400);form.ClientSize=new Size(420,300);Application.DoEvents();
+                    Verify(row.ClientRectangle.Contains(row.Editor!.Bounds)&&row.Editor.Controls.Cast<Control>().All(x=>row.Editor.ClientRectangle.Contains(x.Bounds)),
+                        "actual "+language+" dependency shared narrow row contains editor and actions");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"dependency-narrow-{language}.png"));}
+                    install.PerformClick();Application.DoEvents();
+                    Verify(!check.Enabled&&install.Enabled&&install.Text==(language=="el"?"Ακύρωση":"Cancel"),"actual "+language+" dependency request cancellable");
+                    state=DependencyStatus.Installed;install.PerformClick();
+                    var wait=Stopwatch.StartNew();while(wait.ElapsedMilliseconds<2500&&!check.Enabled){Application.DoEvents();Thread.Sleep(10);}
+                    Verify(check.Enabled&&install.Enabled&&status.Text.Contains(language=="el"?"Ακυρώθηκε":"cancelled")&&status.Text.Contains(language=="el"?"Εντοπίστηκε":"Detected"),
+                        "actual "+language+" dependency cancellation retains measured resulting state");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"dependency-cancel-{language}.png"));}
+                    form.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"dependency-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual shared SettingsRow, isolated probe and cancellation fixture; no real install",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--update-review")
             {
                 string tag="v9.0.0.1";

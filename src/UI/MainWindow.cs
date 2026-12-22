@@ -7498,7 +7498,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         private static string RamUsedPercent(double availableMb, double totalMb) =>
             totalMb > 0 ? Math.Clamp((totalMb - availableMb) / totalMb * 100.0, 0, 100).ToString("0") : "0";
 
-        private sealed class SettingsView : Panel
+        internal sealed class SettingsView : Panel
         {
             public SettingsView()
             {
@@ -7770,72 +7770,142 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 // ξανατρέξει τον installer.
                 var dependencies = NewCard(LocalizationManager.T("Settings.SectionDependencies"));
                 var dependenciesAdvanced = new StudioAdvancedSection();
-                foreach (var dep in DependencyManagerService.All)
-                    dependenciesAdvanced.AddControl(BuildDependencyRow(dep));
+                var dependencyRows=DependencyManagerService.All.Select(dep=>BuildDependencyRow(dep)).ToArray();
+                foreach(var row in dependencyRows)dependenciesAdvanced.AddControl(row);
                 dependencies.Controls.Add(dependenciesAdvanced);
+                void FitDependencyRows()
+                {
+                    if(dependencies.IsDisposed)return;
+                    int width=Math.Clamp(dependencies.ClientSize.Width-8,280,700);
+                    foreach(var row in dependencyRows)if(!row.IsDisposed&&row.Width!=width)row.LayoutFor(width);
+                }
+                dependencies.ClientSizeChanged+=(_,_)=>FitDependencyRows();
+                FitDependencyRows();
             }
 
-            private static Panel BuildDependencyRow(DependencyInfo dep)
+            internal static SettingsRow BuildDependencyRow(DependencyInfo dep,
+                Func<Task<DependencyStatus>>? probeFixture=null,
+                Func<CancellationToken,Task<(bool Success,string Output)>>? installFixture=null)
             {
-                var row = new Panel { Width = 700, Height = 56, BackColor = UiTheme.Surface, Padding = new Padding(14, 8, 14, 8), Margin = new Padding(0, 0, 0, 8) };
-                UiTheme.ApplyRoundedRegion(row, 10);
-
-                var nameLabel = new Label { Text = dep.Name, AutoSize = true, Location = new Point(0, 2), Font = new Font(UiTheme.FontBody.FontFamily, 10, FontStyle.Bold), ForeColor = UiTheme.TextPrimary };
-                var descLabel = new Label { Text = dep.Description, AutoSize = true, Location = new Point(0, 22), Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary };
-                var statusLabel = new Label
+                // Use the exact shared Opsis.UI 0.7 SettingsRow owner, which
+                // moves the editor below text on narrow layouts.
+                var row=new SettingsRow{Name="dependency-"+dep.Id,Width=700,Font=UiTheme.FontBody,
+                    Title=dep.Name,Description=dep.Description,MoreText=dep.Description,
+                    Margin=new Padding(0,0,0,8),AccessibleName=dep.Name};
+                var editor=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
+                    FlowDirection=FlowDirection.TopDown,WrapContents=false,Margin=Padding.Empty,Padding=Padding.Empty};
+                var status=new Label{Name="dependency-status-"+dep.Id,AutoSize=true,MaximumSize=new Size(220,0),
+                    ForeColor=UiTheme.TextSecondary,Font=UiTheme.FontBody,Margin=new Padding(0,0,0,4),
+                    AccessibleName=StudioText("Detection status","Κατάσταση ανίχνευσης")};
+                editor.Controls.Add(status);
+                var actions=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=Padding.Empty};
+                var refresh=StudioButton(StudioText("Check again","Έλεγχος"),()=>{},width:100);
+                refresh.Name="dependency-check-"+dep.Id;refresh.Margin=new Padding(0,0,6,0);
+                Button? install=null;
+                actions.Controls.Add(refresh);
+                editor.Controls.Add(actions);
+                if(dep.WingetId!=null)
                 {
-                    Text = LocalizationManager.T("Settings.DependencyChecking"),
-                    AutoSize = true,
-                    Location = new Point(420, 8),
-                    Font = new Font(UiTheme.FontBody.FontFamily, 9, FontStyle.Bold),
-                    ForeColor = UiTheme.TextMuted
-                };
-                row.Controls.Add(nameLabel);
-                row.Controls.Add(descLabel);
-                row.Controls.Add(statusLabel);
-
-                HoverButton? installBtn = null;
-                CancellationTokenSource? installCancellation = null;
-                row.Disposed += (_, _) => installCancellation?.Cancel();
-                void ShowStatus(bool installed)
-                {
-                    if (row.IsDisposed) return;
-                    statusLabel.Text = LocalizationManager.T(installed ? "Settings.DependencyInstalled" : "Settings.DependencyMissing");
-                    statusLabel.ForeColor = installed ? Color.FromArgb(60, 210, 140) : Color.FromArgb(235, 120, 66);
-                    if (installBtn == null) return;
-                    installBtn.Text = LocalizationManager.T(installed ? "Settings.DependencyReinstall" : "Settings.DependencyInstall");
-                    installBtn.Enabled = true;
+                    install=StudioButton(LocalizationManager.T("Settings.DependencyInstall"),()=>{},width:110);
+                    install.Name="dependency-install-"+dep.Id;install.Margin=Padding.Empty;
+                    // Keep the action on a separate line; its longer localized
+                    // Reinstall caption does not overlap the detection message.
+                    editor.Controls.Add(install);
                 }
-
-                if (dep.WingetId is { } wingetId)
+                row.Editor=editor;
+                CancellationTokenSource? active=null;
+                bool checking=false,initialized=false;
+                bool Alive()=>!row.IsDisposed&&!row.Disposing;
+                void Status(string message)
                 {
-                    installBtn = new HoverButton { AccessibleDescription = StudioText("Checking the dependency or installing it; this action is temporarily unavailable.", "Έλεγχος ή εγκατάσταση εξάρτησης· η ενέργεια είναι προσωρινά μη διαθέσιμη."), Text = LocalizationManager.T("Settings.DependencyInstall"), Enabled = false, Width = 140, Height = 30, Location = new Point(540, 6), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                    installBtn.FlatAppearance.BorderSize = 0;
-                    installBtn.Click += async (_, _) =>
+                    if(!Alive())return;
+                    status.Text=message;status.AccessibleDescription=message;
+                    row.AccessibleDescription=message;
+                    row.LayoutFor(row.Width);
+                }
+                void ShowResult(DependencyStatus state,string? outcome=null)
+                {
+                    if(!Alive())return;
+                    string result=state switch
                     {
-                        if (installCancellation != null)
+                        DependencyStatus.Installed=>StudioText("Detected","Εντοπίστηκε"),
+                        DependencyStatus.Missing=>StudioText("Not detected","Δεν εντοπίστηκε"),
+                        _=>StudioText("Detection unavailable","Μη διαθέσιμη ανίχνευση")
+                    };
+                    if(install!=null)
+                    {
+                        install.Text=LocalizationManager.T(state==DependencyStatus.Installed?"Settings.DependencyReinstall":"Settings.DependencyInstall");
+                        install.AccessibleDescription=StudioText("Explicit package installation request; detection is not functional certification.",
+                            "Ρητό αίτημα εγκατάστασης πακέτου· η ανίχνευση δεν πιστοποιεί τη λειτουργία.");
+                        install.Enabled=true;
+                    }
+                    refresh.Enabled=true;
+                    Status(outcome==null?result:outcome+Environment.NewLine+result);
+                }
+                async Task<DependencyStatus> Probe()
+                {
+                    try{return await (probeFixture?.Invoke()??dep.CheckStatusAsync());}
+                    catch(Exception){return DependencyStatus.Unknown;}
+                }
+                async Task Check()
+                {
+                    if(!Alive()||checking||active!=null)return;
+                    checking=true;refresh.Enabled=false;if(install!=null)install.Enabled=false;
+                    Status(LocalizationManager.T("Settings.DependencyChecking"));
+                    var state=await Probe();
+                    checking=false;
+                    ShowResult(state);
+                }
+                refresh.Click+=async(_,_)=>await Check();
+                if(install!=null&&dep.WingetId is string wingetId)
+                {
+                    install.Click+=async(_,_) =>
+                    {
+                        if(!Alive()||checking)return;
+                        if(active!=null)
                         {
-                            installCancellation.Cancel();
-                            installBtn.Enabled = false;
+                            active.Cancel();install.Enabled=false;
+                            Status(StudioText("Cancellation requested; checking actual state afterwards.",
+                                "Ζητήθηκε ακύρωση· θα ελεγχθεί η πραγματική κατάσταση."));
                             return;
                         }
-                        using var current = new CancellationTokenSource();
-                        installCancellation = current;
-                        installBtn.Text = StudioText("Cancel", "Ακύρωση");
-                        installBtn.Enabled = true;
-                        statusLabel.Text = LocalizationManager.T("Settings.DependencyInstalling");
-                        statusLabel.ForeColor = UiTheme.TextMuted;
-                        var (success, output) = await DependencyManagerService.InstallViaWingetAsync(wingetId, current.Token);
-                        installCancellation = null;
-                        bool nowInstalled = await dep.CheckInstalledAsync();
-                        if (row.IsDisposed) return;
-                        ShowStatus(nowInstalled);
-                        if (!success && !nowInstalled && !current.IsCancellationRequested)
-                            MessageBox.Show(string.Format(LocalizationManager.T("Settings.DependencyInstallFailedFormat"), dep.Name, output), "Opsis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        if(installFixture==null)
+                        {
+                            if(AppSettings.IsIsolatedForTests()||Environment.GetEnvironmentVariable("OPSIS_E2E")=="1"||
+                                RuntimeSessionPolicy.IsTerminating)
+                            {
+                                Status(StudioText("Installation unavailable in this session.","Η εγκατάσταση δεν είναι διαθέσιμη σε αυτή τη συνεδρία."));
+                                return;
+                            }
+                            if(MessageBox.Show(row.FindForm(),StudioText("Request installation or reinstallation of ","Αίτημα εγκατάστασης ή επανεγκατάστασης: ")+dep.Name+" ("+wingetId+")?",
+                                "OPSIS",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                        }
+                        using var current=new CancellationTokenSource();
+                        active=current;refresh.Enabled=false;install.Text=StudioText("Cancel","Ακύρωση");install.Enabled=true;
+                        Status(LocalizationManager.T("Settings.DependencyInstalling"));
+                        bool success=false;
+                        try
+                        {
+                            var result=await (installFixture?.Invoke(current.Token)??DependencyManagerService.InstallViaWingetAsync(wingetId,current.Token));
+                            success=result.Success;
+                        }
+                        catch(Exception ex){RotatingLogger.Write("Dependency request: "+ex.GetType().Name);}
+                        if(!Alive()){active=null;return;}
+                        install.Enabled=false;
+                        Status(StudioText("Checking detected state after request…","Έλεγχος κατάστασης μετά το αίτημα…"));
+                        var state=await Probe();
+                        bool cancelled=current.IsCancellationRequested;
+                        active=null;
+                        if(!Alive())return;
+                        ShowResult(state,cancelled?StudioText("Request cancelled; changes may remain.","Ακυρώθηκε το αίτημα· πιθανόν να έχουν γίνει αλλαγές."):
+                            success&&state==DependencyStatus.Installed?StudioText("Request completed.","Το αίτημα ολοκληρώθηκε."):
+                            StudioText("Request not confirmed.","Το αίτημα δεν επιβεβαιώθηκε."));
                     };
-                    row.Controls.Add(installBtn);
                 }
-                row.HandleCreated += async (_, _) => ShowStatus(await dep.CheckInstalledAsync());
+                row.Disposed+=(_,_)=>active?.Cancel();
+                row.HandleCreated+=async(_,_)=>{if(initialized)return;initialized=true;await Check();};
+                refresh.Enabled=false;if(install!=null)install.Enabled=false;
+                Status(LocalizationManager.T("Settings.DependencyChecking"));
                 return row;
             }
 

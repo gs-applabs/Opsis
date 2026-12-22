@@ -3298,6 +3298,37 @@
       "validation": "P125 exact 329 PASS and 5 Node; P126 exact failed compact catalogue assertion, 316 PASS lines; updater independently passed. Five new assertions authored; exact CI pending.",
       "limitations": "Native mixed-DPI acceptance remains open. Actual screenshot quality still needs exact new artifact. No restore write changes.",
       "assetRights": "Existing first-party controls."
+    },
+    {
+      "id": "R5-P128-SHARED-DEPENDENCY-SETTINGS",
+      "kind": "design",
+      "target": "Existing dependency Settings rows using pinned shared UI adaptive layout and honest probe/request status",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5bb552cb73ed277e6e84d579c4ab38d8373d3e37/src/UI/MainWindow.cs",
+          "type": "Existing fixed 700px row with absolute label/action offsets and nested advanced section",
+          "version": "5bb552cb73ed277e6e84d579c4ab38d8373d3e37"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/blob/86e34e326175d818b8e9de756c2bc2a84fe741b6/src/Opsis.UI/SettingsLayout.cs",
+          "type": "Exact pinned 0.7 provider SettingsRow.LayoutFor adaptive layout source",
+          "version": "86e34e326175d818b8e9de756c2bc2a84fe741b6"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/actions/runs/49213215998",
+          "type": "Exact producer run verified successful in preflight; not physical consumer certification",
+          "version": "0.7.0.0"
+        }
+      ],
+      "decisions": "Replace existing absolute dependency row with already pinned shared SettingsRow; existing dependency owner and Advanced section retained. Expose detection unavailable vs not detected, explicit recheck, explicit normal install confirmation, cancellation request and readback kept distinct. Use actual localized rows with isolated fixtures and no real installation.",
+      "validation": "P125 exact 329 PASS plus 5 Node; P126 exact failure unrelated updater passed; P127 correction in CI at preflight. Thirteen new tests and four actual row captures authored; exact execution pending.",
+      "limitations": "Detection is not runtime compatibility certification; underlying probes may return false for some inaccessible registrations. Actual winget installation and mixed DPI remain unverified. No new dependency or wallpaper renderer changes.",
+      "assetRights": "Existing first-party shared UI library and controls; no new assets."
     }
   ]
 }
