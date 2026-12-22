@@ -574,6 +574,20 @@ try
             ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0,
             "3625 forward-port failed playlist never publishes a partial cache: " + Path.GetFileName(invalidPlaylist));
     // Real settings store and existing subscribers, in the isolated test profile.
+    var freshWallpaper = WallpaperSettings.FreshDefaults("Balanced");
+    Check(freshWallpaper.WeatherSpatialMode == "Auto" && !freshWallpaper.AudioEnabled &&
+        freshWallpaper.WeatherSimulation == "Auto", "P154 fresh wallpaper uses safe automatic depth and live weather without audio");
+    var legacyWallpaper = JsonSerializer.Deserialize<WallpaperSettings>("{}")!;
+    var explicitWallpaper = JsonSerializer.Deserialize<WallpaperSettings>("{\"WeatherSpatialMode\":\"Off\"}")!;
+    Check(legacyWallpaper.WeatherSpatialMode == "Off" && explicitWallpaper.WeatherSpatialMode == "Off" &&
+        WallpaperSettings.NormalizeSpatialPreference("invalid") == "Off",
+        "P154 old missing/explicit Off and malformed depth stay unchanged");
+    Check(WallpaperHostEngine.ResolveAutomaticPerformanceMode("Battery", HardwareTier.High) == "Battery" &&
+        WallpaperHostEngine.ResolveAutomaticPerformanceMode("Low Power", HardwareTier.High) == "Low Power" &&
+        WallpaperHostEngine.ResolveAutomaticPerformanceMode("High", HardwareTier.Balanced) == "Balanced" &&
+        WallpaperHostEngine.ResolveAutomaticPerformanceMode("High", HardwareTier.Low) == "Low Power" &&
+        WallpaperHostEngine.ResolveAutomaticPerformanceMode("Balanced", HardwareTier.High) == "High",
+        "P154 automatic runtime mode follows existing power ceiling and feature governor");
     var lowBudget = PerformanceProfile.For(HardwareTier.Low);
     var balancedBudget = PerformanceProfile.For(HardwareTier.Balanced);
     var highBudget = PerformanceProfile.For(HardwareTier.High);

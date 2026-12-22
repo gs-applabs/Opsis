@@ -176,7 +176,7 @@ namespace MotionDesk.Widgets
             catch (Exception) { return "[]"; }
         }
 
-        public string GetPerformanceMode() => WallpaperSettings.Load().PerformanceMode;
+        public string GetPerformanceMode() => WallpaperHostEngine.EffectivePerformanceMode(WallpaperSettings.Load());
 
         public bool GetIsLightTheme()
         {
@@ -285,7 +285,7 @@ namespace MotionDesk.Widgets
                 studioPointerStrength = Math.Clamp(settings.StudioPointerStrength, 0, 100),
                 studioMotionUri = StudioMotionUri(effectiveMode),
                 athensPhase = settings.AthensPhase,
-                perf = WallpaperHostEngine.PerfObject(_screenDeviceName),
+                perf = WallpaperHostEngine.PerfObject(_screenDeviceName, settings),
                 pageUri,
                 elements = settings.Elements.Where(e => e.Enabled).Select(e => new { id = e.Id, scale = Math.Clamp(e.Scale, 40, 250) }),
                 elSide = settings.ElementsSide is "Right" or "Center" ? settings.ElementsSide : "Left",
@@ -308,7 +308,7 @@ namespace MotionDesk.Widgets
                 speed = settings.WaveSpeed,
                 glowIntensity = settings.GlowIntensity,
                 lineThickness = settings.LineThickness,
-                performanceMode = settings.PerformanceMode,
+                performanceMode = WallpaperHostEngine.EffectivePerformanceMode(settings),
                 audioEnabled = settings.AudioEnabled,
                 autoMuted = WallpaperHostEngine.Instance.AutoMuted,
                 audioVolume = settings.AudioVolume,
@@ -319,8 +319,7 @@ namespace MotionDesk.Widgets
                 timeSim = settings.TimeSimulation,
                 weatherGlass = settings.WeatherGlass,
                 signatureWeatherCard = settings.WeatherInfoCard && !SystemInformation.HighContrast,
-                weatherSpatialMode = settings.WeatherSpatialMode is "2.5D" or "3D"
-                    ? settings.WeatherSpatialMode : "Off",
+                weatherSpatialMode = WallpaperSettings.NormalizeSpatialPreference(settings.WeatherSpatialMode),
                 rainLandscapeIntensity = Math.Clamp(settings.RainLandscapeIntensity, 0, 200) / 100.0,
                 rainGlassIntensity = Math.Clamp(settings.RainGlassIntensity, 0, 200) / 100.0,
                 weatherPhotoFocusX = Math.Clamp(settings.WeatherPhotoFocusX, 0, 100) / 100.0,
@@ -605,8 +604,13 @@ namespace MotionDesk.Widgets
         public string WindSimulation { get; set; } = "Auto";
         public bool WeatherGlass { get; set; } = true;   // raindrops on a window pane while it rains
         // 2.5D = depth-separated sky parallax; 3D also adds GPU perspective weather particles.
-        // Off remains the safe default for upgrades and low-end or unsupported GPUs.
+        // Missing fields in old profiles retain their historical Off behavior.
+        // Fresh profiles use Auto, resolved at runtime by the existing renderer.
         public string WeatherSpatialMode { get; set; } = "Off";
+        internal static string NormalizeSpatialPreference(string? value) =>
+            value is "Auto" or "2.5D" or "3D" ? value : "Off";
+        internal static WallpaperSettings FreshDefaults(string performanceMode) =>
+            new() { PerformanceMode = performanceMode, WeatherSpatialMode = "Auto" };
         public int RainLandscapeIntensity { get; set; } = 100; // 0..200 percent, independent of actual weather data
         public int RainGlassIntensity { get; set; } = 100;     // 0..200 percent; 0 disables window droplets
         public int WeatherPhotoFocusX { get; set; } = 50;     // 0..100, subject placement in portrait photo crop
@@ -679,6 +683,7 @@ namespace MotionDesk.Widgets
                     if (loaded != null)
                     {
                         loaded.Mode = NormalizeMode(loaded.Mode);
+                        loaded.WeatherSpatialMode = NormalizeSpatialPreference(loaded.WeatherSpatialMode);
                         loaded.Schedule ??= new();
                         loaded.Schedule.RemoveAll(rule => rule == null);
                         foreach (var rule in loaded.Schedule) rule.Mode = NormalizeMode(rule.Mode);
@@ -698,7 +703,10 @@ namespace MotionDesk.Widgets
             catch (JsonException) { }
             catch (IOException) { }
 
-            return new WallpaperSettings { PerformanceMode = AppSettings.Load().WallpaperPerformanceMode };
+            // Never opt a damaged/unreadable existing profile into new effects.
+            return File.Exists(ConfigPath) || File.Exists(ConfigPath + ".bak")
+                ? new WallpaperSettings { PerformanceMode = AppSettings.Load().WallpaperPerformanceMode }
+                : FreshDefaults(AppSettings.Load().WallpaperPerformanceMode);
         }
 
         public void Save()
@@ -1690,6 +1698,7 @@ namespace MotionDesk.Widgets
             AppActivity.FullscreenChanged += OnActivityChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
             _sceneWatchersAttached = true;
             AppActivity.RequestRefresh();
         }
@@ -1701,6 +1710,7 @@ namespace MotionDesk.Widgets
                 AppActivity.FullscreenChanged -= OnActivityChanged;
                 SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
                 SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+                SystemEvents.PowerModeChanged -= OnPowerModeChanged;
                 _sceneWatchersAttached = false;
             }
             if (_explorerWatcher != null)
@@ -1788,6 +1798,11 @@ namespace MotionDesk.Widgets
             }, null);
         }
 
+        private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode is PowerModes.StatusChange or PowerModes.Resume) QueuePerfIfCreated();
+        }
+
         private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
         {
             if (Active && (e.Category == UserPreferenceCategory.General || e.Category == UserPreferenceCategory.Desktop))
@@ -1860,14 +1875,8 @@ namespace MotionDesk.Widgets
             // DeskContainers στο παρασκήνιο.
             if (!StartupManager.IsStartupEnabled()) StartupManager.SetStartup(true);
 
-            var app = AppSettings.Load();
-            if (app.AutoPerformanceMode)
-            {
-                var recommended = PerformanceModeManager.GetRecommendedMode();
-                var settings = WallpaperSettings.Load();
-                if (recommended != settings.PerformanceMode) { settings.PerformanceMode = recommended; settings.Save(); }
-            }
-
+            // Automatic decisions belong to the runtime profile, not the
+            // persisted manual preference. Power/load changes never rewrite it.
             ActivateRequestedScene();
             StateChanged?.Invoke();
         }
@@ -2076,9 +2085,29 @@ namespace MotionDesk.Widgets
         internal Task<object[]> AuditFramesAsync() =>
             Task.WhenAll(_windows.Where(w => !w.IsDisposed).Select(w => w.AuditFramesAsync()));
 
-        internal static object PerfObject(string? monitorId = null)
+        internal static string EffectivePerformanceMode(WallpaperSettings settings)
+        {
+            var app = AppSettings.Peek();
+            if (!app.AutoPerformanceMode)
+                return settings.PerformanceMode is "High" or "Balanced" or "Low Power" or "Battery"
+                    ? settings.PerformanceMode : "Balanced";
+            // Existing power recommendation remains the safety ceiling;
+            // the existing feature governor supplies the current quality tier.
+            var recommended = PerformanceModeManager.GetRecommendedMode();
+            var tier = PerformanceProfile.ForFeature(PerfFeature.Wallpaper).Tier;
+            return ResolveAutomaticPerformanceMode(recommended, tier);
+        }
+
+        internal static string ResolveAutomaticPerformanceMode(string recommended, HardwareTier tier) =>
+            recommended is "Battery" or "Low Power" ? recommended :
+            tier switch { HardwareTier.Low => "Low Power", HardwareTier.High => "High", _ => "Balanced" };
+
+        internal static object PerfObject(string? monitorId = null, WallpaperSettings? settings = null)
         {
             var p = MotionDesk.Services.PerformanceProfile.ForFeature(MotionDesk.Services.PerfFeature.Wallpaper);
+            string mode = EffectivePerformanceMode(settings ?? WallpaperSettings.Load());
+            // Apply the power ceiling to real budgets, even on a High-tier PC.
+            if (mode is "Low Power" or "Battery") p = PerformanceProfile.For(HardwareTier.Low);
             // Every monitor gets its own render budget; the JavaScript adaptive
             // governor lives in that monitor's dedicated WebView2 page.
             int maxPixels = p.WallpaperPixelBudget;
@@ -2086,6 +2115,7 @@ namespace MotionDesk.Widgets
                 !System.Windows.Forms.SystemInformation.UIEffectsEnabled || System.Windows.Forms.SystemInformation.HighContrast;
             return new { adaptive = PerformanceGovernor.Enabled && !reduced && PerformanceProfile.FeatureOverride(PerfFeature.Wallpaper) == null,
                 monitorId = monitorId ?? "unknown", pixelBudget = maxPixels, tier = p.Tier.ToString(),
+                performanceMode = mode, allow3D = p.Allow3D,
                 fps = p.WallpaperFps, renderScale = p.RenderScale, layers = p.WaveLayers, glowBlur = p.GlowBlur,
                 glow = p.GlowBlur > 0, shading = p.Shading, targetFps = p.WallpaperFps, reducedMotion = reduced };
         }
@@ -2484,7 +2514,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
 
         public void SetWeatherSpatialMode(string mode)
         {
-            if (mode is not ("Off" or "2.5D" or "3D")) mode = "Off";
+            mode = WallpaperSettings.NormalizeSpatialPreference(mode);
             var settings = WallpaperSettings.Load();
             if (settings.WeatherSpatialMode == mode) return;
             settings.WeatherSpatialMode = mode;

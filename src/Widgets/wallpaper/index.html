@@ -121,8 +121,18 @@ function clearStudioMotion() {
     if (studioMotionAdmitted) { studioMotionAdmitted = false; videoRecovery?.reset(); }
     videoLayers.forEach(v => { v.loop = false; v.classList.remove('studio-motion-source'); });
 }
+function effectiveWeatherDepth() {
+    return isWeatherMode(cfg.mode) ? (window.OpsisWeatherSpatial?.resolveMode(
+        cfg.weatherSpatialMode, cfg.perf, cfg.performanceMode, reduceWallpaperMotion()) || 'Off') : 'Off';
+}
+function syncWeatherDepth() {
+    const mode = effectiveWeatherDepth();
+    window.OpsisWeatherSpatial?.setMode(mode);
+    window.WeatherWallpaper?.setConfig({spatialMode: mode, reducedMotion: reduceWallpaperMotion()});
+}
 function applyReducedMotion() {
     const reduced = reduceWallpaperMotion();
+    syncWeatherDepth();
     document.body.classList.toggle('reduced-motion', reduced);
     syncStudioPointer();
     if (studioMotionAdmitted && !studioMotionAllowed()) clearStudioMotion();
@@ -256,7 +266,18 @@ window.addEventListener('resize', () => { resizeCanvas(); lastFrameTime = 0; });
 resizeCanvas();
 
 // 2.4.0: the C# side sends ONE profile (cfg.perf, from PerformanceProfile) that follows the hardware tier and the dynamic scaling; it is updated live by opsisSetPerf.
-window.opsisSetPerf = p => { cfg.perf = p; adaptiveScale = 1; resetFrameStats(); applyReducedMotion(); resizeCanvas(); sendSignaturePolicy(); if (studioMotionAllowed() && !studioMotionAdmitted) void syncStudioMotion(); };
+window.opsisSetPerf = p => {
+    const before = cfg.performanceMode;
+    cfg.perf = p;
+    if (['High','Balanced','Low Power','Battery'].includes(p?.performanceMode)) cfg.performanceMode = p.performanceMode;
+    adaptiveScale = 1; resetFrameStats(); applyReducedMotion(); resizeCanvas(); sendSignaturePolicy();
+    if (before !== cfg.performanceMode) {
+        clearInterval(audioTimer);
+        if (!isPaused && cfg.mode !== 'Ancient Athens' && cfg.performanceMode !== 'Battery')
+            audioTimer = setInterval(refreshAudioPulse, cfg.performanceMode === 'High' ? 250 : 600);
+    }
+    if (studioMotionAllowed() && !studioMotionAdmitted) void syncStudioMotion();
+};
 function perfProfile() {
     if (cfg.perf && cfg.perf.targetFps && cfg.performanceMode !== 'Battery') return cfg.perf;
     switch (cfg.performanceMode) {
@@ -1185,14 +1206,14 @@ async function doRefresh() {
 
     if (window.WeatherWallpaper) {
         const wx = isWeatherMode(cfg.mode);
-        window.OpsisWeatherSpatial?.setMode(wx ? (cfg.weatherSpatialMode || 'Off') : 'Off');
+        window.OpsisWeatherSpatial?.setMode(effectiveWeatherDepth());
         if (wx) window.OpsisLandmarks?.setCities(cfg.cityScenes);   // οι προσομοιώσεις (καιρός/ώρα/άνεμος) ισχύουν μόνο στο Weather mode — τα υπόλοιπα modes δείχνουν την πραγματική ώρα/θερμοκρασία
         const historical = cfg.mode === 'Ancient Athens';
         const atmospheric = wx || historical;
         WeatherWallpaper.setConfig({
             realistic: atmospheric,
             historicalAthens: historical, athensPhase: cfg.athensPhase || 'Auto',
-            spatialMode: wx ? (cfg.weatherSpatialMode || 'Off') : 'Off',
+            spatialMode: effectiveWeatherDepth(),
             reducedMotion: reduceWallpaperMotion(),
             weatherSim: atmospheric ? (cfg.weatherSim || 'Auto') : 'Auto',
             timeSim: historical ? (cfg.athensPhase || 'Auto') : wx ? (cfg.timeSim || 'Auto') : 'Auto',

@@ -4150,6 +4150,42 @@
       "validation": "P149 actual Greek result failed width/height, English completed. No new screenshot or runtime result yet. Four new real UI assertions authored in existing smoke; exact P153 workflow pending.",
       "limitations": "No new approved visual design or physical mixed DPI/installer acceptance. Must review actual exported screenshots and strict CI, not a fabricated preview.",
       "assetRights": "Existing first-party UI and Microsoft platform layout reference; no asset copied."
+    },
+    {
+      "id": "R5-P154-READY-TO-USE-AUTOMATIC-WEATHER",
+      "kind": "design",
+      "target": "Existing wallpaper gallery Weather depth selection and automatic runtime performance, clean profile",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "src/Widgets/wallpaper/weather-spatial.js",
+        "src/Widgets/wallpaper/index.html",
+        "tests/weather-spatial/weather-spatial.test.cjs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "AGENTS.md",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62c07a03e22d534422be92674ee3e7bd2ab58f05/src/UI/MainWindow.WallpaperGallery.cs",
+          "type": "Existing gallery control and manual depth choices",
+          "version": "62c07a03e22d534422be92674ee3e7bd2ab58f05"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62c07a03e22d534422be92674ee3e7bd2ab58f05/src/Services/PerformanceProfile.cs",
+          "type": "Existing canonical hardware budget and adaptive governor",
+          "version": "62c07a03e22d534422be92674ee3e7bd2ab58f05"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62c07a03e22d534422be92674ee3e7bd2ab58f05/docs/WALLPAPER_API.md",
+          "type": "Existing host contract and safe renderer fallback",
+          "version": "62c07a03e22d534422be92674ee3e7bd2ab58f05"
+        }
+      ],
+      "decisions": "Owner requests useful configured defaults across all modules. Fresh wallpaper profiles get Auto depth, old explicit/missing Off preserved; use existing tier and power/reduced-motion limits; reuse existing dropdown, no new editor, renderer, assets or location prompt. Effective performance is runtime-only; power events use existing coalesced push and update audio polling without restarting rotation.",
+      "validation": "Three focused Node tests and three C# assertions authored; exact new runtime CI pending. No new visual artwork.",
+      "limitations": "Actual installed clean/upgrade lifecycle, live power transitions, full wallpaper pack review, multi-monitor physical GPU/DPI and other module defaults remain open.",
+      "assetRights": "Existing first-party UI and renderer, assets unchanged."
     }
   ]
 }

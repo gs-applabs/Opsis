@@ -139,3 +139,38 @@ test('Signature lost context and incomplete image never retry allocation',()=>{
   assert.equal(f.calls.filter(c=>c[0]==='upload').length,1);
   assert.throws(()=>f.upload(f.gl,{complete:false,naturalWidth:4,naturalHeight:2},'scene'),/source unavailable/);
 });
+
+test('ready-to-use Weather Auto resolves existing hardware tiers and power limits', () => {
+  const sandbox={window:{},document:{}};
+  vm.runInNewContext(src,sandbox);
+  const resolve=sandbox.window.OpsisWeatherSpatial.resolveMode;
+  assert.equal(resolve('Auto',{tier:'Low'},'Low Power',false),'Off');
+  assert.equal(resolve('Auto',{tier:'Balanced',allow3D:false},'Balanced',false),'2.5D');
+  assert.equal(resolve('Auto',{tier:'High',allow3D:true},'High',false),'3D');
+  assert.equal(resolve('Auto',{tier:'High',allow3D:false},'High',false),'2.5D');
+  assert.equal(resolve('Auto',{},'Balanced',false),'Off');
+  for(const power of ['Battery','Low Power'])
+    assert.equal(resolve('Auto',{tier:'High',allow3D:true},power,false),'Off');
+  assert.equal(resolve('Auto',{tier:'High',allow3D:true},'High',true),'Off');
+});
+test('ready-to-use Weather respects explicit depth, applies safety ceilings and never mutates preference',()=>{
+  const sandbox={window:{},document:{}};
+  vm.runInNewContext(src,sandbox);
+  const resolve=sandbox.window.OpsisWeatherSpatial.resolveMode;
+  const perf=Object.freeze({tier:'High',allow3D:true});
+  for(const value of ['Off','2.5D','3D']) {
+    assert.equal(resolve(value,perf,'High',false),value);
+    assert.equal(resolve(value,perf,'Battery',false),'Off');
+    assert.equal(resolve(value,perf,'High',true),'Off');
+  }
+  assert.equal(resolve('invalid',perf,'High',false),'Off');
+});
+test('runtime governor updates the existing scene without saving preferences or restarting video rotation',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../../src/Widgets/wallpaper/index.html'),'utf8');
+  const source=html.slice(html.indexOf('window.opsisSetPerf = p =>'),html.indexOf('function perfProfile()'));
+  assert.ok(source.includes('cfg.performanceMode = p.performanceMode'));
+  assert.ok(source.includes('applyReducedMotion()'));
+  assert.ok(!source.includes('startPolling()')&&!source.includes('motionDeskRefresh'));
+  assert.ok(html.includes('window.OpsisWeatherSpatial?.resolveMode('));
+  assert.ok(html.includes('spatialMode: effectiveWeatherDepth()'));
+});

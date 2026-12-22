@@ -12,18 +12,19 @@ public sealed partial class MainWindow
         spatialRow.Controls.Add(new Label { Text = StudioText("Weather scene depth", "Βάθος καιρού / σκηνής"),
             Width = 190, Height = 30, TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
-        var spatialModes = new[] { "Off", "2.5D", "3D" };
+        var spatialModes = new[] { "Auto", "Off", "2.5D", "3D" };
         var spatialLabels = new[] {
+            StudioText("Automatic — recommended", "Αυτόματο — προτεινόμενο"),
             StudioText("Off — classic 2D", "Κλειστό — κλασικό 2D"),
             StudioText("2.5D — parallax", "2.5D — παράλλαξη βάθους"),
             StudioText("3D — landscapes and monuments", "3D — τοπία και μνημεία")
         };
         var spatialPicker = new FlatComboBox { Width = 330 };
         var currentSpatial = Array.IndexOf(spatialModes, selected);
-        spatialPicker.SetItems(spatialLabels, spatialLabels[Math.Max(0, currentSpatial)]);
+        spatialPicker.SetItems(spatialLabels, spatialLabels[currentSpatial < 0 ? 1 : currentSpatial]);
         spatialPicker.SelectedIndexChanged += (_, _) =>
         {
-            if (spatialPicker.SelectedIndex is >= 0 and < 3)
+            if (spatialPicker.SelectedIndex >= 0 && spatialPicker.SelectedIndex < spatialModes.Length)
                 WallpaperHostEngine.Instance.SetWeatherSpatialMode(spatialModes[spatialPicker.SelectedIndex]);
         };
         spatialRow.Controls.Add(spatialPicker);
