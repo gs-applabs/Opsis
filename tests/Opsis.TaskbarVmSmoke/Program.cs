@@ -84,8 +84,9 @@ internal static class Program
                 "destroyed group member closes popup and releases every DWM handle");
             Check(!TaskbarWindowPreview.OpenGroup(targets,anchor,"Large","7"),"closed group member refused");
             memberA.Close();
-            if (restart) RunExplorerRestart(Check);
-            File.WriteAllText(report,JsonSerializer.Serialize(new{passed=true,results},new JsonSerializerOptions{WriteIndented=true}));
+            var captures=new List<object>();
+            if (restart) RunExplorerRestart(Check,Path.Combine(Path.GetDirectoryName(report)!,"float-runtime-evidence"),captures);
+            File.WriteAllText(report,JsonSerializer.Serialize(new{passed=true,results,captures,source=Environment.GetEnvironmentVariable("GITHUB_SHA")},new JsonSerializerOptions{WriteIndented=true}));
             return 0;
         }
         catch(Exception ex)
@@ -97,7 +98,7 @@ internal static class Program
         finally { ReplacementTaskbar.Stop(); DeskStripHostEngine.CloseForExitIfCreated(); TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
     }
 
-    private static void RunExplorerRestart(Action<bool,string> check)
+    private static void RunExplorerRestart(Action<bool,string> check,string captureDirectory,List<object> captures)
     {
         // The test alone restarts Explorer; production code only observes identity.
         string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
@@ -115,14 +116,16 @@ internal static class Program
         dock.OpenDock(persistStartup: false);
         ShellAuthorityManager.SetReplacementPreference(true);
         foreach (var side in new[] { DockPosition.Left, DockPosition.Right })
+        foreach (bool floating in new[] { false, true })
         {
             var profile = OpsisTaskbarDesigner.Default;
-            profile.Edge = side.ToString(); profile.Floating = true;
+            profile.Edge = side.ToString(); profile.Floating = floating;
             OpsisTaskbarDesigner.Save(profile);
             dock.UpdateSettings(s => s.Position = side);
             ReplacementTaskbar.RefreshSettings();
             // The swept reservation may temporarily suppress FLOAT while the
-            // dock animates between edges. Wait on existing UI owner timers.
+            // dock animates between edges. A previously visible bar on the
+            // other edge is not evidence that the new configuration settled.
             var settle = Stopwatch.StartNew();
             bool separated = false;
             while (settle.Elapsed < TimeSpan.FromSeconds(8))
@@ -130,12 +133,60 @@ internal static class Program
                 Application.DoEvents();
                 var reservations = DeskStripHostEngine.TaskbarReservations();
                 var visible = ReplacementTaskbar.OverlayWindowsForTest().Where(x => x.Visible).ToArray();
-                separated = dock.IsEnabled && reservations.Count > 0 && visible.Length > 0 &&
+                var owner=dock.PrimaryOwner;
+                bool dockSettled=false;
+                if(owner is {Visible:true})
+                {
+                    var work=Screen.FromControl(owner).WorkingArea;
+                    var expectedDock=DeskStripEdge.FitDock(work,side,owner.Height,owner.Width);
+                    dockSettled=owner.Bounds==expectedDock;
+                }
+                var nativeBounds=ReplacementTaskbar.ReadNativeTaskbarBounds();
+                bool exact=visible.Length>0&&visible.All(bar=>
+                {
+                    var screen=Screen.FromControl(bar);
+                    var native=nativeBounds.FirstOrDefault(b=>Screen.FromRectangle(b).DeviceName==screen.DeviceName);
+                    // DynamicSize is false for this fixture, so the actual
+                    // item count does not affect the expected bounds.
+                    var wanted=OpsisTaskbarDesigner.CalculateBounds(profile,screen.Bounds,screen.WorkingArea,native,0);
+                    var expected=ShellAuthorityManager.ResolveOverlay(profile,wanted,screen.WorkingArea,reservations);
+                    return !expected.IsEmpty&&bar.Bounds==expected&&screen.WorkingArea.Contains(bar.Bounds)&&
+                        bar.Height>bar.Width;
+                });
+                separated = dock.IsEnabled && dockSettled && reservations.Count > 0 && exact &&
                     visible.All(bar => reservations.All(reservation => !bar.Bounds.IntersectsWith(reservation)));
                 if (separated) break;
                 Thread.Sleep(50);
             }
-            check(separated, "real FLOAT " + side + " shares edge without overlap");
+            string state=floating?"FLOAT":"attached";
+            check(separated, "real "+state+" " + side + " shares edge without overlap");
+            var settledDock=dock.PrimaryOwner!;
+            var settledScreen=Screen.FromControl(settledDock);
+            var bars=ReplacementTaskbar.OverlayWindowsForTest().Where(b=>b.Visible&&
+                Screen.FromControl(b).DeviceName==settledScreen.DeviceName).ToArray();
+            check(bars.Length==1,"real "+state+" "+side+" one overlay on dock monitor");
+            var bar=bars[0];
+            // Actual cropped display pixels, only inside this explicitly
+            // isolated hosted-VM fixture. No screenshot of a user's desktop.
+            var crop=Rectangle.Intersect(settledScreen.Bounds,Rectangle.Union(settledDock.Bounds,bar.Bounds));
+            string name=$"{state.ToLowerInvariant()}-{side.ToString().ToLowerInvariant()}.png";
+            try
+            {
+                if(crop.Width<=0||crop.Height<=0||crop.Width>4096||crop.Height>2160)
+                    throw new InvalidOperationException("Capture outside bounded VM evidence region.");
+                Directory.CreateDirectory(captureDirectory);
+                using var bitmap=new Bitmap(crop.Width,crop.Height);
+                using(var graphics=Graphics.FromImage(bitmap))graphics.CopyFromScreen(crop.Location,Point.Empty,crop.Size);
+                bitmap.Save(Path.Combine(captureDirectory,name),System.Drawing.Imaging.ImageFormat.Png);
+                captures.Add(new{state,edge=side.ToString(),captured=true,file=name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
+            }
+            catch(Exception ex)
+            {
+                // Capture failure is distinct from geometry failure, never
+                // fabricate a successful image or weaken the live assertions.
+                captures.Add(new{state,edge=side.ToString(),captured=false,error=ex.GetType().Name,dock=settledDock.Bounds,bar=bar.Bounds,crop});
+                Console.WriteLine("Visual capture unavailable: "+name+" "+ex.GetType().Name);
+            }
         }
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&

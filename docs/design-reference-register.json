@@ -3488,6 +3488,38 @@
       "validation": "P132 exact 359/359 UI, 26 Node, four base workflows pass. P131 full compatibility both jobs successful, exact 146 Node and 1545 Crawler/Calendar test results, runtime exact one 0.7.0. Eight new UI assertions pending.",
       "limitations": "Diagram is calculated geometry, not native runtime or physical DPI evidence. Existing FLOAT runtime retained, full physical acceptance separate. No new preset or wallpaper work.",
       "assetRights": "Existing first-party controls and diagram."
+    },
+    {
+      "id": "R5-P134-FLOAT-LIVE-OWNER-EVIDENCE",
+      "kind": "nonvisual",
+      "reason": "Existing native test and CI evidence capture only; shipping renderer, geometry and controls are unchanged.",
+      "target": "Existing actual FLOAT/DeskStrip coexistence and Explorer generation test on disposable hosted Windows",
+      "paths": [
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        ".github/workflows/3750-shell-restart-vm.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/b27628400318e1f931d0e2d196e3ade8e4d51a72",
+          "type": "Recovered existing historical actual FLOAT settle test",
+          "version": "3750-23"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2c126bc9ad5b31d938a83ff02489907a521c6cf6/tests/Opsis.TaskbarVmSmoke/Program.cs",
+          "type": "Existing current native shell restart fixture, earlier condition may accept stale opposite-edge bounds",
+          "version": "2c126bc9ad5b31d938a83ff02489907a521c6cf6"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2c126bc9ad5b31d938a83ff02489907a521c6cf6/src/Widgets/ReplacementTaskbar.cs",
+          "type": "Actual same-owner bounds/authority calculation",
+          "version": "2c126bc9ad5b31d938a83ff02489907a521c6cf6"
+        }
+      ],
+      "decisions": "Admit active R5 lane to existing disposable-only test, preserve older branch triggers; exercise attached and FLOAT on left/right, require actual exact resolved bounds and settled dock, one overlay per dock monitor, preserve existing real shell generation and Start/DWM assertions. Capture only cropped actual VM region and record unavailable outcomes separately.",
+      "validation": "P132 exact five workflows succeeded, 359 UI and 26 Node. P133 exact UI in compile at preflight. Existing P131 full plugin workflow succeeded. Eight scoped live checks and four capture outcomes pending exact hosted execution.",
+      "limitations": "Hosted VM is not physical multi-monitor/AMD acceptance; capture may be unavailable, no synthetic substitute. Existing explicit disposable guard retained; no user machine Explorer restart.",
+      "assetRights": "Existing first-party runtime; no copied assets."
     }
   ]
 }

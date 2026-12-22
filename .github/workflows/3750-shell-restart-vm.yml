@@ -1,7 +1,7 @@
 name: 3750 actual Explorer restart (disposable Windows VM)
 on:
   push:
-    branches: [codex/3750-10-explorer-restart, codex/3750-23-float-media-coexistence]
+    branches: [codex/3750-10-explorer-restart, codex/3750-23-float-media-coexistence, roadmap/r41-5-spectrum-brand]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,9 +28,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $r = Get-Content explorer-restart-report.json -Raw | ConvertFrom-Json
           if (!$r.passed -or $r.results -notcontains 'real new Explorer generation adopted by existing timer') { throw 'Real restart evidence incomplete' }
+          foreach ($edge in 'Left','Right') {
+            foreach ($state in 'attached','FLOAT') {
+              if ($r.results -notcontains "real $state $edge shares edge without overlap" -or
+                  $r.results -notcontains "real $state $edge one overlay on dock monitor") { throw "Missing exact $state $edge coexistence evidence" }
+            }
+          }
+          if ($r.source -ne $env:GITHUB_SHA) { throw 'Wrong shell restart evidence source' }
+          if (@($r.captures).Count -ne 4) { throw 'Missing capture outcome records' }
+          $r.captures | ConvertTo-Json -Depth 6 | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: explorer-restart-windows-2025
-          path: explorer-restart-report.json
+          path: |
+            explorer-restart-report.json
+            float-runtime-evidence/*.png
           if-no-files-found: warn
