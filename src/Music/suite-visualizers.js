@@ -470,6 +470,11 @@ return {
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
  const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope']);
+ const cinematicPalettes=Object.freeze({
+  plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
+  tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
+  kaleidoscope:Object.freeze(['#2a194f','#bb459c','#25e8b3','#ffdf81'])
+ });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
 precision highp float;
@@ -496,10 +501,10 @@ void main(){
    vec2 r=vec2(fbm(q+3.5*d+vec2(0,4.2)),fbm(q+3.*d+vec2(6.7,1.5)));
    float n=fbm(q+4.*r);float fold=abs(sin(11.*n+2.*r.x+1.4*wave));
    float filament=exp(-fold*(6.+8.*high)),core=pow(clamp(n*1.25,0.,1.),2.5);
-   float fall=exp(-.30*dot(p,p)),energy=.32+.68*bass;
-   col=ramp(clamp(.18+.7*n+.2*mid,0.,1.))*(.21+1.2*core);
-   col+=ramp(.82+.16*high)*filament*(.27+.82*energy);
-   opacity=clamp((.14+core*.9+filament*.42)*fall,0.,.94);
+   float fall=exp(-.20*dot(p,p)),energy=.32+.68*bass;
+   col=ramp(clamp(.08+.77*n+.2*mid,0.,1.))*(.32+2.0*core);
+   col+=ramp(.82+.16*high)*filament*(.55+1.65*energy);
+   opacity=clamp((.22+core*1.12+filament*.62)*fall,0.,.96);
  }else if(mode==1){
    // Perspective flight through a continuous faceted corridor. The
    // cylindrical UV is sampled in inverse depth, not drawn as flat rings.
@@ -513,13 +518,13 @@ void main(){
    float bevel=smoothstep(.02,.18,edge)*(1.-smoothstep(.2,.48,edge));
    float light=.25+.75*pow(max(0.,cos(theta-1.2+sin(t*.3))),2.);
    float pulse=.35+.65*pow(.5+.5*cos(travel*1.05-2.*t),4.);
-   float nearMask=smoothstep(.09,.28,radius),farLight=exp(-z*.27);
-   vec3 material=ramp(.21+.48*hash(id)+.12*mid);
-   col=material*(.17+.58*bevel*light)+ramp(.86)*wire*pulse*(.35+.8*bass);
-   col*=farLight*(.65+.35*light);
-   float vanishing=exp(-radius*radius*85.)*(.25+.75*wave);
+   float nearMask=smoothstep(.05,.21,radius),farLight=exp(-z*.16);
+   vec3 material=ramp(.21+.48*hash(vec2(mod(id.x,16.),id.y))+.12*mid);
+   col=material*(.30+1.15*bevel*light)+ramp(.86)*wire*pulse*(.75+1.6*bass);
+   col*=sqrt(farLight)*(.75+.5*light);
+   float vanishing=exp(-radius*radius*65.)*(.48+.52*wave);
    col+=palette[3]*vanishing;
-   opacity=clamp((.24+.52*wire+.45*bevel)*nearMask*farLight+vanishing,0.,.97);
+   opacity=clamp((.32+.58*wire+.55*bevel)*nearMask*sqrt(farLight)+vanishing,0.,.97);
  }else{
    // Mirrored crystalline facets: triangular cells, colored refraction
    // and anisotropic edge reflections, not a second tunnel or plasma.
@@ -533,10 +538,10 @@ void main(){
    float ray=pow(max(0.,cos(a*12.+t*.55+r*2.)),8.);
    float spec=pow(max(0.,cos((f.x-f.y)*2.8+3.*rnd+t*.4)),12.);
    float outline=exp(-edge*(34.+18.*high));
-   col=ramp(fract(.63*rnd+.29*r+.13*sin(t*.5)+.2*bass))*(.18+.75*spec+.48*ray);
-   col+=ramp(.92)*outline*(.35+.6*high);
+   col=ramp(fract(.78*rnd+.32*r+.13*sin(t*.5)+.2*bass))*(.35+1.4*spec+.9*ray);
+   col+=ramp(.92)*outline*(.6+1.25*high);
    float aperture=1.-smoothstep(.83,1.45,r);
-   opacity=clamp(aperture*(.28+.5*spec+.35*outline+.2*ray),0.,.96);
+   opacity=clamp(aperture*(.40+.55*spec+.4*outline+.24*ray),0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
@@ -607,7 +612,7 @@ void main(){
    const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
    if(previousMode!==mode){engine.reset();creative.reset();if(!cinematicModes.includes(mode))cinematic.release();else cinematic.resetPhase();previousMode=mode;}
    backend='legacy-canvas';
-   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette)){backend=cinematic.status();return true;}
+   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette&&Object.hasOwn(cinematicPalettes,mode)?cinematicPalettes[mode]:palette)){backend=cinematic.status();return true;}
    if(creativeIds.includes(mode)){
     ctx.save();try{
      ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
@@ -639,5 +644,5 @@ void main(){
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }
- return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,defaultPalette,create});
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,create});
 });

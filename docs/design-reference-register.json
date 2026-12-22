@@ -4414,6 +4414,39 @@
       "validation": "PASS56 Media Suite all four workflows passed; previous Spectrum nine successful workflows, both Weather jobs failed at test setup false. Exact shared blob verified by Git API; new actual 26-mode and three WebGL render tests pending.",
       "limitations": "No comparative artistic superiority, native UHD, physical GPU/audio or installed desktop quality claim. Preserve independent physical gates and explicit fallback.",
       "assetRights": "Original first-party shader math, MIT shared module, no downloaded preset or external asset."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-LIGHTING-P60-PARITY-20261222",
+      "kind": "design",
+      "target": "Three existing shared shader modes and original factory palette defaults",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/5fb1620f4cbb4aae94182842196a564fa0fdc0ec",
+          "type": "Exact original shared renderer refined after real standalone GLES frame review",
+          "version": "5fb1620f4cbb4aae94182842196a564fa0fdc0ec"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "First-party Winamp MilkDrop shader design precedent",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6ada3521afd6b2dd88cfb75fc3c86aa674b75488/src/Music/MusicOverlaySettings.cs",
+          "type": "Existing custom/factory palette precedence and stable IDs",
+          "version": "6ada3521afd6b2dd88cfb75fc3c86aa674b75488"
+        }
+      ],
+      "decisions": "Sync exact bytes; factory palettes for existing PlasmaBlobs, Tunnel and Kaleidoscope match producer. Existing stored custom colors win; no migration or mode additions. Periodic tunnel cells, stronger material emission and transparent overlays, not a second renderer.",
+      "validation": "Producer actual standalone llvmpipe GLES3.2 at 1280x720 passed compile/link, audio response, motion and alpha for 3/3 exact fragment FNV-1a 249271d8. Actual application and installed checks pending.",
+      "limitations": "Not physical GPU, live endpoint or aesthetic superiority certification. New source pixel resolution bounded to 1280x720; prior two-host tests and existing fallback retained.",
+      "assetRights": "Original first-party MIT shader math and factory colors, no borrowed presets."
     }
   ]
 }

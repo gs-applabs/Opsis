@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "0a1066bad97377ae652f3944522fdfb4c8f421df";
+    private const string ProducerBlob = "e90d9bf12c988214cd58d3f30329902c2ee34166";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -83,7 +83,7 @@ internal static class MusicVisualEvidence
               window.opsisMusicEvidence={
                 run(mode,kind='paired'){
                   suite.reset();let result;
-                  const input={...frame,preset:mode,preview:kind==='preview',stereoLeft:kind==='mono'?null:frame.stereoLeft,stereoRight:kind==='mono'?null:frame.stereoRight};
+                  const input={...frame,colors:OpsisSharedVisualizers.cinematicPalettes[mode]||frame.colors,preset:mode,preview:kind==='preview',stereoLeft:kind==='mono'?null:frame.stereoLeft,stereoRight:kind==='mono'?null:frame.stereoRight};
                   for(let i=0;i<36;i++){sample=null;result=opsisMusicPainter.paint(input);if(i>=9&&sample?.visible>0)break;}
                   const c=document.getElementById('opsisMusicVisualizer');
                   return {mode,result,sample,width:c.width,height:c.height,visible:c.style.visibility==='visible',pointerTransparent:getComputedStyle(c).pointerEvents==='none'};

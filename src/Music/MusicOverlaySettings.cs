@@ -100,6 +100,9 @@ internal sealed record MusicOverlaySettings(
     // Default recipes match the exact shared visualizer catalogue. Existing custom palettes win.
     private static string[] FactoryPalette(VisualPreset preset) => preset switch
     {
+        VisualPreset.PlasmaBlobs => ["#102448", "#146aaf", "#3edcde", "#ffca75"],
+        VisualPreset.Tunnel => ["#071c32", "#176d88", "#fa7858", "#ffe2b7"],
+        VisualPreset.Kaleidoscope => ["#2a194f", "#bb459c", "#25e8b3", "#ffdf81"],
         VisualPreset.Waterfall => ["#13243c", "#247caa", "#2bc7d7", "#fff0a1"],
         VisualPreset.FrequencyTerrain => ["#12314b", "#247ba0", "#4ee0db", "#e8faff"],
         VisualPreset.StereoConstellation => ["#202d52", "#7e9bf9", "#78f7c7", "#e8fff8"],
