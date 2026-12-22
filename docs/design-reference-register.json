@@ -3757,6 +3757,32 @@
       "validation": "P137 exact UI 381 PASS. P138 final native reopen failed after seven new checks; P140 corrective persisted-state fixture queued. P139 focused queued. Twenty new actual assertions authored; exact P141 CI pending.",
       "limitations": "No independent crypto/security review, signed origin, incremental archive, real mixed DPI or cross-version migration certification. Import local staging unencrypted, trust source; password loss not recoverable. Worker is bounded but cannot be cancelled mid-publication.",
       "assetRights": "Existing first-party native controls, no new art or dependency."
+    },
+    {
+      "id": "R5-P142-NATIVE-FIXTURE-LOCAL-NAME",
+      "kind": "nonvisual",
+      "reason": "Rename a test-only local to resolve C# lexical scope collision; no shipping code or visual change.",
+      "target": "Existing actual DeskStrip reopen and Explorer restart test",
+      "paths": [
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50994705970/job/157433295215",
+          "type": "Exact P140 compile failure CS0136",
+          "version": "2effd4762bb8a45d702ee0c61ad6aa5e08b5c7ea"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3383b5b669f310695b5ae1f376fd6632a3722469/tests/Opsis.TaskbarVmSmoke/Program.cs",
+          "type": "Existing two locals named restored in nested scope",
+          "version": "3383b5b669f310695b5ae1f376fd6632a3722469"
+        }
+      ],
+      "decisions": "Rename only boolean dock reopen result, preserve later Explorer process variable and all assertions.",
+      "validation": "P139 exact 394/394 UI and 26/26 Node. P140 compilation failed CS0136; P141 native failed; P141 UI compiling. P142 exact rerun pending.",
+      "limitations": "Native reopen remains unverified; no physical acceptance.",
+      "assetRights": "Existing first-party tests."
     }
   ]
 }

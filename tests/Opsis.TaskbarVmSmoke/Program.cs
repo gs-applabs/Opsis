@@ -312,17 +312,17 @@ internal static class Program
         check(dock.OwnersReleased&&File.ReadAllBytes(config).SequenceEqual(originalConfig),
             "real restored dock bytes survive pending timer and no implicit activation");
         dock.OpenDock(persistStartup:false);
-        bool restored=WaitFor(()=>dock.PrimaryOwner is {Visible:true} fresh&&!ReferenceEquals(fresh,staleOwner)&&
+        bool dockReopened=WaitFor(()=>dock.PrimaryOwner is {Visible:true} fresh&&!ReferenceEquals(fresh,staleOwner)&&
             fresh.Settings.IconSize==restoredIconSize&&!fresh.Settings.AutoHide&&fresh.Settings.Position==DockPosition.Right&&
             ReplacementTaskbar.OverlayWindowsForTest().Any(b=>b.Visible)&&
             ReplacementTaskbar.OverlayWindowsForTest().Where(b=>b.Visible).All(b=>
                 DeskStripHostEngine.TaskbarReservations().All(reservation=>!b.Bounds.IntersectsWith(reservation))),4000);
-        if(!restored)
+        if(!dockReopened)
         {
             var persisted=ReadDockSettings();var fresh=dock.PrimaryOwner;
             Console.WriteLine($"TRACE recovery reopen: persisted size={persisted?.IconSize}, autohide={persisted?.AutoHide}, edge={persisted?.Position}; owner={fresh!=null}, visible={fresh?.Visible}, size={fresh?.Settings.IconSize}, autohide={fresh?.Settings.AutoHide}, edge={fresh?.Settings.Position}; overlays={ReplacementTaskbar.OverlayWindowsForTest().Count(b=>b.Visible)}");
         }
-        check(restored,"real explicit reopen loads restored dock and preserves FLOAT coexistence");
+        check(dockReopened,"real explicit reopen loads restored dock and preserves FLOAT coexistence");
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
             ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
