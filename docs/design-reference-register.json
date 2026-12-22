@@ -3693,6 +3693,32 @@
       "validation": "P136 exact 57 native PASS, P137 native success, P137 focused and P138 native pending at preflight. Thirteen focused assertions authored for crypto tamper, bounds, no overwrite, malformed authenticated path, no implicit restore and exact existing reviewed restore; exact CI pending.",
       "limitations": "Not a security audit, digital signature, origin proof, incremental backup or cross-version migration certification. Import creates local plaintext snapshot; only encrypted exported file is protected at rest. Password loss cannot be recovered. UI integration separate.",
       "assetRights": "Existing first-party settings data and .NET cryptography, no new dependency."
+    },
+    {
+      "id": "R5-P140-REOPEN-PERSISTED-BASELINE",
+      "kind": "nonvisual",
+      "reason": "Correct existing native test fixture baseline and add failure diagnostics; no production renderer, layout or persistence behavior change.",
+      "target": "Actual restored DeskStrip owner reopened from complete persisted state",
+      "paths": [
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50993452429/job/157429202358",
+          "type": "P138 actual failure: seven new live recovery checks passed, final explicit reopen assertion timed out",
+          "version": "ca0c32851286bb3770efa8e0465b951051687995"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/379ec0e109800c10bff11c66997873d570cda0dd/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing deferred save and initial hidden state from saved AutoHide flag",
+          "version": "379ec0e109800c10bff11c66997873d570cda0dd"
+        }
+      ],
+      "decisions": "The previous default 44px read can match an earlier save before final AutoHide=false persists. Use a distinct 46px baseline and require the complete saved expected right-edge non-autohide state before snapshot. Retain all exact original assertions and strengthen reopen to check position and AutoHide. Log measured diagnostic state only on failure.",
+      "validation": "P137 exact UI 381 PASS. P138 native failed at final reopened-owner assertion; first seven new recovery checks passed. Fixture explanation is inferred from source ordering, not proven prior state. P139 focused pending. Exact P140 CI pending.",
+      "limitations": "No claim of corrected actual native result until exact rerun; no physical mixed-DPI or migration certification.",
+      "assetRights": "Existing first-party test fixture."
     }
   ]
 }

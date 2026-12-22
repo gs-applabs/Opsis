@@ -273,17 +273,19 @@ internal static class Program
         // Verify a reviewed restore cannot be overwritten by its old close
         // handler or by a pending 350 ms save callback.
         string config=Path.Combine(AppPaths.AppDataFolder,"deskstrip","config.json");
-        int ReadIconSize()
+        DeskStripSettings? ReadDockSettings()
         {
-            try
-            {
-                using var document=JsonDocument.Parse(File.ReadAllBytes(config));
-                return document.RootElement.GetProperty("IconSize").GetInt32();
-            }
-            catch(Exception ex) when(ex is IOException or JsonException or KeyNotFoundException){return -1;}
+            try{return JsonSerializer.Deserialize<DeskStripSettings>(File.ReadAllBytes(config));}
+            catch(Exception ex) when(ex is IOException or JsonException){return null;}
         }
-        dock.UpdateSettings(s=>s.IconSize=44);
-        check(WaitFor(()=>ReadIconSize()==44,3000),"real recovery captures persisted DeskStrip settings");
+        int ReadIconSize()=>ReadDockSettings()?.IconSize??-1;
+        // The default 44px may already exist in the file from before the
+        // final auto-hide change. A distinct baseline and a complete
+        // persisted-state predicate must wait for the real deferred save.
+        const int restoredIconSize=46;
+        dock.UpdateSettings(s=>{s.IconSize=restoredIconSize;s.AutoHide=false;s.Position=DockPosition.Right;});
+        check(WaitFor(()=>ReadDockSettings() is {IconSize:restoredIconSize,AutoHide:false,Position:DockPosition.Right},3000),
+            "real recovery captures persisted DeskStrip settings");
         var backup=OpsisRecoveryHub.SnapshotManualSettings();
         var originalConfig=File.ReadAllBytes(config);
         check(backup.Files.Any(x=>x.RelativePath=="deskstrip/config.json"),"real manual recovery includes live dock persisted file");
@@ -310,11 +312,17 @@ internal static class Program
         check(dock.OwnersReleased&&File.ReadAllBytes(config).SequenceEqual(originalConfig),
             "real restored dock bytes survive pending timer and no implicit activation");
         dock.OpenDock(persistStartup:false);
-        check(WaitFor(()=>dock.PrimaryOwner is {Visible:true} fresh&&!ReferenceEquals(fresh,staleOwner)&&fresh.Settings.IconSize==44&&
+        bool restored=WaitFor(()=>dock.PrimaryOwner is {Visible:true} fresh&&!ReferenceEquals(fresh,staleOwner)&&
+            fresh.Settings.IconSize==restoredIconSize&&!fresh.Settings.AutoHide&&fresh.Settings.Position==DockPosition.Right&&
             ReplacementTaskbar.OverlayWindowsForTest().Any(b=>b.Visible)&&
             ReplacementTaskbar.OverlayWindowsForTest().Where(b=>b.Visible).All(b=>
-                DeskStripHostEngine.TaskbarReservations().All(reservation=>!b.Bounds.IntersectsWith(reservation))),4000),
-            "real explicit reopen loads restored dock and preserves FLOAT coexistence");
+                DeskStripHostEngine.TaskbarReservations().All(reservation=>!b.Bounds.IntersectsWith(reservation))),4000);
+        if(!restored)
+        {
+            var persisted=ReadDockSettings();var fresh=dock.PrimaryOwner;
+            Console.WriteLine($"TRACE recovery reopen: persisted size={persisted?.IconSize}, autohide={persisted?.AutoHide}, edge={persisted?.Position}; owner={fresh!=null}, visible={fresh?.Visible}, size={fresh?.Settings.IconSize}, autohide={fresh?.Settings.AutoHide}, edge={fresh?.Settings.Position}; overlays={ReplacementTaskbar.OverlayWindowsForTest().Count(b=>b.Visible)}");
+        }
+        check(restored,"real explicit reopen loads restored dock and preserves FLOAT coexistence");
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
             ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
