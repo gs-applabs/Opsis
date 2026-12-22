@@ -3042,6 +3042,38 @@
       "validation": "P117 exact UI 242 PASS; design and continuity successful. Two actual P117 screenshots inspected. P118 CI pending at preflight. Four new actual control assertions and updated actual screenshot capture; exact P119 CI pending.",
       "limitations": "Physical high DPI, actual Windows panel opening and installed acceptance remain open. No new notification engine or wallpaper changes.",
       "assetRights": "Existing first-party Spectrum controls and palette."
+    },
+    {
+      "id": "R5-P120-DESKSTRIP-OVERFLOW-VIEWPORT",
+      "kind": "design",
+      "target": "Existing actual DeskStrip horizontal and vertical overflow, bounded native window and scrollable item painter",
+      "paths": [
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9949722eff9b5de96c1d986fc828ddab9d245537/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing custom-painted single dock, hit-test, drag/drop, popup, reservation and item order owners",
+          "version": "9949722eff9b5de96c1d986fc828ddab9d245537"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/scroll-controls",
+          "type": "Microsoft one-axis viewport/extent and non-obscured interactive content guidance, consulted 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.drawing.graphics.setclip?view=windowsdesktop-10.0",
+          "type": "Microsoft clipping contract for existing GDI+ painter, consulted 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Keep existing dock renderer, item order, pinned/running separator, workspace badge, size and all four placement directions. Clamp actual window to selected work area; only overflowing content uses a bounded offset and separate previous/next gutters, shared by render and hit-testing. Mouse wheel and explicit gutter clicks navigate, never activate/drop items in gutters. Popup anchor clipped; original fitted coordinates retained. No additional polling or native hook. Test actual production painter with isolated nonlaunching fake pins in horizontal and vertical orientations.",
+      "validation": "P118 exact 256 PASS and structural gates successful, P119 exact CI in progress at preflight. Six pure geometry assertions and ten actual isolated dock assertions plus two actual painter captures authored; exact execution pending.",
+      "limitations": "No real multi-monitor, mixed-DPI, wheel delivery to no-activate native surface or screen-reader navigation acceptance. Drag scrolling across pages and full keyboard accessibility remain open; current actual renderer captures are isolated fixtures, not a native screen photo. No wallpaper changes.",
+      "assetRights": "Existing first-party icons/fallback and original arrow geometry; no copied assets."
     }
   ]
 }

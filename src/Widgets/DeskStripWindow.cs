@@ -79,6 +79,7 @@ namespace MotionDesk.Widgets
         private DockPopup? _popup;
 
         private PointF? _mouse;
+        private double _scrollOffset;
         private int _hoverIndex = -1;
         private int _dropIndex = -1;
         private Point _dragStart; private int _dragIndex = -1;
@@ -526,24 +527,42 @@ namespace MotionDesk.Widgets
         }
         private double Thickness() => Pad + _s.IconSize * MaxScale + IndicatorSpace + Pad;
 
+        internal DeskStripEdge.AxisViewport ScrollViewport =>
+            DeskStripEdge.Viewport(AxisLength(),Vertical?Height:Width,_scrollOffset);
+
         private double CenterOf(int i)
         {
             double c = Pad + Cell * (i + 0.5);
             if (HasSeparator && i >= SeparatorIndex()) c += Gap;
-            return c;
+            return ScrollViewport.Position(c);
         }
 
-        private Rectangle TargetBounds(Rectangle area)
+        private Rectangle TargetBounds(Rectangle area) =>
+            DeskStripEdge.FitDock(area,_s.Position,(int)Math.Ceiling(Math.Max(Cell*2+Pad*2,AxisLength())),(int)Thickness());
+
+        private void UpdateScrollDescription()
         {
-            int len = (int)Math.Max(Cell * 2 + Pad * 2, AxisLength()), th = (int)Thickness();
-            const int margin = 8;
-            return _s.Position switch
-            {
-                DockPosition.Bottom => new Rectangle(area.X + (area.Width - len) / 2, area.Bottom - th - margin, len, th),
-                DockPosition.Top => new Rectangle(area.X + (area.Width - len) / 2, area.Y + margin, len, th),
-                DockPosition.Left => new Rectangle(area.X + margin, area.Y + (area.Height - len) / 2, th, len),
-                _ => new Rectangle(area.Right - th - margin, area.Y + (area.Height - len) / 2, th, len),
-            };
+            var view=ScrollViewport;
+            AccessibleName="DeskStrip";
+            AccessibleDescription=view.Overflow
+                ? $"Scroll dock with arrows or wheel / Κύλιση με βέλη ή ροδέλα · {view.Offset/view.MaxOffset:P0}"
+                : "All dock items fit / Όλα τα στοιχεία χωρούν";
+        }
+
+        internal bool ScrollItems(int direction)
+        {
+            if(_dockResourcesReleased||_dragActive||_contextOpen||direction==0)return false;
+            var view=ScrollViewport;
+            if(!view.Overflow)return false;
+            double offset=Math.Clamp(view.Offset+Math.Sign(direction)*Cell*3,0,view.MaxOffset);
+            if(Math.Abs(offset-view.Offset)<.01)return false;
+            _scrollOffset=offset;
+            _hoverIndex=-1;_mouse=null;_dragIndex=-1;
+            HidePopup();
+            UpdateScrollDescription();
+            Invalidate();
+            StartAnim();
+            return true;
         }
 
         // Reserve requested bounds even when auto-hidden. During an animated
@@ -567,6 +586,14 @@ namespace MotionDesk.Widgets
             // after overlap. The existing bar timer will resolve placement.
             ShellAuthorityManager.YieldToDock(Visible ? Rectangle.Union(Bounds, r) : r);
             Size = r.Size;
+            var view=ScrollViewport;
+            if(Math.Abs(view.Offset-_scrollOffset)>.01)
+            {
+                _scrollOffset=view.Offset;
+                _hoverIndex=-1;_mouse=null;_dragIndex=-1;
+                HidePopup();
+            }
+            UpdateScrollDescription();
             UpdateRegion();
             if (!animate || !_shown || !IsHandleCreated || !Visible) { _slideT = 1; Location = r.Location; Invalidate(); return; }
             _slideFrom = Location; _slideTo = r.Location; _slideT = 0;
@@ -609,6 +636,7 @@ namespace MotionDesk.Widgets
         {
             if (_mouse == null || MaxScale <= 1.0) return 1;
             double axis = Vertical ? _mouse.Value.Y : _mouse.Value.X;
+            if(!ScrollViewport.Contains(axis))return 1;
             double d = axis - CenterOf(i), sigma = Cell * 1.05;
             return 1 + (MaxScale - 1) * Math.Exp(-(d * d) / (2 * sigma * sigma));
         }
@@ -647,17 +675,19 @@ namespace MotionDesk.Widgets
         }
 
         // ---- hit-testing ------------------------------------------------------------------------------------------
-        private int HitTest(Point p)
+        internal int HitTest(Point p)
         {
             double axis = Vertical ? p.Y : p.X;
+            if(!ClientRectangle.Contains(p)||!ScrollViewport.Contains(axis))return -1;
             for (int i = 0; i < _items.Count; i++)
                 if (Math.Abs(axis - CenterOf(i)) <= Cell / 2) return i;
             return -1;
         }
 
-        private int InsertionIndex(Point p)
+        internal int InsertionIndex(Point p)
         {
             double axis = Vertical ? p.Y : p.X;
+            if(!ClientRectangle.Contains(p)||!ScrollViewport.Contains(axis))return -1;
             int pinned = _items.Count(i => i.Pinned);
             for (int i = 0; i < pinned; i++) if (axis < CenterOf(i)) return i;
             return pinned;
@@ -750,7 +780,7 @@ namespace MotionDesk.Widgets
             if (Visible) _layeredTimer.Start(); else _layeredTimer.Stop();
         }
 
-        private void PaintStrip(Graphics g, bool glass)
+        internal void PaintStrip(Graphics g, bool glass)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -776,9 +806,12 @@ namespace MotionDesk.Widgets
                 _ => Width - Pad - IndicatorSpace,
             };
 
+            var view=ScrollViewport;
+            var clipped=g.Save();
+            if(view.Overflow)g.SetClip(view.Clip(ClientSize,Vertical),CombineMode.Intersect);
             if (HasSeparator)
             {
-                double sx = Pad + Cell * SeparatorIndex() + Gap / 2.0;
+                double sx = view.Position(Pad + Cell * SeparatorIndex() + Gap / 2.0);
                 using var sep = new Pen(Color.FromArgb(70, 255, 255, 255), 1.5f);
                 if (Vertical) g.DrawLine(sep, Pad + 6, (float)sx, Width - Pad - 6, (float)sx);
                 else g.DrawLine(sep, (float)sx, Pad + 6, (float)sx, Height - Pad - 6);
@@ -791,6 +824,7 @@ namespace MotionDesk.Widgets
                 double s = it.Scale * ent;
                 double px = size * s;
                 double c = CenterOf(i);
+                if(view.Overflow&&(c+px/2+8<view.Start||c-px/2-8>view.End))continue;
                 RectangleF r = _s.Position switch
                 {
                     DockPosition.Bottom => new RectangleF((float)(c - px / 2), (float)(edge - px), (float)px, (float)px),
@@ -840,7 +874,7 @@ namespace MotionDesk.Widgets
 
             if (_s.ShowWorkspaceLabel)
             {
-                var badgeOrigin = (float)(Pad + _items.Count * Cell + (HasSeparator ? Gap : 0));
+                var badgeOrigin = (float)view.Position(Pad + _items.Count * Cell + (HasSeparator ? Gap : 0));
                 var rect = Vertical
                     ? new Rectangle(3, (int)badgeOrigin + 4, Width - 6, WorkspaceBadgeWidth - 8)
                     : new Rectangle((int)badgeOrigin + 4, 3, WorkspaceBadgeWidth - 8, Height - 6);
@@ -856,9 +890,30 @@ namespace MotionDesk.Widgets
             if (_dropIndex >= 0)   // δείκτης σημείου απόθεσης κατά το σύρσιμο
             {
                 int pinnedCount = _items.Count(i => i.Pinned);
-                double pos = _dropIndex < pinnedCount ? CenterOf(_dropIndex) - Cell / 2 : (pinnedCount > 0 ? CenterOf(pinnedCount - 1) + Cell / 2 : Pad);
+                double pos = _dropIndex < pinnedCount ? CenterOf(_dropIndex) - Cell / 2 : (pinnedCount > 0 ? CenterOf(pinnedCount - 1) + Cell / 2 : view.Position(Pad));
                 using var dp = new Pen(accent, 3f);
                 if (Vertical) g.DrawLine(dp, Pad, (float)pos, Width - Pad, (float)pos); else g.DrawLine(dp, (float)pos, Pad, (float)pos, Height - Pad);
+            }
+            g.Restore(clipped);
+            if(view.Overflow)
+            {
+                void Arrow(int direction,float axis,bool enabled)
+                {
+                    float cross=(Vertical?Width:Height)/2f;
+                    float tip=axis+direction*4,tail=axis-direction*3;
+                    var pts=Vertical
+                        ?new[]{new PointF(cross-5,tail),new PointF(cross,tip),new PointF(cross+5,tail)}
+                        :new[]{new PointF(tail,cross-5),new PointF(tip,cross),new PointF(tail,cross+5)};
+                    using var fill=new SolidBrush(Color.FromArgb(enabled?185:95,24,26,34));
+                    var rect=Vertical?new Rectangle(0,direction<0?0:view.End,Width,view.Gutter):
+                        new Rectangle(direction<0?0:view.End,0,view.Gutter,Height);
+                    g.FillRectangle(fill,rect);
+                    using var pen=new Pen(Color.FromArgb(enabled?255:105,Color.White),2f)
+                        {StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+                    g.DrawLines(pen,pts);
+                }
+                Arrow(-1,view.Gutter/2f,view.Offset>.01);
+                Arrow(1,view.End+view.Gutter/2f,view.Offset<view.MaxOffset-.01);
             }
         }
 
@@ -889,6 +944,12 @@ namespace MotionDesk.Widgets
             StartAnim();
         }
 
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if(e.Delta!=0)ScrollItems(-Math.Sign(e.Delta));
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
@@ -899,6 +960,8 @@ namespace MotionDesk.Widgets
         {
             base.OnMouseUp(e);
             _dragIndex = -1;
+            int direction=ScrollViewport.Direction(Vertical?e.Y:e.X);
+            if(e.Button==MouseButtons.Left&&direction!=0){ScrollItems(direction);return;}
             int idx = HitTest(e.Location);
             if (idx < 0 || idx >= _items.Count) return;
             HidePopup();
@@ -1147,7 +1210,10 @@ namespace MotionDesk.Widgets
             double c = CenterOf(i), half = _s.IconSize / 2.0 + 4;
             var topLeft = Vertical ? new Point(0, (int)(c - half)) : new Point((int)(c - half), 0);
             var size = Vertical ? new Size(Width, (int)(half * 2)) : new Size((int)(half * 2), Height);
-            return new Rectangle(PointToScreen(topLeft), size);
+            var rect=new Rectangle(topLeft,size);
+            var view=ScrollViewport;
+            if(view.Overflow)rect=Rectangle.Intersect(rect,view.Clip(ClientSize,Vertical));
+            return new Rectangle(PointToScreen(rect.Location),rect.Size);
         }
 
         private void HidePopup()
@@ -1171,6 +1237,9 @@ namespace MotionDesk.Widgets
         {
             base.OnDragOver(e);
             _dropIndex = InsertionIndex(PointToClient(new Point(e.X, e.Y)));
+            e.Effect=_dropIndex<0?DragDropEffects.None:
+                e.Data?.GetDataPresent(ReorderFormat)==true?DragDropEffects.Move:
+                e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
             Invalidate();
         }
 
@@ -1181,6 +1250,7 @@ namespace MotionDesk.Widgets
             base.OnDragDrop(e);
             int at = InsertionIndex(PointToClient(new Point(e.X, e.Y)));
             _dropIndex = -1; _dragActive = false;
+            if(at<0||!MirrorPresent){Invalidate();return;}
             if (e.Data?.GetData(ReorderFormat) is string key) MovePinned(key, at);
             else if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) AddFiles(files, at);
             Invalidate();

@@ -479,6 +479,39 @@ internal static class Program
                 Verify(!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,false,1649,1000)&&MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,false,1650,1000),"deskstrip monotonic hide delay boundary");
                 Verify(!MotionDesk.Widgets.DeskStripEdge.ShouldHide(true,false,false,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,true,false,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,true,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,true,2000,1000),"deskstrip corridor popup context and drag keep dock visible");
                 Verify(!MotionDesk.Widgets.DeskStripEdge.MirrorPresent("DISPLAY2",new[]{"DISPLAY1"})&&MotionDesk.Widgets.DeskStripEdge.MirrorPresent("DISPLAY2",new[]{"display2"})&&MotionDesk.Widgets.DeskStripEdge.MirrorPresent(null,new[]{"DISPLAY1"}),"deskstrip missing mirror never adopts primary fallback");
+                var fit=MotionDesk.Widgets.DeskStripEdge.FitDock(work,MotionDesk.Widgets.DockPosition.Bottom,5000,90);
+                Verify(work.Contains(fit)&&fit.Width==work.Width-16,"deskstrip long horizontal dock remains within work area");
+                var vfit=MotionDesk.Widgets.DeskStripEdge.FitDock(work,MotionDesk.Widgets.DockPosition.Left,5000,90);
+                Verify(work.Contains(vfit)&&vfit.Height==work.Height-16,"deskstrip long vertical dock remains within work area");
+                var simple=MotionDesk.Widgets.DeskStripEdge.Viewport(400,500,900);
+                Verify(!simple.Overflow&&simple.Offset==0&&simple.Position(50)==50,"deskstrip fitting dock preserves original content coordinates");
+                var overflow=MotionDesk.Widgets.DeskStripEdge.Viewport(1000,400,2000);
+                Verify(overflow.Overflow&&overflow.Offset==overflow.MaxOffset&&overflow.Position(1000)==overflow.End,"deskstrip overflow end reachable without moving owner");
+                Verify(overflow.Direction(0)==-1&&overflow.Direction(399)==1&&!overflow.Contains(0)&&!overflow.Contains(399),"deskstrip overflow gutters are not item targets");
+                Verify(MotionDesk.Widgets.DeskStripEdge.Viewport(1000,400,-100).Offset==0,"deskstrip negative scroll clamped");
+                foreach(var orientation in new[]{MotionDesk.Widgets.DockPosition.Bottom,MotionDesk.Widgets.DockPosition.Left})
+                {
+                    var config=new MotionDesk.Widgets.DeskStripSettings{Position=orientation,ShowRunning=false,Magnify=false,IconSize=64,
+                        Paths=Enumerable.Range(1,80).Select(n=>@"C:\fixture\dock-item-"+n+".exe").ToList()};
+                    using var dockWindow=new MotionDesk.Widgets.DeskStripWindow(config,null);
+                    bool vertical=orientation==MotionDesk.Widgets.DockPosition.Left;
+                    var screen=Screen.FromRectangle(dockWindow.Bounds).WorkingArea;
+                    var view=dockWindow.ScrollViewport;
+                    Verify(view.Overflow&&screen.Contains(dockWindow.Bounds),"actual "+orientation+" dock clipped to monitor work area");
+                    var edgePoint=vertical?new Point(dockWindow.Width/2,1):new Point(1,dockWindow.Height/2);
+                    Verify(dockWindow.HitTest(edgePoint)==-1&&dockWindow.InsertionIndex(edgePoint)==-1,"actual "+orientation+" arrow gutter cannot activate or drop item");
+                    Verify(dockWindow.ScrollItems(1)&&dockWindow.ScrollViewport.Offset>0,"actual "+orientation+" scrolling reaches later items");
+                    int moves=0;while(moves++<150&&dockWindow.ScrollItems(1)){}
+                    Verify(Math.Abs(dockWindow.ScrollViewport.Offset-dockWindow.ScrollViewport.MaxOffset)<.01&&!dockWindow.ScrollItems(1),
+                        "actual "+orientation+" scroll stops at real extent");
+                    var endView=dockWindow.ScrollViewport;
+                    using(var frame=new Bitmap(dockWindow.Width,dockWindow.Height))
+                    {
+                        using(var g=Graphics.FromImage(frame)){g.Clear(Color.FromArgb(24,26,34));dockWindow.PaintStrip(g,false);}
+                        frame.Save(Path.Combine(output,$"deskstrip-overflow-{orientation}.png"));
+                    }
+                    Verify(dockWindow.ScrollItems(-1)&&dockWindow.ScrollViewport.Offset<endView.Offset,"actual "+orientation+" previous items remain reachable");
+                }
                 var groupCatalog=new Dictionary<string,List<string>>{{"Office",new(){@"C:\fixture\one.exe",@"C:\fixture\two.exe"}}};
                 var groupToken=MotionDesk.Widgets.DeskStripWindow.LaunchGroupReviewToken(groupCatalog);
                 groupCatalog["Office"].Reverse();
