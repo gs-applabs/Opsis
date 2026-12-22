@@ -18,7 +18,8 @@ test('Quick Settings respects unavailable hardware and reads real state', () => 
   assert.match(widget,/TryToggleMute\(displayedAudio\)/);
   assert.match(widget,/TrySetVolumeAndUnmute\(displayedAudio, volumeSlider.Value/);
   assert.match(widget,/GetBrightnessTarget\(\)/);
-  assert.match(widget,/TrySetBrightness\(displayedBrightness, brightnessSlider.Value\)/);
+  assert.match(widget,/var expected = displayedBrightness;/);
+  assert.match(widget,/TrySetBrightness\(expected, requested\)/);
   assert.match(widget,/TrySetActivePowerPlan\(activePlans\[0\]\.Guid/);
   const system = fs.readFileSync(path.join(root,"src/Services/SystemControlService.cs"),"utf8");
   assert.match(system,/GetVolumeSnapshot\(\)/);
@@ -47,4 +48,27 @@ test('Quick Settings localization keys are present in all 14 supported dictionar
     const dict=JSON.parse(fs.readFileSync(path.join(root,'locales',file),'utf8'));
     for(const key of keys) assert.ok(typeof dict[key]==='string' && dict[key].trim(), file+': '+key);
   }
+});
+
+test('Quick Settings brightness coalesces edits and keeps read/write WMI off the UI thread', () => {
+  assert.match(widget,/if \(brightnessWorker \|\| !BrightnessOwnerActive\(\)\) return;/);
+  assert.match(widget,/await Task.Run\(SystemControlService.GetBrightnessTarget, brightnessLifetime\)/);
+  assert.match(widget,/await Task.Delay\(180, brightnessLifetime\)/);
+  assert.match(widget,/if \(revision != brightnessRevision \|\| brightnessSlider.Capture\) continue;/);
+  assert.match(widget,/brightnessSlider.Enabled = false;\s*var result = await Task.Run/);
+  assert.match(widget,/if \(!pendingBrightness.HasValue\) ApplyBrightnessReading\(reading\)/);
+  assert.match(widget,/if \(!Visible\) \{ pendingBrightness = null; brightnessRevision\+\+; \}/);
+  assert.match(widget,/!brightnessLifetime.IsCancellationRequested && expected != null/);
+  assert.match(widget,/finally\s*\{\s*brightnessWorker = false;/);
+});
+test('Quick Settings updates themed controls and reuses the existing subscription owner', () => {
+  assert.match(widget,/ThemeManager.Changed -= frameThemeHandler/);
+  assert.match(widget,/ThemeManager.Repainted -= frameThemeHandler/);
+  assert.match(widget,/frameThemeHandler\?\.Invoke\(\);\s*ApplyQuickSettingsTheme\(\)/);
+  assert.match(widget,/button.BackColor = UiTheme.Surface/);
+  assert.match(widget,/button.ForeColor = UiTheme.TextPrimary/);
+  assert.match(widget,/plansBox.ForeColor = UiTheme.TextPrimary/);
+  assert.match(widget,/foreach \(var label in readouts\) label.ForeColor = UiTheme.TextSecondary/);
+  assert.match(widget,/status.AutoEllipsis = false/);
+  assert.match(widget,/networkLabel.AutoEllipsis = false/);
 });

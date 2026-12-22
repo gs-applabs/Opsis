@@ -4841,6 +4841,38 @@
       "validation": "Three tests authored: two behavioral mock and one structural stacking/bridge contract. Syntax checked on actual updated JS; Windows visual verification pending.",
       "limitations": "Existing native reader provides current system wallpaper, not guaranteed exact per-monitor crop or slideshow parity. No decoder or installed pixel certification.",
       "assetRights": "Existing user-local Windows background, read-only; no redistributed assets."
+    },
+    {
+      "id": "R5-OPS-QUICKSETTINGS-RESPONSIVE-20261222",
+      "kind": "design",
+      "target": "Existing native Quick Settings widget responsiveness and theme consistency",
+      "paths": [
+        "src/Widgets/WidgetEngine.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9e4a7a223d051bae394eb31e7f3383046f55f791/src/Widgets/WidgetEngine.cs",
+          "type": "Current widget synchronous per-value WMI write and static control palette",
+          "version": "9e4a7a223d051bae394eb31e7f3383046f55f791"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9e4a7a223d051bae394eb31e7f3383046f55f791/src/Services/SystemControlService.cs",
+          "type": "Existing expected-target verified brightness transaction",
+          "version": "9e4a7a223d051bae394eb31e7f3383046f55f791"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9e4a7a223d051bae394eb31e7f3383046f55f791/src/UI/WidgetTheme.cs",
+          "type": "Existing independent widget palette and high contrast",
+          "version": "9e4a7a223d051bae394eb31e7f3383046f55f791"
+        }
+      ],
+      "decisions": "Keep one brightness worker, coalesce input for 180 ms and wait until pointer capture ends, use the displayed hardware snapshot as expected target, poll and commit WMI outside UI thread, cancel pending edits when hidden/closed, preserve strict hardware readback and unavailable handling. Reuse existing theme subscription with live action/readout/dropdown palette and multiline status. No OS control expansion.",
+      "validation": "Two new source-contract tests; preserve previous shortcut, hardware, localization and readback assertions. Native interaction, theme/DPI and measured performance pending.",
+      "limitations": "WMI operations already started may finish after hide; no cancellation of a native call in flight, no external monitor DDC support claimed, no pixel or native hardware evidence yet.",
+      "assetRights": "Existing first-party code and palette; no imported assets."
     }
   ]
 }

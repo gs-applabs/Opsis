@@ -1244,6 +1244,8 @@ namespace MotionDesk.Widgets
                 row.Margin = new Padding(0, 2, 0, 2);
                 stack.Controls.Add(row, 0, index);
             }
+            var actionButtons = new List<Button>();
+            var readouts = new List<GlassLabel>();
             Button ActionButton(string text)
             {
                 var button = new Button
@@ -1253,13 +1255,19 @@ namespace MotionDesk.Widgets
                     Font = UiTheme.FontBody, Dock = DockStyle.Fill, Margin = new Padding(2), UseVisualStyleBackColor = false
                 };
                 button.FlatAppearance.BorderColor = UiTheme.TextMuted;
+                actionButtons.Add(button);
                 return button;
             }
-            GlassLabel Readout() => new GlassLabel
+            GlassLabel Readout()
             {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody, AutoEllipsis = true
-            };
+                var label = new GlassLabel
+                {
+                    Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+                    ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody, AutoEllipsis = true
+                };
+                readouts.Add(label);
+                return label;
+            }
             TableLayoutPanel SliderRow(Control first, Control slider, Control last)
             {
                 var row = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent };
@@ -1332,10 +1340,20 @@ namespace MotionDesk.Widgets
             var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = T("QuickSettings.Brightness"), TabStop = true };
             var brightnessLabel = Readout();
             bool updatingBrightness = false;
+            bool brightnessWorker = false;
+            int brightnessRevision = 0;
+            int? pendingBrightness = null;
             SystemControlService.BrightnessReading? displayedBrightness = null;
-            void RefreshBrightnessUi()
+            var brightnessLifetime = _widgetLifetime.Token;
+            brightnessSlider.Enabled = false;
+            brightnessLabel.Text = "—";
+
+            bool BrightnessOwnerActive() => !OwnerClosed && Visible &&
+                !AppActivity.IsPausedFor(Screen.FromControl(this), includeDesktopCoverage: false);
+
+            void ApplyBrightnessReading(SystemControlService.BrightnessReading? reading)
             {
-                displayedBrightness = SystemControlService.GetBrightnessTarget();
+                displayedBrightness = reading;
                 var actual = displayedBrightness?.Percent;
                 brightnessSlider.Enabled = actual.HasValue;
                 updatingBrightness = true;
@@ -1343,14 +1361,71 @@ namespace MotionDesk.Widgets
                 finally { updatingBrightness = false; }
                 brightnessLabel.Text = actual.HasValue ? $"{actual.Value}%" : "—";
             }
-            RefreshBrightnessUi();
+
+            // One WMI worker owns both reads and writes. Keep the last displayed
+            // hardware identity/reading as the expected target, not a fresh target
+            // chosen after the user's edit. Coalesce slider bursts before committing.
+            async Task RunBrightnessAsync()
+            {
+                if (brightnessWorker || !BrightnessOwnerActive()) return;
+                brightnessWorker = true;
+                try
+                {
+                    if (!pendingBrightness.HasValue)
+                    {
+                        var reading = await Task.Run(SystemControlService.GetBrightnessTarget, brightnessLifetime);
+                        if (!BrightnessOwnerActive()) return;
+                        if (!pendingBrightness.HasValue) ApplyBrightnessReading(reading);
+                    }
+                    while (pendingBrightness.HasValue && BrightnessOwnerActive())
+                    {
+                        int revision = brightnessRevision;
+                        await Task.Delay(180, brightnessLifetime);
+                        if (!BrightnessOwnerActive() || !pendingBrightness.HasValue) return;
+                        if (revision != brightnessRevision || brightnessSlider.Capture) continue;
+                        int requested = pendingBrightness.Value;
+                        var expected = displayedBrightness;
+                        pendingBrightness = null;
+                        brightnessSlider.Enabled = false;
+                        var result = await Task.Run(() =>
+                        {
+                            bool verified = !brightnessLifetime.IsCancellationRequested && expected != null &&
+                                SystemControlService.TrySetBrightness(expected, requested);
+                            return (Verified: verified, Reading: SystemControlService.GetBrightnessTarget());
+                        }, brightnessLifetime);
+                        if (!BrightnessOwnerActive()) return;
+                        ApplyBrightnessReading(result.Reading);
+                        status.Text = result.Verified ? MainWindow.StudioText("Brightness verified", "Η φωτεινότητα επαληθεύτηκε") :
+                            MainWindow.StudioText("Brightness not confirmed; review", "Μη επιβεβαιωμένη φωτεινότητα· έλεγχος");
+                    }
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    if (!OwnerClosed) MotionDesk.Services.RotatingLogger.WriteException("Quick Settings brightness", ex);
+                    if (BrightnessOwnerActive()) ApplyBrightnessReading(null);
+                }
+                finally
+                {
+                    brightnessWorker = false;
+                    if (!BrightnessOwnerActive()) pendingBrightness = null;
+                }
+            }
+
+            void RefreshBrightnessUi() { if (BrightnessOwnerActive()) _ = RunBrightnessAsync(); }
+            Shown += (_, _) => RefreshBrightnessUi();
+            VisibleChanged += (_, _) =>
+            {
+                if (!Visible) { pendingBrightness = null; brightnessRevision++; }
+                else RefreshBrightnessUi();
+            };
             brightnessSlider.ValueChanged += (_, _) =>
             {
-                if (updatingBrightness || !brightnessSlider.Enabled) return;
-                bool verified = displayedBrightness != null && SystemControlService.TrySetBrightness(displayedBrightness, brightnessSlider.Value);
-                RefreshBrightnessUi();
-                status.Text = verified ? MainWindow.StudioText("Brightness verified", "Η φωτεινότητα επαληθεύτηκε") :
-                    MainWindow.StudioText("Brightness not confirmed; review", "Μη επιβεβαιωμένη φωτεινότητα· έλεγχος");
+                if (updatingBrightness || !brightnessSlider.Enabled || !BrightnessOwnerActive()) return;
+                pendingBrightness = brightnessSlider.Value;
+                brightnessRevision++;
+                brightnessLabel.Text = $"{pendingBrightness.Value}%…";
+                _ = RunBrightnessAsync();
             };
             // Even desktops without WMI brightness keep a usable Display action.
             AddRow(SliderRow(brightnessBtn, brightnessSlider, brightnessLabel), 38);
@@ -1418,8 +1493,10 @@ namespace MotionDesk.Widgets
                 shortcuts.Controls.Add(button, i % 2, i / 2);
             }
             AddRow(shortcuts, 114);
-            AddRow(status, 28);
+            status.AutoEllipsis = false;
+            AddRow(status, 42);
             var networkLabel = Readout();
+            networkLabel.AutoEllipsis = false;
             void RefreshNetwork()
             {
                 try { networkLabel.Text = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()
@@ -1441,6 +1518,39 @@ namespace MotionDesk.Widgets
             }
             AddRow(batteryLabel, 28);
             RefreshBattery();
+
+            // Keep the existing single theme subscription and its disposal path.
+            // Repaint controls as well as the frame when the independent widget theme changes.
+            void ApplyQuickSettingsTheme()
+            {
+                foreach (var button in actionButtons)
+                {
+                    button.BackColor = UiTheme.Surface;
+                    button.ForeColor = UiTheme.TextPrimary;
+                    button.FlatAppearance.BorderColor = UiTheme.TextMuted;
+                    button.FlatAppearance.MouseOverBackColor = UiTheme.SurfaceHover;
+                    button.FlatAppearance.MouseDownBackColor = UiTheme.SurfaceHover;
+                }
+                foreach (var label in readouts) label.ForeColor = UiTheme.TextSecondary;
+                plansBox.BackColor = UiTheme.Surface;
+                plansBox.ForeColor = UiTheme.TextPrimary;
+                scroll.Invalidate(true);
+            }
+            var frameThemeHandler = _themeHandler;
+            if (frameThemeHandler != null)
+            {
+                ThemeManager.Changed -= frameThemeHandler;
+                ThemeManager.Repainted -= frameThemeHandler;
+            }
+            _themeHandler = () =>
+            {
+                if (OwnerClosed) return;
+                frameThemeHandler?.Invoke();
+                ApplyQuickSettingsTheme();
+            };
+            ThemeManager.Changed += _themeHandler;
+            ThemeManager.Repainted += _themeHandler;
+            ApplyQuickSettingsTheme();
 
             RefreshVolumeUi();
             RefreshPowerPlans();
